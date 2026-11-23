@@ -7,22 +7,42 @@ import { CollectionLogPage } from "@runeprofile/runescape";
 // Chat Commands keys are lowercase boss names ("theatre of blood hard mode").
 // Bounded so a client can't grow the row without limit.
 const bossKeySchema = z.string().min(1).max(100);
+const MAX_RECORDS = 1000;
+
+/**
+ * A record of boss name -> value that drops entries it can't accept instead
+ * of failing. Chat Commands' config also holds junk keys parsed from chat
+ * (e.g. "wintrade" with a huge "time"); rejecting them would fail the whole
+ * profile sync these records ride along with. Anything that isn't an object
+ * is ignored the same way.
+ */
+const lenientRecord = (valueSchema: z.ZodType<number>) =>
+  z.unknown().transform((input): Record<string, number> | undefined => {
+    if (input === null || typeof input !== "object" || Array.isArray(input)) {
+      return undefined;
+    }
+    const kept: Record<string, number> = {};
+    let count = 0;
+    for (const [key, value] of Object.entries(input)) {
+      if (count >= MAX_RECORDS) break;
+      if (!bossKeySchema.safeParse(key).success) continue;
+      const parsed = valueSchema.safeParse(value);
+      if (!parsed.success) continue;
+      kept[key] = parsed.data;
+      count++;
+    }
+    return kept;
+  });
 
 export const bossRecordsInputSchema = {
-  killCounts: z
-    .record(bossKeySchema, z.number().int().min(0).max(2_147_483_647))
-    .refine((r) => Object.keys(r).length <= 1000, "Too many kill counts")
-    .optional(),
-  personalBests: z
-    .record(
-      bossKeySchema,
-      z
-        .number()
-        .positive()
-        .max(86_400 * 7),
-    )
-    .refine((r) => Object.keys(r).length <= 1000, "Too many personal bests")
-    .optional(),
+  killCounts: lenientRecord(z.number().int().min(0).max(2_147_483_647)),
+  // Seconds.
+  personalBests: lenientRecord(
+    z
+      .number()
+      .positive()
+      .max(86_400 * 7),
+  ),
 };
 
 export type BossRecordsInput = {

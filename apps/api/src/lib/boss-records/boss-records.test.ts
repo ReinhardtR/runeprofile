@@ -1,12 +1,14 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle as pgliteDrizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, test } from "vitest";
+import { z } from "zod";
 
 import * as schema from "@runeprofile/db";
 import { Database } from "@runeprofile/db";
 import { COLLECTION_LOG_TABS, CollectionLogPage } from "@runeprofile/runescape";
 
 import {
+  bossRecordsInputSchema,
   getBossRecords,
   resolvePageCounters,
   upsertBossRecords,
@@ -41,6 +43,41 @@ async function updatedAt() {
   );
   return res.rows[0]?.t;
 }
+
+describe("bossRecordsInputSchema", () => {
+  const schema = z.object(bossRecordsInputSchema);
+
+  test("drops invalid entries instead of failing the request", () => {
+    const result = schema.safeParse({
+      killCounts: { zulrah: 120, bad: -1, fraction: 1.5, ["x".repeat(101)]: 1 },
+      personalBests: { zulrah: 54.6, wintrade: 9_999_999, zero: 0 },
+    });
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({
+      killCounts: { zulrah: 120 },
+      personalBests: { zulrah: 54.6 },
+    });
+  });
+
+  test("ignores missing or malformed records", () => {
+    expect(schema.parse({})).toEqual({
+      killCounts: undefined,
+      personalBests: undefined,
+    });
+    expect(schema.parse({ killCounts: "nope", personalBests: [1] })).toEqual({
+      killCounts: undefined,
+      personalBests: undefined,
+    });
+  });
+
+  test("keeps at most 1000 entries", () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 1500 }, (_, i) => [`boss ${i}`, i]),
+    );
+    const { killCounts } = schema.parse({ killCounts: many });
+    expect(Object.keys(killCounts!)).toHaveLength(1000);
+  });
+});
 
 describe("upsertBossRecords", () => {
   test("creates the row, then merges new keys over old ones", async () => {
