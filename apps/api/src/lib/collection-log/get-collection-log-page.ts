@@ -1,7 +1,11 @@
 import { and, eq, inArray } from "drizzle-orm";
 
 import { Database, accounts, lower } from "@runeprofile/db";
-import { COLLECTION_LOG_TABS, getLogCounters } from "@runeprofile/runescape";
+import {
+  COLLECTION_LOG_TABS,
+  CollectionLogPage,
+  getLogCounters,
+} from "@runeprofile/runescape";
 
 import {
   getBossRecords,
@@ -13,21 +17,45 @@ import {
   RuneProfileError,
 } from "~/lib/errors";
 
+/**
+ * Makes a page name or alias comparable to what a player types in chat:
+ * lowercase, ligatures and accents spelled out in ASCII ("Ræun" -> "raeun"),
+ * apostrophes dropped ("Kree'arra" -> "kreearra") and other punctuation such
+ * as "(Rare)" treated as spaces.
+ */
+export function normalizePageName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/æ/g, "ae")
+    .replace(/œ/g, "oe")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/['\u2019]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+const PAGES_BY_NAME = new Map<string, CollectionLogPage>();
+for (const page of COLLECTION_LOG_TABS.flatMap((tab) => tab.pages)) {
+  for (const name of [page.name, ...(page.aliases ?? [])]) {
+    const key = normalizePageName(name);
+    // Keys are unique across pages (see the test); keep the first just in case.
+    if (!PAGES_BY_NAME.has(key)) PAGES_BY_NAME.set(key, page);
+  }
+}
+
+export function findCollectionLogPage(
+  pageName: string,
+): CollectionLogPage | undefined {
+  return PAGES_BY_NAME.get(normalizePageName(pageName));
+}
+
 export async function getCollectionLogPage(
   db: Database,
   username: string,
   pageName: string,
 ) {
-  const page = COLLECTION_LOG_TABS.map((tab) => tab.pages)
-    .flat()
-    .find((p) => {
-      return (
-        p.name.toLowerCase() === pageName.toLowerCase() ||
-        p.aliases?.some(
-          (alias) => alias.toLowerCase() === pageName.toLowerCase(),
-        )
-      );
-    });
+  const page = findCollectionLogPage(pageName);
 
   if (!page) {
     throw RuneProfileClogPageNotFoundError;

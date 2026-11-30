@@ -2040,6 +2040,13 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "Prison of Ræun",
         items: [35033, 35027, 35029],
+        aliases: [
+          "prison of raeun",
+          "prison of rauen",
+          "raeun",
+          "rauen",
+          "prison",
+        ],
       },
       {
         name: "Random Events",
