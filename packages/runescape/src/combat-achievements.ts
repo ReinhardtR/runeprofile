@@ -373,6 +373,7 @@ export const COMBAT_ACHIEVEMENT_BOSS_HISCORE_ICON_MAP: Record<string, string> =
     "Kree'arra": "Kree'Arra",
     "Moons of Peril": "Lunar Chests",
     "Royal Titans": "The Royal Titans",
+    "The Mad Angel": "Mad Angel",
     "The Nightmare": "Nightmare",
     "Theatre of Blood: Entry Mode": "Theatre of Blood",
   };
