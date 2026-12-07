@@ -39,6 +39,15 @@
     "API_URL": "https://api.runeprofile.com",
     "DISCORD_CHANNEL_ID": "1265359294921052173"
   },
+  // Admin-only RPC on the API worker (AdminRpc in apps/api/src/internal/admin).
+  // A named entrypoint has no URL; this binding is the only way to call it.
+  "services": [
+    {
+      "binding": "API_ADMIN",
+      "service": "runeprofile-api",
+      "entrypoint": "AdminRpc"
+    }
+  ],
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
