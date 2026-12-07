@@ -29,6 +29,20 @@ import {
 } from "~/internal/discord/messages/send-cards";
 import { filterActivities } from "~/internal/discord/watch/filter";
 
+/** What one send did, per channel - the admin resend reports it back. */
+export type ActivityMessagesResult = {
+  channels: {
+    channelId: string;
+    /** Activities left after the channel's filters. */
+    activityCount: number;
+    messagesSent: number;
+    /** Why Discord refused the post, when it did. */
+    error?: string;
+  }[];
+  /** Set when nothing was attempted at all. */
+  skipped?: "no_activities" | "too_many_activities" | "no_watching_channels";
+};
+
 export async function sendActivityMessages(params: {
   db: Database;
   discordToken: string;
@@ -40,7 +54,14 @@ export async function sendActivityMessages(params: {
   clanName: string | null;
   /** Player model store, for the card renderer. */
   bucket: R2Bucket;
-}) {
+  /**
+   * Post only to this channel. It must still be one watching the player
+   * or their clan; any other channel is treated as not watching.
+   */
+  onlyChannelId?: string;
+  /** Post every activity, whatever the channel's filters say. */
+  ignoreFilters?: boolean;
+}): Promise<ActivityMessagesResult> {
   const {
     db,
     discordToken,
@@ -51,9 +72,13 @@ export async function sendActivityMessages(params: {
     rsn,
     accountType,
     bucket,
+    onlyChannelId,
+    ignoreFilters = false,
   } = params;
 
-  if (activities.length === 0) return;
+  if (activities.length === 0) {
+    return { channels: [], skipped: "no_activities" };
+  }
 
   // Cards are in beta, limited to the clans in the allow list; everyone
   // else keeps the embeds.
@@ -69,20 +94,22 @@ export async function sendActivityMessages(params: {
       reason: "too_many_activities",
       activity_count: activities.length,
     });
-    return;
+    return { channels: [], skipped: "too_many_activities" };
   }
 
   // Find channels watching this player or clan
   const condition = getWatchCondition({ accountId, clanName });
   if (!condition) {
-    return;
+    return { channels: [], skipped: "no_watching_channels" };
   }
 
   const watches = await db.query.discordWatches.findMany({
-    where: condition,
+    where: onlyChannelId
+      ? and(condition, eq(discordWatches.channelId, onlyChannelId))
+      : condition,
   });
   if (watches.length === 0) {
-    return;
+    return { channels: [], skipped: "no_watching_channels" };
   }
 
   // Get unique channel IDs and fetch their settings; channels without a
@@ -106,6 +133,7 @@ export async function sendActivityMessages(params: {
   const startedAt = Date.now();
   let messagesSent = 0;
   let channelsFailed = 0;
+  const results: ActivityMessagesResult["channels"] = [];
 
   const cards = useCards
     ? createCardRenderer({ bucket, activities, rsn, accountType })
@@ -139,7 +167,15 @@ export async function sendActivityMessages(params: {
     channelIds.map(async (channelId) => {
       const channelFilters =
         filtersByChannel.get(channelId) ?? DEFAULT_CHANNEL_SETTINGS.filters;
-      const allowedActivities = filterActivities(activities, channelFilters);
+      const allowedActivities = ignoreFilters
+        ? activities
+        : filterActivities(activities, channelFilters);
+      const result: ActivityMessagesResult["channels"][number] = {
+        channelId,
+        activityCount: allowedActivities.length,
+        messagesSent: 0,
+      };
+      results.push(result);
 
       if (allowedActivities.length === 0) return;
 
@@ -163,6 +199,7 @@ export async function sendActivityMessages(params: {
                 cards: rendered,
               });
               messagesSent++;
+              result.messagesSent++;
               continue;
             }
             // Every card in the message failing means the renderer is
@@ -172,9 +209,11 @@ export async function sendActivityMessages(params: {
 
           await postEmbeds(channelId, batch, i);
           messagesSent++;
+          result.messagesSent++;
         }
       } catch (error) {
         channelsFailed++;
+        result.error = error instanceof Error ? error.message : String(error);
         console.error({
           event: "discord_activity_message_failed",
           channel_id: channelId,
@@ -196,6 +235,8 @@ export async function sendActivityMessages(params: {
     ...cards?.stats(),
     duration_ms: Date.now() - startedAt,
   });
+
+  return { channels: results };
 }
 
 /** Discord takes at most ten embeds, or ten attachments, per message. */
@@ -321,7 +362,7 @@ function createCardRenderer(params: {
   });
 }
 
-function getWatchCondition(params: {
+export function getWatchCondition(params: {
   accountId?: string;
   clanName: string | null;
 }) {

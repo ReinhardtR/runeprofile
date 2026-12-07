@@ -17,6 +17,10 @@ import { refreshEventLeaderboards } from "~/lib/metrics/get-event-leaderboards";
 import { sweepStalePendingNames } from "~/lib/profiles/sweep-stale-names";
 import { publicApiV1 } from "~/public/v1/index";
 
+// Admin-only RPC for the admin worker's service binding. A named
+// entrypoint has no URL, so it is not reachable from the internet.
+export { AdminRpc } from "~/internal/admin/rpc";
+
 export const app = newRouter()
   .onError(errorHandler)
   .use(

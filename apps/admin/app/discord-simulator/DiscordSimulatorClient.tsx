@@ -201,12 +201,16 @@ export function DiscordSimulatorClient({
     (activity: ActivityEvent, label: string, rsn?: string, type?: number) => {
       startPreviewTransition(async () => {
         try {
-          const src = await previewDiscordCard({
+          const result = await previewDiscordCard({
             activity,
             rsn: rsn ?? (manualRsn || "TestPlayer"),
             accountType: type ?? Number(manualAccountType),
           });
-          setPreview({ src, label });
+          if (!result.ok) {
+            toast.error(result.message);
+            return;
+          }
+          setPreview({ src: result.data, label });
         } catch (err) {
           toast.error(
             err instanceof Error ? err.message : "Failed to render preview",
@@ -275,7 +279,11 @@ export function DiscordSimulatorClient({
           accountType: selectedAccount.accountType,
           format,
         });
-        toast.success(`Sent ${result.sent} ${format} to Discord`);
+        if (!result.ok) {
+          toast.error(result.message);
+          return;
+        }
+        toast.success(`Sent ${result.data.sent} ${format} to Discord`);
       } catch (err) {
         toast.error(
           err instanceof Error ? err.message : "Failed to send embeds",
@@ -295,7 +303,11 @@ export function DiscordSimulatorClient({
             accountType: Number(manualAccountType),
             format,
           });
-          toast.success(`Sent ${result.sent} ${format} to Discord`);
+          if (!result.ok) {
+            toast.error(result.message);
+            return;
+          }
+          toast.success(`Sent ${result.data.sent} ${format} to Discord`);
         } catch (err) {
           toast.error(
             err instanceof Error ? err.message : "Failed to send embeds",
@@ -317,7 +329,11 @@ export function DiscordSimulatorClient({
             accountType: Number(manualAccountType),
             format,
           });
-          toast.success(`Sent ${result.sent} ${format} to Discord`);
+          if (!result.ok) {
+            toast.error(result.message);
+            return;
+          }
+          toast.success(`Sent ${result.data.sent} ${format} to Discord`);
         } catch (err) {
           toast.error(
             err instanceof Error ? err.message : "Failed to send presets",
