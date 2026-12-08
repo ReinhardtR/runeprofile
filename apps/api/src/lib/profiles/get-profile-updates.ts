@@ -523,7 +523,11 @@ export function getItemDeltaUpdates({
     // wins over anything inferred from loot. A well behaved client resolves this
     // before sending and never puts an item in both, so this is a safety net.
     if (items[id] !== undefined) {
-      console.log(`Ignoring delta for item ${id}, payload carries a quantity`);
+      console.log({
+        event: "item_delta_ignored",
+        reason: "payload_carries_quantity",
+        item_id: id,
+      });
       continue;
     }
 

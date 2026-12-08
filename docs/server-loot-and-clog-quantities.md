@@ -241,3 +241,20 @@ Loot Tracker plugin. `config.trackValuableDrops()` stays.
   name). Only worth building if delta inflation shows up in telemetry, or if the
   notification path proves lossy in practice.
 - Server-authoritative kill counts from 7191/7193/7195/7197.
+
+## Changes since this was written
+
+- The manifest is at version 4 (quest ids took 3 on main).
+- Only npc loot from the server feed is published by the plugin. Scripts
+  7194/7196/7198 are logged in the dev diagnostics until a session shows what
+  they report, because several of their sources also have a reward interface.
+- The `OPTION_COLLECTION_NEW_ITEM` note under "Latent bugs" was wrong about the
+  old check: bit 0 is chat and bit 1 is popup, and testing for 1 was the chat
+  path stepping aside when the popup is on. The real gap is the value 0, where
+  neither notification exists.
+- New manifest flag `newItemVarpsEnabled` (off). The plugin can read new items
+  from the game's "last obtained" varps (`COLLECTION_OVERVIEW_LAST_ITEM0..11`),
+  which carry item ids and work with both notifications off. It observes only
+  until the flag is turned on.
+- The plugin's `docs/diagnostics.md` replaces the verification list above: one
+  dev-client session answers those questions from its log.

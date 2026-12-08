@@ -13,6 +13,7 @@ import {
  * without needing a plugin release.
  */
 const ITEM_QUANTITY_DELTAS_ENABLED = true;
+const NEW_ITEM_VARPS_ENABLED = false;
 
 export type ManifestValuableDrop = {
   itemId: number;
@@ -40,6 +41,12 @@ export type Manifest = {
   collectionLogItemIds: number[];
   /** Whether clients should report collection log quantity increases. */
   itemQuantityDeltasEnabled: boolean;
+  /**
+   * Whether clients should credit new collection log items from the game's
+   * "last obtained" varps. Off until a play session's diagnostics show the
+   * varps behave as the game scripts suggest; clients only observe meanwhile.
+   */
+  newItemVarpsEnabled: boolean;
 };
 
 export function getManifest(): Manifest {
@@ -67,5 +74,6 @@ export function getManifest(): Manifest {
     })),
     collectionLogItemIds: COLLECTION_LOG_ITEM_IDS,
     itemQuantityDeltasEnabled: ITEM_QUANTITY_DELTAS_ENABLED,
+    newItemVarpsEnabled: NEW_ITEM_VARPS_ENABLED,
   };
 }

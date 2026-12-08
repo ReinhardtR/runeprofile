@@ -363,9 +363,12 @@ export const profilesRouter = newRouter()
           const unapplied = updates.itemDeltas
             .filter((d) => !appliedItemDeltas.some((a) => a.id === d.id))
             .map((d) => d.id);
-          console.log(
-            `Item deltas not applied for account ID ${data.id}, not obtained: ${unapplied.join(", ")}`,
-          );
+          console.log({
+            event: "item_deltas_not_applied",
+            account_id: data.id,
+            reason: "not_obtained",
+            item_ids: unapplied,
+          });
         }
         created = updates.currentProfile === null;
 
