@@ -108,7 +108,7 @@ public class RenderItemIcons
 
 		long start = System.currentTimeMillis();
 
-		try (Store store = new Store(cacheDir))
+		try (Store store = CacheStores.open(cacheDir))
 		{
 			store.load();
 

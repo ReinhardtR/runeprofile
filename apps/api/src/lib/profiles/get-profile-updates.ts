@@ -7,6 +7,7 @@ import {
   COMBAT_ACHIEVEMENT_TIERS,
   QUESTS,
   SKILLS,
+  isGroupIronman,
 } from "@runeprofile/runescape";
 
 import {
@@ -27,6 +28,8 @@ export type UpdateProfileInput = {
   };
   eventSource?: string;
   groupName?: string;
+  // gim_groupsize varbit (plugin versions that report it)
+  gimGroupSize?: number;
   achievementDiaryTiers: Array<{
     areaId: number;
     tierIndex: number;
@@ -64,6 +67,10 @@ export type ProfileUpdates = {
     title: string;
   };
   groupName?: string;
+  // Undefined when the plugin didn't report it, so the stored value is kept.
+  gimGroupSize?: number | null;
+  // The value already on the account, for when the plugin didn't report one.
+  storedGimGroupSize: number | null;
   achievementDiaryTiers: Array<{
     areaId: number;
     tier: number;
@@ -118,9 +125,7 @@ export const MAX_ITEM_DELTA = 1000;
 
 const COLLECTION_LOG_ITEM_ID_SET = new Set(COLLECTION_LOG_ITEM_IDS);
 
-export function isFullItemPayload(
-  items: UpdateProfileInput["items"],
-): boolean {
+export function isFullItemPayload(items: UpdateProfileInput["items"]): boolean {
   let count = 0;
   for (const quantity of Object.values(items)) {
     if (quantity > 0) count++;
@@ -131,10 +136,19 @@ export function isFullItemPayload(
 async function getProfileForDiff(
   db: Database,
   id: string,
-): Promise<{ diffProfile: DiffProfile; forceResync: boolean } | null> {
+): Promise<{
+  diffProfile: DiffProfile;
+  forceResync: boolean;
+  gimGroupSize: number | null;
+} | null> {
   const result = await db.query.accounts.findFirst({
     where: (fields, { eq }) => eq(fields.id, id),
-    columns: { username: true, updatedAt: true, forceResync: true },
+    columns: {
+      username: true,
+      updatedAt: true,
+      forceResync: true,
+      gimGroupSize: true,
+    },
     with: {
       achievementDiaryTiers: {
         columns: { areaId: true, tier: true, completedCount: true },
@@ -169,6 +183,7 @@ async function getProfileForDiff(
       skills: result.skills,
     },
     forceResync: result.forceResync,
+    gimGroupSize: result.gimGroupSize,
   };
 }
 
@@ -180,15 +195,13 @@ export async function getProfileUpdates(
   // Try KV cache first, fall back to lightweight DB query
   let diffProfile: DiffProfile | null = null;
   let forceResync = false;
+  let storedGimGroupSize: number | null = null;
 
   try {
     diffProfile = await getDiffProfileFromCache(kv, input.id);
-    console.log(
-      `Cache ${diffProfile ? "hit" : "miss"} for profile diff with ID: ${input.id}`,
-    );
   } catch {
     // KV read failed, fall through to DB
-    console.log(`Failed to read diff profile from cache for ID: ${input.id}`);
+    console.log({ event: "diff_cache_read_failed", account_id: input.id });
   }
 
   if (diffProfile) {
@@ -198,6 +211,7 @@ export async function getProfileUpdates(
         .select({
           updatedAt: accounts.updatedAt,
           forceResync: accounts.forceResync,
+          gimGroupSize: accounts.gimGroupSize,
         })
         .from(accounts)
         .where(eq(accounts.id, input.id))
@@ -205,12 +219,16 @@ export async function getProfileUpdates(
 
       const dbRow = row[0];
       forceResync = dbRow?.forceResync ?? false;
+      storedGimGroupSize = dbRow?.gimGroupSize ?? null;
 
       if (!dbRow?.updatedAt || dbRow.updatedAt !== diffProfile.updatedAt) {
         // Cache is inconsistent with DB — discard and fetch fresh
-        console.log(
-          `Cache invalid for ID: ${input.id}. DB updatedAt: ${dbRow?.updatedAt}, Cache updatedAt: ${diffProfile.updatedAt}`,
-        );
+        console.log({
+          event: "diff_cache_invalid",
+          account_id: input.id,
+          db_updated_at: dbRow?.updatedAt ?? null,
+          cache_updated_at: diffProfile.updatedAt,
+        });
         diffProfile = null;
       }
     } catch {
@@ -225,12 +243,13 @@ export async function getProfileUpdates(
     if (result) {
       diffProfile = result.diffProfile;
       forceResync = result.forceResync;
+      storedGimGroupSize = result.gimGroupSize;
 
       try {
         await setDiffProfileCache(kv, input.id, diffProfile);
       } catch {
         // Non-critical: cache will be populated after successful update
-        console.log(`Failed to set diff profile cache for ID: ${input.id}`);
+        console.log({ event: "diff_cache_write_failed", account_id: input.id });
       }
     }
   }
@@ -241,9 +260,11 @@ export async function getProfileUpdates(
   const itemsForceResynced = forceResync && fullItemPayload;
 
   if (forceResync) {
-    console.log(
-      `Force resync enabled for account ID: ${input.id} (items: ${itemsForceResynced})`,
-    );
+    console.log({
+      event: "force_resync",
+      account_id: input.id,
+      items_force_resynced: itemsForceResynced,
+    });
   }
 
   return {
@@ -255,6 +276,8 @@ export async function getProfileUpdates(
     accountType: input.accountType,
     clan: input.clan,
     groupName: input.groupName,
+    gimGroupSize: normalizeGimGroupSize(input.accountType, input.gimGroupSize),
+    storedGimGroupSize,
     achievementDiaryTiers: getAchievementDiaryTierUpdates({
       newData: input.achievementDiaryTiers,
       oldData: diffProfile?.achievementDiaryTiers || [],
@@ -305,6 +328,28 @@ export async function getProfileUpdates(
     }),
     currentProfile: diffProfile,
   };
+}
+
+// Largest value stored; the column is a smallint and real groups max out at 5.
+const MAX_STORED_GIM_GROUP_SIZE = 255;
+
+/**
+ * The group size to store, or undefined to keep the stored one. The varbit
+ * only means something for Group Ironmen, so other accounts store null. 0 is
+ * kept as-is for GIMs (e.g. a player who left their group) and, as in-game,
+ * exempts nothing. Values that can't be a group size are ignored rather than
+ * failing the whole update.
+ */
+export function normalizeGimGroupSize(
+  accountType: number,
+  gimGroupSize: number | undefined,
+): number | null | undefined {
+  if (gimGroupSize === undefined) return undefined;
+  if (!isGroupIronman(accountType)) return null;
+  if (gimGroupSize < 0 || gimGroupSize > MAX_STORED_GIM_GROUP_SIZE) {
+    return undefined;
+  }
+  return gimGroupSize;
 }
 
 export function getAchievementDiaryTierUpdates({
@@ -493,6 +538,13 @@ export function getItemDeltaUpdates({
   return updates;
 }
 
+// Quests whose id changed, new id -> previous id. Daddy's Home went from a
+// miniquest (21) to a quest (17229). The previous id stands in for the new one
+// when it's missing, so outdated plugins still record progress, and profiles
+// whose stored or cached state predates the migration aren't treated as
+// completing the quest again.
+export const RENAMED_QUEST_IDS = new Map<number, number>([[17229, 21]]);
+
 export function getQuestUpdates({
   newData,
   oldData,
@@ -505,12 +557,20 @@ export function getQuestUpdates({
   const updates: ProfileUpdates["quests"] = [];
 
   for (const quest of QUESTS) {
-    const newState = newData[quest.id];
+    const previousId = RENAMED_QUEST_IDS.get(quest.id);
+
+    const newState =
+      newData[quest.id] ??
+      (previousId !== undefined ? newData[previousId] : undefined);
     if (newState === undefined) {
       continue;
     }
 
-    const oldQuest = oldData.find((q) => q.id === quest.id);
+    const oldQuest =
+      oldData.find((q) => q.id === quest.id) ??
+      (previousId !== undefined
+        ? oldData.find((q) => q.id === previousId)
+        : undefined);
     if (newState === 0 && !(forceResync && oldQuest)) {
       continue;
     }

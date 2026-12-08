@@ -8,6 +8,7 @@ import {
   getItemUpdates,
   getQuestUpdates,
   getSkillUpdates,
+  normalizeGimGroupSize,
 } from "~/lib/profiles/get-profile-updates";
 
 describe("ACHIEVEMENT DIARY TIERS", () => {
@@ -574,6 +575,53 @@ describe("ITEMS", () => {
 });
 
 describe("QUESTS", () => {
+  describe("renamed quest (Daddy's Home 21 -> 17229)", () => {
+    test("already completed under the old id is not a new completion", () => {
+      expect(
+        getQuestUpdates({
+          newData: { 17229: 2 },
+          oldData: [{ id: 21, state: 2 }],
+        }),
+      ).toEqual([]);
+    });
+
+    test("progress under the old id carries over", () => {
+      expect(
+        getQuestUpdates({
+          newData: { 17229: 2 },
+          oldData: [{ id: 21, state: 1 }],
+        }),
+      ).toEqual([{ id: 17229, state: 2, oldState: 1 }]);
+    });
+
+    test("an outdated plugin sending the old id is stored under the new id", () => {
+      expect(
+        getQuestUpdates({
+          newData: { 21: 2 },
+          oldData: [{ id: 21, state: 1 }],
+        }),
+      ).toEqual([{ id: 17229, state: 2, oldState: 1 }]);
+    });
+
+    test("an outdated plugin is a no-op once migrated", () => {
+      expect(
+        getQuestUpdates({
+          newData: { 21: 2 },
+          oldData: [{ id: 17229, state: 2 }],
+        }),
+      ).toEqual([]);
+    });
+
+    test("the new id wins when both are sent", () => {
+      expect(
+        getQuestUpdates({
+          newData: { 21: 0, 17229: 2 },
+          oldData: [{ id: 17229, state: 1 }],
+        }),
+      ).toEqual([{ id: 17229, state: 2, oldState: 1 }]);
+    });
+  });
+
   test("no changes", () => {
     expect(
       getQuestUpdates({
@@ -960,5 +1008,31 @@ describe("ITEM DELTAS", () => {
         forceResync: true,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("GIM GROUP SIZE", () => {
+  test("keeps the stored size when the plugin didn't report one", () => {
+    expect(normalizeGimGroupSize(4, undefined)).toBeUndefined();
+  });
+
+  test("stores the reported size for Group Ironmen", () => {
+    expect(normalizeGimGroupSize(4, 3)).toBe(3);
+    expect(normalizeGimGroupSize(5, 5)).toBe(5);
+    expect(normalizeGimGroupSize(6, 2)).toBe(2);
+  });
+
+  test("stores 0 for Group Ironmen without a group", () => {
+    expect(normalizeGimGroupSize(4, 0)).toBe(0);
+  });
+
+  test("stores null for other account types", () => {
+    expect(normalizeGimGroupSize(0, 0)).toBeNull();
+    expect(normalizeGimGroupSize(1, 3)).toBeNull();
+  });
+
+  test("ignores values that can't be a group size", () => {
+    expect(normalizeGimGroupSize(4, -1)).toBeUndefined();
+    expect(normalizeGimGroupSize(4, 40000)).toBeUndefined();
   });
 });

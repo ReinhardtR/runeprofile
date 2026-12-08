@@ -2,6 +2,7 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { cors } from "hono/cors";
 
 import { InvalidCursorError } from "~/lib/helpers";
+import { edgeCache } from "~/lib/logging";
 import { STATUS } from "~/lib/status";
 
 import { createV1App } from "./app";
@@ -24,6 +25,11 @@ v1.use("*", cors({ origin: "*" }));
 v1.use("*", apiKeyMiddleware);
 v1.use("/accounts/*", v1RateLimiter);
 v1.use("/clans/*", v1RateLimiter);
+// Edge cache for GET responses. The routes already send
+// `Cache-Control: public, max-age=60` (CACHE_HEADER), but without this
+// middleware nothing was cached server-side — every request hit Postgres.
+v1.get("/accounts/*", edgeCache({ cacheName: "v1-api" }));
+v1.get("/clans/*", edgeCache({ cacheName: "v1-api" }));
 
 // --- Mount routes ---
 v1.route("/", accountsRouter);

@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { invalidateDiffCache } from "@/lib/invalidate-diff-cache";
 import { createPetModelKey, createPlayerModelKey } from "@/lib/model-keys";
+import { holder, holderJoin } from "@/lib/pending-names.server";
 import { requireAdmin } from "@/lib/require-admin";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { eq, like, sql } from "drizzle-orm";
@@ -10,6 +11,7 @@ import { eq, like, sql } from "drizzle-orm";
 import {
   achievementDiaryTiers,
   activities,
+  bossRecords,
   combatAchievementTiers,
   combatAchievementVarps,
   items,
@@ -39,6 +41,7 @@ export async function deleteAccount(id: string) {
     db
       .delete(combatAchievementVarps)
       .where(eq(combatAchievementVarps.accountId, id)),
+    db.delete(bossRecords).where(eq(bossRecords.accountId, id)),
     db.delete(items).where(eq(items.accountId, id)),
     db.delete(quests).where(eq(quests.accountId, id)),
     db.delete(skills).where(eq(skills.accountId, id)),
@@ -156,6 +159,10 @@ export async function searchAccounts(q: string) {
     groupName: accounts.groupName,
     forceResync: accounts.forceResync,
     updatedAt: accounts.updatedAt,
+    // Name conflict: the name this account wants, and who currently holds it.
+    pendingUsername: accounts.pendingUsername,
+    holderUsername: holder.username,
+    holderUpdatedAt: holder.updatedAt,
   };
 
   // If it looks like a full UUID, search by id.
@@ -163,6 +170,7 @@ export async function searchAccounts(q: string) {
     return db
       .select(selectFields)
       .from(accounts)
+      .leftJoin(holder, holderJoin)
       .where(eq(accounts.id, raw))
       .limit(1);
   }
@@ -172,6 +180,7 @@ export async function searchAccounts(q: string) {
     return db
       .select(selectFields)
       .from(accounts)
+      .leftJoin(holder, holderJoin)
       .where(like(accounts.id, `${raw}%`))
       .limit(25);
   }
@@ -182,6 +191,7 @@ export async function searchAccounts(q: string) {
   return db
     .select(selectFields)
     .from(accounts)
+    .leftJoin(holder, holderJoin)
     .where(sql`lower(${accounts.username}) like ${`%${term}%`}`)
     .orderBy(
       sql`CASE

@@ -1,14 +1,60 @@
 // The order of tabs, pages and items in this file
 // determine the order it's displayed on the website.
+/**
+ * One kill count or personal best line on a collection log page. The in-game
+ * page's lines come first, in its order (clientscript 2735 builds them); after
+ * them come extra lines the page doesn't show but Chat Commands records (raid
+ * and awakened personal bests, Phosani's, Jad and Zuk times, ...).
+ *
+ * Values come from what the plugin reads out of RuneLite's Chat Commands
+ * plugin: its RS-profile config groups "killcount" / "personalbest", keyed by
+ * the boss name from the game's kill message, lowercased with colons removed
+ * (e.g. "theatre of blood hard mode"). `keys` lists the candidates in order;
+ * the first one the player has a value for wins. `hiscore` (an activity name
+ * from the hiscore API) is for the website, which reads the hiscores itself;
+ * the API's page endpoint never calls them. Personal bests are in seconds.
+ */
+export type CollectionLogCounter = {
+  label: string;
+  /** Compact label for space-constrained output such as the in-game `!log` reply. Falls back to `label`. */
+  shortLabel?: string;
+  type: "kc" | "pb";
+  keys?: string[];
+  hiscore?: string;
+};
 export type CollectionLogPage = {
   name: string;
   items: number[];
-  // currently the app shows kill counts based on the hiscore data
-  // so this object maps the hiscore entries to the kill count entries
-  // key = hiscore entry name, value = kill count label
-  hiscore?: Record<string, string>;
+  counters?: CollectionLogCounter[];
+  /**
+   * Which kill counts the in-game `!log` reply shows, and in what order, by
+   * `shortLabel`. Unlike `counters` this is our own choice, e.g. normal mode
+   * before hard mode, and entry modes left out. Defaults to the page's kill
+   * counts in page order.
+   */
+  logCounters?: string[];
   aliases?: string[];
 };
+/** The page's kill counts that exist on the hiscores, as [hiscore name, label]. */
+export function getHiscoreKillCounts(
+  page: Pick<CollectionLogPage, "counters">,
+): Array<[hiscore: string, label: string]> {
+  return (page.counters ?? []).flatMap((counter) =>
+    counter.type === "kc" && counter.hiscore
+      ? [[counter.hiscore, counter.label] as [string, string]]
+      : [],
+  );
+}
+/** The counters the `!log` reply shows, in its order. */
+export function getLogCounters(
+  page: Pick<CollectionLogPage, "counters" | "logCounters">,
+): CollectionLogCounter[] {
+  const counters = page.counters ?? [];
+  if (!page.logCounters) return counters.filter((c) => c.type === "kc");
+  return page.logCounters.flatMap((shortLabel) =>
+    counters.filter((c) => c.shortLabel === shortLabel),
+  );
+}
 export type CollectionLogTab = {
   name: string;
   pages: CollectionLogPage[];
@@ -20,7 +66,15 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "Abyssal Sire",
         items: [13262, 25624, 7979, 13274, 13275, 13276, 13277, 13265, 4151],
-        hiscore: { "Abyssal Sire": "Abyssal Sire kills" },
+        counters: [
+          {
+            label: "Abyssal Sire kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["abyssal sire"],
+            hiscore: "Abyssal Sire",
+          },
+        ],
         aliases: ["sire"],
       },
       {
@@ -29,13 +83,41 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           22746, 22966, 22988, 22983, 22971, 22973, 22969, 22804, 20849, 23064,
           23077,
         ],
-        hiscore: { "Alchemical Hydra": "Alchemical Hydra kills" },
+        counters: [
+          {
+            label: "Alchemical Hydra kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["alchemical hydra"],
+            hiscore: "Alchemical Hydra",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["alchemical hydra"],
+          },
+        ],
         aliases: ["hydra"],
       },
       {
         name: "Amoxliatl",
         items: [30154, 29889, 29892, 29895],
-        hiscore: { Amoxliatl: "Amoxliatl kills" },
+        counters: [
+          {
+            label: "Amoxliatl kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["amoxliatl"],
+            hiscore: "Amoxliatl",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["amoxliatl"],
+          },
+        ],
         aliases: ["amox"],
       },
       {
@@ -43,7 +125,21 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           29836, 29784, 29782, 29799, 29790, 29792, 29794, 29788, 29786, 29781,
         ],
-        hiscore: { Araxxor: "Araxxor kills" },
+        counters: [
+          {
+            label: "Araxxor kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["araxxor"],
+            hiscore: "Araxxor",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["araxxor"],
+          },
+        ],
         aliases: ["rax"],
       },
       {
@@ -53,86 +149,216 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           4757, 4738, 4714, 4722, 4730, 4751, 4759, 4734, 4710, 4718, 4726,
           4747, 4755, 4740,
         ],
-        hiscore: { "Barrows Chests": "Barrows Chests opened" },
+        counters: [
+          {
+            label: "Barrows Chests opened",
+            shortLabel: "Chests",
+            type: "kc",
+            keys: ["barrows chests"],
+            hiscore: "Barrows Chests",
+          },
+        ],
         aliases: ["barrows"],
       },
       {
         name: "Brutus",
         items: [33124, 33101, 33091, 33093],
-        hiscore: { Brutus: "Brutus kills" },
+        counters: [
+          {
+            label: "Brutus kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["brutus"],
+            hiscore: "Brutus",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["brutus"],
+          },
+        ],
       },
       {
         name: "Bryophyta",
         items: [22372],
-        hiscore: { Bryophyta: "Bryophyta kills" },
+        counters: [
+          {
+            label: "Bryophyta kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["bryophyta"],
+            hiscore: "Bryophyta",
+          },
+        ],
         aliases: ["bryo"],
       },
       {
         name: "Callisto and Artio",
         items: [13178, 12603, 11920, 7158, 27667, 27681],
-        hiscore: { Callisto: "Callisto kills", Artio: "Artio kills" },
+        counters: [
+          {
+            label: "Artio kills",
+            shortLabel: "Artio KC",
+            type: "kc",
+            keys: ["artio"],
+            hiscore: "Artio",
+          },
+          {
+            label: "Callisto kills",
+            shortLabel: "Callisto KC",
+            type: "kc",
+            keys: ["callisto"],
+            hiscore: "Callisto",
+          },
+        ],
+        logCounters: ["Callisto KC", "Artio KC"],
         aliases: ["artio", "art", "cal", "callisto"],
       },
       {
         name: "Cerberus",
         items: [13247, 13227, 13229, 13231, 13245, 13233, 13249],
-        hiscore: { Cerberus: "Cerberus kills" },
+        counters: [
+          {
+            label: "Cerberus kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["cerberus"],
+            hiscore: "Cerberus",
+          },
+        ],
         aliases: ["cerb"],
       },
       {
         name: "Chaos Elemental",
         items: [11995, 11920, 7158],
-        hiscore: { "Chaos Elemental": "Chaos Elemental kills" },
+        counters: [
+          {
+            label: "Chaos Elemental kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["chaos elemental"],
+            hiscore: "Chaos Elemental",
+          },
+        ],
         aliases: ["chaos ele"],
       },
       {
         name: "Chaos Fanatic",
         items: [11995, 11928, 11931],
-        hiscore: { "Chaos Fanatic": "Chaos Fanatic kills" },
+        counters: [
+          {
+            label: "Chaos Fanatic kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["chaos fanatic"],
+            hiscore: "Chaos Fanatic",
+          },
+        ],
         aliases: ["fanatic"],
       },
       {
         name: "Commander Zilyana",
         items: [12651, 11785, 11814, 11838, 13256, 11818, 11820, 11822],
-        hiscore: { "Commander Zilyana": "Commander Zilyana kills" },
+        counters: [
+          {
+            label: "Commander Zilyana kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["commander zilyana"],
+            hiscore: "Commander Zilyana",
+          },
+        ],
         aliases: ["sara", "saradomin", "zilyana", "zily"],
       },
       {
         name: "Corporeal Beast",
         items: [12816, 12819, 12823, 12827, 12833, 12829, 25521],
-        hiscore: { "Corporeal Beast": "Corporeal Beast kills" },
+        counters: [
+          {
+            label: "Corporeal Beast kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["corporeal beast"],
+            hiscore: "Corporeal Beast",
+          },
+        ],
         aliases: ["corp", "corp beast"],
       },
       {
         name: "Crazy Archaeologist",
         items: [11929, 11932, 11990],
-        hiscore: { "Crazy Archaeologist": "Crazy Archaeologist kills" },
+        counters: [
+          {
+            label: "Crazy Archaeologist kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["crazy archaeologist"],
+            hiscore: "Crazy Archaeologist",
+          },
+        ],
         aliases: ["crazy arch"],
       },
       {
         name: "Dagannoth Kings",
         items: [12644, 12643, 12645, 6737, 6733, 6731, 6735, 6739, 6724, 6562],
-        hiscore: {
-          "Dagannoth Rex": "Dagannoth Rex kills",
-          "Dagannoth Prime": "Dagannoth Prime kills",
-          "Dagannoth Supreme": "Dagannoth Supreme kills",
-        },
+        counters: [
+          {
+            label: "Dagannoth Supreme kills",
+            shortLabel: "Supreme KC",
+            type: "kc",
+            keys: ["dagannoth supreme"],
+            hiscore: "Dagannoth Supreme",
+          },
+          {
+            label: "Dagannoth Prime kills",
+            shortLabel: "Prime KC",
+            type: "kc",
+            keys: ["dagannoth prime"],
+            hiscore: "Dagannoth Prime",
+          },
+          {
+            label: "Dagannoth Rex kills",
+            shortLabel: "Rex KC",
+            type: "kc",
+            keys: ["dagannoth rex"],
+            hiscore: "Dagannoth Rex",
+          },
+        ],
         aliases: ["dks"],
       },
       {
         name: "Deranged Archaeologist",
         items: [30895],
-        hiscore: {
-          "Deranged Archaeologist": "Deranged Archaeologist kills",
-        },
+        counters: [
+          {
+            label: "Deranged Archaeologist kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["deranged archaeologist"],
+            hiscore: "Deranged Archaeologist",
+          },
+        ],
         aliases: ["deranged arch"],
       },
       {
         name: "Doom of Mokhaiotl",
         items: [31130, 31088, 31115, 31109, 31099, 31111],
-        hiscore: {
-          "Doom of Mokhaiotl": "Deep delves",
-        },
+        counters: [
+          {
+            label: "Deep delves",
+            shortLabel: "Deep delves",
+            type: "kc",
+            keys: ["doom of mokhaiotl"],
+            hiscore: "Doom of Mokhaiotl",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["doom of mokhaiotl"],
+          },
+        ],
         aliases: ["dom", "doom", "mokha"],
       },
       {
@@ -140,7 +366,33 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           28250, 28321, 26241, 26243, 26245, 28281, 28270, 28333, 28276, 28334,
         ],
-        hiscore: { "Duke Sucellus": "Duke Sucellus kills" },
+        counters: [
+          {
+            label: "Duke Sucellus kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["duke sucellus"],
+            hiscore: "Duke Sucellus",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["duke sucellus"],
+          },
+          {
+            label: "Duke Sucellus (awakened) kills",
+            shortLabel: "Awakened KC",
+            type: "kc",
+            keys: ["duke sucellus (awakened)"],
+          },
+          {
+            label: "Personal Best (awakened)",
+            shortLabel: "Awakened PB",
+            type: "pb",
+            keys: ["duke sucellus (awakened)"],
+          },
+        ],
         aliases: [
           "duke",
           "succ",
@@ -153,22 +405,81 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "The Fight Caves",
         items: [13225, 6570],
-        hiscore: { "TzTok-Jad": "TzTok-Jad kills" },
+        counters: [
+          {
+            label: "TzTok-Jad kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["tztok-jad"],
+            hiscore: "TzTok-Jad",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["tztok-jad"],
+          },
+        ],
         aliases: ["jad", "fight caves", "fc"],
       },
       {
         name: "Fortis Colosseum",
         items: [28960, 28947, 28936, 28939, 28933, 28942, 28919, 28924, 6571],
-        hiscore: { "Sol Heredit": "Sol Heredit kills" },
+        counters: [
+          {
+            label: "Sol Heredit kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["sol heredit"],
+            hiscore: "Sol Heredit",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["sol heredit"],
+          },
+          {
+            label: "Colosseum Glory",
+            shortLabel: "Glory",
+            type: "kc",
+            keys: ["colosseum glory"],
+          },
+        ],
         aliases: ["colo", "sol", "colosseum"],
       },
       {
         name: "The Gauntlet",
         items: [23757, 23956, 4207, 25859, 23859],
-        hiscore: {
-          "The Gauntlet": "Gauntlet completion count",
-          "The Corrupted Gauntlet": "Corrupted Gauntlet completion count",
-        },
+        counters: [
+          {
+            label: "Corrupted Gauntlet completion count",
+            shortLabel: "CG KC",
+            type: "kc",
+            keys: ["corrupted gauntlet"],
+            hiscore: "The Corrupted Gauntlet",
+          },
+          {
+            label: "Gauntlet completion count",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["gauntlet"],
+            hiscore: "The Gauntlet",
+          },
+          {
+            label: "Personal Best Corrupted",
+            shortLabel: "CG PB",
+            type: "pb",
+            keys: ["corrupted gauntlet"],
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["gauntlet"],
+          },
+        ],
+        logCounters: ["KC", "CG KC"],
         aliases: [
           "gaunt",
           "gauntlet",
@@ -181,67 +492,179 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "General Graardor",
         items: [12650, 11832, 11834, 11836, 11812, 11818, 11820, 11822],
-        hiscore: { "General Graardor": "General Graardor kills" },
+        counters: [
+          {
+            label: "General Graardor kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["general graardor"],
+            hiscore: "General Graardor",
+          },
+        ],
         aliases: ["bando", "bandos", "graardor"],
       },
       {
         name: "Giant Mole",
         items: [12646, 7418, 7416, 33382],
-        hiscore: { "Giant Mole": "Giant Mole kills" },
+        counters: [
+          {
+            label: "Giant Mole kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["giant mole"],
+            hiscore: "Giant Mole",
+          },
+        ],
         aliases: ["mole"],
       },
       {
         name: "Grotesque Guardians",
         items: [21748, 21730, 21736, 21739, 21742, 21745, 21726],
-        hiscore: { "Grotesque Guardians": "Grotesque Guardians kills" },
+        counters: [
+          {
+            label: "Grotesque Guardian kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["grotesque guardians"],
+            hiscore: "Grotesque Guardians",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["grotesque guardians"],
+          },
+        ],
         aliases: ["dusk", "dawn", "gargs", "ggs", "gg"],
       },
       {
         name: "Hespori",
         items: [22994, 22883, 22885, 22881],
-        hiscore: { Hespori: "Hespori kills" },
+        counters: [
+          {
+            label: "Hespori kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["hespori"],
+            hiscore: "Hespori",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["hespori"],
+          },
+        ],
         aliases: ["hesp"],
       },
       {
         name: "The Hueycoatl",
         items: [30152, 30070, 30066, 30068, 30085, 30088],
-        hiscore: { "The Hueycoatl": "Hueycoatl kills" },
+        counters: [
+          {
+            label: "Hueycoatl kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["hueycoatl", "the hueycoatl"],
+            hiscore: "The Hueycoatl",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["hueycoatl", "the hueycoatl"],
+          },
+        ],
         aliases: ["hueycoatl", "huey"],
       },
       {
         name: "The Inferno",
         items: [21291, 21295],
-        hiscore: { "TzKal-Zuk": "TzKal-Zuk kills" },
+        counters: [
+          {
+            label: "TzKal-Zuk kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["tzkal-zuk"],
+            hiscore: "TzKal-Zuk",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["tzkal-zuk"],
+          },
+        ],
         aliases: ["zuk", "inferno", "tzkal-zuk"],
       },
       {
         name: "Kalphite Queen",
         items: [12647, 7981, 12885, 7158, 3140, 11920],
-        hiscore: { "Kalphite Queen": "Kalphite Queen kills" },
+        counters: [
+          {
+            label: "Kalphite Queen kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["kalphite queen"],
+            hiscore: "Kalphite Queen",
+          },
+        ],
         aliases: ["kq"],
       },
       {
         name: "King Black Dragon",
         items: [12653, 7980, 11920, 11286],
-        hiscore: { "King Black Dragon": "King Black Dragon kills" },
+        counters: [
+          {
+            label: "King Black Dragon kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["king black dragon"],
+            hiscore: "King Black Dragon",
+          },
+        ],
         aliases: ["kbd"],
       },
       {
         name: "Kraken",
         items: [12655, 12004, 11905, 12007],
-        hiscore: { Kraken: "Kraken kills" },
+        counters: [
+          {
+            label: "Kraken kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["kraken"],
+            hiscore: "Kraken",
+          },
+        ],
         aliases: ["cave kraken"],
       },
       {
         name: "Kree'arra",
         items: [12649, 11826, 11828, 11830, 11810, 11818, 11820, 11822],
-        hiscore: { "Kree'Arra": "Kree'arra kills" },
+        counters: [
+          {
+            label: "Kree'arra kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["kree'arra"],
+            hiscore: "Kree'Arra",
+          },
+        ],
         aliases: ["arma", "kree", "kreearra", "armadyl"],
       },
       {
         name: "K'ril Tsutsaroth",
         items: [12652, 11791, 11824, 11787, 11816, 11818, 11820, 11822],
-        hiscore: { "K'ril Tsutsaroth": "K'ril Tsutsaroth kills" },
+        counters: [
+          {
+            label: "K'ril Tsutsaroth kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["k'ril tsutsaroth"],
+            hiscore: "K'ril Tsutsaroth",
+          },
+        ],
         aliases: ["zammy", "zamorak", "kril", "kril trutsaroth"],
       },
       {
@@ -249,18 +672,73 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           28252, 28325, 26241, 26243, 26245, 28283, 28274, 28332, 28276, 28334,
         ],
-        hiscore: { "The Leviathan": "Leviathan kills" },
+        counters: [
+          {
+            label: "Leviathan kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["leviathan", "the leviathan"],
+            hiscore: "The Leviathan",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["leviathan", "the leviathan"],
+          },
+          {
+            label: "Leviathan (awakened) kills",
+            shortLabel: "Awakened KC",
+            type: "kc",
+            keys: ["leviathan (awakened)"],
+          },
+          {
+            label: "Personal Best (awakened)",
+            shortLabel: "Awakened PB",
+            type: "pb",
+            keys: ["leviathan (awakened)"],
+          },
+        ],
         aliases: ["leviathan", "levi", "lev"],
       },
       {
         name: "The Mad Angel",
-        items: [34027, 34033, 21726, 34042, 34030],
+        items: [34042, 34027, 34033, 21726, 34030],
+        counters: [
+          {
+            label: "Mad Angel kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["mad angel", "the mad angel"],
+            hiscore: "Mad Angel",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["mad angel", "the mad angel"],
+          },
+        ],
         aliases: ["mad angel"],
       },
       {
         name: "Maggot King",
         items: [33642, 33631, 33634],
-        hiscore: { "Maggot King": "Maggot King kills" },
+        counters: [
+          {
+            label: "Maggot King kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["maggot king", "the maggot king"],
+            hiscore: "Maggot King",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["maggot king", "the maggot king"],
+          },
+        ],
         aliases: ["maggot"],
       },
       {
@@ -269,13 +747,35 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           29004, 29007, 29010, 29000, 29013, 29016, 29019, 28988, 29022, 29025,
           29028, 28997, 28991,
         ],
-        hiscore: { "Lunar Chests": "Lunar Chests opened" },
+        counters: [
+          {
+            label: "Lunar Chests opened",
+            shortLabel: "Chests",
+            type: "kc",
+            keys: ["lunar chest", "lunar chests"],
+            hiscore: "Lunar Chests",
+          },
+        ],
         aliases: ["moons", "blood moon", "lunar moon", "eclipse moon"],
       },
       {
         name: "Nex",
         items: [26348, 26370, 26372, 26235, 26376, 26378, 26380, 26231],
-        hiscore: { Nex: "Nex kills" },
+        counters: [
+          {
+            label: "Nex kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["nex"],
+            hiscore: "Nex",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["nex"],
+          },
+        ],
       },
       {
         name: "The Nightmare",
@@ -283,10 +783,34 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           24491, 24417, 24419, 24420, 24421, 24422, 24514, 24511, 24517, 24495,
           25837, 25838,
         ],
-        hiscore: {
-          "Phosani's Nightmare": "Phosani's Nightmare kills",
-          Nightmare: "Nightmare kills",
-        },
+        counters: [
+          {
+            label: "Nightmare kills",
+            shortLabel: "Nightmare KC",
+            type: "kc",
+            keys: ["nightmare"],
+            hiscore: "Nightmare",
+          },
+          {
+            label: "Phosani's Nightmare kills",
+            shortLabel: "Phosani KC",
+            type: "kc",
+            keys: ["phosani's nightmare"],
+            hiscore: "Phosani's Nightmare",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["nightmare"],
+          },
+          {
+            label: "Personal Best (Phosani's)",
+            shortLabel: "Phosani PB",
+            type: "pb",
+            keys: ["phosani's nightmare"],
+          },
+        ],
         aliases: [
           "nightmare",
           "nm",
@@ -303,48 +827,130 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "Obor",
         items: [20756],
-        hiscore: { Obor: "Obor kills" },
+        counters: [
+          {
+            label: "Obor kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["obor"],
+            hiscore: "Obor",
+          },
+        ],
         aliases: ["hill giant"],
       },
       {
         name: "Phantom Muspah",
         items: [27590, 27614, 27627, 27643, 27622, 27616],
-        hiscore: { "Phantom Muspah": "Phantom Muspah kills" },
+        counters: [
+          {
+            label: "Phantom Muspah kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["phantom muspah"],
+            hiscore: "Phantom Muspah",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["phantom muspah"],
+          },
+        ],
         aliases: ["mus", "muspah", "pm", "the grumbler"],
       },
       {
         name: "Royal Titans",
         items: [30622, 30626, 30627, 30637, 30628, 30631, 30640],
-        hiscore: { "The Royal Titans": "Royal Titans kills" },
+        counters: [
+          {
+            label: "Royal Titan kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["royal titans", "the royal titans", "royal titan"],
+            hiscore: "The Royal Titans",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["royal titans", "the royal titans", "royal titan"],
+          },
+        ],
         aliases: ["titans"],
       },
       {
         name: "Sarachnis",
         items: [23495, 23525, 23517, 23528, 33133],
-        hiscore: { Sarachnis: "Sarachnis kills" },
+        counters: [
+          {
+            label: "Sarachnis kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["sarachnis"],
+            hiscore: "Sarachnis",
+          },
+        ],
         aliases: ["saracha", "sarac", "saracnis"],
       },
       {
         name: "Scorpia",
         items: [13181, 11930, 11933, 7158],
-        hiscore: { Scorpia: "Scorpia kills" },
+        counters: [
+          {
+            label: "Scorpia kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["scorpia"],
+            hiscore: "Scorpia",
+          },
+        ],
       },
       {
         name: "Scurrius",
         items: [28801, 28798],
-        hiscore: { Scurrius: "Scurrius kills" },
+        counters: [
+          {
+            label: "Scurrius kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["scurrius"],
+            hiscore: "Scurrius",
+          },
+        ],
         aliases: ["scur", "scurius", "rat"],
       },
       {
         name: "Shellbane Gryphon",
         items: [31285, 32921, 31245, 31235],
-        hiscore: { "Shellbane Gryphon": "Shellbane Gryphon kills" },
+        counters: [
+          {
+            label: "Shellbane Gryphon kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["shellbane gryphon"],
+            hiscore: "Shellbane Gryphon",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["shellbane gryphon"],
+          },
+        ],
         aliases: ["shellbane", "gryphon", "gull"],
       },
       {
         name: "Skotizo",
         items: [21273, 19701, 21275, 19685, 6571, 19677],
-        hiscore: { Skotizo: "Skotizo kills" },
+        counters: [
+          {
+            label: "Skotizo kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["skotizo"],
+            hiscore: "Skotizo",
+          },
+        ],
         aliases: ["skotizos", "totems", "totem"],
       },
       {
@@ -353,15 +959,35 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           25602, 25559, 25592, 25594, 25596, 25598, 25576, 25578, 25580, 25582,
           21028, 25588,
         ],
-        hiscore: { Tempoross: "Tempoross kills" },
+        counters: [
+          {
+            label: "Tempoross kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["tempoross"],
+            hiscore: "Tempoross",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["tempoross"],
+          },
+        ],
         aliases: ["tempoross", "temp"],
       },
       {
         name: "Thermonuclear Smoke Devil",
         items: [12648, 12002, 11998, 3140, 25524],
-        hiscore: {
-          "Thermonuclear Smoke Devil": "Thermonuclear Smoke Devil kills",
-        },
+        counters: [
+          {
+            label: "Thermonuclear Smoke Devil kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["thermonuclear smoke devil"],
+            hiscore: "Thermonuclear Smoke Devil",
+          },
+        ],
         aliases: ["smoke devil", "smoke devils", "thermy", "thermey"],
       },
       {
@@ -369,22 +995,77 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           28248, 28319, 26241, 26243, 26245, 28285, 28268, 28330, 28276, 28334,
         ],
-        hiscore: { Vardorvis: "Vardorvis kills" },
+        counters: [
+          {
+            label: "Vardorvis kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["vardorvis"],
+            hiscore: "Vardorvis",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["vardorvis"],
+          },
+          {
+            label: "Vardorvis (awakened) kills",
+            shortLabel: "Awakened KC",
+            type: "kc",
+            keys: ["vardorvis (awakened)"],
+          },
+          {
+            label: "Personal Best (awakened)",
+            shortLabel: "Awakened PB",
+            type: "pb",
+            keys: ["vardorvis (awakened)"],
+          },
+        ],
         aliases: ["vard", "vardo"],
       },
       {
         name: "Venenatis and Spindel",
         items: [13177, 12605, 11920, 7158, 27670, 27687],
-        hiscore: { Venenatis: "Venenatis kills", Spindel: "Spindel kills" },
+        counters: [
+          {
+            label: "Spindel kills",
+            shortLabel: "Spindel KC",
+            type: "kc",
+            keys: ["spindel"],
+            hiscore: "Spindel",
+          },
+          {
+            label: "Venenatis kills",
+            shortLabel: "Venenatis KC",
+            type: "kc",
+            keys: ["venenatis"],
+            hiscore: "Venenatis",
+          },
+        ],
+        logCounters: ["Venenatis KC", "Spindel KC"],
         aliases: ["spin", "spindel", "vene", "venenatis"],
       },
       {
         name: "Vet'ion and Calvar'ion",
         items: [13179, 12601, 11920, 7158, 27673, 27684],
-        hiscore: {
-          "Vet'ion": "Vet'ion kills",
-          "Calvar'ion": "Calvar'ion kills",
-        },
+        counters: [
+          {
+            label: "Calvar'ion kills",
+            shortLabel: "Calvar'ion KC",
+            type: "kc",
+            keys: ["calvar'ion"],
+            hiscore: "Calvar'ion",
+          },
+          {
+            label: "Vet'ion kills",
+            shortLabel: "Vet'ion KC",
+            type: "kc",
+            keys: ["vet'ion"],
+            hiscore: "Vet'ion",
+          },
+        ],
+        logCounters: ["Vet'ion KC", "Calvar'ion KC"],
         aliases: [
           "calv",
           "calvarion",
@@ -399,7 +1080,21 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "Vorkath",
         items: [21992, 21907, 11286, 22006, 22106, 22111],
-        hiscore: { Vorkath: "Vorkath kills" },
+        counters: [
+          {
+            label: "Vorkath kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["vorkath"],
+            hiscore: "Vorkath",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["vorkath"],
+          },
+        ],
         aliases: ["vork", "vorki"],
       },
       {
@@ -407,7 +1102,33 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           28246, 28323, 26241, 26243, 26245, 28279, 28272, 28331, 28276, 28334,
         ],
-        hiscore: { "The Whisperer": "Whisperer kills" },
+        counters: [
+          {
+            label: "Whisperer kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["whisperer", "the whisperer"],
+            hiscore: "The Whisperer",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["whisperer", "the whisperer"],
+          },
+          {
+            label: "Whisperer (awakened) kills",
+            shortLabel: "Awakened KC",
+            type: "kc",
+            keys: ["whisperer (awakened)"],
+          },
+          {
+            label: "Personal Best (awakened)",
+            shortLabel: "Awakened PB",
+            type: "pb",
+            keys: ["whisperer (awakened)"],
+          },
+        ],
         aliases: ["whisperer", "whisp", "wisp"],
       },
       {
@@ -415,7 +1136,15 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           20693, 20716, 20718, 20704, 20708, 20706, 20710, 20712, 20720, 6739,
         ],
-        hiscore: { Wintertodt: "Wintertodt kills" },
+        counters: [
+          {
+            label: "Wintertodt kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["wintertodt"],
+            hiscore: "Wintertodt",
+          },
+        ],
         aliases: ["wt", "todt"],
       },
       {
@@ -424,12 +1153,34 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           30888, 30775, 30765, 30750, 30753, 30756, 30759, 30806, 30763, 30805,
           30795,
         ],
-        hiscore: { Yama: "Yama kills" },
+        counters: [
+          {
+            label: "Yama kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["yama"],
+            hiscore: "Yama",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["yama"],
+          },
+        ],
       },
       {
         name: "Zalcano",
         items: [23760, 23953, 23908, 6571],
-        hiscore: { Zalcano: "Zalcano kills" },
+        counters: [
+          {
+            label: "Zalcano kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["zalcano"],
+            hiscore: "Zalcano",
+          },
+        ],
         aliases: ["zalc"],
       },
       {
@@ -437,7 +1188,21 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           12921, 13200, 13201, 12936, 12932, 12927, 12922, 12938, 6571, 12934,
         ],
-        hiscore: { Zulrah: "Zulrah kills" },
+        counters: [
+          {
+            label: "Zulrah kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["zulrah"],
+            hiscore: "Zulrah",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["zulrah"],
+          },
+        ],
         aliases: ["zul", "profit snake", "bjs"],
       },
     ],
@@ -452,11 +1217,35 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           21034, 21079, 21012, 21000, 21047, 21027, 6573, 24670, 22388, 22390,
           22392, 22394, 22396,
         ],
-        hiscore: {
-          "Chambers of Xeric": "Chambers of Xeric completions",
-          "Chambers of Xeric: Challenge Mode":
-            "Chambers of Xeric (CM) completions",
-        },
+        counters: [
+          {
+            label: "Chambers of Xeric (CM) completions",
+            shortLabel: "CM KC",
+            type: "kc",
+            keys: ["chambers of xeric challenge mode"],
+            hiscore: "Chambers of Xeric: Challenge Mode",
+          },
+          {
+            label: "Chambers of Xeric completions",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["chambers of xeric"],
+            hiscore: "Chambers of Xeric",
+          },
+          {
+            label: "Personal Best (Challenge Mode)",
+            shortLabel: "CM PB",
+            type: "pb",
+            keys: ["chambers of xeric challenge mode"],
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["chambers of xeric"],
+          },
+        ],
+        logCounters: ["KC", "CM KC"],
         aliases: [
           "cox",
           "xeric",
@@ -472,15 +1261,75 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         ],
       },
       {
+        name: "The Fractured Archive",
+        items: [
+          34646, 34717, 34681, 34727, 34719, 34679, 34675, 34677, 34673, 34671,
+          34669, 34722, 34659, 34661, 34663, 34665, 34667,
+        ],
+        counters: [
+          {
+            label: "Fractured Archive completions",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["fractured archive"],
+            hiscore: "The Fractured Archive",
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["fractured archive"],
+          },
+        ],
+        aliases: ["tfa", "fred", "fractured archive"],
+      },
+      {
         name: "Theatre of Blood",
         items: [
           22473, 22486, 22324, 22481, 22326, 22327, 22328, 22477, 22446, 22494,
           22496, 22498, 22500, 22502, 25746, 25742, 25744,
         ],
-        hiscore: {
-          "Theatre of Blood": "Theatre of Blood completions",
-          "Theatre of Blood: Hard Mode": "Theatre of Blood (Hard) completions",
-        },
+        counters: [
+          {
+            label: "Theatre of Blood (Hard) completions",
+            shortLabel: "HMT KC",
+            type: "kc",
+            keys: ["theatre of blood hard mode"],
+            hiscore: "Theatre of Blood: Hard Mode",
+          },
+          {
+            label: "Theatre of Blood (Entry) completions",
+            shortLabel: "Entry KC",
+            type: "kc",
+            keys: ["theatre of blood entry mode"],
+          },
+          {
+            label: "Theatre of Blood completions",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["theatre of blood"],
+            hiscore: "Theatre of Blood",
+          },
+          {
+            label: "Personal Best (Hard Mode)",
+            shortLabel: "HMT PB",
+            type: "pb",
+            keys: ["theatre of blood hard mode"],
+          },
+          {
+            label: "Personal Best (Entry Mode)",
+            shortLabel: "Entry PB",
+            type: "pb",
+            keys: ["theatre of blood entry mode"],
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["theatre of blood"],
+          },
+        ],
+        logCounters: ["KC", "HMT KC"],
         aliases: [
           "tob",
           "theatre",
@@ -510,11 +1359,47 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           27285, 27289, 30893, 27255, 27248, 27372, 27293, 27257, 27259, 27261,
           27263, 27265, 27377, 27378, 27379, 27380, 27381,
         ],
-        hiscore: {
-          "Tombs of Amascut": "Tombs of Amascut completions",
-          "Tombs of Amascut: Expert Mode":
-            "Tombs of Amascut (Expert) completions",
-        },
+        counters: [
+          {
+            label: "Tombs of Amascut (Expert) completions",
+            shortLabel: "Expert KC",
+            type: "kc",
+            keys: ["tombs of amascut expert mode"],
+            hiscore: "Tombs of Amascut: Expert Mode",
+          },
+          {
+            label: "Tombs of Amascut (Entry) completions",
+            shortLabel: "Entry KC",
+            type: "kc",
+            keys: ["tombs of amascut entry mode"],
+          },
+          {
+            label: "Tombs of Amascut completions",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["tombs of amascut"],
+            hiscore: "Tombs of Amascut",
+          },
+          {
+            label: "Personal Best (Expert Mode)",
+            shortLabel: "Expert PB",
+            type: "pb",
+            keys: ["tombs of amascut expert mode"],
+          },
+          {
+            label: "Personal Best (Entry Mode)",
+            shortLabel: "Entry PB",
+            type: "pb",
+            keys: ["tombs of amascut entry mode"],
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["tombs of amascut"],
+          },
+        ],
+        logCounters: ["KC", "Expert KC"],
         aliases: ["toa", "tomb", "tombs", "raids 3", "tomb of amascut"],
       },
     ],
@@ -528,9 +1413,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           23285, 23288, 23291, 23294, 23297, 23300, 23303, 23306, 23309, 23312,
           23315, 23318, 23321, 23324, 23327, 12297,
         ],
-        hiscore: {
-          "Clue Scrolls (beginner)": "Beginner clues completed",
-        },
+        counters: [
+          {
+            label: "Beginner clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (beginner)",
+          },
+        ],
         aliases: [
           "begs",
           "beg clues",
@@ -560,9 +1450,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           23363, 10404, 10424, 10406, 10426, 10412, 10432, 10414, 10434, 10408,
           10428, 10410, 10430, 10366, 23354, 12297, 23360, 23357, 10280,
         ],
-        hiscore: {
-          "Clue Scrolls (easy)": "Easy clues completed",
-        },
+        counters: [
+          {
+            label: "Easy clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (easy)",
+          },
+        ],
         aliases: [
           "easy clues",
           "easy clue",
@@ -587,9 +1482,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           10422, 12315, 12339, 12317, 12341, 12347, 12343, 12349, 12345, 20275,
           10364, 10282,
         ],
-        hiscore: {
-          "Clue Scrolls (medium)": "Medium clues completed",
-        },
+        counters: [
+          {
+            label: "Medium clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (medium)",
+          },
+        ],
         aliases: [
           "meds",
           "med",
@@ -620,9 +1520,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           12514, 23224, 12518, 12520, 12522, 12524, 19918, 23206, 12379, 10354,
           10284,
         ],
-        hiscore: {
-          "Clue Scrolls (hard)": "Hard clues completed",
-        },
+        counters: [
+          {
+            label: "Hard clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (hard)",
+          },
+        ],
         aliases: [
           "hards",
           "hard clues",
@@ -641,9 +1546,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           12365, 12367, 12369, 23270, 23273, 12357, 12373, 12335, 19991, 19988,
           12540, 12430, 12355, 12432, 12353, 12337, 23246, 23252, 23255,
         ],
-        hiscore: {
-          "Clue Scrolls (elite)": "Elite clues completed",
-        },
+        counters: [
+          {
+            label: "Elite clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (elite)",
+          },
+        ],
         aliases: [
           "elites",
           "elite clues",
@@ -661,9 +1571,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           20086, 20089, 20083, 20125, 20116, 20113, 20122, 20119, 20020, 20023,
           20026, 20032, 20029, 19724, 20110, 20056, 20050, 20053, 20008,
         ],
-        hiscore: {
-          "Clue Scrolls (master)": "Master clues completed",
-        },
+        counters: [
+          {
+            label: "Master clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (master)",
+          },
+        ],
         aliases: [
           "masters",
           "master clues",
@@ -679,9 +1594,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           10348, 10350, 10352, 3481, 3483, 3485, 3486, 3488, 20146, 20149,
           20152, 20155, 20158, 20161,
         ],
-        hiscore: {
-          "Clue Scrolls (hard)": "Hard clues completed",
-        },
+        counters: [
+          {
+            label: "Hard clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (hard)",
+          },
+        ],
         aliases: [
           "hards rare",
           "hard clues rare",
@@ -701,9 +1621,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           3483, 3485, 3486, 3488, 20146, 20149, 20152, 20155, 20158, 20161,
           23258, 23261, 23264, 23267, 23276, 23279, 23282, 20005, 12371,
         ],
-        hiscore: {
-          "Clue Scrolls (elite)": "Elite clues completed",
-        },
+        counters: [
+          {
+            label: "Elite clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (elite)",
+          },
+        ],
         aliases: [
           "elites rare",
           "elite clues rare",
@@ -724,9 +1649,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           20146, 20149, 20152, 20155, 20158, 20161, 23258, 23261, 23264, 23267,
           23276, 23279, 23282, 20059, 20017,
         ],
-        hiscore: {
-          "Clue Scrolls (master)": "Master clues completed",
-        },
+        counters: [
+          {
+            label: "Master clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (master)",
+          },
+        ],
         aliases: [
           "master treasure trails rare",
           "masters rare",
@@ -749,9 +1679,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           12406, 12404, 12405, 12403, 12408, 12407, 12409, 12642, 12410, 21387,
           7329, 7330, 7331, 10326, 10327, 20238, 10476,
         ],
-        hiscore: {
-          "Clue Scrolls (all)": "Total clues completed",
-        },
+        counters: [
+          {
+            label: "Total clues completed",
+            shortLabel: "KC",
+            type: "kc",
+            hiscore: "Clue Scrolls (all)",
+          },
+        ],
         aliases: ["shared rewards", "shared clue", "shared clues", "shared"],
       },
       {
@@ -815,6 +1750,15 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           26901, 26792, 26798, 26813, 26807, 26809, 26811, 26850, 26852, 26854,
           26856, 26815, 26822, 26820, 26908, 26912, 26910,
         ],
+        counters: [
+          {
+            label: "Rifts closed",
+            shortLabel: "Rifts",
+            type: "kc",
+            keys: ["guardians of the rift"],
+            hiscore: "Rifts closed",
+          },
+        ],
         aliases: [
           "guardian of the rift",
           "gotr",
@@ -829,6 +1773,20 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           24711, 24719, 24721, 24723, 24725, 24727, 24731, 24729, 24733, 24740,
           24844, 24763, 24765, 24767, 24769, 24771,
+        ],
+        counters: [
+          {
+            label: "Grand Hallowed Coffins opened",
+            shortLabel: "Coffins",
+            type: "kc",
+            keys: ["hallowed sepulchre"],
+          },
+          {
+            label: "Personal Best",
+            shortLabel: "PB",
+            type: "pb",
+            keys: ["hallowed sepulchre"],
+          },
         ],
         aliases: ["hs", "sepc", "sepulchre"],
       },
@@ -939,7 +1897,7 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           21509, 13071, 23495, 23760, 23757, 24491, 25348, 25602, 26348, 26901,
           27352, 27590, 28246, 28250, 28248, 28252, 28801, 28960, 28962, 29836,
           30152, 30154, 30622, 30888, 31130, 31283, 31285, 33124, 33642, 34040,
-          34042,
+          34042, 34646,
         ],
         aliases: ["all pets", "pets", "pet"],
       },
@@ -1028,6 +1986,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "Hunter Guild",
         items: [28962, 29309, 29263, 29265, 29267, 29269],
+        counters: [
+          {
+            label: "Rumours Completed",
+            shortLabel: "Rumours",
+            type: "kc",
+            keys: ["hunter rumours"],
+          },
+        ],
       },
       {
         name: "Lost Schematics",
@@ -1072,6 +2038,17 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         aliases: ["ocean encounter"],
       },
       {
+        name: "Prison of Ræun",
+        items: [35033, 35027, 35029],
+        aliases: [
+          "prison of raeun",
+          "prison of rauen",
+          "raeun",
+          "rauen",
+          "prison",
+        ],
+      },
+      {
         name: "Random Events",
         items: [
           6654, 6655, 6656, 6180, 6181, 6182, 7592, 7593, 7594, 7595, 7596,
@@ -1097,7 +2074,7 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         name: "Sailing Miscellaneous",
         items: [
           31996, 31406, 31916, 31946, 31952, 31954, 31959, 31961, 31949, 32115,
-          31989, 33074,
+          31989, 33074, 35031,
         ],
         aliases: ["sailing misc"],
       },
@@ -1125,9 +2102,7 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       },
       {
         name: "Skilling Pets",
-        items: [
-          13320, 13321, 13322, 13324, 20659, 20661, 20663, 20665, 31283, 34040,
-        ],
+        items: [13320, 13321, 13322, 13324, 20659, 20661, 20663, 20665, 31283],
         aliases: [
           "skilling pet",
           "skill pets",
@@ -1142,14 +2117,15 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         name: "Slayer",
         items: [
           7975, 7976, 7977, 7978, 7979, 20724, 21270, 20736, 20730, 4151, 4153,
-          6665, 6666, 11037, 11902, 20727, 8901, 21646, 21643, 21637, 6809,
-          10589, 11286, 4119, 4121, 4123, 4125, 4127, 4129, 4131, 11840, 13265,
-          11908, 12004, 11235, 12002, 3140, 20849, 21028, 21009, 22804, 22963,
-          22960, 22957, 22988, 22971, 22973, 22969, 4109, 4111, 4113, 4115,
-          4117, 4099, 4101, 4103, 4105, 4107, 23047, 23050, 23053, 23056, 23059,
-          24268, 32876, 24288, 24291, 24294, 24777, 26225, 26221, 26223, 26227,
-          26229, 28583, 29084, 29455, 29806, 29889, 29892, 29895, 30957, 31081,
-          31084, 31086, 31996, 31243, 31235, 33663, 33661,
+          6665, 6666, 11037, 11902, 34401, 20727, 8901, 21646, 21643, 21637,
+          6809, 10589, 11286, 4119, 4121, 4123, 4125, 4127, 4129, 4131, 11840,
+          13265, 11908, 12004, 11235, 12002, 3140, 20849, 21028, 21009, 22804,
+          22963, 22960, 22957, 22988, 22971, 22973, 22969, 4109, 4111, 4113,
+          4115, 4117, 4099, 4101, 4103, 4105, 4107, 23047, 23050, 23053, 23056,
+          23059, 24268, 32876, 24288, 24291, 24294, 24777, 26225, 26221, 26223,
+          26227, 26229, 28583, 29084, 29455, 29806, 29889, 29892, 29895, 30957,
+          31081, 31084, 31086, 31996, 31243, 31235, 33663, 33661, 34404, 34410,
+          34416, 34422,
         ],
         aliases: ["slay"],
       },
@@ -1185,7 +2161,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   2366: "Shield left half",
   2577: "Ranger boots",
   2579: "Wizard boots",
-  2581: "Robin hood hat",
+  2581: "Robin Hood hat",
   2583: "Black platebody (t)",
   2585: "Black platelegs (t)",
   2587: "Black full helm (t)",
@@ -1542,18 +2518,18 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   10324: "Bob's purple shirt",
   10326: "Purple firelighter",
   10327: "White firelighter",
-  10330: "3rd age range top",
-  10332: "3rd age range legs",
-  10334: "3rd age range coif",
-  10336: "3rd age vambraces",
-  10338: "3rd age robe top",
-  10340: "3rd age robe",
-  10342: "3rd age mage hat",
-  10344: "3rd age amulet",
-  10346: "3rd age platelegs",
-  10348: "3rd age platebody",
-  10350: "3rd age full helmet",
-  10352: "3rd age kiteshield",
+  10330: "3rd Age range top",
+  10332: "3rd Age range legs",
+  10334: "3rd Age range coif",
+  10336: "3rd Age vambraces",
+  10338: "3rd Age robe top",
+  10340: "3rd Age robe",
+  10342: "3rd Age mage hat",
+  10344: "3rd Age amulet",
+  10346: "3rd Age platelegs",
+  10348: "3rd Age platebody",
+  10350: "3rd Age full helmet",
+  10352: "3rd Age kiteshield",
   10354: "Amulet of glory (t4)",
   10364: "Strength amulet (t)",
   10366: "Amulet of magic (t)",
@@ -1665,7 +2641,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   11666: "Void seal(8)",
   11785: "Armadyl crossbow",
   11787: "Steam battlestaff",
-  11791: "Staff of the dead",
+  11791: "Staff of the Dead",
   11810: "Armadyl hilt",
   11812: "Bandos hilt",
   11814: "Saradomin hilt",
@@ -1682,7 +2658,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   11836: "Bandos boots",
   11838: "Saradomin sword",
   11840: "Dragon boots",
-  11849: "Mark of grace",
+  11849: "Mark of Grace",
   11850: "Graceful hood",
   11852: "Graceful cape",
   11854: "Graceful top",
@@ -1701,7 +2677,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   11900: "Decorative armour",
   11901: "Decorative armour",
   11902: "Leaf-bladed sword",
-  11905: "Trident of the seas (full)",
+  11905: "Trident of the Seas (full)",
   11908: "Uncharged trident",
   11920: "Dragon pickaxe",
   11928: "Odium shard 1",
@@ -1716,7 +2692,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   11998: "Smoke battlestaff",
   12002: "Occult necklace",
   12004: "Kraken tentacle",
-  12007: "Jar of dirt",
+  12007: "Jar of Dirt",
   12013: "Prospector helmet",
   12014: "Prospector jacket",
   12015: "Prospector legs",
@@ -1834,13 +2810,13 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   12409: "Tai bwo wannai teleport",
   12410: "Iorwerth camp teleport",
   12411: "Mos le'harmless teleport",
-  12422: "3rd age wand",
-  12424: "3rd age bow",
-  12426: "3rd age longsword",
+  12422: "3rd Age wand",
+  12424: "3rd Age bow",
+  12426: "3rd Age longsword",
   12428: "Penguin mask",
   12430: "Afro",
   12432: "Top hat",
-  12437: "3rd age cloak",
+  12437: "3rd Age cloak",
   12439: "Royal sceptre",
   12441: "Musketeer tabard",
   12443: "Musketeer pants",
@@ -1912,19 +2888,19 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   12638: "Zamorak halo",
   12639: "Guthix halo",
   12642: "Lumberyard teleport",
-  12643: "Pet dagannoth supreme",
-  12644: "Pet dagannoth prime",
-  12645: "Pet dagannoth rex",
-  12646: "Baby mole",
-  12647: "Kalphite princess",
-  12648: "Pet smoke devil",
-  12649: "Pet kree'arra",
-  12650: "Pet general graardor",
-  12651: "Pet zilyana",
-  12652: "Pet k'ril tsutsaroth",
-  12653: "Prince black dragon",
-  12655: "Pet kraken",
-  12703: "Pet penance queen",
+  12643: "Pet Dagannoth Supreme",
+  12644: "Pet Dagannoth Prime",
+  12645: "Pet Dagannoth Rex",
+  12646: "Baby Mole",
+  12647: "Kalphite Princess",
+  12648: "Pet Smoke Devil",
+  12649: "Pet Kree'arra",
+  12650: "Pet General Graardor",
+  12651: "Pet Zilyana",
+  12652: "Pet K'ril Tsutsaroth",
+  12653: "Prince Black Dragon",
+  12655: "Pet Kraken",
+  12703: "Pet Penance Queen",
   12757: "Blue dark bow paint",
   12759: "Green dark bow paint",
   12761: "Yellow dark bow paint",
@@ -1941,14 +2917,14 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   12829: "Spirit shield",
   12833: "Holy elixir",
   12849: "Granite clamp",
-  12851: "Amulet of the damned (full)",
-  12885: "Jar of sand",
-  12921: "Pet snakeling",
+  12851: "Amulet of the Damned (full)",
+  12885: "Jar of Sand",
+  12921: "Pet Snakeling",
   12922: "Tanzanite fang",
   12927: "Serpentine visage",
   12932: "Magic fang",
   12934: "Zulrah's scales",
-  12936: "Jar of swamp",
+  12936: "Jar of Swamp",
   12938: "Zul-andra teleport",
   12954: "Dragon defender",
   13071: "Chompy chick",
@@ -1960,13 +2936,13 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   13181: "Scorpia's offspring",
   13200: "Tanzanite mutagen",
   13201: "Magma mutagen",
-  13225: "Tzrek-jad",
+  13225: "TzRek-Jad",
   13226: "Herb sack",
   13227: "Eternal crystal",
   13229: "Pegasian crystal",
   13231: "Primordial crystal",
   13233: "Smouldering stone",
-  13245: "Jar of souls",
+  13245: "Jar of Souls",
   13247: "Hellpuppy",
   13249: "Key master teleport",
   13256: "Saradomin's light",
@@ -1979,7 +2955,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   13274: "Bludgeon spine",
   13275: "Bludgeon claw",
   13276: "Bludgeon axon",
-  13277: "Jar of miasma",
+  13277: "Jar of Miasma",
   13320: "Heron",
   13321: "Rock golem",
   13322: "Beaver",
@@ -2029,7 +3005,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   19681: "Dark totem middle",
   19683: "Dark totem top",
   19685: "Dark totem",
-  19701: "Jar of darkness",
+  19701: "Jar of Darkness",
   19707: "Amulet of eternal glory",
   19724: "Left eye patch",
   19730: "Bloodhound",
@@ -2064,8 +3040,8 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   20002: "Dragon scimitar ornament kit",
   20005: "Ring of nature",
   20008: "Fancy tiara",
-  20011: "3rd age axe",
-  20014: "3rd age pickaxe",
+  20011: "3rd Age axe",
+  20014: "3rd Age pickaxe",
   20017: "Ring of coins",
   20020: "Lesser demon mask",
   20023: "Greater demon mask",
@@ -2160,7 +3136,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   20520: "Elder chaos robe",
   20590: "Stale baguette",
   20595: "Elder chaos hood",
-  20659: "Giant squirrel",
+  20659: "Giant Squirrel",
   20661: "Tangleroot",
   20663: "Rocky",
   20665: "Rift guardian",
@@ -2170,7 +3146,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   20708: "Pyromancer hood",
   20710: "Pyromancer boots",
   20712: "Warm gloves",
-  20716: "Tome of fire (empty)",
+  20716: "Tome of Fire (empty)",
   20718: "Burnt page",
   20720: "Bruma torch",
   20724: "Imbued heart",
@@ -2184,7 +3160,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   20997: "Twisted bow",
   21000: "Twisted buckler",
   21003: "Elder maul",
-  21009: "Dragon sword",
+  21009: "Dragon shortsword",
   21012: "Dragon hunter crossbow",
   21015: "Dinh's bulwark",
   21018: "Ancestral hat",
@@ -2206,7 +3182,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   21270: "Eternal gem",
   21273: "Skotos",
   21275: "Dark claw",
-  21291: "Jal-nib-rek",
+  21291: "Jal-Nib-Rek",
   21295: "Infernal cape",
   21298: "Obsidian helmet",
   21301: "Obsidian platebody",
@@ -2238,7 +3214,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   21736: "Granite gloves",
   21739: "Granite ring",
   21742: "Granite hammer",
-  21745: "Jar of stone",
+  21745: "Jar of Stone",
   21748: "Noon",
   21802: "Revenant cave teleport",
   21804: "Ancient crystal",
@@ -2254,7 +3230,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   22006: "Skeletal visage",
   22100: "Dragon metal slice",
   22103: "Dragon metal lump",
-  22106: "Jar of decay",
+  22106: "Jar of Decay",
   22111: "Dragonbone necklace",
   22231: "Dragon boots ornament kit",
   22236: "Dragon platebody ornament kit",
@@ -2276,10 +3252,10 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   22394: "Xeric's general",
   22396: "Xeric's champion",
   22446: "Vial of blood",
-  22473: "Lil' zik",
+  22473: "Lil' Zik",
   22477: "Avernic defender hilt",
   22481: "Sanguinesti staff (uncharged)",
-  22486: "Scythe of vitur (uncharged)",
+  22486: "Scythe of Vitur (uncharged)",
   22494: "Sinhaza shroud tier 1",
   22496: "Sinhaza shroud tier 2",
   22498: "Sinhaza shroud tier 3",
@@ -2289,7 +3265,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   22547: "Craw's bow (u)",
   22552: "Thammaron's sceptre (u)",
   22557: "Amulet of avarice",
-  22746: "Ikkle hydra",
+  22746: "Ikkle Hydra",
   22804: "Dragon knife",
   22838: "Fish sack",
   22840: "Golden tench",
@@ -2315,9 +3291,9 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   23053: "Mystic robe bottom (dusk)",
   23056: "Mystic gloves (dusk)",
   23059: "Mystic boots (dusk)",
-  23064: "Jar of chemicals",
+  23064: "Jar of Chemicals",
   23077: "Alchemical hydra heads",
-  23185: "Ring of 3rd age",
+  23185: "Ring of 3rd Age",
   23188: "Guthix d'hide shield",
   23191: "Saradomin d'hide shield",
   23194: "Zamorak d'hide shield",
@@ -2334,7 +3310,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   23227: "Rune defender ornament kit",
   23232: "Tzhaar-ket-om ornament kit",
   23237: "Berserker necklace ornament kit",
-  23242: "3rd age plateskirt",
+  23242: "3rd Age plateskirt",
   23246: "Fremennik kilt",
   23249: "Rangers' tights",
   23252: "Giant boot",
@@ -2360,19 +3336,19 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   23312: "Sandwich lady hat",
   23315: "Sandwich lady top",
   23318: "Sandwich lady bottom",
-  23321: "Rune scimitar ornament kit (guthix)",
-  23324: "Rune scimitar ornament kit (saradomin)",
-  23327: "Rune scimitar ornament kit (zamorak)",
-  23336: "3rd age druidic robe top",
-  23339: "3rd age druidic robe bottoms",
-  23342: "3rd age druidic staff",
-  23345: "3rd age druidic cloak",
+  23321: "Rune scimitar ornament kit (Guthix)",
+  23324: "Rune scimitar ornament kit (Saradomin)",
+  23327: "Rune scimitar ornament kit (Zamorak)",
+  23336: "3rd Age druidic robe top",
+  23339: "3rd Age druidic robe bottoms",
+  23342: "3rd Age druidic staff",
+  23345: "3rd Age druidic cloak",
   23348: "Tormented ornament kit",
   23351: "Cape of skulls",
   23354: "Amulet of power (t)",
   23357: "Rain bow",
   23360: "Ham joint",
-  23363: "Staff of bob the cat",
+  23363: "Staff of Bob the Cat",
   23366: "Black platebody (h1)",
   23369: "Black platebody (h2)",
   23372: "Black platebody (h3)",
@@ -2391,8 +3367,8 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   23413: "Climbing boots (g)",
   23495: "Sraracha",
   23517: "Giant egg sac(full)",
-  23522: "Mask of ranul",
-  23525: "Jar of eyes",
+  23522: "Mask of Ranul",
+  23525: "Jar of Eyes",
   23528: "Sarachnis cudgel",
   23757: "Youngllef",
   23760: "Smolcano",
@@ -2433,8 +3409,8 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   24420: "Inquisitor's hauberk",
   24421: "Inquisitor's plateskirt",
   24422: "Nightmare staff",
-  24491: "Little nightmare",
-  24495: "Jar of dreams",
+  24491: "Little Nightmare",
+  24495: "Jar of Dreams",
   24511: "Harmonised orb",
   24514: "Volatile orb",
   24517: "Eldritch orb",
@@ -2463,10 +3439,10 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   24865: "Skeleton monkey",
   24866: "Kruk jr",
   24867: "Princely monkey",
-  24868: "Golden armadyl special attack",
-  24869: "Golden bandos special attack",
-  24870: "Golden saradomin special attack",
-  24871: "Golden zamorak special attack",
+  24868: "Golden Armadyl special attack",
+  24869: "Golden Bandos special attack",
+  24870: "Golden Saradomin special attack",
+  24871: "Golden Zamorak special attack",
   24872: "Carpenter's helmet",
   24874: "Carpenter's shirt",
   24876: "Carpenter's trousers",
@@ -2487,7 +3463,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   25174: "Decorative full helm",
   25340: "Ectoplasmator",
   25346: "Soul cape",
-  25348: "Lil' creator",
+  25348: "Lil' Creator",
   25434: "Zealot's robe top",
   25436: "Zealot's robe bottom",
   25438: "Zealot's helm",
@@ -2499,12 +3475,12 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   25454: "Gold locks",
   25474: "Tree wizards' journal",
   25476: "Bloody notes",
-  25521: "Jar of spirits",
-  25524: "Jar of smoke",
+  25521: "Jar of Spirits",
+  25524: "Jar of Smoke",
   25539: "Celestial ring (uncharged)",
   25547: "Star fragment",
   25559: "Big harpoonfish",
-  25576: "Tome of water (empty)",
+  25576: "Tome of Water (empty)",
   25578: "Soaked page",
   25580: "Tackle box",
   25582: "Fish barrel",
@@ -2573,10 +3549,10 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   26815: "Ring of the elements",
   26820: "Guardian's eye",
   26822: "Abyssal lantern",
-  26850: "Hat of the eye",
-  26852: "Robe top of the eye",
-  26854: "Robe bottoms of the eye",
-  26856: "Boots of the eye",
+  26850: "Hat of the Eye",
+  26852: "Robe top of the Eye",
+  26854: "Robe bottoms of the Eye",
+  26856: "Boots of the Eye",
   26901: "Abyssal protector",
   26908: "Intricate pouch",
   26910: "Tarnished locket",
@@ -2602,17 +3578,17 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   27263: "Icthlarin's shroud (tier 4)",
   27265: "Icthlarin's shroud (tier 5)",
   27277: "Tumeken's shadow (uncharged)",
-  27279: "Thread of elidinis",
-  27283: "Breach of the scarab",
-  27285: "Eye of the corruptor",
-  27289: "Jewel of the sun",
+  27279: "Thread of Elidinis",
+  27283: "Breach of the Scarab",
+  27285: "Eye of the Corruptor",
+  27289: "Jewel of the Sun",
   27293: "Cache of runes",
   27352: "Tumeken's guardian",
   27372: "Masori crafting kit",
-  27377: "Remnant of akkha",
-  27378: "Remnant of ba-ba",
-  27379: "Remnant of kephri",
-  27380: "Remnant of zebak",
+  27377: "Remnant of Akkha",
+  27378: "Remnant of Ba-Ba",
+  27379: "Remnant of Kephri",
+  27380: "Remnant of Zebak",
   27381: "Ancient remnant",
   27590: "Muphin",
   27614: "Venator shard",
@@ -2620,9 +3596,9 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   27622: "Frozen cache",
   27627: "Ancient icon",
   27643: "Charged ice",
-  27667: "Claws of callisto",
-  27670: "Fangs of venenatis",
-  27673: "Skull of vet'ion",
+  27667: "Claws of Callisto",
+  27670: "Fangs of Venenatis",
+  27673: "Skull of Vet'ion",
   27681: "Voidwaker hilt",
   27684: "Voidwaker blade",
   27687: "Voidwaker gem",
@@ -2650,7 +3626,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   28283: "Venator vestige",
   28285: "Ultor vestige",
   28319: "Executioner's axe head",
-  28321: "Eye of the duke",
+  28321: "Eye of the Duke",
   28323: "Siren's staff",
   28325: "Leviathan's lure",
   28330: "Strangled tablet",
@@ -2672,28 +3648,28 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   28798: "Scurrius' spine",
   28801: "Scurry",
   28813: "Broken zombie axe",
-  28919: "Tonalztics of ralos (uncharged)",
+  28919: "Tonalztics of Ralos (uncharged)",
   28924: "Sunfire splinters",
   28933: "Sunfire fanatic helm",
   28936: "Sunfire fanatic cuirass",
   28939: "Sunfire fanatic chausses",
   28942: "Echo crystal",
   28947: "Dizana's quiver (uncharged)",
-  28960: "Smol heredit",
+  28960: "Smol Heredit",
   28962: "Quetzin",
-  28988: "Blue moon spear",
+  28988: "Blue Moon spear",
   28991: "Atlatl dart",
   28997: "Dual macuahuitl",
   29000: "Eclipse atlatl",
-  29004: "Eclipse moon chestplate",
-  29007: "Eclipse moon tassets",
-  29010: "Eclipse moon helm",
-  29013: "Blue moon chestplate",
-  29016: "Blue moon tassets",
-  29019: "Blue moon helm",
-  29022: "Blood moon chestplate",
-  29025: "Blood moon tassets",
-  29028: "Blood moon helm",
+  29004: "Eclipse Moon chestplate",
+  29007: "Eclipse Moon tassets",
+  29010: "Eclipse Moon helm",
+  29013: "Blue Moon chestplate",
+  29016: "Blue Moon tassets",
+  29019: "Blue Moon helm",
+  29022: "Blood Moon chestplate",
+  29025: "Blood Moon tassets",
+  29028: "Blood Moon helm",
   29084: "Sulphur blades",
   29263: "Guild hunter headwear",
   29265: "Guild hunter top",
@@ -2708,7 +3684,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   29781: "Coagulated venom",
   29782: "Spider cave teleport",
   29784: "Araxyte venom sac",
-  29786: "Jar of venom",
+  29786: "Jar of Venom",
   29788: "Araxyte head",
   29790: "Noxious point",
   29792: "Noxious blade",
@@ -2717,7 +3693,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   29806: "Aranea boots",
   29836: "Nid",
   29889: "Glacial temotli",
-  29892: "Pendant of ates (inert)",
+  29892: "Pendant of Ates (inert)",
   29895: "Frozen tear",
   29974: "Prescription goggles",
   29978: "Alchemist labcoat",
@@ -2734,7 +3710,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   30054: "Graceful legs",
   30057: "Graceful gloves",
   30060: "Graceful boots",
-  30066: "Tome of earth (empty)",
+  30066: "Tome of Earth (empty)",
   30068: "Soiled page",
   30070: "Dragon hunter wand",
   30085: "Hueycoatl hide",
@@ -2761,7 +3737,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   30805: "Dossier",
   30806: "Rite of vile transference",
   30888: "Yami",
-  30893: "Jewel of amascut",
+  30893: "Jewel of Amascut",
   30895: "Steel ring",
   30902: "Minor beginner scroll case",
   30904: "Major beginner scroll case",
@@ -2788,10 +3764,10 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   31099: "Mokhaiotl waystone",
   31109: "Mokhaiotl cloth",
   31111: "Demon tear",
-  31115: "Eye of ayak (uncharged)",
+  31115: "Eye of Ayak (uncharged)",
   31130: "Dom",
   31235: "Gryphon feather",
-  31243: "Horn of plenty (empty)",
+  31243: "Horn of Plenty (empty)",
   31245: "Belle's folly (tarnished)",
   31283: "Soup",
   31285: "Gull",
@@ -2810,7 +3786,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   31745: "Captured wind mote",
   31746: "Gurtob's fabric roll",
   31756: "Serrated key",
-  31757: "Heart of ithell",
+  31757: "Heart of Ithell",
   31758: "Gwyna's fabric roll",
   31770: "Tiny pearl",
   31773: "Small pearl",
@@ -2872,7 +3848,7 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   32869: "Mouldy doll",
   32870: "Smashed mirror",
   32876: "Aquanite tendon",
-  32921: "Jar of feathers",
+  32921: "Jar of Feathers",
   33074: "Facility bottle (empty)",
   33091: "Bottomless milk bucket (empty)",
   33093: "Cow slippers",
@@ -2889,10 +3865,36 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
   33663: "Venator tooth",
   34024: "Jeweller's chisel",
   34027: "Hallowfell",
-  34030: "Jar of light",
+  34030: "Jar of Light",
   34033: "Ardeaglais teleport",
-  34040: "Mr mcgroot",
+  34040: "Mr McGroot",
   34042: "Aggy",
+  34401: "Necklace of Fangs",
+  34404: "Air diamond",
+  34410: "Water sapphire",
+  34416: "Earth emerald",
+  34422: "Fire ruby",
+  34646: "Orion",
+  34659: "Living record (tier 1)",
+  34661: "Living record (tier 2)",
+  34663: "Living record (tier 3)",
+  34665: "Living record (tier 4)",
+  34667: "Living record (tier 5)",
+  34669: "Ascension shards",
+  34671: "Fragment of living earth",
+  34673: "Fragment of deep water",
+  34675: "Fragment of whispering wind",
+  34677: "Fragment of burning fire",
+  34679: "Horn of Bran",
+  34681: "Ascension crossbows",
+  34717: "Obligator (uncharged)",
+  34719: "Rondache",
+  34722: "Archivist's folio (inert)",
+  34727: "Zorya's tome (uncharged)",
+  35027: "Fremennik graceful ornament kit",
+  35029: "Fremennik sail fabric",
+  35031: "Ghostly sail fabric",
+  35033: "Sunken treasure",
 };
 
 export const COLLECTION_LOG_ITEM_IDS =

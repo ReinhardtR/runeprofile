@@ -40,6 +40,7 @@ import {
 
 import { AddActivityDialog } from "./AddActivityDialog";
 import { EditActivityDialog } from "./EditActivityDialog";
+import { ResendToDiscordDialog } from "./ResendToDiscordDialog";
 import { deleteAccountActivities } from "./actions";
 
 type Activity = {
@@ -407,6 +408,10 @@ export function AccountActivitiesTable({
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+          <ResendToDiscordDialog
+            accountId={accountId}
+            activityIds={selectedIds}
+          />
         </div>
       )}
 

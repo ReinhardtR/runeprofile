@@ -33,3 +33,6 @@ yarn-error.log*
 
 # Claude Code
 .claude/worktrees/
+
+# PGlite data directories from local test runs
+.pglite/

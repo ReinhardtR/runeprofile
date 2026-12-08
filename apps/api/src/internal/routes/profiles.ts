@@ -1,9 +1,13 @@
 import { eq } from "drizzle-orm";
-import { cache } from "hono/cache";
+import { rateLimiter } from "hono-rate-limiter";
 import { z } from "zod";
 
 import { accounts, drizzle, lower } from "@runeprofile/db";
-import { AccountTypes, ValuableDropEventSchema } from "@runeprofile/runescape";
+import {
+  AccountTypes,
+  ValuableDropEventSchema,
+  resolveAccountType,
+} from "@runeprofile/runescape";
 
 import { sendActivityMessages } from "~/internal/discord/messages/send";
 import { modelsRouter } from "~/internal/routes/models";
@@ -11,6 +15,10 @@ import { addActivities } from "~/lib/activity-log/add-activities";
 import { checkActivityEvents } from "~/lib/activity-log/check-activity-events";
 import { deleteActivity } from "~/lib/activity-log/delete-activity";
 import { getActivities } from "~/lib/activity-log/get-activities";
+import {
+  bossRecordsInputSchema,
+  upsertBossRecords,
+} from "~/lib/boss-records/boss-records";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 import {
   RuneProfileAccountNotFoundError,
@@ -22,6 +30,7 @@ import {
   detectItemDiscrepancies,
   storeItemDiscrepancy,
 } from "~/lib/item-discrepancies";
+import { edgeCache, logFields } from "~/lib/logging";
 import { deleteProfile } from "~/lib/profiles/delete-profile";
 import {
   buildUpdatedDiffProfile,
@@ -48,21 +57,49 @@ import {
   validator,
 } from "~/lib/validation";
 
+// Per-IP limit on search
+const searchRateLimiter = rateLimiter<{ Bindings: Env }>({
+  binding: (c) => c.env.SEARCH_RATE_LIMIT,
+  keyGenerator: (c) =>
+    c.req.header("cf-connecting-ip") ??
+    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "",
+  message: { code: "RateLimitExceeded", message: "Too many requests" },
+  statusCode: 429,
+});
+
 export const profilesRouter = newRouter()
-  .get("/", validator("query", z.object({ q: z.string() })), async (c) => {
-    const db = drizzle(c.env.HYPERDRIVE);
-    const { q } = c.req.valid("query");
+  .get(
+    "/",
+    searchRateLimiter,
+    validator("query", z.object({ q: z.string() })),
+    edgeCache({
+      cacheName: "profile-search",
+      cacheControl: "public, max-age=30, s-maxage=60",
+    }),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { q } = c.req.valid("query");
 
-    const profiles = await searchProfiles(db, q);
+      const profiles = await searchProfiles(db, q);
+      logFields(c, { search_query: q, result_count: profiles.length });
 
-    return c.json(profiles, STATUS.OK);
-  })
+      return c.json(profiles, STATUS.OK);
+    },
+  )
   .get(
     "/accounts/:id",
     validator("param", z.object({ id: accountIdSchema })),
+    // max-age lets the RuneLite plugin's OkHttp disk cache serve repeat polls
+    // without any network round-trip
+    edgeCache({
+      cacheName: "account-info",
+      cacheControl: "public, max-age=300, s-maxage=60",
+    }),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
       const { id } = c.req.valid("param");
+      logFields(c, { account_id: id });
 
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, id),
@@ -106,6 +143,7 @@ export const profilesRouter = newRouter()
       const db = drizzle(c.env.HYPERDRIVE);
       const { id } = c.req.valid("param");
       const { activityTypes, limit, cursor } = c.req.valid("query");
+      logFields(c, { account_id: id });
 
       const result = await getActivities(db, {
         accountId: id,
@@ -129,6 +167,7 @@ export const profilesRouter = newRouter()
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
       const { id, activityId } = c.req.valid("param");
+      logFields(c, { account_id: id, activity_id: activityId });
 
       await deleteActivity(db, { accountId: id, activityId });
 
@@ -138,13 +177,14 @@ export const profilesRouter = newRouter()
   .get(
     "/:username",
     validator("param", z.object({ username: usernameSchema })),
-    cache({
+    edgeCache({
       cacheName: "profile",
       cacheControl: "public, max-age=0, s-maxage=60",
     }),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
       const { username } = c.req.valid("param");
+      logFields(c, { username });
 
       const profile = await getProfileByUsername(db, username);
 
@@ -161,15 +201,15 @@ export const profilesRouter = newRouter()
         page: z.string(),
       }),
     ),
-    cache({
+    edgeCache({
       cacheName: "clog-page",
       cacheControl: "public, max-age=0, s-maxage=10",
     }),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
       const { username, page } = c.req.valid("param");
+      logFields(c, { username, clog_page: page });
 
-      console.log("Fetching collection log page for: ", username, page);
       const collectionLogPage = await getCollectionLogPage(db, username, page);
 
       return c.json(collectionLogPage, STATUS.OK);
@@ -190,6 +230,7 @@ export const profilesRouter = newRouter()
       const db = drizzle(c.env.HYPERDRIVE);
       const { username } = c.req.valid("param");
       const { activityTypes, limit, cursor } = c.req.valid("query");
+      logFields(c, { username });
 
       const account = await db.query.accounts.findFirst({
         where: eq(lower(accounts.username), username.toLowerCase()),
@@ -218,6 +259,8 @@ export const profilesRouter = newRouter()
         id: accountIdSchema,
         username: usernameSchema,
         accountType: z.number(),
+        // HC_MAIN varbit, from plugin versions that report it.
+        hardcoreMain: z.number().int().optional(),
         clan: z
           .object({
             name: z.string(),
@@ -228,6 +271,7 @@ export const profilesRouter = newRouter()
           .optional(),
         eventSource: z.string().optional(),
         groupName: z.string().optional(),
+        gimGroupSize: z.number().int().optional(),
         achievementDiaryTiers: z.array(
           z.object({
             areaId: z.number(),
@@ -245,15 +289,25 @@ export const profilesRouter = newRouter()
         itemDeltas: z.record(z.coerce.number(), z.number()).optional(),
         quests: z.record(z.coerce.number(), z.number()),
         skills: z.record(z.string(), z.number()),
+        // From RuneLite's Chat Commands plugin, on plugin versions that send it.
+        ...bossRecordsInputSchema,
       }),
     ),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
       const bucket = c.env.BUCKET;
       const kv = c.env.KV;
-      const data = c.req.valid("json");
+      const { hardcoreMain, killCounts, personalBests, ...input } =
+        c.req.valid("json");
+      const data = {
+        ...input,
+        accountType: resolveAccountType(input.accountType, hardcoreMain),
+      };
 
-      console.log({ EventSource: data.eventSource ?? "unknown", Data: data });
+      logFields(c, {
+        account_id: data.id,
+        event_source: data.eventSource ?? "unknown",
+      });
 
       let created = false;
 
@@ -295,7 +349,7 @@ export const profilesRouter = newRouter()
           if (!isUsernameUniqueViolation(error)) throw error;
           // Lost a race for the name to a concurrent request — re-resolve
           // against fresh state, which parks the name as pending instead.
-          console.log("Username conflict race detected, retrying update");
+          logFields(c, { username_conflict_retry: true });
           await deleteDiffProfileCache(kv, data.id);
           result = await runUpdate();
         }
@@ -314,6 +368,18 @@ export const profilesRouter = newRouter()
           );
         }
         created = updates.currentProfile === null;
+
+        // Outside the profile transaction: losing these must never fail a sync.
+        try {
+          await upsertBossRecords(db, data.id, { killCounts, personalBests });
+        } catch (err) {
+          console.error("Failed to store boss records:", err);
+        }
+        logFields(c, {
+          username: updates.username,
+          profile_created: created,
+          activities_count: activities.length,
+        });
 
         // Grant the name this profile moved off of to any row waiting on it
         if (resolution.freedName) {
@@ -366,15 +432,41 @@ export const profilesRouter = newRouter()
               rsn: updates.username,
               accountType: AccountTypes[data.accountType],
               clanName: data.clan?.name ?? null,
+              bucket: c.env.BUCKET,
             }),
           );
         }
       } catch (error) {
-        console.log("Data: ", data);
+        logFields(c, { username: data.username });
         throw error;
       }
 
       return c.json({ message: "Profile updated", created }, STATUS.OK);
+    },
+  )
+  // The plugin pushes the sender's latest values right before a "!log"
+  // message goes out, so everyone looking the page up sees them.
+  .post(
+    "/boss-records",
+    validator(
+      "json",
+      z.object({ id: accountIdSchema, ...bossRecordsInputSchema }),
+    ),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { id, killCounts, personalBests } = c.req.valid("json");
+
+      const account = await db.query.accounts.findFirst({
+        where: eq(accounts.id, id),
+        columns: { id: true },
+      });
+      if (!account) {
+        throw RuneProfileAccountNotFoundError;
+      }
+
+      await upsertBossRecords(db, id, { killCounts, personalBests });
+
+      return c.json({ message: "Boss records updated" }, STATUS.OK);
     },
   )
   .post(
@@ -441,6 +533,7 @@ export const profilesRouter = newRouter()
             rsn: account.username,
             accountType: AccountTypes[account.accountType],
             clanName: account.clanName,
+            bucket: c.env.BUCKET,
           });
         })(),
       );
@@ -456,6 +549,7 @@ export const profilesRouter = newRouter()
       const bucket = c.env.BUCKET;
       const kv = c.env.KV;
       const { id } = c.req.valid("param");
+      logFields(c, { account_id: id });
 
       await deleteProfile(db, bucket, id);
 

@@ -1,5 +1,10 @@
 "use server";
 
+import {
+  type ResendChannel,
+  type ResendResult,
+  apiAdmin,
+} from "@/lib/api-admin.server";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/require-admin";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -221,4 +226,44 @@ export async function createActivity(
 
   revalidatePath(`/accounts/${accountId}/activities`);
   return { created: true, id: activityId };
+}
+
+// ── Resend activities to a Discord channel ──────────────────────────────
+//
+// Goes through the API worker's AdminRpc (service binding), which posts
+// via the same path as a profile sync. These return a result object rather
+// than throwing: Next.js hides a thrown server-action error's message in
+// production builds.
+
+export async function getResendChannels(
+  accountId: string,
+): Promise<
+  { ok: true; data: ResendChannel[] } | { ok: false; message: string }
+> {
+  await requireAdmin();
+
+  try {
+    return { ok: true, data: await apiAdmin().listResendChannels(accountId) };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[discord-resend] listing channels: ${message}`);
+    return { ok: false, message };
+  }
+}
+
+export async function resendActivitiesToDiscord(params: {
+  accountId: string;
+  activityIds: string[];
+  channelId: string;
+  ignoreFilters: boolean;
+}): Promise<{ ok: true; data: ResendResult } | { ok: false; message: string }> {
+  await requireAdmin();
+
+  try {
+    return { ok: true, data: await apiAdmin().resendActivities(params) };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[discord-resend] resending: ${message}`);
+    return { ok: false, message };
+  }
 }

@@ -14,9 +14,34 @@ import {
   parseDiscordChannelSettings,
 } from "@runeprofile/runescape";
 
+import {
+  activityAltText,
+  renderActivityCardPng,
+  renderAvatarDataUri,
+} from "~/internal/discord/cards/activity-cards";
+import { usesActivityCards } from "~/internal/discord/constants";
 import { createDiscordApi } from "~/internal/discord/factory";
 import { createActivityEmbed } from "~/internal/discord/messages/activity-embeds";
+import {
+  DiscordMessageError,
+  MAX_CARDS_PER_MESSAGE,
+  postCardsMessage,
+} from "~/internal/discord/messages/send-cards";
 import { filterActivities } from "~/internal/discord/watch/filter";
+
+/** What one send did, per channel - the admin resend reports it back. */
+export type ActivityMessagesResult = {
+  channels: {
+    channelId: string;
+    /** Activities left after the channel's filters. */
+    activityCount: number;
+    messagesSent: number;
+    /** Why Discord refused the post, when it did. */
+    error?: string;
+  }[];
+  /** Set when nothing was attempted at all. */
+  skipped?: "no_activities" | "too_many_activities" | "no_watching_channels";
+};
 
 export async function sendActivityMessages(params: {
   db: Database;
@@ -27,7 +52,16 @@ export async function sendActivityMessages(params: {
   rsn: string;
   accountType?: AccountType;
   clanName: string | null;
-}) {
+  /** Player model store, for the card renderer. */
+  bucket: R2Bucket;
+  /**
+   * Post only to this channel. It must still be one watching the player
+   * or their clan; any other channel is treated as not watching.
+   */
+  onlyChannelId?: string;
+  /** Post every activity, whatever the channel's filters say. */
+  ignoreFilters?: boolean;
+}): Promise<ActivityMessagesResult> {
   const {
     db,
     discordToken,
@@ -37,23 +71,45 @@ export async function sendActivityMessages(params: {
     activities,
     rsn,
     accountType,
+    bucket,
+    onlyChannelId,
+    ignoreFilters = false,
   } = params;
 
-  if (activities.length === 0) return;
+  if (activities.length === 0) {
+    return { channels: [], skipped: "no_activities" };
+  }
+
+  // Cards are in beta, limited to the clans in the allow list; everyone
+  // else keeps the embeds.
+  const useCards = usesActivityCards(clanName);
+
+  // A card costs real CPU to draw and this runs inside the request that
+  // triggered it. Nothing caps how many events one sync can produce, and a
+  // player returning after months is a backlog, not a set of moments worth
+  // a card each - so a huge batch is dropped rather than posted.
+  if (useCards && activities.length > MAX_CARD_BATCH) {
+    console.log({
+      event: "discord_activity_messages_skipped",
+      reason: "too_many_activities",
+      activity_count: activities.length,
+    });
+    return { channels: [], skipped: "too_many_activities" };
+  }
 
   // Find channels watching this player or clan
   const condition = getWatchCondition({ accountId, clanName });
   if (!condition) {
-    console.log("No watch condition found");
-    return;
+    return { channels: [], skipped: "no_watching_channels" };
   }
 
   const watches = await db.query.discordWatches.findMany({
-    where: condition,
+    where: onlyChannelId
+      ? and(condition, eq(discordWatches.channelId, onlyChannelId))
+      : condition,
   });
   if (watches.length === 0) {
-    console.log("No watches found for this activity");
-    return;
+    return { channels: [], skipped: "no_watching_channels" };
   }
 
   // Get unique channel IDs and fetch their settings; channels without a
@@ -74,48 +130,239 @@ export async function sendActivityMessages(params: {
   }
 
   const discordApi = createDiscordApi(discordToken);
+  const startedAt = Date.now();
+  let messagesSent = 0;
+  let channelsFailed = 0;
+  const results: ActivityMessagesResult["channels"] = [];
+
+  const cards = useCards
+    ? createCardRenderer({ bucket, activities, rsn, accountType })
+    : null;
+
+  const postEmbeds = async (
+    channelId: string,
+    batch: ActivityEvent[],
+    offset: number,
+  ) => {
+    const embeds = batch.map((activity, i) =>
+      createActivityEmbed({
+        activity,
+        discordApplicationId,
+        rsn,
+        accountType,
+        index: offset + i,
+      }),
+    );
+    const response = await discordApi(
+      "POST",
+      "/channels/{channel.id}/messages",
+      [channelId],
+      { embeds },
+    );
+    if (!response.ok) throw await DiscordMessageError.from(response);
+  };
 
   // Send messages to all watching channels, applying per-channel filters
   await Promise.allSettled(
     channelIds.map(async (channelId) => {
       const channelFilters =
         filtersByChannel.get(channelId) ?? DEFAULT_CHANNEL_SETTINGS.filters;
-      const allowedActivities = filterActivities(activities, channelFilters);
+      const allowedActivities = ignoreFilters
+        ? activities
+        : filterActivities(activities, channelFilters);
+      const result: ActivityMessagesResult["channels"][number] = {
+        channelId,
+        activityCount: allowedActivities.length,
+        messagesSent: 0,
+      };
+      results.push(result);
 
       if (allowedActivities.length === 0) return;
 
-      const embeds = allowedActivities.map((activity, index) =>
-        createActivityEmbed({
-          activity,
-          discordApplicationId,
-          rsn,
-          accountType,
-          index,
-        }),
-      );
-
-      if (embeds.length === 0) return;
-
-      // Discord allows max 10 embeds per message
       try {
-        for (let i = 0; i < embeds.length; i += 10) {
-          await discordApi(
-            "POST",
-            "/channels/{channel.id}/messages",
-            [channelId],
-            { embeds: embeds.slice(i, i + 10) },
-          );
+        // One message's worth at a time, and each message's cards drawn
+        // only once the one before it is out. Drawing a whole batch up
+        // front ran the Worker out of memory on 15 cards: the isolate is
+        // killed outright, so nothing was posted and nothing was logged.
+        // Both cards and embeds cap out at ten per message.
+        for (let i = 0; i < allowedActivities.length; i += PER_MESSAGE) {
+          const batch = allowedActivities.slice(i, i + PER_MESSAGE);
+
+          if (cards) {
+            const rendered = (await Promise.all(batch.map(cards))).filter(
+              (card): card is Card => card != null,
+            );
+            if (rendered.length > 0) {
+              await postCardsMessage({
+                token: discordToken,
+                channelId,
+                cards: rendered,
+              });
+              messagesSent++;
+              result.messagesSent++;
+              continue;
+            }
+            // Every card in the message failing means the renderer is
+            // broken rather than one model being odd, so fall back to the
+            // embeds for it rather than posting nothing.
+          }
+
+          await postEmbeds(channelId, batch, i);
+          messagesSent++;
+          result.messagesSent++;
         }
       } catch (error) {
-        console.error(`Failed to send message to channel ${channelId}:`, error);
+        channelsFailed++;
+        result.error = error instanceof Error ? error.message : String(error);
+        console.error({
+          event: "discord_activity_message_failed",
+          channel_id: channelId,
+          format: cards ? "cards" : "embeds",
+          rsn,
+          ...describeError(error),
+        });
       }
     }),
   );
 
-  console.log(`Sent activity messages to ${channelIds.length} channels`);
+  console.log({
+    event: "discord_activity_messages_sent",
+    format: cards ? "cards" : "embeds",
+    channel_count: channelIds.length,
+    channels_failed: channelsFailed,
+    activity_count: activities.length,
+    messages_sent: messagesSent,
+    ...cards?.stats(),
+    duration_ms: Date.now() - startedAt,
+  });
+
+  return { channels: results };
 }
 
-function getWatchCondition(params: {
+/** Discord takes at most ten embeds, or ten attachments, per message. */
+const PER_MESSAGE = MAX_CARDS_PER_MESSAGE;
+
+/**
+ * An error as log fields. Handing an Error itself to console.error keeps
+ * only its stack in Workers Logs, which dropped the message and with it
+ * the one line that said why Discord refused a post.
+ */
+function describeError(error: unknown): Record<string, unknown> {
+  if (error instanceof DiscordMessageError) {
+    return {
+      error_name: error.name,
+      discord_status: error.status,
+      discord_code: error.code,
+      discord_body: error.body,
+    };
+  }
+  if (error instanceof Error) {
+    return {
+      error_name: error.name,
+      error_message: error.message,
+      error_stack: error.stack,
+    };
+  }
+  return { error_message: String(error) };
+}
+
+/**
+ * Above this many activities in one batch, a card player's batch is not
+ * posted at all. Roomy enough for an ordinary sync - a level up in every skill plus a few
+ * drops - while keeping the render inside the Worker's CPU budget.
+ */
+const MAX_CARD_BATCH = 50;
+
+type Card = { file: Uint8Array; alt: string };
+
+/**
+ * Makes a card renderer for one player's batch of activities.
+ *
+ * Renders lazily and memoises, so an activity every channel filters out is
+ * never drawn, and one that several channels want is drawn once. The
+ * player's portrait is shared by all of them. Promises are cached rather
+ * than results, because channels are served concurrently and would
+ * otherwise each start the same render.
+ *
+ * Cards are drawn one at a time, however many channels are asking. Each
+ * render holds a full satori tree and resvg canvas, and wasm memory only
+ * ever grows to the peak - drawing a batch at once is what ran the Worker
+ * out of memory.
+ *
+ * A card that fails resolves to null and that activity falls out of the
+ * message: a missing model or a bad export should cost a nicer image, not
+ * the player's activity feed.
+ */
+function createCardRenderer(params: {
+  bucket: R2Bucket;
+  activities: ActivityEvent[];
+  rsn: string;
+  accountType?: AccountType;
+}): ((activity: ActivityEvent) => Promise<Card | null>) & {
+  stats: () => Record<string, number>;
+} {
+  const { bucket, rsn, accountType } = params;
+  let portrait: Promise<string> | null = null;
+  const cards = new Map<ActivityEvent, Promise<Card | null>>();
+  let queue: Promise<unknown> = Promise.resolve();
+  let rendered = 0;
+  let failed = 0;
+  let renderMs = 0;
+
+  const render = async (activity: ActivityEvent): Promise<Card> => {
+    const startedAt = Date.now();
+    try {
+      portrait ??= renderAvatarDataUri(bucket, rsn);
+      return {
+        file: await renderActivityCardPng({
+          activity,
+          rsn,
+          accountType,
+          avatarDataUri: await portrait,
+        }),
+        alt: activityAltText(activity, rsn),
+      };
+    } finally {
+      renderMs += Date.now() - startedAt;
+    }
+  };
+
+  const renderer = (activity: ActivityEvent) => {
+    let card = cards.get(activity);
+    if (!card) {
+      const next = queue.then(() => render(activity));
+      queue = next.catch(() => {});
+      card = next.then(
+        (result) => {
+          rendered++;
+          return result;
+        },
+        (error: unknown) => {
+          failed++;
+          console.error({
+            event: "discord_activity_card_render_failed",
+            rsn,
+            activity_type: activity.type,
+            ...describeError(error),
+          });
+          return null;
+        },
+      );
+      cards.set(activity, card);
+    }
+    return card;
+  };
+
+  return Object.assign(renderer, {
+    stats: () => ({
+      cards_rendered: rendered,
+      cards_failed: failed,
+      render_ms: renderMs,
+    }),
+  });
+}
+
+export function getWatchCondition(params: {
   accountId?: string;
   clanName: string | null;
 }) {

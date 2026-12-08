@@ -208,83 +208,78 @@ const MODEL_ROTATION = new Euler(-1.55, 0, 0.1);
 const MODEL_SCALE = 0.028;
 
 /**
- * How a group is arranged: a shallow arc with the ends set back, each member
- * turned inward so the outer ones angle across the frame.
- *
- * Spacing closes up as the group grows, or five members run off the sides of a
- * card that comfortably holds three.
- */
-const GROUP_SPACING = (count: number) =>
-  count <= 3 ? 3 : count === 4 ? 2.7 : 2.4;
-
-function groupPlacement(index: number, count: number) {
-  const offset = index - (count - 1) / 2;
-  return {
-    position: [offset * GROUP_SPACING(count), 0, -Math.abs(offset) * 0.35] as [
-      number,
-      number,
-      number,
-    ],
-    /** Turn about the model's own up axis. */
-    spin: -offset * 0.38,
-  };
-}
-
-/**
- * A fixed camera rather than one fitted to the group.
- *
- * Fitting sizes to total bounds, and a member mid-emote with geometry towering
- * over their head inflates that box - so everyone shrinks and the row slides off
- * centre because of what one person happens to be wearing. A character is about
- * 5.6 units tall at MODEL_SCALE, so this shows roughly 8 units of height.
- */
-const GROUP_CAMERA = {
-  position: [0, 0, 9.6] as [number, number, number],
-  fov: 45,
-};
-
-/** Drops the row so feet sit near the bottom of the card rather than the middle. */
-const GROUP_GROUND = -2.6;
-
-/** Where a member's name sits, above head height and the same for everyone. */
-const GROUP_LABEL_HEIGHT = 6.1;
-
-/**
- * Where a member's label belongs on screen, in pixels within the canvas.
- *
- * Derived from the same placement and camera the models use, so the two cannot
- * drift - the previous version positioned labels by a percentage of the
- * container, which only ever lined up with an evenly spaced row.
- *
- * The labels stay in the DOM rather than going inside the canvas as drei <Html>:
- * a Canvas is its own React reconciler root, so the router's context does not
- * reach into it and <Link> throws.
- *
- * Perspective divide included, because the arc sets the outer members back and
- * they would otherwise sit slightly wide of their character.
- */
-function groupLabelOffset(
-  index: number,
-  count: number,
-  size: { width: number; height: number },
-) {
-  const { position } = groupPlacement(index, count);
-  const depth = GROUP_CAMERA.position[2] - position[2];
-  const pixelsPerUnit =
-    size.height / (2 * depth * Math.tan((GROUP_CAMERA.fov * Math.PI) / 360));
-
-  return {
-    left: size.width / 2 + position[0] * pixelsPerUnit,
-    top: size.height / 2 - (GROUP_GROUND + GROUP_LABEL_HEIGHT) * pixelsPerUnit,
-  };
-}
-
-/**
  * Caps the render resolution. Without this the canvas renders at the device
  * pixel ratio, which is 3 on many phones - nine times the pixels of a 1x render,
  * for a small model in a card where the difference is invisible.
  */
 const CANVAS_DPR: [number, number] = [1, 2];
+
+/**
+ * Asks the browser for the integrated GPU where there is a choice. A low-poly
+ * model needs nothing more, and on dual-GPU machines the default
+ * ("high-performance") wakes the discrete GPU, and the switch stutters every
+ * other window on the system.
+ */
+const CANVAS_GL = { alpha: true, powerPreference: "low-power" } as const;
+
+/**
+ * How often a moving scene is redrawn. Left to itself the canvas draws at the
+ * display's refresh rate, 120-144 times a second on many monitors, for a
+ * gentle turntable that looks the same at 30. Capping it cuts the GPU load
+ * to a fraction, and with it the lag in other tabs and windows.
+ */
+const ANIMATION_FPS = 30;
+
+/**
+ * Longest step a single frame may advance the animation by. In demand mode a
+ * frame's delta is the whole time since the previous one, so coming back after
+ * being scrolled away would otherwise jump the model forward.
+ */
+const MAX_FRAME_DELTA = 0.1;
+
+/**
+ * Redraws a demand-mode canvas at ANIMATION_FPS while `active`, and only while
+ * the canvas is actually on screen. Scrolled away (to the collection log, say)
+ * it draws nothing at all. Hidden tabs already get no animation frames.
+ */
+function FrameDriver({ active }: { active: boolean }) {
+  const invalidate = useThree((state) => state.invalidate);
+  const canvas = useThree((state) => state.gl.domElement);
+
+  React.useEffect(() => {
+    if (!active) return;
+
+    const interval = 1000 / ANIMATION_FPS;
+    let frame = 0;
+    let last = 0;
+    let visible = false;
+
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      // A millisecond of slack, so a 60Hz display lands on every second frame
+      // instead of drifting to every third.
+      if (now - last < interval - 1) return;
+      last = now;
+      invalidate();
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+      const isVisible = !!entry?.isIntersecting;
+      if (isVisible === visible) return;
+      visible = isVisible;
+      cancelAnimationFrame(frame);
+      if (visible) frame = requestAnimationFrame(tick);
+    });
+    observer.observe(canvas);
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [active, invalidate, canvas]);
+
+  return null;
+}
 
 /**
  * The soft blob under a character's feet.
@@ -347,14 +342,15 @@ function PlayerModelScene({
 }) {
   return (
     <Canvas
-      gl={{ alpha: true }}
+      gl={CANVAS_GL}
       dpr={CANVAS_DPR}
       flat
-      // Paused means nothing moves - not the turntable and not the animated
-      // textures - so there is no reason to keep redrawing an identical frame.
-      // Anything that does change while paused invalidates explicitly.
-      frameloop={isAnimating ? "always" : "demand"}
+      // Only ever draws when asked. FrameDriver asks at a capped rate while the
+      // model is animating and on screen; paused, nothing moves, so nothing
+      // redraws. Anything that does change while paused invalidates explicitly.
+      frameloop="demand"
     >
+      <FrameDriver active={isAnimating} />
       <Model username={username} isAnimating={isAnimating} />
     </Canvas>
   );
@@ -418,8 +414,9 @@ const Model = React.memo(
       };
     }, [username, animator, invalidate]);
 
-    useFrame((state, delta) => {
+    useFrame((state, frameDelta) => {
       if (!playerMeshRef.current) return;
+      const delta = Math.min(frameDelta, MAX_FRAME_DELTA);
 
       if (isAnimating) {
         animationTimeRef.current += delta;
@@ -542,29 +539,14 @@ export function GroupCharacters(props: { members: Group["members"] }) {
  * a still camera settles to doing nothing after the first frame.
  */
 function SceneAnimator({ animator }: { animator: ModelAnimator }) {
-  useFrame((state, delta) => animator.update(state.camera, delta));
+  useFrame((state, delta) =>
+    animator.update(state.camera, Math.min(delta, MAX_FRAME_DELTA)),
+  );
   return null;
 }
 
 function GroupCharactersScene({ members }: { members: Group["members"] }) {
   const [loading, setLoading] = useState(true);
-  const stage = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(
-    null,
-  );
-
-  React.useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setSize({
-        width: entry!.contentRect.width,
-        height: entry!.contentRect.height,
-      }),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   const [models, setModels] = useState<Map<string, Object3D | null>>(new Map());
 
   const animator = useModelAnimator();
@@ -618,64 +600,81 @@ function GroupCharactersScene({ members }: { members: Group["members"] }) {
   const memberCount = members.length;
 
   return (
-    <div ref={stage} className="relative w-full h-full">
-      {!loading &&
-        size &&
-        members.map((member, index) => {
-          if (!models.get(member.username)) return null;
-          const { left, top } = groupLabelOffset(index, memberCount, size);
-          const accountTypeIcon =
-            AccountTypeIcons[
-              member.accountType.key as keyof typeof AccountTypeIcons
-            ];
+    <div className="relative w-full h-full">
+      {/* Labels positioned absolutely above the canvas */}
+      {!loading && (
+        <div className="absolute inset-x-0 top-4 z-20 flex justify-center gap-x-6">
+          {members.map((member, index) => {
+            const accountTypeIcon =
+              AccountTypeIcons[
+                member.accountType.key as keyof typeof AccountTypeIcons
+              ];
 
-          return (
-            <Link
-              key={member.username}
-              to="/$username"
-              params={{ username: member.username }}
-              style={{ left, top, transform: "translate(-50%, -50%)" }}
-              className="absolute z-20 flex items-center space-x-1.5 font-runescape text-lg font-bold solid-text-shadow hover:underline cursor-pointer bg-background/80 px-3 py-1.5 rounded-md border border-border whitespace-nowrap"
-            >
-              {!!accountTypeIcon && (
-                <GameIcon
-                  src={accountTypeIcon}
-                  alt={member.accountType.name}
-                  size={18}
-                  className="drop-shadow-solid"
-                />
-              )}
-              <span className="text-osrs-white">{member.username}</span>
-            </Link>
-          );
-        })}
+            // Calculate horizontal position to align with character model
+            // Each character takes up space proportional to memberCount
+            const centerOffset = index - (memberCount - 1) / 2;
+            const percentageOffset =
+              (centerOffset / Math.max(memberCount, 1)) * 40;
 
-      {/* Left drawing continuously: these models do not spin, but a fire cape's
-          texture still scrolls, and there is no pause control here. */}
-      <Canvas camera={GROUP_CAMERA} gl={{ alpha: true }} dpr={CANVAS_DPR} flat>
-        <SceneAnimator animator={animator} />
-        {!loading && (
-          <group position={[0, GROUP_GROUND, 0]}>
-            {members.map((member, index) => {
-              const object = models.get(member.username);
-              if (!object) return null;
-
-              const { position, spin } = groupPlacement(index, memberCount);
-
-              return (
-                <group key={member.username} position={position}>
-                  <Model3D
-                    object={object}
-                    position={[0, 0, 0]}
-                    rotation={new Euler(MODEL_ROTATION.x, 0, spin)}
-                    scale={MODEL_SCALE}
-                    shadowPosition={[0, -0.01, 0]}
+            return (
+              <Link
+                key={member.username}
+                to="/$username"
+                params={{ username: member.username }}
+                style={{
+                  transform: `translateX(${percentageOffset}%)`,
+                }}
+                className="flex items-center space-x-1.5 font-runescape text-lg font-bold solid-text-shadow hover:underline cursor-pointer bg-background/80 px-3 py-1.5 rounded-md border border-border whitespace-nowrap"
+              >
+                {!!accountTypeIcon && (
+                  <GameIcon
+                    src={accountTypeIcon}
+                    alt={member.accountType.name}
+                    size={18}
+                    className="drop-shadow-solid"
                   />
-                </group>
-              );
-            })}
-          </group>
-        )}
+                )}
+                <span className="text-osrs-white">{member.username}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Kept animating: these models do not spin, but a fire cape's texture
+          still scrolls, and there is no pause control here. */}
+      <Canvas gl={CANVAS_GL} dpr={CANVAS_DPR} flat frameloop="demand">
+        <FrameDriver active />
+        <SceneAnimator animator={animator} />
+        <Center>
+          {!loading && (
+            <group>
+              {members.map((member, index) => {
+                const object = models.get(member.username);
+                if (!object) return null;
+
+                const xPosition = (index - (memberCount - 1) / 2) * 3;
+                const position = [xPosition, -3, 0] as const;
+                const shadowPosition: [number, number, number] = [
+                  xPosition,
+                  -3.01,
+                  0,
+                ];
+
+                return (
+                  <Model3D
+                    key={member.username}
+                    object={object}
+                    position={position}
+                    rotation={MODEL_ROTATION}
+                    scale={MODEL_SCALE}
+                    shadowPosition={shadowPosition}
+                  />
+                );
+              })}
+            </group>
+          )}
+        </Center>
       </Canvas>
     </div>
   );

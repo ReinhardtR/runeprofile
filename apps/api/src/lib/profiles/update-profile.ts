@@ -106,11 +106,16 @@ export async function updateProfile(
       data: activity.data,
     }));
 
+  // The plugin reports "no clan" as an empty-string clan name — normalize to
+  // null so '' never reaches the database (empty-string clan names previously
+  // accumulated in accounts and bloated the clan_activities indexes).
+  const clanName = updates.clan?.name || null;
+
   const clanActivitiesValues: Array<InferInsertModel<typeof clanActivities>> =
-    updates.clan?.name
+    clanName
       ? activitiesValues.map((activity) => ({
           activityId: activity.id,
-          clanName: updates.clan?.name?.toLowerCase() ?? "",
+          clanName: clanName.toLowerCase(),
           activityType: activity.type,
         }))
       : [];
@@ -126,12 +131,15 @@ export async function updateProfile(
           pendingUsername: updates.pendingUsername,
           accountType: updates.accountType,
           ...(updates.clan !== undefined && {
-            clanName: updates.clan?.name ?? null,
-            clanRank: updates.clan?.rank ?? null,
-            clanIcon: updates.clan?.icon ?? null,
-            clanTitle: updates.clan?.title ?? null,
+            clanName,
+            clanRank: clanName ? (updates.clan?.rank ?? null) : null,
+            clanIcon: clanName ? (updates.clan?.icon ?? null) : null,
+            clanTitle: clanName ? updates.clan?.title || null : null,
           }),
           groupName: updates.groupName ?? null,
+          ...(updates.gimGroupSize !== undefined && {
+            gimGroupSize: updates.gimGroupSize,
+          }),
           // Keep the flag armed until items have been force resynced, which
           // requires a full clog payload — partial autosyncs must not eat it.
           forceResync: updates.forceResync && !updates.itemsForceResynced,
@@ -171,8 +179,14 @@ export async function updateProfile(
             ]),
           }),
       ),
-      // Upsert combat achievement varps if present (new plugin clients)
-      ...(updates.combatAchievementVarps.newVarps
+      // Upsert combat achievement varps if present (new plugin clients) and
+      // changed — every sync sends them, so writing unconditionally rewrote
+      // the row ~500k times a day for nothing.
+      ...(updates.combatAchievementVarps.newVarps &&
+      !varpsEqual(
+        updates.combatAchievementVarps.newVarps,
+        updates.combatAchievementVarps.oldVarps,
+      )
         ? [
             tx
               .insert(combatAchievementVarps)
@@ -274,4 +288,14 @@ export async function updateProfile(
     updatedAt: resultUpdatedAt ?? new Date().toISOString(),
     appliedItemDeltas,
   };
+}
+
+function varpsEqual(
+  a: Record<string, number>,
+  b: Record<string, number> | null,
+): boolean {
+  if (!b) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => b[key] === a[key]);
 }

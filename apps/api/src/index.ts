@@ -1,5 +1,8 @@
 import { cors } from "hono/cors";
 
+import { drizzle } from "@runeprofile/db";
+import { FRONTPAGE_EVENT } from "@runeprofile/runescape";
+
 import { clansRouter } from "~/internal/routes/clans";
 import { discordRouter } from "~/internal/routes/discord";
 import { groupsRouter } from "~/internal/routes/groups";
@@ -8,10 +11,17 @@ import { manifestRouter } from "~/internal/routes/manifest";
 import { metricsRouter } from "~/internal/routes/metrics";
 import { profilesRouter } from "~/internal/routes/profiles";
 import { simulateRouter } from "~/internal/routes/simulate";
-import { errorHandler, logger, newRouter } from "~/lib/helpers";
+import { errorHandler, newRouter } from "~/lib/helpers";
+import { wideEventLogger } from "~/lib/logging";
+import { refreshEventLeaderboards } from "~/lib/metrics/get-event-leaderboards";
+import { sweepStalePendingNames } from "~/lib/profiles/sweep-stale-names";
 import { publicApiV1 } from "~/public/v1/index";
 
-export default newRouter()
+// Admin-only RPC for the admin worker's service binding. A named
+// entrypoint has no URL, so it is not reachable from the internet.
+export { AdminRpc } from "~/internal/admin/rpc";
+
+export const app = newRouter()
   .onError(errorHandler)
   .use(
     "*",
@@ -27,7 +37,7 @@ export default newRouter()
       allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
     }),
   )
-  .use(logger)
+  .use(wideEventLogger)
   .route("/v1", publicApiV1)
   .route("/profiles", profilesRouter)
   .route("/clans", clansRouter)
@@ -37,3 +47,19 @@ export default newRouter()
   .route("/metrics", metricsRouter)
   .route("/discord", discordRouter)
   .route("/simulate", simulateRouter);
+
+export default {
+  fetch: app.fetch,
+  scheduled(event, env, ctx) {
+    const db = drizzle(env.HYPERDRIVE);
+    // Must match the cron strings in wrangler.jsonc.
+    switch (event.cron) {
+      case "15 4 * * *":
+        ctx.waitUntil(sweepStalePendingNames(db, env.BUCKET, env.KV));
+        break;
+      case "*/10 * * * *":
+        ctx.waitUntil(refreshEventLeaderboards(db, env.KV, FRONTPAGE_EVENT));
+        break;
+    }
+  },
+} satisfies ExportedHandler<Env>;

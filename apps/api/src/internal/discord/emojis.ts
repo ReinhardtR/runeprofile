@@ -12,6 +12,7 @@ const DevAccountTypeEmojis: AccountTypeEmojiMap = {
   4: "<:group_ironman:1426652372054315161>",
   5: "<:hardcore_group_ironman:1426652397274529892>",
   6: "<:unranked_group_ironman:1426652448118013993>",
+  7: "<:hardcore_main:1567230502606213150>",
 };
 
 const ProdAccountTypeEmojis: AccountTypeEmojiMap = {
@@ -22,6 +23,7 @@ const ProdAccountTypeEmojis: AccountTypeEmojiMap = {
   4: "<:group_ironman:1460990295750742087>",
   5: "<:hardcore_group_ironman:1460990312527691786>",
   6: "<:unranked_group_ironman:1460990324607418453>",
+  7: "<:hardcore_main:1567230314827223231>",
 };
 
 function getAccountTypeEmojis(

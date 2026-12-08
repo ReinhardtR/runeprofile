@@ -54,6 +54,61 @@ export async function getRecentActivities(accountId: string) {
     .limit(50);
 }
 
+// ── Calls to the API's /simulate endpoints ──────────────────────────────
+//
+// These actions return a result object instead of throwing: in production
+// builds Next.js replaces a thrown server-action error with React's generic
+// error #441, so the client would never see the real reason.
+
+export type SimulatorResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; message: string };
+
+async function callSimulateApi<T>(
+  path: string,
+  body: unknown,
+  read: (res: Response) => Promise<T>,
+): Promise<SimulatorResult<T>> {
+  const apiUrl = process.env.API_URL;
+  if (!apiUrl) {
+    return {
+      ok: false,
+      message:
+        "API_URL is not configured. Add it to your environment variables (e.g. http://localhost:8787).",
+    };
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${apiUrl}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    const message = `Could not reach the API: ${err instanceof Error ? err.message : String(err)}`;
+    console.error(`[discord-simulator] ${path}: ${message}`);
+    return { ok: false, message };
+  }
+
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    const message =
+      (json as { message?: string } | null)?.message ??
+      `API error (${res.status})`;
+    console.error(`[discord-simulator] ${path}: ${res.status} ${message}`);
+    return { ok: false, message };
+  }
+
+  try {
+    return { ok: true, data: await read(res) };
+  } catch (err) {
+    const message = `Could not read the API's response: ${err instanceof Error ? err.message : String(err)}`;
+    console.error(`[discord-simulator] ${path}: ${message}`);
+    return { ok: false, message };
+  }
+}
+
 // ── Send embeds via the API's /simulate/discord endpoint ────────────────
 
 export async function sendDiscordEmbeds(params: {
@@ -61,29 +116,40 @@ export async function sendDiscordEmbeds(params: {
   activities: ActivityEvent[];
   rsn: string;
   accountType?: number;
-}) {
+  format?: "embeds" | "cards";
+}): Promise<SimulatorResult<{ sent: number }>> {
   await requireAdmin();
 
-  const apiUrl = process.env.API_URL;
-  if (!apiUrl) {
-    throw new Error(
-      "API_URL is not configured. Add it to your environment variables (e.g. http://localhost:8787).",
-    );
-  }
+  return callSimulateApi(
+    "/simulate/discord",
+    params,
+    async (res) => (await res.json()) as { sent: number },
+  );
+}
 
-  const res = await fetch(`${apiUrl}/simulate/discord`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(params),
-  });
+// ── Preview a card without sending it ───────────────────────────────────
 
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    const message =
-      (body as { message?: string })?.message ??
-      `API error (${res.status})`;
-    throw new Error(message);
-  }
+/**
+ * Renders the card image exactly as the send path would and returns it as
+ * a data URL for display in the simulator.
+ */
+export async function previewDiscordCard(params: {
+  activity: ActivityEvent;
+  rsn: string;
+  accountType?: number;
+}): Promise<SimulatorResult<string>> {
+  await requireAdmin();
 
-  return res.json() as Promise<{ sent: number }>;
+  return callSimulateApi(
+    "/simulate/discord/card-preview",
+    {
+      activities: [params.activity],
+      rsn: params.rsn,
+      accountType: params.accountType,
+    },
+    async (res) => {
+      const bytes = Buffer.from(await res.arrayBuffer());
+      return `data:image/png;base64,${bytes.toString("base64")}`;
+    },
+  );
 }

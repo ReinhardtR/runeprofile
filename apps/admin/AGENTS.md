@@ -62,7 +62,17 @@ so an Access misconfiguration still hits auth.
 10. **No open proxies/SSRF.** Outbound fetches only to `API_URL` and known
     hosts; `images.remotePatterns` stays pinned to `static.runelite.net`.
     Never fetch a URL derived from request input.
-11. Root `AGENTS.md` rules apply on top (e.g. never expose `account.id`;
+11. **The `API_ADMIN` service binding is privileged.** It calls the API
+    worker's `AdminRpc` entrypoint (`apps/api/src/internal/admin/rpc.ts`),
+    which can post to Discord as the production bot. Only call it from
+    guarded server actions. On the API side, never expose `AdminRpc`'s
+    methods through a fetch route, and keep its inputs to IDs: content and
+    target channels must come from the database (a channel must watch the
+    player or their clan). Workers Builds deploys both workers on push to
+    `main` in no set order, so a new `AdminRpc` method can be missing for
+    a minute after a merge; admin actions must return that error, not
+    throw it.
+12. Root `AGENTS.md` rules apply on top (e.g. never expose `account.id`;
     PlanetScale write-safety rules).
 
 ## Verification checklist — run after ANY change to this app

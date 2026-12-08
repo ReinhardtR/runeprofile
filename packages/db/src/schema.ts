@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import * as t from "drizzle-orm/pg-core";
 
 import {
@@ -22,6 +22,9 @@ export const accounts = t.pgTable(
     clanIcon: t.integer(),
     clanTitle: t.text(),
     groupName: t.text(),
+    // gim_groupsize varbit; decides which combat achievements are exempt.
+    // Null until a plugin version that reports it updates the profile.
+    gimGroupSize: t.smallint(),
     defaultClogPage: t.text(),
     forceResync: t.boolean().notNull().default(false),
     updatedAt,
@@ -29,11 +32,16 @@ export const accounts = t.pgTable(
   }),
   (table) => [
     t.uniqueIndex("accounts_username_unique_index").on(lower(table.username)),
+    // text_pattern_ops so prefix LIKE searches ('foo%') can range-scan the
+    // btree; the unique index above can't serve LIKE under a non-C collation.
     t
-      .index("accounts_pending_username_index")
-      .on(lower(table.pendingUsername)),
+      .index("accounts_username_pattern_index")
+      .using("btree", sql`${lower(table.username)} text_pattern_ops`),
+    t.index("accounts_pending_username_index").on(lower(table.pendingUsername)),
     t.index("accounts_clan_name_index").on(lower(table.clanName)),
-    t.index("accounts_clan_name_id_index").on(lower(table.clanName), table.id),
+    t
+      .index("accounts_clan_name_pattern_index")
+      .using("btree", sql`${lower(table.clanName)} text_pattern_ops`),
     t.index("accounts_group_name_index").on(lower(table.groupName)),
     t
       .index("accounts_clan_members_sorted_index")
@@ -44,6 +52,7 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
   achievementDiaryTiers: many(achievementDiaryTiers),
   combatAchievementTiers: many(combatAchievementTiers),
   combatAchievementVarps: one(combatAchievementVarps),
+  bossRecords: one(bossRecords),
   items: many(items),
   quests: many(quests),
   skills: many(skills),
@@ -81,9 +90,7 @@ export const combatAchievementTiers = t.pgTable(
     id: t.integer().notNull(),
     completedCount: t.integer().notNull(),
   },
-  (table) => [
-    t.primaryKey({ columns: [table.accountId, table.id] }),
-  ],
+  (table) => [t.primaryKey({ columns: [table.accountId, table.id] })],
 );
 export const combatAchievementTiersRelations = relations(
   combatAchievementTiers,
@@ -95,13 +102,10 @@ export const combatAchievementTiersRelations = relations(
   }),
 );
 
-export const combatAchievementVarps = t.pgTable(
-  "combat_achievement_varps",
-  {
-    accountId: t.text().notNull().primaryKey().references(account),
-    varps: t.jsonb().notNull().$type<Record<string, number>>(),
-  },
-);
+export const combatAchievementVarps = t.pgTable("combat_achievement_varps", {
+  accountId: t.text().notNull().primaryKey().references(account),
+  varps: t.jsonb().notNull().$type<Record<string, number>>(),
+});
 export const combatAchievementVarpsRelations = relations(
   combatAchievementVarps,
   ({ one }) => ({
@@ -111,6 +115,23 @@ export const combatAchievementVarpsRelations = relations(
     }),
   }),
 );
+
+// Kill counts and personal bests the plugin reads from RuneLite's Chat
+// Commands plugin (RS-profile config groups "killcount" / "personalbest").
+// Keyed by Chat Commands' lowercase boss name; personal bests in seconds.
+// Collection log pages map their lines to these keys (CollectionLogCounter).
+export const bossRecords = t.pgTable("boss_records", {
+  accountId: t.text().notNull().primaryKey().references(account),
+  killCounts: t.jsonb().notNull().$type<Record<string, number>>(),
+  personalBests: t.jsonb().notNull().$type<Record<string, number>>(),
+  updatedAt,
+});
+export const bossRecordsRelations = relations(bossRecords, ({ one }) => ({
+  account: one(accounts, {
+    fields: [bossRecords.accountId],
+    references: [accounts.id],
+  }),
+}));
 
 export const items = t.pgTable(
   "items",
@@ -122,6 +143,9 @@ export const items = t.pgTable(
   },
   (table) => [
     t.primaryKey({ columns: [table.accountId, table.id] }),
+    // Item-first lookups (event leaderboards): the primary key leads with
+    // account_id, so "who owns these items" otherwise walks all of it.
+    t.index("items_id_index").on(table.id),
   ],
 );
 export const itemsRelations = relations(items, ({ one }) => ({
@@ -138,9 +162,7 @@ export const quests = t.pgTable(
     id: t.integer().notNull(),
     state: t.integer().notNull(),
   },
-  (table) => [
-    t.primaryKey({ columns: [table.accountId, table.id] }),
-  ],
+  (table) => [t.primaryKey({ columns: [table.accountId, table.id] })],
 );
 export const questsRelations = relations(quests, ({ one }) => ({
   account: one(accounts, {
@@ -156,9 +178,7 @@ export const skills = t.pgTable(
     name: t.text().notNull(),
     xp: t.integer().notNull(),
   },
-  (table) => [
-    t.primaryKey({ columns: [table.accountId, table.name] }),
-  ],
+  (table) => [t.primaryKey({ columns: [table.accountId, table.name] })],
 );
 export const skillsRelations = relations(skills, ({ one }) => ({
   account: one(accounts, {
@@ -177,9 +197,6 @@ export const activities = t.pgTable(
     createdAt,
   },
   (table) => [
-    t
-      .index("activities_account_id_created_at_id_desc_index")
-      .on(table.accountId, table.createdAt.desc(), table.id.desc()),
     t
       .index("activities_account_id_created_at_id_index")
       .on(table.accountId, table.createdAt, table.id),
@@ -210,15 +227,15 @@ export const clanActivities = t.pgTable(
   },
   (table) => [
     t
-      .index("clan_activities_name_created_at_id_desc_index")
-      .on(table.clanName, table.createdAt.desc(), table.activityId.desc()),
+      .index("clan_activities_name_created_at_id_index")
+      .on(table.clanName, table.createdAt, table.activityId),
     t
-      .index("clan_activities_name_type_created_at_id_desc_index")
+      .index("clan_activities_name_type_created_at_id_index")
       .on(
         table.clanName,
         table.activityType,
-        table.createdAt.desc(),
-        table.activityId.desc(),
+        table.createdAt,
+        table.activityId,
       ),
   ],
 );
@@ -261,6 +278,11 @@ export const discordWatches = t.pgTable(
     t
       .index("discord_watches_target_index")
       .on(table.targetType, table.targetId),
+    // Clan watches match on lower(target_id); without this the per-activity
+    // watch lookup read ~1.6k index entries per row returned.
+    t
+      .index("discord_watches_target_type_lower_target_id_index")
+      .on(table.targetType, sql`lower(${table.targetId})`),
   ],
 );
 

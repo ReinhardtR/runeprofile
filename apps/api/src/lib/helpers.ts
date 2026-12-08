@@ -1,13 +1,22 @@
 import { ErrorHandler, Hono } from "hono";
-import { createMiddleware } from "hono/factory";
 
 import { RuneProfileError } from "~/lib/errors";
 import { STATUS } from "~/lib/status";
 
 export const newRouter = () => new Hono<{ Bindings: Env }>();
 
+/**
+ * Escape LIKE/ILIKE metacharacters in user input so a search term is matched
+ * literally. Without this, a term containing % or _ turns an indexed prefix
+ * scan into a full-table scan (and _ appears in real RSNs).
+ */
+export const escapeLikePattern = (term: string) =>
+  term.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+
 export const errorHandler: ErrorHandler = (err, c) => {
-  console.error(err);
+  // Log the stack, not just the message — Workers Logs' console.error(err)
+  // renders only the first line otherwise.
+  console.error(err instanceof Error ? (err.stack ?? String(err)) : err);
   if (err instanceof RuneProfileError) {
     return c.json({ code: err.code, message: err.message }, err.status);
   }
@@ -16,11 +25,6 @@ export const errorHandler: ErrorHandler = (err, c) => {
     STATUS.INTERNAL_SERVER_ERROR,
   );
 };
-
-export const logger = createMiddleware(async (c, next) => {
-  console.log({ UserAgent: c.req.header("User-Agent") });
-  await next();
-});
 
 export type PaginationParams = {
   page?: number;
