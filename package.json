@@ -18,7 +18,6 @@
     "script:check-loot-sources": "pnpm --filter ts-scripts run check-loot-sources",
     "script:update-loot-sources": "pnpm --filter ts-scripts run update-loot-sources",
     "script:update-quests": "pnpm --filter ts-scripts run update-quests",
-    "script:check-loot-sources": "pnpm --filter ts-scripts run check-loot-sources",
     "script:sync-item-icons": "pnpm --filter ts-scripts run sync-item-icons",
     "script:check-cache": "pnpm --filter ts-scripts run check-cache",
     "script:check-data-cache": "pnpm --filter ts-scripts run check-data-cache",
