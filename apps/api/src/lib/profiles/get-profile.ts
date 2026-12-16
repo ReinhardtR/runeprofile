@@ -1,4 +1,4 @@
-import { SQL, and, desc, eq, not } from "drizzle-orm";
+import { SQL, and, desc, eq, gt, ne, not } from "drizzle-orm";
 
 import { Database, accounts, lower } from "@runeprofile/db";
 import {
@@ -79,7 +79,7 @@ async function getProfile(db: Database, condition: SQL) {
     throw RuneProfileAccountNotFoundError;
   }
 
-  const [recentItems, recentActivities] = await Promise.all([
+  const [recentItems, recentActivities, newerClaim] = await Promise.all([
     db.query.activities.findMany({
       where: (table) =>
         and(
@@ -107,6 +107,15 @@ async function getProfile(db: Database, condition: SQL) {
         data: true,
         createdAt: true,
       },
+    }),
+    // Only a claim made after this profile's last sync puts its name in doubt.
+    db.query.accounts.findFirst({
+      where: and(
+        eq(lower(accounts.pendingUsername), profile.username.toLowerCase()),
+        ne(accounts.id, profile.id),
+        gt(accounts.updatedAt, profile.updatedAt),
+      ),
+      columns: { username: true },
     }),
   ]);
 
@@ -233,6 +242,7 @@ async function getProfile(db: Database, condition: SQL) {
 
   return {
     username: profile.username,
+    nameContested: !!newerClaim,
     accountType,
     clan,
     groupName: profile.groupName,

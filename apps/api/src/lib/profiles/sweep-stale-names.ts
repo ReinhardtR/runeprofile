@@ -1,4 +1,5 @@
-import { aliasedTable, and, eq, gt, isNotNull, ne, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { Database, accounts, lower } from "@runeprofile/db";
 import { STALE_HOLDER_DAYS } from "@runeprofile/runescape";
@@ -21,9 +22,9 @@ export type SweepResult = {
 };
 
 /**
- * Settles pending usernames whose holder has gone stale since the claim was
- * parked. The sync path already evicts a stale holder at claim time; this
- * catches claims that were parked while the holder was still within the
+ * Settles pending usernames whose holder is gone, or has gone stale since the
+ * claim was parked. The sync path already evicts a stale holder at claim time;
+ * this catches claims that were parked while the holder was still within the
  * window and whose claimant has not synced since.
  *
  * Each claim is replayed through `resolveUsername` exactly as if the claimant
@@ -36,7 +37,7 @@ export async function sweepStalePendingNames(
   bucket: R2Bucket,
   kv: KVNamespace,
 ): Promise<SweepResult> {
-  const holder = aliasedTable(accounts, "holder");
+  const holder = alias(accounts, "holder");
   const claims = await db
     .select({
       id: accounts.id,
@@ -44,7 +45,7 @@ export async function sweepStalePendingNames(
       pendingUsername: accounts.pendingUsername,
     })
     .from(accounts)
-    .innerJoin(
+    .leftJoin(
       holder,
       and(
         eq(lower(holder.username), lower(accounts.pendingUsername)),
@@ -54,8 +55,13 @@ export async function sweepStalePendingNames(
     .where(
       and(
         isNotNull(accounts.pendingUsername),
-        sql`${holder.updatedAt} < now() - ${sql.raw(`interval '${STALE_HOLDER_DAYS} days'`)}`,
-        gt(accounts.updatedAt, holder.updatedAt),
+        or(
+          isNull(holder.id),
+          and(
+            sql`${holder.updatedAt} < now() - ${sql.raw(`interval '${STALE_HOLDER_DAYS} days'`)}`,
+            gt(accounts.updatedAt, holder.updatedAt),
+          ),
+        ),
       ),
     )
     .orderBy(sql`${holder.updatedAt} ASC`)

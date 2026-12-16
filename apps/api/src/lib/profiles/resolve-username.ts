@@ -27,7 +27,9 @@ import { deleteDiffProfileCache } from "~/lib/profiles/diff-cache";
  *  - evict: the chain ends at a holder that has not synced for
  *    STALE_HOLDER_DAYS. The plugin reports the real in-game name, so the
  *    claimant provably owns it now; the stale holder is archived under a
- *    placeholder and the chain settles as an unwind.
+ *    placeholder and the chain settles as an unwind. The direct holder is
+ *    evicted sooner when outside evidence shows the name is the claimant's
+ *    (see name-ownership.ts).
  *
  * Otherwise a name is only ever taken from a row by that row's own account
  * reporting a different name — never by another account — so an active
@@ -130,6 +132,11 @@ export async function resolveUsername(
     id: string;
     reportedUsername: string;
     currentUsername: string | null;
+    /** Whether outside evidence shows the holder no longer owns the name. */
+    provesOwnership?: (holder: {
+      id: string;
+      updatedAt: string;
+    }) => Promise<boolean>;
   },
 ): Promise<UsernameResolution> {
   const { id, reportedUsername, currentUsername } = input;
@@ -167,7 +174,10 @@ export async function resolveUsername(
   while (chain.length <= MAX_CHAIN_LENGTH) {
     const wanted = cursor.pendingUsername;
     if (!wanted) {
-      if (isStaleHolder(cursor.updatedAt)) {
+      if (
+        isStaleHolder(cursor.updatedAt) ||
+        (cursor.id === holder.id && (await input.provesOwnership?.(holder)))
+      ) {
         outcome = "evict";
       }
       break;

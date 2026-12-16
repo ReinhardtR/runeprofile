@@ -499,7 +499,53 @@ describe("resolveUsername — stale holders", () => {
   });
 });
 
+describe("resolveUsername — proven ownership", () => {
+  const claim = (proven: boolean) =>
+    resolveUsername(db, bucket, kv, {
+      id: acc(2),
+      reportedUsername: "Foo",
+      currentUsername: "Bar",
+      provesOwnership: async (holder) => proven && holder.id === acc(1),
+    });
+
+  test("evidence evicts a holder within the stale window", async () => {
+    await seed(acc(1), "Foo");
+    await seed(acc(2), "Bar");
+    await lastSynced(acc(1), 2);
+
+    expect(await claim(true)).toEqual({
+      username: "Foo",
+      pendingUsername: null,
+      freedName: "Bar",
+    });
+    expect((await getRow(acc(1)))!.username).toMatch(/^archive_/);
+  });
+
+  test("without evidence the claim is parked", async () => {
+    await seed(acc(1), "Foo");
+    await seed(acc(2), "Bar");
+    await lastSynced(acc(1), 2);
+
+    expect((await claim(false)).pendingUsername).toBe("Foo");
+    expect((await getRow(acc(1)))!.username).toBe("Foo");
+  });
+});
+
 describe("sweepStalePendingNames", () => {
+  test("grants claims whose holder no longer exists", async () => {
+    await seed(acc(1), "Foo");
+    await seed(acc(2), "Bar");
+    await sync(acc(2), "Foo");
+    await db.delete(accounts).where(eq(accounts.id, acc(1)));
+
+    await sweepStalePendingNames(db, bucket, kv);
+
+    expect(await getRow(acc(2))).toEqual({
+      username: "Foo",
+      pendingUsername: null,
+    });
+  });
+
   test("grants claims whose holder went stale after parking", async () => {
     await seed(acc(1), "Foo");
     await seed(acc(2), "Bar");
