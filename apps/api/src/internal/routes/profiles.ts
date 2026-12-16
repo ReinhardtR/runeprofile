@@ -327,7 +327,10 @@ export const profilesRouter = newRouter()
                 skills: data.skills,
               },
               holder,
-              wiseOldManUserAgent: c.env.WISE_OLD_MAN_USER_AGENT,
+            }).catch((error) => {
+              // Never fail a sync over this; the claim just stays parked.
+              console.error("Failed to verify name ownership:", error);
+              return { proven: false, reason: "error" } as const;
             });
             logFields(c, {
               name_check: verdict.proven ? verdict.evidence : verdict.reason,

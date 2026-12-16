@@ -1,4 +1,15 @@
-import { and, eq, gt, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { Database, accounts, lower } from "@runeprofile/db";
@@ -64,7 +75,7 @@ export async function sweepStalePendingNames(
         ),
       ),
     )
-    .orderBy(sql`${holder.updatedAt} ASC`)
+    .orderBy(asc(holder.updatedAt), desc(accounts.updatedAt))
     .limit(SWEEP_BATCH_SIZE);
 
   const result: SweepResult = { granted: [], skipped: 0, failed: 0 };

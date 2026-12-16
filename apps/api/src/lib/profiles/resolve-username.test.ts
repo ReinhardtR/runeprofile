@@ -532,6 +532,19 @@ describe("resolveUsername — proven ownership", () => {
 });
 
 describe("sweepStalePendingNames", () => {
+  test("the newest claim on an unheld name wins", async () => {
+    await seed(acc(1), "Bar");
+    await seed(acc(2), "Baz");
+    await db.update(accounts).set({ pendingUsername: "Foo" });
+    await lastSynced(acc(1), 100);
+    await lastSynced(acc(2), 1);
+
+    await sweepStalePendingNames(db, bucket, kv);
+
+    expect((await getRow(acc(2)))!.username).toBe("Foo");
+    expect((await getRow(acc(1)))!.username).toBe("Bar");
+  });
+
   test("grants claims whose holder no longer exists", async () => {
     await seed(acc(1), "Foo");
     await seed(acc(2), "Bar");

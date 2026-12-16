@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { Database } from "@runeprofile/db";
-import { HiscoreData } from "@runeprofile/runescape";
+import {
+  HARDCORE_MAIN_ACCOUNT_TYPE_ID,
+  HiscoreData,
+} from "@runeprofile/runescape";
 
 import {
   compareWithHiscores,
@@ -100,13 +103,17 @@ describe("verifyNameOwnership", () => {
     entry?: HiscoreData | null;
     changes?: unknown;
     checkedRecently?: boolean;
+    accountType?: number;
+    down?: boolean;
   }) {
     const respond = (body: unknown) =>
       body ? Response.json(body) : new Response(null, { status: 404 });
     const fetchMock = vi.fn(async (url: string) =>
-      url.includes("wiseoldman")
-        ? respond(options.changes)
-        : respond(options.entry === undefined ? ENTRY : options.entry),
+      options.down
+        ? new Response(null, { status: 502 })
+        : url.includes("wiseoldman")
+          ? respond(options.changes)
+          : respond(options.entry === undefined ? ENTRY : options.entry),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -128,7 +135,7 @@ describe("verifyNameOwnership", () => {
       claimant: {
         id: "c",
         username: "Old Name",
-        accountType: 0,
+        accountType: options.accountType ?? 0,
         skills: options.claimant ?? OWNER,
       },
       holder: { id: "h", updatedAt: daysAgo(options.idleDays) },
@@ -160,11 +167,11 @@ describe("verifyNameOwnership", () => {
     expect(verdict).toEqual({ proven: true, evidence: "wise-old-man" });
   });
 
-  test("a hiscores match alone waits, then settles after 7 idle days", async () => {
-    const early = await verify({ idleDays: 6 });
+  test("a hiscores match alone waits, then settles after 14 idle days", async () => {
+    const early = await verify({ idleDays: 13 });
     expect(early.verdict).toEqual({ proven: false, reason: "uncorroborated" });
     expect(early.put).toHaveBeenCalledOnce();
-    const later = await verify({ idleDays: 8 });
+    const later = await verify({ idleDays: 15 });
     expect(later.verdict).toEqual({ proven: true, evidence: "holder-idle" });
   });
 
@@ -172,6 +179,8 @@ describe("verifyNameOwnership", () => {
     ["claimant-mismatch", { claimant: BEHIND }],
     ["holder-matches", { holder: OWNER }],
     ["no-hiscores", { entry: null }],
+    ["unavailable", { down: true }],
+    ["hardcore-main", { accountType: HARDCORE_MAIN_ACCOUNT_TYPE_ID }],
     ["checked-recently", { checkedRecently: true }],
   ])("%s proves nothing, even when idle", async (reason, options) => {
     const { verdict } = await verify({ idleDays: 20, ...options });

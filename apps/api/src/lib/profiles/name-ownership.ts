@@ -18,6 +18,9 @@ import {
  *    cannot be theirs;
  *  - Wise Old Man approved a change into this name that the holder predates;
  *  - the holder has been idle for UNCORROBORATED_IDLE_DAYS.
+ *
+ * Hardcore Mains are left to the 30-day rule: their hiscores may keep an old
+ * entry for a character that moved on, which would count against its owner.
  */
 
 const DAY_MS = 86400000;
@@ -25,7 +28,7 @@ const DAY_MS = 86400000;
 // Hiscores only update on logout, so a holder who synced recently can look
 // wrong while playing. They are never evicted on evidence.
 export const MIN_HOLDER_IDLE_DAYS = 1;
-export const UNCORROBORATED_IDLE_DAYS = 7;
+export const UNCORROBORATED_IDLE_DAYS = 14;
 
 // XP differences as a share of the hiscores entry's total XP.
 const MATCH_MAX_DIFF = 0.02;
@@ -34,6 +37,12 @@ const MISMATCH_MIN_DIFF = 0.1;
 const REQUEST_TIMEOUT_MS = 4000;
 // Autosyncs retry the claim, so a failed check is not repeated on every one.
 const RETRY_AFTER_SECONDS = 3600;
+const RETRY_UNAVAILABLE_SECONDS = 300;
+// Shared between claimants, so claims on one name cannot flood either site.
+const RESPONSE_CACHE_SECONDS = 300;
+
+// Wise Old Man asks for a way to contact us.
+const USER_AGENT = "RuneProfile (https://runeprofile.com)";
 
 export type SkillXp = Record<string, number>;
 
@@ -121,15 +130,21 @@ export function nameChangeSupportsClaim(
   );
 }
 
-async function fetchJson<T>(url: string, headers?: HeadersInit) {
+/** The parsed body, null when there is none (404), or "unavailable". */
+async function fetchJson<T>(url: string): Promise<T | null | "unavailable"> {
   try {
     const response = await fetch(url, {
-      headers,
+      headers: { "User-Agent": USER_AGENT },
+      cf: {
+        cacheEverything: true,
+        cacheTtlByStatus: { "200-299": RESPONSE_CACHE_SECONDS },
+      },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    return response.ok ? ((await response.json()) as T) : null;
+    if (response.status === 404) return null;
+    return response.ok ? ((await response.json()) as T) : "unavailable";
   } catch {
-    return null;
+    return "unavailable";
   }
 }
 
@@ -145,8 +160,6 @@ export async function verifyNameOwnership(
       skills: SkillXp;
     };
     holder: Holder;
-    /** Identifies us to Wise Old Man, which asks for a contact in it. */
-    wiseOldManUserAgent?: string;
   },
 ): Promise<OwnershipVerdict> {
   const { name, claimant, holder } = input;
@@ -156,6 +169,11 @@ export async function verifyNameOwnership(
     return { proven: false, reason: "holder-active" };
   }
 
+  const leaderboard = getHiscoreLeaderboardForAccountType(claimant.accountType);
+  if (leaderboard !== "normal") {
+    return { proven: false, reason: "hardcore-main" };
+  }
+
   const retryKey = `name-check:${claimant.id}:${name.toLowerCase()}`;
   if (await kv.get(retryKey)) {
     return { proven: false, reason: "checked-recently" };
@@ -163,12 +181,12 @@ export async function verifyNameOwnership(
 
   const check = async (): Promise<OwnershipVerdict> => {
     const query = encodeURIComponent(name);
-    const leaderboard = getHiscoreLeaderboardForAccountType(
-      claimant.accountType,
-    );
     const hiscores = await fetchJson<HiscoreData>(
       `${HISCORE_LEADERBOARDS[leaderboard].url}?player=${query}`,
     );
+    if (hiscores === "unavailable") {
+      return { proven: false, reason: "unavailable" };
+    }
     if (!hiscores) return { proven: false, reason: "no-hiscores" };
 
     const holderSkills = await db
@@ -198,8 +216,10 @@ export async function verifyNameOwnership(
     // Only asked when its answer decides the outcome: it is rate limited.
     const changes = await fetchJson<NameChange[]>(
       `https://api.wiseoldman.net/v2/players/${query}/names`,
-      { "User-Agent": input.wiseOldManUserAgent || "osrs-profile-sync" },
     );
+    if (changes === "unavailable") {
+      return { proven: false, reason: "unavailable" };
+    }
     if (
       changes &&
       nameChangeSupportsClaim(changes, {
@@ -216,7 +236,10 @@ export async function verifyNameOwnership(
   const verdict = await check();
   if (!verdict.proven) {
     await kv.put(retryKey, verdict.reason, {
-      expirationTtl: RETRY_AFTER_SECONDS,
+      expirationTtl:
+        verdict.reason === "unavailable"
+          ? RETRY_UNAVAILABLE_SECONDS
+          : RETRY_AFTER_SECONDS,
     });
   }
   return verdict;
