@@ -5,7 +5,6 @@ import {
   HISCORE_LEADERBOARDS,
   HiscoreData,
   getHiscoreLeaderboardForAccountType,
-  isPlaceholderUsername,
 } from "@runeprofile/runescape";
 
 /**
@@ -16,7 +15,8 @@ import {
  * and not the holder's, and on top of that one of these must hold:
  *  - the holder has XP the hiscores entry lacks. XP never drops, so the name
  *    cannot be theirs;
- *  - Wise Old Man approved a change into this name that the holder predates;
+ *  - Wise Old Man approved a change into this name since the holder's last
+ *    sync;
  *  - the holder has been idle for UNCORROBORATED_IDLE_DAYS.
  *
  * Hardcore Mains are left to the 30-day rule: their hiscores may keep an old
@@ -56,7 +56,11 @@ export type OwnershipVerdict =
   | { proven: true; evidence: "holder-xp" | "wise-old-man" | "holder-idle" }
   | { proven: false; reason: string };
 
-type Holder = { id: string; updatedAt: string };
+export type NameHolder = {
+  id: string;
+  accountType: number;
+  updatedAt: string;
+};
 
 const normalizeSkills = (xp: SkillXp) =>
   new Map(
@@ -99,34 +103,19 @@ export function compareWithHiscores(
   };
 }
 
-/** Whether the name's latest change is the claimant's, or postdates the holder. */
-export function nameChangeSupportsClaim(
+/** Whether someone changed into the name after the holder last reported it. */
+export function nameChangedSince(
   changes: NameChange[],
-  input: {
-    name: string;
-    claimantUsername: string | null;
-    holderUpdatedAt: string;
-  },
+  name: string,
+  holderUpdatedAt: string,
 ): boolean {
-  const wanted = normalizeName(input.name);
-  const latest = changes
-    .filter(
-      (change) => change.resolvedAt && normalizeName(change.newName) === wanted,
-    )
-    .sort((a, b) => Date.parse(b.resolvedAt!) - Date.parse(a.resolvedAt!))[0];
-  if (!latest) return false;
-
-  const { claimantUsername } = input;
-  if (
-    claimantUsername &&
-    !isPlaceholderUsername(claimantUsername) &&
-    normalizeName(latest.oldName) === normalizeName(claimantUsername)
-  ) {
-    return true;
-  }
-  return (
-    new Date(latest.resolvedAt!).getTime() >
-    new Date(input.holderUpdatedAt).getTime()
+  const wanted = normalizeName(name);
+  const since = new Date(holderUpdatedAt).getTime();
+  return changes.some(
+    (change) =>
+      change.resolvedAt !== null &&
+      normalizeName(change.newName) === wanted &&
+      new Date(change.resolvedAt).getTime() > since,
   );
 }
 
@@ -155,11 +144,10 @@ export async function verifyNameOwnership(
     name: string;
     claimant: {
       id: string;
-      username: string | null;
       accountType: number;
       skills: SkillXp;
     };
-    holder: Holder;
+    holder: NameHolder;
   },
 ): Promise<OwnershipVerdict> {
   const { name, claimant, holder } = input;
@@ -169,8 +157,12 @@ export async function verifyNameOwnership(
     return { proven: false, reason: "holder-active" };
   }
 
-  const leaderboard = getHiscoreLeaderboardForAccountType(claimant.accountType);
-  if (leaderboard !== "normal") {
+  if (
+    [claimant, holder].some(
+      ({ accountType }) =>
+        getHiscoreLeaderboardForAccountType(accountType) !== "normal",
+    )
+  ) {
     return { proven: false, reason: "hardcore-main" };
   }
 
@@ -182,7 +174,7 @@ export async function verifyNameOwnership(
   const check = async (): Promise<OwnershipVerdict> => {
     const query = encodeURIComponent(name);
     const hiscores = await fetchJson<HiscoreData>(
-      `${HISCORE_LEADERBOARDS[leaderboard].url}?player=${query}`,
+      `${HISCORE_LEADERBOARDS.normal.url}?player=${query}`,
     );
     if (hiscores === "unavailable") {
       return { proven: false, reason: "unavailable" };
@@ -220,14 +212,7 @@ export async function verifyNameOwnership(
     if (changes === "unavailable") {
       return { proven: false, reason: "unavailable" };
     }
-    if (
-      changes &&
-      nameChangeSupportsClaim(changes, {
-        name,
-        claimantUsername: claimant.username,
-        holderUpdatedAt: holder.updatedAt,
-      })
-    ) {
+    if (changes && nameChangedSince(changes, name, holder.updatedAt)) {
       return { proven: true, evidence: "wise-old-man" };
     }
     return { proven: false, reason: "uncorroborated" };

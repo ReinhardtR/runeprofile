@@ -9,6 +9,7 @@ import {
 
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { deleteDiffProfileCache } from "~/lib/profiles/diff-cache";
+import { type NameHolder } from "~/lib/profiles/name-ownership";
 
 /**
  * "Waiting list" username resolution.
@@ -49,6 +50,7 @@ type AccountNameRow = {
   id: string;
   username: string;
   pendingUsername: string | null;
+  accountType: number;
   updatedAt: string;
 };
 
@@ -64,6 +66,7 @@ async function findHolder(
       id: accounts.id,
       username: accounts.username,
       pendingUsername: accounts.pendingUsername,
+      accountType: accounts.accountType,
       updatedAt: accounts.updatedAt,
     })
     .from(accounts)
@@ -87,6 +90,7 @@ async function findClaimant(
       id: accounts.id,
       username: accounts.username,
       pendingUsername: accounts.pendingUsername,
+      accountType: accounts.accountType,
       updatedAt: accounts.updatedAt,
     })
     .from(accounts)
@@ -133,10 +137,7 @@ export async function resolveUsername(
     reportedUsername: string;
     currentUsername: string | null;
     /** Whether outside evidence shows the holder no longer owns the name. */
-    provesOwnership?: (holder: {
-      id: string;
-      updatedAt: string;
-    }) => Promise<boolean>;
+    provesOwnership?: (holder: NameHolder) => Promise<boolean>;
   },
 ): Promise<UsernameResolution> {
   const { id, reportedUsername, currentUsername } = input;

@@ -8,7 +8,7 @@ import {
 
 import {
   compareWithHiscores,
-  nameChangeSupportsClaim,
+  nameChangedSince,
   verifyNameOwnership,
 } from "~/lib/profiles/name-ownership";
 
@@ -59,37 +59,18 @@ describe("compareWithHiscores", () => {
   });
 });
 
-describe("nameChangeSupportsClaim", () => {
-  const input = {
-    name: "New_Name",
-    claimantUsername: "Old Name",
-    holderUpdatedAt: daysAgo(5),
-  };
-  const change = (oldName: string, days: number) => ({
-    oldName,
-    newName: "new name",
-    resolvedAt: daysAgo(days),
-  });
+describe("nameChangedSince", () => {
+  const changedInto = (newName: string, days: number) =>
+    nameChangedSince(
+      [{ oldName: "old", newName, resolvedAt: daysAgo(days) }],
+      "New_Name",
+      daysAgo(5),
+    );
 
-  test("accepts the claimant's own change, however old", () => {
-    expect(nameChangeSupportsClaim([change("old-name", 10)], input)).toBe(true);
-  });
-
-  test("accepts a change newer than the holder's last sync", () => {
-    expect(nameChangeSupportsClaim([change("other", 2)], input)).toBe(true);
-  });
-
-  test("rejects an older change by someone else", () => {
-    expect(nameChangeSupportsClaim([change("other", 10)], input)).toBe(false);
-  });
-
-  test("only the latest change into the name counts", () => {
-    expect(
-      nameChangeSupportsClaim(
-        [change("Old Name", 30), change("other", 10)],
-        input,
-      ),
-    ).toBe(false);
+  test("only a change into the name since the holder's sync counts", () => {
+    expect(changedInto("new name", 2)).toBe(true);
+    expect(changedInto("new name", 10)).toBe(false);
+    expect(changedInto("other", 2)).toBe(false);
   });
 });
 
@@ -104,6 +85,7 @@ describe("verifyNameOwnership", () => {
     changes?: unknown;
     checkedRecently?: boolean;
     accountType?: number;
+    holderAccountType?: number;
     down?: boolean;
   }) {
     const respond = (body: unknown) =>
@@ -134,11 +116,14 @@ describe("verifyNameOwnership", () => {
       name: "New Name",
       claimant: {
         id: "c",
-        username: "Old Name",
         accountType: options.accountType ?? 0,
         skills: options.claimant ?? OWNER,
       },
-      holder: { id: "h", updatedAt: daysAgo(options.idleDays) },
+      holder: {
+        id: "h",
+        accountType: options.holderAccountType ?? 0,
+        updatedAt: daysAgo(options.idleDays),
+      },
     }).then((verdict) => ({ verdict, fetchMock, put }));
   }
 
@@ -181,6 +166,7 @@ describe("verifyNameOwnership", () => {
     ["no-hiscores", { entry: null }],
     ["unavailable", { down: true }],
     ["hardcore-main", { accountType: HARDCORE_MAIN_ACCOUNT_TYPE_ID }],
+    ["hardcore-main", { holderAccountType: HARDCORE_MAIN_ACCOUNT_TYPE_ID }],
     ["checked-recently", { checkedRecently: true }],
   ])("%s proves nothing, even when idle", async (reason, options) => {
     const { verdict } = await verify({ idleDays: 20, ...options });

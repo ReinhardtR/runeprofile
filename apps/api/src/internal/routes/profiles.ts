@@ -322,7 +322,6 @@ export const profilesRouter = newRouter()
               name: data.username,
               claimant: {
                 id: data.id,
-                username: profileUpdates.currentProfile?.username ?? null,
                 accountType: data.accountType,
                 skills: data.skills,
               },
