@@ -76,7 +76,10 @@ function ProfileExample({
   className,
   ...props
 }: React.HTMLProps<HTMLDivElement>) {
-  const profile = PgnProfileSnapshot as Profile;
+  const profile = {
+    ...PgnProfileSnapshot,
+    nameContested: false,
+  } as Profile;
 
   const [search, setSearch] = React.useState<ProfileSearch>({});
 
