@@ -28,12 +28,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Check, Copy, Plus, Trash2 } from "lucide-react";
+import { API_KEY_TIERS } from "@/lib/api-key-tiers";
+import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { createApiKey, deleteApiKey, toggleApiKeyActive } from "./actions";
+import {
+  createApiKey,
+  deleteApiKey,
+  setApiKeyTier,
+  toggleApiKeyActive,
+} from "./actions";
 
 type ApiKey = {
   id: string;
@@ -82,6 +88,23 @@ export function ApiKeysClient({ keys }: { keys: ApiKey[] }) {
       toast.success(result.active ? "Key activated" : "Key deactivated");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to toggle key");
+    } finally {
+      setLoadingId(null);
+    }
+  }
+
+  async function handleTierChange(key: ApiKey, newTier: string) {
+    if (newTier === key.tier) return;
+    if (!confirm(`Change "${key.name}" from ${key.tier} to ${newTier}?`)) {
+      return;
+    }
+    setLoadingId(key.id);
+    try {
+      await setApiKeyTier(key.id, newTier);
+      router.refresh();
+      toast.success(`Tier set to ${newTier}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to change tier");
     } finally {
       setLoadingId(null);
     }
@@ -177,8 +200,11 @@ export function ApiKeysClient({ keys }: { keys: ApiKey[] }) {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="standard">Standard</SelectItem>
-                        <SelectItem value="partner">Partner</SelectItem>
+                        {API_KEY_TIERS.map((t) => (
+                          <SelectItem key={t} value={t} className="capitalize">
+                            {t}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -217,11 +243,25 @@ export function ApiKeysClient({ keys }: { keys: ApiKey[] }) {
               <TableRow key={key.id}>
                 <TableCell className="font-medium">{key.name}</TableCell>
                 <TableCell>
-                  <Badge
-                    variant={key.tier === "partner" ? "default" : "secondary"}
+                  <Select
+                    value={key.tier}
+                    disabled={loadingId === key.id}
+                    onValueChange={(value) => handleTierChange(key, value)}
                   >
-                    {key.tier}
-                  </Badge>
+                    <SelectTrigger
+                      aria-label={`Tier for ${key.name}`}
+                      className="h-8 w-[120px] capitalize"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {API_KEY_TIERS.map((t) => (
+                        <SelectItem key={t} value={t} className="capitalize">
+                          {t}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </TableCell>
                 <TableCell>
                   <Badge variant={key.active ? "default" : "outline"}>
