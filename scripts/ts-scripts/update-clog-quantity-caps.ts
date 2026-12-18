@@ -118,6 +118,12 @@ function printChanges(label: string, before: number[], after: number[]) {
 function main() {
   const logItems = new Set(COLLECTION_LOG_ITEM_IDS);
   const rows = querySample().filter((row) => logItems.has(row.item));
+  // A thin sample would empty both lists and quietly cap everything at 250.
+  if (rows.length < logItems.size / 2) {
+    throw new Error(
+      `Sample covers only ${rows.length} of ${logItems.size} log items; not writing`,
+    );
+  }
 
   const uncapped = rows
     .filter((row) => row.above_default_cap >= MIN_ACCOUNTS_ABOVE_DEFAULT_CAP)
