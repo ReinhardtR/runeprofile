@@ -5,7 +5,7 @@ Spans two repos: `runeprofile-plugin` (RuneLite plugin) and `runeprofile`
 
 ## Problem
 
-Autosync only reacts to *new* collection log items, via
+Autosync only reacts to _new_ collection log items, via
 `CollectionNotificationSubscriber` (chat message + notification popup). A
 duplicate of an already-obtained item produces no message and no popup, so
 nothing is stored and nothing is synced. The stored `items.quantity` then stays
@@ -19,14 +19,14 @@ gets no valuable-drop tracking at all, silently.
 
 ## Decisions
 
-| Decision | Rationale |
-| --- | --- |
-| Use the game's server-side loot scripts as the loot feed | Exact item ids, no name lookup, no dependency on another plugin |
-| Migrate valuable drops **fully** to the feed | Owner's call; single loot path in the plugin |
+| Decision                                                  | Rationale                                                                                             |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Use the game's server-side loot scripts as the loot feed  | Exact item ids, no name lookup, no dependency on another plugin                                       |
+| Migrate valuable drops **fully** to the feed              | Owner's call; single loot path in the plugin                                                          |
 | Keep `CollectionNotificationSubscriber` for first obtains | Only signal that means "the log credited this"; covers non-loot obtains (shops, quests, reward shops) |
-| Item quantity increases come from the feed as **deltas** | Wrongness is bounded and self-heals on the next clog open |
-| No use of `COLLECTION_COUNT` (varp 2943) | Owner's call — not part of this design |
-| No source→page verification | Deferred; not needed while deltas only touch already-obtained items |
+| Item quantity increases come from the feed as **deltas**  | Wrongness is bounded and self-heals on the next clog open                                             |
+| No use of `COLLECTION_COUNT` (varp 2943)                  | Owner's call — not part of this design                                                                |
+| No source→page verification                               | Deferred; not needed while deltas only touch already-obtained items                                   |
 
 ### Accepted risks
 
@@ -50,10 +50,8 @@ gets no valuable-drop tracking at all, silently.
 4. Per-item counts have a server-side cap that varies by item (65,535 for
    Zulrah's scales, 250 for bracelets of ethereum). The cap is not in the game
    cache — scanning every enum and struct for it finds nothing, and the log's own
-   draw scripts never read one — so deltas can push a stored count above it.
-   Every authoritative number is already capped, so only our own arithmetic
-   drifts, and a full transmit corrects it. Script 4100's unused third argument
-   is logged in dev builds in case the server sends the cap there.
+   draw scripts never read one — so the server measures the caps from stored
+   profiles instead (see "Changes since this was written").
 
 Counts are tracked per item across the whole log, not per page: an item obtained
 from one source shows the same count on every page that lists it. The item id ->
@@ -63,12 +61,12 @@ quantity model is therefore exact, not a flattening.
 
 Four server-invoked clientscripts, all feeding the game's own loot tracker:
 
-| Script | Source param | Covers |
-| --- | --- | --- |
-| 7192 | `npc` | NPC kills, pickpockets — this is what RuneLite exposes as `ServerNpcLoot` |
-| 7194 | `loc` | objects: chests, lockers |
-| 7196 | `obj` | opening an item: clue caskets, keys |
-| 7198 | `int` → name enum | named events |
+| Script | Source param      | Covers                                                                    |
+| ------ | ----------------- | ------------------------------------------------------------------------- |
+| 7192   | `npc`             | NPC kills, pickpockets — this is what RuneLite exposes as `ServerNpcLoot` |
+| 7194   | `loc`             | objects: chests, lockers                                                  |
+| 7196   | `obj`             | opening an item: clue caskets, keys                                       |
+| 7198   | `int` → name enum | named events                                                              |
 
 Uniform arg layout via `ScriptPreFired.getScriptEvent().getArguments()`:
 `[0]` script id, `[1]` source, `[2]` event id (groups one loot event),
@@ -80,7 +78,7 @@ Notes:
 - One script call **per item**; group by `args[2]` and flush on event-id change
   or tick end, mirroring `LootManager.processScriptLoot`.
 - The game's own normalization (`~script4851`: uncert + clue-variant collapse)
-  runs *inside* the script, so prefire args carry the raw, possibly-noted id →
+  runs _inside_ the script, so prefire args carry the raw, possibly-noted id →
   keep `ItemUtils.getUnnotedItemId`.
 - Player-kill loot never appears here (that is `PlayerLootReceived` only), so the
   `LootRecordType.PLAYER` guard disappears.
@@ -191,15 +189,15 @@ Loot Tracker plugin. `config.trackValuableDrops()` stays.
 
 ### Race conditions
 
-| Race | Resolution |
-| --- | --- |
-| Delta recorded while a full clog transmit runs | Discard deltas from before transmit completion |
-| Delta + absolute value for the same item in one payload | Absolute wins |
-| Delta arrives during an in-flight update | Deltas leave the pending map when the payload is built, and are restored on failure |
-| A second sync starts while one is in flight | Rejected by the sync lock; a follow-up runs afterwards |
-| Partial autosync lowers a freshly incremented quantity | Downward moves now require a full payload |
-| Stale KV diff cache | Deltas are SQL-side arithmetic against the real row; cache updated from `RETURNING` |
-| `forceResync` armed | Deltas ignored |
+| Race                                                    | Resolution                                                                          |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Delta recorded while a full clog transmit runs          | Discard deltas from before transmit completion                                      |
+| Delta + absolute value for the same item in one payload | Absolute wins                                                                       |
+| Delta arrives during an in-flight update                | Deltas leave the pending map when the payload is built, and are restored on failure |
+| A second sync starts while one is in flight             | Rejected by the sync lock; a follow-up runs afterwards                              |
+| Partial autosync lowers a freshly incremented quantity  | Downward moves now require a full payload                                           |
+| Stale KV diff cache                                     | Deltas are SQL-side arithmetic against the real row; cache updated from `RETURNING` |
+| `forceResync` armed                                     | Deltas ignored                                                                      |
 
 ## Verification (gates the release)
 
@@ -237,7 +235,7 @@ Loot Tracker plugin. `config.trackValuableDrops()` stays.
 ## Deferred
 
 - Source→page verification via a manifest-delivered map, which would allow
-  crediting *first* obtains from the feed (all four scripts hand us the source
+  crediting _first_ obtains from the feed (all four scripts hand us the source
   name). Only worth building if delta inflation shows up in telemetry, or if the
   notification path proves lossy in practice.
 - Server-authoritative kill counts from 7191/7193/7195/7197.
@@ -252,9 +250,26 @@ Loot Tracker plugin. `config.trackValuableDrops()` stays.
   old check: bit 0 is chat and bit 1 is popup, and testing for 1 was the chat
   path stepping aside when the popup is on. The real gap is the value 0, where
   neither notification exists.
-- New manifest flag `newItemVarpsEnabled` (off). The plugin can read new items
-  from the game's "last obtained" varps (`COLLECTION_OVERVIEW_LAST_ITEM0..11`),
-  which carry item ids and work with both notifications off. It observes only
-  until the flag is turned on.
+- The plugin reads new items from the game's "last obtained" varps
+  (`COLLECTION_OVERVIEW_LAST_ITEM0..11`), which carry item ids and work with
+  both notifications off. Dev sessions showed they caught every new item,
+  including ones with no loot event.
+- No manifest flags. `itemQuantityDeltasEnabled` and `newItemVarpsEnabled` were
+  dropped: the API rules below are the control, and the API deploys first.
+- Deltas respect per-item caps. Script 4100's third argument turned out to be
+  the page index, and nothing in the cache or the log's scripts holds a cap, so
+  `scripts/ts-scripts/update-clog-quantity-caps.ts` measures them from a
+  read-only sample of stored profiles (`pnpm script:update-clog-caps`). It writes
+  `packages/runescape/src/collection-log-quantity-caps.ts`:
+  - every item stops at 250 by default, which the wiki and the data agree on;
+  - items at least two accounts hold more than 250 of go up to 65,535, the
+    storage maximum;
+  - items nobody holds more than one of, across 100+ holders, count once, and
+    deltas for them are skipped.
+    The update is `least(quantity + delta, greatest(quantity, cap))`: it stops at
+    the cap but never lowers a count a full log read put above it. A wrong list
+    entry only holds a count until the next full read, which always wins. Rerun the
+    script now and then, and after new content is out long enough for players to
+    reach the caps.
 - The plugin's `docs/diagnostics.md` replaces the verification list above: one
   dev-client session answers those questions from its log.

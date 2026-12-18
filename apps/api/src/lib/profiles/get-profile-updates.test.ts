@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  COUNT_ONCE_COLLECTION_LOG_ITEM_IDS,
+  DEFAULT_COLLECTION_LOG_QUANTITY_CAP,
+  MAX_COLLECTION_LOG_QUANTITY,
+  UNCAPPED_COLLECTION_LOG_ITEM_IDS,
+} from "@runeprofile/runescape";
+
+import {
   MAX_ITEM_DELTA,
   getAchievementDiaryTierUpdates,
   getCombatAchievementTierUpdates,
@@ -973,9 +980,23 @@ describe("ITEM DELTAS", () => {
     expect(
       getItemDeltaUpdates({ newDeltas: { 1249: 1, 2366: 3 }, items: {} }),
     ).toEqual([
-      { id: 1249, delta: 1 },
-      { id: 2366, delta: 3 },
+      { id: 1249, delta: 1, cap: DEFAULT_COLLECTION_LOG_QUANTITY_CAP },
+      { id: 2366, delta: 3, cap: DEFAULT_COLLECTION_LOG_QUANTITY_CAP },
     ]);
+  });
+
+  test("uncapped items go up to the storage maximum", () => {
+    const id = UNCAPPED_COLLECTION_LOG_ITEM_IDS[0]!;
+    expect(getItemDeltaUpdates({ newDeltas: { [id]: 5 }, items: {} })).toEqual([
+      { id, delta: 5, cap: MAX_COLLECTION_LOG_QUANTITY },
+    ]);
+  });
+
+  test("skips items the log counts once", () => {
+    const id = COUNT_ONCE_COLLECTION_LOG_ITEM_IDS[0]!;
+    expect(getItemDeltaUpdates({ newDeltas: { [id]: 1 }, items: {} })).toEqual(
+      [],
+    );
   });
 
   test("collection log payload wins over a delta", () => {
@@ -997,7 +1018,13 @@ describe("ITEM DELTAS", () => {
   test("clamps oversized deltas", () => {
     expect(
       getItemDeltaUpdates({ newDeltas: { 1249: 999_999 }, items: {} }),
-    ).toEqual([{ id: 1249, delta: MAX_ITEM_DELTA }]);
+    ).toEqual([
+      {
+        id: 1249,
+        delta: MAX_ITEM_DELTA,
+        cap: DEFAULT_COLLECTION_LOG_QUANTITY_CAP,
+      },
+    ]);
   });
 
   test("ignored during a force resync", () => {

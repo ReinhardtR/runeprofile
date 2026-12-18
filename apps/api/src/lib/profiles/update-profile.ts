@@ -70,15 +70,19 @@ export async function updateProfile(
     .filter((item) => item.quantity === 0)
     .map((item) => item.id);
 
-  // Grouped by increment so the common "+1 to several items" case is a single
-  // statement instead of one per item
-  const itemIdsByDelta = new Map<number, number[]>();
-  for (const { id, delta } of updates.itemDeltas) {
-    const ids = itemIdsByDelta.get(delta);
-    if (ids) {
-      ids.push(id);
+  // Grouped by increment and cap so the common "+1 to several items" case is a
+  // single statement instead of one per item
+  const itemDeltaGroups = new Map<
+    string,
+    { delta: number; cap: number; ids: number[] }
+  >();
+  for (const { id, delta, cap } of updates.itemDeltas) {
+    const key = `${delta}:${cap}`;
+    const group = itemDeltaGroups.get(key);
+    if (group) {
+      group.ids.push(id);
     } else {
-      itemIdsByDelta.set(delta, [id]);
+      itemDeltaGroups.set(key, { delta, cap, ids: [id] });
     }
   }
 
@@ -224,11 +228,15 @@ export async function updateProfile(
       // Quantity increases from the loot feed. `quantity > 0` restricts these
       // to items already known to be obtained: a delta never inserts a row and
       // can never drive a count to zero, so it cannot fabricate an obtained
-      // item or re-trigger a new item activity.
-      ...[...itemIdsByDelta].map(([delta, ids]) =>
+      // item or re-trigger a new item activity. The count stops at the item's
+      // cap, but a stored count already above it (a full log read proving the
+      // cap list wrong) is never lowered.
+      ...[...itemDeltaGroups.values()].map(({ delta, cap, ids }) =>
         tx
           .update(items)
-          .set({ quantity: sql`${items.quantity} + ${delta}` })
+          .set({
+            quantity: sql`least(${items.quantity} + ${delta}, greatest(${items.quantity}, ${cap}))`,
+          })
           .where(
             and(
               eq(items.accountId, accountId),

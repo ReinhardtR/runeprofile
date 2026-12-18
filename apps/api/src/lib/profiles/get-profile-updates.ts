@@ -7,6 +7,7 @@ import {
   COMBAT_ACHIEVEMENT_TIERS,
   QUESTS,
   SKILLS,
+  getCollectionLogQuantityCap,
   isGroupIronman,
 } from "@runeprofile/runescape";
 
@@ -96,6 +97,8 @@ export type ProfileUpdates = {
   itemDeltas: Array<{
     id: number;
     delta: number;
+    // Where the game stops counting this item; the update never goes past it.
+    cap: number;
   }>;
   quests: Array<{
     id: number;
@@ -496,7 +499,8 @@ export function getItemUpdates({
  * it, so deltas are never allowed to create a row — first obtains stay the job
  * of the in-game collection log notification. Being wrong is therefore limited
  * to an inflated count on an already obtained item, which the next full clog
- * transmit corrects.
+ * transmit corrects. Increases stop at the item's cap, and items the log
+ * counts once are skipped, so a duplicate never shows a count the game can't.
  */
 export function getItemDeltaUpdates({
   newDeltas,
@@ -536,7 +540,12 @@ export function getItemDeltaUpdates({
       continue;
     }
 
-    updates.push({ id, delta: Math.min(delta, MAX_ITEM_DELTA) });
+    const cap = getCollectionLogQuantityCap(id);
+    if (cap <= 1) {
+      continue;
+    }
+
+    updates.push({ id, delta: Math.min(delta, MAX_ITEM_DELTA), cap });
   }
 
   return updates;
