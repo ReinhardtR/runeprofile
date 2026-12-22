@@ -1,4 +1,4 @@
-import { SQL, and, desc, eq, not } from "drizzle-orm";
+import { SQL, and, desc, eq, gt, ne, not } from "drizzle-orm";
 
 import { Database, accounts, lower } from "@runeprofile/db";
 import {
@@ -20,6 +20,7 @@ import {
 } from "@runeprofile/runescape";
 
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
+import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
 
 export type Profile = Awaited<ReturnType<typeof getProfile>>;
 
@@ -79,7 +80,7 @@ async function getProfile(db: Database, condition: SQL) {
     throw RuneProfileAccountNotFoundError;
   }
 
-  const [recentItems, recentActivities] = await Promise.all([
+  const [recentItems, recentActivities, newerClaim] = await Promise.all([
     db.query.activities.findMany({
       where: (table) =>
         and(
@@ -108,6 +109,19 @@ async function getProfile(db: Database, condition: SQL) {
         createdAt: true,
       },
     }),
+    // Only a claim made after this profile's last sync puts its name in doubt,
+    // and a profile that synced within a day is taken to be current.
+    Date.now() - new Date(profile.updatedAt).getTime() <
+    MIN_HOLDER_IDLE_DAYS * 86400000
+      ? undefined
+      : db.query.accounts.findFirst({
+          where: and(
+            eq(lower(accounts.pendingUsername), profile.username.toLowerCase()),
+            ne(accounts.id, profile.id),
+            gt(accounts.updatedAt, profile.updatedAt),
+          ),
+          columns: { username: true },
+        }),
   ]);
 
   const accountType =
@@ -233,6 +247,7 @@ async function getProfile(db: Database, condition: SQL) {
 
   return {
     username: profile.username,
+    nameContested: !!newerClaim,
     accountType,
     clan,
     groupName: profile.groupName,

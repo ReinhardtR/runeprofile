@@ -12,7 +12,14 @@ import {
 } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { useAtom } from "jotai";
-import { Activity, Bot, LoaderCircle, SearchIcon, X } from "lucide-react";
+import {
+  Activity,
+  Bot,
+  LoaderCircle,
+  SearchIcon,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import React from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { z } from "zod";
@@ -45,6 +52,11 @@ import { isSearchDialogOpenAtom } from "~/features/search";
 import { Footer } from "~/layouts";
 import { UnexpectedErrorPage } from "~/shared/components/UnexpectedErrorPage";
 import { DiscordIcon, KofiIcon } from "~/shared/components/icons";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "~/shared/components/ui/alert";
 import { Button, ButtonProps } from "~/shared/components/ui/button";
 import { ScrollArea } from "~/shared/components/ui/scroll-area";
 import { Sheet, SheetContent } from "~/shared/components/ui/sheet";
@@ -196,15 +208,26 @@ function RouteComponent() {
     [navigate],
   );
 
+  const content = (
+    <ProfileContent
+      profile={profile}
+      page={page}
+      search={search}
+      updateSearch={updateSearch}
+    />
+  );
+
   return (
     <>
       <div className="flex flex-row items-stretch min-h-screen overflow-x-hidden relative">
-        <ProfileContent
-          profile={profile}
-          page={page}
-          search={search}
-          updateSearch={updateSearch}
-        />
+        {profile.nameContested ? (
+          <div className="flex w-full min-w-0 flex-col">
+            <NameContestedNotice username={profile.username} />
+            {content}
+          </div>
+        ) : (
+          content
+        )}
 
         <SidePanel
           username={profile.username}
@@ -213,6 +236,25 @@ function RouteComponent() {
       </div>
       <Footer />
     </>
+  );
+}
+
+function NameContestedNotice({ username }: { username: string }) {
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 pt-6">
+      <Alert variant="info">
+        <TriangleAlert />
+        <AlertTitle>This may be the previous owner of this name</AlertTitle>
+        <AlertDescription>
+          <p>
+            Another account recently reported the name {username}. If it's
+            yours, keep the plugin on and the name moves over once we can
+            confirm it. If you also own the account shown here, log into it with
+            the plugin on to speed this up.
+          </p>
+        </AlertDescription>
+      </Alert>
+    </div>
   );
 }
 
@@ -372,6 +414,11 @@ function ProfileNotFoundComponent() {
           here
         </Link>
         .
+      </p>
+      <p className="max-w-md px-4 text-sm text-muted-foreground text-center">
+        Recently changed your name? Log in with the plugin on to update it. If
+        your new name was used by another account, your profile can stay under
+        your old name until we confirm the change.
       </p>
       <Button onClick={() => navigate({ to: "/" })}>Home Teleport</Button>
     </div>

@@ -39,6 +39,7 @@ import {
 } from "~/lib/profiles/diff-cache";
 import { getProfileByUsername } from "~/lib/profiles/get-profile";
 import { getProfileUpdates } from "~/lib/profiles/get-profile-updates";
+import { verifyNameOwnership } from "~/lib/profiles/name-ownership";
 import {
   cascadeFreedName,
   isUsernameUniqueViolation,
@@ -317,6 +318,25 @@ export const profilesRouter = newRouter()
           id: data.id,
           reportedUsername: data.username,
           currentUsername: profileUpdates.currentProfile?.username ?? null,
+          provesOwnership: async (holder) => {
+            const verdict = await verifyNameOwnership(db, kv, {
+              name: data.username,
+              claimant: {
+                id: data.id,
+                accountType: data.accountType,
+                skills: data.skills,
+              },
+              holder,
+            }).catch((error) => {
+              // Never fail a sync over this; the claim just stays parked.
+              console.error("Failed to verify name ownership:", error);
+              return { proven: false, reason: "error" } as const;
+            });
+            logFields(c, {
+              name_check: verdict.proven ? verdict.evidence : verdict.reason,
+            });
+            return verdict.proven;
+          },
         });
         const updates = {
           ...profileUpdates,
