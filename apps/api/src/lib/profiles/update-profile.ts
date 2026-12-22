@@ -1,4 +1,4 @@
-import { InferInsertModel, and, eq, inArray, sql } from "drizzle-orm";
+import { InferInsertModel, and, eq, gt, inArray, sql } from "drizzle-orm";
 
 import {
   Database,
@@ -24,7 +24,11 @@ export async function updateProfile(
   bucket: R2Bucket,
   updates: ProfileUpdates,
   activityEvents: ActivityEvent[],
-): Promise<{ updatedAt: string }> {
+): Promise<{
+  updatedAt: string;
+  /** Resulting quantities of the items a delta was applied to. */
+  appliedItemDeltas: Array<{ id: number; quantity: number }>;
+}> {
   const accountId = updates.id;
 
   if (!updates.currentProfile) {
@@ -65,6 +69,24 @@ export async function updateProfile(
   const deletedItemIds = updates.items
     .filter((item) => item.quantity === 0)
     .map((item) => item.id);
+
+  // Grouped by increment and cap so the common "+1 to several items" case is a
+  // single statement instead of one per item
+  const itemDeltaGroups = new Map<
+    string,
+    { delta: number; cap: number; ids: number[] }
+  >();
+  for (const { id, delta, cap } of updates.itemDeltas) {
+    const key = `${delta}:${cap}`;
+    const group = itemDeltaGroups.get(key);
+    if (group) {
+      group.ids.push(id);
+    } else {
+      itemDeltaGroups.set(key, { delta, cap, ids: [id] });
+    }
+  }
+
+  const appliedItemDeltas: Array<{ id: number; quantity: number }> = [];
 
   const questsValues: Array<InferInsertModel<typeof quests>> =
     updates.quests.map((quest) => ({
@@ -188,7 +210,13 @@ export async function updateProfile(
           .values(values)
           .onConflictDoUpdate({
             target: [items.accountId, items.id],
-            set: buildConflictUpdateColumns(items, ["quantity"]),
+            // Enforced here as well as in the diff, which reads a cached copy
+            // that can lag behind loot increases already written
+            set: updates.itemsMayLower
+              ? buildConflictUpdateColumns(items, ["quantity"])
+              : {
+                  quantity: sql`greatest(${items.quantity}, excluded.quantity)`,
+                },
           }),
       ),
       ...(deletedItemIds.length > 0
@@ -203,6 +231,30 @@ export async function updateProfile(
               ),
           ]
         : []),
+      // Quantity increases from the loot feed. `quantity > 0` restricts these
+      // to items already known to be obtained: a delta never inserts a row and
+      // can never drive a count to zero, so it cannot fabricate an obtained
+      // item or re-trigger a new item activity. The count stops at the item's
+      // cap, but a stored count already above it (a full log read proving the
+      // cap list wrong) is never lowered.
+      ...[...itemDeltaGroups.values()].map(({ delta, cap, ids }) =>
+        tx
+          .update(items)
+          .set({
+            quantity: sql`least(${items.quantity} + ${delta}, greatest(${items.quantity}, ${cap}))`,
+          })
+          .where(
+            and(
+              eq(items.accountId, accountId),
+              inArray(items.id, ids),
+              gt(items.quantity, 0),
+            ),
+          )
+          .returning({ id: items.id, quantity: items.quantity })
+          .then((rows) => {
+            appliedItemDeltas.push(...rows);
+          }),
+      ),
       withValues(questsValues, (values) =>
         tx
           .insert(quests)
@@ -246,7 +298,10 @@ export async function updateProfile(
     }
   }
 
-  return { updatedAt: resultUpdatedAt ?? new Date().toISOString() };
+  return {
+    updatedAt: resultUpdatedAt ?? new Date().toISOString(),
+    appliedItemDeltas,
+  };
 }
 
 function varpsEqual(

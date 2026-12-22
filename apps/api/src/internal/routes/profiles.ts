@@ -287,6 +287,7 @@ export const profilesRouter = newRouter()
           .record(z.coerce.number(), z.number())
           .optional(),
         items: z.record(z.coerce.number(), z.number()),
+        itemDeltas: z.record(z.coerce.number(), z.number()).optional(),
         quests: z.record(z.coerce.number(), z.number()),
         skills: z.record(z.string(), z.number()),
         // From RuneLite's Chat Commands plugin, on plugin versions that send it.
@@ -345,13 +346,19 @@ export const profilesRouter = newRouter()
         const activities = updates.forceResync
           ? []
           : checkActivityEvents(updates);
-        const { updatedAt } = await updateProfile(
+        const { updatedAt, appliedItemDeltas } = await updateProfile(
           db,
           bucket,
           updates,
           activities,
         );
-        return { updates, resolution, activities, updatedAt };
+        return {
+          updates,
+          resolution,
+          activities,
+          updatedAt,
+          appliedItemDeltas,
+        };
       };
 
       try {
@@ -366,7 +373,23 @@ export const profilesRouter = newRouter()
           await deleteDiffProfileCache(kv, data.id);
           result = await runUpdate();
         }
-        const { updates, resolution, activities, updatedAt } = result;
+        const { updates, resolution, activities, updatedAt, appliedItemDeltas } =
+          result;
+
+        // A delta only applies to an item already known to be obtained, so a
+        // shortfall means the loot feed saw a tracked item the collection log
+        // never credited — the measure of how far it can be trusted.
+        if (appliedItemDeltas.length < updates.itemDeltas.length) {
+          const unapplied = updates.itemDeltas
+            .filter((d) => !appliedItemDeltas.some((a) => a.id === d.id))
+            .map((d) => d.id);
+          console.log({
+            event: "item_deltas_not_applied",
+            account_id: data.id,
+            reason: "not_obtained",
+            item_ids: unapplied,
+          });
+        }
         created = updates.currentProfile === null;
 
         // Outside the profile transaction: losing these must never fail a sync.
@@ -399,6 +422,9 @@ export const profilesRouter = newRouter()
             buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
               ...updates,
               combatAchievementVarps: updates.combatAchievementVarps.newVarps,
+              // Delta rows carry their post-update quantity, which the cache
+              // needs to stay consistent with the database
+              items: [...updates.items, ...appliedItemDeltas],
             }),
           ).catch((err) => {
             console.error("Failed to update diff cache:", err);

@@ -1,4 +1,5 @@
 import {
+  COLLECTION_LOG_ITEM_IDS,
   COLLECTION_LOG_TABS,
   COMBAT_ACHIEVEMENT_VARPS,
   QUESTS,
@@ -28,6 +29,8 @@ export type Manifest = {
   valuableDropThreshold: number;
   /** Items with a fixed value used instead of their GE price. */
   specialValuableDrops: ManifestValuableDrop[];
+  /** Every item id tracked by the collection log. */
+  collectionLogItemIds: number[];
 };
 
 export function getManifest(): Manifest {
@@ -42,7 +45,8 @@ export function getManifest(): Manifest {
   return {
     // Bumped to 2 when special valuable drops + threshold were added.
     // Bumped to 3 when quest ids were added.
-    version: 3,
+    // Bumped to 4 when collection log item ids were added.
+    version: 4,
     pages,
     combatAchievementVarps: [...COMBAT_ACHIEVEMENT_VARPS],
     questIds: QUESTS.map((quest) => quest.id),
@@ -51,5 +55,6 @@ export function getManifest(): Manifest {
       itemId,
       value,
     })),
+    collectionLogItemIds: COLLECTION_LOG_ITEM_IDS,
   };
 }

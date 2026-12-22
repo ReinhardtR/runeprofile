@@ -12,6 +12,8 @@
     "clean:wrangler": "pnpm -r exec rm -rf .wrangler",
     "script:check-clog": "pnpm --filter ts-scripts run check-clog",
     "script:update-clog": "pnpm --filter ts-scripts run update-clog",
+    "script:check-clog-caps": "pnpm --filter ts-scripts run check-clog-caps",
+    "script:update-clog-caps": "pnpm --filter ts-scripts run update-clog-caps",
     "script:check-ca": "pnpm --filter ts-scripts run check-ca",
     "script:update-ca": "pnpm --filter ts-scripts run update-ca",
     "script:check-quests": "pnpm --filter ts-scripts run check-quests",

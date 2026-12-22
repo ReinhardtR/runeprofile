@@ -4,6 +4,7 @@ export * from "./activity-filters";
 export * from "./account-types";
 export * from "./achievement-diaries";
 export * from "./collection-log";
+export * from "./collection-log-quantity-caps";
 export * from "./combat-achievements";
 export * from "./frontpage-event";
 export * from "./hiscores";
