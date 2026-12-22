@@ -210,7 +210,13 @@ export async function updateProfile(
           .values(values)
           .onConflictDoUpdate({
             target: [items.accountId, items.id],
-            set: buildConflictUpdateColumns(items, ["quantity"]),
+            // Enforced here as well as in the diff, which reads a cached copy
+            // that can lag behind loot increases already written
+            set: updates.itemsMayLower
+              ? buildConflictUpdateColumns(items, ["quantity"])
+              : {
+                  quantity: sql`greatest(${items.quantity}, excluded.quantity)`,
+                },
           }),
       ),
       ...(deletedItemIds.length > 0

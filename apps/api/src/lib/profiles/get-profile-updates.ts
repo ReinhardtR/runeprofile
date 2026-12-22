@@ -58,6 +58,9 @@ export type ProfileUpdates = {
   // True when force resync was applied to items (requires a full clog payload).
   // The forceResync flag is only consumed once this happens.
   itemsForceResynced: boolean;
+  // True when the payload's item quantities may lower stored counts: a full
+  // clog transmit or a force resync. Otherwise the write only raises counts.
+  itemsMayLower: boolean;
   username: string;
   pendingUsername: string | null;
   accountType: number;
@@ -274,6 +277,7 @@ export async function getProfileUpdates(
     id: input.id,
     forceResync,
     itemsForceResynced,
+    itemsMayLower: itemsForceResynced || fullItemPayload,
     username: input.username,
     pendingUsername: null,
     accountType: input.accountType,
@@ -317,7 +321,7 @@ export async function getProfileUpdates(
     itemDeltas: getItemDeltaUpdates({
       newDeltas: input.itemDeltas,
       items: input.items,
-      forceResync,
+      forceResync: itemsForceResynced,
     }),
     quests: getQuestUpdates({
       newData: input.quests,
