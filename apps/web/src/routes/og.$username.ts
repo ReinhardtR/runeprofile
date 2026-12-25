@@ -1,17 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import type { RenderOptions } from "@runeprofile/image-renderer";
+import { escapeHtml } from "@runeprofile/image-renderer/html";
 import { renderModelToPng } from "@runeprofile/model-renderer/rasterizer";
 import { SKILLS, getLevelFromXP } from "@runeprofile/runescape";
 
-import AccountTypeIconsShadowed from "~/core/assets/account-type-icons-shadowed.json";
-import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
-import CollectionLogRankIcons from "~/core/assets/collection-log-rank-icons.json";
 import { RuneProfileApiError, getProfile, getProfileModel } from "~/core/api";
+import AccountTypeIconsShadowed from "~/core/assets/account-type-icons-shadowed.json";
+import cardTexture from "~/core/assets/card/background-noshadow.png?inline";
+import CollectionLogRankIcons from "~/core/assets/collection-log-rank-icons.json";
+import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
 // Satori needs raw TTF bytes. The fonts are inlined into the bundle as data
 // URIs (a Worker can't fetch() its own hostname to load them as assets).
 import runescapeBoldFont from "~/core/assets/fonts/runescape-bold.ttf?inline";
 import runescapeFont from "~/core/assets/fonts/runescape.ttf?inline";
-import cardTexture from "~/core/assets/card/background-noshadow.png?inline";
 import caIcon from "~/core/assets/icons/combat-achievements-small.png?inline";
 import skillsIcon from "~/core/assets/icons/skills.png?inline";
 import logoImage from "~/core/assets/misc/logo.png?inline";
@@ -39,9 +41,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-let fonts:
-  | { name: string; data: ArrayBuffer; weight: number; style: "normal" }[]
-  | null = null;
+let fonts: RenderOptions["fonts"] | null = null;
 
 function loadFonts() {
   fonts ??= [
@@ -85,18 +85,18 @@ const HEADER_LOGO = 52;
  */
 const HEADER_LOGO_OPACITY = 0.62;
 
-/** Between the brand, the name block and the chips. */
-const BLOCK_GAP = 18;
+/** Between the name block, the chips and the address. */
+const BLOCK_GAP = 48;
 /** Between the name and the rule under it. */
-const NAME_GAP = 12;
+const NAME_GAP = 24;
 /** Between chips. */
-const CHIP_GAP = 16;
+const CHIP_GAP = 32;
 /**
  * Between the account type icon and the name. Small because the icon is
  * baked with its rim and drop shadow inside its own bounds, so it already
  * carries about six transparent pixels on that side.
  */
-const NAME_ICON_GAP = 4;
+const NAME_ICON_GAP = 8;
 /**
  * Chip fill, matching the activity cards' panel: black at 70%, opaque
  * enough that a model passing behind a chip does not compete with the
@@ -130,15 +130,9 @@ function collectionLogRankIcon(uniqueItemsObtained: number): string {
   return `data:image/png;base64,${CollectionLogRankIcons[rank]}`;
 }
 
-const escapeHtml = (value: string) =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-
 async function generateOgImage({ request }: { request: Request }) {
   // Everything below is server-only; the guard lets the client bundle drop
-  // workers-og (and its WASM) entirely.
+  // the image renderer (and its WASM) entirely.
   if (!import.meta.env.SSR) {
     return new Response("Server only", { status: 500 });
   }
@@ -243,8 +237,8 @@ async function generateOgImage({ request }: { request: Request }) {
     profile.username.length > 11 ? 68 : profile.username.length > 9 ? 80 : 92;
 
   const chip = (icon: string, label: string, value: string) => `
-    <div style="display: flex; flex-direction: column; gap: 8px; background-color: ${CHIP_FILL}; padding: 16px 22px 14px 22px; border-radius: 4px; border-style: solid; border-width: 2px; border-top-color: #4b473d; border-left-color: #45413a; border-bottom-color: #24221e; border-right-color: #2b2924;">
-      <div style="display: flex; align-items: center; gap: 9px;">
+    <div style="display: flex; flex-direction: column; gap: 16px; background-color: ${CHIP_FILL}; padding: 24px 22px 22px 22px; border-radius: 4px; border-style: solid; border-width: 2px; border-top-color: #4b473d; border-left-color: #45413a; border-bottom-color: #24221e; border-right-color: #2b2924;">
+      <div style="display: flex; align-items: center; gap: 14px;">
         <img src="${icon}" width="24" height="24" />
         <span style="font-size: 21px; color: #ff981f; text-shadow: 2px 2px 0 rgba(0,0,0,0.9);">${label}</span>
       </div>
@@ -282,7 +276,7 @@ async function generateOgImage({ request }: { request: Request }) {
     ? `
       <img src="${modelDataUri}" width="${OG_WIDTH}" height="${OG_HEIGHT}" style="position: absolute; left: 0; top: 0;" />
       ${cornerLogo}
-      <div style="display: flex; flex-direction: column; justify-content: center; gap: ${BLOCK_GAP}px; position: absolute; right: 84px; top: 0; bottom: 0; max-width: 560px;">
+      <div style="display: flex; flex-direction: column; justify-content: center; gap: ${BLOCK_GAP}px; position: absolute; right: 84px; top: 0; bottom: 0;">
         <div style="display: flex; flex-direction: column; gap: ${NAME_GAP}px;">
           ${nameRow}
           ${rule}
@@ -305,19 +299,20 @@ async function generateOgImage({ request }: { request: Request }) {
       <div style="display: flex; position: absolute; left: 0; top: 0; width: ${OG_WIDTH}px; height: ${OG_HEIGHT}px; background-image: url(${cardTexture}); background-repeat: repeat; background-size: 60px 60px; opacity: 0.9;"></div>
       <div style="display: flex; position: absolute; left: 0; top: 0; width: ${OG_WIDTH}px; height: ${OG_HEIGHT}px; background-image: radial-gradient(circle at 86% 10%, rgba(255,152,31,0.10) 0%, rgba(255,152,31,0) 45%);"></div>
       <div style="display: flex; position: absolute; left: 0; top: 0; width: ${OG_WIDTH}px; height: ${OG_HEIGHT}px; background-image: radial-gradient(circle at 18% 46%, rgba(93,74,214,0.20) 0%, rgba(93,74,214,0) 40%);"></div>
-      <div style="display: flex; position: absolute; left: 0; top: 0; width: ${OG_WIDTH}px; height: ${OG_HEIGHT}px; background-image: radial-gradient(circle at 45% 42%, rgba(0,0,0,0) 30%, rgba(0,0,0,0.5) 100%);"></div>
+      <div style="display: flex; position: absolute; left: 0; top: 0; width: ${OG_WIDTH}px; height: ${OG_HEIGHT}px; background-image: radial-gradient(circle at 45% 42%, rgba(0,0,0,0.5) 30%, rgba(0,0,0,0.75) 100%);"></div>
       ${content}
     </div>`;
 
-  const { ImageResponse } = await import("workers-og");
-  const image = new ImageResponse(html, {
+  const { renderPng } = await import("@runeprofile/image-renderer");
+  const png = await renderPng(html, {
     width: OG_WIDTH,
     height: OG_HEIGHT,
     fonts: loadFonts(),
   });
 
-  const response = new Response(image.body, image);
-  response.headers.set("Cache-Control", CACHE_CONTROL);
+  const response = new Response(png, {
+    headers: { "Content-Type": "image/png", "Cache-Control": CACHE_CONTROL },
+  });
   await cache?.put(request.url, response.clone());
   return response;
 }

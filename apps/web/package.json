@@ -46,7 +46,7 @@
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.174.0",
     "zod": "^3.24.2",
-    "workers-og": "^0.0.27"
+    "@runeprofile/image-renderer": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.46.0",

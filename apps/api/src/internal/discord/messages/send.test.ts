@@ -11,6 +11,14 @@ import { type ActivityEvent, ActivityEventType } from "@runeprofile/runescape";
 
 import { sendActivityMessages } from "~/internal/discord/messages/send";
 
+// Real cards need workerd's wasm; what matters here is what is done with them.
+const render = vi.hoisted(() => vi.fn());
+vi.mock("~/internal/discord/cards/activity-cards", () => ({
+  renderAvatarDataUri: async () => "data:image/png;base64,",
+  renderActivityCardPng: render,
+  activityAltText: () => "alt",
+}));
+
 // In-memory Postgres with just the tables the send path reads.
 const client = new PGlite();
 const db = pgliteDrizzle(client, {
@@ -28,6 +36,17 @@ const levelUp = (level: number): ActivityEvent => ({
 
 /** Channels Discord was asked to post to, in order. */
 let posted: string[];
+/** What each of those posts held: "card" or "embed" per activity. */
+let contents: ("card" | "embed")[][];
+let respond: (channelId: string, hasCards: boolean) => Response;
+let kvStore: Map<string, string>;
+const kv = {
+  get: async (key: string) => kvStore.get(key) ?? null,
+  put: async (key: string, value: string) => void kvStore.set(key, value),
+} as unknown as KVNamespace;
+
+const refuse = (status: number, code: number) =>
+  new Response(JSON.stringify({ code, message: "refused" }), { status });
 
 beforeEach(async () => {
   await client.exec(`
@@ -69,15 +88,27 @@ beforeEach(async () => {
   ]);
 
   posted = [];
+  contents = [];
+  kvStore = new Map();
+  respond = () => new Response(JSON.stringify({ id: "m1" }));
+  render.mockReset().mockImplementation(async () => new Uint8Array([1]));
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input instanceof Request ? input.url : input);
-      posted.push(url.match(/channels\/([^/]+)\/messages/)?.[1] ?? url);
-      return new Response(JSON.stringify({ id: "m1" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+    vi.fn(async (url: string, init: RequestInit) => {
+      const channelId = url.match(/channels\/([^/]+)\/messages/)?.[1] ?? url;
+      const body =
+        init.body instanceof FormData
+          ? init.body.get("payload_json")
+          : init.body;
+      const { embeds } = JSON.parse(String(body)) as {
+        embeds: { image?: { url: string } }[];
+      };
+      const content = embeds.map((embed) =>
+        embed.image?.url.startsWith("attachment://") ? "card" : "embed",
+      );
+      posted.push(channelId);
+      contents.push(content);
+      return respond(channelId, content.includes("card"));
     }),
   );
 });
@@ -88,7 +119,11 @@ afterEach(() => {
 
 const send = (
   activities: ActivityEvent[],
-  extra: { onlyChannelId?: string; ignoreFilters?: boolean } = {},
+  extra: {
+    onlyChannelId?: string;
+    ignoreFilters?: boolean;
+    kv?: KVNamespace;
+  } = {},
 ) =>
   sendActivityMessages({
     db,
@@ -162,5 +197,98 @@ describe("sendActivityMessages", () => {
 
     expect(result.channels[0]?.messagesSent).toBe(0);
     expect(result.channels[0]?.error).toContain("Missing Permissions");
+  });
+
+  const levelUps = (count: number) =>
+    Array.from({ length: count }, () => levelUp(99));
+  const toPlayer = { onlyChannelId: "c-player" };
+
+  test("posts cards ten to a message, drawing each once for all channels", async () => {
+    await send(levelUps(12));
+
+    expect(contents.map((content) => content.length).sort()).toEqual([
+      10, 10, 2, 2,
+    ]);
+    expect(contents.flat().every((kind) => kind === "card")).toBe(true);
+    expect(render).toHaveBeenCalledTimes(12);
+  });
+
+  test("an embed takes the place of a card that cannot be drawn", async () => {
+    render.mockRejectedValueOnce(new Error("bad model"));
+    await send(levelUps(3), toPlayer);
+
+    expect(contents).toEqual([["embed", "card", "card"]]);
+  });
+
+  test("falls back to embeds where images are refused, and remembers", async () => {
+    respond = (_, hasCards) =>
+      hasCards ? refuse(403, 50013) : new Response("{}");
+
+    const result = await send(levelUps(12), { ...toPlayer, kv });
+    expect(result.channels[0]).toMatchObject({ messagesSent: 2 });
+    expect(result.channels[0]?.error).toBeUndefined();
+    // One refused message of cards, then embeds for the whole batch.
+    expect(contents.map((content) => content[0])).toEqual([
+      "card",
+      "embed",
+      "embed",
+    ]);
+
+    render.mockClear();
+    await send(levelUps(1), { ...toPlayer, kv });
+    expect(contents.at(-1)).toEqual(["embed"]);
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  test("leaves a channel that just refused the bot alone", async () => {
+    respond = () => refuse(403, 50001);
+    await send(levelUps(1), { ...toPlayer, kv });
+    expect(posted).toEqual(["c-player"]);
+
+    render.mockClear();
+    await send(levelUps(1), { ...toPlayer, kv });
+    expect(posted).toEqual(["c-player"]);
+    expect(render).not.toHaveBeenCalled();
+
+    // The admin resend passes no kv, and always tries.
+    await send(levelUps(1), toPlayer);
+    expect(posted).toEqual(["c-player", "c-player"]);
+  });
+
+  test("a Discord outage does not mark the channel", async () => {
+    respond = () => refuse(502, 0);
+    await send(levelUps(1), { ...toPlayer, kv });
+
+    expect(kvStore.size).toBe(0);
+  });
+
+  test("what is not drawn within the time budget goes out as embeds", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    render.mockImplementation(async () => {
+      vi.advanceTimersByTime(1000);
+      return new Uint8Array();
+    });
+    try {
+      await send(levelUps(50), toPlayer);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(contents.flat()).toEqual([
+      ...Array(15).fill("card"),
+      ...Array(35).fill("embed"),
+    ]);
+  });
+
+  test("a backlog is not posted at all", async () => {
+    await send(levelUps(51), toPlayer);
+    expect(posted).toEqual([]);
+  });
+
+  test("only activities the channel shows count towards that limit", async () => {
+    const hidden = Array.from({ length: 60 }, () => levelUp(10));
+    await send([...hidden, levelUp(99)], toPlayer);
+
+    expect(contents).toEqual([["card"]]);
   });
 });

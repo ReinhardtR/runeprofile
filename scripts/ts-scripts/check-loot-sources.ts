@@ -39,8 +39,10 @@ const LOC_NAME_PATTERN =
 // The item registry names every item RuneProfile can show: the dropped item in a
 // valuable drop, an item opened as a loot source (script 7196), and collection
 // log items. Anything with a GE price can be a valuable drop, so tradeables are
-// in wholesale; the untradeable exceptions are the ones the backend hand-prices
-// and the collection log's own items, which include untradeables like pets.
+// in wholesale, and so is anything wearable: charged and upgraded gear is
+// untradeable, but is reported at the price of what it was made from. The other
+// untradeable exceptions are the ones the backend hand-prices and the collection
+// log's own items, which include untradeables like pets.
 const SPECIAL_VALUABLE_DROP_IDS = new Set(
   SPECIAL_VALUABLE_DROPS.map((drop) => drop.itemId),
 );
@@ -200,7 +202,7 @@ async function buildRegistries(
     },
     {
       key: "TRACKED_ITEM_NAMES",
-      label: "Items (tradeable + hand-priced + collection log)",
+      label: "Items (tradeable + wearable + hand-priced + collection log)",
       comment:
         "Every item RuneProfile can name: valuable drops, items opened as a loot source (script 7196), and collection log items.",
       entries: collect(
@@ -210,6 +212,7 @@ async function buildRegistries(
               isTemplateUnset(item.noteTemplate) &&
               isTemplateUnset(item.placeholderTemplate) &&
               (item.isTradeable ||
+                isWearable(item) ||
                 SPECIAL_VALUABLE_DROP_IDS.has(item.id) ||
                 COLLECTION_LOG_ITEM_NAMES.has(item.id)),
           )
@@ -276,6 +279,11 @@ function stripTags(name: string): string {
 
 function isNamed(name: unknown): name is string {
   return typeof name === "string" && name.length > 0 && name !== "null";
+}
+
+/** Equipment slot 0 is the head; items with no slot have -1. */
+function isWearable(item: cache.Item): boolean {
+  return item.wearpos1 >= 0;
 }
 
 /** Note and placeholder links are -1 when the item is the real thing. */

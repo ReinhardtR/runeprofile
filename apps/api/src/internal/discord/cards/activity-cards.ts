@@ -1,3 +1,5 @@
+import type { RenderOptions } from "@runeprofile/image-renderer";
+import { escapeHtml } from "@runeprofile/image-renderer/html";
 import {
   encodePng,
   parseModel,
@@ -104,20 +106,30 @@ const S = CARD_WIDTH / CARD_AUTHORED_WIDTH;
  * The band is deep enough for a two-line title over a one-line subtitle,
  * which is what the longest CA task and quest names need.
  */
-const HEADER_TOP = 14;
-const FOOTER_BOTTOM = 14;
-const BAND_TOP = 53;
+const HEADER_TOP = 16;
+const FOOTER_BOTTOM = 16;
+const BAND_TOP = 55;
 const BAND_HEIGHT = 118;
 
-/**
- * Width the panel has for its contents: the content column, less the
- * card's own borders, the panel's border and its padding.
- *
- * satori positions an absolute child against the border box but sizes it
- * inside the padding box, so the card's 2-unit borders come off the column
- * width as well - which is why this is 394 and not 398.
- */
-const PANEL_INNER = 440 - 2 * 2 - 2 * 2 - 2 * 19;
+/** The card's border, and its outer corner radius. */
+const BORDER = 2;
+const RADIUS = 10;
+
+/** Where the header, panel and footer sit horizontally. */
+const CONTENT_LEFT = 258;
+const CONTENT_RIGHT = 26;
+
+/** Panel border and padding, on each side. */
+const PANEL_BORDER_WIDTH = 2;
+const PANEL_PADDING_X = 19;
+const PANEL_PADDING_Y = 13;
+
+/** Width the panel has for its contents. */
+const PANEL_INNER =
+  CARD_AUTHORED_WIDTH -
+  CONTENT_LEFT -
+  CONTENT_RIGHT -
+  2 * (PANEL_BORDER_WIDTH + PANEL_PADDING_X);
 
 /** A unit of slack, so a string measured to the edge does not wrap. */
 const FIT_SLACK = 2;
@@ -131,7 +143,7 @@ const TITLE_LINE_HEIGHT = 1.05;
 const SUBTITLE_LINE_HEIGHT = 1.1;
 
 /** Panel padding and border, vertically. */
-const PANEL_CHROME = 13 * 2 + 2 * 2;
+const PANEL_CHROME = 2 * (PANEL_BORDER_WIDTH + PANEL_PADDING_Y);
 
 /**
  * Width left for the title and subtitle once the icon tile, the row gaps
@@ -277,9 +289,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 // ------------------------------------------------------------- rendering
 
-let fonts:
-  | { name: string; data: ArrayBuffer; weight: number; style: "normal" }[]
-  | null = null;
+let fonts: RenderOptions["fonts"] | null = null;
 
 function loadFonts() {
   if (!fonts) {
@@ -305,58 +315,22 @@ function loadFonts() {
   return fonts;
 }
 
-/**
- * workers-og re-attempts wasm init on every render and logs the caught
- * "Already initialized" error each time. The failures are benign — this
- * silences exactly that chatter for the duration of a render.
- *
- * Note: workers-og is kept over calling modern satori directly on
- * purpose. Its bundled older satori emits far simpler SVG (no per-node
- * overflow masks), which renders ~5x faster under workerd.
- */
-async function withoutInitNoise<T>(work: () => Promise<T>): Promise<T> {
-  const original = console.log;
-  console.log = (...args: unknown[]) => {
-    if (args[0] === "init RESVG") return;
-    if (
-      args[0] instanceof Error &&
-      args[0].message.includes("Already initialized")
-    ) {
-      return;
-    }
-    original(...args);
-  };
-  try {
-    return await work();
-  } finally {
-    console.log = original;
-  }
-}
-
+/** Draws one activity's card. */
 export async function renderActivityCardPng(params: {
   activity: ActivityEvent;
   rsn: string;
   accountType?: AccountType;
   avatarDataUri: string;
 }): Promise<Uint8Array> {
-  // workers-og's HTML parser keeps whitespace between tags as text nodes.
-  // They render zero-width but still count as flex children, so a
-  // space-between row distributes its free space around phantom gaps and
-  // nothing sits flush with an edge. Collapse them away.
-  //
   // The fonts load first: they are also what the layout measures text
   // with, and building the markup before them measures the first card in
   // a fresh isolate with a rough estimate that truncates text that fits.
   const fonts = loadFonts();
-  const html = buildCardHtml(params).replace(/>\s+</g, "><");
-  return withoutInitNoise(async () => {
-    const { ImageResponse } = await import("workers-og");
-    const image = new ImageResponse(html, {
-      width: CARD_WIDTH,
-      height: CARD_HEIGHT,
-      fonts,
-    });
-    return new Uint8Array(await image.arrayBuffer());
+  const { renderPng } = await import("@runeprofile/image-renderer");
+  return renderPng(buildCardHtml(params), {
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
+    fonts,
   });
 }
 
@@ -414,12 +388,6 @@ const PANEL_BORDER = "rgba(255,255,255,0.06)";
 export function activityAltText(activity: ActivityEvent, rsn: string): string {
   return `${rsn} ${buildCardContent(activity).verb}`;
 }
-
-// workers-og's parser does NOT decode entities — "&#160;" renders as
-// seven literal characters — so escaping "&" would leak "&amp;" into the
-// card. Only the angle brackets can break its parsing.
-const escapeHtml = (value: string) =>
-  value.replaceAll("<", " ").replaceAll(">", " ");
 
 const rgba = (c: [number, number, number], a: number) =>
   `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -569,7 +537,7 @@ function buildCardContent(activity: ActivityEvent): CardContent {
         verb: "completed a quest",
         panelIcon: png(CardAssets.questIcon),
         panelTitle: quest?.name ?? "Unknown Quest",
-        panelSubtitle: subtitleParts.join("  ·  ") || "Quest complete",
+        panelSubtitle: subtitleParts.join(", ") || "Quest complete",
       };
     }
     case "achievement_diary_tier_completed": {
@@ -637,8 +605,13 @@ function buildCardContent(activity: ActivityEvent): CardContent {
   }
 }
 
-const fullBleed = (width: number, height: number) =>
-  `position: absolute; left: 0; top: 0; width: ${width}px; height: ${height}px;`;
+/**
+ * Covers the whole card. Every layer rounds its own corners instead of the
+ * card clipping them with `overflow: hidden`: satori turns that into a
+ * full-size mask on every element inside, text included, and drawing those
+ * masks took longer than drawing the rest of the card.
+ */
+const FULL_BLEED = `position: absolute; left: 0; top: 0; width: ${CARD_WIDTH}px; height: ${CARD_HEIGHT}px; border-radius: ${RADIUS * S}px;`;
 
 /**
  * Background layers, painted below the avatar and content: a faint stone
@@ -649,7 +622,6 @@ const fullBleed = (width: number, height: number) =>
  * that reaches further across the card, plus heavier corner shading.
  */
 function bgLayers(content: CardContent): string {
-  const FULL_BLEED = fullBleed(CARD_WIDTH, CARD_HEIGHT);
   const texture = (opacity: number) =>
     `<div style="display: flex; ${FULL_BLEED} background-image: url(${png(CardAssets.texture)}); background-repeat: repeat; background-size: ${textureTile()}px ${textureTile()}px; opacity: ${opacity};"></div>`;
   const glow = (css: string) =>
@@ -736,12 +708,12 @@ export function buildCardHtml(params: {
   const nameColor = content.nameColor ?? rgba(content.accent, 1);
   const PEARL_NAME_HUES = ["#a5ecff", "#dcb8ff", "#ffb8e0", "#b8ffdf"];
   const nameHtml = content.namePearl
-    ? `<div style="display: flex;">${(name.match(/\S\s*/g) ?? [])
+    ? `<div style="display: flex;">${(rsn.match(/\S\s*/g) ?? [])
         .map(
           // As with the subtitle: preserve the spaces, or a two-word name
           // renders as one.
           (chunk, i) =>
-            `<span style="font-size: ${35 * S}px; font-weight: 700; color: ${PEARL_NAME_HUES[i % PEARL_NAME_HUES.length]}; line-height: 1; white-space: pre; ${shadowName}">${chunk}</span>`,
+            `<span style="font-size: ${35 * S}px; font-weight: 700; color: ${PEARL_NAME_HUES[i % PEARL_NAME_HUES.length]}; line-height: 1; white-space: pre; ${shadowName}">${escapeHtml(chunk)}</span>`,
         )
         .join("")}</div>`
     : `<span style="font-size: ${35 * S}px; font-weight: 700; color: ${nameColor}; line-height: 1; ${shadowName}">${name}</span>`;
@@ -790,24 +762,25 @@ export function buildCardHtml(params: {
     : `<span style="font-size: ${SUBTITLE_SIZE * S}px; color: ${content.subtitleColor ?? "#9f9f9f"}; line-height: ${SUBTITLE_LINE_HEIGHT}; ${shadowSm}">${escapeHtml(subtitle)}</span>`;
 
   return `
-    <div style="display: flex; position: relative; width: ${CARD_WIDTH}px; height: ${CARD_HEIGHT}px; overflow: hidden; background-color: #0d0d0c; font-family: 'RuneScape'; border-radius: ${10 * S}px; border: ${2 * S}px solid #3b3831;">
+    <div style="display: flex; position: relative; width: ${CARD_WIDTH}px; height: ${CARD_HEIGHT}px; background-color: #0d0d0c; font-family: 'RuneScape'; border-radius: ${RADIUS * S}px;">
       ${bgLayers(content)}
       ${
         sheen
-          ? `<div style="display: flex; ${fullBleed(CARD_WIDTH, CARD_HEIGHT)} background-image: ${sheen};"></div>`
+          ? `<div style="display: flex; ${FULL_BLEED} background-image: ${sheen};"></div>`
           : ""
       }
 
-      <img src="${avatarDataUri}" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" style="position: absolute; left: 0; top: 0;" />
-      <div style="display: flex; position: absolute; left: 0; top: 0; bottom: 0; width: ${3 * S}px; border-radius: ${10 * S}px 0 0 ${10 * S}px; background-image: ${edge};"></div>
+      <img src="${avatarDataUri}" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" style="${FULL_BLEED}" />
+      <div style="display: flex; position: absolute; left: ${BORDER * S}px; top: ${BORDER * S}px; bottom: ${BORDER * S}px; width: ${3 * S}px; border-radius: ${RADIUS * S}px 0 0 ${RADIUS * S}px; background-image: ${edge};"></div>
+      <div style="display: flex; ${FULL_BLEED} border: ${BORDER * S}px solid #3b3831;"></div>
 
-      <div style="display: flex; position: absolute; left: ${256 * S}px; top: 0; bottom: 0; right: ${24 * S}px;">
+      <div style="display: flex; position: absolute; left: ${CONTENT_LEFT * S}px; top: 0; bottom: 0; right: ${CONTENT_RIGHT * S}px;">
         <div style="display: flex; flex-direction: column; position: absolute; left: 0; right: 0; top: ${HEADER_TOP * S}px;">
           ${header}
         </div>
 
-        <div style="display: flex; flex-direction: column; justify-content: center; overflow: hidden; position: absolute; left: 0; right: 0; top: ${BAND_TOP * S}px; height: ${BAND_HEIGHT * S}px;">
-          <div style="display: flex; align-items: center; gap: ${15 * S}px; background-color: ${PANEL_FILL}; border-style: solid; border-width: ${2 * S}px; border-color: ${PANEL_BORDER}; border-radius: ${6 * S}px; padding: ${13 * S}px ${19 * S}px;">
+        <div style="display: flex; flex-direction: column; justify-content: center; position: absolute; left: 0; right: 0; top: ${BAND_TOP * S}px; height: ${BAND_HEIGHT * S}px;">
+          <div style="display: flex; align-items: center; gap: ${15 * S}px; background-color: ${PANEL_FILL}; border-style: solid; border-width: ${PANEL_BORDER_WIDTH * S}px; border-color: ${PANEL_BORDER}; border-radius: ${6 * S}px; padding: ${PANEL_PADDING_Y * S}px ${PANEL_PADDING_X * S}px;">
             <div style="display: flex; align-items: center; justify-content: center; width: ${64 * S}px; height: ${64 * S}px; background-color: rgba(255,255,255,0.08); border-radius: ${6 * S}px; border: ${1 * S}px solid rgba(255,255,255,0.06);">
               <img src="${content.panelIcon}" width="${48 * S}" height="${48 * S}" />
             </div>

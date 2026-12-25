@@ -243,6 +243,9 @@ importers:
       '@runeprofile/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@runeprofile/image-renderer':
+        specifier: workspace:*
+        version: link:../../packages/image-renderer
       '@runeprofile/model-renderer':
         specifier: workspace:*
         version: link:../../packages/model-renderer
@@ -273,9 +276,6 @@ importers:
       hono-rate-limiter:
         specifier: ^0.5.3
         version: 0.5.3(hono@4.12.31)
-      workers-og:
-        specifier: ^0.0.27
-        version: 0.0.27
       zod:
         specifier: ^3.24.2
         version: 3.25.76
@@ -337,6 +337,9 @@ importers:
       '@react-three/fiber':
         specifier: ^9.1.0
         version: 9.6.1(@types/react@19.2.17)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(three@0.174.0)
+      '@runeprofile/image-renderer':
+        specifier: workspace:*
+        version: link:../../packages/image-renderer
       '@runeprofile/model-renderer':
         specifier: workspace:*
         version: link:../../packages/model-renderer
@@ -406,9 +409,6 @@ importers:
       three:
         specifier: ^0.174.0
         version: 0.174.0
-      workers-og:
-        specifier: ^0.0.27
-        version: 0.0.27
       zod:
         specifier: ^3.24.2
         version: 3.25.76
@@ -477,6 +477,22 @@ importers:
       wrangler:
         specifier: ^4.59.1
         version: 4.113.0(@cloudflare/workers-types@5.20260723.1)
+
+  packages/image-renderer:
+    dependencies:
+      '@resvg/resvg-wasm':
+        specifier: 2.6.2
+        version: 2.6.2
+      satori:
+        specifier: 0.15.2
+        version: 0.15.2
+      yoga-wasm-web:
+        specifier: 0.3.3
+        version: 0.3.3
+    devDependencies:
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@20.19.43)(@vitest/ui@3.2.7)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.36.0)(tsx@4.23.1)(yaml@2.9.1)
 
   packages/model-renderer:
     dependencies:
@@ -2987,8 +3003,8 @@ packages:
       react-native:
         optional: true
 
-  '@resvg/resvg-wasm@2.4.0':
-    resolution: {integrity: sha512-C7c51Nn4yTxXFKvgh2txJFNweaVcfUPQxwEUFw4aWsCmfiBDJsTSwviIF8EcwjQ6k8bPyMWCl1vw4BdxE569Cg==}
+  '@resvg/resvg-wasm@2.6.2':
+    resolution: {integrity: sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw==}
     engines: {node: '>= 10'}
 
   '@rolldown/binding-android-arm64@1.1.5':
@@ -5482,9 +5498,6 @@ packages:
   jszip@3.10.1:
     resolution: {integrity: sha512-xXDvecyTpGLrqFrvkrUSoxxfJI5AH7U8zxxtVclpsUtMCq4JQ290LY8AW5c7Ggnr/Y/oK+bQMbqK2qmtk3pN4g==}
 
-  just-camel-case@6.2.0:
-    resolution: {integrity: sha512-ICenRLXwkQYLk3UyvLQZ+uKuwFVJ3JHFYFn7F2782G2Mv2hW8WPePqgdhpnjGaqkYtSVWnyCESZhGXUmY3/bEg==}
-
   keyv@4.5.4:
     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}
 
@@ -6903,9 +6916,6 @@ packages:
     resolution: {integrity: sha512-GgcAnUH94uY8BEDc7CUyX3qsuLVbiidV+SZqJhasxbKi+f2dtR5xrgBC18uLbnaBFarlNFCYfr8JAIL2xJpnZw==}
     engines: {node: '>=16'}
     hasBin: true
-
-  workers-og@0.0.27:
-    resolution: {integrity: sha512-QvwptQ0twmouQHiITUi3kYxEPCLdueC/U4msQ2xMz2iktd+iseSs7zlREw3T1dAsPxPw73FQlw8cXFsfANZPlw==}
 
   wrangler@4.113.0:
     resolution: {integrity: sha512-ROGzSloJv0y21It6Oc9LaruNcu1tdiQ/XzL3Jc3YkFjzXEMXzTqVhA8vQaGMTdZHTjFP0PVcwAHNgaw3gXu4wA==}
@@ -9950,7 +9960,7 @@ snapshots:
       - '@types/react'
       - immer
 
-  '@resvg/resvg-wasm@2.4.0': {}
+  '@resvg/resvg-wasm@2.6.2': {}
 
   '@rolldown/binding-android-arm64@1.1.5':
     optional: true
@@ -12603,8 +12613,6 @@ snapshots:
       readable-stream: 2.3.8
       setimmediate: 1.0.5
 
-  just-camel-case@6.2.0: {}
-
   keyv@4.5.4:
     dependencies:
       json-buffer: 3.0.1
@@ -14100,7 +14108,7 @@ snapshots:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.5)
       picomatch: 4.0.5
-      postcss: 8.5.22
+      postcss: 8.5.23
       rollup: 4.62.2
       tinyglobby: 0.2.17
     optionalDependencies:
@@ -14320,13 +14328,6 @@ snapshots:
       '@cloudflare/workerd-linux-64': 1.20261103.1
       '@cloudflare/workerd-linux-arm64': 1.20261103.1
       '@cloudflare/workerd-windows-64': 1.20261103.1
-
-  workers-og@0.0.27:
-    dependencies:
-      '@resvg/resvg-wasm': 2.4.0
-      just-camel-case: 6.2.0
-      satori: 0.15.2
-      yoga-wasm-web: 0.3.3
 
   wrangler@4.113.0(@cloudflare/workers-types@5.20260723.1):
     dependencies:
