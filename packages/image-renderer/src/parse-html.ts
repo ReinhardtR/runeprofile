@@ -11,7 +11,7 @@ export type ImageElement = {
 };
 
 const TOKEN = /<(\/?)([a-z]+)((?:\s+[a-z]+="[^"]*")*)\s*(\/?)>|([^<]+)/y;
-const ATTRIBUTE = /([a-z]+)="([^"]*)"/g;
+const ATTRIBUTE = /\s([a-z]+)="([^"]*)"/g;
 /** A semicolon, unless it sits inside parentheses like a data URI's. */
 const DECLARATION_END = /;(?![^(]*\))/;
 
