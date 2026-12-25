@@ -305,8 +305,9 @@ const FAQ_ITEMS: FaqItem[] = [
         Check the bot's <GuideLink href="#permissions">permissions</GuideLink>{" "}
         in the channel. A private channel is hidden from the bot until you add
         it to that channel. Once the permissions are fixed, the next activity is
-        posted right away, or within an hour if the bot was locked out for more
-        than a day. If the permissions are fine, the channel's{" "}
+        posted right away. If the bot was locked out for more than a day, it
+        only tries the channel once an hour, so activities in the first hour
+        after the fix can be missed. If the permissions are fine, the channel's{" "}
         <GuideLink href="#filters">filters</GuideLink> might be hiding the
         activity.
       </>

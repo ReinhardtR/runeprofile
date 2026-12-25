@@ -215,18 +215,18 @@ export async function sendActivityMessages(params: {
           try {
             await post(cards.map((card, j) => card ?? embeds[j]!));
             cardsPosted += cardCount;
-            if (cardCount > 0) await refusals.accepted("images");
+            if (cardCount > 0) refusals.accepted("images");
           } catch (error) {
             if (cardCount === 0 || !mayAcceptEmbedsInstead(error)) throw error;
             await post(embeds);
             if (error.code === MISSING_PERMISSIONS) {
               useCards = false;
-              await refusals.refused("images");
+              refusals.refused("images");
             }
           }
           messagesSent++;
           result.messagesSent++;
-          await refusals.accepted("posts");
+          refusals.accepted("posts");
         }
       } catch (error) {
         channelsFailed++;
@@ -237,8 +237,9 @@ export async function sendActivityMessages(params: {
           rsn,
           ...describeError(error),
         });
-        if (isChannelRefusal(error)) await refusals.refused("posts");
+        if (isChannelRefusal(error)) refusals.refused("posts");
       }
+      await refusals.save();
     }),
   );
 

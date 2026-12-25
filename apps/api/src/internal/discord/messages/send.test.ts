@@ -309,6 +309,35 @@ describe("sendActivityMessages", () => {
       expect(kvStore.size).toBe(0);
     });
 
+    test("is saved once per batch, whatever changed", async () => {
+      const writes = vi.fn();
+      const countingKv = {
+        get: kv.get,
+        put: async (key: string, value: string) => {
+          writes();
+          await kv.put(key, value);
+        },
+        delete: async (key: string) => {
+          writes();
+          await kv.delete(key);
+        },
+      } as unknown as KVNamespace;
+
+      respond = (_, hasCards) => (hasCards ? refuse(403, 50013) : accept());
+      await attempt({ kv: countingKv });
+      respond = () => refuse(403, 50001);
+      await attempt({ kv: countingKv });
+      expect(writes).toHaveBeenCalledTimes(2);
+
+      // This one lifts both the images' streak and the posts'.
+      respond = accept;
+      await attempt({ kv: countingKv });
+      expect(writes).toHaveBeenCalledTimes(3);
+      expect(kvStore.size).toBe(0);
+      await attempt({ kv: countingKv });
+      expect(writes).toHaveBeenCalledTimes(3);
+    });
+
     test("is not blamed for a Discord outage", async () => {
       respond = () => refuse(502, 0);
       await attempt();

@@ -27,6 +27,9 @@ const TTL_SECONDS = 7 * 24 * 60 * 60;
  *
  * Losing track only costs a refused request, so KV trouble is logged and
  * never thrown. Without a KV nothing is remembered and nothing is paused.
+ *
+ * Changes are kept until save(), because KV takes one write per second for
+ * a key and a single message can change both streaks.
  */
 export async function trackRefusals(
   kv: KVNamespace | undefined,
@@ -36,14 +39,7 @@ export async function trackRefusals(
   const streaks: Partial<Record<Refusable, Streak>> =
     (await kv?.get<Record<Refusable, Streak>>(key, "json").catch(logError)) ??
     {};
-
-  const save = async () => {
-    const saved =
-      Object.keys(streaks).length === 0
-        ? kv?.delete(key)
-        : kv?.put(key, JSON.stringify(streaks), { expirationTtl: TTL_SECONDS });
-    await saved?.catch(logError);
-  };
+  let changed = false;
 
   return {
     isPaused(what: Refusable): boolean {
@@ -55,19 +51,30 @@ export async function trackRefusals(
       );
     },
 
-    async refused(what: Refusable): Promise<void> {
+    refused(what: Refusable): void {
       const now = Date.now();
       const since = streaks[what]?.since;
-      // Only the start matters until then, so there is nothing to write.
+      // Only the start matters until then, so there is nothing to save.
       if (since !== undefined && now - since < PATIENCE_MS) return;
       streaks[what] = { since: since ?? now, triedAt: now };
-      await save();
+      changed = true;
     },
 
-    async accepted(what: Refusable): Promise<void> {
+    accepted(what: Refusable): void {
       if (!streaks[what]) return;
       delete streaks[what];
-      await save();
+      changed = true;
+    },
+
+    async save(): Promise<void> {
+      if (!kv || !changed) return;
+      const saved =
+        Object.keys(streaks).length === 0
+          ? kv.delete(key)
+          : kv.put(key, JSON.stringify(streaks), {
+              expirationTtl: TTL_SECONDS,
+            });
+      await saved.catch(logError);
     },
   };
 }
