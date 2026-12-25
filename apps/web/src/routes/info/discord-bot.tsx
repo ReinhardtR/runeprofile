@@ -79,7 +79,7 @@ const EXAMPLE_CARDS = [
   { src: LevelUpCard, alt: "Card: pgn reached level 99 in Slayer" },
   {
     src: ValuableDropCard,
-    alt: "Card: pgn received a Twisted bow worth 1,412,006,319 gp",
+    alt: "Card: pgn received a Dragon warhammer worth 12,349,468 gp",
   },
   {
     src: QuestCard,
