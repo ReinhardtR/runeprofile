@@ -262,17 +262,30 @@ describe("sendActivityMessages", () => {
     expect(kvStore.size).toBe(0);
   });
 
-  test("bigger batches go out as embeds, and a backlog not at all", async () => {
-    await send(levelUps(21), toPlayer);
-    expect(contents.flat()).toEqual(Array(21).fill("embed"));
-    expect(render).not.toHaveBeenCalled();
+  test("what is not drawn within the time budget goes out as embeds", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    render.mockImplementation(async () => {
+      vi.advanceTimersByTime(1000);
+      return new Uint8Array();
+    });
+    try {
+      await send(levelUps(50), toPlayer);
+    } finally {
+      vi.useRealTimers();
+    }
 
-    posted = [];
+    expect(contents.flat()).toEqual([
+      ...Array(15).fill("card"),
+      ...Array(35).fill("embed"),
+    ]);
+  });
+
+  test("a backlog is not posted at all", async () => {
     await send(levelUps(51), toPlayer);
     expect(posted).toEqual([]);
   });
 
-  test("only activities the channel shows count towards those limits", async () => {
+  test("only activities the channel shows count towards that limit", async () => {
     const hidden = Array.from({ length: 60 }, () => levelUp(10));
     await send([...hidden, levelUp(99)], toPlayer);
 

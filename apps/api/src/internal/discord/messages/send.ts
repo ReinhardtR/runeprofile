@@ -62,7 +62,7 @@ export type ActivityMessagesResult = {
  *
  * This runs in the request's waitUntil, which is cut off 30 seconds after
  * the response. That is plenty: 94% of batches are a single activity, and
- * the few big ones are kept short by MAX_CARDS.
+ * the few big ones stop drawing cards after CARD_BUDGET_MS.
  */
 export async function sendActivityMessages(params: {
   db: Database;
@@ -146,7 +146,12 @@ export async function sendActivityMessages(params: {
   let channelsUnreachable = 0;
   const results: ActivityMessagesResult["channels"] = [];
 
-  const renderCard = createCardRenderer({ bucket, rsn, accountType });
+  const renderCard = createCardRenderer({
+    bucket,
+    rsn,
+    accountType,
+    deadline: startedAt + CARD_BUDGET_MS,
+  });
 
   // Forgetting an issue only costs a refused request, so never fail on it.
   const remember = async (channelId: string, issue: ChannelIssue) => {
@@ -197,8 +202,7 @@ export async function sendActivityMessages(params: {
           channelsUnreachable++;
           return;
         }
-        let useCards =
-          issue !== "no_attachments" && allowedActivities.length <= MAX_CARDS;
+        let useCards = issue !== "no_attachments";
 
         // One message's worth at a time, and each message's cards drawn
         // only once the one before it is out, so a batch that gets cut off
@@ -315,11 +319,14 @@ function describeError(error: unknown): Record<string, unknown> {
 const MAX_ACTIVITIES = 50;
 
 /**
- * Above this many, a channel gets embeds instead of cards. Cards are drawn
- * one after another, and a bigger batch can outlast the 30 seconds the
- * request has left.
+ * How long one batch may spend on cards. Activities not drawn by then go
+ * out as embeds, which leaves the rest of the 30 seconds for posting them
+ * and for waiting out a rate limit.
+ *
+ * A Worker's clock stands still while it computes, so this is only
+ * noticed at the next download or post: up to one message late.
  */
-const MAX_CARDS = 20;
+const CARD_BUDGET_MS = 15_000;
 
 /**
  * Makes a card renderer for one player's batch of activities.
@@ -336,21 +343,25 @@ const MAX_CARDS = 20;
  * out of memory.
  *
  * A card that fails resolves to null: a missing model or a bad export
- * should cost a nicer image, not the player's activity feed.
+ * should cost a nicer image, not the player's activity feed. So does one
+ * whose turn comes after the deadline.
  */
 function createCardRenderer(params: {
   bucket: R2Bucket;
   rsn: string;
   accountType?: AccountType;
+  /** When to stop drawing, as a timestamp. */
+  deadline: number;
 }): ((activity: ActivityEvent) => Promise<Card | null>) & {
   stats: () => Record<string, number>;
 } {
-  const { bucket, rsn, accountType } = params;
+  const { bucket, rsn, accountType, deadline } = params;
   let portrait: Promise<string> | null = null;
   const cards = new Map<ActivityEvent, Promise<Card | null>>();
   let queue: Promise<unknown> = Promise.resolve();
   let rendered = 0;
   let failed = 0;
+  let outOfTime = 0;
   let renderMs = 0;
 
   const render = async (activity: ActivityEvent): Promise<Card> => {
@@ -374,11 +385,14 @@ function createCardRenderer(params: {
   const renderer = (activity: ActivityEvent) => {
     let card = cards.get(activity);
     if (!card) {
-      const next = queue.then(() => render(activity));
+      const next = queue.then(() =>
+        Date.now() < deadline ? render(activity) : null,
+      );
       queue = next.catch(() => {});
       card = next.then(
         (result) => {
-          rendered++;
+          if (result) rendered++;
+          else outOfTime++;
           return result;
         },
         (error: unknown) => {
@@ -401,6 +415,7 @@ function createCardRenderer(params: {
     stats: () => ({
       cards_rendered: rendered,
       cards_failed: failed,
+      cards_out_of_time: outOfTime,
       render_ms: renderMs,
     }),
   });
