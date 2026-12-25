@@ -21,10 +21,7 @@ import {
   renderAvatarDataUri,
 } from "~/internal/discord/cards/activity-cards";
 import { createActivityEmbed } from "~/internal/discord/messages/activity-embeds";
-import {
-  refusesImages,
-  rememberRefusesImages,
-} from "~/internal/discord/messages/image-refusals";
+import { trackRefusals } from "~/internal/discord/messages/refusals";
 import {
   type Card,
   DiscordMessageError,
@@ -73,8 +70,8 @@ export async function sendActivityMessages(params: {
   /** Player model store, for the card renderer. */
   bucket: R2Bucket;
   /**
-   * Where channels that refuse images are remembered. Leave out to try
-   * cards in every channel regardless.
+   * Where channels that keep refusing the bot are remembered, to try them
+   * less often. Leave out to try every channel regardless.
    */
   kv?: KVNamespace;
   /**
@@ -140,6 +137,7 @@ export async function sendActivityMessages(params: {
   let messagesSent = 0;
   let cardsPosted = 0;
   let channelsFailed = 0;
+  let channelsPaused = 0;
   const results: ActivityMessagesResult["channels"] = [];
 
   const renderCard = createCardRenderer({
@@ -179,10 +177,14 @@ export async function sendActivityMessages(params: {
         return;
       }
 
+      const refusals = await trackRefusals(kv, channelId);
+      if (refusals.isPaused("posts")) {
+        channelsPaused++;
+        return;
+      }
+
       try {
-        // Not knowing only costs a refused request, so never fail on it.
-        let useCards =
-          !kv || !(await refusesImages(kv, channelId).catch(() => false));
+        let useCards = !refusals.isPaused("images");
 
         // One message's worth at a time, and each message's cards drawn
         // only once the one before it is out, so a batch that gets cut off
@@ -213,23 +215,18 @@ export async function sendActivityMessages(params: {
           try {
             await post(cards.map((card, j) => card ?? embeds[j]!));
             cardsPosted += cardCount;
+            if (cardCount > 0) await refusals.accepted("images");
           } catch (error) {
             if (cardCount === 0 || !mayAcceptEmbedsInstead(error)) throw error;
             await post(embeds);
             if (error.code === MISSING_PERMISSIONS) {
               useCards = false;
-              if (kv) {
-                await rememberRefusesImages(kv, channelId).catch((error) => {
-                  console.error({
-                    event: "discord_image_refusal_not_saved",
-                    ...describeError(error),
-                  });
-                });
-              }
+              await refusals.refused("images");
             }
           }
           messagesSent++;
           result.messagesSent++;
+          await refusals.accepted("posts");
         }
       } catch (error) {
         channelsFailed++;
@@ -240,6 +237,7 @@ export async function sendActivityMessages(params: {
           rsn,
           ...describeError(error),
         });
+        if (isChannelRefusal(error)) await refusals.refused("posts");
       }
     }),
   );
@@ -248,6 +246,7 @@ export async function sendActivityMessages(params: {
     event: "discord_activity_messages_sent",
     channel_count: channelIds.length,
     channels_failed: channelsFailed,
+    channels_paused: channelsPaused,
     activity_count: activities.length,
     messages_sent: messagesSent,
     cards_posted: cardsPosted,
@@ -258,8 +257,21 @@ export async function sendActivityMessages(params: {
   return { channels: results };
 }
 
-/** Discord's code for a permission the bot lacks, Attach Files among them. */
+// Discord's error codes for a channel the bot cannot post to. The last one
+// is also what it answers when only Attach Files is missing.
+const UNKNOWN_CHANNEL = 10003;
+const MISSING_ACCESS = 50001;
 const MISSING_PERMISSIONS = 50013;
+
+/** Whether Discord refused because of the channel, not the message. */
+function isChannelRefusal(error: unknown): boolean {
+  return (
+    error instanceof DiscordMessageError &&
+    (error.code === UNKNOWN_CHANNEL ||
+      error.code === MISSING_ACCESS ||
+      error.code === MISSING_PERMISSIONS)
+  );
+}
 
 /** Whether what Discord refused could be the images rather than the post. */
 function mayAcceptEmbedsInstead(error: unknown): error is DiscordMessageError {

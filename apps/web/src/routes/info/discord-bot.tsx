@@ -305,7 +305,8 @@ const FAQ_ITEMS: FaqItem[] = [
         Check the bot's <GuideLink href="#permissions">permissions</GuideLink>{" "}
         in the channel. A private channel is hidden from the bot until you add
         it to that channel. Once the permissions are fixed, the next activity is
-        posted right away. If the permissions are fine, the channel's{" "}
+        posted right away, or within an hour if the bot was locked out for more
+        than a day. If the permissions are fine, the channel's{" "}
         <GuideLink href="#filters">filters</GuideLink> might be hiding the
         activity.
       </>
@@ -317,8 +318,9 @@ const FAQ_ITEMS: FaqItem[] = [
       <>
         The bot is most likely missing the{" "}
         <b className="text-secondary-foreground">Attach Files</b> permission in
-        that channel. Once you allow it, cards start showing up within an hour.
-        The bot also falls back to a text message when a card can't be drawn.
+        that channel. Once you allow it, the next activity comes as a card, or
+        within an hour if it was missing for more than a day. The bot also falls
+        back to a text message when a card can't be drawn.
       </>
     ),
   },

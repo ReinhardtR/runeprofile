@@ -41,8 +41,9 @@ let contents: ("card" | "embed")[][];
 let respond: (channelId: string, hasCards: boolean) => Response;
 let kvStore: Map<string, string>;
 const kv = {
-  get: async (key: string) => kvStore.get(key) ?? null,
+  get: async (key: string) => JSON.parse(kvStore.get(key) ?? "null"),
   put: async (key: string, value: string) => void kvStore.set(key, value),
+  delete: async (key: string) => void kvStore.delete(key),
 } as unknown as KVNamespace;
 
 const refuse = (status: number, code: number) =>
@@ -220,7 +221,7 @@ describe("sendActivityMessages", () => {
     expect(contents).toEqual([["embed", "card", "card"]]);
   });
 
-  test("falls back to embeds where images are refused, and remembers", async () => {
+  test("falls back to embeds where images are refused", async () => {
     respond = (_, hasCards) =>
       hasCards ? refuse(403, 50013) : new Response("{}");
 
@@ -233,30 +234,98 @@ describe("sendActivityMessages", () => {
       "embed",
       "embed",
     ]);
-
-    render.mockClear();
-    await send(levelUps(1), { ...toPlayer, kv });
-    expect(contents.at(-1)).toEqual(["embed"]);
-    expect(render).not.toHaveBeenCalled();
   });
 
-  test("cards resume as soon as a channel lets the bot back in", async () => {
-    for (const [status, code] of [
-      [403, 50001],
-      [403, 50013],
-      [404, 10003],
-      [502, 0],
-    ] as const) {
-      respond = () => refuse(status, code);
-      const refused = await send(levelUps(1), { ...toPlayer, kv });
-      expect(refused.channels[0]?.messagesSent).toBe(0);
+  describe("a channel that keeps refusing", () => {
+    const HOUR = 60 * 60 * 1000;
+    const accept = () => new Response("{}");
 
-      respond = () => new Response("{}");
-      const accepted = await send(levelUps(1), { ...toPlayer, kv });
-      expect(accepted.channels[0]?.messagesSent).toBe(1);
-      expect(contents.at(-1)).toEqual(["card"]);
-    }
-    expect(kvStore.size).toBe(0);
+    beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }));
+    afterEach(() => void vi.useRealTimers());
+
+    /** Sends one activity, and returns what Discord was asked to post. */
+    const attempt = async (extra: { kv?: KVNamespace } = { kv }) => {
+      contents = [];
+      await send(levelUps(1), { ...toPlayer, ...extra });
+      return contents.flat();
+    };
+
+    test.each([
+      ["the bot was removed", 403, 50001],
+      ["the channel is gone", 404, 10003],
+    ])("is tried once an hour after a day (%s)", async (_, status, code) => {
+      respond = () => refuse(status, code);
+      // Every time for the first 24 hours, and once more to find out that
+      // nothing changed.
+      for (let hour = 0; hour <= 24; hour += 0.5) {
+        expect(await attempt()).toEqual(["card"]);
+        vi.advanceTimersByTime(HOUR / 2);
+      }
+
+      render.mockClear();
+      expect(await attempt()).toEqual([]);
+      expect(render).not.toHaveBeenCalled();
+      // The admin resend passes no kv, and always tries.
+      expect(await attempt({})).toEqual(["card"]);
+
+      vi.advanceTimersByTime(HOUR / 2);
+      expect(await attempt()).toEqual(["card"]);
+      vi.advanceTimersByTime(HOUR / 2);
+      expect(await attempt()).toEqual([]);
+
+      // Let back in: the next try gets through and lifts the pause.
+      respond = accept;
+      vi.advanceTimersByTime(HOUR / 2);
+      expect(await attempt()).toEqual(["card"]);
+      expect(await attempt()).toEqual(["card"]);
+      expect(kvStore.size).toBe(0);
+    });
+
+    test("starts over once a post gets through", async () => {
+      respond = () => refuse(403, 50001);
+      await attempt();
+      vi.advanceTimersByTime(23 * HOUR);
+      respond = accept;
+      await attempt();
+
+      respond = () => refuse(403, 50001);
+      vi.advanceTimersByTime(2 * HOUR);
+      expect(await attempt()).toEqual(["card"]);
+      expect(await attempt()).toEqual(["card"]);
+    });
+
+    test("gets embeds between the tries when it only refuses images", async () => {
+      respond = (_, hasCards) => (hasCards ? refuse(403, 50013) : accept());
+      expect(await attempt()).toEqual(["card", "embed"]);
+      vi.advanceTimersByTime(24 * HOUR);
+      expect(await attempt()).toEqual(["card", "embed"]);
+      expect(await attempt()).toEqual(["embed"]);
+
+      respond = accept;
+      expect(await attempt()).toEqual(["embed"]);
+      vi.advanceTimersByTime(HOUR);
+      expect(await attempt()).toEqual(["card"]);
+      expect(await attempt()).toEqual(["card"]);
+      expect(kvStore.size).toBe(0);
+    });
+
+    test("is not blamed for a Discord outage", async () => {
+      respond = () => refuse(502, 0);
+      await attempt();
+      expect(kvStore.size).toBe(0);
+    });
+
+    test("is still posted to when KV is down", async () => {
+      const down = async () => {
+        throw new Error("KV is down");
+      };
+      const brokenKv = {
+        get: down,
+        put: down,
+        delete: down,
+      } as unknown as KVNamespace;
+      expect(await attempt({ kv: brokenKv })).toEqual(["card"]);
+    });
   });
 
   test("what is not drawn within the time budget goes out as embeds", async () => {
