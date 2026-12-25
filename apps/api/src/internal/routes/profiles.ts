@@ -456,6 +456,7 @@ export const profilesRouter = newRouter()
               accountType: AccountTypes[data.accountType],
               clanName: data.clan?.name ?? null,
               bucket: c.env.BUCKET,
+              kv: c.env.KV,
             }),
           );
         }
@@ -557,6 +558,7 @@ export const profilesRouter = newRouter()
             accountType: AccountTypes[account.accountType],
             clanName: account.clanName,
             bucket: c.env.BUCKET,
+            kv: c.env.KV,
           });
         })(),
       );

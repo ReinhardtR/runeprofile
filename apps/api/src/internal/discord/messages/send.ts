@@ -1,3 +1,4 @@
+import type { Embed } from "discord-hono";
 import { and, eq, inArray, or } from "drizzle-orm";
 
 import {
@@ -19,13 +20,19 @@ import {
   renderActivityCardPng,
   renderAvatarDataUri,
 } from "~/internal/discord/cards/activity-cards";
-import { usesActivityCards } from "~/internal/discord/constants";
-import { createDiscordApi } from "~/internal/discord/factory";
 import { createActivityEmbed } from "~/internal/discord/messages/activity-embeds";
 import {
+  type ChannelIssue,
+  MISSING_PERMISSIONS,
+  getChannelIssue,
+  isChannelUnreachable,
+  rememberChannelIssue,
+} from "~/internal/discord/messages/channel-issues";
+import {
+  type Card,
   DiscordMessageError,
   MAX_CARDS_PER_MESSAGE,
-  postCardsMessage,
+  postEmbedsMessage,
 } from "~/internal/discord/messages/send-cards";
 import { filterActivities } from "~/internal/discord/watch/filter";
 
@@ -40,9 +47,23 @@ export type ActivityMessagesResult = {
     error?: string;
   }[];
   /** Set when nothing was attempted at all. */
-  skipped?: "no_activities" | "too_many_activities" | "no_watching_channels";
+  skipped?: "no_activities" | "no_watching_channels";
 };
 
+/**
+ * Posts a player's new activities to every channel watching them or their
+ * clan, as cards.
+ *
+ * Cards are the nicer format, never the only one. An activity whose card
+ * cannot be drawn takes an embed's place in the message, and a channel
+ * that refuses images gets embeds: the bot's install link never asked for
+ * Attach Files, so a server that does not give it to everyone refuses
+ * every card.
+ *
+ * This runs in the request's waitUntil, which is cut off 30 seconds after
+ * the response. That is plenty: 94% of batches are a single activity, and
+ * the few big ones are kept short by MAX_CARDS.
+ */
 export async function sendActivityMessages(params: {
   db: Database;
   discordToken: string;
@@ -54,6 +75,11 @@ export async function sendActivityMessages(params: {
   clanName: string | null;
   /** Player model store, for the card renderer. */
   bucket: R2Bucket;
+  /**
+   * Where channels that recently refused the bot are remembered, to skip
+   * them. Leave out to try every channel regardless.
+   */
+  kv?: KVNamespace;
   /**
    * Post only to this channel. It must still be one watching the player
    * or their clan; any other channel is treated as not watching.
@@ -72,29 +98,13 @@ export async function sendActivityMessages(params: {
     rsn,
     accountType,
     bucket,
+    kv,
     onlyChannelId,
     ignoreFilters = false,
   } = params;
 
   if (activities.length === 0) {
     return { channels: [], skipped: "no_activities" };
-  }
-
-  // Cards are in beta, limited to the clans in the allow list; everyone
-  // else keeps the embeds.
-  const useCards = usesActivityCards(clanName);
-
-  // A card costs real CPU to draw and this runs inside the request that
-  // triggered it. Nothing caps how many events one sync can produce, and a
-  // player returning after months is a backlog, not a set of moments worth
-  // a card each - so a huge batch is dropped rather than posted.
-  if (useCards && activities.length > MAX_CARD_BATCH) {
-    console.log({
-      event: "discord_activity_messages_skipped",
-      reason: "too_many_activities",
-      activity_count: activities.length,
-    });
-    return { channels: [], skipped: "too_many_activities" };
   }
 
   // Find channels watching this player or clan
@@ -129,37 +139,24 @@ export async function sendActivityMessages(params: {
     filtersByChannel.set(row.channelId, parsed.filters);
   }
 
-  const discordApi = createDiscordApi(discordToken);
   const startedAt = Date.now();
   let messagesSent = 0;
+  let cardsPosted = 0;
   let channelsFailed = 0;
+  let channelsUnreachable = 0;
   const results: ActivityMessagesResult["channels"] = [];
 
-  const cards = useCards
-    ? createCardRenderer({ bucket, activities, rsn, accountType })
-    : null;
+  const renderCard = createCardRenderer({ bucket, rsn, accountType });
 
-  const postEmbeds = async (
-    channelId: string,
-    batch: ActivityEvent[],
-    offset: number,
-  ) => {
-    const embeds = batch.map((activity, i) =>
-      createActivityEmbed({
-        activity,
-        discordApplicationId,
-        rsn,
-        accountType,
-        index: offset + i,
-      }),
-    );
-    const response = await discordApi(
-      "POST",
-      "/channels/{channel.id}/messages",
-      [channelId],
-      { embeds },
-    );
-    if (!response.ok) throw await DiscordMessageError.from(response);
+  // Forgetting an issue only costs a refused request, so never fail on it.
+  const remember = async (channelId: string, issue: ChannelIssue) => {
+    if (!kv) return;
+    await rememberChannelIssue(kv, channelId, issue).catch((error) => {
+      console.error({
+        event: "discord_channel_issue_not_saved",
+        ...describeError(error),
+      });
+    });
   };
 
   // Send messages to all watching channels, applying per-channel filters
@@ -179,35 +176,67 @@ export async function sendActivityMessages(params: {
 
       if (allowedActivities.length === 0) return;
 
+      // Nothing caps how many events one sync can produce, and a player
+      // returning after months is a backlog, not a set of moments worth
+      // announcing - so a huge batch is dropped rather than posted.
+      if (allowedActivities.length > MAX_ACTIVITIES) {
+        console.log({
+          event: "discord_activity_messages_skipped",
+          reason: "too_many_activities",
+          channel_id: channelId,
+          activity_count: allowedActivities.length,
+        });
+        return;
+      }
+
       try {
+        const issue = kv
+          ? await getChannelIssue(kv, channelId).catch(() => null)
+          : null;
+        if (issue === "unreachable") {
+          channelsUnreachable++;
+          return;
+        }
+        let useCards =
+          issue !== "no_attachments" && allowedActivities.length <= MAX_CARDS;
+
         // One message's worth at a time, and each message's cards drawn
-        // only once the one before it is out. Drawing a whole batch up
-        // front ran the Worker out of memory on 15 cards: the isolate is
-        // killed outright, so nothing was posted and nothing was logged.
-        // Both cards and embeds cap out at ten per message.
+        // only once the one before it is out, so a batch that gets cut off
+        // still posted its first messages.
         for (let i = 0; i < allowedActivities.length; i += PER_MESSAGE) {
           const batch = allowedActivities.slice(i, i + PER_MESSAGE);
+          const embeds = batch.map((activity, j) =>
+            createActivityEmbed({
+              activity,
+              discordApplicationId,
+              rsn,
+              accountType,
+              index: i + j,
+            }),
+          );
+          const post = (content: (Card | Embed)[]) =>
+            postEmbedsMessage({
+              token: discordToken,
+              channelId,
+              embeds: content,
+            });
 
-          if (cards) {
-            const rendered = (await Promise.all(batch.map(cards))).filter(
-              (card): card is Card => card != null,
-            );
-            if (rendered.length > 0) {
-              await postCardsMessage({
-                token: discordToken,
-                channelId,
-                cards: rendered,
-              });
-              messagesSent++;
-              result.messagesSent++;
-              continue;
+          const cards = useCards
+            ? await Promise.all(batch.map(renderCard))
+            : batch.map(() => null);
+          const cardCount = cards.filter((card) => card != null).length;
+
+          try {
+            await post(cards.map((card, j) => card ?? embeds[j]!));
+            cardsPosted += cardCount;
+          } catch (error) {
+            if (cardCount === 0 || !mayAcceptEmbedsInstead(error)) throw error;
+            await post(embeds);
+            if (error.code === MISSING_PERMISSIONS) {
+              useCards = false;
+              await remember(channelId, "no_attachments");
             }
-            // Every card in the message failing means the renderer is
-            // broken rather than one model being odd, so fall back to the
-            // embeds for it rather than posting nothing.
           }
-
-          await postEmbeds(channelId, batch, i);
           messagesSent++;
           result.messagesSent++;
         }
@@ -217,26 +246,39 @@ export async function sendActivityMessages(params: {
         console.error({
           event: "discord_activity_message_failed",
           channel_id: channelId,
-          format: cards ? "cards" : "embeds",
           rsn,
           ...describeError(error),
         });
+        if (isChannelUnreachable(error)) {
+          await remember(channelId, "unreachable");
+        }
       }
     }),
   );
 
   console.log({
     event: "discord_activity_messages_sent",
-    format: cards ? "cards" : "embeds",
     channel_count: channelIds.length,
     channels_failed: channelsFailed,
+    channels_unreachable: channelsUnreachable,
     activity_count: activities.length,
     messages_sent: messagesSent,
-    ...cards?.stats(),
+    cards_posted: cardsPosted,
+    ...renderCard.stats(),
     duration_ms: Date.now() - startedAt,
   });
 
   return { channels: results };
+}
+
+/** Whether what Discord refused could be the images rather than the post. */
+function mayAcceptEmbedsInstead(error: unknown): error is DiscordMessageError {
+  return (
+    error instanceof DiscordMessageError &&
+    (error.code === MISSING_PERMISSIONS ||
+      error.status === 400 ||
+      error.status === 413)
+  );
 }
 
 /** Discord takes at most ten embeds, or ten attachments, per message. */
@@ -267,13 +309,17 @@ function describeError(error: unknown): Record<string, unknown> {
 }
 
 /**
- * Above this many activities in one batch, a card player's batch is not
- * posted at all. Roomy enough for an ordinary sync - a level up in every skill plus a few
- * drops - while keeping the render inside the Worker's CPU budget.
+ * Above this many activities for one channel, none are posted. Roomy
+ * enough for an ordinary sync - a level up in every skill plus a few drops.
  */
-const MAX_CARD_BATCH = 50;
+const MAX_ACTIVITIES = 50;
 
-type Card = { file: Uint8Array; alt: string };
+/**
+ * Above this many, a channel gets embeds instead of cards. Cards are drawn
+ * one after another, and a bigger batch can outlast the 30 seconds the
+ * request has left.
+ */
+const MAX_CARDS = 20;
 
 /**
  * Makes a card renderer for one player's batch of activities.
@@ -289,13 +335,11 @@ type Card = { file: Uint8Array; alt: string };
  * ever grows to the peak - drawing a batch at once is what ran the Worker
  * out of memory.
  *
- * A card that fails resolves to null and that activity falls out of the
- * message: a missing model or a bad export should cost a nicer image, not
- * the player's activity feed.
+ * A card that fails resolves to null: a missing model or a bad export
+ * should cost a nicer image, not the player's activity feed.
  */
 function createCardRenderer(params: {
   bucket: R2Bucket;
-  activities: ActivityEvent[];
   rsn: string;
   accountType?: AccountType;
 }): ((activity: ActivityEvent) => Promise<Card | null>) & {
