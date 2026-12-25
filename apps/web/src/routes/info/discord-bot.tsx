@@ -304,10 +304,10 @@ const FAQ_ITEMS: FaqItem[] = [
       <>
         Check the bot's <GuideLink href="#permissions">permissions</GuideLink>{" "}
         in the channel. A private channel is hidden from the bot until you add
-        it to that channel. After you fix the permissions, it can take up to 15
-        minutes before the bot tries the channel again. If the permissions are
-        fine, the channel's <GuideLink href="#filters">filters</GuideLink> might
-        be hiding the activity.
+        it to that channel. Once the permissions are fixed, the next activity is
+        posted right away. If the permissions are fine, the channel's{" "}
+        <GuideLink href="#filters">filters</GuideLink> might be hiding the
+        activity.
       </>
     ),
   },

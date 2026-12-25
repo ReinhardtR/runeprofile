@@ -240,25 +240,22 @@ describe("sendActivityMessages", () => {
     expect(render).not.toHaveBeenCalled();
   });
 
-  test("leaves a channel that just refused the bot alone", async () => {
-    respond = () => refuse(403, 50001);
-    await send(levelUps(1), { ...toPlayer, kv });
-    expect(posted).toEqual(["c-player"]);
+  test("cards resume as soon as a channel lets the bot back in", async () => {
+    for (const [status, code] of [
+      [403, 50001],
+      [403, 50013],
+      [404, 10003],
+      [502, 0],
+    ] as const) {
+      respond = () => refuse(status, code);
+      const refused = await send(levelUps(1), { ...toPlayer, kv });
+      expect(refused.channels[0]?.messagesSent).toBe(0);
 
-    render.mockClear();
-    await send(levelUps(1), { ...toPlayer, kv });
-    expect(posted).toEqual(["c-player"]);
-    expect(render).not.toHaveBeenCalled();
-
-    // The admin resend passes no kv, and always tries.
-    await send(levelUps(1), toPlayer);
-    expect(posted).toEqual(["c-player", "c-player"]);
-  });
-
-  test("a Discord outage does not mark the channel", async () => {
-    respond = () => refuse(502, 0);
-    await send(levelUps(1), { ...toPlayer, kv });
-
+      respond = () => new Response("{}");
+      const accepted = await send(levelUps(1), { ...toPlayer, kv });
+      expect(accepted.channels[0]?.messagesSent).toBe(1);
+      expect(contents.at(-1)).toEqual(["card"]);
+    }
     expect(kvStore.size).toBe(0);
   });
 

@@ -22,12 +22,9 @@ import {
 } from "~/internal/discord/cards/activity-cards";
 import { createActivityEmbed } from "~/internal/discord/messages/activity-embeds";
 import {
-  type ChannelIssue,
-  MISSING_PERMISSIONS,
-  getChannelIssue,
-  isChannelUnreachable,
-  rememberChannelIssue,
-} from "~/internal/discord/messages/channel-issues";
+  refusesImages,
+  rememberRefusesImages,
+} from "~/internal/discord/messages/image-refusals";
 import {
   type Card,
   DiscordMessageError,
@@ -76,8 +73,8 @@ export async function sendActivityMessages(params: {
   /** Player model store, for the card renderer. */
   bucket: R2Bucket;
   /**
-   * Where channels that recently refused the bot are remembered, to skip
-   * them. Leave out to try every channel regardless.
+   * Where channels that refuse images are remembered. Leave out to try
+   * cards in every channel regardless.
    */
   kv?: KVNamespace;
   /**
@@ -143,7 +140,6 @@ export async function sendActivityMessages(params: {
   let messagesSent = 0;
   let cardsPosted = 0;
   let channelsFailed = 0;
-  let channelsUnreachable = 0;
   const results: ActivityMessagesResult["channels"] = [];
 
   const renderCard = createCardRenderer({
@@ -152,17 +148,6 @@ export async function sendActivityMessages(params: {
     accountType,
     deadline: startedAt + CARD_BUDGET_MS,
   });
-
-  // Forgetting an issue only costs a refused request, so never fail on it.
-  const remember = async (channelId: string, issue: ChannelIssue) => {
-    if (!kv) return;
-    await rememberChannelIssue(kv, channelId, issue).catch((error) => {
-      console.error({
-        event: "discord_channel_issue_not_saved",
-        ...describeError(error),
-      });
-    });
-  };
 
   // Send messages to all watching channels, applying per-channel filters
   await Promise.allSettled(
@@ -195,14 +180,9 @@ export async function sendActivityMessages(params: {
       }
 
       try {
-        const issue = kv
-          ? await getChannelIssue(kv, channelId).catch(() => null)
-          : null;
-        if (issue === "unreachable") {
-          channelsUnreachable++;
-          return;
-        }
-        let useCards = issue !== "no_attachments";
+        // Not knowing only costs a refused request, so never fail on it.
+        let useCards =
+          !kv || !(await refusesImages(kv, channelId).catch(() => false));
 
         // One message's worth at a time, and each message's cards drawn
         // only once the one before it is out, so a batch that gets cut off
@@ -238,7 +218,14 @@ export async function sendActivityMessages(params: {
             await post(embeds);
             if (error.code === MISSING_PERMISSIONS) {
               useCards = false;
-              await remember(channelId, "no_attachments");
+              if (kv) {
+                await rememberRefusesImages(kv, channelId).catch((error) => {
+                  console.error({
+                    event: "discord_image_refusal_not_saved",
+                    ...describeError(error),
+                  });
+                });
+              }
             }
           }
           messagesSent++;
@@ -253,9 +240,6 @@ export async function sendActivityMessages(params: {
           rsn,
           ...describeError(error),
         });
-        if (isChannelUnreachable(error)) {
-          await remember(channelId, "unreachable");
-        }
       }
     }),
   );
@@ -264,7 +248,6 @@ export async function sendActivityMessages(params: {
     event: "discord_activity_messages_sent",
     channel_count: channelIds.length,
     channels_failed: channelsFailed,
-    channels_unreachable: channelsUnreachable,
     activity_count: activities.length,
     messages_sent: messagesSent,
     cards_posted: cardsPosted,
@@ -274,6 +257,9 @@ export async function sendActivityMessages(params: {
 
   return { channels: results };
 }
+
+/** Discord's code for a permission the bot lacks, Attach Files among them. */
+const MISSING_PERMISSIONS = 50013;
 
 /** Whether what Discord refused could be the images rather than the post. */
 function mayAcceptEmbedsInstead(error: unknown): error is DiscordMessageError {
