@@ -10,10 +10,10 @@ import {
   getActivityTypeLabel,
 } from "@runeprofile/runescape";
 
-import ACCOUNT_TYPE_ICONS from "~/core/assets/account-type-icons.json";
-import QuestIcon from "~/core/assets/icons/quest.png";
+import LevelUpCard from "~/core/assets/discord-cards/level-up.webp";
+import QuestCard from "~/core/assets/discord-cards/quest.webp";
+import ValuableDropCard from "~/core/assets/discord-cards/valuable-drop.webp";
 import Logo from "~/core/assets/misc/logo.png";
-import SKILL_ICONS from "~/core/assets/skill-icons-large.json";
 import {
   type CommandItem,
   type FaqItem,
@@ -33,8 +33,6 @@ import {
 import { Footer, Header } from "~/layouts";
 import { AddDiscordBotButton } from "~/shared/components/AddDiscordBotButton";
 import { JoinDiscordButton } from "~/shared/components/JoinDiscordButton";
-import { GameIcon } from "~/shared/components/icons";
-import { ItemIcon } from "~/shared/components/item-icon";
 import { cn } from "~/shared/utils";
 
 export const Route = createFileRoute("/info/discord-bot")({
@@ -76,62 +74,35 @@ const DiscordMock: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   );
 };
 
-const DiscordEmbedMock: React.FC<{
-  color: string;
-  footer: string;
-  icon?: React.ReactNode;
-  children: React.ReactNode;
-}> = ({ color, footer, icon, children }) => {
-  return (
-    <div
-      className="max-w-md rounded border-l-4 bg-[#242429] py-2.5 pl-3.5 pr-4"
-      style={{ borderLeftColor: color }}
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 text-sm">
-          <p className="flex items-center gap-1.5 font-semibold">
-            <GameIcon
-              src={ACCOUNT_TYPE_ICONS.ironman}
-              alt="Ironman"
-              size={14}
-            />
-            <span className="text-[#00a8fc] hover:underline">pgn</span>
-          </p>
-          <p className="mt-1.5 text-[#dbdee1]">{children}</p>
-          <p className="mt-2 text-xs text-[#a1a1a4]">{footer}</p>
-        </div>
-        {icon && <div className="mt-1 shrink-0">{icon}</div>}
-      </div>
-    </div>
-  );
-};
+// Real cards, drawn by the bot's own renderer.
+const EXAMPLE_CARDS = [
+  { src: LevelUpCard, alt: "Card: pgn reached level 99 in Slayer" },
+  {
+    src: ValuableDropCard,
+    alt: "Card: pgn received a Twisted bow worth 1,412,006,319 gp",
+  },
+  {
+    src: QuestCard,
+    alt: "Card: pgn completed Desert Treasure II - The Fallen Empire",
+  },
+];
 
-// Colors and copy mirror the real activity embeds sent by the bot.
 const DiscordPreview: React.FC = () => (
   <DiscordMock>
-    <DiscordEmbedMock
-      color="#00ff00"
-      footer="Level Up"
-      icon={<GameIcon src={SKILL_ICONS.slayer} alt="Slayer" size={36} />}
-    >
-      Reached level <b className="text-[#efeff1]">99</b> in{" "}
-      <b className="text-[#efeff1]">Slayer</b>
-    </DiscordEmbedMock>
-    <DiscordEmbedMock
-      color="#ff006e"
-      footer="Valuable Drop"
-      icon={<ItemIcon id={20997} alt="Twisted bow" size={36} />}
-    >
-      <b className="text-[#efeff1]">1,412,006,319 gp</b>
-    </DiscordEmbedMock>
-    <DiscordEmbedMock
-      color="#00ced1"
-      footer="Quest"
-      icon={<GameIcon src={QuestIcon} alt="Quest" size={32} isBase64={false} />}
-    >
-      Completed{" "}
-      <b className="text-[#efeff1]">Desert Treasure II - The Fallen Empire</b>
-    </DiscordEmbedMock>
+    {EXAMPLE_CARDS.map((card) => (
+      <div
+        key={card.src}
+        className="max-w-md rounded border-l-4 border-l-[#0d0d0c] bg-[#242429] p-3"
+      >
+        <img
+          src={card.src}
+          alt={card.alt}
+          width={800}
+          height={231}
+          className="h-auto w-full"
+        />
+      </div>
+    ))}
   </DiscordMock>
 );
 
@@ -330,7 +301,36 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Why is the bot not sending any messages?",
     answer: (
-      <>Make sure the bot has permission to send messages in the channel.</>
+      <>
+        Check the bot's <GuideLink href="#permissions">permissions</GuideLink>{" "}
+        in the channel. A private channel is hidden from the bot until you add
+        it to that channel. After you fix the permissions, it can take up to 15
+        minutes before the bot tries the channel again. If the permissions are
+        fine, the channel's <GuideLink href="#filters">filters</GuideLink> might
+        be hiding the activity.
+      </>
+    ),
+  },
+  {
+    question: "Why do I get text messages instead of image cards?",
+    answer: (
+      <>
+        The bot is most likely missing the{" "}
+        <b className="text-secondary-foreground">Attach Files</b> permission in
+        that channel. Once you allow it, cards start showing up within an hour.
+        The bot also falls back to a text message when a card can't be drawn.
+      </>
+    ),
+  },
+  {
+    question:
+      "I updated my profile after a long break, where are my activities?",
+    answer: (
+      <>
+        When a single update has more than 50 activities for a channel, the bot
+        skips them so it doesn't flood the channel. You can still see them on
+        your profile.
+      </>
     ),
   },
   {
@@ -373,6 +373,9 @@ const SECTIONS: Section[] = [
           level up, receive valuable drops, complete quests and combat
           achievement tasks, obtain collection log items, and more.
         </GuideParagraph>
+        <GuideParagraph>
+          Each activity is posted as an image card:
+        </GuideParagraph>
         <DiscordPreview />
       </>
     ),
@@ -382,6 +385,15 @@ const SECTIONS: Section[] = [
     title: "Features",
     content: (
       <GuideList>
+        <li>
+          <b className="text-secondary-foreground">Activity cards</b> - every
+          activity comes as an image with the player's 3D model on it. Players
+          without one get a default character, see{" "}
+          <GuideLink to="/info/guide" hash="update-model">
+            how to upload yours
+          </GuideLink>
+          .
+        </li>
         <li>
           <b className="text-secondary-foreground">Watch players</b> - get
           notified about activity from specific players.
@@ -498,6 +510,29 @@ const SECTIONS: Section[] = [
           receive messages.
         </GuideParagraph>
         <AddDiscordBotButton />
+
+        <GuideSubheading id="permissions" className="scroll-mt-24">
+          Permissions
+        </GuideSubheading>
+        <GuideParagraph>
+          The bot needs these permissions in every channel it posts in. Most
+          servers already allow them for everyone.
+        </GuideParagraph>
+        <GuideList>
+          <li>
+            <b className="text-secondary-foreground">View Channel</b> and{" "}
+            <b className="text-secondary-foreground">Send Messages</b> - to post
+            in the channel at all.
+          </li>
+          <li>
+            <b className="text-secondary-foreground">Embed Links</b> - to show
+            the activities.
+          </li>
+          <li>
+            <b className="text-secondary-foreground">Attach Files</b> - to post
+            the image cards. Without it, you get text messages instead.
+          </li>
+        </GuideList>
       </>
     ),
   },
