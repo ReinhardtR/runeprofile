@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  workers-og@0.0.27:
+    hash: ghrlcpw5yqv7x256lylf6bfs2m
+    path: patches/workers-og@0.0.27.patch
+
 importers:
 
   .:
@@ -275,7 +280,7 @@ importers:
         version: 0.5.3(hono@4.12.31)
       workers-og:
         specifier: ^0.0.27
-        version: 0.0.27
+        version: 0.0.27(patch_hash=ghrlcpw5yqv7x256lylf6bfs2m)
       zod:
         specifier: ^3.24.2
         version: 3.25.76
@@ -408,7 +413,7 @@ importers:
         version: 0.174.0
       workers-og:
         specifier: ^0.0.27
-        version: 0.0.27
+        version: 0.0.27(patch_hash=ghrlcpw5yqv7x256lylf6bfs2m)
       zod:
         specifier: ^3.24.2
         version: 3.25.76
@@ -14321,7 +14326,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261103.1
       '@cloudflare/workerd-windows-64': 1.20261103.1
 
-  workers-og@0.0.27:
+  workers-og@0.0.27(patch_hash=ghrlcpw5yqv7x256lylf6bfs2m):
     dependencies:
       '@resvg/resvg-wasm': 2.4.0
       just-camel-case: 6.2.0

@@ -50,5 +50,10 @@
     "plugins": [
       "@trivago/prettier-plugin-sort-imports"
     ]
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "workers-og@0.0.27": "patches/workers-og@0.0.27.patch"
+    }
   }
 }
