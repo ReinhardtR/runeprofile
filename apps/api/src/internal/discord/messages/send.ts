@@ -21,13 +21,7 @@ import {
   renderAvatarDataUri,
 } from "~/internal/discord/cards/activity-cards";
 import { createActivityEmbed } from "~/internal/discord/messages/activity-embeds";
-import {
-  type ChannelIssue,
-  MISSING_PERMISSIONS,
-  getChannelIssue,
-  isChannelUnreachable,
-  rememberChannelIssue,
-} from "~/internal/discord/messages/channel-issues";
+import { trackRefusals } from "~/internal/discord/messages/refusals";
 import {
   type Card,
   DiscordMessageError,
@@ -76,8 +70,8 @@ export async function sendActivityMessages(params: {
   /** Player model store, for the card renderer. */
   bucket: R2Bucket;
   /**
-   * Where channels that recently refused the bot are remembered, to skip
-   * them. Leave out to try every channel regardless.
+   * Where channels that keep refusing the bot are remembered, to try them
+   * less often. Leave out to try every channel regardless.
    */
   kv?: KVNamespace;
   /**
@@ -143,7 +137,7 @@ export async function sendActivityMessages(params: {
   let messagesSent = 0;
   let cardsPosted = 0;
   let channelsFailed = 0;
-  let channelsUnreachable = 0;
+  let channelsPaused = 0;
   const results: ActivityMessagesResult["channels"] = [];
 
   const renderCard = createCardRenderer({
@@ -152,17 +146,6 @@ export async function sendActivityMessages(params: {
     accountType,
     deadline: startedAt + CARD_BUDGET_MS,
   });
-
-  // Forgetting an issue only costs a refused request, so never fail on it.
-  const remember = async (channelId: string, issue: ChannelIssue) => {
-    if (!kv) return;
-    await rememberChannelIssue(kv, channelId, issue).catch((error) => {
-      console.error({
-        event: "discord_channel_issue_not_saved",
-        ...describeError(error),
-      });
-    });
-  };
 
   // Send messages to all watching channels, applying per-channel filters
   await Promise.allSettled(
@@ -194,15 +177,14 @@ export async function sendActivityMessages(params: {
         return;
       }
 
+      const refusals = await trackRefusals(kv, channelId);
+      if (refusals.isPaused("posts")) {
+        channelsPaused++;
+        return;
+      }
+
       try {
-        const issue = kv
-          ? await getChannelIssue(kv, channelId).catch(() => null)
-          : null;
-        if (issue === "unreachable") {
-          channelsUnreachable++;
-          return;
-        }
-        let useCards = issue !== "no_attachments";
+        let useCards = !refusals.isPaused("images");
 
         // One message's worth at a time, and each message's cards drawn
         // only once the one before it is out, so a batch that gets cut off
@@ -233,16 +215,18 @@ export async function sendActivityMessages(params: {
           try {
             await post(cards.map((card, j) => card ?? embeds[j]!));
             cardsPosted += cardCount;
+            if (cardCount > 0) refusals.accepted("images");
           } catch (error) {
             if (cardCount === 0 || !mayAcceptEmbedsInstead(error)) throw error;
             await post(embeds);
             if (error.code === MISSING_PERMISSIONS) {
               useCards = false;
-              await remember(channelId, "no_attachments");
+              refusals.refused("images");
             }
           }
           messagesSent++;
           result.messagesSent++;
+          refusals.accepted("posts");
         }
       } catch (error) {
         channelsFailed++;
@@ -253,10 +237,9 @@ export async function sendActivityMessages(params: {
           rsn,
           ...describeError(error),
         });
-        if (isChannelUnreachable(error)) {
-          await remember(channelId, "unreachable");
-        }
+        if (isChannelRefusal(error)) refusals.refused("posts");
       }
+      await refusals.save();
     }),
   );
 
@@ -264,7 +247,7 @@ export async function sendActivityMessages(params: {
     event: "discord_activity_messages_sent",
     channel_count: channelIds.length,
     channels_failed: channelsFailed,
-    channels_unreachable: channelsUnreachable,
+    channels_paused: channelsPaused,
     activity_count: activities.length,
     messages_sent: messagesSent,
     cards_posted: cardsPosted,
@@ -273,6 +256,22 @@ export async function sendActivityMessages(params: {
   });
 
   return { channels: results };
+}
+
+// Discord's error codes for a channel the bot cannot post to. The last one
+// is also what it answers when only Attach Files is missing.
+const UNKNOWN_CHANNEL = 10003;
+const MISSING_ACCESS = 50001;
+const MISSING_PERMISSIONS = 50013;
+
+/** Whether Discord refused because of the channel, not the message. */
+function isChannelRefusal(error: unknown): boolean {
+  return (
+    error instanceof DiscordMessageError &&
+    (error.code === UNKNOWN_CHANNEL ||
+      error.code === MISSING_ACCESS ||
+      error.code === MISSING_PERMISSIONS)
+  );
 }
 
 /** Whether what Discord refused could be the images rather than the post. */
