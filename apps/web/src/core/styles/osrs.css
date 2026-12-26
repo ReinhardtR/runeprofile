@@ -1,9 +1,10 @@
 /*
  * The in-game interface look: sprites from the Dark Vanilla resource pack
  * (github.com/nickyGyul/pack-dark-vanilla-nichy), darkened to suit the site.
- * The frame is at half its original brightness, the stone at 78%, the plate at
- * 92%. Frame and plate are stored at 3x, so they stay sharp when drawn at
- * sizes that aren't a whole multiple of the original.
+ * The frame is at half its original brightness, the plate at 92%. Both are
+ * stored at 3x, so they stay sharp when drawn at sizes that aren't a whole
+ * multiple of the original. The stone is our own: a large seamless tile of soft
+ * patches and wear, in the same shade as the pack's darkened stone.
  *
  * Supporters can swap all of it with these variables, see panel-theme.tsx.
  *
@@ -17,7 +18,7 @@
       --osrs-frame,
       url("~/core/assets/osrs/frame.png") 30 / 15px repeat
     );
-    background: var(--osrs-stone, url("~/core/assets/osrs/stone.png"))
+    background: var(--osrs-stone, url("~/core/assets/osrs/stone.webp"))
       padding-box;
     font-family: var(--font-runescape);
   }
@@ -36,21 +37,27 @@
     pointer-events: none;
   }
 
-  /* A flat stone tile, as behind the skills. */
+  /*
+   * A tile in the stone, as behind the skills: a dark outline, a thin rim and a
+   * barely visible fold halfway down.
+   */
   .osrs-button {
-    border: 4px solid transparent;
-    border-image: var(
-      --osrs-button,
-      url("~/core/assets/osrs/button.png") 8 fill / 8px repeat
+    --tile-top: var(--osrs-tile-top, rgb(255 255 255 / 0.054));
+    --tile-bottom: var(--osrs-tile-bottom, rgb(255 255 255 / 0.038));
+    padding: 4px;
+    border-radius: 3px;
+    background: linear-gradient(
+      var(--tile-top) calc(50% - 4px),
+      var(--tile-bottom) calc(50% + 4px)
     );
-    image-rendering: pixelated;
+    box-shadow:
+      inset 0 0 0 1px #080808,
+      inset 0 0 0 2px var(--osrs-tile-rim, rgb(255 255 255 / 0.085));
   }
 
   button.osrs-button:hover {
-    border-image-source: var(
-      --osrs-button-hover,
-      url("~/core/assets/osrs/button-hover.png")
-    );
+    --tile-top: var(--osrs-tile-hover-top, rgb(255 255 255 / 0.116));
+    --tile-bottom: var(--osrs-tile-hover-bottom, rgb(255 255 255 / 0.1));
   }
 
   /* A button with metal corners. */
@@ -69,6 +76,13 @@
     background-color: rgb(255 255 255 / 0.15);
   }
 
+  /* Its own stone, which scrolls along. Otherwise the content seems to slide
+     over the panel's texture. */
+  .osrs-scroll-content {
+    background: var(--osrs-stone, url("~/core/assets/osrs/stone.webp")) local;
+  }
+
+  /* Left smooth: 16px sprites at 22px get uneven, jagged pixels otherwise. */
   .osrs-scroll-track {
     width: 22px;
     background: var(
@@ -76,7 +90,6 @@
         url("~/core/assets/osrs/scroll-track.png")
       )
       0 0 / 22px auto repeat-y;
-    image-rendering: pixelated;
   }
 
   .osrs-scroll-thumb {
@@ -86,7 +99,6 @@
         url("~/core/assets/osrs/scroll-thumb.png")
       )
       5 fill / 7px stretch;
-    image-rendering: pixelated;
     touch-action: none;
   }
 
@@ -96,7 +108,6 @@
     height: 22px;
     flex-shrink: 0;
     background-size: 100% 100%;
-    image-rendering: pixelated;
   }
 
   .osrs-scroll-up {

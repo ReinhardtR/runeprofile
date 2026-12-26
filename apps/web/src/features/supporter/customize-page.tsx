@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { useSetAtom } from "jotai";
+import { Search } from "lucide-react";
 import React from "react";
 
 import {
@@ -17,10 +19,12 @@ import {
   startPatreonConnect,
   stopCustomizing,
 } from "~/core/api";
+import Logo from "~/core/assets/misc/logo.png";
 import { PATREON_LINK } from "~/core/constants";
 import { ProfileView } from "~/features/profile/components";
 import { CharacterCard } from "~/features/profile/components/character/character-card";
 import { ProfileSearch } from "~/features/profile/search";
+import { isSearchDialogOpenAtom } from "~/features/search";
 import { BACKDROP_SCENES } from "~/features/supporter/backdrops";
 import {
   customizeSessionQueryOptions,
@@ -29,7 +33,6 @@ import {
   takeDraft,
 } from "~/features/supporter/customize-session";
 import { StyledName } from "~/features/supporter/name";
-import { Header } from "~/layouts";
 import { Panel, PanelThemeProvider } from "~/shared/components/osrs";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/utils";
@@ -40,20 +43,38 @@ const EXAMPLE_PLAYER = "pgn";
 export function CustomizePage() {
   const session = useQuery(customizeSessionQueryOptions());
 
+  if (!session.data) return <Notice>Loading</Notice>;
   return (
-    <>
-      <Header />
-      {!session.data ? (
-        <Notice>Loading</Notice>
-      ) : (
-        <Editor
-          // Starts over with the saved look when someone logs in or out.
-          key={session.data.customization?.username ?? ""}
-          customization={session.data.customization}
-          problem={session.data.problem}
-        />
-      )}
-    </>
+    <Editor
+      // Starts over with the saved look when someone logs in or out.
+      key={session.data.customization?.username ?? ""}
+      customization={session.data.customization}
+      problem={session.data.problem}
+    />
+  );
+}
+
+/** Instead of the site's header, which would sit on top of the profile. */
+function TopRow({ className }: { className?: string }) {
+  const setIsSearchOpen = useSetAtom(isSearchDialogOpenAtom);
+  return (
+    <div className={cn("flex items-center justify-between", className)}>
+      <Link to="/" className="flex items-center gap-x-2">
+        <img src={Logo} alt="" width={42} height={42} />
+        <span className="flex flex-col text-lg font-black leading-none tracking-wide">
+          <span className="text-primary">RUNE</span>
+          <span className="text-secondary-foreground">PROFILE</span>
+        </span>
+      </Link>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Search for a player"
+        onClick={() => setIsSearchOpen(true)}
+      >
+        <Search className="size-4" />
+      </Button>
+    </div>
   );
 }
 
@@ -79,8 +100,10 @@ function Editor({
     setLook((previous) => ({ ...previous, ...changes }));
 
   return (
-    <div className="flex min-h-screen border-t max-lg:flex-col">
+    <div className="flex min-h-screen max-lg:flex-col">
+      <TopRow className="bg-card px-5 py-3 lg:hidden" />
       <aside className="flex shrink-0 flex-col gap-y-6 bg-card p-5 text-sm max-lg:order-2 lg:sticky lg:top-0 lg:h-screen lg:w-[320px] lg:overflow-y-auto lg:border-r">
+        <TopRow className="max-lg:hidden" />
         {problem && (
           <p
             role="alert"
@@ -140,7 +163,7 @@ function Editor({
           )}
         />
       </aside>
-      <main className="min-w-0 flex-1 overflow-x-clip">
+      <main className="min-w-0 flex-1 overflow-x-clip lg:flex lg:items-center">
         <Preview
           username={customization?.username ?? EXAMPLE_PLAYER}
           badge={customization?.badge ?? "supporter"}

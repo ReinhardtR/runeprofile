@@ -69,6 +69,8 @@
   --osrs-tab-selected: oklch(0.25 0 0);
   --osrs-border: oklch(0.4 0 0);
   --osrs-dark-border: oklch(0.3 0 0);
+  /* Divides a panel into sections: a groove in the stone, darker than it. */
+  --osrs-groove: rgb(0 0 0 / 0.4);
   --osrs-diary-low: oklch(0.6 0.28 35);
   --osrs-diary-med: oklch(0.66 0.27 50);
   --osrs-diary-high: oklch(0.72 0.25 75);
@@ -118,6 +120,7 @@
   --color-osrs-tab-selected: var(--osrs-tab-selected);
   --color-osrs-border: var(--osrs-border);
   --color-osrs-dark-border: var(--osrs-dark-border);
+  --color-osrs-groove: var(--osrs-groove);
   --color-osrs-diary-low: var(--osrs-diary-low);
   --color-osrs-diary-med: var(--osrs-diary-med);
   --color-osrs-diary-high: var(--osrs-diary-high);

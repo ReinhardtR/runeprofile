@@ -108,6 +108,7 @@ async function drawKit(theme: PanelTheme) {
     rgb(colors.accent),
   ];
   const fill = mix(stone, metal, 0.3);
+  const hovered = mix(stone, metal, 0.6);
 
   const arrow = (isUp: boolean): Paint => {
     const box = tile(16, 16, fill, metal);
@@ -130,38 +131,31 @@ async function drawKit(theme: PanelTheme) {
     return d === 1 ? metal : undefined;
   };
 
-  const [
-    stoneUrl,
-    button,
-    buttonHover,
-    plateUrl,
-    track,
-    thumb,
-    scrollUp,
-    scrollDown,
-  ] = await Promise.all([
-    sprite(STONE_SIZE, STONE_SIZE, 1, stonePaint(stone, texture)),
-    sprite(64, 30, 1, tile(64, 30, fill, metal)),
-    sprite(64, 30, 1, tile(64, 30, mix(stone, metal, 0.6), lit(metal, 1.25))),
-    sprite(27, 27, 3, plate),
-    sprite(16, 4, 1, (x) =>
-      lit(stone, [0.3, 0.55, 0.65][Math.min(x, 15 - x)] ?? 0.72),
-    ),
-    // The part you grab is the lightest, so it stands out on the track.
-    sprite(
-      16,
-      16,
-      1,
-      tile(16, 16, mix(metal, accent, 0.05), mix(metal, accent, 0.4), false),
-    ),
-    sprite(16, 16, 1, arrow(true)),
-    sprite(16, 16, 1, arrow(false)),
-  ]);
+  const [stoneUrl, plateUrl, track, thumb, scrollUp, scrollDown] =
+    await Promise.all([
+      sprite(STONE_SIZE, STONE_SIZE, 1, stonePaint(stone, texture)),
+      sprite(27, 27, 3, plate),
+      sprite(16, 4, 1, (x) =>
+        lit(stone, [0.3, 0.55, 0.65][Math.min(x, 15 - x)] ?? 0.72),
+      ),
+      // The part you grab is the lightest, so it stands out on the track.
+      sprite(
+        16,
+        16,
+        1,
+        tile(16, 16, mix(metal, accent, 0.05), mix(metal, accent, 0.4), false),
+      ),
+      sprite(16, 16, 1, arrow(true)),
+      sprite(16, 16, 1, arrow(false)),
+    ]);
 
   return {
     "--osrs-stone": stoneUrl,
-    "--osrs-button": `${button} 8 fill / 8px stretch`,
-    "--osrs-button-hover": buttonHover,
+    "--osrs-tile-top": css(lit(fill, 1.08)),
+    "--osrs-tile-bottom": css(lit(fill, 0.94)),
+    "--osrs-tile-hover-top": css(lit(hovered, 1.08)),
+    "--osrs-tile-hover-bottom": css(lit(hovered, 0.94)),
+    "--osrs-tile-rim": css(metal),
     "--osrs-plate": plateUrl,
     "--osrs-scroll-track": track,
     "--osrs-scroll-thumb": thumb,

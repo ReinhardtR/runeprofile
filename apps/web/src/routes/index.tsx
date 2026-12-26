@@ -22,7 +22,7 @@ import {
   eventLeaderboardsQueryOptions,
   metricsQueryOptions,
 } from "~/features/frontpage-event";
-import { ProfileSidePanel, ProfileView } from "~/features/profile/components";
+import { ProfileView } from "~/features/profile/components";
 import { ProfileSearch } from "~/features/profile/search";
 import { isSearchDialogOpenAtom } from "~/features/search";
 import { Footer } from "~/layouts";
@@ -64,7 +64,7 @@ function RouteComponent() {
         </div>
 
         <ProfileExample ref={profilePreviewRef} />
-        <ClanExample className="py-16" />
+        <ClanExample className="pb-40 pt-16" />
       </div>
       <Footer />
     </>
@@ -102,10 +102,6 @@ function ProfileExample({
         profile={profile}
         search={search}
         updateSearch={updateSearch}
-      />
-      <ProfileSidePanel
-        username={profile.username}
-        accountTypeId={profile.accountType.id}
       />
     </div>
   );
