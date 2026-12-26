@@ -80,7 +80,7 @@ function TopRow({ className }: { className?: string }) {
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center gap-y-4 text-muted-foreground">
+    <div className="flex min-h-[70vh] w-full flex-col items-center justify-center gap-y-4 text-muted-foreground">
       {children}
     </div>
   );

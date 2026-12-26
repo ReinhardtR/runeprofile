@@ -1,6 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import React from "react";
 import {
+  BufferAttribute,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -24,7 +25,7 @@ const FLOOR_RADIUS = 2.6;
 /** Raised, so the edge of the card only crops a little of it. */
 const FLOOR_LIFT = 0.5;
 const TURN = Math.PI * 2;
-const TURN_SPEED = 0.15;
+const LIGHT_SPEED = 0.5;
 
 /**
  * What a backdrop puts at the player's feet: a rune circle, or the glow of
@@ -72,6 +73,7 @@ function createScene(backdrop: Backdrop) {
     // the player, who then covers it even where their feet are lower.
     new MeshBasicMaterial({
       map: texture,
+      vertexColors: true,
       depthWrite: false,
       blending: CustomBlending,
       blendSrc: SrcAlphaFactor,
@@ -83,6 +85,7 @@ function createScene(backdrop: Backdrop) {
   floor.position.y = FLOOR_LIFT;
   floor.rotation.x = -Math.PI / 2;
   floor.renderOrder = -1;
+  const light = lightFloor(floor.geometry);
 
   const glow = isFire ? createGlow(scene.colors) : undefined;
 
@@ -106,18 +109,17 @@ function createScene(backdrop: Backdrop) {
       if (glow)
         glow.material.opacity =
           0.85 + Math.sin(time * 2) * 0.08 + Math.sin(time * 5.3) * 0.07;
-      if (!isFire) floor.rotation.z = time * TURN_SPEED;
+      if (!isFire) light(time);
       particles.forEach((p, index) => {
         const age = (time / p.life + p.offset) % 1;
-        const angle = p.angle + (isFire ? 0 : time * TURN_SPEED);
         const drift = Math.sin(time * 1.7 + p.offset * 40) * p.sway * age;
         // Shrinks away instead of fading, which keeps the sparks solid pixels.
         const size = p.size * Math.min(1, age * 8) * (1 - age) ** 0.7;
         matrix.makeScale(size, size * p.stretch, 1);
         matrix.setPosition(
-          Math.cos(angle) * p.radius + drift,
+          Math.cos(p.angle) * p.radius + drift,
           p.from + age * p.height + (size * p.stretch) / 2,
-          Math.sin(angle) * p.radius,
+          Math.sin(p.angle) * p.radius,
         );
         sparks.setMatrixAt(index, matrix);
         color
@@ -140,6 +142,30 @@ function createScene(backdrop: Backdrop) {
       (sparks.material as MeshBasicMaterial).dispose();
       sparks.dispose();
     },
+  };
+}
+
+/**
+ * Lets a soft light travel around the circle. The circle itself lies still: the
+ * player sways, and two things turning at their own pace look wrong together.
+ */
+function lightFloor(geometry: CircleGeometry) {
+  const position = geometry.getAttribute("position");
+  const colors = new BufferAttribute(
+    new Float32Array(position.count * 3).fill(1),
+    3,
+  );
+  geometry.setAttribute("color", colors);
+  return (time: number) => {
+    for (let i = 0; i < position.count; i++) {
+      const [x, y] = [position.getX(i), position.getY(i)];
+      const angle = Math.atan2(y, x) + time * LIGHT_SPEED;
+      const isCenter = x === 0 && y === 0;
+      const near = isCenter ? 0.2 : (0.5 + Math.cos(angle) / 2) ** 3;
+      const light = 0.72 + near * 0.6;
+      colors.setXYZ(i, light, light, light);
+    }
+    colors.needsUpdate = true;
   };
 }
 

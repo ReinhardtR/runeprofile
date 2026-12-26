@@ -197,29 +197,24 @@ export const PANEL_FRAMES: Record<PanelTheme, (r: Relief) => void> = {
         }
   },
 
-  // Black with a line of gold leaf that has worn off in places.
+  // Black, with gold leaf only at the corners. The rest wore off long ago.
   gilded(r) {
-    const worn = r.sides.map((side) => r.dice.drift(side.length, 30));
+    const reach = r.sides.map(() => [
+      r.dice.between(20, 34),
+      r.dice.between(20, 34),
+    ]);
     const dark = grain(r, rgb("#2e2d30"), rgb("#262527"), 40);
     r.bar([2, 3, 2.4, 1.8, 2, 3.2, 2], (t, d, side) => {
       if (d !== 5) return dark(t, d, side);
-      const near = Math.min(t, side.length - t) < 34 ? 0.35 : 0;
-      const wear = Math.max(0, worn[side.index]!(t) * 1.5 - 0.35 - near);
-      return mix(
-        C.gold,
-        wear > 0.75 ? rgb("#2e2d30") : C.goldDull,
-        Math.min(1, wear),
-      );
+      const [start, end] = reach[side.index] as [number, number];
+      const left = Math.max(1 - t / start, 1 - (side.length - 1 - t) / end);
+      return left > 0
+        ? mix(C.goldDull, C.gold, Math.min(1, left * 1.4))
+        : dark(t, d, side);
     });
-    for (const { x, y, sx, sy } of r.corners) {
+    for (const { x, y } of r.corners) {
       r.ball([x, y], 0.6, 5, rgb("#343336"));
       r.ball([x, y], 4, 2.4, C.gold);
-      // A small scroll along both sides.
-      for (let s = 0; s < 1; s += 0.02) {
-        const curl = Math.sin(s * Math.PI * 1.5) * 1.6;
-        r.ball([x + sx * (6 + s * 13), y + curl], 2.6, 1.1 - s * 0.4, C.gold);
-        r.ball([x + curl, y + sy * (6 + s * 13)], 2.6, 1.1 - s * 0.4, C.gold);
-      }
     }
   },
 
@@ -281,23 +276,23 @@ export const PANEL_FRAMES: Record<PanelTheme, (r: Relief) => void> = {
     r.corners.forEach(({ x, y }, corner) => {
       const isRoot = corner % 2 === 0;
       for (const { side, fromEnd } of fromCorner(r, corner))
-        for (const isOld of isRoot ? [true, false] : [false]) {
+        for (const isOld of isRoot ? [r.dice.chance(0.3)] : [false]) {
           let next = r.dice.between(3, 8);
           let travelled = 0;
           grow(r, side, {
             fromEnd,
             color: isOld ? C.vineOld : C.vine,
             radius: isOld ? 1.1 : 1.4,
-            reach: 5,
+            reach: 4,
             cover: isRoot
-              ? r.dice.between(0.3, 0.7)
-              : r.dice.between(0.08, 0.2),
+              ? r.dice.between(0.2, 0.45)
+              : r.dice.between(0.04, 0.1),
             onStep({ t, off, z, age }) {
               travelled += 0.25;
               if (travelled < next) return;
               travelled = 0;
               // Thick near the root, hardly any towards the tip.
-              next = r.dice.between(4, 9) + age * r.dice.between(8, 42);
+              next = r.dice.between(7, 14) + age * r.dice.between(12, 46);
               r.leaf(
                 side.at(t, off),
                 z + 2.4,
@@ -309,14 +304,14 @@ export const PANEL_FRAMES: Record<PanelTheme, (r: Relief) => void> = {
             },
           });
         }
-      const count = isRoot ? 7 : 3;
+      const count = isRoot ? 5 : 2;
       const turn = r.dice.between(0, TURN);
       for (let n = 0; n < count; n++)
         r.leaf(
           [x + r.dice.between(-2, 2), y + r.dice.between(-2, 2)],
           7 + n * 0.3,
           turn + (n / count) * TURN + r.dice.between(-0.4, 0.4),
-          r.dice.between(5, 8.5),
+          r.dice.between(4, 6.5),
           r.dice.between(2, 2.8),
           r.dice.pick(C.leaves),
         );
@@ -333,27 +328,25 @@ export const PANEL_FRAMES: Record<PanelTheme, (r: Relief) => void> = {
     r.corners.forEach(({ x, y }, corner) => {
       const isRoot = corner % 2 === 1;
       for (const { side, fromEnd } of fromCorner(r, corner))
-        for (const color of isRoot
-          ? [rgb("#4b4145"), rgb("#3d3639")]
-          : [rgb("#443b3f")]) {
+        for (const color of isRoot ? [rgb("#4b4145")] : [rgb("#3d3639")]) {
           let next = 6;
           let travelled = 0;
           grow(r, side, {
             fromEnd,
             color,
-            radius: 1.75,
-            reach: 4.4,
+            radius: 1.5,
+            reach: 3.4,
             cover: isRoot
-              ? r.dice.between(0.35, 0.75)
-              : r.dice.between(0.1, 0.25),
+              ? r.dice.between(0.2, 0.45)
+              : r.dice.between(0.04, 0.1),
             onStep({ t, off, z, age }) {
               travelled += 0.25;
               if (travelled < next) return;
               travelled = 0;
-              next = r.dice.between(7, 16) + age * r.dice.between(4, 26);
+              next = r.dice.between(14, 26) + age * r.dice.between(8, 34);
               const way = off < 0 ? -1 : 1;
               const lean = r.dice.between(-0.7, 0.7);
-              for (let k = 0; k < 4.5; k += 0.25)
+              for (let k = 0; k < 3.6; k += 0.25)
                 r.ball(
                   side.at(t + k * lean, off + way * k),
                   z + 1 - k * 0.3,
@@ -364,7 +357,7 @@ export const PANEL_FRAMES: Record<PanelTheme, (r: Relief) => void> = {
           });
         }
       const turn = r.dice.between(0, TURN);
-      for (let a = 0; a < (isRoot ? 9 : 6); a += 0.06)
+      for (let a = 0; a < (isRoot ? 7 : 4); a += 0.06)
         r.ball(
           [
             x + Math.cos(a + turn) * (1 + a * 0.45),
@@ -389,28 +382,30 @@ export const PANEL_FRAMES: Record<PanelTheme, (r: Relief) => void> = {
           fromEnd,
           color: rgb("#574840"),
           radius: 1.3,
-          reach: 4.8,
-          cover: isRoot ? r.dice.between(0.6, 0.9) : r.dice.between(0.12, 0.3),
+          reach: 4,
+          cover: isRoot
+            ? r.dice.between(0.35, 0.6)
+            : r.dice.between(0.06, 0.15),
           onStep({ t, off, z, age }) {
             travelled += 0.25;
             if (travelled < next) return;
             travelled = 0;
-            next = r.dice.between(8, 16) + age * r.dice.between(20, 70);
-            if (r.dice.chance(0.5 - age * 0.4))
+            next = r.dice.between(14, 24) + age * r.dice.between(24, 70);
+            if (r.dice.chance(0.4 - age * 0.4))
               flower(r, side.at(t, off), z + 1.5, r.dice.between(1.9, 2.6));
             else r.ball(side.at(t, off), z + 1.5, 1.6, rgb("#8f7477"));
           },
         });
       }
       if (!isRoot) return r.ball([x, y], 4.5, 2, rgb("#8f7477"));
-      flower(r, [x, y], 6, 3.4);
+      flower(r, [x, y], 6, 3);
       flower(
         r,
         [x + sx * r.dice.between(7, 10), y + r.dice.between(-1, 2)],
         5,
         2.4,
       );
-      if (r.dice.chance(0.6))
+      if (r.dice.chance(0.35))
         flower(
           r,
           [x + r.dice.between(-1, 1), y + sy * r.dice.between(8, 11)],
