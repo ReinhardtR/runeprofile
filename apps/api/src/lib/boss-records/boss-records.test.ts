@@ -189,8 +189,13 @@ describe("resolvePersonalBests", () => {
         },
       }),
     ).toEqual([
-      { page: "Zulrah", label: "Personal Best", seconds: 45.6 },
-      { page: "Theatre of Blood", label: "Personal Best", seconds: 948 },
+      { page: "Zulrah", label: "Personal Best", seconds: 45.6, extra: false },
+      {
+        page: "Theatre of Blood",
+        label: "Personal Best",
+        seconds: 948,
+        extra: true,
+      },
     ]);
   });
 

@@ -1,6 +1,6 @@
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Timer } from "lucide-react";
 import React from "react";
 
 import {
@@ -351,12 +351,18 @@ export function CollectionLog({
                   )}
                   <CollectionLogPageKillCounts killCounts={killCounts} />
                   <CollectionLogPagePersonalBests
-                    personalBests={pagePersonalBests}
+                    personalBests={pagePersonalBests.filter((pb) => !pb.extra)}
                   />
-                  <CollectionLogPageObtainedCount
-                    obtainedCount={currentPageObtainedCount}
-                    totalCount={currentPage.items.length}
-                  />
+                  <div className="flex items-center justify-between">
+                    <CollectionLogPageObtainedCount
+                      obtainedCount={currentPageObtainedCount}
+                      totalCount={currentPage.items.length}
+                    />
+                    <CollectionLogExtraPersonalBests
+                      key={currentPage.name}
+                      personalBests={pagePersonalBests.filter((pb) => pb.extra)}
+                    />
+                  </div>
                 </div>
                 <RuneScapeScrollArea
                   key={currentPage.name} // update on page change
@@ -434,11 +440,19 @@ export function CollectionLog({
         </Popover>
         <div className="rounded-xs border-2 border-osrs-dark-border p-1">
           <CollectionLogPageKillCounts killCounts={killCounts} />
-          <CollectionLogPagePersonalBests personalBests={pagePersonalBests} />
-          <CollectionLogPageObtainedCount
-            obtainedCount={currentPageObtainedCount}
-            totalCount={currentPage.items.length}
+          <CollectionLogPagePersonalBests
+            personalBests={pagePersonalBests.filter((pb) => !pb.extra)}
           />
+          <div className="flex items-center justify-between">
+            <CollectionLogPageObtainedCount
+              obtainedCount={currentPageObtainedCount}
+              totalCount={currentPage.items.length}
+            />
+            <CollectionLogExtraPersonalBests
+              key={currentPage.name}
+              personalBests={pagePersonalBests.filter((pb) => pb.extra)}
+            />
+          </div>
         </div>
         <RuneScapeScrollArea
           key={currentPage.name} // update on page change
@@ -648,4 +662,29 @@ function CollectionLogPagePersonalBests(props: {
       <span className="text-osrs-white">{formatPersonalBest(pb.seconds)}</span>
     </p>
   ));
+}
+
+/** Personal bests the in-game page doesn't show, tucked behind a button. */
+function CollectionLogExtraPersonalBests(props: {
+  personalBests: Profile["personalBests"];
+}) {
+  if (props.personalBests.length === 0) return null;
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label="Show personal bests"
+        className="flex h-5 items-center gap-x-1 px-1 text-xl leading-none solid-text-shadow bg-white/5 hover:bg-white/20 cursor-pointer"
+      >
+        <Timer className="size-4" />
+        PBs
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="w-auto p-2 font-runescape text-osrs-orange"
+      >
+        <CollectionLogPagePersonalBests personalBests={props.personalBests} />
+      </PopoverContent>
+    </Popover>
+  );
 }

@@ -140,6 +140,8 @@ export type PagePersonalBest = {
   page: string;
   label: string;
   seconds: number;
+  // Not on the in-game page.
+  extra: boolean;
 };
 
 /**
@@ -155,9 +157,16 @@ export function resolvePersonalBests(
     resolvePageCounters(page, {
       killCounts: {},
       personalBests: records.personalBests,
-    }).flatMap(({ type, label, value }) =>
+    }).flatMap(({ type, label, value }, i) =>
       type === "pb" && value !== null
-        ? [{ page: page.name, label, seconds: value }]
+        ? [
+            {
+              page: page.name,
+              label,
+              seconds: value,
+              extra: !!page.counters?.[i]?.extra,
+            },
+          ]
         : [],
     ),
   );
