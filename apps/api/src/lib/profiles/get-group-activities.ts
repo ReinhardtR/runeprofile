@@ -1,10 +1,17 @@
 import { count, desc, eq, inArray } from "drizzle-orm";
 
-import { Database, accounts, activities, lower } from "@runeprofile/db";
+import {
+  Database,
+  accounts,
+  activities,
+  lower,
+  supporters,
+} from "@runeprofile/db";
 import { AccountTypes, ActivityEvent } from "@runeprofile/runescape";
 
 import { getDropItemName } from "~/lib/activity-log/drop-item-name";
 import { PaginationParams, getPaginationValues } from "~/lib/helpers";
+import { getNamePerks, supportSelection } from "~/lib/supporters/supporters";
 
 export async function getGroupActivities(
   db: Database,
@@ -57,9 +64,11 @@ export async function getGroupActivities(
       clanName: accounts.clanName,
       clanRank: accounts.clanRank,
       clanIcon: accounts.clanIcon,
+      support: supportSelection,
     })
     .from(accounts)
     .crossJoinLateral(recent)
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
     .where(inArray(accounts.id, accountIds))
     .orderBy(desc(recent.createdAt), desc(recent.id))
     .limit(pageSize)
@@ -98,6 +107,7 @@ export async function getGroupActivities(
         clanName: activity.clanName,
         clanRank: activity.clanRank,
         clanIcon: activity.clanIcon,
+        perks: getNamePerks(activity.support),
       },
     };
   });

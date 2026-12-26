@@ -61,12 +61,19 @@ async function seedAccount(
 beforeEach(async () => {
   await client.exec(`
     DROP TABLE IF EXISTS items;
+    DROP TABLE IF EXISTS supporters;
     DROP TABLE IF EXISTS accounts;
     CREATE TABLE accounts (
       id text PRIMARY KEY NOT NULL,
       username text NOT NULL,
       account_type integer NOT NULL DEFAULT 0,
       banned boolean NOT NULL DEFAULT false
+    );
+    CREATE TABLE supporters (
+      account_id text PRIMARY KEY NOT NULL,
+      cosmetics jsonb NOT NULL DEFAULT '{}',
+      is_early_supporter boolean NOT NULL DEFAULT false,
+      patreon_tier text
     );
     CREATE TABLE items (
       account_id text NOT NULL REFERENCES accounts(id),

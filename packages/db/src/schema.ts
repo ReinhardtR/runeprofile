@@ -4,7 +4,9 @@ import * as t from "drizzle-orm/pg-core";
 import {
   ActivityEvent,
   ActivityEventTypeValue,
+  Cosmetics,
   StoredDiscordChannelSettings,
+  SupportTier,
 } from "@runeprofile/runescape";
 
 import { createdAt, lower, updatedAt } from "./helpers";
@@ -57,6 +59,7 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
   quests: many(quests),
   skills: many(skills),
   activities: many(activities),
+  supporter: one(supporters),
 }));
 
 const account = () => accounts.id;
@@ -306,6 +309,61 @@ export const discordChannelSettings = t.pgTable("discord_channel_settings", {
   updatedAt,
   createdAt,
 });
+
+/**
+ * Players who support RuneProfile, or did. Support is active while there is a
+ * Patreon tier, and forever for early supporters. The look stays saved when it
+ * ends, so it comes back if they return.
+ */
+export const supporters = t.pgTable(
+  "supporters",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    cosmetics: t.jsonb().notNull().default({}).$type<Cosmetics>(),
+    // Donated on Ko-fi before Patreon. Granted by hand in the admin app.
+    isEarlySupporter: t.boolean().notNull().default(false),
+    patreonUserId: t.text(),
+    // Null when the connected Patreon has no active paid membership.
+    patreonTier: t.text().$type<SupportTier>(),
+    updatedAt,
+    createdAt,
+  },
+  (table) => [
+    // One Patreon supports one profile at a time.
+    t
+      .uniqueIndex("supporters_patreon_user_id_unique_index")
+      .on(table.patreonUserId),
+  ],
+);
+export const supportersRelations = relations(supporters, ({ one }) => ({
+  account: one(accounts, {
+    fields: [supporters.accountId],
+    references: [accounts.id],
+  }),
+}));
+
+/**
+ * Access to one profile's settings on the website: one-time links the plugin
+ * asks for, and the browser sessions they turn into. Only hashes are stored.
+ */
+export const profileTokens = t.pgTable(
+  "profile_tokens",
+  {
+    tokenHash: t.text().notNull().primaryKey(),
+    kind: t.text().notNull().$type<"link" | "session">(),
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    expiresAt: t.timestamp({ mode: "string" }).notNull(),
+    createdAt,
+  },
+  (table) => [
+    t.index("profile_tokens_account_id_index").on(table.accountId),
+    t.index("profile_tokens_expires_at_index").on(table.expiresAt),
+  ],
+);
 
 // API key management
 export const apiKeys = t.pgTable(

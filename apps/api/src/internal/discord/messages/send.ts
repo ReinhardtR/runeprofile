@@ -12,6 +12,7 @@ import {
   ActivityEvent,
   DEFAULT_CHANNEL_SETTINGS,
   type DiscordChannelSettings,
+  SupporterBadge,
   parseDiscordChannelSettings,
 } from "@runeprofile/runescape";
 
@@ -29,6 +30,7 @@ import {
   postEmbedsMessage,
 } from "~/internal/discord/messages/send-cards";
 import { filterActivities } from "~/internal/discord/watch/filter";
+import { getSupporterBadge } from "~/lib/supporters/supporters";
 
 /** What one send did, per channel - the admin resend reports it back. */
 export type ActivityMessagesResult = {
@@ -144,6 +146,7 @@ export async function sendActivityMessages(params: {
     bucket,
     rsn,
     accountType,
+    getBadge: () => getSupporterBadge(db, accountId),
     deadline: startedAt + CARD_BUDGET_MS,
   });
 
@@ -349,12 +352,14 @@ function createCardRenderer(params: {
   bucket: R2Bucket;
   rsn: string;
   accountType?: AccountType;
+  getBadge: () => Promise<SupporterBadge | undefined>;
   /** When to stop drawing, as a timestamp. */
   deadline: number;
 }): ((activity: ActivityEvent) => Promise<Card | null>) & {
   stats: () => Record<string, number>;
 } {
-  const { bucket, rsn, accountType, deadline } = params;
+  const { bucket, rsn, accountType, getBadge, deadline } = params;
+  let badge: Promise<SupporterBadge | undefined> | null = null;
   let portrait: Promise<string> | null = null;
   const cards = new Map<ActivityEvent, Promise<Card | null>>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -367,11 +372,13 @@ function createCardRenderer(params: {
     const startedAt = Date.now();
     try {
       portrait ??= renderAvatarDataUri(bucket, rsn);
+      badge ??= getBadge();
       return {
         file: await renderActivityCardPng({
           activity,
           rsn,
           accountType,
+          badge: await badge,
           avatarDataUri: await portrait,
         }),
         alt: activityAltText(activity, rsn),

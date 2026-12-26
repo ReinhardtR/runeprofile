@@ -26,13 +26,17 @@ export const NAME_EFFECTS = {
 } as const;
 
 export const PANEL_THEMES = {
-  royal: "Royal",
-  molten: "Molten",
-  arcane: "Arcane",
+  iron: "Iron",
+  timber: "Timber",
+  masonry: "Masonry",
+  gilded: "Gilded",
+  rope: "Rope",
   overgrown: "Overgrown",
-  bone: "Bone",
-  void: "Void",
+  briar: "Briar",
   blossom: "Blossom",
+  bone: "Bone",
+  basalt: "Basalt",
+  runestone: "Runestone",
 } as const;
 
 export const SUPPORTER_BADGES = {
@@ -55,3 +59,17 @@ export const CosmeticsSchema = z.object({
   panelTheme: pick(PANEL_THEMES),
 });
 export type Cosmetics = z.infer<typeof CosmeticsSchema>;
+
+/** The Patreon tiers. Clan supporters get everything supporters do. */
+export type SupportTier = "supporter" | "clan";
+
+/** Reads a saved look, leaving out choices that no longer exist. */
+export function parseStoredCosmetics(stored: unknown): Cosmetics {
+  const values = (stored ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(CosmeticsSchema.shape).flatMap(([key, schema]) => {
+      const parsed = schema.safeParse(values[key]);
+      return parsed.success && parsed.data ? [[key, parsed.data]] : [];
+    }),
+  );
+}

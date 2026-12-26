@@ -3,9 +3,13 @@ import { sql } from "drizzle-orm";
 import { Database } from "@runeprofile/db";
 import {
   AccountTypes,
+  Cosmetics,
   FrontpageEvent,
+  SupportTier,
   isFrontpageEventLive,
 } from "@runeprofile/runescape";
+
+import { getNamePerks } from "~/lib/supporters/supporters";
 
 const LEADERBOARD_SIZE = 10;
 
@@ -22,6 +26,7 @@ export function eventLeaderboardsKvKey(event: FrontpageEvent) {
 export type EventLeaderboardEntry = {
   username: string;
   accountType: (typeof AccountTypes)[number];
+  perks: ReturnType<typeof getNamePerks>;
   obtained: number;
   quantity: number;
   items: { id: number; quantity: number }[];
@@ -46,6 +51,9 @@ type Row = {
   obtained: number;
   quantity: number;
   items: { id: number; quantity: number }[];
+  cosmetics: Cosmetics | null;
+  is_early_supporter: boolean | null;
+  patreon_tier: SupportTier | null;
 };
 
 // Both boards in one statement: the event items are read once into a
@@ -82,18 +90,22 @@ export async function getEventLeaderboards(
       group by i.account_id
     )
     (
-      select 'clog' as board, a.username, a.account_type, p.obtained, p.quantity, p.items
+      select 'clog' as board, a.username, a.account_type, p.obtained, p.quantity, p.items,
+        s.cosmetics, s.is_early_supporter, s.patreon_tier
       from per_account p
       join accounts a on a.id = p.account_id
+      left join supporters s on s.account_id = p.account_id
       where p.obtained > 0 and a.banned = false
       order by p.obtained desc, p.clog_last asc, a.username asc
       limit ${LEADERBOARD_SIZE}
     )
     union all
     (
-      select 'purples' as board, a.username, a.account_type, p.obtained, p.quantity, p.items
+      select 'purples' as board, a.username, a.account_type, p.obtained, p.quantity, p.items,
+        s.cosmetics, s.is_early_supporter, s.patreon_tier
       from per_account p
       join accounts a on a.id = p.account_id
+      left join supporters s on s.account_id = p.account_id
       where p.quantity > 0 and a.banned = false
       order by p.quantity desc, p.purple_last asc, a.username asc
       limit ${LEADERBOARD_SIZE}
@@ -110,6 +122,11 @@ export async function getEventLeaderboards(
     accountType:
       AccountTypes.find((type) => type.id === row.account_type) ||
       AccountTypes[0],
+    perks: getNamePerks({
+      cosmetics: row.cosmetics ?? {},
+      isEarlySupporter: !!row.is_early_supporter,
+      patreonTier: row.patreon_tier,
+    }),
     obtained: row.obtained,
     quantity: row.quantity,
     // json_agg has no order and spans both boards' items; return just this
@@ -121,7 +138,9 @@ export async function getEventLeaderboards(
 
   // union all doesn't guarantee each branch's order survives; re-sort.
   const board = (name: Row["board"], itemIds: number[]) =>
-    rows.filter((row) => row.board === name).map((row) => toEntry(row, itemIds));
+    rows
+      .filter((row) => row.board === name)
+      .map((row) => toEntry(row, itemIds));
 
   return {
     clog: sortEntries(board("clog", clogIds), "obtained"),

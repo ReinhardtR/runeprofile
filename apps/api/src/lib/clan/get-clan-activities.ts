@@ -5,6 +5,7 @@ import {
   accounts,
   activities,
   clanActivities,
+  supporters,
 } from "@runeprofile/db";
 import {
   AccountTypes,
@@ -18,6 +19,7 @@ import {
   encodeCursor,
   getCursorPaginationValues,
 } from "~/lib/helpers";
+import { getNamePerks, supportSelection } from "~/lib/supporters/supporters";
 
 export type ClanActivitiesFilters = CursorPaginationParams & {
   activityTypes?: ActivityEventTypeValue[];
@@ -75,10 +77,12 @@ export async function getClanActivities(
       accountType: accounts.accountType,
       clanRank: accounts.clanRank,
       clanIcon: accounts.clanIcon,
+      support: supportSelection,
     })
     .from(clanActivities)
     .innerJoin(activities, eq(clanActivities.activityId, activities.id))
     .innerJoin(accounts, eq(activities.accountId, accounts.id))
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
     .where(whereCondition)
     .orderBy(
       direction === "prev"
@@ -151,6 +155,7 @@ export async function getClanActivities(
         accountType,
         clanRank: activity.clanRank,
         clanIcon: activity.clanIcon,
+        perks: getNamePerks(activity.support),
       },
     };
   });
