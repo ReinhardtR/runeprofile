@@ -57,6 +57,9 @@ import {
 const LATE_CLOG_INIT_MIN_CURRENT_THRESHOLD = 10;
 const LATE_CLOG_INIT_MAX_NEW_THRESHOLD = 10;
 
+// Fewer items than this likely means the log was never opened with the plugin.
+const MIN_ITEMS_FOR_LUCK = 10;
+
 // Returns the timestamps of bulk collection log imports. A bulk sync writes
 // every item in one transaction, so each distinct `createdAt` is one sync
 // batch. Walking batches oldest-first reconstructs the API's per-update view
@@ -235,17 +238,19 @@ export function CollectionLog({
     (table) => table.page === currentPage.name,
   );
 
+  // Without a synced log every item looks missing, and the player very dry.
+  const isLogSynced = obtainedCount >= MIN_ITEMS_FOR_LUCK;
   // Unranked activities score below 1: the kill count exists but is unknown.
   const dropKillCounts = React.useMemo(
     () =>
-      mode === "single"
+      mode === "single" && isLogSynced
         ? new Map(
             hiscoresQuery.data?.activities
               .filter((activity) => activity.score > 0)
               .map((activity) => [activity.name, activity.score]),
           )
         : undefined,
-    [hiscoresQuery.data, mode],
+    [hiscoresQuery.data, mode, isLogSynced],
   );
 
   const caBossName =

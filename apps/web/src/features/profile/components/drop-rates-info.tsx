@@ -59,7 +59,10 @@ function LuckLine({ luck }: { luck: DropLuck }) {
     return (
       <p className={cn("font-semibold", isDry && "text-red-400")}>
         {isDry && "Dry: "}
-        {luck.isMinimum && (isDry ? "at least " : "At least ")}
+        {luck.isMinimum &&
+          luck.chanceByNow >= 0.01 &&
+          luck.chanceByNow <= 0.999 &&
+          (isDry ? "at least " : "At least ")}
         {formatShare(luck.chanceByNow)} would have it by now
       </p>
     );
@@ -95,10 +98,9 @@ function LuckLine({ luck }: { luck: DropLuck }) {
 }
 
 function formatRate({ oneIn, oneInMax, rolls, perUnique }: DropSource) {
-  if (oneIn === 1 && !oneInMax) return "Always";
-  const rate = oneInMax
-    ? `1/${formatOneIn(oneInMax)} to 1/${formatOneIn(oneIn)}`
-    : `1/${formatOneIn(oneIn)}`;
+  const best = oneIn === 1 ? "always" : `1/${formatOneIn(oneIn)}`;
+  if (best === "always" && !oneInMax) return "Always";
+  const rate = oneInMax ? `1/${formatOneIn(oneInMax)} to ${best}` : best;
   return `${rate}${rolls ? ` × ${rolls} rolls` : ""}${perUnique ? " of uniques" : ""}`;
 }
 

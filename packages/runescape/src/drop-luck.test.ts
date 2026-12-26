@@ -6,6 +6,7 @@ import { DROP_RATES } from "./drop-rates";
 
 const TANZANITE_FANG = 12922;
 const TWISTED_BOW = 20997;
+const YOUNGLLEF = 23757;
 const CALLISTO_CUB = 13178;
 const GODSWORD_SHARD = 11818;
 const BLOODHOUND = 19730;
@@ -35,20 +36,22 @@ describe("getDropLuck", () => {
 
   it("adds up several bosses, the same as one longer grind", () => {
     const both = getDropLuck(
-      CALLISTO_CUB,
+      YOUNGLLEF,
       2,
-      kills({ Callisto: 1000, Artio: 2000 }),
+      kills({ "The Gauntlet": 1000, "The Corrupted Gauntlet": 1200 }),
     );
     if (both?.type !== "obtained") throw new Error("expected obtained");
-    expect(both.expected).toBeCloseTo(1000 / 1500 + 2000 / 2800, 3);
+    expect(both.expected).toBeCloseTo(1000 / 2000 + 1200 / 800, 3);
     expect(both.luckierThan + both.unluckierThan).toBeLessThan(1);
   });
 
   it("needs every source's kill count once the item is obtained", () => {
-    expect(getDropLuck(CALLISTO_CUB, 1, kills({ Callisto: 500 }))).toBeNull();
-    expect(
-      getDropLuck(CALLISTO_CUB, 0, kills({ Callisto: 500 })),
-    ).toMatchObject({ type: "unobtained", isMinimum: true });
+    const corruptedOnly = kills({ "The Corrupted Gauntlet": 500 });
+    expect(getDropLuck(YOUNGLLEF, 1, corruptedOnly)).toBeNull();
+    expect(getDropLuck(YOUNGLLEF, 0, corruptedOnly)).toMatchObject({
+      type: "unobtained",
+      isMinimum: true,
+    });
     // Shards also drop from the bosses' minions, which nothing counts.
     expect(
       getDropLuck(
@@ -64,7 +67,8 @@ describe("getDropLuck", () => {
     ).toBeNull();
   });
 
-  it("says nothing without kills, or when the rate depends on the raid", () => {
+  it("says nothing without kills, or when the rate depends on the team", () => {
+    expect(getDropLuck(CALLISTO_CUB, 0, kills({ Callisto: 5000 }))).toBeNull();
     expect(getDropLuck(TANZANITE_FANG, 0, kills({}))).toBeNull();
     expect(
       getDropLuck(TWISTED_BOW, 0, kills({ "Chambers of Xeric": 1000 })),
@@ -92,6 +96,14 @@ describe("DROP_RATES", () => {
     const used = new Set(sources.flatMap((source) => source.killCount ?? []));
     expect([...used].filter((name) => !known.has(name))).toEqual([]);
     expect(used.size).toBeGreaterThan(50);
+  });
+
+  it("lists each source once per item", () => {
+    const repeated = Object.entries(DROP_RATES).filter(
+      ([, { sources }]) =>
+        new Set(sources.map((source) => source.name)).size !== sources.length,
+    );
+    expect(repeated).toEqual([]);
   });
 
   it("has a possible rate everywhere", () => {

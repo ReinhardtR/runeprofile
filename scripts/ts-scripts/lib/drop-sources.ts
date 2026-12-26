@@ -84,6 +84,9 @@ export const SINGLE_ROLL_ITEMS = new Set(["Bloodhound"]);
 /** Kill counts that don't say how many chances a player had at the drops. */
 export const RATE_ONLY_KILL_COUNTS = new Set([
   // Depends on contribution, team size or how far the player got.
+  "Callisto",
+  "Venenatis",
+  "Vet'ion",
   "Nex",
   "Nightmare",
   "The Hueycoatl",
@@ -113,6 +116,11 @@ export const RATE_ONLY_ITEMS = new Set([
   "Magus vestige",
   "Ultor vestige",
   "Venator vestige",
+  // Drops from every kill, but only kills with a key used are counted.
+  "Giant key",
+  "Mossy key",
+  // Only rolled for the top damage dealer, while everyone gets the kill count.
+  "Scurry",
   // Gets more common the longer it takes.
   "Frozen tablet",
   "Scarred tablet",

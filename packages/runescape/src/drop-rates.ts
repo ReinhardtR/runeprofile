@@ -168,10 +168,10 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   6803: {sources:[{name:"Imp",oneIn:5000},{name:"Reanimated imp",oneIn:5000},{name:"Revenant imp",oneIn:5000}]}, // Imp champion scroll
   6804: {sources:[{name:"Jogre",oneIn:5000}]}, // Jogre champion scroll
   6805: {sources:[{name:"Lesser demon",oneIn:5000},{name:"Lesser demon (The Scar)",oneIn:5000},{name:"Zakl'n Gritch",oneIn:5000}]}, // Lesser demon champion scroll
-  6806: {sources:[{name:"Calvar'ion",oneIn:5000,killCount:"Calvar'ion"},{name:"Vet'ion",oneIn:5000,killCount:"Vet'ion"},{name:"Giant skeleton (Shadow Dungeon)",oneIn:5000},{name:"Giant skeleton (Tarn's Lair)",oneIn:5000}],more:26}, // Skeleton champion scroll
+  6806: {sources:[{name:"Calvar'ion",oneIn:5000,killCount:"Calvar'ion"},{name:"Giant skeleton (Shadow Dungeon)",oneIn:5000},{name:"Giant skeleton (Tarn's Lair)",oneIn:5000},{name:"Greater Skeleton Hellhound (Calvar'ion)",oneIn:5000}],more:26}, // Skeleton champion scroll
   6807: {sources:[{name:"A corpse",oneIn:5000},{name:"Afflicted",oneIn:5000},{name:"Armoured zombie (Defender of Varrock)",oneIn:5000},{name:"Armoured zombie (Zemouregal's Base)",oneIn:5000}],more:25}, // Zombie champion scroll
   6809: {sources:[{name:"Skeletal Wyvern",oneIn:512}]}, // Granite legs
-  7158: {sources:[{name:"Chaos Elemental",oneIn:64,killCount:"Chaos Elemental"},{name:"Scorpia",oneIn:128,killCount:"Scorpia"},{name:"Callisto",oneIn:256,killCount:"Callisto"},{name:"Kalphite Queen",oneIn:256,killCount:"Kalphite Queen"},{name:"Venenatis",oneIn:256,killCount:"Venenatis"},{name:"Vet'ion",oneIn:256,killCount:"Vet'ion"},{name:"Artio",oneIn:358,killCount:"Artio"},{name:"Calvar'ion",oneIn:358,killCount:"Calvar'ion"},{name:"Spindel",oneIn:358,killCount:"Spindel"}]}, // Dragon 2h sword
+  7158: {sources:[{name:"Chaos Elemental",oneIn:64,killCount:"Chaos Elemental"},{name:"Scorpia",oneIn:128,killCount:"Scorpia"},{name:"Kalphite Queen",oneIn:256,killCount:"Kalphite Queen"},{name:"Artio",oneIn:358,killCount:"Artio"},{name:"Calvar'ion",oneIn:358,killCount:"Calvar'ion"},{name:"Spindel",oneIn:358,killCount:"Spindel"}],more:3}, // Dragon 2h sword
   7319: {sources:[{name:"Medium clue",oneIn:1133,rolls:4,killCount:"Clue Scrolls (medium)"}]}, // Red boater
   7321: {sources:[{name:"Medium clue",oneIn:1133,rolls:4,killCount:"Clue Scrolls (medium)"}]}, // Orange boater
   7323: {sources:[{name:"Medium clue",oneIn:1133,rolls:4,killCount:"Clue Scrolls (medium)"}]}, // Green boater
@@ -350,8 +350,8 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   10939: {sources:[{name:"Undead Lumberjack",oneIn:4}]}, // Lumberjack top
   10940: {sources:[{name:"Undead Lumberjack",oneIn:4}]}, // Lumberjack legs
   10941: {sources:[{name:"Undead Lumberjack",oneIn:4}]}, // Lumberjack hat
-  10976: {sources:[{name:"Crazy archaeologist",oneIn:64,killCount:"Crazy Archaeologist"},{name:"Deranged archaeologist",oneIn:65.5,killCount:"Deranged Archaeologist"},{name:"Artio",oneIn:400,killCount:"Artio"},{name:"Bryophyta",oneIn:400,killCount:"Bryophyta"},{name:"Callisto",oneIn:400,killCount:"Callisto"},{name:"Calvar'ion",oneIn:400,killCount:"Calvar'ion"},{name:"General Graardor",oneIn:400,killCount:"General Graardor"},{name:"Giant Mole",oneIn:400,killCount:"Giant Mole"},{name:"Kree'arra",oneIn:400,killCount:"Kree'Arra"},{name:"Obor",oneIn:400,killCount:"Obor"},{name:"Scurrius",oneIn:400,killCount:"Scurrius"},{name:"Shellbane gryphon",oneIn:400,killCount:"Shellbane Gryphon"},{name:"Venenatis",oneIn:400,killCount:"Venenatis"},{name:"Vet'ion",oneIn:400,killCount:"Vet'ion"}],more:86}, // Long bone
-  10977: {sources:[{name:"Artio",oneIn:5012.5,killCount:"Artio"},{name:"Bryophyta",oneIn:5012.5,killCount:"Bryophyta"},{name:"Callisto",oneIn:5012.5,killCount:"Callisto"},{name:"Calvar'ion",oneIn:5012.5,killCount:"Calvar'ion"},{name:"General Graardor",oneIn:5012.5,killCount:"General Graardor"},{name:"Giant Mole",oneIn:5012.5,killCount:"Giant Mole"},{name:"Kree'arra",oneIn:5012.5,killCount:"Kree'Arra"},{name:"Obor",oneIn:5012.5,killCount:"Obor"},{name:"Scurrius",oneIn:5012.5,killCount:"Scurrius"},{name:"Shellbane gryphon",oneIn:5012.5,killCount:"Shellbane Gryphon"},{name:"Venenatis",oneIn:5012.5,killCount:"Venenatis"},{name:"Vet'ion",oneIn:5012.5,killCount:"Vet'ion"}],more:86}, // Curved bone
+  10976: {sources:[{name:"Crazy archaeologist",oneIn:64,killCount:"Crazy Archaeologist"},{name:"Deranged archaeologist",oneIn:65.5,killCount:"Deranged Archaeologist"},{name:"Artio",oneIn:400,killCount:"Artio"},{name:"Bryophyta",oneIn:400,killCount:"Bryophyta"},{name:"Calvar'ion",oneIn:400,killCount:"Calvar'ion"},{name:"General Graardor",oneIn:400,killCount:"General Graardor"},{name:"Giant Mole",oneIn:400,killCount:"Giant Mole"},{name:"Kree'arra",oneIn:400,killCount:"Kree'Arra"},{name:"Obor",oneIn:400,killCount:"Obor"},{name:"Scurrius",oneIn:400,killCount:"Scurrius"},{name:"Shellbane gryphon",oneIn:400,killCount:"Shellbane Gryphon"}],more:89}, // Long bone
+  10977: {sources:[{name:"Artio",oneIn:5012.5,killCount:"Artio"},{name:"Bryophyta",oneIn:5012.5,killCount:"Bryophyta"},{name:"Calvar'ion",oneIn:5012.5,killCount:"Calvar'ion"},{name:"General Graardor",oneIn:5012.5,killCount:"General Graardor"},{name:"Giant Mole",oneIn:5012.5,killCount:"Giant Mole"},{name:"Kree'arra",oneIn:5012.5,killCount:"Kree'Arra"},{name:"Obor",oneIn:5012.5,killCount:"Obor"},{name:"Scurrius",oneIn:5012.5,killCount:"Scurrius"},{name:"Shellbane gryphon",oneIn:5012.5,killCount:"Shellbane Gryphon"}],more:89}, // Curved bone
   11037: {sources:[{name:"Brine rat",oneIn:512}]}, // Brine sabre
   11235: {sources:[{name:"Night beast",oneIn:512,rolls:3},{name:"Dark beast",oneIn:512}]}, // Dark bow
   11286: {sources:[{name:"King Black Dragon",oneIn:5000,killCount:"King Black Dragon"},{name:"Vorkath",oneIn:5000,killCount:"Vorkath"},{name:"Black dragon",oneIn:5000,oneInMax:10000},{name:"Rune dragon",oneIn:8000}],more:10}, // Draconic visage
@@ -405,7 +405,7 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   11902: {sources:[{name:"King kurask",oneIn:384,rolls:3},{name:"Spiked Turoth",oneIn:500,rolls:3},{name:"Kurask",oneIn:384},{name:"Turoth",oneIn:500}]}, // Leaf-bladed sword
   11905: {sources:[{name:"Kraken",oneIn:512,killCount:"Kraken"}]}, // Trident of the Seas (full)
   11908: {sources:[{name:"Cave kraken",oneIn:200}]}, // Uncharged trident
-  11920: {sources:[{name:"Callisto",oneIn:256,killCount:"Callisto"},{name:"Chaos Elemental",oneIn:256,killCount:"Chaos Elemental"},{name:"Venenatis",oneIn:256,killCount:"Venenatis"},{name:"Vet'ion",oneIn:256,killCount:"Vet'ion"},{name:"Artio",oneIn:358,killCount:"Artio"},{name:"Calvar'ion",oneIn:358,killCount:"Calvar'ion"},{name:"Spindel",oneIn:358,killCount:"Spindel"},{name:"Kalphite Queen",oneIn:400,killCount:"Kalphite Queen"},{name:"King Black Dragon",oneIn:1000,killCount:"King Black Dragon"}]}, // Dragon pickaxe
+  11920: {sources:[{name:"Chaos Elemental",oneIn:256,killCount:"Chaos Elemental"},{name:"Artio",oneIn:358,killCount:"Artio"},{name:"Calvar'ion",oneIn:358,killCount:"Calvar'ion"},{name:"Spindel",oneIn:358,killCount:"Spindel"},{name:"Kalphite Queen",oneIn:400,killCount:"Kalphite Queen"},{name:"King Black Dragon",oneIn:1000,killCount:"King Black Dragon"}],more:3}, // Dragon pickaxe
   11928: {sources:[{name:"Chaos Fanatic",oneIn:256,killCount:"Chaos Fanatic"}]}, // Odium shard 1
   11929: {sources:[{name:"Crazy archaeologist",oneIn:256,killCount:"Crazy Archaeologist"}]}, // Odium shard 2
   11930: {sources:[{name:"Scorpia",oneIn:256,killCount:"Scorpia"}]}, // Odium shard 3
@@ -591,9 +591,9 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   12540: {sources:[{name:"Elite clue",oneIn:1275,rolls:5,killCount:"Clue Scrolls (elite)"}]}, // Deerstalker
   12596: {sources:[{name:"Elite clue",oneIn:1275,rolls:5,killCount:"Clue Scrolls (elite)"}]}, // Rangers' tunic
   12598: {sources:[{name:"Medium clue",oneIn:1133,rolls:4,killCount:"Clue Scrolls (medium)"}]}, // Holy sandals
-  12601: {sources:[{name:"Vet'ion",oneIn:512,killCount:"Vet'ion"},{name:"Calvar'ion",oneIn:716,killCount:"Calvar'ion"}]}, // Ring of the gods
-  12603: {sources:[{name:"Callisto",oneIn:512,killCount:"Callisto"},{name:"Artio",oneIn:716,killCount:"Artio"}]}, // Tyrannical ring
-  12605: {sources:[{name:"Venenatis",oneIn:512,killCount:"Venenatis"},{name:"Spindel",oneIn:716,killCount:"Spindel"}]}, // Treasonous ring
+  12601: {sources:[{name:"Calvar'ion",oneIn:716,killCount:"Calvar'ion"},{name:"Vet'ion",oneIn:512}]}, // Ring of the gods
+  12603: {sources:[{name:"Artio",oneIn:716,killCount:"Artio"},{name:"Callisto",oneIn:512}]}, // Tyrannical ring
+  12605: {sources:[{name:"Spindel",oneIn:716,killCount:"Spindel"},{name:"Venenatis",oneIn:512}]}, // Treasonous ring
   12613: {sources:[{name:"Master clue",oneIn:702.6,rolls:6,killCount:"Clue Scrolls (master)"},{name:"Hard clue",oneIn:650,rolls:5,killCount:"Clue Scrolls (hard)"},{name:"Elite clue",oneIn:775,rolls:5,killCount:"Clue Scrolls (elite)"},{name:"Medium clue",oneIn:408,oneInMax:818.4,rolls:4}],more:1}, // Bandos page 1
   12614: {sources:[{name:"Master clue",oneIn:702.6,rolls:6,killCount:"Clue Scrolls (master)"},{name:"Hard clue",oneIn:650,rolls:5,killCount:"Clue Scrolls (hard)"},{name:"Elite clue",oneIn:775,rolls:5,killCount:"Clue Scrolls (elite)"},{name:"Medium clue",oneIn:408,oneInMax:818.4,rolls:4}],more:1}, // Bandos page 2
   12615: {sources:[{name:"Master clue",oneIn:702.6,rolls:6,killCount:"Clue Scrolls (master)"},{name:"Hard clue",oneIn:650,rolls:5,killCount:"Clue Scrolls (hard)"},{name:"Elite clue",oneIn:775,rolls:5,killCount:"Clue Scrolls (elite)"},{name:"Medium clue",oneIn:408,oneInMax:818.4,rolls:4}],more:1}, // Bandos page 3
@@ -637,9 +637,9 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   12938: {sources:[{name:"Zulrah",oneIn:16.6,rolls:2}]}, // Zul-andra teleport
   12954: {sources:[{name:"Cyclops",oneIn:100}]}, // Dragon defender
   13071: {sources:[{name:"Chompy bird",oneIn:500}]}, // Chompy chick
-  13177: {sources:[{name:"Venenatis",oneIn:1500,killCount:"Venenatis"},{name:"Spindel",oneIn:2800,killCount:"Spindel"}]}, // Venenatis spiderling
-  13178: {sources:[{name:"Callisto",oneIn:1500,killCount:"Callisto"},{name:"Artio",oneIn:2800,killCount:"Artio"}]}, // Callisto cub
-  13179: {sources:[{name:"Vet'ion",oneIn:1500,killCount:"Vet'ion"},{name:"Calvar'ion",oneIn:2800,killCount:"Calvar'ion"}]}, // Vet'ion jr.
+  13177: {sources:[{name:"Spindel",oneIn:2800,killCount:"Spindel"},{name:"Venenatis",oneIn:1500}]}, // Venenatis spiderling
+  13178: {sources:[{name:"Artio",oneIn:2800,killCount:"Artio"},{name:"Callisto",oneIn:1500}]}, // Callisto cub
+  13179: {sources:[{name:"Calvar'ion",oneIn:2800,killCount:"Calvar'ion"},{name:"Vet'ion",oneIn:1500}]}, // Vet'ion jr.
   13181: {sources:[{name:"Scorpia",oneIn:2015.8,killCount:"Scorpia"}]}, // Scorpia's offspring
   13200: {sources:[{name:"Zulrah",oneIn:13107,rolls:2,killCount:"Zulrah"}]}, // Tanzanite mutagen
   13201: {sources:[{name:"Zulrah",oneIn:13107,rolls:2,killCount:"Zulrah"}]}, // Magma mutagen
@@ -849,7 +849,7 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   20727: {sources:[{name:"King kurask",oneIn:1026,rolls:3},{name:"Kurask",oneIn:1026}]}, // Leaf-bladed battleaxe
   20730: {sources:[{name:"Colossal Hydra",oneIn:46},{name:"Nuclear smoke devil",oneIn:57},{name:"Dreadborn Araxyte",oneIn:64},{name:"Night beast",oneIn:73}],more:35}, // Mist battlestaff
   20736: {sources:[{name:"Colossal Hydra",oneIn:46},{name:"Nuclear smoke devil",oneIn:57},{name:"Dreadborn Araxyte",oneIn:64},{name:"Night beast",oneIn:73}],more:35}, // Dust battlestaff
-  20754: {sources:[{name:"Obor",oneIn:16,killCount:"Obor"},{name:"Obor",oneIn:16,killCount:"Obor"},{name:"Black Knight Titan",oneIn:128},{name:"Cyclops (Ardougne Zoo)",oneIn:128}],more:1}, // Giant key
+  20754: {sources:[{name:"Obor",oneIn:16},{name:"Black Knight Titan",oneIn:128},{name:"Cyclops (Ardougne Zoo)",oneIn:128},{name:"Hill Giant",oneIn:128}]}, // Giant key
   20756: {sources:[{name:"Obor",oneIn:118,killCount:"Obor"}]}, // Hill giant club
   20849: {sources:[{name:"Guardian Drake",oneIn:2000,rolls:3},{name:"Alchemical Hydra",oneIn:2000},{name:"Colossal Hydra",oneIn:2000},{name:"Shadow Wyrm",oneIn:2000}],more:3}, // Dragon thrownaxe
   20851: {sources:[{name:"Chambers of Xeric",oneIn:53,perUnique:true}]}, // Olmlet
@@ -925,7 +925,7 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   22327: {sources:[{name:"Theatre of Blood",oneIn:9,oneInMax:9.5,perUnique:true}]}, // Justiciar chestguard
   22328: {sources:[{name:"Theatre of Blood",oneIn:9,oneInMax:9.5,perUnique:true}]}, // Justiciar legguards
   22372: {sources:[{name:"Bryophyta",oneIn:118,killCount:"Bryophyta"}]}, // Bryophyta's essence
-  22374: {sources:[{name:"Bryophyta",oneIn:16,killCount:"Bryophyta"},{name:"Bryophyta",oneIn:16},{name:"Moss Giant (Iorwerth Dungeon)",oneIn:120},{name:"Moss giant",oneIn:150}]}, // Mossy key
+  22374: {sources:[{name:"Bryophyta",oneIn:16},{name:"Moss Giant (Iorwerth Dungeon)",oneIn:120},{name:"Moss giant",oneIn:150}]}, // Mossy key
   22386: {sources:[{name:"Chambers of Xeric",oneIn:400}]}, // Metamorphic dust
   22446: {sources:[{name:"Theatre of Blood",oneIn:15,rolls:3}]}, // Vial of blood
   22473: {sources:[{name:"Theatre of Blood",oneIn:650}]}, // Lil' Zik
@@ -1171,12 +1171,12 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   27622: {sources:[{name:"Phantom Muspah",oneIn:25,killCount:"Phantom Muspah"},{name:"Frozen cache",oneIn:71.43}]}, // Frozen cache
   27627: {sources:[{name:"Phantom Muspah",oneIn:50,killCount:"Phantom Muspah"},{name:"Frozen cache",oneIn:250}]}, // Ancient icon
   27643: {sources:[{name:"Phantom Muspah",oneIn:1}]}, // Charged ice
-  27667: {sources:[{name:"Callisto",oneIn:196,killCount:"Callisto"},{name:"Artio",oneIn:618,killCount:"Artio"}]}, // Claws of Callisto
-  27670: {sources:[{name:"Venenatis",oneIn:196,killCount:"Venenatis"},{name:"Spindel",oneIn:618,killCount:"Spindel"}]}, // Fangs of Venenatis
-  27673: {sources:[{name:"Vet'ion",oneIn:196,killCount:"Vet'ion"},{name:"Calvar'ion",oneIn:618,killCount:"Calvar'ion"}]}, // Skull of Vet'ion
-  27681: {sources:[{name:"Callisto",oneIn:360,killCount:"Callisto"},{name:"Artio",oneIn:912,killCount:"Artio"}]}, // Voidwaker hilt
-  27684: {sources:[{name:"Vet'ion",oneIn:360,killCount:"Vet'ion"},{name:"Calvar'ion",oneIn:912,killCount:"Calvar'ion"}]}, // Voidwaker blade
-  27687: {sources:[{name:"Venenatis",oneIn:360,killCount:"Venenatis"},{name:"Spindel",oneIn:912,killCount:"Spindel"}]}, // Voidwaker gem
+  27667: {sources:[{name:"Artio",oneIn:618,killCount:"Artio"},{name:"Callisto",oneIn:196}]}, // Claws of Callisto
+  27670: {sources:[{name:"Spindel",oneIn:618,killCount:"Spindel"},{name:"Venenatis",oneIn:196}]}, // Fangs of Venenatis
+  27673: {sources:[{name:"Calvar'ion",oneIn:618,killCount:"Calvar'ion"},{name:"Vet'ion",oneIn:196}]}, // Skull of Vet'ion
+  27681: {sources:[{name:"Artio",oneIn:912,killCount:"Artio"},{name:"Callisto",oneIn:360}]}, // Voidwaker hilt
+  27684: {sources:[{name:"Calvar'ion",oneIn:912,killCount:"Calvar'ion"},{name:"Vet'ion",oneIn:360}]}, // Voidwaker blade
+  27687: {sources:[{name:"Spindel",oneIn:912,killCount:"Spindel"},{name:"Venenatis",oneIn:360}]}, // Voidwaker gem
   27695: {sources:[{name:"Ore pack (Volcanic Mine)",oneIn:100}]}, // Dragon pickaxe (broken)
   28246: {sources:[{name:"The Whisperer",oneIn:2000,killCount:"The Whisperer"}]}, // Wisp
   28248: {sources:[{name:"Vardorvis",oneIn:3000,killCount:"Vardorvis"}]}, // Butch
@@ -1206,7 +1206,7 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   28663: {sources:[{name:"Pheasant Control",oneIn:1500}]}, // Golden pheasant egg
   28674: {sources:[{name:"Beehive (Forestry event)",oneIn:1.5}]}, // Sturdy beehive parts
   28798: {sources:[{name:"Scurrius",oneIn:33,killCount:"Scurrius"}]}, // Scurrius' spine
-  28801: {sources:[{name:"Scurrius",oneIn:3000,killCount:"Scurrius"}]}, // Scurry
+  28801: {sources:[{name:"Scurrius",oneIn:3000}]}, // Scurry
   28813: {sources:[{name:"Armoured zombie (Zemouregal's Fort)",oneIn:600},{name:"Armoured zombie (Zemouregal's Base)",oneIn:800}]}, // Broken zombie axe
   28919: {sources:[{name:"Fortis Colosseum",oneIn:192,oneInMax:1312}]}, // Tonalztics of Ralos (uncharged)
   28924: {sources:[{name:"Chest (moon key)",oneIn:1},{name:"Fortis Colosseum",oneIn:1,oneInMax:7.15},{name:"Sunlight antelope",oneIn:1},{name:"The Hueycoatl",oneIn:22.67}]}, // Sunfire splinters

@@ -121,12 +121,18 @@ function resolveItem(
         Number(!!b.killCount) - Number(!!a.killCount) ||
         a.oneIn / (a.rolls ?? 1) - b.oneIn / (b.rolls ?? 1) ||
         (a.name < b.name ? -1 : 1),
+    )
+    // A boss and its reward chest can both list the item, under one name.
+    .filter(
+      (source, index, all) =>
+        all.findIndex((other) => other.name === source.name) === index,
     );
   const sources = known.filter(
     (source, index) => index < MAX_SOURCES || source.killCount,
   );
   if (sources.length === 0) return undefined;
-  const more = resolved.length - sources.length;
+  const hidden = resolved.filter((source) => source === null).length;
+  const more = known.length + hidden - sources.length;
   return more > 0 ? { sources, more } : { sources };
 }
 
