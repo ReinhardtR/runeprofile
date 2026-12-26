@@ -114,7 +114,13 @@ export function getHiscoreBossKillCounts(
   return result;
 }
 
-/** The highest milestone passed going from `oldKc` to `newKc`, if any. */
+/**
+ * Counts can catch up long after the kills (played on mobile, or on another
+ * computer). Further past a milestone than this share of it is old news.
+ */
+const MAX_OVERSHOOT = 0.1;
+
+/** The highest milestone just passed going from `oldKc` to `newKc`, if any. */
 export function getKcMilestonePassed(
   boss: string,
   oldKc: number,
@@ -127,5 +133,7 @@ export function getKcMilestonePassed(
     repeated > steps[steps.length - 1]!
       ? repeated
       : steps.findLast((step) => newKc >= step);
-  return milestone !== undefined && milestone > oldKc ? milestone : undefined;
+  if (milestone === undefined || milestone <= oldKc) return undefined;
+  const isRecent = newKc - milestone <= Math.ceil(milestone * MAX_OVERSHOOT);
+  return isRecent ? milestone : undefined;
 }
