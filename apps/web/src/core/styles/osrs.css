@@ -1,9 +1,10 @@
 /*
  * The in-game interface look: sprites from the Dark Vanilla resource pack
  * (github.com/nickyGyul/pack-dark-vanilla-nichy), darkened to suit the site.
- * The frame is at half its original brightness, the stone at 78%, the plate at
- * 92%. Frame and plate are stored at 3x, so they stay sharp when drawn at
- * sizes that aren't a whole multiple of the original.
+ * The frame is at half its original brightness, the plate at 92%. Both are
+ * stored at 3x, so they stay sharp when drawn at sizes that aren't a whole
+ * multiple of the original. The stone is our own: a large seamless tile of soft
+ * patches and wear, in the same shade as the pack's darkened stone.
  *
  * Kept in the components layer so utility classes can override any of it.
  */
@@ -12,7 +13,7 @@
   .osrs-panel {
     border: 3px solid transparent;
     border-image: url("~/core/assets/osrs/frame.png") 30 / 15px repeat;
-    background: url("~/core/assets/osrs/stone.png") padding-box;
+    background: url("~/core/assets/osrs/stone.webp") padding-box;
     font-family: var(--font-runescape);
   }
 
@@ -56,18 +57,17 @@
     background-color: rgb(255 255 255 / 0.15);
   }
 
+  /* Left smooth: 16px sprites at 22px get uneven, jagged pixels otherwise. */
   .osrs-scroll-track {
     width: 22px;
     background: url("~/core/assets/osrs/scroll-track.png") 0 0 / 22px auto
       repeat-y;
-    image-rendering: pixelated;
   }
 
   .osrs-scroll-thumb {
     border: 7px solid transparent;
     border-image: url("~/core/assets/osrs/scroll-thumb.png") 5 fill / 7px
       stretch;
-    image-rendering: pixelated;
     touch-action: none;
   }
 
@@ -77,7 +77,6 @@
     height: 22px;
     flex-shrink: 0;
     background-size: 100% 100%;
-    image-rendering: pixelated;
   }
 
   .osrs-scroll-up {
