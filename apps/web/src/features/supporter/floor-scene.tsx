@@ -16,9 +16,9 @@ import { Backdrop } from "@runeprofile/runescape";
 
 import { BACKDROP_SCENES, CircleDesign } from "~/features/supporter/backdrops";
 
-const FLOOR_RADIUS = 2.6;
-/** Clear of the shadow, which lies on the same floor. */
-const FLOOR_LIFT = 0.01;
+const FLOOR_RADIUS = 2.3;
+/** A little lower than the player, whose feet reach slightly below the floor. */
+const FLOOR_LIFT = -0.14;
 const TURN = Math.PI * 2;
 const TURN_SPEED = 0.15;
 

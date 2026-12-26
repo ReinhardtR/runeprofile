@@ -48,8 +48,8 @@ const CANVAS_GL = { alpha: true, powerPreference: "low-power" } as const;
 
 /** Slightly smaller and higher up, so the floor at their feet is in view. */
 const BACKDROP_FRAMING = {
-  scale: 0.93,
-  position: [0, 0.32, 0] as [number, number, number],
+  scale: 0.89,
+  position: [0, 0.4, 0] as [number, number, number],
 };
 
 /** Far away and zoomed in, so figures off to the side do not look stretched. */
