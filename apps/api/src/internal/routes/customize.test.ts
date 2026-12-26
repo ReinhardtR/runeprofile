@@ -103,16 +103,31 @@ async function logIn(id: string, browser = new Browser()) {
 }
 
 /** Answers like Patreon does. */
-function mockPatreon(answers: { identity?: unknown; pages?: unknown[] }) {
+function mockPatreon(answers: {
+  identity?: unknown;
+  pages?: unknown[];
+  tiers?: string[];
+  deadTokens?: string[];
+}) {
   const requests: { url: string; body: string }[] = [];
   const pages = [...(answers.pages ?? [])];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     requests.push({ url, body: String(init?.body ?? "") });
-    if (url.endsWith("/token"))
-      return Response.json({
-        access_token: "access",
-        refresh_token: "next-refresh",
-      });
+    if (url.endsWith("/token")) {
+      const token = new URLSearchParams(String(init?.body)).get(
+        "refresh_token",
+      );
+      return token && answers.deadTokens?.includes(token)
+        ? new Response("", { status: 401 })
+        : Response.json({
+            access_token: "access",
+            refresh_token: "next-refresh",
+          });
+    }
+    if (url.includes("include=tiers")) {
+      const data = (answers.tiers ?? ["3", "6"]).map((id) => ({ id }));
+      return Response.json({ data: { relationships: { tiers: { data } } } });
+    }
     const answer = url.includes("/identity") ? answers.identity : pages.shift();
     return answer ? Response.json(answer) : new Response("", { status: 500 });
   });
@@ -132,7 +147,8 @@ const identity = (userId: string, tiers: string[]) => ({
 
 async function connect(browser: Browser, userId: string, tiers: string[]) {
   mockPatreon({ identity: identity(userId, tiers) });
-  const { body } = await browser.post("/customize/patreon/start");
+  const { username } = (await browser.get("/customize/session")).body;
+  const { body } = await browser.post("/customize/patreon/start", { username });
   const state = new URL(body.url).searchParams.get("state");
   return browser.post("/customize/patreon/finish", { code: "code", state });
 }
@@ -299,20 +315,28 @@ describe("saving a look", () => {
   const look = { nameEffect: "ember", panelTheme: "blossom" };
 
   test("needs a session and active support", async () => {
-    expect((await new Browser().post("/customize/look", look)).status).toBe(
-      401,
-    );
+    expect(
+      (await new Browser().post("/customize/look", { username: "Alice", look }))
+        .status,
+    ).toBe(401);
     const browser = await logIn(ALICE);
-    expect((await browser.post("/customize/look", look)).status).toBe(403);
+    expect(
+      (await browser.post("/customize/look", { username: "Alice", look }))
+        .status,
+    ).toBe(403);
     await connect(browser, "u1", []);
-    expect((await browser.post("/customize/look", look)).status).toBe(403);
+    expect(
+      (await browser.post("/customize/look", { username: "Alice", look }))
+        .status,
+    ).toBe(403);
   });
 
   test("only takes choices we offer", async () => {
     const browser = await logIn(ALICE);
     await connect(browser, "u1", ["3"]);
     const result = await browser.post("/customize/look", {
-      nameEffect: "url(evil)",
+      username: "Alice",
+      look: { nameEffect: "url(evil)" },
     });
     expect(result.status).toBe(400);
   });
@@ -320,7 +344,10 @@ describe("saving a look", () => {
   test("shows on the profile and in lists, until support ends", async () => {
     const browser = await logIn(ALICE);
     await connect(browser, "u1", ["3"]);
-    expect((await browser.post("/customize/look", look)).status).toBe(200);
+    expect(
+      (await browser.post("/customize/look", { username: "Alice", look }))
+        .status,
+    ).toBe(200);
 
     const inList = { badge: "supporter", nameEffect: "ember" };
     expect((await getProfileByUsername(db, "alice")).perks).toEqual({
@@ -344,7 +371,10 @@ describe("saving a look", () => {
       .insert(supporters)
       .values({ accountId: ALICE, isEarlySupporter: true });
     const browser = await logIn(ALICE);
-    expect((await browser.post("/customize/look", look)).status).toBe(200);
+    expect(
+      (await browser.post("/customize/look", { username: "Alice", look }))
+        .status,
+    ).toBe(200);
     expect((await getProfileByUsername(db, "alice")).perks?.badge).toBe(
       "early-supporter",
     );
@@ -376,14 +406,16 @@ describe("connecting Patreon", () => {
   test("refuses an answer this browser didn't ask for", async () => {
     mockPatreon({ identity: identity("u1", ["3"]) });
     const attacker = await logIn(BOB);
-    const { body } = await attacker.post("/customize/patreon/start");
+    const { body } = await attacker.post("/customize/patreon/start", {
+      username: "Bob",
+    });
     const state = new URL(body.url).searchParams.get("state");
 
     const victim = await logIn(ALICE);
     const finish = () =>
       victim.post("/customize/patreon/finish", { code: "code", state });
     expect((await finish()).body.code).toBe("PatreonStateMismatch");
-    await victim.post("/customize/patreon/start");
+    await victim.post("/customize/patreon/start", { username: "Alice" });
     expect((await finish()).body.code).toBe("PatreonStateMismatch");
     expect(await tierOf(ALICE)).toBeUndefined();
   });
@@ -391,7 +423,9 @@ describe("connecting Patreon", () => {
   test("refuses it after switching to another profile halfway", async () => {
     mockPatreon({ identity: identity("u1", ["3"]) });
     const browser = await logIn(ALICE);
-    const { body } = await browser.post("/customize/patreon/start");
+    const { body } = await browser.post("/customize/patreon/start", {
+      username: "Alice",
+    });
     const state = new URL(body.url).searchParams.get("state");
     await logIn(BOB, browser);
     const result = await browser.post("/customize/patreon/finish", {
@@ -404,7 +438,9 @@ describe("connecting Patreon", () => {
   test("changes nothing when Patreon is down", async () => {
     const browser = await logIn(ALICE);
     mockPatreon({});
-    const { body } = await browser.post("/customize/patreon/start");
+    const { body } = await browser.post("/customize/patreon/start", {
+      username: "Alice",
+    });
     const state = new URL(body.url).searchParams.get("state");
     const result = await browser.post("/customize/patreon/finish", {
       code: "code",
@@ -414,13 +450,31 @@ describe("connecting Patreon", () => {
     expect(await tierOf(ALICE)).toBeUndefined();
   });
 
+  test("a tab that still shows another profile can't change this one", async () => {
+    const browser = await logIn(ALICE);
+    await logIn(BOB, browser);
+    await connect(browser, "u1", ["3"]);
+    const username = "Alice";
+    const results = [
+      await browser.post("/customize/patreon/start", { username }),
+      await browser.post("/customize/patreon/disconnect", { username }),
+      await browser.post("/customize/look", { username, look: {} }),
+    ];
+    expect(results.map((r) => [r.status, r.body.code])).toEqual(
+      Array(3).fill([409, "OtherProfile"]),
+    );
+    expect(await tierOf(BOB)).toBe("supporter");
+  });
+
   test("disconnecting ends Patreon support but not early support", async () => {
     await db
       .insert(supporters)
       .values({ accountId: ALICE, isEarlySupporter: true });
     const browser = await logIn(ALICE);
     await connect(browser, "u1", ["3"]);
-    const { body } = await browser.post("/customize/patreon/disconnect");
+    const { body } = await browser.post("/customize/patreon/disconnect", {
+      username: "Alice",
+    });
     expect([body.patreon, body.badge]).toEqual([null, "early-supporter"]);
   });
 });
@@ -485,6 +539,67 @@ describe("staying up to date", () => {
   test("the daily check takes nothing away when Patreon fails halfway", async () => {
     mockPatreon({ pages: [{ data: [], meta: next("page2") }] });
     await expect(syncPatreon(db, env.KV, env as never)).rejects.toThrow();
+    expect(await tierOf(ALICE)).toBe("supporter");
+  });
+
+  const expectStopped = async (answers: Parameters<typeof mockPatreon>[0]) => {
+    mockPatreon(answers);
+    await expect(syncPatreon(db, env.KV, env as never)).rejects.toThrow();
+    expect(await tierOf(ALICE)).toBe("supporter");
+  };
+
+  test("the daily check stops when a tier id isn't ours or the list is short", async () => {
+    await expectStopped({ tiers: ["3", "7"], pages: [{ data: [] }] });
+    const meta = { pagination: { cursors: { next: null }, total: 40 } };
+    await expectStopped({ pages: [{ data: [], meta }] });
+  });
+
+  test("a tier id that isn't set takes nothing away", async () => {
+    const vars = env as unknown as Record<string, string | undefined>;
+    vars.PATREON_SUPPORTER_TIER_ID = undefined;
+    try {
+      const result = await sendWebhook("members:update", member("u1", ["3"]));
+      expect(result.status).toBe(500);
+      await expectStopped({ pages: [{ data: [member("u1", ["3"])] }] });
+    } finally {
+      vars.PATREON_SUPPORTER_TIER_ID = "3";
+    }
+  });
+
+  test("a new secret is enough when the stored token is refused", async () => {
+    kv.set("patreon:creator-refresh-token", "dead");
+    mockPatreon({
+      deadTokens: ["dead"],
+      pages: [{ data: [member("u1", ["6"])] }],
+    });
+    await syncPatreon(db, env.KV, env as never);
+    expect(await tierOf(ALICE)).toBe("clan");
+    expect(kv.get("patreon:creator-refresh-token")).toBe("next-refresh");
+  });
+
+  test("a deleted Patreon account doesn't stop the daily check", async () => {
+    const deleted = member("u8", []);
+    deleted.relationships.user.data = null as never;
+    mockPatreon({ pages: [{ data: [deleted, member("u1", ["6"])] }] });
+    await syncPatreon(db, env.KV, env as never);
+    expect(await tierOf(ALICE)).toBe("clan");
+  });
+
+  test("the daily check leaves someone who connects meanwhile alone", async () => {
+    await db.delete(supporters).where(eq(supporters.accountId, ALICE));
+    mockPatreon({ pages: [{ data: [] }] });
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url.includes("/members?")) {
+        await db.insert(supporters).values({
+          accountId: ALICE,
+          patreonUserId: "u1",
+          patreonTier: "supporter",
+        });
+      }
+      return answer(url, init);
+    });
+    await syncPatreon(db, env.KV, env as never);
     expect(await tierOf(ALICE)).toBe("supporter");
   });
 });

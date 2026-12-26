@@ -136,11 +136,24 @@ export async function unlinkPatreon(db: Database, accountId: string) {
     .where(eq(supporters.accountId, accountId));
 }
 
-/** Updates the profile a Patreon is connected to, if there is one. */
+/** Every connected Patreon, with the tier we think it has. */
+export async function getConnectedPatreons(db: Database) {
+  const rows = await db
+    .select({ userId: supporters.patreonUserId, tier: supporters.patreonTier })
+    .from(supporters)
+    .where(isNotNull(supporters.patreonUserId));
+  return rows.map(({ userId, tier }) => ({ userId: userId!, tier }));
+}
+
+/**
+ * Updates the profile a Patreon is connected to, if there is one. With `from`,
+ * only when it still has that tier.
+ */
 export async function setPatreonTier(
   db: Database,
   userId: string,
   tier: SupportTier | null,
+  options?: { from: SupportTier | null },
 ) {
   const updated = await db
     .update(supporters)
@@ -149,26 +162,10 @@ export async function setPatreonTier(
       and(
         eq(supporters.patreonUserId, userId),
         sql`${supporters.patreonTier} is distinct from ${tier}`,
+        options &&
+          sql`${supporters.patreonTier} is not distinct from ${options.from}`,
       ),
     )
     .returning({ accountId: supporters.accountId });
   return updated.length > 0;
-}
-
-/** Brings every connected profile in line with the full member list. */
-export async function syncPatreonTiers(
-  db: Database,
-  tiers: Map<string, SupportTier | null>,
-) {
-  const linked = await db
-    .select({ userId: supporters.patreonUserId, tier: supporters.patreonTier })
-    .from(supporters)
-    .where(isNotNull(supporters.patreonUserId));
-  let changed = 0;
-  for (const { userId, tier } of linked) {
-    const current = tiers.get(userId!) ?? null;
-    if (current === tier) continue;
-    if (await setPatreonTier(db, userId!, current)) changed++;
-  }
-  return { linked: linked.length, changed };
 }

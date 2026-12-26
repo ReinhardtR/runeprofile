@@ -1,13 +1,15 @@
+import { eq } from "drizzle-orm";
 import { Context } from "hono";
 import { rateLimiter } from "hono-rate-limiter";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 
-import { Database, drizzle } from "@runeprofile/db";
+import { Database, accounts, drizzle } from "@runeprofile/db";
 import { CosmeticsSchema } from "@runeprofile/runescape";
 
 import {
   RuneProfileNotLoggedInError,
+  RuneProfileOtherProfileError,
   RuneProfilePatreonStateError,
 } from "~/lib/errors";
 import { newRouter } from "~/lib/helpers";
@@ -72,6 +74,22 @@ async function requireSession(c: Ctx, db: Database) {
   const accountId = await getSessionAccountId(db, sessionHash);
   if (!accountId) throw RuneProfileNotLoggedInError;
   return { accountId, sessionHash };
+}
+
+const shownProfile = z.object({ username: z.string() });
+
+/**
+ * For changes. Every tab shares the login, so a tab that still shows another
+ * profile must not change this one, or connect someone's Patreon to it.
+ */
+async function requireShownProfile(c: Ctx, db: Database, username: string) {
+  const session = await requireSession(c, db);
+  const account = await db.query.accounts.findFirst({
+    where: eq(accounts.id, session.accountId),
+    columns: { username: true },
+  });
+  if (account?.username !== username) throw RuneProfileOtherProfileError;
+  return session;
 }
 
 /** Where Patreon sends people back to. It only accepts the ones we registered. */
@@ -141,28 +159,39 @@ export const customizeRouter = newRouter()
     deleteCookie(c, SESSION_COOKIE, COOKIE);
     return c.json({ message: "Logged out" }, STATUS.OK);
   })
-  .post("/look", validator("json", CosmeticsSchema), async (c) => {
-    const db = drizzle(c.env.HYPERDRIVE);
-    const { accountId } = await requireSession(c, db);
-    await saveCosmetics(db, accountId, c.req.valid("json"));
-    return c.json(await answerChanged(c, db, accountId), STATUS.OK);
-  })
-  .post("/patreon/start", limiter, async (c) => {
-    const db = drizzle(c.env.HYPERDRIVE);
-    const { sessionHash } = await requireSession(c, db);
-    const state = createToken();
-    const url = getAuthorizeUrl(c.env as PatreonEnv, {
-      state,
-      redirectUri: getRedirectUri(c),
-    });
-    // Tied to the session too, so logging in to another profile halfway can't
-    // connect Patreon to a profile the player didn't confirm.
-    setCookie(c, STATE_COOKIE, `${state}.${sessionHash}`, {
-      ...COOKIE,
-      maxAge: STATE_LIFETIME_SECONDS,
-    });
-    return c.json({ url }, STATUS.OK);
-  })
+  .post(
+    "/look",
+    validator("json", shownProfile.extend({ look: CosmeticsSchema })),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { username, look } = c.req.valid("json");
+      const { accountId } = await requireShownProfile(c, db, username);
+      await saveCosmetics(db, accountId, look);
+      return c.json(await answerChanged(c, db, accountId), STATUS.OK);
+    },
+  )
+  .post(
+    "/patreon/start",
+    limiter,
+    validator("json", shownProfile),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { username } = c.req.valid("json");
+      const { sessionHash } = await requireShownProfile(c, db, username);
+      const state = createToken();
+      const url = getAuthorizeUrl(c.env as PatreonEnv, {
+        state,
+        redirectUri: getRedirectUri(c),
+      });
+      // Tied to the session too, so logging in to another profile halfway can't
+      // connect Patreon to a profile the player didn't confirm.
+      setCookie(c, STATE_COOKIE, `${state}.${sessionHash}`, {
+        ...COOKIE,
+        maxAge: STATE_LIFETIME_SECONDS,
+      });
+      return c.json({ url }, STATUS.OK);
+    },
+  )
   .post(
     "/patreon/finish",
     limiter,
@@ -188,9 +217,10 @@ export const customizeRouter = newRouter()
       return c.json(await answerChanged(c, db, accountId), STATUS.OK);
     },
   )
-  .post("/patreon/disconnect", async (c) => {
+  .post("/patreon/disconnect", validator("json", shownProfile), async (c) => {
     const db = drizzle(c.env.HYPERDRIVE);
-    const { accountId } = await requireSession(c, db);
+    const { username } = c.req.valid("json");
+    const { accountId } = await requireShownProfile(c, db, username);
     await unlinkPatreon(db, accountId);
     return c.json(await answerChanged(c, db, accountId), STATUS.OK);
   });

@@ -184,7 +184,14 @@ function Account({
     queryClient.removeQueries({ queryKey: ["profile"] });
   };
 
-  const save = useMutation({ mutationFn: saveLook, onSuccess: show });
+  const save = useMutation({
+    mutationFn: saveLook,
+    onSuccess: (saved) => {
+      // Left behind when someone came back from Patreon with the back button.
+      takeDraft();
+      show(saved);
+    },
+  });
   const disconnect = useMutation({
     mutationFn: disconnectPatreon,
     onSuccess: show,
@@ -239,7 +246,7 @@ function Account({
       {badge ? (
         <Button
           disabled={isBusy || isSaved}
-          onClick={run(() => save.mutate(look))}
+          onClick={run(() => save.mutate({ username, look }))}
         >
           {save.isPending ? "Saving" : isSaved ? "Saved" : "Save look"}
         </Button>
@@ -256,7 +263,7 @@ function Account({
         <Button
           variant={badge ? "outline" : "default"}
           disabled={isBusy}
-          onClick={run(() => connect.mutate())}
+          onClick={run(() => connect.mutate({ username }))}
         >
           Connect Patreon to {username}
         </Button>
@@ -274,7 +281,7 @@ function Account({
           <button
             type="button"
             disabled={isBusy}
-            onClick={run(() => disconnect.mutate())}
+            onClick={run(() => disconnect.mutate({ username }))}
             className="cursor-pointer hover:underline"
           >
             Disconnect

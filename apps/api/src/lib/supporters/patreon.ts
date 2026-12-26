@@ -5,7 +5,10 @@ import { Database } from "@runeprofile/db";
 import { SupportTier } from "@runeprofile/runescape";
 
 import { RuneProfilePatreonError } from "~/lib/errors";
-import { syncPatreonTiers } from "~/lib/supporters/supporters";
+import {
+  getConnectedPatreons,
+  setPatreonTier,
+} from "~/lib/supporters/supporters";
 
 const OAUTH_URL = "https://www.patreon.com/oauth2/authorize";
 const API_URL = "https://www.patreon.com/api/oauth2";
@@ -30,14 +33,20 @@ function requireEnv<K extends keyof PatreonEnv>(env: PatreonEnv, key: K) {
   throw RuneProfilePatreonError;
 }
 
+/** Throws when one isn't set, or everyone on it would count as a free member. */
+const getOurTiers = (env: PatreonEnv) => ({
+  clan: requireEnv(env, "PATREON_CLAN_TIER_ID"),
+  supporter: requireEnv(env, "PATREON_SUPPORTER_TIER_ID"),
+});
+
 /** Only our own paid tiers count, so free members get nothing. */
-export function getSupportTier(
+function getSupportTier(
   env: PatreonEnv,
   tierIds: string[],
 ): SupportTier | null {
-  const has = (id: string | undefined) => !!id && tierIds.includes(id);
-  if (has(env.PATREON_CLAN_TIER_ID)) return "clan";
-  return has(env.PATREON_SUPPORTER_TIER_ID) ? "supporter" : null;
+  const ours = getOurTiers(env);
+  if (tierIds.includes(ours.clan)) return "clan";
+  return tierIds.includes(ours.supporter) ? "supporter" : null;
 }
 
 async function patreonFetch<T>(
@@ -101,7 +110,8 @@ const reference = z.object({ id: z.string() });
 const memberSchema = z.object({
   relationships: z.object({
     currently_entitled_tiers: z.object({ data: z.array(reference) }),
-    user: z.object({ data: reference }).optional(),
+    // Null when they deleted their Patreon account.
+    user: z.object({ data: reference.nullish() }).optional(),
   }),
 });
 const tierIdsOf = (member: z.infer<typeof memberSchema>) =>
@@ -162,7 +172,7 @@ export function parseWebhook(env: PatreonEnv, event: string, body: string) {
   const { data } = z
     .object({ data: memberSchema })
     .parse(JSON.parse(body) as unknown);
-  const userId = data.relationships.user?.data.id;
+  const userId = data.relationships.user?.data?.id;
   if (!userId) return null;
   const isGone = event === "members:delete";
   return { userId, tier: isGone ? null : getSupportTier(env, tierIdsOf(data)) };
@@ -171,17 +181,28 @@ export function parseWebhook(env: PatreonEnv, event: string, body: string) {
 const CREATOR_TOKEN_KEY = "patreon:creator-refresh-token";
 
 async function getCreatorAccessToken(env: PatreonEnv, kv: KVNamespace) {
-  const refreshToken =
-    (await kv.get(CREATOR_TOKEN_KEY)) ??
-    requireEnv(env, "PATREON_CREATOR_REFRESH_TOKEN");
-  const tokens = await requestTokens(
-    z.object({ access_token: z.string(), refresh_token: z.string() }),
-    env,
-    { grant_type: "refresh_token", refresh_token: refreshToken },
-  );
+  const refresh = (refreshToken: string) =>
+    requestTokens(
+      z.object({ access_token: z.string(), refresh_token: z.string() }),
+      env,
+      { grant_type: "refresh_token", refresh_token: refreshToken },
+    );
+  const useSecret = () =>
+    refresh(requireEnv(env, "PATREON_CREATOR_REFRESH_TOKEN"));
+  const latest = await kv.get(CREATOR_TOKEN_KEY);
+  // When the latest is refused, setting a new secret has to be enough.
+  const tokens = await (latest
+    ? refresh(latest).catch(useSecret)
+    : useSecret());
   await kv.put(CREATOR_TOKEN_KEY, tokens.refresh_token);
   return tokens.access_token;
 }
+
+const campaignSchema = z.object({
+  data: z.object({
+    relationships: z.object({ tiers: z.object({ data: z.array(reference) }) }),
+  }),
+});
 
 const membersSchema = z.object({
   data: z.array(memberSchema),
@@ -189,15 +210,16 @@ const membersSchema = z.object({
     .object({
       pagination: z.object({
         cursors: z.object({ next: z.string().nullish() }).nullish(),
+        total: z.number().optional(),
       }),
     })
     .optional(),
 });
 
 /**
- * Compares every connected profile to Patreon, in case a webhook got lost. Any
- * failed request stops it before it changes anything, so an outage at Patreon
- * can't take away someone's perks.
+ * Compares every connected profile to Patreon, in case a webhook got lost. It
+ * stops before changing anything when a request fails or an answer can't be
+ * right, so trouble at Patreon can't take away someone's perks.
  */
 export async function syncPatreon(
   db: Database,
@@ -206,8 +228,26 @@ export async function syncPatreon(
 ) {
   if (!env.PATREON_CLIENT_ID) return;
   const campaignId = requireEnv(env, "PATREON_CAMPAIGN_ID");
-  const accessToken = await getCreatorAccessToken(env, kv);
+  // Before asking Patreon, so someone who connects meanwhile isn't judged by a
+  // list that is older than their membership.
+  const connected = await getConnectedPatreons(db);
+  const headers = {
+    Authorization: `Bearer ${await getCreatorAccessToken(env, kv)}`,
+  };
 
+  const campaign = await patreonFetch(
+    campaignSchema,
+    `/v2/campaigns/${campaignId}?include=tiers`,
+    { headers },
+  );
+  const existing = campaign.data.relationships.tiers.data.map(({ id }) => id);
+  if (!Object.values(getOurTiers(env)).every((id) => existing.includes(id))) {
+    console.error({ event: "patreon_sync_stopped", reason: "unknown tier id" });
+    throw RuneProfilePatreonError;
+  }
+
+  let read = 0;
+  let total = 0;
   const tiers = new Map<string, SupportTier | null>();
   let cursor: string | null | undefined;
   do {
@@ -219,15 +259,32 @@ export async function syncPatreon(
     const page = await patreonFetch(
       membersSchema,
       `/v2/campaigns/${campaignId}/members?${query}`,
-      { headers: { Authorization: `Bearer ${accessToken}` } },
+      { headers },
     );
+    read += page.data.length;
+    total = page.meta?.pagination.total ?? total;
     for (const member of page.data) {
-      const userId = member.relationships.user?.data.id;
+      const userId = member.relationships.user?.data?.id;
       if (userId) tiers.set(userId, getSupportTier(env, tierIdsOf(member)));
     }
     cursor = page.meta?.pagination.cursors?.next;
   } while (cursor);
 
-  const result = await syncPatreonTiers(db, tiers);
-  console.log({ event: "patreon_synced", members: tiers.size, ...result });
+  if (read < total) {
+    console.error({ event: "patreon_sync_stopped", reason: "incomplete list" });
+    throw RuneProfilePatreonError;
+  }
+
+  let changed = 0;
+  for (const { userId, tier } of connected) {
+    const current = tiers.get(userId) ?? null;
+    if (current === tier) continue;
+    if (await setPatreonTier(db, userId, current, { from: tier })) changed++;
+  }
+  console.log({
+    event: "patreon_synced",
+    members: tiers.size,
+    connected: connected.length,
+    changed,
+  });
 }

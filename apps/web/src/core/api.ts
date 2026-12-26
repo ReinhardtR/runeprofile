@@ -245,13 +245,17 @@ export async function stopCustomizing() {
   return await getResponseData(await customizeApi.logout.$post());
 }
 
-export async function saveLook(look: Cosmetics) {
-  return await getResponseData(await customizeApi.look.$post({ json: look }));
+/* Changes name the profile on screen: another tab may have logged in to a
+ * different one since, and the server refuses those. */
+
+export async function saveLook(params: { username: string; look: Cosmetics }) {
+  return await getResponseData(await customizeApi.look.$post({ json: params }));
 }
 
 /** Returns Patreon's page to continue on. */
-export async function startPatreonConnect() {
-  return await getResponseData(await customizeApi.patreon.start.$post());
+export async function startPatreonConnect(params: { username: string }) {
+  const response = await customizeApi.patreon.start.$post({ json: params });
+  return await getResponseData(response);
 }
 
 export async function finishPatreonConnect(params: {
@@ -262,8 +266,11 @@ export async function finishPatreonConnect(params: {
   return await getResponseData(response);
 }
 
-export async function disconnectPatreon() {
-  return await getResponseData(await customizeApi.patreon.disconnect.$post());
+export async function disconnectPatreon(params: { username: string }) {
+  const response = await customizeApi.patreon.disconnect.$post({
+    json: params,
+  });
+  return await getResponseData(response);
 }
 
 export class RuneProfileApiError extends Error {

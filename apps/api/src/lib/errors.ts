@@ -70,6 +70,12 @@ export const RuneProfileNotLoggedInError = new RuneProfileError(
   "Open this page from the RuneProfile plugin to log in.",
 );
 
+export const RuneProfileOtherProfileError = new RuneProfileError(
+  STATUS.CONFLICT,
+  "OtherProfile",
+  "You logged in to another profile in the meantime. Reload the page first.",
+);
+
 export const RuneProfileSupportRequiredError = new RuneProfileError(
   STATUS.FORBIDDEN,
   "SupportRequired",
