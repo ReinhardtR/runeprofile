@@ -10,8 +10,8 @@ import {
 import {
   AccountType,
   ActivityEvent,
-  type ChannelActivityFilters,
   DEFAULT_CHANNEL_SETTINGS,
+  type DiscordChannelSettings,
   parseDiscordChannelSettings,
 } from "@runeprofile/runescape";
 
@@ -46,7 +46,7 @@ export type ActivityMessagesResult = {
 
 /**
  * Posts a player's new activities to every channel watching them or their
- * clan, as cards.
+ * clan, as cards or, where the channel asked for them, embeds.
  *
  * Cards are the nicer format, never the only one. An activity whose card
  * cannot be drawn takes an embed's place in the message, and a channel
@@ -123,14 +123,14 @@ export async function sendActivityMessages(params: {
     where: inArray(discordChannelSettings.channelId, channelIds),
   });
 
-  const filtersByChannel = new Map<string, ChannelActivityFilters>();
+  const settingsByChannel = new Map<string, DiscordChannelSettings>();
   for (const row of settingsRows) {
     const parsed = parseDiscordChannelSettings(row.settings);
     if (!parsed) {
       console.error(`Invalid channel settings for ${row.channelId}`);
       continue;
     }
-    filtersByChannel.set(row.channelId, parsed.filters);
+    settingsByChannel.set(row.channelId, parsed);
   }
 
   const startedAt = Date.now();
@@ -150,11 +150,11 @@ export async function sendActivityMessages(params: {
   // Send messages to all watching channels, applying per-channel filters
   await Promise.allSettled(
     channelIds.map(async (channelId) => {
-      const channelFilters =
-        filtersByChannel.get(channelId) ?? DEFAULT_CHANNEL_SETTINGS.filters;
+      const { filters, format } =
+        settingsByChannel.get(channelId) ?? DEFAULT_CHANNEL_SETTINGS;
       const allowedActivities = ignoreFilters
         ? activities
-        : filterActivities(activities, channelFilters);
+        : filterActivities(activities, filters);
       const result: ActivityMessagesResult["channels"][number] = {
         channelId,
         activityCount: allowedActivities.length,
@@ -184,7 +184,7 @@ export async function sendActivityMessages(params: {
       }
 
       try {
-        let useCards = !refusals.isPaused("images");
+        let useCards = format !== "embeds" && !refusals.isPaused("images");
 
         // One message's worth at a time, and each message's cards drawn
         // only once the one before it is out, so a batch that gets cut off

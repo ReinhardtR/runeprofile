@@ -262,6 +262,16 @@ const COMMAND_GROUPS: { title: string; commands: CommandItem[] }[] = [
       },
     ],
   },
+  {
+    title: "Activity format",
+    commands: [
+      {
+        command: "/watch format [format]",
+        description:
+          "choose between image cards (the default) and embeds, which are smaller and show just the text and an icon.",
+      },
+    ],
+  },
 ];
 
 // Registry-driven: label, unit and example values come from the threshold
@@ -314,14 +324,25 @@ const FAQ_ITEMS: FaqItem[] = [
     ),
   },
   {
-    question: "Why do I get text messages instead of image cards?",
+    question: "Can I get embeds instead of image cards?",
+    answer: (
+      <>
+        Yes, run <GuideCode>/watch format</GuideCode> in the channel and pick
+        Embeds. It only changes that channel, and you can switch back the same
+        way.
+      </>
+    ),
+  },
+  {
+    question: "Why do I get embeds instead of image cards?",
     answer: (
       <>
         The bot is most likely missing the{" "}
         <b className="text-secondary-foreground">Attach Files</b> permission in
         that channel. Once you allow it, the next activity comes as a card, or
-        within an hour if it was missing for more than a day. The bot also falls
-        back to a text message when a card can't be drawn.
+        within an hour if it was missing for more than a day. The bot also sends
+        an embed when a card can't be drawn, or when the channel was switched to
+        embeds with <GuideCode>/watch format</GuideCode>.
       </>
     ),
   },
@@ -395,7 +416,8 @@ const SECTIONS: Section[] = [
           <GuideLink to="/info/guide" hash="update-model">
             how to upload yours
           </GuideLink>
-          .
+          . Prefer something smaller? Switch a channel to embeds with{" "}
+          <GuideCode>/watch format</GuideCode>.
         </li>
         <li>
           <b className="text-secondary-foreground">Watch players</b> - get
@@ -533,7 +555,7 @@ const SECTIONS: Section[] = [
           </li>
           <li>
             <b className="text-secondary-foreground">Attach Files</b> - to post
-            the image cards. Without it, you get text messages instead.
+            the image cards. Without it, you get embeds instead.
           </li>
         </GuideList>
       </>

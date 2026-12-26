@@ -69,12 +69,27 @@ export async function saveChannelSettings(params: {
     });
 }
 
-/** Deletes the settings row — the channel falls back to the defaults. */
-export async function resetChannelSettings(params: {
+/**
+ * Returns a channel to the default filters. Its other settings stay, and
+ * without any the row is deleted, so the channel follows the defaults even
+ * when those change.
+ */
+export async function resetChannelFilters(params: {
   db: Database;
   channelId: string;
 }) {
   const { db, channelId } = params;
+
+  const { settings } = await getChannelSettings({ db, channelId });
+  if (settings.format) {
+    const { filters } = structuredClone(DEFAULT_CHANNEL_SETTINGS);
+    await saveChannelSettings({
+      db,
+      channelId,
+      settings: { ...settings, filters },
+    });
+    return;
+  }
 
   await db
     .delete(discordChannelSettings)

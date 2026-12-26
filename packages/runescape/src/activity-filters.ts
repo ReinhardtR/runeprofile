@@ -264,6 +264,10 @@ export type ChannelActivityFilters = z.infer<
   typeof ChannelActivityFiltersSchema
 >;
 
+/** How a channel gets its activities: drawn as images, or as plain embeds. */
+export const ActivityFormatSchema = z.enum(["cards", "embeds"]);
+export type ActivityFormat = z.infer<typeof ActivityFormatSchema>;
+
 const DiscordChannelSettingsV1Schema = z.object({
   version: z.literal(1),
   filters: ChannelActivityFiltersSchema,
@@ -277,6 +281,8 @@ const DiscordChannelSettingsV1Schema = z.object({
 export const DiscordChannelSettingsSchema = z.object({
   version: z.literal(2),
   filters: ChannelActivityFiltersSchema,
+  /** Absent until the channel picks one, which means cards. */
+  format: ActivityFormatSchema.optional(),
 });
 export type DiscordChannelSettings = z.infer<
   typeof DiscordChannelSettingsSchema
