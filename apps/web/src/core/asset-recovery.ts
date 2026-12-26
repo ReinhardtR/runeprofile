@@ -23,6 +23,13 @@ export const ASSET_RECOVERY_SCRIPT = `(function () {
   addEventListener("DOMContentLoaded", function () {
     var styles = getComputedStyle(document.documentElement);
     if (!styles.getPropertyValue("--background")) recover();
+    // Stylesheets come first in the head, so they can fail before we listen.
+    document.querySelectorAll('link[rel="stylesheet"][href^="/assets/"]').forEach(function (link) {
+      // A failed one has no sheet, an empty one, or one that throws when read.
+      var ok = false;
+      try { ok = link.sheet.cssRules.length > 0; } catch (e) {}
+      if (!ok) recover();
+    });
   });
   addEventListener("load", function () { loaded = true; });
 })();`;

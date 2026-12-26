@@ -12,22 +12,40 @@ const KEEP_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_OLD_FILES = 2000;
 const CONCURRENCY = 20;
 const TIMEOUT_MS = 15_000;
+const ATTEMPTS = 3;
+// A struggling site must not hold up the deploy that fixes it.
+const DEADLINE = AbortSignal.timeout(90_000);
 
 const clientDir = fileURLToPath(new URL("../dist/client/", import.meta.url));
 const assetsDir = path.join(clientDir, "assets");
 
-const get = (url) => fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+// Reads the whole body, so a connection lost halfway is retried too.
+async function get(url) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(url, {
+        signal: AbortSignal.any([DEADLINE, AbortSignal.timeout(TIMEOUT_MS)]),
+      });
+      if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+      const body = Buffer.from(await response.arrayBuffer());
+      return { response, body };
+    } catch (error) {
+      if (attempt >= ATTEMPTS || DEADLINE.aborted) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+    }
+  }
+}
 
 /** @returns {Promise<{ current: string[], old: Record<string, number> }>} */
 async function readLiveManifest() {
   const empty = { current: [], old: {} };
   try {
-    const response = await get(`${ORIGIN}/${MANIFEST}`);
+    const { response, body } = await get(`${ORIGIN}/${MANIFEST}`);
     if (!response.ok) {
       console.warn(`[old-assets] no live manifest (${response.status})`);
       return empty;
     }
-    return { ...empty, ...(await response.json()) };
+    return { ...empty, ...JSON.parse(body.toString()) };
   } catch (error) {
     console.warn("[old-assets] could not read the live manifest:", error);
     return empty;
@@ -36,10 +54,9 @@ async function readLiveManifest() {
 
 async function download(name) {
   try {
-    const response = await get(`${ORIGIN}/assets/${name}`);
+    const { response, body } = await get(`${ORIGIN}/assets/${name}`);
     const type = response.headers.get("content-type") ?? "";
     if (!response.ok || type.includes("text/html")) return false;
-    const body = Buffer.from(await response.arrayBuffer());
     await writeFile(path.join(assetsDir, name), body);
     return true;
   } catch {
@@ -73,6 +90,7 @@ async function main() {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const [name, replacedAt] = next;
         if (await download(name)) old[name] = replacedAt;
+        else console.warn(`[old-assets] could not keep ${name}`);
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
