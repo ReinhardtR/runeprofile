@@ -123,14 +123,51 @@ function shadowTexture(): CanvasTexture {
   return sharedShadowTexture;
 }
 
+type ModelFiles = {
+  player: Promise<ArrayBuffer>;
+  /** Null without a pet out. */
+  pet: Promise<ArrayBuffer | null>;
+};
+
+const fetchModelFiles = (username: string): ModelFiles => ({
+  player: getProfileModel({ username }),
+  pet: getProfilePetModel({ username }),
+});
+
+/** A model is about 100 KB, so only the latest few are kept. */
+const MAX_PRELOADED = 12;
+const preloadedFiles = new Map<string, ModelFiles>();
+
+/** Downloads a player's model ahead of showing it. */
+export function preloadPlayerModel(username: string) {
+  if (preloadedFiles.has(username)) return;
+  const files = fetchModelFiles(username);
+  preloadedFiles.set(username, files);
+  // Tried again when it is really needed.
+  Promise.all([files.player, files.pet]).catch(() =>
+    preloadedFiles.delete(username),
+  );
+  if (preloadedFiles.size > MAX_PRELOADED) {
+    const [oldest] = preloadedFiles.keys();
+    preloadedFiles.delete(oldest!);
+  }
+}
+
+/** How long the previous player stays up while the next one loads. */
+const SWAP_GRACE_MS = 150;
+
 /**
  * Loads a character's model, falling back to the bundled default if anything
  * goes wrong - a profile that has never synced, a network failure, a corrupt
  * file. Returns null only if even the fallback fails to parse.
  */
-async function loadPlayerModel(username: string): Promise<Object3D | null> {
+async function loadPlayerModel(
+  username: string,
+  file = getProfileModel({ username }),
+): Promise<Object3D | null> {
   try {
-    return (await loadModel(await getProfileModel({ username }))).object;
+    // A copy, since sorting a shown model rewrites its bytes in place.
+    return (await loadModel((await file).slice(0))).object;
   } catch (error) {
     console.error(
       `Error loading model for ${username} - falling back to default model.`,
@@ -222,50 +259,67 @@ const Model = React.memo(
       // A load that finishes after the username has moved on must not replace
       // the model of whoever is on screen now.
       let current = true;
-      const loaded: Object3D[] = [];
-
       const show = (
         object: Object3D | null,
         set: (value: Object3D | undefined) => void,
       ) => {
-        if (!object) return;
-        if (!current) {
-          disposeModel(object);
-          return;
-        }
-        loaded.push(object);
-        animator.track(object);
-        set(object);
-        invalidate();
+        if (current) set(object ?? undefined);
+        else if (object) disposeModel(object);
       };
 
-      setPlayerModel(undefined);
-      setPetModel(undefined);
-      animator.clear();
-      onLoadingChange?.(true);
+      // A preloaded player is there right away, and takes over without a gap.
+      const grace = setTimeout(() => {
+        setPlayerModel(undefined);
+        setPetModel(undefined);
+        onLoadingChange?.(true);
+      }, SWAP_GRACE_MS);
 
-      loadPlayerModel(username).then((object) => {
+      const files = preloadedFiles.get(username) ?? fetchModelFiles(username);
+
+      loadPlayerModel(username, files.player).then((object) => {
         show(object, setPlayerModel);
-        if (current) onLoadingChange?.(false);
+        if (!current) return;
+        clearTimeout(grace);
+        onLoadingChange?.(false);
       });
 
-      getProfilePetModel({ username })
+      files.pet
         .then(async (bytes) => {
-          if (!bytes) return;
-          show((await loadModel(bytes)).object, setPetModel);
+          show(bytes && (await loadModel(bytes.slice(0))).object, setPetModel);
         })
         .catch((error) => {
           // A missing pet is answered 204 and handled above, so reaching here
           // means the pet itself failed. The character still renders.
           console.error(`Error loading pet model for ${username}.`, error);
+          show(null, setPetModel);
         });
 
       return () => {
         current = false;
-        animator.clear();
-        loaded.forEach(disposeModel);
+        clearTimeout(grace);
       };
-    }, [username, animator, invalidate, onLoadingChange]);
+    }, [username, onLoadingChange]);
+
+    React.useLayoutEffect(() => {
+      if (playerModel) animator.track(playerModel);
+      if (petModel) animator.track(petModel);
+      invalidate();
+      return () => animator.clear();
+    }, [playerModel, petModel, animator, invalidate]);
+
+    // Once a model is replaced, its memory on the graphics card is freed.
+    React.useEffect(
+      () => () => {
+        if (playerModel) disposeModel(playerModel);
+      },
+      [playerModel],
+    );
+    React.useEffect(
+      () => () => {
+        if (petModel) disposeModel(petModel);
+      },
+      [petModel],
+    );
 
     useFrame((state, frameDelta) => {
       if (!playerMeshRef.current) return;

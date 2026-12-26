@@ -9,6 +9,7 @@ import { Clan, ClanMember, ClanMoment } from "~/features/clan/queries";
 import {
   PlayerModel,
   isAnimatingAtom,
+  preloadPlayerModel,
 } from "~/features/profile/components/character/player-scene";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { WikiLink } from "~/shared/components/wiki-link";
@@ -140,8 +141,11 @@ function HighlightRow({
   isSelected: boolean;
   onSelect: () => void;
 }) {
+  const preload = () => preloadPlayerModel(member.username);
   return (
     <li
+      onPointerEnter={preload}
+      onFocus={preload}
       className={cn(
         "relative flex min-h-[64px] flex-1 items-center gap-x-4 px-5 py-2 font-runescape hover:bg-white/5",
         isSelected && "bg-white/[0.07]",
