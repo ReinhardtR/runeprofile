@@ -40,6 +40,7 @@ import {
 } from "~/shared/components/ui/tooltip";
 import {
   cn,
+  formatPersonalBest,
   formatRelativeTime,
   getCollectionLogRankIcon,
   numberWithDelimiter,
@@ -96,6 +97,7 @@ export function CollectionLog({
   onPageChange,
   onNavigateToCaBoss,
   data,
+  personalBests = [],
   mode = "single",
   itemDistribution,
   killCountDistribution,
@@ -106,6 +108,7 @@ export function CollectionLog({
   onPageChange: (page: string) => void;
   onNavigateToCaBoss?: (bossName: string) => void;
   data: Profile["items"];
+  personalBests?: Profile["personalBests"];
   mode?: "single" | "group";
   itemDistribution?: Map<number, { username: string; quantity: number }[]>;
   killCountDistribution?: Map<string, { username: string; count: number }[]>;
@@ -220,6 +223,10 @@ export function CollectionLog({
     });
   }, [hiscoresQuery.data, currentPage, killCountDistribution]);
 
+  const pagePersonalBests = personalBests.filter(
+    (pb) => pb.page === currentPage.name,
+  );
+
   const caBossName =
     COLLECTION_LOG_TO_CA_BOSS_MAP[currentPage.name] ?? currentPage.name;
   const hasCombatAchievements = (
@@ -229,7 +236,7 @@ export function CollectionLog({
   return (
     <Card
       icon={getCollectionLogRankIcon(obtainedCount)}
-      className="lg:w-full lg:h-[480px]"
+      className="max-lg:flex max-lg:flex-col max-lg:h-auto max-lg:min-h-[353px] lg:w-full lg:h-[480px]"
     >
       <div
         className={cn(
@@ -343,6 +350,9 @@ export function CollectionLog({
                     </Tooltip>
                   )}
                   <CollectionLogPageKillCounts killCounts={killCounts} />
+                  <CollectionLogPagePersonalBests
+                    personalBests={pagePersonalBests}
+                  />
                   <CollectionLogPageObtainedCount
                     obtainedCount={currentPageObtainedCount}
                     totalCount={currentPage.items.length}
@@ -375,7 +385,7 @@ export function CollectionLog({
       </div>
 
       {/* mobile */}
-      <div className="flex lg:hidden flex-col font-runescape text-osrs-orange px-1.5 pt-2 pb-1 h-full">
+      <div className="flex lg:hidden flex-col font-runescape text-osrs-orange px-1.5 pt-2 pb-1 flex-1">
         <Popover open={isPageSelectOpen} onOpenChange={setIsPageSelectOpen}>
           <PopoverTrigger className="runescape-corners-border font-bold bg-white/5 flex flex-row items-center justify-center text-lg">
             <span className="truncate">{currentPage.name}</span>
@@ -424,6 +434,7 @@ export function CollectionLog({
         </Popover>
         <div className="rounded-xs border-2 border-osrs-dark-border p-1">
           <CollectionLogPageKillCounts killCounts={killCounts} />
+          <CollectionLogPagePersonalBests personalBests={pagePersonalBests} />
           <CollectionLogPageObtainedCount
             obtainedCount={currentPageObtainedCount}
             totalCount={currentPage.items.length}
@@ -431,7 +442,7 @@ export function CollectionLog({
         </div>
         <RuneScapeScrollArea
           key={currentPage.name} // update on page change
-          className="border-2 border-osrs-dark-border border-t-1"
+          className="shrink-0 basis-[160px] border-2 border-osrs-dark-border border-t-1"
           contentClassName="grid grid-cols-3"
         >
           {currentPage.items.map((id) => {
@@ -626,4 +637,15 @@ function CollectionLogPageKillCounts(props: {
       </p>
     );
   });
+}
+
+function CollectionLogPagePersonalBests(props: {
+  personalBests: Profile["personalBests"];
+}) {
+  return props.personalBests.map((pb) => (
+    <p key={pb.label} className="text-xl leading-none solid-text-shadow">
+      {pb.label}:{" "}
+      <span className="text-osrs-white">{formatPersonalBest(pb.seconds)}</span>
+    </p>
+  ));
 }

@@ -11,6 +11,7 @@ import {
   bossRecordsInputSchema,
   getBossRecords,
   resolvePageCounters,
+  resolvePersonalBests,
   upsertBossRecords,
 } from "~/lib/boss-records/boss-records";
 
@@ -173,5 +174,28 @@ describe("resolvePageCounters", () => {
     expect(
       resolvePageCounters(page("Royal Titans"), records).map((c) => c.value),
     ).toEqual([7, 95]);
+  });
+});
+
+describe("resolvePersonalBests", () => {
+  test("returns only the personal bests a page has a line for", () => {
+    expect(
+      resolvePersonalBests({
+        personalBests: {
+          zulrah: 45.6,
+          "theatre of blood": 948,
+          "theatre of blood 3 players": 1146,
+          "some made up boss": 4.2,
+        },
+      }),
+    ).toEqual([
+      { page: "Zulrah", label: "Personal Best", seconds: 45.6 },
+      { page: "Theatre of Blood", label: "Personal Best", seconds: 948 },
+    ]);
+  });
+
+  test("is empty without records", () => {
+    expect(resolvePersonalBests(null)).toEqual([]);
+    expect(resolvePersonalBests({ personalBests: {} })).toEqual([]);
   });
 });

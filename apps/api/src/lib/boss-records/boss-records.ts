@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { Database, bossRecords } from "@runeprofile/db";
-import { CollectionLogPage } from "@runeprofile/runescape";
+import { COLLECTION_LOG_TABS, CollectionLogPage } from "@runeprofile/runescape";
 
 // Chat Commands keys are lowercase boss names ("theatre of blood hard mode").
 // Bounded so a client can't grow the row without limit.
@@ -134,4 +134,31 @@ export function resolvePageCounters(
       value,
     };
   });
+}
+
+export type PagePersonalBest = {
+  page: string;
+  label: string;
+  seconds: number;
+};
+
+/**
+ * The personal bests collection log pages have a line for. Everything else
+ * stays private: Chat Commands stores whatever name a chat message claims, so
+ * the raw records hold arbitrary (often offensive) text.
+ */
+export function resolvePersonalBests(
+  records: Pick<BossRecords, "personalBests"> | null,
+): PagePersonalBest[] {
+  if (!records) return [];
+  return COLLECTION_LOG_TABS.flatMap((tab) => tab.pages).flatMap((page) =>
+    resolvePageCounters(page, {
+      killCounts: {},
+      personalBests: records.personalBests,
+    }).flatMap(({ type, label, value }) =>
+      type === "pb" && value !== null
+        ? [{ page: page.name, label, seconds: value }]
+        : [],
+    ),
+  );
 }
