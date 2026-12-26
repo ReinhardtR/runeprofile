@@ -123,7 +123,7 @@ export const PetObtainedEventSchema = z.object({
   type: z.literal(ActivityEventType.PET_OBTAINED),
   data: z.object({
     itemId: z.number(),
-    /** How many of this pet the player has obtained, this one included. */
+    /** 1 for a first pet, or how many a duplicate brings the player to. */
     count: z.number().int().min(1),
   }),
 });

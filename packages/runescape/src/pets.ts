@@ -32,6 +32,7 @@ export const PET_NPCS: Record<number, string[]> = {
   21992: ["Vorkath"],
   22746: ["Alchemical Hydra"],
   23495: ["Sarachnis"],
+  24491: ["The Nightmare", "Phosani's Nightmare"],
   26348: ["Nex"],
   27590: ["Phantom Muspah"],
   28246: ["The Whisperer"],

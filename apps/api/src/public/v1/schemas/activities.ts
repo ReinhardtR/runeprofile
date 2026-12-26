@@ -44,7 +44,7 @@ const PetObtainedData = z.object({
   itemId: z.number().openapi({ description: "Collection log item ID" }),
   count: z.number().openapi({
     description:
-      "How many of this pet the player has obtained, this one included. 1 is a first pet, which also has a new_item_obtained activity",
+      "1 for a first pet, which also has a new_item_obtained activity. For a duplicate, how many of the pet the player has now obtained",
   }),
 });
 

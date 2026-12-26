@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { findDiscrepantActivityIds } from "@/lib/discrepant-activities";
 import { invalidateDiffCache } from "@/lib/invalidate-diff-cache";
 import { requireAdmin } from "@/lib/require-admin";
 import {
@@ -150,7 +151,7 @@ export async function getDiscrepancyDetails(
  * Reconcile discrepancies for an account by:
  * 1. Deleting items that shouldn't exist (realQuantity = 0)
  * 2. Updating quantities for items that have wrong quantities
- * 3. Deleting associated new_item_obtained activities for removed items
+ * 3. Deleting the activities this makes false
  * 4. Removing the discrepancy from KV
  */
 export async function reconcileDiscrepancy(accountId: string): Promise<{
@@ -175,27 +176,11 @@ export async function reconcileDiscrepancy(accountId: string): Promise<{
     (item) => item.realQuantity > 0,
   );
 
-  // Get activity IDs for items being deleted
   const itemIdsToDelete = itemsToDelete.map((item) => item.itemId);
-  const activitiesToDelete =
-    itemIdsToDelete.length > 0
-      ? await db
-          .select({ id: activities.id, data: activities.data })
-          .from(activities)
-          .where(
-            and(
-              eq(activities.accountId, accountId),
-              inArray(activities.type, ["new_item_obtained", "pet_obtained"]),
-            ),
-          )
-      : [];
-
-  const activityIdsToDelete = activitiesToDelete
-    .filter((a) => {
-      const data = a.data as { itemId: number };
-      return itemIdsToDelete.includes(data.itemId);
-    })
-    .map((a) => a.id);
+  const activityIdsToDelete = await findDiscrepantActivityIds(
+    accountId,
+    discrepancy.items,
+  );
 
   // Execute deletions and updates
   const operations: Promise<unknown>[] = [];
@@ -547,12 +532,10 @@ export async function getDetailsAndMaybeReconcile(accountId: string): Promise<
 
   const itemIdsToDelete = itemsToDelete.map((item) => item.itemId);
 
-  const activityIdsToDelete = matchingActivities
-    .filter((a) => {
-      const data = a.data as { itemId: number };
-      return itemIdsToDelete.includes(data.itemId);
-    })
-    .map((a) => a.id);
+  const activityIdsToDelete = await findDiscrepantActivityIds(
+    accountId,
+    discrepancy.items,
+  );
 
   // Execute deletions and updates
   const operations: Promise<unknown>[] = [];
