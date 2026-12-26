@@ -209,6 +209,15 @@ describe("KC milestones", () => {
     expect(await logged()).toEqual([]);
   });
 
+  test("a count that catches up is not logged, now or later", async () => {
+    await sync({ venenatis: 700 });
+    expect(await sync({ venenatis: 1_606 })).toEqual([]);
+    expect(await sync({ venenatis: 1_607 })).toEqual([]);
+    expect(await sync({ venenatis: 2_500 })).toEqual([
+      milestone("Venenatis", 2_500),
+    ]);
+  });
+
   test("logs nothing on a force resync, and not later either", async () => {
     await sync({ zulrah: 499 });
     await recordBossRecords(
