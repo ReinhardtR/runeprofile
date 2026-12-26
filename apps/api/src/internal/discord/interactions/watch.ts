@@ -16,7 +16,8 @@ import {
   type ActivityFormat,
   type ActivityThresholdConfig,
   type ChannelActivityFilters,
-  PASS_EVERYTHING_CHANNEL_SETTINGS,
+  DEFAULT_CHANNEL_SETTINGS,
+  PASS_EVERYTHING_FILTERS,
   getActivityThresholdConfig,
   parseThresholdInput,
 } from "@runeprofile/runescape";
@@ -41,8 +42,8 @@ import {
   applyThreshold,
   getActivityTypeLabel,
   getChannelSettings,
+  hasDefaultFilters,
   removeFilter,
-  resetChannelFilters,
   saveChannelSettings,
 } from "~/internal/discord/watch/filter";
 import {
@@ -246,7 +247,7 @@ export const command_watch = factory.autocomplete(
                 c.sub.command === "allow" ? "allowlist" : "blocklist";
               const current = await getChannelSettings({ db, channelId });
               const { settings, notice } = applyListFilter(
-                current.settings,
+                current,
                 activityType,
                 mode,
               );
@@ -279,7 +280,7 @@ export const command_watch = factory.autocomplete(
 
               const current = await getChannelSettings({ db, channelId });
               const { settings } = applyThreshold(
-                current.settings,
+                current,
                 activityType,
                 value,
               );
@@ -293,7 +294,7 @@ export const command_watch = factory.autocomplete(
               const kind = (c.var.filter ?? "all") as RemoveFilterKind;
               const current = await getChannelSettings({ db, channelId });
               const { settings, removed, notice } = removeFilter(
-                current.settings,
+                current,
                 activityType,
                 kind,
               );
@@ -314,31 +315,30 @@ export const command_watch = factory.autocomplete(
               return c.res(notice ? `${reply}\n\n${notice}` : reply);
             }
             case "list": {
-              const { settings, isDefault } = await getChannelSettings({
-                db,
-                channelId,
-              });
-              const prefix = isDefault
+              const settings = await getChannelSettings({ db, channelId });
+              const prefix = hasDefaultFilters(settings)
                 ? "This channel uses the default filters.\n\n"
                 : "";
               return c.res(prefix + formatFilters(settings.filters));
             }
             case "reset": {
-              await resetChannelFilters({ db, channelId });
-              const { settings } = await getChannelSettings({ db, channelId });
-              return c.res(
-                `Reset to the default filters.\n\n${formatFilters(settings.filters)}`,
-              );
-            }
-            case "clear": {
-              const { settings } = await getChannelSettings({ db, channelId });
-              const { filters } = structuredClone(
-                PASS_EVERYTHING_CHANNEL_SETTINGS,
-              );
+              const settings = await getChannelSettings({ db, channelId });
+              const { filters } = DEFAULT_CHANNEL_SETTINGS;
               await saveChannelSettings({
                 db,
                 channelId,
                 settings: { ...settings, filters },
+              });
+              return c.res(
+                `Reset to the default filters.\n\n${formatFilters(filters)}`,
+              );
+            }
+            case "clear": {
+              const settings = await getChannelSettings({ db, channelId });
+              await saveChannelSettings({
+                db,
+                channelId,
+                settings: { ...settings, filters: PASS_EVERYTHING_FILTERS },
               });
               return c.res(
                 "Cleared all activity filters. All activity types will be sent.",
@@ -354,7 +354,7 @@ export const command_watch = factory.autocomplete(
           switch (c.sub.command) {
             case "format": {
               const format = c.var.format as ActivityFormat;
-              const { settings } = await getChannelSettings({ db, channelId });
+              const settings = await getChannelSettings({ db, channelId });
               await saveChannelSettings({
                 db,
                 channelId,

@@ -7,11 +7,7 @@ import {
   discordChannelSettings,
   discordWatches,
 } from "@runeprofile/db";
-import {
-  type ActivityEvent,
-  ActivityEventType,
-  PASS_EVERYTHING_CHANNEL_SETTINGS,
-} from "@runeprofile/runescape";
+import { type ActivityEvent, ActivityEventType } from "@runeprofile/runescape";
 
 import { sendActivityMessages } from "~/internal/discord/messages/send";
 
@@ -231,7 +227,7 @@ describe("sendActivityMessages", () => {
   test("sends embeds to a channel that asked for them, drawing nothing", async () => {
     await db.insert(discordChannelSettings).values({
       channelId: "c-player",
-      settings: { ...PASS_EVERYTHING_CHANNEL_SETTINGS, format: "embeds" },
+      settings: { version: 2, format: "embeds" },
     });
 
     await send(levelUps(2), toPlayer);

@@ -184,7 +184,7 @@ export async function sendActivityMessages(params: {
       }
 
       try {
-        let useCards = format !== "embeds" && !refusals.isPaused("images");
+        let useCards = format === "cards" && !refusals.isPaused("images");
 
         // One message's worth at a time, and each message's cards drawn
         // only once the one before it is out, so a batch that gets cut off

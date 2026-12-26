@@ -4,7 +4,7 @@ import * as t from "drizzle-orm/pg-core";
 import {
   ActivityEvent,
   ActivityEventTypeValue,
-  DiscordChannelSettings,
+  StoredDiscordChannelSettings,
 } from "@runeprofile/runescape";
 
 import { createdAt, lower, updatedAt } from "./helpers";
@@ -298,7 +298,7 @@ export const discordChannelSettings = t.pgTable("discord_channel_settings", {
   channelId: t.text().notNull().primaryKey(),
   // Full per-channel settings document, validated against
   // DiscordChannelSettingsSchema (@runeprofile/runescape) on read/write.
-  settings: t.jsonb().notNull().$type<DiscordChannelSettings>(),
+  settings: t.jsonb().notNull().$type<StoredDiscordChannelSettings>(),
   updatedAt,
   createdAt,
 });

@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { discordChannelSettings } from "@runeprofile/db";
 import {
   ActivityEventType,
-  DEFAULT_CHANNEL_SETTINGS,
-  PASS_EVERYTHING_CHANNEL_SETTINGS,
+  PASS_EVERYTHING_FILTERS,
 } from "@runeprofile/runescape";
 
 import { factory } from "~/internal/discord/factory";
@@ -100,13 +99,16 @@ beforeEach(async () => {
   `);
 });
 
+const blockMaxed = () =>
+  filter("block", [
+    { type: STRING, name: "activity", value: ActivityEventType.MAXED },
+  ]);
+
 describe("/watch format", () => {
   test("switches a channel to embeds and back, keeping its filters", async () => {
-    await filter("block", [
-      { type: STRING, name: "activity", value: ActivityEventType.MAXED },
-    ]);
+    await blockMaxed();
     const { filters } = (await savedSettings())!;
-    expect(filters.types).toEqual([ActivityEventType.MAXED]);
+    expect(filters?.types).toEqual([ActivityEventType.MAXED]);
 
     expect(await setFormat("embeds")).toContain("now sent as embeds");
     expect(await savedSettings()).toEqual({
@@ -116,39 +118,43 @@ describe("/watch format", () => {
     });
 
     expect(await setFormat("cards")).toContain("now sent as image cards");
-    expect(await savedSettings()).toEqual({
-      version: 2,
-      filters,
-      format: "cards",
-    });
+    expect(await savedSettings()).toEqual({ version: 2, filters });
   });
 
-  test("survives every change to the filters", async () => {
+  test("stays whatever happens to the filters", async () => {
     await setFormat("embeds");
 
     await filter("clear");
     expect(await savedSettings()).toEqual({
-      ...PASS_EVERYTHING_CHANNEL_SETTINGS,
+      version: 2,
+      filters: PASS_EVERYTHING_FILTERS,
       format: "embeds",
     });
 
-    await filter("block", [
-      { type: STRING, name: "activity", value: ActivityEventType.MAXED },
-    ]);
+    await blockMaxed();
     expect(await savedSettings()).toMatchObject({ format: "embeds" });
 
     await filter("reset");
-    expect(await savedSettings()).toEqual({
-      ...DEFAULT_CHANNEL_SETTINGS,
-      format: "embeds",
-    });
+    expect(await savedSettings()).toEqual({ version: 2, format: "embeds" });
+  });
+
+  test("leaves a channel on the default filters", async () => {
+    await setFormat("embeds");
+    // Not stored, so the channel follows the defaults when those change.
+    expect(await savedSettings()).toEqual({ version: 2, format: "embeds" });
+    expect(await filter("list")).toContain("uses the default filters");
+
+    await setFormat("cards");
+    expect(await savedSettings()).toBeUndefined();
   });
 });
 
 test("/watch filter reset forgets a channel that only had filters", async () => {
   await filter("clear");
   expect(await savedSettings()).toBeDefined();
+  expect(await filter("list")).not.toContain("uses the default filters");
 
   await filter("reset");
   expect(await savedSettings()).toBeUndefined();
+  expect(await filter("list")).toContain("uses the default filters");
 });
