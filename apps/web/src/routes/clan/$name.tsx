@@ -136,7 +136,7 @@ function RouteComponent() {
         </div>
         {/* Days and times are in the visitor's time zone, which the server
             doesn't know. */}
-        <ClientOnly fallback={<ClanFeedSkeleton />}>
+        <ClientOnly fallback={<TabSkeleton tab={tab} />}>
           {tab === "members" ? (
             <ClanMembers name={name} />
           ) : (
@@ -151,18 +151,26 @@ function RouteComponent() {
 
 function PendingComponent() {
   const { name } = Route.useParams();
+  const { tab } = Route.useSearch();
   return (
     <>
       <Header />
       <main className="mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-6">
         <ClanSpotlight name={name} clan={undefined} moments={undefined} />
         <Skeleton className="mb-9 mt-8 h-7 w-48" />
-        <ClanFeedSkeleton />
+        <TabSkeleton tab={tab} />
       </main>
       <Footer />
     </>
   );
 }
+
+const TabSkeleton = ({ tab }: Pick<ClanSearch, "tab">) =>
+  tab === "members" ? (
+    <Skeleton className="h-64 w-full" />
+  ) : (
+    <ClanFeedSkeleton />
+  );
 
 function Tab({
   isActive,

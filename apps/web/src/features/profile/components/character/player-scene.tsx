@@ -136,20 +136,30 @@ const fetchModelFiles = (username: string): ModelFiles => ({
 
 /** A model is about 100 KB, so only the latest few are kept. */
 const MAX_PRELOADED = 12;
-const preloadedFiles = new Map<string, ModelFiles>();
+/** Short, so a player who has synced since doesn't show in their old gear. */
+const PRELOAD_TTL_MS = 60_000;
+const preloaded = new Map<string, { files: ModelFiles; at: number }>();
+
+function getPreloadedFiles(username: string) {
+  const entry = preloaded.get(username);
+  return entry && Date.now() - entry.at < PRELOAD_TTL_MS
+    ? entry.files
+    : undefined;
+}
 
 /** Downloads a player's model ahead of showing it. */
 export function preloadPlayerModel(username: string) {
-  if (preloadedFiles.has(username)) return;
-  const files = fetchModelFiles(username);
-  preloadedFiles.set(username, files);
+  if (getPreloadedFiles(username)) return;
+  const entry = { files: fetchModelFiles(username), at: Date.now() };
+  preloaded.delete(username);
+  preloaded.set(username, entry);
   // Tried again when it is really needed.
-  Promise.all([files.player, files.pet]).catch(() =>
-    preloadedFiles.delete(username),
-  );
-  if (preloadedFiles.size > MAX_PRELOADED) {
-    const [oldest] = preloadedFiles.keys();
-    preloadedFiles.delete(oldest!);
+  Promise.all([entry.files.player, entry.files.pet]).catch(() => {
+    if (preloaded.get(username) === entry) preloaded.delete(username);
+  });
+  if (preloaded.size > MAX_PRELOADED) {
+    const [oldest] = preloaded.keys();
+    preloaded.delete(oldest!);
   }
 }
 
@@ -250,6 +260,7 @@ const Model = React.memo(
     const [playerModel, setPlayerModel] = useState<Object3D>();
     const [petModel, setPetModel] = useState<Object3D>();
 
+    const hasModelRef = useRef(false);
     const animationTimeRef = useRef(0);
     const animator = useModelAnimator();
     // Needed because the canvas stops drawing on its own while paused.
@@ -259,6 +270,8 @@ const Model = React.memo(
       // A load that finishes after the username has moved on must not replace
       // the model of whoever is on screen now.
       let current = true;
+      // The pet on screen is still the previous player's until this is true.
+      let isPetSettled = false;
       const show = (
         object: Object3D | null,
         set: (value: Object3D | undefined) => void,
@@ -268,29 +281,36 @@ const Model = React.memo(
       };
 
       // A preloaded player is there right away, and takes over without a gap.
-      const grace = setTimeout(() => {
-        setPlayerModel(undefined);
-        setPetModel(undefined);
-        onLoadingChange?.(true);
-      }, SWAP_GRACE_MS);
+      const grace = setTimeout(
+        () => {
+          setPlayerModel(undefined);
+          if (!isPetSettled) setPetModel(undefined);
+          onLoadingChange?.(true);
+        },
+        hasModelRef.current ? SWAP_GRACE_MS : 0,
+      );
 
-      const files = preloadedFiles.get(username) ?? fetchModelFiles(username);
+      const files = getPreloadedFiles(username) ?? fetchModelFiles(username);
 
       loadPlayerModel(username, files.player).then((object) => {
         show(object, setPlayerModel);
         if (!current) return;
+        if (!isPetSettled) setPetModel(undefined);
         clearTimeout(grace);
         onLoadingChange?.(false);
       });
 
       files.pet
         .then(async (bytes) => {
-          show(bytes && (await loadModel(bytes.slice(0))).object, setPetModel);
+          const pet = bytes && (await loadModel(bytes.slice(0))).object;
+          isPetSettled = true;
+          show(pet, setPetModel);
         })
         .catch((error) => {
           // A missing pet is answered 204 and handled above, so reaching here
           // means the pet itself failed. The character still renders.
           console.error(`Error loading pet model for ${username}.`, error);
+          isPetSettled = true;
           show(null, setPetModel);
         });
 
@@ -301,6 +321,7 @@ const Model = React.memo(
     }, [username, onLoadingChange]);
 
     React.useLayoutEffect(() => {
+      hasModelRef.current = !!playerModel;
       if (playerModel) animator.track(playerModel);
       if (petModel) animator.track(petModel);
       invalidate();
