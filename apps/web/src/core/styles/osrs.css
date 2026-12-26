@@ -12,7 +12,7 @@
   .osrs-panel {
     border: 3px solid transparent;
     border-image: url("~/core/assets/osrs/frame.png") 30 / 15px repeat;
-    background: url("~/core/assets/osrs/stone.png") padding-box;
+    background: var(--panel-fill, url("~/core/assets/osrs/stone.png")) padding-box;
     font-family: var(--font-runescape);
   }
 

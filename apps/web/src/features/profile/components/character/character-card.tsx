@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useAtom } from "jotai";
 import { Info, Pause, Play } from "lucide-react";
 
+import { Cosmetics, SupporterBadge } from "@runeprofile/runescape";
+
 import { Profile } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
 import ClanRankIcons from "~/core/assets/clan-rank-icons.json";
@@ -9,6 +11,7 @@ import {
   PlayerModel,
   isAnimatingAtom,
 } from "~/features/profile/components/character/player-scene";
+import { Badge, ModelBackdrop, StyledName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { DetailList, Panel } from "~/shared/components/osrs";
 import {
@@ -33,11 +36,18 @@ type CharacterCardProps = {
     | "createdAt"
     | "updatedAt"
   >;
+  cosmetics?: Cosmetics;
+  badge?: SupporterBadge;
   className?: string;
 };
 
 /** The player's 3D model with their name, and links to their clan and group. */
-export function CharacterCard({ profile, className }: CharacterCardProps) {
+export function CharacterCard({
+  profile,
+  cosmetics,
+  badge,
+  className,
+}: CharacterCardProps) {
   const { username, accountType, clan, groupName } = profile;
   const [isAnimating, setIsAnimating] = useAtom(isAnimatingAtom);
 
@@ -48,6 +58,12 @@ export function CharacterCard({ profile, className }: CharacterCardProps) {
     <Panel className={cn("flex flex-col", className)}>
       {/* A faint vignette, so the player doesn't stand on a flat fill. */}
       <div className="absolute inset-[7px] bg-[radial-gradient(ellipse_72%_66%_at_50%_52%,rgb(255_255_255/0.0175),transparent_45%,rgb(0_0_0/0.25))]" />
+      {cosmetics?.backdrop && (
+        <ModelBackdrop
+          backdrop={cosmetics.backdrop}
+          isAnimating={isAnimating}
+        />
+      )}
 
       <header className="pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-xl font-bold leading-none text-osrs-white">
         <GameIcon
@@ -56,7 +72,10 @@ export function CharacterCard({ profile, className }: CharacterCardProps) {
           size={18}
           className="drop-shadow-solid"
         />
-        <h1>{username}</h1>
+        <h1>
+          <StyledName username={username} effect={cosmetics?.nameEffect} />
+        </h1>
+        {badge && <Badge badge={badge} />}
       </header>
 
       <div className="relative min-h-0 flex-1">

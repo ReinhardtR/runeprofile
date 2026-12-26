@@ -1,6 +1,8 @@
 import React from "react";
 
 import {
+  Cosmetics,
+  SupporterBadge,
   getCombatAchievementTierReached,
   toCombatAchievementAccount,
 } from "@runeprofile/runescape";
@@ -29,6 +31,7 @@ import {
   getProgressClass,
 } from "~/features/profile/utils/collection-log";
 import { getCombatAchievementProgress } from "~/features/profile/utils/combat-achievements";
+import { panelTextureStyle } from "~/features/supporter";
 import { PanelCount } from "~/shared/components/osrs";
 import { base64ImgSrc, cn, getCollectionLogRankIcon } from "~/shared/utils";
 
@@ -36,11 +39,15 @@ export function ProfileView({
   profile,
   search,
   updateSearch,
+  cosmetics,
+  badge,
   className,
 }: {
   profile: Profile;
   search: ProfileSearch;
   updateSearch: UpdateProfileSearch;
+  cosmetics?: Cosmetics;
+  badge?: SupporterBadge;
   className?: string;
 }) {
   const activeTab = search.tab ?? "skills";
@@ -73,13 +80,14 @@ export function ProfileView({
 
   return (
     <div
+      style={panelTextureStyle(cosmetics?.panelTexture)}
       className={cn(
         "flex w-full min-w-0 flex-col items-center justify-center gap-8 py-16 xl:flex-row xl:gap-4",
         className,
       )}
     >
       <div className="flex flex-wrap justify-center gap-4 xl:flex-col">
-        <CharacterCard profile={profile} />
+        <CharacterCard profile={profile} cosmetics={cosmetics} badge={badge} />
         <StatsPanel
           profile={profile}
           activeTab={activeTab}

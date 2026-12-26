@@ -4,6 +4,10 @@ import { LoaderCircle } from "lucide-react";
 import React from "react";
 
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
+import {
+  ClanBranding,
+  ClanLinks,
+} from "~/features/clan/components/clan-branding";
 import { PlayerName } from "~/features/clan/components/player-name";
 import { Clan, ClanMember, ClanMoment } from "~/features/clan/queries";
 import {
@@ -36,6 +40,7 @@ export function ClanSpotlight({
   name,
   clan,
   moments,
+  branding,
   heading: Heading = "h1",
 }: {
   name: string;
@@ -43,6 +48,7 @@ export function ClanSpotlight({
   clan: Clan | undefined;
   /** Left out while they are loading. Without any, the leaders are shown. */
   moments: ClanMoment[] | undefined;
+  branding?: ClanBranding;
   heading?: "h1" | "h3";
 }) {
   // The moments can arrive between the server's render and the browser's first,
@@ -67,17 +73,38 @@ export function ClanSpotlight({
   return (
     <section className="flex overflow-hidden rounded-lg border bg-card max-lg:flex-col">
       <div className="relative h-[330px] min-w-0 bg-[radial-gradient(ellipse_at_50%_65%,rgb(255_255_255/0.07),transparent_65%)] lg:h-[450px] lg:flex-1">
-        <div className="absolute left-5 top-5 z-10">
-          <Heading className="text-4xl font-bold leading-none text-secondary-foreground">
-            {clan?.name ?? name}
-          </Heading>
-          {clan ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              {clan.total} {clan.total === 1 ? "member" : "members"}
-            </p>
-          ) : (
-            <Skeleton className="mt-2 h-5 w-20" />
+        {branding?.bannerUrl && (
+          <>
+            <img
+              src={branding.bannerUrl}
+              alt=""
+              className="absolute inset-0 size-full object-cover"
+            />
+            {/* Keeps the name and the player readable on any picture. */}
+            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/0.65),rgb(0_0_0/0.25)_45%,rgb(0_0_0/0.6))]" />
+          </>
+        )}
+        <div className="absolute left-5 top-5 z-10 flex items-start gap-x-4">
+          {branding?.logoUrl && (
+            <img
+              src={branding.logoUrl}
+              alt=""
+              className="size-16 rounded-md border border-white/10 object-cover shadow-md"
+            />
           )}
+          <div>
+            <Heading className="text-4xl font-bold leading-none text-secondary-foreground">
+              {clan?.name ?? name}
+            </Heading>
+            {clan ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {clan.total} {clan.total === 1 ? "member" : "members"}
+              </p>
+            ) : (
+              <Skeleton className="mt-2 h-5 w-20" />
+            )}
+            {branding?.links && <ClanLinks links={branding.links} />}
+          </div>
         </div>
         {current?.icon && (
           <PixelIcon
