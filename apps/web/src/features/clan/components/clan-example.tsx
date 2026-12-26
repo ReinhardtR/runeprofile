@@ -3,19 +3,21 @@ import { Link } from "@tanstack/react-router";
 import React from "react";
 
 import { ClanSpotlight } from "~/features/clan/components/clan-spotlight";
-import { clanQueryOptions } from "~/features/clan/queries";
+import { exampleClanQueryOptions } from "~/features/clan/queries";
 import { buttonVariants } from "~/shared/components/ui/button";
 import { cn } from "~/shared/utils";
 
-const EXAMPLE_CLAN = "The Pax";
+/** Shown while loading. The API decides which clan it really is. */
+const PLACEHOLDER_NAME = "The Pax";
 
 /** A real clan's spotlight, loaded once the visitor scrolls near it. */
 export function ClanExample({ className }: { className?: string }) {
   const [ref, isNear] = useIsNear();
-  const { data: clan, isError } = useQuery({
-    ...clanQueryOptions({ name: EXAMPLE_CLAN }),
+  const { data, isError } = useQuery({
+    ...exampleClanQueryOptions(),
     enabled: isNear,
   });
+  const name = data?.clan.name ?? PLACEHOLDER_NAME;
 
   if (isError) return null;
   return (
@@ -34,13 +36,18 @@ export function ClanExample({ className }: { className?: string }) {
         </div>
         <Link
           to="/clan/$name"
-          params={{ name: EXAMPLE_CLAN }}
+          params={{ name }}
           className={buttonVariants({ variant: "outline" })}
         >
-          View {EXAMPLE_CLAN}
+          View {name}
         </Link>
       </div>
-      <ClanSpotlight name={EXAMPLE_CLAN} clan={clan} heading="h3" />
+      <ClanSpotlight
+        name={name}
+        clan={data?.clan}
+        moments={data?.moments}
+        heading="h3"
+      />
     </section>
   );
 }

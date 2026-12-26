@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { useHydrated } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
 import { LoaderCircle } from "lucide-react";
@@ -6,12 +5,7 @@ import React from "react";
 
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { PlayerName } from "~/features/clan/components/player-name";
-import {
-  Clan,
-  ClanMember,
-  ClanMoment,
-  clanMomentsQueryOptions,
-} from "~/features/clan/queries";
+import { Clan, ClanMember, ClanMoment } from "~/features/clan/queries";
 import {
   PlayerModel,
   isAnimatingAtom,
@@ -40,29 +34,28 @@ type Highlight = {
 export function ClanSpotlight({
   name,
   clan,
+  moments,
   heading: Heading = "h1",
 }: {
   name: string;
   /** Left out while it is loading. */
   clan: Clan | undefined;
+  /** Left out while they are loading. Without any, the leaders are shown. */
+  moments: ClanMoment[] | undefined;
   heading?: "h1" | "h3";
 }) {
-  const { data: moments, isPending: isLoading } = useQuery({
-    ...clanMomentsQueryOptions({ name }),
-    enabled: !!clan,
-  });
   // The moments can arrive between the server's render and the browser's first,
   // which have to be the same.
-  const isPending = !useHydrated() || !clan || isLoading;
+  const isPending = !useHydrated() || !clan || !moments;
   const isAnimating = useAtomValue(isAnimatingAtom);
   const [selected, setSelected] = React.useState(0);
 
-  const isQuiet = !isPending && !moments?.length;
+  const isQuiet = !isPending && moments.length === 0;
   const highlights = isPending
     ? []
     : isQuiet
       ? clan.members.map(toLeader)
-      : (moments ?? []).map(toHighlight);
+      : moments.map(toHighlight);
   const current = highlights[selected] ?? highlights[0];
 
   const [loadedPlayer, setLoadedPlayer] = React.useState<string>();

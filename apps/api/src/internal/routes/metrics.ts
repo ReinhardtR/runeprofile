@@ -1,6 +1,8 @@
 import { drizzle } from "@runeprofile/db";
 import { FRONTPAGE_EVENT, isFrontpageEventLive } from "@runeprofile/runescape";
 
+import { getClanMembersWithPagination } from "~/lib/clan/get-clan-members";
+import { getClanMoments } from "~/lib/clan/get-clan-moments";
 import { newRouter } from "~/lib/helpers";
 import { edgeCache } from "~/lib/logging";
 import {
@@ -9,6 +11,9 @@ import {
 } from "~/lib/metrics/get-event-leaderboards";
 import { getMetrics } from "~/lib/metrics/get-metrics";
 import { STATUS } from "~/lib/status";
+
+/** The clan shown on the frontpage. */
+const EXAMPLE_CLAN = "The Pax";
 
 export const metricsRouter = newRouter()
   .get(
@@ -26,6 +31,30 @@ export const metricsRouter = newRouter()
       const metrics = await getMetrics(db);
 
       return c.json(metrics, STATUS.OK);
+    },
+  )
+  .get(
+    "/example-clan",
+    // An example doesn't have to be up to date, so it is kept for hours where
+    // the clan's own page keeps minutes.
+    edgeCache({
+      cacheName: "example-clan",
+      cacheControl: "public, max-age=3600, s-maxage=21600",
+    }),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+
+      const [clan, { moments }] = await Promise.all([
+        getClanMembersWithPagination(db, EXAMPLE_CLAN, { limit: 5 }),
+        getClanMoments({
+          db,
+          kv: c.env.KV,
+          clanName: EXAMPLE_CLAN,
+          waitUntil: (promise) => c.executionCtx.waitUntil(promise),
+        }),
+      ]);
+
+      return c.json({ clan: { ...clan, name: EXAMPLE_CLAN }, moments });
     },
   )
   .get("/event-leaderboards", async (c) => {
@@ -54,5 +83,8 @@ export const metricsRouter = newRouter()
 
     c.header("Cache-Control", "public, max-age=60");
     // Entries written before updatedAt existed lack it.
-    return c.json({ ...leaderboards, updatedAt: leaderboards.updatedAt ?? null }, STATUS.OK);
+    return c.json(
+      { ...leaderboards, updatedAt: leaderboards.updatedAt ?? null },
+      STATUS.OK,
+    );
   });

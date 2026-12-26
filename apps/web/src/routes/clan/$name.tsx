@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   ClientOnly,
   createFileRoute,
@@ -86,6 +86,9 @@ function RouteComponent() {
   const { tab, activity } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: clan } = useSuspenseQuery(clanQueryOptions({ name }));
+  const { data: moments, isError: hasNoMoments } = useQuery(
+    clanMomentsQueryOptions({ name }),
+  );
 
   const updateSearch = (search: ClanSearch) =>
     navigate({ search, replace: true, resetScroll: false });
@@ -94,7 +97,12 @@ function RouteComponent() {
     <>
       <Header />
       <main className="mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-6">
-        <ClanSpotlight key={name} name={name} clan={clan} />
+        <ClanSpotlight
+          key={name}
+          name={name}
+          clan={clan}
+          moments={hasNoMoments ? [] : moments}
+        />
         <div className="mb-5 mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b">
           <div role="tablist" className="flex gap-x-6">
             <Tab isActive={!tab} onClick={() => updateSearch({})}>
@@ -147,7 +155,7 @@ function PendingComponent() {
     <>
       <Header />
       <main className="mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-6">
-        <ClanSpotlight name={name} clan={undefined} />
+        <ClanSpotlight name={name} clan={undefined} moments={undefined} />
         <Skeleton className="mb-9 mt-8 h-7 w-48" />
         <ClanFeedSkeleton />
       </main>

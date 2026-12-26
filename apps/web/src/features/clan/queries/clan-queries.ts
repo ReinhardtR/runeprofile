@@ -7,6 +7,7 @@ import {
   getClanActivities,
   getClanMembers,
   getClanMoments,
+  getExampleClan,
 } from "~/core/api";
 
 /** Enough to stand in for the moments in a week without any. */
@@ -18,6 +19,14 @@ export const clanQueryOptions = ({ name }: { name: string }) =>
   queryOptions({
     queryKey: ["clan", name],
     queryFn: () => getClanMembers({ name, limit: LEADER_COUNT }),
+  });
+
+/** The clan on the homepage, with its moments. Cached for hours. */
+export const exampleClanQueryOptions = () =>
+  queryOptions({
+    queryKey: ["example-clan"],
+    queryFn: getExampleClan,
+    retry: false,
   });
 
 export const clanMembersQueryOptions = ({ name }: { name: string }) =>
