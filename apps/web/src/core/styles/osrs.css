@@ -1,0 +1,170 @@
+/*
+ * The in-game interface look: sprites from the Dark Vanilla resource pack
+ * (github.com/nickyGyul/pack-dark-vanilla-nichy).
+ *
+ * Two rules keep it crisp, and everything here depends on them:
+ *  - Sprites are drawn at their native size (one sprite pixel = one CSS pixel),
+ *    or at whole multiples. Fractional scaling is what makes pixel art muddy.
+ *  - The RuneScape font sits on a 16px grid, so .osrs-text is 16px and
+ *    .osrs-title is 32px. Sizes in between land between pixels and blur.
+ *
+ * Kept in the components layer so utility classes can override any of it.
+ */
+@layer components {
+  .osrs-text,
+  .osrs-title {
+    font-family: var(--font-runescape);
+    text-shadow: 1px 1px 0 #000;
+  }
+
+  .osrs-text {
+    font-size: 16px;
+    line-height: 16px;
+  }
+
+  .osrs-title {
+    font-size: 32px;
+    line-height: 32px;
+    font-weight: bold;
+    text-shadow: 2px 2px 0 #000;
+  }
+
+  /* The window: metal frame around a tiled stone fill. */
+  .osrs-panel {
+    border: 7px solid transparent;
+    border-image: url("~/core/assets/osrs/frame.png") 10 / 10px repeat;
+    background:
+      linear-gradient(rgb(0 0 0 / 0) 60%, rgb(0 0 0 / 0.18)) padding-box,
+      url("~/core/assets/osrs/stone.png") padding-box;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.45));
+  }
+
+  /* A recessed area inside a panel, for lists and readouts. */
+  .osrs-well {
+    border: 1px solid #0c0c0b;
+    box-shadow: inset 0 0 0 1px #3d3c38;
+    padding: 1px;
+    background-color: rgb(0 0 0 / 0.22);
+  }
+
+  /* A flat stone button. Also the skill tile. */
+  .osrs-button {
+    border: 4px solid transparent;
+    border-image: url("~/core/assets/osrs/button.png") 8 fill / 8px repeat;
+    image-rendering: pixelated;
+  }
+
+  button.osrs-button:hover,
+  a.osrs-button:hover,
+  .osrs-button[data-state="open"] {
+    border-image-source: url("~/core/assets/osrs/button-hover.png");
+  }
+
+  /* A square button with metal corners. */
+  .osrs-plate {
+    border: 4px solid transparent;
+    border-image: url("~/core/assets/osrs/plate.png") 9 / 9px repeat;
+    background: rgb(255 255 255 / 0.03) padding-box;
+    image-rendering: pixelated;
+  }
+
+  button.osrs-plate:hover {
+    background-color: rgb(255 255 255 / 0.08);
+  }
+
+  .osrs-plate[data-selected="true"] {
+    background-color: rgb(255 255 255 / 0.14);
+  }
+
+  /* The rounded stones that switch side panels in game; red when open. */
+  .osrs-stone-tab {
+    border: 4px solid transparent;
+    border-image: url("~/core/assets/osrs/stone-tab.png") 8 fill / 8px stretch;
+    image-rendering: pixelated;
+  }
+
+  .osrs-stone-tab:hover {
+    border-image-source: url("~/core/assets/osrs/stone-tab-hover.png");
+  }
+
+  .osrs-stone-tab:is([data-state="active"], [data-state="on"]) {
+    border-image-source: url("~/core/assets/osrs/stone-tab-selected.png");
+  }
+
+  /* The cut-corner tabs along the top of the collection log. */
+  .osrs-tab {
+    border: 4px solid transparent;
+    border-bottom-width: 1px;
+    border-image: url("~/core/assets/osrs/tab.png") 6 6 1 6 fill / 6px 6px 1px
+      stretch;
+    image-rendering: pixelated;
+  }
+
+  .osrs-tab:hover {
+    border-image-source: url("~/core/assets/osrs/tab-hover.png");
+  }
+
+  .osrs-tab[data-state="on"] {
+    border-image-source: url("~/core/assets/osrs/tab-selected.png");
+  }
+
+  .osrs-scroll-track {
+    width: 16px;
+    background: url("~/core/assets/osrs/scroll-track.png") repeat-y;
+    image-rendering: pixelated;
+  }
+
+  .osrs-scroll-thumb {
+    width: 16px;
+    border-style: solid;
+    border-width: 5px;
+    border-image: url("~/core/assets/osrs/scroll-thumb.png") 5 fill stretch;
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+
+  .osrs-scroll-up,
+  .osrs-scroll-down {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+  }
+
+  .osrs-scroll-up {
+    background: url("~/core/assets/osrs/scroll-up.png");
+  }
+
+  .osrs-scroll-down {
+    background: url("~/core/assets/osrs/scroll-down.png");
+  }
+
+  :is(.osrs-scroll-up, .osrs-scroll-down, .osrs-scroll-thumb):hover {
+    filter: brightness(1.25);
+  }
+
+  /* Progress bar: a lit top half over a shaded bottom half, like the in-game
+     bars. The colour comes from the text colour, so tones are utilities. */
+  .osrs-bar-fill {
+    background:
+      linear-gradient(
+        rgb(255 255 255 / 0.28) 0 1px,
+        rgb(255 255 255 / 0.1) 1px 50%,
+        rgb(0 0 0 / 0.18) 50%
+      ),
+      currentColor;
+  }
+
+  :is(
+    .osrs-button,
+    .osrs-plate,
+    .osrs-stone-tab,
+    .osrs-tab,
+    .osrs-scroll-up,
+    .osrs-scroll-down
+  ):focus-visible {
+    outline: 1px solid var(--osrs-orange);
+    outline-offset: -1px;
+  }
+}
