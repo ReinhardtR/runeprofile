@@ -185,7 +185,7 @@ export async function reconcileDiscrepancy(accountId: string): Promise<{
           .where(
             and(
               eq(activities.accountId, accountId),
-              eq(activities.type, "new_item_obtained"),
+              inArray(activities.type, ["new_item_obtained", "pet_obtained"]),
             ),
           )
       : [];
@@ -294,7 +294,7 @@ export async function removeDiscrepantItems(
       .where(
         and(
           eq(activities.accountId, accountId),
-          eq(activities.type, "new_item_obtained"),
+          inArray(activities.type, ["new_item_obtained", "pet_obtained"]),
         ),
       );
 

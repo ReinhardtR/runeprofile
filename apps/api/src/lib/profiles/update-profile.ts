@@ -262,7 +262,8 @@ export async function updateProfile(
       ),
     ]);
 
-    // A duplicate pet's count is only known once its increase is applied
+    // A duplicate pet's count is only known once its increase is applied. A
+    // force resync only silences diffs against stored data; this is a live drop.
     recordedActivities = [
       ...activityEvents,
       ...checkDuplicatePetEvents(appliedItemDeltas),

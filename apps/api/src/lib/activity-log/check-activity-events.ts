@@ -179,13 +179,20 @@ export function checkNewItemObtainedEvents(
   return events;
 }
 
-/** Pets that just became new collection log items. */
+/**
+ * Pets that just became new collection log items. Always a count of 1, even
+ * when a late log read already shows duplicates: 1 is what marks a first pet.
+ */
 export function checkFirstPetEvents(
   newItemEvents: NewItemObtainedEvent[],
   itemUpdates: ProfileUpdates["items"],
 ): PetObtainedEvent[] {
   const newItemIds = new Set(newItemEvents.map((event) => event.data.itemId));
-  return toPetEvents(itemUpdates.filter((item) => newItemIds.has(item.id)));
+  return toPetEvents(
+    itemUpdates
+      .filter((item) => newItemIds.has(item.id))
+      .map((item) => ({ id: item.id, quantity: 1 })),
+  );
 }
 
 /**

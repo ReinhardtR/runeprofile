@@ -631,6 +631,13 @@ describe("PET EVENTS", () => {
     ).toEqual([{ type: "pet_obtained", data: { itemId: BEAVER, count: 1 } }]);
   });
 
+  test("a new pet is a first pet, however many the log shows", () => {
+    const items = [{ id: BEAVER, quantity: 3, oldQuantity: 0 }];
+    expect(
+      checkFirstPetEvents(checkNewItemObtainedEvents([], items), items),
+    ).toEqual([{ type: "pet_obtained", data: { itemId: BEAVER, count: 1 } }]);
+  });
+
   test("a count raised by reading the log is not a pet drop", () => {
     const items = [{ id: BEAVER, quantity: 2, oldQuantity: 1 }];
     expect(

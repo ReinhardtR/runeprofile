@@ -352,7 +352,7 @@ type CardContent = {
   /** Renders the name with per-character pearlescent hues. */
   namePearl?: boolean;
   /**
-   * The big moments — maxed, Grandmaster, 100m+ drops — get the heavier
+   * The big moments — maxed, Grandmaster, pets, 100m+ drops — get the heavier
    * background wash and an accent sheen without being asked.
    */
   flashy?: boolean;
@@ -457,6 +457,24 @@ function dropTier(
   return { accent: DROP_GOLD, subtitleColor: "#ffd700", nameColor: "#ffd700" };
 }
 
+/**
+ * Pets are rarer than most drops, so they get the flashy background with a
+ * green-to-gold glow, one step below the pearlescent treatment.
+ */
+const PET_TREATMENT: Pick<
+  CardContent,
+  "accent" | "nameColor" | "subtitleColor" | "flashy" | "edgeGradient" | "sheen"
+> = {
+  accent: GREEN,
+  nameColor: "#7ee8a4",
+  subtitleColor: "#ffd75e",
+  flashy: true,
+  edgeGradient:
+    "linear-gradient(to bottom, rgba(74,222,128,1), rgba(255,215,94,1))",
+  sheen:
+    "linear-gradient(115deg, rgba(0,0,0,0) 20%, rgba(74,222,128,0.14) 38%, rgba(160,225,110,0.15) 54%, rgba(255,215,94,0.17) 72%, rgba(255,215,94,0.06) 92%)",
+};
+
 function skillIcon(name: string): string {
   const key = name.toLowerCase() as keyof typeof CardAssets.skillIcons;
   return CardAssets.skillIcons[key]
@@ -498,12 +516,11 @@ function buildCardContent(activity: ActivityEvent): CardContent {
       const { itemId, count } = activity.data;
       const duplicate = count > 1;
       return {
-        accent: GREEN,
-        nameColor: "#7ee8a4",
+        ...PET_TREATMENT,
         verb: duplicate ? "received a duplicate pet" : "received a new pet",
         panelIcon: getItemIconUrl(itemId),
         panelTitle: getItemName(itemId),
-        panelSubtitle: duplicate ? "Duplicate pet" : "New pet",
+        panelSubtitle: duplicate ? "Duplicate pet!" : "New pet!",
         badge: duplicate ? `x${count}` : undefined,
       };
     }
@@ -632,7 +649,7 @@ const FULL_BLEED = `position: absolute; left: 0; top: 0; width: ${CARD_WIDTH}px;
  * texture under a diagonal accent wash that dies out before it reaches the
  * panel, with the far edge shaded down.
  *
- * Flashy events — maxed, Grandmaster, 100m+ drops — get a stronger wash
+ * Flashy events — maxed, Grandmaster, pets, 100m+ drops — get a stronger wash
  * that reaches further across the card, plus heavier corner shading.
  */
 function bgLayers(content: CardContent): string {

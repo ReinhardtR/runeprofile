@@ -485,6 +485,7 @@ export function AccountActivitiesTable({
                     <div
                       className={
                         activity.type === "new_item_obtained" ||
+                        activity.type === "pet_obtained" ||
                         activity.type === "valuable_drop"
                           ? ""
                           : "truncate"
