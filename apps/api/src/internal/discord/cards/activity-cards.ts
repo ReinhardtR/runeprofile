@@ -571,7 +571,7 @@ function buildCardContent(activity: ActivityEvent): CardContent {
         panelIcon: bossIcon(boss),
         panelTitle: name ?? boss,
         panelSubtitle: mode
-          ? `${mode}${kc === 1 ? ", first" : ""} KC`
+          ? `${kc === 1 ? "First " : ""}${mode} KC`
           : kc === 1
             ? "First KC"
             : "Kill count",
