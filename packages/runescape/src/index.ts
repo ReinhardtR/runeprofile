@@ -6,6 +6,8 @@ export * from "./achievement-diaries";
 export * from "./collection-log";
 export * from "./collection-log-quantity-caps";
 export * from "./combat-achievements";
+export * from "./drop-luck";
+export * from "./drop-rates";
 export * from "./frontpage-event";
 export * from "./hiscores";
 export * from "./loot-sources";

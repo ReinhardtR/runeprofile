@@ -16,6 +16,8 @@
     "script:update-clog-caps": "pnpm --filter ts-scripts run update-clog-caps",
     "script:check-ca": "pnpm --filter ts-scripts run check-ca",
     "script:update-ca": "pnpm --filter ts-scripts run update-ca",
+    "script:check-drop-rates": "pnpm --filter ts-scripts run check-drop-rates",
+    "script:update-drop-rates": "pnpm --filter ts-scripts run update-drop-rates",
     "script:check-quests": "pnpm --filter ts-scripts run check-quests",
     "script:check-loot-sources": "pnpm --filter ts-scripts run check-loot-sources",
     "script:update-loot-sources": "pnpm --filter ts-scripts run update-loot-sources",
