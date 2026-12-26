@@ -170,6 +170,7 @@ function sendWebhook(event: string, data: unknown, secret = "webhook-secret") {
       },
     },
     env,
+    { waitUntil: () => {}, passThroughOnException: () => {} } as never,
   );
 }
 
@@ -641,6 +642,107 @@ describe("staying up to date", () => {
     expect(await tierOf(ALICE)).toBeNull();
     const stranger = await sendWebhook("members:create", member("u9", ["3"]));
     expect(stranger.status).toBe(200);
+  });
+
+  describe("tells us in our Discord", () => {
+    const DISCORD = "https://discord.com/api/webhooks/1/x";
+    const vars = env as unknown as Record<string, string | undefined>;
+    beforeEach(() => {
+      vars.CLAN_REVIEW_WEBHOOK_URL = DISCORD;
+    });
+    afterEach(() => {
+      delete vars.CLAN_REVIEW_WEBHOOK_URL;
+    });
+    const told = (requests: { url: string; body: string }[]) =>
+      requests
+        .filter(({ url }) => url === DISCORD)
+        .map(({ body }) => {
+          const { title, fields } = JSON.parse(body).embeds[0];
+          return [title, ...fields.map((f: { value: string }) => f.value)];
+        });
+
+    test("about a new paying member, once and without their links", async () => {
+      const requests = mockPatreon({});
+      const joined = {
+        ...member("u9", ["6"]),
+        attributes: { full_name: "[Free](https://evil.com)", email: "a@b.c" },
+      };
+      await sendWebhook("members:create", joined);
+      await sendWebhook("members:pledge:create", joined);
+      await sendWebhook("members:update", joined);
+      expect(told(requests)).toEqual([
+        [
+          "New Patreon member",
+          "\\[Free\\]\\(https\\://evil.com\\)",
+          "Clan Supporter",
+        ],
+      ]);
+      expect(JSON.stringify(requests)).not.toContain("a@b.c");
+    });
+
+    test("about a member without a name or tier", async () => {
+      const requests = mockPatreon({});
+      for (const attributes of [null, { full_name: "  " }]) {
+        const result = await sendWebhook("members:pledge:create", {
+          ...member("u9", []),
+          attributes,
+        });
+        expect(result.status).toBe(200);
+      }
+      expect(told(requests)).toEqual(
+        Array(2).fill(["New Patreon member", "Hidden", "Not known yet"]),
+      );
+    });
+
+    test("about a replaced profile once it is replaced", async () => {
+      await db.insert(supporters).values({
+        accountId: DAN,
+        patreonUserId: "u1",
+        patreonTier: "supporter",
+      });
+      const browser = await logIn(CAROL);
+      const requests = mockPatreon({ identity: identity("u1", ["3"]) });
+      const start = await browser.post("/customize/patreon/start", {
+        username: "Carol",
+      });
+      const state = new URL(start.body.url).searchParams.get("state");
+      await browser.post("/customize/patreon/finish", { code: "c", state });
+      expect(told(requests)).toEqual([]);
+      await browser.post("/customize/patreon/replace", {
+        username: "Carol",
+        replace: "Dan",
+      });
+      expect(told(requests)).toEqual([
+        ["Patreon connected to a profile", "Carol", "Supporter"],
+      ]);
+    });
+
+    test("about nobody who connects without paying", async () => {
+      const browser = await logIn(CAROL);
+      const requests = mockPatreon({ identity: identity("u5", []) });
+      const start = await browser.post("/customize/patreon/start", {
+        username: "Carol",
+      });
+      const state = new URL(start.body.url).searchParams.get("state");
+      await browser.post("/customize/patreon/finish", { code: "c", state });
+      expect(told(requests)).toEqual([]);
+    });
+
+    test("about a connected profile, but not when connecting it again", async () => {
+      const browser = await logIn(CAROL);
+      for (const expected of [
+        [["Patreon connected to a profile", "Carol", "Supporter"]],
+        [],
+      ]) {
+        const requests = mockPatreon({ identity: identity("u5", ["3"]) });
+        const start = await browser.post("/customize/patreon/start", {
+          username: "Carol",
+        });
+        const state = new URL(start.body.url).searchParams.get("state");
+        await browser.post("/customize/patreon/finish", { code: "c", state });
+        expect(told(requests)).toEqual(expected);
+      }
+    });
   });
 
   const next = (cursor: string | null) => ({

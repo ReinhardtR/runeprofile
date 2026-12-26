@@ -39,7 +39,8 @@
     "CLOUDFLARE_ZONE_ID": "d650f3f90dabac1b3c98ed0c309346b9",
     // Also ids, not secrets. Those are PATREON_CLIENT_SECRET,
     // PATREON_WEBHOOK_SECRET and PATREON_CREATOR_REFRESH_TOKEN.
-    // CLAN_REVIEW_WEBHOOK_URL is one too: a webhook in our own Discord.
+    // CLAN_REVIEW_WEBHOOK_URL is one too: a webhook in our own Discord, for
+    // clan pages to approve and new supporters.
     "PATREON_CLIENT_ID": "xPeYNpWpTLnVurBMzUEQkaD_ZLcuNcmPggKAtrQ7TNQOfq3prjoYPGQ3RKOkmjnz",
     "PATREON_CAMPAIGN_ID": "14724665",
     "PATREON_SUPPORTER_TIER_ID": "30399865",
