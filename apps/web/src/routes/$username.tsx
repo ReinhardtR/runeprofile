@@ -368,6 +368,8 @@ export function ProfileContent({
                 })
               }
               data={profile.items}
+              personalBests={profile.personalBests}
+              personalBestTables={profile.personalBestTables}
             />
           )}
           <button

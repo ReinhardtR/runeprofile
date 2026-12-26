@@ -1,6 +1,6 @@
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Timer } from "lucide-react";
 import React from "react";
 
 import {
@@ -40,6 +40,7 @@ import {
 } from "~/shared/components/ui/tooltip";
 import {
   cn,
+  formatPersonalBest,
   formatRelativeTime,
   getCollectionLogRankIcon,
   numberWithDelimiter,
@@ -96,6 +97,8 @@ export function CollectionLog({
   onPageChange,
   onNavigateToCaBoss,
   data,
+  personalBests = [],
+  personalBestTables = [],
   mode = "single",
   itemDistribution,
   killCountDistribution,
@@ -106,6 +109,8 @@ export function CollectionLog({
   onPageChange: (page: string) => void;
   onNavigateToCaBoss?: (bossName: string) => void;
   data: Profile["items"];
+  personalBests?: Profile["personalBests"];
+  personalBestTables?: Profile["personalBestTables"];
   mode?: "single" | "group";
   itemDistribution?: Map<number, { username: string; quantity: number }[]>;
   killCountDistribution?: Map<string, { username: string; count: number }[]>;
@@ -220,6 +225,14 @@ export function CollectionLog({
     });
   }, [hiscoresQuery.data, currentPage, killCountDistribution]);
 
+  const pagePersonalBests = personalBests.filter(
+    (pb) => pb.page === currentPage.name,
+  );
+
+  const pagePersonalBestTable = personalBestTables.find(
+    (table) => table.page === currentPage.name,
+  );
+
   const caBossName =
     COLLECTION_LOG_TO_CA_BOSS_MAP[currentPage.name] ?? currentPage.name;
   const hasCombatAchievements = (
@@ -229,7 +242,7 @@ export function CollectionLog({
   return (
     <Card
       icon={getCollectionLogRankIcon(obtainedCount)}
-      className="lg:w-full lg:h-[480px]"
+      className="max-lg:flex max-lg:flex-col max-lg:h-auto max-lg:min-h-[353px] lg:w-full lg:h-[480px]"
     >
       <div
         className={cn(
@@ -343,10 +356,20 @@ export function CollectionLog({
                     </Tooltip>
                   )}
                   <CollectionLogPageKillCounts killCounts={killCounts} />
-                  <CollectionLogPageObtainedCount
-                    obtainedCount={currentPageObtainedCount}
-                    totalCount={currentPage.items.length}
+                  <CollectionLogPagePersonalBests
+                    personalBests={pagePersonalBests.filter((pb) => !pb.extra)}
                   />
+                  <div className="flex items-center justify-between">
+                    <CollectionLogPageObtainedCount
+                      obtainedCount={currentPageObtainedCount}
+                      totalCount={currentPage.items.length}
+                    />
+                    <CollectionLogExtraPersonalBests
+                      key={currentPage.name}
+                      personalBests={pagePersonalBests.filter((pb) => pb.extra)}
+                      table={pagePersonalBestTable}
+                    />
+                  </div>
                 </div>
                 <RuneScapeScrollArea
                   key={currentPage.name} // update on page change
@@ -375,7 +398,7 @@ export function CollectionLog({
       </div>
 
       {/* mobile */}
-      <div className="flex lg:hidden flex-col font-runescape text-osrs-orange px-1.5 pt-2 pb-1 h-full">
+      <div className="flex lg:hidden flex-col font-runescape text-osrs-orange px-1.5 pt-2 pb-1 flex-1">
         <Popover open={isPageSelectOpen} onOpenChange={setIsPageSelectOpen}>
           <PopoverTrigger className="runescape-corners-border font-bold bg-white/5 flex flex-row items-center justify-center text-lg">
             <span className="truncate">{currentPage.name}</span>
@@ -424,14 +447,24 @@ export function CollectionLog({
         </Popover>
         <div className="rounded-xs border-2 border-osrs-dark-border p-1">
           <CollectionLogPageKillCounts killCounts={killCounts} />
-          <CollectionLogPageObtainedCount
-            obtainedCount={currentPageObtainedCount}
-            totalCount={currentPage.items.length}
+          <CollectionLogPagePersonalBests
+            personalBests={pagePersonalBests.filter((pb) => !pb.extra)}
           />
+          <div className="flex items-center justify-between">
+            <CollectionLogPageObtainedCount
+              obtainedCount={currentPageObtainedCount}
+              totalCount={currentPage.items.length}
+            />
+            <CollectionLogExtraPersonalBests
+              key={currentPage.name}
+              personalBests={pagePersonalBests.filter((pb) => pb.extra)}
+              table={pagePersonalBestTable}
+            />
+          </div>
         </div>
         <RuneScapeScrollArea
           key={currentPage.name} // update on page change
-          className="border-2 border-osrs-dark-border border-t-1"
+          className="shrink-0 basis-[160px] border-2 border-osrs-dark-border border-t-1"
           contentClassName="grid grid-cols-3"
         >
           {currentPage.items.map((id) => {
@@ -626,4 +659,85 @@ function CollectionLogPageKillCounts(props: {
       </p>
     );
   });
+}
+
+function CollectionLogPagePersonalBests(props: {
+  personalBests: Profile["personalBests"];
+}) {
+  return props.personalBests.map((pb) => (
+    <p key={pb.label} className="text-xl leading-none solid-text-shadow">
+      {pb.label}:{" "}
+      <span className="text-osrs-white">{formatPersonalBest(pb.seconds)}</span>
+    </p>
+  ));
+}
+
+/** Personal bests the in-game page doesn't show, tucked behind a button. */
+function CollectionLogExtraPersonalBests(props: {
+  personalBests: Profile["personalBests"];
+  table?: Profile["personalBestTables"][number];
+}) {
+  if (props.personalBests.length === 0 && !props.table) return null;
+
+  return (
+    <Popover>
+      <PopoverTrigger
+        aria-label="PBs: show personal bests"
+        className="flex h-5 items-center gap-x-1 px-1 text-xl leading-none solid-text-shadow bg-white/5 hover:bg-white/20 cursor-pointer"
+      >
+        <Timer className="size-4" />
+        PBs
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="w-auto p-2 font-runescape text-osrs-orange"
+      >
+        <CollectionLogPagePersonalBests personalBests={props.personalBests} />
+        {props.table && <PersonalBestTable table={props.table} />}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function PersonalBestTable({
+  table,
+}: {
+  table: Profile["personalBestTables"][number];
+}) {
+  return (
+    <table className="text-xl leading-none solid-text-shadow">
+      {table.columns.some((label) => label) && (
+        <thead>
+          <tr>
+            <th />
+            {table.columns.map((label) => (
+              <th key={label} className="pl-4 text-right font-normal">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+      )}
+      <tbody>
+        {table.rows.map((row) => (
+          <tr key={row.label}>
+            <th className="text-left font-normal whitespace-nowrap">
+              {row.label}
+            </th>
+            {row.seconds.map((seconds, i) => (
+              <td
+                key={table.columns[i]}
+                className={cn(
+                  "pl-4 text-right",
+                  seconds === null ? "text-osrs-gray" : "text-osrs-white",
+                )}
+              >
+                {seconds === null ? "-" : formatPersonalBest(seconds)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }

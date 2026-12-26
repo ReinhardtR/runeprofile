@@ -79,6 +79,8 @@ function ProfileExample({
   const profile = {
     ...PgnProfileSnapshot,
     nameContested: false,
+    personalBests: [],
+    personalBestTables: [],
   } as Profile;
 
   const [search, setSearch] = React.useState<ProfileSearch>({});

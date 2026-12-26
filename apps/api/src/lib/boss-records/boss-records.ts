@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { Database, bossRecords } from "@runeprofile/db";
-import { CollectionLogPage } from "@runeprofile/runescape";
+import { COLLECTION_LOG_TABS, CollectionLogPage } from "@runeprofile/runescape";
 
 // Chat Commands keys are lowercase boss names ("theatre of blood hard mode").
 // Bounded so a client can't grow the row without limit.
@@ -133,5 +133,115 @@ export function resolvePageCounters(
       type: counter.type,
       value,
     };
+  });
+}
+
+const PAGES: CollectionLogPage[] = COLLECTION_LOG_TABS.flatMap(
+  (tab) => tab.pages,
+);
+
+export type PagePersonalBest = {
+  page: string;
+  label: string;
+  seconds: number;
+  // Not on the in-game page.
+  extra: boolean;
+};
+
+/**
+ * The personal bests collection log pages have a line for. Everything else
+ * stays private: Chat Commands stores whatever name a chat message claims, so
+ * the raw records hold arbitrary (often offensive) text.
+ */
+export function resolvePersonalBests(
+  records: Pick<BossRecords, "personalBests"> | null,
+): PagePersonalBest[] {
+  if (!records) return [];
+  const { personalBests } = records;
+  return PAGES.flatMap((page) => {
+    const tableKeys = new Set(
+      page.personalBestTable?.columns.map((c) => c.key),
+    );
+    return (page.counters ?? []).flatMap((counter) => {
+      if (counter.type !== "pb") return [];
+      const extra = !!counter.extra;
+      // The page's table already has a row for it.
+      if (extra && counter.keys?.some((key) => tableKeys.has(key))) return [];
+      const [resolved] = resolvePageCounters(
+        { counters: [counter] },
+        { killCounts: {}, personalBests },
+      );
+      // Chat Commands' overall time can lag behind its per-size times, so a
+      // line that also has a table column takes the fastest of them all.
+      const times = [
+        resolved?.value,
+        ...(page.personalBestTable?.columns ?? [])
+          .filter(({ key }) => counter.keys?.includes(key))
+          .flatMap(({ key }) =>
+            page.personalBestTable!.rows.map(
+              ({ suffix }) => personalBests[key + suffix],
+            ),
+          ),
+      ].filter((time) => time != null);
+      return times.length === 0
+        ? []
+        : [
+            {
+              page: page.name,
+              label: counter.label,
+              seconds: Math.min(...times),
+              extra,
+            },
+          ];
+    });
+  });
+}
+
+export type PagePersonalBestTable = {
+  page: string;
+  // Empty label: the table needs no header.
+  columns: string[];
+  rows: { label: string; seconds: (number | null)[] }[];
+};
+
+/** Pages' personal best breakdowns, without the rows and columns that have no times. */
+export function resolvePersonalBestTables(
+  records: Pick<BossRecords, "personalBests"> | null,
+): PagePersonalBestTable[] {
+  if (!records) return [];
+  return PAGES.flatMap((page) => {
+    const table = page.personalBestTable;
+    if (!table) return [];
+
+    const columns = table.columns.flatMap(({ label, key }) => {
+      const times = table.rows.map(
+        (row) => records.personalBests[key + row.suffix] ?? null,
+      );
+      const known = times.filter((time) => time !== null);
+      if (known.length === 0) return [];
+      const fastest = Math.min(...known);
+      return [
+        {
+          label: label ?? "",
+          times: times.map((time, i) =>
+            table.rows[i]!.fastest ? fastest : time,
+          ),
+        },
+      ];
+    });
+    if (columns.length === 0) return [];
+
+    return [
+      {
+        page: page.name,
+        columns: columns.map((column) => column.label),
+        rows: table.rows
+          .map((row, i) => ({
+            label: row.label,
+            seconds: columns.map((column) => column.times[i]!),
+          }))
+          .filter((row) => row.seconds.some((time) => time !== null)),
+      },
+    ];
   });
 }
