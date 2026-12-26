@@ -18,12 +18,8 @@ import { ClanSpotlight, clanQueryOptions } from "~/features/clan";
 import { PlayerName } from "~/features/clan/components/player-name";
 import { ProfileView } from "~/features/profile/components";
 import { ProfileSearch } from "~/features/profile/search";
-import {
-  BACKDROP_SCENES,
-  Badge,
-  StyledName,
-  panelThemeStyle,
-} from "~/features/supporter";
+import { BACKDROP_SCENES, Badge, StyledName } from "~/features/supporter";
+import { Panel, PanelThemeProvider } from "~/shared/components/osrs";
 import { cn } from "~/shared/utils";
 
 const searchSchema = CosmeticsSchema.extend({
@@ -131,11 +127,12 @@ function Lab() {
           value={cosmetics.panelTheme}
           onChange={(panelTheme) => update({ panelTheme, view: "profile" })}
           render={(texture, label) => (
-            <span className="flex items-center gap-x-2">
-              <span
-                className="osrs-panel relative size-9 shrink-0"
-                style={{ ...panelThemeStyle(texture), zoom: 0.8 }}
-              />
+            <span className="block">
+              <span className="relative block h-12 overflow-hidden">
+                <PanelThemeProvider value={texture}>
+                  <Panel className="absolute top-2 left-2 h-32 w-60" />
+                </PanelThemeProvider>
+              </span>
               {label}
             </span>
           )}
