@@ -9,6 +9,7 @@ import {
   COLLECTION_LOG_TABS,
   COLLECTION_LOG_TO_CA_BOSS_MAP,
   COMBAT_ACHIEVEMENT_BOSSES,
+  type KillCounts,
   getHiscoreKillCounts,
   getHiscoreLeaderboardForAccountType,
 } from "@runeprofile/runescape";
@@ -16,6 +17,7 @@ import {
 import { Profile } from "~/core/api";
 import CombatAchievementsSmallIcon from "~/core/assets/icons/combat-achievements-small.png";
 import { Card } from "~/features/profile/components/card";
+import { DropRatesInfo } from "~/features/profile/components/drop-rates-info";
 import { hiscoresQueryOptions } from "~/features/profile/components/hiscores";
 import { RuneScapeScrollArea } from "~/features/profile/components/scroll-area";
 import { ItemIcon } from "~/shared/components/item-icon";
@@ -233,6 +235,19 @@ export function CollectionLog({
     (table) => table.page === currentPage.name,
   );
 
+  // Unranked activities score below 1: the kill count exists but is unknown.
+  const dropKillCounts = React.useMemo(
+    () =>
+      mode === "single"
+        ? new Map(
+            hiscoresQuery.data?.activities
+              .filter((activity) => activity.score > 0)
+              .map((activity) => [activity.name, activity.score]),
+          )
+        : undefined,
+    [hiscoresQuery.data, mode],
+  );
+
   const caBossName =
     COLLECTION_LOG_TO_CA_BOSS_MAP[currentPage.name] ?? currentPage.name;
   const hasCombatAchievements = (
@@ -387,6 +402,7 @@ export function CollectionLog({
                         quantity={item.quantity}
                         distribution={distribution}
                         obtainedAt={item.obtainedAt}
+                        killCounts={dropKillCounts}
                       />
                     ) : null;
                   })}
@@ -478,6 +494,7 @@ export function CollectionLog({
                 quantity={item.quantity}
                 distribution={distribution}
                 obtainedAt={item.obtainedAt}
+                killCounts={dropKillCounts}
               />
             ) : null;
           })}
@@ -493,6 +510,7 @@ function CollectionLogItem({
   quantity,
   distribution,
   obtainedAt,
+  killCounts,
   className,
 }: {
   id: number;
@@ -500,6 +518,7 @@ function CollectionLogItem({
   quantity: number;
   distribution?: { username: string; quantity: number }[];
   obtainedAt?: string;
+  killCounts?: KillCounts;
   className?: string;
 }) {
   const wikiUrlName = name.replaceAll(" ", "_");
@@ -509,6 +528,9 @@ function CollectionLogItem({
       Obtained {formatRelativeTime(obtainedAt)}
     </p>
   ) : null;
+  const dropRates = (
+    <DropRatesInfo itemId={id} quantity={quantity} killCounts={killCounts} />
+  );
 
   const tooltipContent = distribution ? (
     <div className="flex flex-col min-w-[160px]">
@@ -538,11 +560,13 @@ function CollectionLogItem({
           {obtainedLabel}
         </>
       )}
+      {dropRates}
     </div>
   ) : (
     <div>
       <p className="font-semibold text-sm">{name}</p>
       {obtainedLabel}
+      {dropRates}
     </div>
   );
 

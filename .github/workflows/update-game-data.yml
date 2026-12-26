@@ -1,6 +1,7 @@
 name: Update Game Data
 
-# Two independent daily pipelines, gated on different upstream sources:
+# Three independent daily pipelines. Two are gated on different upstream
+# sources, the third checks the wiki every day:
 #
 #   update-data (clog/CA/quests): gated on abextm/osrs-cache, a mirror kept
 #   within ~2 minutes of a game update by a bot that fetches straight from
@@ -13,7 +14,11 @@ name: Update Game Data
 #   workflow's last run of the day. Data updates matter more than icons and
 #   shouldn't wait on that crawl, hence the split.
 #
-# Each job records its own marker (in R2) only after everything succeeded -
+#   update-drop-rates (collection log drop rates): not gated on a cache, as
+#   wiki editors fill in rates in the days after a game update. Takes about 20
+#   requests, one per second, and opens a PR only when a rate changed.
+#
+# The cache jobs each record their own marker (in R2) only after everything succeeded -
 # a failed run retries on the next schedule.
 
 on:
@@ -246,3 +251,44 @@ jobs:
       - name: Record cache as processed
         if: steps.cache.outputs.new == 'true'
         run: pnpm script:check-cache --commit ${{ steps.cache.outputs.cache_id }}
+
+  update-drop-rates:
+    # Once a day is enough, so skip the first of the two schedules.
+    if: github.event.schedule != '31 11 * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Update drop rates
+        run: pnpm script:update-drop-rates
+
+      - name: Check for changes
+        id: summary
+        run: |
+          if [ -f /tmp/drop-rates-changes-summary.txt ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create Pull Request
+        if: steps.summary.outputs.has_changes == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: auto/update-drop-rates
+          commit-message: "chore: update drop rates from the OSRS Wiki"
+          title: "chore: update drop rates"
+          body-path: /tmp/drop-rates-changes-summary.txt
+          labels: automated
+          delete-branch: true
