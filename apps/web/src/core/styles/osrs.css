@@ -101,7 +101,10 @@
     background: var(--osrs-stone, url("~/core/assets/osrs/stone.webp")) local;
   }
 
-  /* Left smooth: 16px sprites at 22px get uneven, jagged pixels otherwise. */
+  /*
+   * The 16px sprites are shown at 22px. Stored larger they stay sharp: the
+   * buttons at 3x, and the thumb at 2x to keep it a little softer.
+   */
   .osrs-scroll-track {
     width: 22px;
     background: var(
@@ -117,7 +120,7 @@
         --osrs-scroll-thumb,
         url("~/core/assets/osrs/scroll-thumb.png")
       )
-      5 fill / 7px stretch;
+      10 fill / 7px stretch;
     touch-action: none;
   }
 
