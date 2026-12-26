@@ -426,6 +426,23 @@ export async function cascadeFreedName(
   }
 }
 
+async function isStillParked(
+  db: Database,
+  claim: { id: string; username: string; pendingUsername: string },
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.id, claim.id),
+        eq(accounts.username, claim.username),
+        eq(accounts.pendingUsername, claim.pendingUsername),
+      ),
+    );
+  return rows.length > 0;
+}
+
 /**
  * Replays a parked claim as if the claimant had synced its pending name, and
  * applies the outcome. Returns whether the claimant got the name.
@@ -441,7 +458,10 @@ export async function settleNameClaim(
     id: claim.id,
     reportedUsername: claim.pendingUsername,
     currentUsername: claim.username,
-    provesOwnership,
+    // Gathering evidence takes seconds, in which a newer sync may have settled
+    // or dropped the claim.
+    provesOwnership: async (holder) =>
+      !!(await provesOwnership?.(holder)) && (await isStillParked(db, claim)),
   });
   if (resolution.pendingUsername !== null) return false;
 

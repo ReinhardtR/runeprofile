@@ -166,3 +166,26 @@ test("a sync for a taken name survives a failing hiscores", async () => {
   expect((await names(ME))!.pending_username).toBe("Wanted");
   expect((await names(HOLDER))!.username).toBe("Wanted");
 });
+
+test("a late answer does not undo a newer name", async () => {
+  await addIdleHolder();
+  await (
+    await sync()
+  ).background;
+  let answer!: (response: Response) => void;
+  fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const { background } = await sync({ username: "Wanted" });
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+
+  await (
+    await sync({ username: "Newer" })
+  ).background;
+  answer(Response.json({ skills: [{ name: "Attack", xp: 1_000_000 }] }));
+  await background;
+
+  expect(await names(ME)).toEqual({
+    username: "Newer",
+    pending_username: null,
+  });
+  expect((await names(HOLDER))!.username).toBe("Wanted");
+});
