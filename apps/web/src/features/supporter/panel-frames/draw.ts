@@ -1,6 +1,6 @@
 import { PanelTheme } from "@runeprofile/runescape";
 
-import { Dice, OUTSET, REACH, Relief } from "./relief";
+import { Dice, OUTSET, Relief } from "./relief";
 import { PANEL_FRAMES } from "./themes";
 
 /** Drawn at three times its size, so it's sharp on every screen. */
@@ -14,10 +14,12 @@ const hash = (text: string) =>
   );
 
 /**
- * Draws a frame for a panel of exactly this size, and returns the image and the
- * border-image that goes with it. The same `seed` gives the same frame.
+ * Draws a frame for a panel of exactly this size. The canvas reaches
+ * `OUTSET` pixels past the panel, see .osrs-panel-frame. The same `seed` gives
+ * the same frame.
  */
-export async function drawPanelFrame(
+export function drawPanelFrame(
+  canvas: HTMLCanvasElement,
   theme: PanelTheme,
   { width, height, seed }: { width: number; height: number; seed: string },
 ) {
@@ -30,15 +32,10 @@ export async function drawPanelFrame(
   small
     .getContext("2d")!
     .putImageData(new ImageData(relief.render(), w, h), 0, 0);
-  const large = new OffscreenCanvas(w * SCALE, h * SCALE);
-  const ctx = large.getContext("2d")!;
+  // Shown as is. Turning it into an image first takes longer than drawing it.
+  canvas.width = w * SCALE;
+  canvas.height = h * SCALE;
+  const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(small, 0, 0, large.width, large.height);
-
-  const url = URL.createObjectURL(await large.convertToBlob());
-  const slice = Math.min(REACH, Math.floor(Math.min(w, h) / 2) - 1);
-  return {
-    url,
-    borderImage: `url("${url}") ${slice * SCALE} / ${slice * PIXEL}px / ${OUTSET * PIXEL}px stretch`,
-  };
+  ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
 }

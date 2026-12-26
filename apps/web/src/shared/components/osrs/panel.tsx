@@ -2,7 +2,7 @@ import React from "react";
 
 import { cn } from "~/shared/utils";
 
-import { usePanelFrame, usePanelKit } from "./panel-theme";
+import { PanelFrame, usePanelTheme } from "./panel-theme";
 
 type PanelProps = Omit<React.ComponentProps<"section">, "title" | "ref"> & {
   /** Centered on the top edge of the frame. */
@@ -10,26 +10,18 @@ type PanelProps = Omit<React.ComponentProps<"section">, "title" | "ref"> & {
 };
 
 /** The framed stone window every in-game interface sits in. */
-export function Panel({
-  title,
-  className,
-  style,
-  children,
-  ...props
-}: PanelProps) {
-  const ref = React.useRef<HTMLElement>(null);
-  const frame = usePanelFrame(ref);
-  const kit = usePanelKit();
+export function Panel({ title, className, children, ...props }: PanelProps) {
+  const theme = usePanelTheme();
   return (
     <section
-      ref={ref}
-      style={{ ...kit, ...(frame && { "--osrs-frame": frame }), ...style }}
+      data-panel-theme={theme}
       className={cn(
         "osrs-panel relative h-[353px] w-[260px] max-w-full p-2 shadow-md solid-text-shadow",
         className,
       )}
       {...props}
     >
+      {theme && <PanelFrame theme={theme} />}
       {title && (
         <h2 className="pointer-events-none absolute inset-x-0 -top-4 z-30 text-center text-lg font-bold text-osrs-orange">
           {title}

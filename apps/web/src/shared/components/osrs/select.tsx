@@ -1,6 +1,6 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
 
-import { usePanelKit } from "~/shared/components/osrs/panel-theme";
+import { usePanelTheme } from "~/shared/components/osrs/panel-theme";
 import { ScrollArea } from "~/shared/components/osrs/scroll-area";
 import { cn } from "~/shared/utils";
 
@@ -20,7 +20,7 @@ export function Select<T extends string>({
   "aria-label": ariaLabel,
 }: SelectProps<T>) {
   // The list opens outside the panel, so it has to bring the theme along.
-  const kit = usePanelKit();
+  const theme = usePanelTheme();
   return (
     <BaseSelect.Root
       value={value}
@@ -51,7 +51,7 @@ export function Select<T extends string>({
           style={{ width: "var(--anchor-width)" }}
         >
           <BaseSelect.Popup
-            style={kit}
+            data-panel-theme={theme}
             className="border border-osrs-border bg-[#1f1f1f] font-runescape text-[17px] leading-tight text-osrs-orange outline-none"
           >
             <ScrollArea className="max-h-[220px]">
