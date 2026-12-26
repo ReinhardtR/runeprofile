@@ -22,10 +22,17 @@ import { Backdrop } from "@runeprofile/runescape";
 import { BACKDROP_SCENES, CircleDesign } from "~/features/supporter/backdrops";
 
 const FLOOR_RADIUS = 2.6;
-/** Raised, so the edge of the card only crops a little of it. */
-const FLOOR_LIFT = 0.5;
+/** Just above the ground, under the player's soles. */
+const FLOOR_LIFT = 0.01;
+/**
+ * A profile's camera is so close that the front of the circle would fall off
+ * the card, so there it is drawn as if seen from lower down.
+ */
+const CLOSE_UP_DEPTH = 0.45;
 const TURN = Math.PI * 2;
 const LIGHT_SPEED = 0.5;
+/** One breath of the glow takes about three seconds. */
+const BREATH_SPEED = TURN / 3;
 
 /**
  * What a backdrop puts at the player's feet: a rune circle, or the glow of
@@ -35,9 +42,15 @@ const LIGHT_SPEED = 0.5;
 export function FloorScene({
   backdrop,
   isAnimating,
+  turnRef,
+  isWide,
 }: {
   backdrop: Backdrop;
   isAnimating: boolean;
+  /** How far the player is turned. The circle turns along with them. */
+  turnRef: React.RefObject<number>;
+  /** Whether there is room for all of it. */
+  isWide: boolean;
 }) {
   const scene = React.useMemo(() => createScene(backdrop), [backdrop]);
   React.useEffect(() => () => scene.dispose(), [scene]);
@@ -46,12 +59,14 @@ export function FloorScene({
   const time = React.useRef(20);
   useFrame((_, delta) => {
     if (isAnimating) time.current += Math.min(delta, 0.1);
-    scene.update(time.current);
+    scene.update(time.current, turnRef.current);
   });
 
   return (
     <>
-      <primitive object={scene.floor} />
+      <group scale-z={isWide ? 1 : CLOSE_UP_DEPTH}>
+        <primitive object={scene.floor} />
+      </group>
       {scene.glow && <primitive object={scene.glow} />}
       <primitive object={scene.sparks} />
     </>
@@ -62,30 +77,29 @@ function createScene(backdrop: Backdrop) {
   const scene = BACKDROP_SCENES[backdrop];
   const isFire = scene.kind === "fire";
 
-  const texture = new CanvasTexture(
-    drawFloor(scene.colors, isFire ? undefined : scene.design),
-  );
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
   const floor = new Mesh(
     new CircleGeometry(FLOOR_RADIUS, 48),
-    // Blended by hand instead of marked transparent. That way it's drawn before
-    // the player, who then covers it even where their feet are lower.
-    new MeshBasicMaterial({
-      map: texture,
-      vertexColors: true,
-      depthWrite: false,
-      blending: CustomBlending,
-      blendSrc: SrcAlphaFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-      blendSrcAlpha: OneFactor,
-      blendDstAlpha: OneMinusSrcAlphaFactor,
-    }),
+    createFloorMaterial(
+      drawFloor(scene.colors, isFire ? undefined : scene.design),
+    ),
   );
+  floor.material.vertexColors = true;
   floor.position.y = FLOOR_LIFT;
   floor.rotation.x = -Math.PI / 2;
   floor.renderOrder = -1;
   const light = lightFloor(floor.geometry);
+
+  /** Shines from the lines of a circle, and turns along with them. */
+  const halo = isFire
+    ? undefined
+    : new Mesh(
+        new CircleGeometry(FLOOR_RADIUS, 48),
+        createFloorMaterial(drawHalo(scene.colors, scene.design)),
+      );
+  if (halo) {
+    halo.renderOrder = -1.5;
+    floor.add(halo);
+  }
 
   const glow = isFire ? createGlow(scene.colors) : undefined;
 
@@ -105,11 +119,16 @@ function createScene(backdrop: Backdrop) {
     floor,
     glow,
     sparks,
-    update(time: number) {
+    update(time: number, turn: number) {
       if (glow)
         glow.material.opacity =
           0.85 + Math.sin(time * 2) * 0.08 + Math.sin(time * 5.3) * 0.07;
-      if (!isFire) light(time);
+      floor.rotation.z = turn;
+      if (halo) {
+        const breath = 0.5 + Math.sin(time * BREATH_SPEED) / 2;
+        light(time, turn, 0.85 + breath * 0.4);
+        halo.material.opacity = 0.15 + breath * 0.85;
+      }
       particles.forEach((p, index) => {
         const age = (time / p.life + p.offset) % 1;
         const drift = Math.sin(time * 1.7 + p.offset * 40) * p.sway * age;
@@ -132,10 +151,13 @@ function createScene(backdrop: Backdrop) {
       if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true;
     },
     dispose() {
-      texture.dispose();
+      halo?.material.map?.dispose();
+      halo?.material.dispose();
+      halo?.geometry.dispose();
       glow?.material.map?.dispose();
       glow?.material.dispose();
       glow?.geometry.dispose();
+      floor.material.map?.dispose();
       floor.geometry.dispose();
       floor.material.dispose();
       sparks.geometry.dispose();
@@ -146,8 +168,27 @@ function createScene(backdrop: Backdrop) {
 }
 
 /**
- * Lets a soft light travel around the circle. The circle itself lies still: the
- * player sways, and two things turning at their own pace look wrong together.
+ * Blended by hand instead of marked transparent. That way it's drawn before the
+ * player, who then covers it even where their feet are lower.
+ */
+function createFloorMaterial(drawing: HTMLCanvasElement) {
+  const map = new CanvasTexture(drawing);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 8;
+  return new MeshBasicMaterial({
+    map,
+    depthWrite: false,
+    blending: CustomBlending,
+    blendSrc: SrcAlphaFactor,
+    blendDst: OneMinusSrcAlphaFactor,
+    blendSrcAlpha: OneFactor,
+    blendDstAlpha: OneMinusSrcAlphaFactor,
+  });
+}
+
+/**
+ * Lets a soft light travel around the circle, at its own steady pace whichever
+ * way the circle is turned.
  */
 function lightFloor(geometry: CircleGeometry) {
   const position = geometry.getAttribute("position");
@@ -156,13 +197,13 @@ function lightFloor(geometry: CircleGeometry) {
     3,
   );
   geometry.setAttribute("color", colors);
-  return (time: number) => {
+  return (time: number, turn: number, strength: number) => {
     for (let i = 0; i < position.count; i++) {
       const [x, y] = [position.getX(i), position.getY(i)];
-      const angle = Math.atan2(y, x) + time * LIGHT_SPEED;
+      const angle = Math.atan2(y, x) + turn + time * LIGHT_SPEED;
       const isCenter = x === 0 && y === 0;
       const near = isCenter ? 0.2 : (0.5 + Math.cos(angle) / 2) ** 3;
-      const light = 0.72 + near * 0.6;
+      const light = (0.72 + near * 0.6) * strength;
       colors.setXYZ(i, light, light, light);
     }
     colors.needsUpdate = true;
@@ -200,15 +241,15 @@ const fireParticles = (): Particle[] =>
 
 /** A few motes that lift off the circle. */
 const circleParticles = (): Particle[] =>
-  Array.from({ length: 30 }, () => ({
+  Array.from({ length: 40 }, () => ({
     angle: random(0, TURN),
     radius: random(1.2, 2.5),
-    life: random(3, 6),
+    life: random(4, 8),
     offset: Math.random(),
     size: random(0.04, 0.08),
     stretch: 1,
     from: 0,
-    height: random(1.2, 3.6),
+    height: random(2, 5.2),
     sway: 0.12,
   }));
 
@@ -216,16 +257,33 @@ const circleParticles = (): Particle[] =>
 
 const TEXTURE_SIZE = 1024;
 
-function drawFloor(
-  [light, color, dark]: [string, string, string],
-  design?: CircleDesign,
-) {
+function createDrawing() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = TEXTURE_SIZE;
   const ctx = canvas.getContext("2d")!;
   ctx.scale(TEXTURE_SIZE / 200, TEXTURE_SIZE / 200);
   ctx.translate(100, 100);
   ctx.lineJoin = ctx.lineCap = "round";
+  return { canvas, ctx };
+}
+
+/** The same circle, but only the light that comes off its lines. */
+function drawHalo([, color]: [string, string, string], design: CircleDesign) {
+  const { canvas, ctx } = createDrawing();
+  ctx.strokeStyle = ctx.fillStyle = ctx.shadowColor = color;
+  // Wide and faint, then bright and close to the lines.
+  for (const blur of [100, 50]) {
+    ctx.shadowBlur = blur;
+    DRAWINGS[design](new Pen(ctx, 1.8));
+  }
+  return canvas;
+}
+
+function drawFloor(
+  [light, color, dark]: [string, string, string],
+  design?: CircleDesign,
+) {
+  const { canvas, ctx } = createDrawing();
 
   const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 100);
   glow.addColorStop(0, `${color}${design ? "30" : "90"}`);

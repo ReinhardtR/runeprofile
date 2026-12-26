@@ -38,7 +38,7 @@ export const metricsRouter = newRouter()
     // An example doesn't have to be up to date, so it is kept for hours where
     // the clan's own page keeps minutes.
     edgeCache({
-      cacheName: "example-clan",
+      cacheName: "example-clan-v2",
       cacheControl: "public, max-age=3600, s-maxage=21600",
     }),
     async (c) => {

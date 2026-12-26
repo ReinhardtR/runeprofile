@@ -208,7 +208,7 @@ type PlayerModelProps = {
   isAnimating: boolean;
   /**
    * "stage" is for wide boxes: the pet stands beside the player, on the same
-   * ground, instead of behind them.
+   * ground, instead of behind them, and all of a backdrop fits.
    */
   framing?: "card" | "stage";
   onLoadingChange?: (isLoading: boolean) => void;
@@ -273,6 +273,9 @@ const Model = React.memo(
     const animator = useModelAnimator();
     // Needed because the canvas stops drawing on its own while paused.
     const invalidate = useThree((state) => state.invalidate);
+    const viewWidth = useThree((state) => state.viewport.width);
+    /** How far the player is turned, for the circle they stand on. */
+    const turnRef = useRef(0);
 
     React.useEffect(() => {
       // A load that finishes after the username has moved on must not replace
@@ -360,6 +363,7 @@ const Model = React.memo(
 
       const y = Math.sin(animationTimeRef.current);
       playerMeshRef.current.rotation.z = y;
+      turnRef.current = y;
 
       if (petMeshRef.current) {
         petMeshRef.current.rotation.z = y / 1.5;
@@ -372,7 +376,12 @@ const Model = React.memo(
 
     const playerPosition = [0, -3, 0] as const;
     const isStage = framing === "stage";
-    const [petX, petY, petZ] = isStage ? [-2.7, -3, 0] : [2.5, -3.3, -3];
+    // Clear of the circle, or else as far as it fits and a step forward, so the
+    // player doesn't hide it.
+    const stagePetX = Math.min(3.5, viewWidth / 2 - 1);
+    const [petX, petY, petZ] = isStage
+      ? [Math.max(1.5, stagePetX), -3, stagePetX < 2.7 ? 1 : -1]
+      : [2.5, -3.3, -3];
 
     return (
       <>
@@ -380,7 +389,12 @@ const Model = React.memo(
           <>
             {backdrop && (
               <group position={playerPosition}>
-                <FloorScene backdrop={backdrop} isAnimating={isAnimating} />
+                <FloorScene
+                  backdrop={backdrop}
+                  isAnimating={isAnimating}
+                  turnRef={turnRef}
+                  isWide={isStage}
+                />
               </group>
             )}
             <Model3D

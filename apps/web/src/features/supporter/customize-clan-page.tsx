@@ -134,7 +134,7 @@ function Editor({
               <PictureField
                 kind="banner"
                 title="Banner"
-                hint="Shows behind the player. Best at 1184 × 720 or larger."
+                hint="Shows behind the player, with the top and bottom cut off on wide screens. Best at 1184 × 720 or larger."
                 url={getImageUrl("banner")}
                 onChange={(banner) => setDraft((prev) => ({ ...prev, banner }))}
               />
