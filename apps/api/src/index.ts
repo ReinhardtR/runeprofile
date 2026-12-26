@@ -4,17 +4,21 @@ import { drizzle } from "@runeprofile/db";
 import { FRONTPAGE_EVENT } from "@runeprofile/runescape";
 
 import { clansRouter } from "~/internal/routes/clans";
+import { customizeRouter } from "~/internal/routes/customize";
 import { discordRouter } from "~/internal/routes/discord";
 import { groupsRouter } from "~/internal/routes/groups";
 import { hiscoresRouter } from "~/internal/routes/hiscores";
 import { manifestRouter } from "~/internal/routes/manifest";
 import { metricsRouter } from "~/internal/routes/metrics";
+import { patreonRouter } from "~/internal/routes/patreon";
 import { profilesRouter } from "~/internal/routes/profiles";
 import { simulateRouter } from "~/internal/routes/simulate";
 import { errorHandler, newRouter } from "~/lib/helpers";
 import { wideEventLogger } from "~/lib/logging";
 import { refreshEventLeaderboards } from "~/lib/metrics/get-event-leaderboards";
 import { sweepStalePendingNames } from "~/lib/profiles/sweep-stale-names";
+import { PatreonEnv, syncPatreon } from "~/lib/supporters/patreon";
+import { deleteExpiredTokens } from "~/lib/supporters/tokens";
 import { publicApiV1 } from "~/public/v1/index";
 
 // Admin-only RPC for the admin worker's service binding. A named
@@ -46,6 +50,8 @@ export const app = newRouter()
   .route("/manifest", manifestRouter)
   .route("/metrics", metricsRouter)
   .route("/discord", discordRouter)
+  .route("/customize", customizeRouter)
+  .route("/patreon", patreonRouter)
   .route("/simulate", simulateRouter);
 
 export default {
@@ -56,6 +62,8 @@ export default {
     switch (event.cron) {
       case "15 4 * * *":
         ctx.waitUntil(sweepStalePendingNames(db, env.BUCKET, env.KV));
+        ctx.waitUntil(deleteExpiredTokens(db));
+        ctx.waitUntil(syncPatreon(db, env.KV, env as PatreonEnv));
         break;
       case "*/10 * * * *":
         ctx.waitUntil(refreshEventLeaderboards(db, env.KV, FRONTPAGE_EVENT));

@@ -19,6 +19,11 @@ vi.mock("~/internal/discord/cards/activity-cards", () => ({
   activityAltText: () => "alt",
 }));
 
+// Looked up in its own tables, which this test doesn't have.
+vi.mock("~/lib/supporters/supporters", () => ({
+  getSupporterBadge: async () => undefined,
+}));
+
 // In-memory Postgres with just the tables the send path reads.
 const client = new PGlite();
 const db = pgliteDrizzle(client, {

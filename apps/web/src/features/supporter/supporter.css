@@ -1,0 +1,23 @@
+/* The letters are the gradient, so their shadow has to be a filter. */
+.name-effect {
+  background-image: var(--name-gradient);
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(1px 1px 0 black) drop-shadow(1px 1px 0 black)
+    drop-shadow(0 0 5px var(--name-glow));
+  animation: name-sheen 6s linear infinite;
+}
+
+@keyframes name-sheen {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name-effect {
+    animation: none;
+  }
+}

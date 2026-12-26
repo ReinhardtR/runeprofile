@@ -1,6 +1,6 @@
 import { SQL, and, asc, count, desc, eq, gt, lt, or, sql } from "drizzle-orm";
 
-import { Database, accounts, lower } from "@runeprofile/db";
+import { Database, accounts, lower, supporters } from "@runeprofile/db";
 import { AccountTypes } from "@runeprofile/runescape";
 
 import {
@@ -8,6 +8,7 @@ import {
   encodeCursor,
   getCursorPaginationValues,
 } from "~/lib/helpers";
+import { getNamePerks, supportSelection } from "~/lib/supporters/supporters";
 
 const memberColumns = {
   accountType: accounts.accountType,
@@ -17,13 +18,17 @@ const memberColumns = {
   clanIcon: accounts.clanIcon,
   clanTitle: accounts.clanTitle,
 };
-type MemberRow = Pick<typeof accounts.$inferSelect, keyof typeof memberColumns>;
+type MemberRow = Pick<
+  typeof accounts.$inferSelect,
+  keyof typeof memberColumns
+> & { support: Parameters<typeof getNamePerks>[0] };
 
 /** Everyone in the clan, highest rank first. The biggest have a few hundred. */
 export async function getAllClanMembers(db: Database, clanName: string) {
   const rows = await db
-    .select(memberColumns)
+    .select({ ...memberColumns, support: supportSelection })
     .from(accounts)
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
     .where(eq(lower(accounts.clanName), clanName.toLowerCase()))
     .orderBy(desc(accounts.clanRank), asc(lower(accounts.username)));
   return formatMembers(rows);
@@ -75,8 +80,9 @@ export async function getClanMembersWithPagination(
 
   // Build the query with appropriate ordering
   const membersQuery = db
-    .select(memberColumns)
+    .select({ ...memberColumns, support: supportSelection })
     .from(accounts)
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
     .where(whereCondition)
     .orderBy(
       direction === "prev" ? asc(accounts.clanRank) : desc(accounts.clanRank),
@@ -165,6 +171,7 @@ function formatMembers(rows: MemberRow[]) {
       return {
         username: member.username,
         accountType,
+        perks: getNamePerks(member.support),
         clan: {
           name: member.clanName!,
           rank: member.clanRank!,

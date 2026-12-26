@@ -169,6 +169,13 @@
       "when": 1798273647421,
       "tag": "0023_drop_hiscore_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798277668556,
+      "tag": "0024_supporters",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,7 @@ const simulateBodySchema = z.object({
     .min(0)
     .max(AccountTypes.length - 1)
     .optional(),
+  badge: z.enum(["supporter", "early-supporter"]).optional(),
   format: z.enum(["embeds", "cards"]).default("embeds"),
 });
 
@@ -48,7 +49,7 @@ export const simulateRouter = newRouter()
       );
     }
 
-    const { channelId, activities, rsn, accountType, format } =
+    const { channelId, activities, rsn, accountType, badge, format } =
       c.req.valid("json");
 
     const acct: AccountType | undefined =
@@ -65,6 +66,7 @@ export const simulateRouter = newRouter()
             activity,
             rsn,
             accountType: acct,
+            badge,
             avatarDataUri,
           }),
           alt: activityAltText(activity, rsn),
@@ -135,7 +137,7 @@ export const simulateRouter = newRouter()
         );
       }
 
-      const { activities, rsn, accountType } = c.req.valid("json");
+      const { activities, rsn, accountType, badge } = c.req.valid("json");
       const acct: AccountType | undefined =
         accountType != null ? AccountTypes[accountType] : undefined;
 
@@ -144,6 +146,7 @@ export const simulateRouter = newRouter()
         activity: activities[0]!,
         rsn,
         accountType: acct,
+        badge,
         avatarDataUri,
       });
 

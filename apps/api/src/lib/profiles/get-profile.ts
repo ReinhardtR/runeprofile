@@ -27,6 +27,7 @@ import {
 } from "~/lib/boss-records/boss-records";
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
+import { getPerks, supportColumns } from "~/lib/supporters/supporters";
 
 export type Profile = Awaited<ReturnType<typeof getProfile>>;
 
@@ -85,6 +86,7 @@ async function getProfile(db: Database, condition: SQL) {
           xp: true,
         },
       },
+      supporter: { columns: supportColumns },
     },
   });
 
@@ -265,6 +267,7 @@ async function getProfile(db: Database, condition: SQL) {
     groupName: profile.groupName,
     gimGroupSize: profile.gimGroupSize,
     defaultClogPage: profile.defaultClogPage,
+    perks: getPerks(profile.supporter),
 
     recentItems: recentItems as Array<
       Extract<

@@ -6,11 +6,11 @@ import {
   GuideLink,
   GuideList,
   GuideParagraph,
-  type LegalSection,
   LegalPage,
+  type LegalSection,
 } from "~/features/info";
 
-const LAST_UPDATED = "2 August 2026";
+const LAST_UPDATED = "26 December 2026";
 
 export const Route = createFileRoute("/legal/terms")({
   component: RouteComponent,
@@ -52,8 +52,8 @@ const SECTIONS: LegalSection[] = [
         </GuideParagraph>
         <GuideCallout variant="note" title="Not affiliated with Jagex">
           RuneProfile is an unofficial fan project. It is not affiliated with,
-          endorsed by, or sponsored by Jagex Ltd., RuneLite, or Discord Inc.
-          Old School RuneScape and its content are the property of Jagex Ltd.
+          endorsed by, or sponsored by Jagex Ltd., RuneLite, or Discord Inc. Old
+          School RuneScape and its content are the property of Jagex Ltd.
         </GuideCallout>
       </>
     ),
@@ -67,7 +67,9 @@ const SECTIONS: LegalSection[] = [
           You may use RuneProfile if you meet the minimum age required to use
           Discord in your country (13 in most places, higher in some). If you
           use the Discord bot, you must also follow Discord's{" "}
-          <GuideLink href="https://discord.com/terms">Terms of Service</GuideLink>{" "}
+          <GuideLink href="https://discord.com/terms">
+            Terms of Service
+          </GuideLink>{" "}
           and{" "}
           <GuideLink href="https://discord.com/guidelines">
             Community Guidelines
@@ -193,16 +195,23 @@ const SECTIONS: LegalSection[] = [
     content: (
       <>
         <GuideParagraph>
-          RuneProfile is free and run as a hobby. It is provided on a best-effort
-          basis: there is no uptime guarantee, no support commitment, and no
-          promise that any given feature will keep working. Features may be
-          added, changed or removed at any time, and the service may be taken
-          offline permanently.
+          RuneProfile is free and run as a hobby. It is provided on a
+          best-effort basis: there is no uptime guarantee, no support
+          commitment, and no promise that any given feature will keep working.
+          Features may be added, changed or removed at any time, and the service
+          may be taken offline permanently.
         </GuideParagraph>
         <GuideParagraph>
-          Donations (for example through Ko-fi) are voluntary gifts towards
-          hosting costs. They do not buy a service level, priority support, or
-          any other entitlement, and they are not refundable by RuneProfile.
+          You can support RuneProfile with a membership on Patreon. As thanks,
+          members get cosmetic extras, such as a badge and a different look for
+          their profile. They last while the membership is active and can change
+          over time. A membership does not buy a service level or priority
+          support, and everything else on RuneProfile stays free.
+        </GuideParagraph>
+        <GuideParagraph>
+          Payments, cancellations and refunds go through Patreon, under
+          Patreon's terms. One membership covers one RuneScape account at a
+          time. You can move it to another account.
         </GuideParagraph>
       </>
     ),
@@ -230,8 +239,10 @@ const SECTIONS: LegalSection[] = [
         </GuideParagraph>
         <GuideList>
           <li>
-            <b className="text-secondary-foreground">Jagex / Old School
-            RuneScape</b> - the game the data comes from.
+            <b className="text-secondary-foreground">
+              Jagex / Old School RuneScape
+            </b>{" "}
+            - the game the data comes from.
           </li>
           <li>
             <b className="text-secondary-foreground">RuneLite</b> - the client
@@ -242,8 +253,10 @@ const SECTIONS: LegalSection[] = [
             delivers its messages.
           </li>
           <li>
-            <b className="text-secondary-foreground">Cloudflare, PlanetScale
-            and Ko-fi</b> - hosting, database and donations.
+            <b className="text-secondary-foreground">
+              Cloudflare, PlanetScale and Patreon
+            </b>{" "}
+            - hosting, database and memberships.
           </li>
         </GuideList>
       </>

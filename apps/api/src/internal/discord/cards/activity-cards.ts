@@ -8,6 +8,8 @@ import {
 import {
   AccountType,
   ActivityEvent,
+  SupporterBadge,
+  badgeHtml,
   getAchievementDiaryAreaName,
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
@@ -322,6 +324,7 @@ export async function renderActivityCardPng(params: {
   activity: ActivityEvent;
   rsn: string;
   accountType?: AccountType;
+  badge?: SupporterBadge;
   avatarDataUri: string;
 }): Promise<Uint8Array> {
   // The fonts load first: they are also what the layout measures text
@@ -710,9 +713,10 @@ export function buildCardHtml(params: {
   activity: ActivityEvent;
   rsn: string;
   accountType?: AccountType;
+  badge?: SupporterBadge;
   avatarDataUri: string;
 }): string {
-  const { activity, rsn, accountType, avatarDataUri } = params;
+  const { activity, rsn, accountType, badge, avatarDataUri } = params;
   const content = buildCardContent(activity);
   const name = escapeHtml(rsn);
   const accountTypeIcon =
@@ -781,6 +785,7 @@ export function buildCardHtml(params: {
           <div style="display: flex; align-items: center; gap: ${11 * S}px;">
             ${accountIcon()}
             ${nameHtml}
+            ${badge ? badgeHtml(badge, 26 * S) : ""}
           </div>
           <img src="${png(CardAssets.logo)}" width="${32 * S}" height="${32 * S}" style="opacity: 0.9;" />
         </div>`;

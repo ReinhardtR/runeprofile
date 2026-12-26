@@ -4,6 +4,7 @@ import { Database, accounts, lower } from "@runeprofile/db";
 import { AccountTypes, COLLECTION_LOG_ITEMS } from "@runeprofile/runescape";
 
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
+import { getNamePerks, supportColumns } from "~/lib/supporters/supporters";
 
 export type Group = Awaited<ReturnType<typeof getGroup>>;
 
@@ -18,6 +19,7 @@ export async function getGroup(db: Database, groupName: string) {
           quantity: true,
         },
       },
+      supporter: { columns: supportColumns },
     },
     columns: {
       username: true,
@@ -69,6 +71,7 @@ export async function getGroup(db: Database, groupName: string) {
     return {
       username: member.username,
       accountType,
+      perks: getNamePerks(member.supporter),
       clan,
       defaultClogPage: member.defaultClogPage,
       createdAt: member.createdAt,

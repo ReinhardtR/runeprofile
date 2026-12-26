@@ -9,6 +9,7 @@ import {
   PlayerModel,
   isAnimatingAtom,
 } from "~/features/profile/components/character/player-scene";
+import { SupporterName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { DetailList, Panel } from "~/shared/components/osrs";
 import {
@@ -32,13 +33,14 @@ type CharacterCardProps = {
     | "groupName"
     | "createdAt"
     | "updatedAt"
+    | "perks"
   >;
   className?: string;
 };
 
 /** The player's 3D model with their name, and links to their clan and group. */
 export function CharacterCard({ profile, className }: CharacterCardProps) {
-  const { username, accountType, clan, groupName } = profile;
+  const { username, accountType, clan, groupName, perks } = profile;
   const [isAnimating, setIsAnimating] = useAtom(isAnimatingAtom);
 
   const accountTypeIcon =
@@ -56,12 +58,18 @@ export function CharacterCard({ profile, className }: CharacterCardProps) {
           size={18}
           className="drop-shadow-solid"
         />
-        <h1>{username}</h1>
+        <h1 className="contents">
+          <SupporterName username={username} perks={perks} badgeSize={18} />
+        </h1>
       </header>
 
       <div className="relative min-h-0 flex-1">
         <div className="profile-unscaled absolute inset-0">
-          <PlayerModel username={username} isAnimating={isAnimating} />
+          <PlayerModel
+            username={username}
+            isAnimating={isAnimating}
+            backdrop={perks?.backdrop}
+          />
         </div>
       </div>
 

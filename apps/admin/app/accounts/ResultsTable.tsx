@@ -20,6 +20,7 @@ import { Ban, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { DeleteDialog } from "./DeleteDialog";
+import { EarlySupporterButton } from "./EarlySupporterButton";
 import { EditAccountDialog } from "./EditAccountDialog";
 import { ResyncButton } from "./ResyncButton";
 
@@ -33,6 +34,7 @@ interface AccountRow {
   clanTitle: string | null;
   groupName: string | null;
   forceResync: boolean;
+  isEarlySupporter: boolean;
   updatedAt: string;
   pendingUsername: string | null;
   holderUsername: string | null;
@@ -173,6 +175,11 @@ export function ResultsTable({
                 <EditAccountDialog account={r} />
                 <DeleteDialog id={r.id} username={r.username} />
                 <ResyncButton id={r.id} forceResync={r.forceResync} />
+                <EarlySupporterButton
+                  id={r.id}
+                  username={r.username}
+                  isEarlySupporter={r.isEarlySupporter}
+                />
                 <Button variant="outline" size="sm" asChild>
                   <Link
                     href={`/accounts/${encodeURIComponent(r.id)}/activities${searchQuery ? `?from=${encodeURIComponent(searchQuery)}` : ""}`}

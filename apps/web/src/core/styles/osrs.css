@@ -6,14 +6,20 @@
  * multiple of the original. The stone is our own: a large seamless tile of soft
  * patches and wear, in the same shade as the pack's darkened stone.
  *
+ * Supporters can swap all of it with these variables, see panel-theme.tsx.
+ *
  * Kept in the components layer so utility classes can override any of it.
  */
 @layer components {
   /* The window: a metal frame around a tiled stone fill. */
   .osrs-panel {
     border: 3px solid transparent;
-    border-image: url("~/core/assets/osrs/frame.png") 30 / 15px repeat;
-    background: url("~/core/assets/osrs/stone.webp") padding-box;
+    border-image: var(
+      --osrs-frame,
+      url("~/core/assets/osrs/frame.png") 30 / 15px repeat
+    );
+    background: var(--osrs-stone, url("~/core/assets/osrs/stone.webp"))
+      padding-box;
     font-family: var(--font-runescape);
   }
 
@@ -36,8 +42,8 @@
    * barely visible fold halfway down.
    */
   .osrs-button {
-    --tile-top: rgb(255 255 255 / 0.054);
-    --tile-bottom: rgb(255 255 255 / 0.038);
+    --tile-top: var(--osrs-tile-top, rgb(255 255 255 / 0.054));
+    --tile-bottom: var(--osrs-tile-bottom, rgb(255 255 255 / 0.038));
     padding: 4px;
     border-radius: 3px;
     background: linear-gradient(
@@ -46,18 +52,19 @@
     );
     box-shadow:
       inset 0 0 0 1px #080808,
-      inset 0 0 0 2px rgb(255 255 255 / 0.085);
+      inset 0 0 0 2px var(--osrs-tile-rim, rgb(255 255 255 / 0.085));
   }
 
   button.osrs-button:hover {
-    --tile-top: rgb(255 255 255 / 0.116);
-    --tile-bottom: rgb(255 255 255 / 0.1);
+    --tile-top: var(--osrs-tile-hover-top, rgb(255 255 255 / 0.116));
+    --tile-bottom: var(--osrs-tile-hover-bottom, rgb(255 255 255 / 0.1));
   }
 
   /* A button with metal corners. */
   .osrs-plate {
     border: 12px solid transparent;
-    border-image: url("~/core/assets/osrs/plate.png") 27 / 12px repeat;
+    border-image: var(--osrs-plate, url("~/core/assets/osrs/plate.png")) 27 /
+      12px repeat;
     background: rgb(255 255 255 / 0.03);
   }
 
@@ -72,20 +79,26 @@
   /* Its own stone, which scrolls along. Otherwise the content seems to slide
      over the panel's texture. */
   .osrs-scroll-content {
-    background: url("~/core/assets/osrs/stone.webp") local;
+    background: var(--osrs-stone, url("~/core/assets/osrs/stone.webp")) local;
   }
 
   /* Left smooth: 16px sprites at 22px get uneven, jagged pixels otherwise. */
   .osrs-scroll-track {
     width: 22px;
-    background: url("~/core/assets/osrs/scroll-track.png") 0 0 / 22px auto
-      repeat-y;
+    background: var(
+        --osrs-scroll-track,
+        url("~/core/assets/osrs/scroll-track.png")
+      )
+      0 0 / 22px auto repeat-y;
   }
 
   .osrs-scroll-thumb {
     border: 7px solid transparent;
-    border-image: url("~/core/assets/osrs/scroll-thumb.png") 5 fill / 7px
-      stretch;
+    border-image: var(
+        --osrs-scroll-thumb,
+        url("~/core/assets/osrs/scroll-thumb.png")
+      )
+      5 fill / 7px stretch;
     touch-action: none;
   }
 
@@ -98,11 +111,17 @@
   }
 
   .osrs-scroll-up {
-    background-image: url("~/core/assets/osrs/scroll-up.png");
+    background-image: var(
+      --osrs-scroll-up,
+      url("~/core/assets/osrs/scroll-up.png")
+    );
   }
 
   .osrs-scroll-down {
-    background-image: url("~/core/assets/osrs/scroll-down.png");
+    background-image: var(
+      --osrs-scroll-down,
+      url("~/core/assets/osrs/scroll-down.png")
+    );
   }
 
   :is(.osrs-scroll-up, .osrs-scroll-down, .osrs-scroll-thumb):hover {

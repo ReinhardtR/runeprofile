@@ -101,8 +101,8 @@ function valueAtPath(data: unknown, path: (string | number)[]): unknown {
 // like username (hidden characters, markup) without logging bulk data.
 const MAX_LOGGED_STRING_LENGTH = 64;
 
-// Account ids must never be exposed, logs included.
-const UNLOGGED_FIELDS = new Set(["id", "accountId"]);
+// Account ids must never be exposed, logs included. The rest are credentials.
+const UNLOGGED_FIELDS = new Set(["id", "accountId", "token", "code", "state"]);
 
 function describeRejectedValue(path: (string | number)[], data: unknown) {
   const field = path[path.length - 1];

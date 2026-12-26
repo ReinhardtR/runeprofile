@@ -3,8 +3,8 @@ import React from "react";
 
 import Logo from "~/core/assets/misc/logo.png";
 import { DiscordBotButton } from "~/shared/components/AddDiscordBotButton";
-import { DonateButton } from "~/shared/components/DonateButton";
 import { JoinDiscordButton } from "~/shared/components/JoinDiscordButton";
+import { SupportButton } from "~/shared/components/SupportButton";
 import { Button, buttonVariants } from "~/shared/components/ui/button";
 import { cn } from "~/shared/utils";
 
@@ -36,7 +36,7 @@ export const Footer: React.FC = () => {
           </FooterLink>
 
           <JoinDiscordButton />
-          <DonateButton />
+          <SupportButton />
           <DiscordBotButton />
         </div>
 
@@ -52,6 +52,9 @@ export const Footer: React.FC = () => {
           </FooterLink>
           <FooterLink>
             <Link to="/info/alias">Log Aliases</Link>
+          </FooterLink>
+          <FooterLink>
+            <Link to="/customize">Supporter Looks</Link>
           </FooterLink>
           <FooterLink>
             <a

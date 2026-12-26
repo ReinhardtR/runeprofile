@@ -58,6 +58,42 @@ export const RuneProfileHiscoresError = new RuneProfileError(
   "Failed to fetch hiscores.",
 );
 
+export const RuneProfileLoginLinkExpiredError = new RuneProfileError(
+  STATUS.UNAUTHORIZED,
+  "LoginLinkExpired",
+  "This link has expired or was already used.",
+);
+
+export const RuneProfileNotLoggedInError = new RuneProfileError(
+  STATUS.UNAUTHORIZED,
+  "NotLoggedIn",
+  "Open this page from the RuneProfile plugin to log in.",
+);
+
+export const RuneProfileOtherProfileError = new RuneProfileError(
+  STATUS.CONFLICT,
+  "OtherProfile",
+  "You logged in to another profile in the meantime. Reload the page first.",
+);
+
+export const RuneProfileSupportRequiredError = new RuneProfileError(
+  STATUS.FORBIDDEN,
+  "SupportRequired",
+  "Only supporters can save a look.",
+);
+
+export const RuneProfilePatreonError = new RuneProfileError(
+  STATUS.INTERNAL_SERVER_ERROR,
+  "PatreonError",
+  "Could not reach Patreon. Please try again.",
+);
+
+export const RuneProfilePatreonStateError = new RuneProfileError(
+  STATUS.BAD_REQUEST,
+  "PatreonStateMismatch",
+  "Connecting to Patreon was interrupted. Please try again.",
+);
+
 export const RuneProfileClogPageNotFoundError = new RuneProfileError(
   STATUS.NOT_FOUND,
   "CollectionLogPageNotFound",

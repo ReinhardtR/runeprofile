@@ -185,6 +185,7 @@ function PlayerDay({ events }: { events: ClanActivityEvent[] }) {
       <div className="flex shrink-0 items-center justify-between sm:w-56">
         <PlayerName
           username={account.username}
+          perks={account.perks}
           accountType={account.accountType}
           rankIcon={account.clanIcon}
           className="max-w-full text-xl"

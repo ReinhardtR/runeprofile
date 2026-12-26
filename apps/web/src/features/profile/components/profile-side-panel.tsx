@@ -1,7 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useAtom } from "jotai";
-import { Activity, Bot, LoaderCircle, SearchIcon, X } from "lucide-react";
+import {
+  Activity,
+  Bot,
+  Heart,
+  LoaderCircle,
+  SearchIcon,
+  X,
+} from "lucide-react";
 import React from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
@@ -9,14 +16,14 @@ import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape";
 
 import HiscoresIcon from "~/core/assets/icons/hiscores.png";
 import Logo from "~/core/assets/misc/logo.png";
-import { DISCORD_INVITE_INK } from "~/core/constants";
+import { DISCORD_INVITE_INK, PATREON_LINK } from "~/core/constants";
 import {
   Hiscores,
   hiscoresQueryOptions,
 } from "~/features/profile/components/hiscores";
 import { ProfileActivities } from "~/features/profile/components/profile-activities";
 import { isSearchDialogOpenAtom } from "~/features/search";
-import { DiscordIcon, KofiIcon } from "~/shared/components/icons";
+import { DiscordIcon } from "~/shared/components/icons";
 import { Button, ButtonProps } from "~/shared/components/ui/button";
 import { ScrollArea } from "~/shared/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTitle } from "~/shared/components/ui/sheet";
@@ -118,11 +125,11 @@ export function ProfileSidePanel({
 
         <SidePanelButton
           className="bg-secondary group hover:bg-secondary/80"
-          tooltip="Donate on Ko-fi"
-          onClick={() => window.open("https://ko-fi.com/runeprofile", "_blank")}
+          tooltip="Support on Patreon"
+          onClick={() => window.open(PATREON_LINK, "_blank")}
           role="link"
         >
-          <KofiIcon className="size-12 group-hover:text-primary-foreground" />
+          <Heart className="size-6 group-hover:text-primary-foreground" />
         </SidePanelButton>
       </div>
       <SidePanelSheet

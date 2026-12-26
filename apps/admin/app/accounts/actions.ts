@@ -18,6 +18,7 @@ import {
   lower,
   quests,
   skills,
+  supporters,
 } from "@runeprofile/db";
 import { accounts } from "@runeprofile/db";
 
@@ -158,6 +159,7 @@ export async function searchAccounts(q: string) {
     clanTitle: accounts.clanTitle,
     groupName: accounts.groupName,
     forceResync: accounts.forceResync,
+    isEarlySupporter: sql<boolean>`coalesce(${supporters.isEarlySupporter}, false)`,
     updatedAt: accounts.updatedAt,
     // Name conflict: the name this account wants, and who currently holds it.
     pendingUsername: accounts.pendingUsername,
@@ -171,6 +173,7 @@ export async function searchAccounts(q: string) {
       .select(selectFields)
       .from(accounts)
       .leftJoin(holder, holderJoin)
+      .leftJoin(supporters, eq(supporters.accountId, accounts.id))
       .where(eq(accounts.id, raw))
       .limit(1);
   }
@@ -181,6 +184,7 @@ export async function searchAccounts(q: string) {
       .select(selectFields)
       .from(accounts)
       .leftJoin(holder, holderJoin)
+      .leftJoin(supporters, eq(supporters.accountId, accounts.id))
       .where(like(accounts.id, `${raw}%`))
       .limit(25);
   }
@@ -192,6 +196,7 @@ export async function searchAccounts(q: string) {
     .select(selectFields)
     .from(accounts)
     .leftJoin(holder, holderJoin)
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
     .where(sql`lower(${accounts.username}) like ${`%${term}%`}`)
     .orderBy(
       sql`CASE
@@ -224,4 +229,19 @@ export async function toggleForceResync(id: string) {
   await invalidateDiffCache(id);
 
   return { forceResync: newValue };
+}
+
+/** Ko-fi donors from before Patreon keep the supporter perks for life. */
+export async function setEarlySupporter(id: string, isEarlySupporter: boolean) {
+  await requireAdmin();
+
+  await db
+    .insert(supporters)
+    .values({ accountId: id, isEarlySupporter })
+    .onConflictDoUpdate({
+      target: supporters.accountId,
+      set: { isEarlySupporter },
+    });
+
+  return { isEarlySupporter };
 }

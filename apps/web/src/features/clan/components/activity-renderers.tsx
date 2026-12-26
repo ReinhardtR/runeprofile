@@ -21,6 +21,7 @@ import MiscIcons from "~/core/assets/misc-icons.json";
 import QuestionMarkImage from "~/core/assets/misc/question-mark.png";
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ClanActivityEvent } from "~/features/clan";
+import { Badge, StyledName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { ItemIcon } from "~/shared/components/item-icon";
 import { QuestLink } from "~/shared/components/quest-link";
@@ -99,8 +100,12 @@ export function ActivityAccount({
         />
       )}
       <span className="font-bold text-lg font-runescape solid-text-shadow">
-        {account.username}
+        <StyledName
+          username={account.username}
+          effect={account.perks?.nameEffect}
+        />
       </span>
+      {account.perks && <Badge badge={account.perks.badge} size={14} />}
     </div>
   );
 }

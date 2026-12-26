@@ -6,6 +6,7 @@ import {
   activities,
   clanActivities,
   lower,
+  supporters,
 } from "@runeprofile/db";
 import { AccountTypes } from "@runeprofile/runescape";
 
@@ -15,6 +16,7 @@ import {
   MomentEvent,
   pickMoments,
 } from "~/lib/clan/moments";
+import { getNamePerks, supportSelection } from "~/lib/supporters/supporters";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -32,6 +34,7 @@ const OVERLAP = 5 * MINUTE;
 type Winner = {
   username: string;
   accountType: (typeof AccountTypes)[number];
+  perks: ReturnType<typeof getNamePerks>;
   clan: { rank: number; icon: number; title: string };
 };
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
@@ -49,7 +52,7 @@ type CachedWeek = {
   events: MomentEvent[];
 };
 
-const momentsKey = (clan: string) => `clan-moments:v1:${clan}`;
+const momentsKey = (clan: string) => `clan-moments:v2:${clan}`;
 const weekKey = (clan: string) => `clan-week:v1:${clan}`;
 
 /**
@@ -168,8 +171,10 @@ async function getMembers(db: Database, clan: string) {
       rank: accounts.clanRank,
       icon: accounts.clanIcon,
       title: accounts.clanTitle,
+      support: supportSelection,
     })
     .from(accounts)
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
     .where(and(eq(lower(accounts.clanName), clan), eq(accounts.banned, false)));
 
   return new Map(
@@ -180,6 +185,7 @@ async function getMembers(db: Database, clan: string) {
         accountType:
           AccountTypes.find((type) => type.id === row.accountType) ??
           AccountTypes[0],
+        perks: getNamePerks(row.support),
         clan: {
           rank: row.rank ?? 0,
           icon: row.icon ?? 0,

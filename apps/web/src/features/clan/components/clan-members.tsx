@@ -61,6 +61,7 @@ export function ClanMembers({ name }: { name: string }) {
                 <li key={member.username} className="flex min-w-0">
                   <PlayerName
                     username={member.username}
+                    perks={member.perks}
                     accountType={member.accountType}
                     rankIcon={member.clan.icon}
                     rankTitle={title}

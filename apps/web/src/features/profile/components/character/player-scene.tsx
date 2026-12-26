@@ -12,9 +12,12 @@ import {
   disposeModel,
   loadModel,
 } from "@runeprofile/model-renderer";
+import { Backdrop } from "@runeprofile/runescape";
 
 import { Group, getProfileModel, getProfilePetModel } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
+import { SupporterName } from "~/features/supporter";
+import { FloorScene } from "~/features/supporter/floor-scene";
 import { GameIcon } from "~/shared/components/icons";
 import { loadDefaultModel } from "~/shared/model/default-model";
 
@@ -204,11 +207,13 @@ type PlayerModelProps = {
   username: string;
   isAnimating: boolean;
   /**
-   * "card" centers whatever is there. "stage" is for wide boxes: the player
-   * stands in the middle with the pet beside them, always on the same ground.
+   * "stage" is for wide boxes: the pet stands beside the player, on the same
+   * ground, instead of behind them.
    */
   framing?: "card" | "stage";
   onLoadingChange?: (isLoading: boolean) => void;
+  /** Drawn on the floor around the player. */
+  backdrop?: Backdrop;
 };
 
 export function PlayerModel(props: PlayerModelProps) {
@@ -224,6 +229,7 @@ function PlayerModelScene({
   isAnimating,
   framing = "card",
   onLoadingChange,
+  backdrop,
 }: PlayerModelProps) {
   return (
     <Canvas
@@ -242,6 +248,7 @@ function PlayerModelScene({
         isAnimating={isAnimating}
         framing={framing}
         onLoadingChange={onLoadingChange}
+        backdrop={backdrop}
       />
     </Canvas>
   );
@@ -253,6 +260,7 @@ const Model = React.memo(
     isAnimating,
     framing = "card",
     onLoadingChange,
+    backdrop,
   }: PlayerModelProps) => {
     const playerMeshRef = useRef<Object3D>(null);
     const petMeshRef = useRef<Object3D>(null);
@@ -367,9 +375,14 @@ const Model = React.memo(
     const [petX, petY, petZ] = isStage ? [-2.7, -3, 0] : [2.5, -3.3, -3];
 
     return (
-      <Center disable={isStage}>
+      <>
         {playerModel && (
-          <group>
+          <>
+            {backdrop && (
+              <group position={playerPosition}>
+                <FloorScene backdrop={backdrop} isAnimating={isAnimating} />
+              </group>
+            )}
             <Model3D
               object={playerModel}
               position={playerPosition}
@@ -389,9 +402,9 @@ const Model = React.memo(
                 meshRef={petMeshRef}
               />
             )}
-          </group>
+          </>
         )}
-      </Center>
+      </>
     );
   },
 );
@@ -563,7 +576,11 @@ function GroupCharactersScene({ members }: { members: Group["members"] }) {
                     className="drop-shadow-solid"
                   />
                 )}
-                <span className="text-osrs-white">{member.username}</span>
+                <SupporterName
+                  username={member.username}
+                  perks={member.perks}
+                  className="text-osrs-white"
+                />
               </Link>
             );
           })}

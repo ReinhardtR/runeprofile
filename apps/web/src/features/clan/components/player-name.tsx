@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Profile } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
 import ClanRankIcons from "~/core/assets/clan-rank-icons.json";
+import { NamePerks, SupporterName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { cn } from "~/shared/utils";
 
@@ -14,12 +15,14 @@ export function PlayerName({
   accountType,
   rankIcon,
   rankTitle = "Clan rank",
+  perks,
   className,
 }: {
   username: string;
   accountType: Profile["accountType"];
   rankIcon: number | null;
   rankTitle?: string;
+  perks?: NamePerks;
   className?: string;
 }) {
   const icons = [
@@ -53,7 +56,7 @@ export function PlayerName({
             />
           ),
       )}
-      <span className="truncate">{username}</span>
+      <SupporterName username={username} perks={perks} className="truncate" />
     </Link>
   );
 }

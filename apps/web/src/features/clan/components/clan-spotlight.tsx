@@ -23,7 +23,7 @@ import {
 
 type Highlight = {
   title: string;
-  member: Pick<ClanMember, "username" | "accountType"> & {
+  member: Pick<ClanMember, "username" | "accountType" | "perks"> & {
     clan: Pick<ClanMember["clan"], "icon" | "title">;
   };
   icon?: string;
@@ -171,6 +171,7 @@ function HighlightRow({
         <p className="font-sans text-xs text-muted-foreground">{title}</p>
         <PlayerName
           username={member.username}
+          perks={member.perks}
           accountType={member.accountType}
           rankIcon={member.clan.icon}
           rankTitle={member.clan.title}
