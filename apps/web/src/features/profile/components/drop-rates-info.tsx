@@ -29,7 +29,7 @@ export function DropRatesInfo({
   const luck = killCounts ? getDropLuck(itemId, quantity, killCounts) : null;
 
   return (
-    <div className="mt-1 min-w-[180px] text-xs leading-tight">
+    <div className="mt-2 min-w-[180px] space-y-0.5 text-xs">
       {rates.sources.map((source) => (
         <div
           key={source.name}
@@ -45,7 +45,7 @@ export function DropRatesInfo({
         </p>
       )}
       {luck && (
-        <div className="mt-1">
+        <div className="mt-2 space-y-0.5">
           <LuckLine luck={luck} />
         </div>
       )}
