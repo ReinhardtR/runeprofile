@@ -135,8 +135,9 @@
 
   /*
    * Draws the profile larger on big windows, like the game's stretched mode.
-   * Every step fits the whole profile: it is about 746px tall and 988px wide
-   * with its margins, plus 64px for the side panel.
+   * Every step fits the whole profile, which is about 746px tall and 988px wide
+   * with its margins, plus 64px for the side panel. The larger steps leave room
+   * around it on purpose, as filling the window looks oversized.
    */
   .profile-scale {
     --profile-scale: 1;
@@ -150,29 +151,14 @@
       padding-block: 20px 12px !important;
     }
   }
-  @media (min-width: 1450px) and (min-height: 1045px) {
-    .profile-scale {
-      --profile-scale: 1.4;
-    }
-  }
   @media (min-width: 1800px) and (min-height: 1195px) {
     .profile-scale {
-      --profile-scale: 1.6;
-    }
-  }
-  @media (min-width: 1850px) and (min-height: 1345px) {
-    .profile-scale {
-      --profile-scale: 1.8;
-    }
-  }
-  @media (min-width: 2040px) and (min-height: 1492px) {
-    .profile-scale {
-      --profile-scale: 2;
+      --profile-scale: 1.5;
     }
   }
   @media (min-width: 2540px) and (min-height: 1865px) {
     .profile-scale {
-      --profile-scale: 2.5;
+      --profile-scale: 2;
     }
   }
 
