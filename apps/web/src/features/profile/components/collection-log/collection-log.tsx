@@ -221,7 +221,7 @@ function CollectionLogPanel({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col px-1.5 lg:h-full pb-1 pt-2 @xl:px-0.5 @xl:pb-0 @xl:pt-0.5">
+      <div className="flex min-w-0 flex-1 flex-col px-1.5 lg:h-full pb-1 pt-2 @xl:px-0 @xl:pb-0 @xl:pt-0.5">
         <PageSelect
           page={page}
           owned={owned}
