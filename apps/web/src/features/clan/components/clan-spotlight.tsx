@@ -47,7 +47,7 @@ type Highlight = {
   items?: HighlightItem[];
 };
 
-/** The clan's standouts of the week: one player large, the rest to pick from. */
+/** The clan's standouts of the last 7 days: one player large, the rest to pick from. */
 export function ClanSpotlight({
   name,
   clan,
@@ -69,6 +69,7 @@ export function ClanSpotlight({
   const isPending = !useHydrated() || !clan || !moments;
   const isAnimating = useAtomValue(isAnimatingAtom);
   const [selected, setSelected] = React.useState(0);
+  const captionId = React.useId();
 
   const weekly = moments?.flatMap((moment) => toHighlight(moment) ?? []) ?? [];
   const isQuiet = !isPending && weekly.length === 0;
@@ -132,29 +133,33 @@ export function ClanSpotlight({
         {current && <Story highlight={current} />}
       </div>
 
-      <ul
-        aria-label={isQuiet ? "Clan leadership" : "This week"}
+      <div
         className={cn(
-          "relative flex flex-wrap",
+          "relative",
           branding?.bannerUrl ? "bg-black/80" : "border-t",
         )}
       >
-        {isPending &&
-          Array.from({ length: 5 }, (_, index) => (
-            <li key={index} className={cn(CELL_CLASS, "flex-col gap-y-3")}>
-              <Skeleton className="h-8 w-28" />
-              <Skeleton className="h-5 w-32" />
-            </li>
+        <p id={captionId} className="p-2.5 text-xs text-foreground/80">
+          {isQuiet ? "Clan leadership" : "Highlights from the last 7 days"}
+        </p>
+        <ul aria-labelledby={captionId} className="flex flex-wrap">
+          {isPending &&
+            Array.from({ length: 5 }, (_, index) => (
+              <li key={index} className={cn(CELL_CLASS, "flex-col gap-y-3")}>
+                <Skeleton className="h-8 w-28" />
+                <Skeleton className="h-5 w-32" />
+              </li>
+            ))}
+          {highlights.map((highlight, index) => (
+            <HighlightCell
+              key={index}
+              highlight={highlight}
+              isSelected={highlight === current}
+              onSelect={() => setSelected(index)}
+            />
           ))}
-        {highlights.map((highlight, index) => (
-          <HighlightCell
-            key={index}
-            highlight={highlight}
-            isSelected={highlight === current}
-            onSelect={() => setSelected(index)}
-          />
-        ))}
-      </ul>
+        </ul>
+      </div>
     </section>
   );
 }
