@@ -344,7 +344,7 @@ export const DROP_RATES: Record<number, ItemDropRates> = {
   10470: {sources:[{name:"Hard clue",oneIn:1625,rolls:5,killCount:"Clue Scrolls (hard)"}]}, // Saradomin stole
   10472: {sources:[{name:"Hard clue",oneIn:1625,rolls:5,killCount:"Clue Scrolls (hard)"}]}, // Guthix stole
   10474: {sources:[{name:"Hard clue",oneIn:1625,rolls:5,killCount:"Clue Scrolls (hard)"}]}, // Zamorak stole
-  10476: {sources:[{name:"Medium clue",oneIn:49.62,oneInMax:100.3,rolls:4},{name:"Easy clue",oneIn:44.94,oneInMax:95.99,rolls:3},{name:"Hard clue",oneIn:99.31,rolls:5},{name:"Master clue",oneIn:133.3,rolls:6}],more:1}, // Purple sweets
+  10476: {sources:[{name:"Medium clue",oneIn:12.79,oneInMax:25.45,rolls:4},{name:"Master clue",oneIn:22.64,rolls:6},{name:"Hard clue",oneIn:20.27,rolls:5},{name:"Elite clue",oneIn:24.12,rolls:5}],more:1}, // Purple sweets
   10589: {sources:[{name:"Barbarian Assault/Gambles",oneIn:32},{name:"Terror dog",oneIn:128}]}, // Granite helm
   10933: {sources:[{name:"Undead Lumberjack",oneIn:4}]}, // Lumberjack boots
   10939: {sources:[{name:"Undead Lumberjack",oneIn:4}]}, // Lumberjack top

@@ -150,16 +150,17 @@ function resolveSource(
   if (rowsByVariant.size === 0) return null;
 
   const rates = [...rowsByVariant.values()].map((variantRows) => {
-    const rolls = SINGLE_ROLL_ITEMS.has(variantRows[0].item)
-      ? 1
-      : (rule?.rolls ?? variantRows[0].rolls);
+    const rollsOf = (row: WikiDrop) =>
+      SINGLE_ROLL_ITEMS.has(row.item) ? 1 : (rule?.rolls ?? row.rolls);
+    const rolls = rollsOf(variantRows[0]);
     if (variantRows.length === 1) {
       return { chance: parseRarity(variantRows[0].rarity)!.chance, rolls };
     }
     // The same item on several of the source's tables: any of them counts.
     const none = variantRows.reduce(
       (product, row) =>
-        product * (1 - parseRarity(row.rarity)!.chance) ** (row.rolls / rolls),
+        product *
+        (1 - parseRarity(row.rarity)!.chance) ** (rollsOf(row) / rolls),
       1,
     );
     return { chance: 1 - none, rolls };
