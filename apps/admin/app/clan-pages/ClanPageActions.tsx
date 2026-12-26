@@ -4,19 +4,19 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import type { ClanPageStatus } from "@runeprofile/runescape";
-
-import { approveClanPage, blockClanPage } from "./actions";
+import {
+  type ClanPageRow,
+  approveClanPage,
+  blockClanPage,
+  unblockClanPage,
+} from "./actions";
 
 export function ClanPageActions({
   accountId,
   clanName,
   status,
-}: {
-  accountId: string;
-  clanName: string;
-  status: ClanPageStatus;
-}) {
+  updatedAt,
+}: Pick<ClanPageRow, "accountId" | "clanName" | "status" | "updatedAt">) {
   const [isBusy, setIsBusy] = useState(false);
   const run = async (action: () => Promise<unknown>) => {
     setIsBusy(true);
@@ -32,13 +32,25 @@ export function ClanPageActions({
 
   return (
     <div className="flex gap-2">
-      {status !== "approved" && (
+      {status === "pending" && (
         <Button
           size="sm"
           disabled={isBusy}
-          onClick={() => run(() => approveClanPage(accountId, clanName))}
+          onClick={() =>
+            run(() => approveClanPage(accountId, { clanName, updatedAt }))
+          }
         >
-          {status === "blocked" ? "Allow again" : "Approve"}
+          Approve
+        </Button>
+      )}
+      {status === "blocked" && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={isBusy}
+          onClick={() => run(() => unblockClanPage(accountId))}
+        >
+          Allow again
         </Button>
       )}
       {status !== "blocked" && (

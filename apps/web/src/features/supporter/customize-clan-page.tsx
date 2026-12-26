@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ImagePlus, X } from "lucide-react";
 import React from "react";
@@ -90,6 +95,7 @@ function Editor({
     if (picture !== undefined) return picture?.url;
     return saved?.[kind] ? clanImageUrl(saved[kind], { own: true }) : undefined;
   };
+  const isSaving = useIsMutating() > 0;
   const isBlocked = customization?.status === "blocked";
 
   return (
@@ -108,7 +114,8 @@ function Editor({
             <LoggedOut />
           )}
           {!isBlocked && (
-            <>
+            // Saving replaces what is filled in with what was saved.
+            <fieldset disabled={isSaving} className="contents">
               <PictureField
                 kind="logo"
                 title="Logo"
@@ -133,7 +140,7 @@ function Editor({
                   }))
                 }
               />
-            </>
+            </fieldset>
           )}
         </>
       }

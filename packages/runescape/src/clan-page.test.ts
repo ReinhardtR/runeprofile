@@ -24,6 +24,11 @@ describe("clan links", () => {
     expect(parse({ discord: "https://discord.com/invite/pax" })).toBeTruthy();
   });
 
+  test("are accepted again the way they were saved", () => {
+    const saved = parse({ website: `pax.com/${"é".repeat(30)}` })!;
+    expect(parse(saved as Record<string, string>)).toEqual(saved);
+  });
+
   test.each([
     { discord: "https://discord.gg.evil.com/pax" },
     { discord: "https://evil.com/discord.gg/pax" },
@@ -40,6 +45,7 @@ describe("clan links", () => {
     { website: "localhost" },
     { website: "not a site" },
     { website: `pax.com/${"a".repeat(200)}` },
+    { website: `pax.com/${"é".repeat(40)}` },
   ])("refuses %o", (links) => {
     expect(parse(links as Record<string, string>)).toBeNull();
   });

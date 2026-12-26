@@ -36,6 +36,8 @@ export const CLAN_LINKS = {
 export type ClanLinkKind = keyof typeof CLAN_LINKS;
 export const CLAN_LINK_KINDS = Object.keys(CLAN_LINKS) as ClanLinkKind[];
 
+const MAX_LINK_LENGTH = 200;
+
 /** A full https address for what someone typed, or null when it isn't one. */
 function toUrl(value: string, allowed: RegExp) {
   const withoutScheme = value.replace(/^https?:\/\//i, "");
@@ -56,16 +58,18 @@ const link = (kind: ClanLinkKind) =>
   z
     .string()
     .trim()
-    .max(200, "This link is too long.")
     .optional()
     .transform((value, ctx) => {
       if (!value) return undefined;
       const { label, example, allowed } = CLAN_LINKS[kind];
       const url = toUrl(value, allowed);
-      if (url) return url;
+      // Checked last, because special characters get longer in an address.
+      if (url && url.length <= MAX_LINK_LENGTH) return url;
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: `Not a ${label} link, like ${example}.`,
+        message: url
+          ? "This link is too long."
+          : `Not a ${label} link, like ${example}.`,
       });
       return z.NEVER;
     });

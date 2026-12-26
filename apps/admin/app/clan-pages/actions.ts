@@ -46,13 +46,16 @@ export async function getClanPages() {
 export type ClanPageRow = Awaited<ReturnType<typeof getClanPages>>[number];
 
 /**
- * Lets a clan's page show. Takes the clan name that was on screen, so a page
- * that moved to another clan in the meantime isn't approved unseen.
+ * Lets a clan's page show. Takes the clan name and time of the version on
+ * screen, so one that changed in the meantime isn't approved unseen.
  */
-export async function approveClanPage(accountId: string, clanName: string) {
+export async function approveClanPage(
+  accountId: string,
+  { clanName, updatedAt }: Pick<ClanPageRow, "clanName" | "updatedAt">,
+) {
   await requireAdmin();
 
-  const isApproved = await db.transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     // A clan has one page. The other is of an owner who handed over the clan.
     await tx
       .update(clanPages)
@@ -70,16 +73,16 @@ export async function approveClanPage(accountId: string, clanName: string) {
       .where(
         and(
           eq(clanPages.accountId, accountId),
+          eq(clanPages.status, "pending"),
           eq(clanPages.clanName, clanName),
+          eq(clanPages.updatedAt, updatedAt),
         ),
       )
       .returning({ status: clanPages.status });
     if (approved.length === 0) tx.rollback();
-    return true;
   });
 
   revalidatePath("/clan-pages");
-  return { isApproved };
 }
 
 /** Takes everything off a clan's page, and stops its owner from changing it. */
@@ -99,6 +102,20 @@ export async function blockClanPage(accountId: string) {
     return page ? [page.logo, page.banner] : [];
   });
   await deleteClanImages(images);
+
+  revalidatePath("/clan-pages");
+}
+
+/** Lets the owner change their page again. It still has to be approved. */
+export async function unblockClanPage(accountId: string) {
+  await requireAdmin();
+
+  await db
+    .update(clanPages)
+    .set({ status: "pending" })
+    .where(
+      and(eq(clanPages.accountId, accountId), eq(clanPages.status, "blocked")),
+    );
 
   revalidatePath("/clan-pages");
 }

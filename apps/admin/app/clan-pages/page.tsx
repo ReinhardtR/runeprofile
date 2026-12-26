@@ -107,6 +107,7 @@ function ClanPageCard({ page }: { page: ClanPageRow }) {
         accountId={page.accountId}
         clanName={page.clanName}
         status={page.status}
+        updatedAt={page.updatedAt}
       />
     </Card>
   );
