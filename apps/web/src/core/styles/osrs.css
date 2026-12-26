@@ -57,6 +57,12 @@
     background-color: rgb(255 255 255 / 0.15);
   }
 
+  /* Its own stone, which scrolls along. Otherwise the content seems to slide
+     over the panel's texture. */
+  .osrs-scroll-content {
+    background: url("~/core/assets/osrs/stone.webp") local;
+  }
+
   /* Left smooth: 16px sprites at 22px get uneven, jagged pixels otherwise. */
   .osrs-scroll-track {
     width: 22px;

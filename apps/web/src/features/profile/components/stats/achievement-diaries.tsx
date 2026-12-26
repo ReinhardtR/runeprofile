@@ -34,13 +34,13 @@ export function AchievementDiaries({
 
   return (
     <ScrollArea
-      className="h-full border-2 border-osrs-dark-border"
+      className="h-full border-2 border-osrs-groove"
       contentClassName="flex flex-col gap-y-0.5 p-1 text-lg leading-tight"
     >
       {areas.map((area) => (
         <div
           key={area.name}
-          className="rounded-xs border-2 border-osrs-dark-border p-0.5"
+          className="rounded-xs border-2 border-osrs-groove p-0.5"
         >
           <div
             className={cn(
