@@ -398,7 +398,6 @@ const BLUE: [number, number, number] = [95, 168, 255];
 const PURPLE: [number, number, number] = [124, 111, 255];
 const RED: [number, number, number] = [227, 69, 69];
 const GOLD: [number, number, number] = [232, 179, 76];
-const GREEN: [number, number, number] = [74, 222, 128];
 
 // Valuable drop tiers, matching the embed theme: gold at 1m+, neon pink
 // at 10m+, and pearlescent at 100m+.
@@ -458,21 +457,21 @@ function dropTier(
 }
 
 /**
- * Pets are rarer than most drops, so they get the flashy background with a
- * green-to-gold glow, one step below the pearlescent treatment.
+ * Pets are rarer than most drops, so they get a sunset gradient built like the
+ * pearlescent one, but keep single-colored text to stay a step below it.
  */
 const PET_TREATMENT: Pick<
   CardContent,
   "accent" | "nameColor" | "subtitleColor" | "flashy" | "edgeGradient" | "sheen"
 > = {
-  accent: GREEN,
-  nameColor: "#7ee8a4",
-  subtitleColor: "#ffd75e",
+  accent: [255, 140, 105],
+  nameColor: "#ffc2a6",
+  subtitleColor: "#ffab85",
   flashy: true,
   edgeGradient:
-    "linear-gradient(to bottom, rgba(74,222,128,1), rgba(255,215,94,1))",
+    "linear-gradient(to bottom, rgb(255,200,90), rgb(255,130,90), rgb(240,80,150), rgb(150,90,255))",
   sheen:
-    "linear-gradient(115deg, rgba(0,0,0,0) 20%, rgba(74,222,128,0.14) 38%, rgba(160,225,110,0.15) 54%, rgba(255,215,94,0.17) 72%, rgba(255,215,94,0.06) 92%)",
+    "linear-gradient(115deg, rgba(0,0,0,0) 16%, rgba(255,200,90,0.13) 30%, rgba(255,130,90,0.17) 45%, rgba(240,80,150,0.17) 60%, rgba(150,90,255,0.15) 76%, rgba(0,0,0,0) 92%)",
 };
 
 function skillIcon(name: string): string {
