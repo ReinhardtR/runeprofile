@@ -22,6 +22,7 @@ import { customizeRouter } from "~/internal/routes/customize";
 import { profilesRouter } from "~/internal/routes/profiles";
 import { errorHandler, newRouter } from "~/lib/helpers";
 import { deleteProfile } from "~/lib/profiles/delete-profile";
+import { linkPatreon, unlinkPatreon } from "~/lib/supporters/supporters";
 
 const pglite = pgliteDrizzle(new PGlite(), { schema, casing: "snake_case" });
 const db = pglite as unknown as Database;
@@ -326,6 +327,141 @@ describe("approval", () => {
       { accountId: DEPUTY, clanName: "the pax" },
     ]);
     await expect(setStatus("approved")).rejects.toThrow();
+  });
+});
+
+describe("two profiles on one Patreon", () => {
+  const links = JSON.stringify({ discord: "discord.gg/pax" });
+  const coveredOf = async (id: string) =>
+    (
+      await db.query.supporters.findFirst({
+        where: eq(supporters.accountId, id),
+      })
+    )?.hasPatreonClanPage;
+  const share = async () => {
+    await db.update(supporters).set({ patreonUserId: "u1" });
+    // The deputy has a clan of their own.
+    await db
+      .update(accounts)
+      .set({ clanName: "Second", clanRank: 126 })
+      .where(eq(accounts.id, DEPUTY));
+  };
+
+  test("pay for one clan page, which can move", async () => {
+    await share();
+    const [owner, deputy] = [await logIn(OWNER), await logIn(DEPUTY)];
+    expect((await read(deputy)).body).toMatchObject({
+      hasClanPerks: true,
+      elsewhere: null,
+      patreon: { otherProfiles: ["Owner"] },
+    });
+    await save(owner, { links });
+    await setStatus("approved");
+    expect((await read(owner)).body.isCovered).toBe(true);
+
+    expect((await read(deputy)).body.elsewhere).toBe("Owner");
+    const refused = await save(deputy, { logo: png() }, "Deputy");
+    expect([refused.status, refused.body.code]).toEqual([
+      409,
+      "ClanPageElsewhere",
+    ]);
+    expect(files.size).toBe(0);
+    expect(await publicPage()).not.toBeNull();
+
+    const moved = await save(deputy, { move: "true" }, "Deputy");
+    expect(moved.body).toMatchObject({ status: "pending", elsewhere: null });
+    await setStatus("approved");
+    expect(await publicPage()).toBeNull();
+    expect(await publicPage("Second")).not.toBeNull();
+
+    // And back. It was approved before, so it shows right away.
+    expect((await read(owner)).body).toMatchObject({
+      status: "approved",
+      isCovered: false,
+      elsewhere: "Deputy",
+    });
+    await save(owner, { links, move: "true" });
+    expect(await publicPage()).not.toBeNull();
+    expect(await publicPage("Second")).toBeNull();
+    expect(JSON.stringify((await read(owner)).body)).not.toContain(DEPUTY);
+  });
+
+  test("can't both get one by connecting later", async () => {
+    await db.insert(clanPages).values([
+      { accountId: OWNER, clanName: "The Pax", status: "approved" },
+      { accountId: DEPUTY, clanName: "Second", status: "approved" },
+    ]);
+    await share();
+    await linkPatreon(db, OWNER, { userId: "u1", tier: "clan" });
+    await linkPatreon(db, DEPUTY, { userId: "u1", tier: "clan" });
+    expect(await publicPage()).not.toBeNull();
+    expect(await publicPage("Second")).toBeNull();
+    // Connecting again keeps it, and the other one can take over once it's free.
+    await linkPatreon(db, OWNER, { userId: "u1", tier: "clan" });
+    expect(await publicPage()).not.toBeNull();
+    await unlinkPatreon(db, OWNER);
+    expect(await publicPage()).toBeNull();
+    const cookie = await logIn(DEPUTY);
+    expect((await read(cookie)).body).toMatchObject({
+      isCovered: false,
+      elsewhere: null,
+    });
+    await save(cookie, {}, "Deputy");
+    expect(await publicPage("Second")).not.toBeNull();
+    // The database holds the line too.
+    await expect(
+      db
+        .update(supporters)
+        .set({ patreonUserId: "u1", hasPatreonClanPage: true }),
+    ).rejects.toThrow();
+  });
+
+  test("free clan perks don't take it when connecting", async () => {
+    await db.insert(clanPages).values([
+      { accountId: OWNER, clanName: "The Pax", status: "approved" },
+      { accountId: DEPUTY, clanName: "Second", status: "approved" },
+    ]);
+    await share();
+    const setFree = (hasFreeClanPerks: boolean) =>
+      db
+        .update(supporters)
+        .set({ hasFreeClanPerks })
+        .where(eq(supporters.accountId, OWNER));
+    const patreon = { userId: "u1", tier: "clan" } as const;
+    await setFree(true);
+    await linkPatreon(db, OWNER, patreon);
+    await linkPatreon(db, DEPUTY, patreon);
+    expect(await publicPage()).not.toBeNull();
+    expect(await publicPage("Second")).not.toBeNull();
+
+    // Or keep it, when they were given later.
+    await unlinkPatreon(db, DEPUTY);
+    await setFree(false);
+    await linkPatreon(db, OWNER, patreon);
+    expect(await coveredOf(OWNER)).toBe(true);
+    await setFree(true);
+    await linkPatreon(db, DEPUTY, patreon);
+    expect(await publicPage("Second")).not.toBeNull();
+    expect(await publicPage()).not.toBeNull();
+  });
+
+  test("free clan perks leave the Patreon for the other one", async () => {
+    await share();
+    await save(await logIn(OWNER));
+    await db
+      .update(supporters)
+      .set({ hasFreeClanPerks: true })
+      .where(eq(supporters.accountId, OWNER));
+    const deputy = await logIn(DEPUTY);
+    expect((await read(deputy)).body.elsewhere).toBeNull();
+    await save(deputy, {}, "Deputy");
+    await setStatus("approved");
+    expect(await publicPage()).not.toBeNull();
+    expect(await publicPage("Second")).not.toBeNull();
+    expect([await coveredOf(OWNER), await coveredOf(DEPUTY)]).toEqual([
+      false,
+      true,
+    ]);
   });
 });
 

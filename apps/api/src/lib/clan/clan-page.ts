@@ -13,9 +13,15 @@ import { deleteClanImages, uploadClanImage } from "~/lib/clan/clan-images";
 import {
   RuneProfileAccountNotFoundError,
   RuneProfileClanPageBlockedError,
+  RuneProfileClanPageElsewhereError,
   RuneProfileClanSupportRequiredError,
   RuneProfileNotClanEditorError,
 } from "~/lib/errors";
+import {
+  coverClanPage,
+  getClanPageElsewhere,
+  getPatreonConnection,
+} from "~/lib/supporters/supporters";
 
 /** Whether a player may change the page of the clan they are in. */
 export const canEditClanPage = (account: {
@@ -54,7 +60,10 @@ export async function getClanPage(db: Database, clanName: string) {
         ),
         eq(accounts.banned, false),
         or(
-          eq(supporters.patreonTier, "clan"),
+          and(
+            eq(supporters.patreonTier, "clan"),
+            eq(supporters.hasPatreonClanPage, true),
+          ),
           eq(supporters.hasFreeClanPerks, true),
         ),
       ),
@@ -72,6 +81,7 @@ async function getEditor(db: Database, accountId: string) {
         columns: {
           patreonUserId: true,
           patreonTier: true,
+          hasPatreonClanPage: true,
           hasFreeClanPerks: true,
           isClanEditor: true,
         },
@@ -81,21 +91,33 @@ async function getEditor(db: Database, accountId: string) {
   });
   if (!account) throw RuneProfileAccountNotFoundError;
   const { username, clanName, supporter, clanPage } = account;
+  // Free clan perks don't need the Patreon, which can cover another clan then.
+  const paidBy =
+    !supporter?.hasFreeClanPerks && supporter?.patreonTier === "clan"
+      ? supporter.patreonUserId
+      : null;
+  const elsewhere = paidBy
+    ? await getClanPageElsewhere(db, accountId, paidBy)
+    : null;
   return {
     username,
     clan: clanName
       ? { name: clanName, canEdit: canEditClanPage(account) }
       : null,
-    hasClanPerks:
-      supporter?.patreonTier === "clan" || !!supporter?.hasFreeClanPerks,
-    patreon: supporter?.patreonUserId ? { tier: supporter.patreonTier } : null,
+    hasClanPerks: !!paidBy || !!supporter?.hasFreeClanPerks,
+    paidBy,
+    /** False when a saved page needs saving again before it can show. */
+    isCovered: !paidBy || !!supporter?.hasPatreonClanPage,
+    /** The other profile this Patreon covers the clan page of. */
+    elsewhere: elsewhere?.username ?? null,
+    patreon: await getPatreonConnection(db, accountId, supporter),
     page: clanPage,
   };
 }
 
 /** What a logged in player sees about their clan's page. */
 export async function getClanCustomization(db: Database, accountId: string) {
-  const { page, clan, ...editor } = await getEditor(db, accountId);
+  const { page, clan, paidBy: _, ...editor } = await getEditor(db, accountId);
   // Approval was for that clan. Another one has to be sent in again.
   const isOtherClan =
     page?.status !== "blocked" &&
@@ -127,12 +149,16 @@ export async function saveClanPage(
     /** Null takes the picture off, undefined keeps it. */
     logo?: File | null;
     banner?: File | null;
+    /** Take it from the other profile, when the Patreon covers that one's. */
+    move?: boolean;
   },
 ) {
-  const { username, clan, hasClanPerks, page } = await getEditor(db, accountId);
+  const { username, clan, hasClanPerks, paidBy, elsewhere, page } =
+    await getEditor(db, accountId);
   if (!hasClanPerks) throw RuneProfileClanSupportRequiredError;
   if (!clan?.canEdit) throw RuneProfileNotClanEditorError;
   if (page?.status === "blocked") throw RuneProfileClanPageBlockedError;
+  if (elsewhere && !changes.move) throw RuneProfileClanPageElsewhereError;
 
   const uploaded: string[] = [];
   try {
@@ -149,20 +175,23 @@ export async function saveClanPage(
       logo: await store("logo"),
       banner: await store("banner"),
     };
-    const saved = await db
-      .insert(clanPages)
-      .values({ accountId, ...content })
-      .onConflictDoUpdate({
-        target: clanPages.accountId,
-        set: {
-          ...content,
-          status: sql`case when ${lower(clanPages.clanName)} = ${clan.name.toLowerCase()} then ${clanPages.status} else 'pending' end`,
-        },
-        // Checked again, for when an admin blocks it at this very moment.
-        setWhere: ne(clanPages.status, "blocked"),
-      })
-      .returning({ accountId: clanPages.accountId });
-    if (saved.length === 0) throw RuneProfileClanPageBlockedError;
+    await db.transaction(async (tx) => {
+      if (paidBy) await coverClanPage(tx, accountId, paidBy, !!changes.move);
+      const saved = await tx
+        .insert(clanPages)
+        .values({ accountId, ...content })
+        .onConflictDoUpdate({
+          target: clanPages.accountId,
+          set: {
+            ...content,
+            status: sql`case when ${lower(clanPages.clanName)} = ${clan.name.toLowerCase()} then ${clanPages.status} else 'pending' end`,
+          },
+          // Checked again, for when an admin blocks it at this very moment.
+          setWhere: ne(clanPages.status, "blocked"),
+        })
+        .returning({ accountId: clanPages.accountId });
+      if (saved.length === 0) throw RuneProfileClanPageBlockedError;
+    });
   } catch (error) {
     await deleteClanImages(bucket, uploaded);
     throw error;

@@ -15,6 +15,8 @@ type Session = {
   customization: Customization | null;
   /** What went wrong on the way here. */
   problem?: string;
+  /** The Patreon that was just approved is full, so one of these has to go. */
+  replaceOneOf?: string[] | null;
 };
 
 export const getErrorMessage = (error: unknown) =>
@@ -59,7 +61,7 @@ async function openSession(): Promise<Session> {
     : undefined;
   if (code && state) {
     try {
-      return { customization: await finishPatreonConnect({ code, state }) };
+      return await finishPatreonConnect({ code, state });
     } catch (error) {
       problem = getErrorMessage(error);
     }

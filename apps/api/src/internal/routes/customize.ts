@@ -1,5 +1,11 @@
 import { bodyLimit } from "hono/body-limit";
-import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import {
+  deleteCookie,
+  getCookie,
+  getSignedCookie,
+  setCookie,
+  setSignedCookie,
+} from "hono/cookie";
 import { z } from "zod";
 
 import { Database, drizzle } from "@runeprofile/db";
@@ -23,6 +29,7 @@ import {
   PatreonEnv,
   getAuthorizeUrl,
   getPatreonFromCode,
+  requireEnv,
 } from "~/lib/supporters/patreon";
 import {
   COOKIE,
@@ -37,6 +44,7 @@ import {
   getCustomization,
   linkPatreon,
   saveCosmetics,
+  setPatreonTier,
   unlinkPatreon,
 } from "~/lib/supporters/supporters";
 import {
@@ -57,6 +65,10 @@ const PAGES = { profile: "/customize", clan: "/customize/clan" };
 
 const STATE_COOKIE = "patreon-state";
 const STATE_LIFETIME_SECONDS = 15 * 60;
+
+/** Whose Patreon it is, while they choose which profile it leaves. */
+const CHOICE_COOKIE = "patreon-choice";
+const CHOICE_LIFETIME_SECONDS = 15 * 60;
 
 /** Where Patreon sends people back to. It only accepts the ones we registered. */
 function getRedirectUri(c: Ctx) {
@@ -87,6 +99,7 @@ const clanPageForm = shownProfile.extend({
   // A new picture, or nothing to take it off. Left out to keep it.
   logo: clanImageSchema.optional(),
   banner: clanImageSchema.optional(),
+  move: z.literal("true").optional(),
 });
 
 /**
@@ -202,9 +215,68 @@ export const customizeRouter = newRouter()
         code,
         redirectUri: getRedirectUri(c),
       });
-      await linkPatreon(db, accountId, patreon);
-      logFields(c, { account_id: accountId, patreon_tier: patreon.tier });
-      return c.json(await answerChanged(c, db, accountId), STATUS.OK);
+      // The other profile on this Patreon too, as this is the latest news.
+      await setPatreonTier(db, patreon.userId, patreon.tier);
+      const { replaceOneOf } = await linkPatreon(db, accountId, patreon);
+      if (replaceOneOf) {
+        const expiresAt = Date.now() + CHOICE_LIFETIME_SECONDS * 1000;
+        await setSignedCookie(
+          c,
+          CHOICE_COOKIE,
+          // Tied to the session, like the state above.
+          [patreon.userId, sessionHash, expiresAt].join("."),
+          requireEnv(c.env as PatreonEnv, "PATREON_CLIENT_SECRET"),
+          { ...COOKIE, maxAge: CHOICE_LIFETIME_SECONDS },
+        );
+      }
+      logFields(c, {
+        account_id: accountId,
+        patreon_tier: patreon.tier,
+        patreon_full: !!replaceOneOf,
+      });
+      const customization = await answerChanged(c, db, accountId);
+      return c.json({ customization, replaceOneOf }, STATUS.OK);
+    },
+  )
+  .post(
+    "/patreon/replace",
+    customizeLimiter,
+    validator("json", shownProfile.extend({ replace: z.string() })),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { username, replace } = c.req.valid("json");
+      const { accountId, sessionHash } = await requireShownProfile(
+        c,
+        db,
+        username,
+      );
+      const choice = await getSignedCookie(
+        c,
+        requireEnv(c.env as PatreonEnv, "PATREON_CLIENT_SECRET"),
+        CHOICE_COOKIE,
+        "host",
+      );
+      const [userId, choiceSession, expiresAt] = (choice || "").split(".");
+      if (
+        !userId ||
+        choiceSession !== sessionHash ||
+        !(Number(expiresAt) > Date.now())
+      ) {
+        throw RuneProfilePatreonStateError;
+      }
+      const { replaceOneOf } = await linkPatreon(
+        db,
+        accountId,
+        { userId },
+        replace,
+      );
+      if (!replaceOneOf) {
+        deleteCookie(c, CHOICE_COOKIE, COOKIE);
+        c.executionCtx.waitUntil(purgeOgImage(c.env, replace));
+      }
+      logFields(c, { account_id: accountId, patreon_full: !!replaceOneOf });
+      const customization = await answerChanged(c, db, accountId);
+      return c.json({ customization, replaceOneOf }, STATUS.OK);
     },
   )
   .post("/patreon/disconnect", validator("json", shownProfile), async (c) => {
@@ -226,10 +298,13 @@ export const customizeRouter = newRouter()
     validator("form", clanPageForm),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
-      const { username, ...changes } = c.req.valid("form");
+      const { username, move, ...changes } = c.req.valid("form");
       const { accountId } = await requireShownProfile(c, db, username);
       logFields(c, { account_id: accountId });
-      const waiting = await saveClanPage(db, c.env.BUCKET, accountId, changes);
+      const waiting = await saveClanPage(db, c.env.BUCKET, accountId, {
+        ...changes,
+        move: !!move,
+      });
       if (waiting) {
         c.executionCtx.waitUntil(
           announceClanReview(

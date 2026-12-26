@@ -35,7 +35,9 @@ function ClanPageCard({ page }: { page: ClanPageRow }) {
   const support = page.hasFreeClanPerks
     ? "Free clan perks"
     : page.patreonTier === "clan"
-      ? "Clan supporter on Patreon"
+      ? page.hasPatreonClanPage
+        ? "Clan supporter on Patreon"
+        : "Their Patreon doesn't cover this page now, so it is hidden"
       : "No clan support right now, so the page is hidden";
   return (
     <Card className="flex-row flex-wrap items-start gap-6 p-4">

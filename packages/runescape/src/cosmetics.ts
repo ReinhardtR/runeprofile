@@ -63,6 +63,9 @@ export type Cosmetics = z.infer<typeof CosmeticsSchema>;
 /** The Patreon tiers. Clan supporters get everything supporters do. */
 export type SupportTier = "supporter" | "clan";
 
+/** How many profiles one Patreon membership covers. */
+export const MAX_PATREON_PROFILES = 2;
+
 /** Reads a saved look, leaving out choices that no longer exist. */
 export function parseStoredCosmetics(stored: unknown): Cosmetics {
   const values = (stored ?? {}) as Record<string, unknown>;

@@ -26,7 +26,7 @@ export type PatreonEnv = Partial<{
   PATREON_CREATOR_REFRESH_TOKEN: string;
 }>;
 
-function requireEnv<K extends keyof PatreonEnv>(env: PatreonEnv, key: K) {
+export function requireEnv<K extends keyof PatreonEnv>(env: PatreonEnv, key: K) {
   const value = env[key];
   if (value) return value;
   console.error({ event: "patreon_not_configured", missing: key });

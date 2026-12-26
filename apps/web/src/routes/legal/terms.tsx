@@ -210,8 +210,8 @@ const SECTIONS: LegalSection[] = [
         </GuideParagraph>
         <GuideParagraph>
           Payments, cancellations and refunds go through Patreon, under
-          Patreon's terms. One membership covers one RuneScape account at a
-          time. You can move it to another account.
+          Patreon's terms. One membership covers two RuneScape accounts of
+          yours and one clan page. You can switch them for others.
         </GuideParagraph>
       </>
     ),

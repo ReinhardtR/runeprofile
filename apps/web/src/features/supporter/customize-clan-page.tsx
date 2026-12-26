@@ -41,6 +41,10 @@ import {
   getErrorMessage,
   goToPatreon,
 } from "~/features/supporter/customize-session";
+import {
+  ConnectedPatreon,
+  ReplaceChoice,
+} from "~/features/supporter/patreon-connection";
 import { Button } from "~/shared/components/ui/button";
 import { Input } from "~/shared/components/ui/input";
 
@@ -66,6 +70,7 @@ export function CustomizeClanPage() {
       key={username ?? ""}
       customization={customization.data}
       problem={session.data.problem}
+      replaceOneOf={session.data.replaceOneOf}
     />
   );
 }
@@ -79,9 +84,11 @@ type Draft = Partial<Record<ClanImageKind, Picture | null>> & {
 function Editor({
   customization,
   problem,
+  replaceOneOf,
 }: {
   customization: ClanCustomization | undefined;
   problem?: string;
+  replaceOneOf?: string[] | null;
 }) {
   const saved = customization?.page;
   const [draft, setDraft] = React.useState<Draft>({
@@ -107,6 +114,7 @@ function Editor({
             <Account
               customization={customization}
               draft={draft}
+              replaceOneOf={replaceOneOf}
               links={links.success ? links.data : undefined}
               onSaved={(page) => setDraft({ links: page.links })}
             />
@@ -178,16 +186,27 @@ function LoggedOut() {
 function Account({
   customization,
   draft,
+  replaceOneOf,
   links,
   onSaved,
 }: {
   customization: ClanCustomization;
   draft: Draft;
+  replaceOneOf?: string[] | null;
   /** Left out while one of them isn't right. */
   links: ClanLinks | undefined;
   onSaved: (page: ClanCustomization["page"]) => void;
 }) {
-  const { username, clan, hasClanPerks, patreon, status, page } = customization;
+  const {
+    username,
+    clan,
+    hasClanPerks,
+    isCovered,
+    elsewhere,
+    patreon,
+    status,
+    page,
+  } = customization;
   const queryClient = useQueryClient();
   const refresh = () => {
     queryClient.removeQueries({ queryKey: ["clan"] });
@@ -269,7 +288,9 @@ function Account({
 
       {canSave && (
         <Button
-          disabled={isBusy || !links || (status !== null && !isChanged)}
+          disabled={
+            isBusy || !links || (status !== null && isCovered && !isChanged)
+          }
           onClick={run(
             () =>
               links &&
@@ -278,19 +299,25 @@ function Account({
                 links,
                 logo: draft.logo && draft.logo.file,
                 banner: draft.banner && draft.banner.file,
+                move: !!elsewhere,
               }),
           )}
         >
           {save.isPending
             ? "Saving"
-            : status === null
-              ? "Send in for approval"
-              : isChanged
-                ? "Save clan page"
-                : "Saved"}
+            : elsewhere
+              ? "Use it for this clan instead"
+              : status === null
+                ? "Send in for approval"
+                : isChanged || !isCovered
+                  ? "Save clan page"
+                  : "Saved"}
         </Button>
       )}
-      {!hasClanPerks && !patreon && (
+      {replaceOneOf && (
+        <ReplaceChoice username={username} options={replaceOneOf} />
+      )}
+      {!hasClanPerks && !patreon && !replaceOneOf && (
         <Button
           disabled={isBusy}
           onClick={run(() => connect.mutate({ username }))}
@@ -298,7 +325,7 @@ function Account({
           Connect Patreon to {username}
         </Button>
       )}
-      {!hasClanPerks && (
+      {!hasClanPerks && !replaceOneOf && (
         <Button variant="secondary" asChild>
           <a href={PATREON_LINK} target="_blank" rel="noreferrer">
             Become a clan supporter
@@ -306,17 +333,12 @@ function Account({
         </Button>
       )}
       {patreon && (
-        <p className="flex justify-between gap-x-4 text-xs text-muted-foreground">
-          Patreon connected to {username}
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={run(() => disconnect.mutate({ username }))}
-            className="cursor-pointer hover:underline"
-          >
-            Disconnect
-          </button>
-        </p>
+        <ConnectedPatreon
+          username={username}
+          patreon={patreon}
+          isBusy={isBusy}
+          onDisconnect={run(() => disconnect.mutate({ username }))}
+        />
       )}
       {error && (
         <p role="alert" className="text-destructive">
@@ -331,6 +353,8 @@ function getExplanation({
   username,
   clan,
   hasClanPerks,
+  isCovered,
+  elsewhere,
   patreon,
   status,
 }: ClanCustomization) {
@@ -344,6 +368,10 @@ function getExplanation({
     return patreon
       ? "Your Patreon is connected, but without the Clan Supporter tier. Once you have it, you can save your clan's page here."
       : "This is for clan supporters. Connect your Patreon to save your clan's page.";
+  if (elsewhere)
+    return `Your Patreon covers one clan page, and that's the one from ${elsewhere} now. You can use it for this clan instead. The other page then stops showing.`;
+  if (status !== null && !isCovered)
+    return "Your clan's page isn't showing right now. Save it to put your Patreon on it.";
   if (status === "pending")
     return "Sent in. It shows on your clan's page once we've checked it. You can still make changes.";
   if (status === "approved")
