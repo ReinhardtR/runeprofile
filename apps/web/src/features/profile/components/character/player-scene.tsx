@@ -46,12 +46,6 @@ const CANVAS_DPR: [number, number] = [1, 2];
  */
 const CANVAS_GL = { alpha: true, powerPreference: "low-power" } as const;
 
-/** Slightly smaller and higher up, so the floor at their feet is in view. */
-const BACKDROP_FRAMING = {
-  scale: 0.89,
-  position: [0, 0.4, 0] as [number, number, number],
-};
-
 /** Far away and zoomed in, so figures off to the side do not look stretched. */
 const STAGE_CAMERA = {
   position: [0, 0, 14.4] as [number, number, number],
@@ -382,7 +376,7 @@ const Model = React.memo(
     return (
       <>
         {playerModel && (
-          <group {...(backdrop && BACKDROP_FRAMING)}>
+          <>
             {backdrop && (
               <group position={playerPosition}>
                 <FloorScene backdrop={backdrop} isAnimating={isAnimating} />
@@ -407,7 +401,7 @@ const Model = React.memo(
                 meshRef={petMeshRef}
               />
             )}
-          </group>
+          </>
         )}
       </>
     );

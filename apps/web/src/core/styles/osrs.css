@@ -5,7 +5,7 @@
  * 92%. Frame and plate are stored at 3x, so they stay sharp when drawn at
  * sizes that aren't a whole multiple of the original.
  *
- * Supporters can have another frame, see panel-frame.tsx.
+ * Supporters can swap all of it with these variables, see panel-theme.tsx.
  *
  * Kept in the components layer so utility classes can override any of it.
  */
@@ -17,7 +17,8 @@
       --osrs-frame,
       url("~/core/assets/osrs/frame.png") 30 / 15px repeat
     );
-    background: url("~/core/assets/osrs/stone.png") padding-box;
+    background: var(--osrs-stone, url("~/core/assets/osrs/stone.png"))
+      padding-box;
     font-family: var(--font-runescape);
   }
 
@@ -38,18 +39,25 @@
   /* A flat stone tile, as behind the skills. */
   .osrs-button {
     border: 4px solid transparent;
-    border-image: url("~/core/assets/osrs/button.png") 8 fill / 8px repeat;
+    border-image: var(
+      --osrs-button,
+      url("~/core/assets/osrs/button.png") 8 fill / 8px repeat
+    );
     image-rendering: pixelated;
   }
 
   button.osrs-button:hover {
-    border-image-source: url("~/core/assets/osrs/button-hover.png");
+    border-image-source: var(
+      --osrs-button-hover,
+      url("~/core/assets/osrs/button-hover.png")
+    );
   }
 
   /* A button with metal corners. */
   .osrs-plate {
     border: 12px solid transparent;
-    border-image: url("~/core/assets/osrs/plate.png") 27 / 12px repeat;
+    border-image: var(--osrs-plate, url("~/core/assets/osrs/plate.png")) 27 /
+      12px repeat;
     background: rgb(255 255 255 / 0.03);
   }
 
@@ -63,15 +71,21 @@
 
   .osrs-scroll-track {
     width: 22px;
-    background: url("~/core/assets/osrs/scroll-track.png") 0 0 / 22px auto
-      repeat-y;
+    background: var(
+        --osrs-scroll-track,
+        url("~/core/assets/osrs/scroll-track.png")
+      )
+      0 0 / 22px auto repeat-y;
     image-rendering: pixelated;
   }
 
   .osrs-scroll-thumb {
     border: 7px solid transparent;
-    border-image: url("~/core/assets/osrs/scroll-thumb.png") 5 fill / 7px
-      stretch;
+    border-image: var(
+        --osrs-scroll-thumb,
+        url("~/core/assets/osrs/scroll-thumb.png")
+      )
+      5 fill / 7px stretch;
     image-rendering: pixelated;
     touch-action: none;
   }
@@ -86,11 +100,17 @@
   }
 
   .osrs-scroll-up {
-    background-image: url("~/core/assets/osrs/scroll-up.png");
+    background-image: var(
+      --osrs-scroll-up,
+      url("~/core/assets/osrs/scroll-up.png")
+    );
   }
 
   .osrs-scroll-down {
-    background-image: url("~/core/assets/osrs/scroll-down.png");
+    background-image: var(
+      --osrs-scroll-down,
+      url("~/core/assets/osrs/scroll-down.png")
+    );
   }
 
   :is(.osrs-scroll-up, .osrs-scroll-down, .osrs-scroll-thumb):hover {

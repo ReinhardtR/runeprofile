@@ -6,8 +6,31 @@ const PanelThemeContext = React.createContext<PanelTheme | undefined>(
   undefined,
 );
 
-/** Gives every panel inside it a supporter's frame. */
+/** Gives every panel inside it a supporter's theme. */
 export const PanelThemeProvider = PanelThemeContext.Provider;
+
+/** A theme's buttons, scrollbars and lines, for what's drawn outside a panel. */
+export function usePanelKit() {
+  const theme = React.use(PanelThemeContext);
+  const [kit, setKit] = React.useState<{
+    theme: PanelTheme;
+    style: React.CSSProperties;
+  }>();
+
+  React.useEffect(() => {
+    if (!theme) return;
+    let isCurrent = true;
+    import("~/features/supporter/panel-frames/kit")
+      .then(({ getPanelKit }) => getPanelKit(theme))
+      .then((style) => isCurrent && setKit({ theme, style }))
+      .catch((error) => console.error("Couldn't draw the theme.", error));
+    return () => {
+      isCurrent = false;
+    };
+  }, [theme]);
+
+  return kit && kit.theme === theme ? kit.style : undefined;
+}
 
 /**
  * Draws the frame to the panel's size, and again when that changes. Until it's

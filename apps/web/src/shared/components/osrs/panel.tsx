@@ -2,7 +2,7 @@ import React from "react";
 
 import { cn } from "~/shared/utils";
 
-import { usePanelFrame } from "./panel-frame";
+import { usePanelFrame, usePanelKit } from "./panel-theme";
 
 type PanelProps = Omit<React.ComponentProps<"section">, "title" | "ref"> & {
   /** Centered on the top edge of the frame. */
@@ -19,12 +19,11 @@ export function Panel({
 }: PanelProps) {
   const ref = React.useRef<HTMLElement>(null);
   const frame = usePanelFrame(ref);
+  const kit = usePanelKit();
   return (
     <section
       ref={ref}
-      style={
-        frame ? ({ ...style, "--osrs-frame": frame } as typeof style) : style
-      }
+      style={{ ...kit, ...(frame && { "--osrs-frame": frame }), ...style }}
       className={cn(
         "osrs-panel relative h-[353px] w-[260px] max-w-full p-2 shadow-md solid-text-shadow",
         className,

@@ -4,21 +4,25 @@ import {
   CanvasTexture,
   CircleGeometry,
   Color,
+  CustomBlending,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   PlaneGeometry,
   SRGBColorSpace,
+  SrcAlphaFactor,
 } from "three";
 
 import { Backdrop } from "@runeprofile/runescape";
 
 import { BACKDROP_SCENES, CircleDesign } from "~/features/supporter/backdrops";
 
-const FLOOR_RADIUS = 2.3;
-/** A little lower than the player, whose feet reach slightly below the floor. */
-const FLOOR_LIFT = -0.14;
+const FLOOR_RADIUS = 2.6;
+/** Raised, so the edge of the card only crops a little of it. */
+const FLOOR_LIFT = 0.5;
 const TURN = Math.PI * 2;
 const TURN_SPEED = 0.15;
 
@@ -64,10 +68,16 @@ function createScene(backdrop: Backdrop) {
   texture.anisotropy = 8;
   const floor = new Mesh(
     new CircleGeometry(FLOOR_RADIUS, 48),
+    // Blended by hand instead of marked transparent. That way it's drawn before
+    // the player, who then covers it even where their feet are lower.
     new MeshBasicMaterial({
       map: texture,
-      transparent: true,
       depthWrite: false,
+      blending: CustomBlending,
+      blendSrc: SrcAlphaFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: OneFactor,
+      blendDstAlpha: OneMinusSrcAlphaFactor,
     }),
   );
   floor.position.y = FLOOR_LIFT;
@@ -106,7 +116,7 @@ function createScene(backdrop: Backdrop) {
         matrix.makeScale(size, size * p.stretch, 1);
         matrix.setPosition(
           Math.cos(angle) * p.radius + drift,
-          age * p.height + (size * p.stretch) / 2,
+          p.from + age * p.height + (size * p.stretch) / 2,
           Math.sin(angle) * p.radius,
         );
         sparks.setMatrixAt(index, matrix);
@@ -140,6 +150,7 @@ type Particle = {
   offset: number;
   size: number;
   stretch: number;
+  from: number;
   height: number;
   sway: number;
 };
@@ -155,6 +166,8 @@ const fireParticles = (): Particle[] =>
     offset: Math.random(),
     size: random(0.04, 0.1),
     stretch: 1,
+    // From below the edge of the card.
+    from: -1.2,
     height: random(3, 6.5),
     sway: 0.45,
   }));
@@ -168,6 +181,7 @@ const circleParticles = (): Particle[] =>
     offset: Math.random(),
     size: random(0.04, 0.08),
     stretch: 1,
+    from: 0,
     height: random(1.2, 3.6),
     sway: 0.12,
   }));
