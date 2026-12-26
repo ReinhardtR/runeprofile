@@ -31,15 +31,24 @@
     pointer-events: none;
   }
 
-  /* A flat stone tile, as behind the skills. */
+  /*
+   * A tile in the stone, as behind the skills: a dark outline, a thin rim and a
+   * barely visible fold halfway down.
+   */
   .osrs-button {
-    border: 4px solid transparent;
-    border-image: url("~/core/assets/osrs/button.png") 8 fill / 8px repeat;
-    image-rendering: pixelated;
+    --tile-top: rgb(255 255 255 / 0.054);
+    --tile-bottom: rgb(255 255 255 / 0.038);
+    padding: 4px;
+    border-radius: 3px;
+    background: linear-gradient(var(--tile-top) 50%, var(--tile-bottom) 50%);
+    box-shadow:
+      inset 0 0 0 1px #080808,
+      inset 0 0 0 2px rgb(255 255 255 / 0.085);
   }
 
   button.osrs-button:hover {
-    border-image-source: url("~/core/assets/osrs/button-hover.png");
+    --tile-top: rgb(255 255 255 / 0.116);
+    --tile-bottom: rgb(255 255 255 / 0.1);
   }
 
   /* A button with metal corners. */
