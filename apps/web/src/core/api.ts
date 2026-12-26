@@ -162,6 +162,11 @@ export async function getProfileActivities(params: {
   return await getResponseData(response);
 }
 
+export async function getExampleClan() {
+  const response = await api.metrics["example-clan"].$get();
+  return await getResponseData(response);
+}
+
 export async function getMetrics() {
   const response = await api.metrics.$get();
   return await getResponseData(response);

@@ -16,6 +16,7 @@ import SkillsIcon from "~/core/assets/icons/skills.png";
 import HeroImage from "~/core/assets/misc/hero-image.png";
 import RuneLiteLogo from "~/core/assets/misc/runelite-logo.png";
 import PgnProfileSnapshot from "~/core/assets/pgn-profile-snapshot.json";
+import { ClanExample } from "~/features/clan";
 import {
   EventHero,
   eventLeaderboardsQueryOptions,
@@ -63,6 +64,7 @@ function RouteComponent() {
         </div>
 
         <ProfileExample ref={profilePreviewRef} />
+        <ClanExample className="py-16" />
       </div>
       <Footer />
     </>

@@ -1,19 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
 import { useHydrated } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
+import { LoaderCircle } from "lucide-react";
 import React from "react";
 
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { PlayerName } from "~/features/clan/components/player-name";
-import {
-  Clan,
-  ClanMember,
-  ClanMoment,
-  clanMomentsQueryOptions,
-} from "~/features/clan/queries";
+import { Clan, ClanMember, ClanMoment } from "~/features/clan/queries";
 import {
   PlayerModel,
   isAnimatingAtom,
+  preloadPlayerModel,
 } from "~/features/profile/components/character/player-scene";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { WikiLink } from "~/shared/components/wiki-link";
@@ -36,39 +32,63 @@ type Highlight = {
 };
 
 /** The clan's standouts of the week: one player large, the rest to pick from. */
-export function ClanSpotlight({ name, clan }: { name: string; clan: Clan }) {
-  const { data: moments, isPending: isLoading } = useQuery(
-    clanMomentsQueryOptions({ name }),
-  );
+export function ClanSpotlight({
+  name,
+  clan,
+  moments,
+  heading: Heading = "h1",
+}: {
+  name: string;
+  /** Left out while it is loading. */
+  clan: Clan | undefined;
+  /** Left out while they are loading. Without any, the leaders are shown. */
+  moments: ClanMoment[] | undefined;
+  heading?: "h1" | "h3";
+}) {
   // The moments can arrive between the server's render and the browser's first,
   // which have to be the same.
-  const isPending = !useHydrated() || isLoading;
+  const isPending = !useHydrated() || !clan || !moments;
   const isAnimating = useAtomValue(isAnimatingAtom);
   const [selected, setSelected] = React.useState(0);
 
-  const isQuiet = !isPending && !moments?.length;
+  const isQuiet = !isPending && moments.length === 0;
   const highlights = isPending
     ? []
     : isQuiet
       ? clan.members.map(toLeader)
-      : (moments ?? []).map(toHighlight);
+      : moments.map(toHighlight);
   const current = highlights[selected] ?? highlights[0];
+
+  // Reported by the scene itself, so there is no endless spinner in a browser
+  // that can't draw it.
+  const [isModelLoading, setIsModelLoading] = React.useState(false);
+  const PanelHeading = Heading === "h1" ? "h2" : "h4";
 
   return (
     <section className="flex overflow-hidden rounded-lg border bg-card max-lg:flex-col">
       <div className="relative h-[330px] min-w-0 bg-[radial-gradient(ellipse_at_50%_65%,rgb(255_255_255/0.07),transparent_65%)] lg:h-[450px] lg:flex-1">
         <div className="absolute left-5 top-5 z-10">
-          <h1 className="text-4xl font-bold leading-none text-secondary-foreground">
-            {clan.name}
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {clan.total} {clan.total === 1 ? "member" : "members"}
-          </p>
+          <Heading className="text-4xl font-bold leading-none text-secondary-foreground">
+            {clan?.name ?? name}
+          </Heading>
+          {clan ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {clan.total} {clan.total === 1 ? "member" : "members"}
+            </p>
+          ) : (
+            <Skeleton className="mt-2 h-5 w-20" />
+          )}
         </div>
         {current?.icon && (
           <PixelIcon
             src={current.icon}
             className="absolute bottom-6 right-[8%] size-24 drop-shadow-solid md:size-36"
+          />
+        )}
+        {(isPending || isModelLoading) && (
+          <LoaderCircle
+            aria-label="Loading player"
+            className="absolute inset-0 m-auto size-6 animate-spin text-muted-foreground"
           />
         )}
         <div className="absolute inset-0">
@@ -77,14 +97,15 @@ export function ClanSpotlight({ name, clan }: { name: string; clan: Clan }) {
               username={current.member.username}
               isAnimating={isAnimating}
               framing="stage"
+              onLoadingChange={setIsModelLoading}
             />
           )}
         </div>
       </div>
       <div className="flex shrink-0 flex-col border-l max-lg:border-l-0 max-lg:border-t lg:w-[400px]">
-        <h2 className="border-b px-5 py-3 text-sm font-semibold text-primary">
+        <PanelHeading className="border-b px-5 py-3 text-sm font-semibold text-primary">
           {isQuiet ? "Clan leadership" : "This week"}
-        </h2>
+        </PanelHeading>
         <ul className="flex flex-1 flex-col divide-y divide-border/60">
           {isPending &&
             Array.from({ length: 6 }, (_, index) => (
@@ -120,8 +141,11 @@ function HighlightRow({
   isSelected: boolean;
   onSelect: () => void;
 }) {
+  const preload = () => preloadPlayerModel(member.username);
   return (
     <li
+      onPointerEnter={preload}
+      onFocus={preload}
       className={cn(
         "relative flex min-h-[64px] flex-1 items-center gap-x-4 px-5 py-2 font-runescape hover:bg-white/5",
         isSelected && "bg-white/[0.07]",

@@ -99,14 +99,7 @@ export function ClanFeed({
 
   if (isError && !data)
     return <Notice>Couldn't load the activity. Try again in a bit.</Notice>;
-  if (!data)
-    return (
-      <div className="flex flex-col gap-y-px">
-        {Array.from({ length: 8 }, (_, index) => (
-          <Skeleton key={index} className="h-[60px] w-full" />
-        ))}
-      </div>
-    );
+  if (!data) return <ClanFeedSkeleton />;
 
   const events = data.pages
     .flatMap((page) => page.activities)
@@ -148,6 +141,20 @@ export function ClanFeed({
     </>
   );
 }
+
+export const ClanFeedSkeleton = () => (
+  <div>
+    <Skeleton className="mb-2 h-4 w-32" />
+    <div className="divide-y divide-border/60 rounded-md border bg-card">
+      {Array.from({ length: 8 }, (_, index) => (
+        <div key={index} className="flex h-[60px] items-center gap-x-6 px-4">
+          <Skeleton className="h-5 w-32 sm:mr-24" />
+          <Skeleton className="size-9 max-sm:ml-auto" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 const Notice = ({ children }: { children: React.ReactNode }) => (
   <p className="py-16 text-center text-sm text-muted-foreground">{children}</p>

@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   ClientOnly,
   createFileRoute,
@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import {
   ClanFeed,
+  ClanFeedSkeleton,
   ClanMembers,
   ClanSpotlight,
   FEED_FILTERS,
@@ -34,6 +35,10 @@ type ClanSearch = z.infer<typeof clanSearchSchema>;
 
 export const Route = createFileRoute("/clan/$name")({
   component: RouteComponent,
+  pendingComponent: PendingComponent,
+  // Soon enough to answer a click, late enough not to flash.
+  pendingMs: 200,
+  pendingMinMs: 300,
   notFoundComponent: ClanNotFoundComponent,
   validateSearch: zodValidator(clanSearchSchema),
   loaderDeps: ({ search }) => search,
@@ -81,6 +86,9 @@ function RouteComponent() {
   const { tab, activity } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: clan } = useSuspenseQuery(clanQueryOptions({ name }));
+  const { data: moments, isError: hasNoMoments } = useQuery(
+    clanMomentsQueryOptions({ name }),
+  );
 
   const updateSearch = (search: ClanSearch) =>
     navigate({ search, replace: true, resetScroll: false });
@@ -89,7 +97,12 @@ function RouteComponent() {
     <>
       <Header />
       <main className="mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-6">
-        <ClanSpotlight key={name} name={name} clan={clan} />
+        <ClanSpotlight
+          key={name}
+          name={name}
+          clan={clan}
+          moments={hasNoMoments ? [] : moments}
+        />
         <div className="mb-5 mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b">
           <div role="tablist" className="flex gap-x-6">
             <Tab isActive={!tab} onClick={() => updateSearch({})}>
@@ -123,7 +136,7 @@ function RouteComponent() {
         </div>
         {/* Days and times are in the visitor's time zone, which the server
             doesn't know. */}
-        <ClientOnly fallback={<Skeleton className="h-96 w-full rounded-md" />}>
+        <ClientOnly fallback={<TabSkeleton tab={tab} />}>
           {tab === "members" ? (
             <ClanMembers name={name} />
           ) : (
@@ -135,6 +148,29 @@ function RouteComponent() {
     </>
   );
 }
+
+function PendingComponent() {
+  const { name } = Route.useParams();
+  const { tab } = Route.useSearch();
+  return (
+    <>
+      <Header />
+      <main className="mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-6">
+        <ClanSpotlight name={name} clan={undefined} moments={undefined} />
+        <Skeleton className="mb-9 mt-8 h-7 w-48" />
+        <TabSkeleton tab={tab} />
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+const TabSkeleton = ({ tab }: Pick<ClanSearch, "tab">) =>
+  tab === "members" ? (
+    <Skeleton className="h-64 w-full" />
+  ) : (
+    <ClanFeedSkeleton />
+  );
 
 function Tab({
   isActive,
