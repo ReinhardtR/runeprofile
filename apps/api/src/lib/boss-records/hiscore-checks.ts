@@ -11,16 +11,14 @@ import {
   AccountTypes,
   HISCORE_LEADERBOARDS,
   HiscoreData,
+  KcMilestoneEvent,
   getBossKillCounts,
   getHiscoreBossKillCounts,
   getHiscoreLeaderboardForAccountType,
 } from "@runeprofile/runescape";
 
 import { sendActivityMessages } from "~/internal/discord/messages/send";
-import {
-  getBossRecords,
-  recordHiscoreKillCounts,
-} from "~/lib/boss-records/boss-records";
+import { recordHiscoreKillCounts } from "~/lib/boss-records/boss-records";
 import { fetchJson } from "~/lib/fetch-json";
 import { SkillXp, compareWithHiscores } from "~/lib/profiles/name-ownership";
 
@@ -43,8 +41,19 @@ export async function scheduleHiscoreCheck(
   reportedKillCounts: Record<string, number> | undefined,
 ): Promise<void> {
   if (hasKillCounts(reportedKillCounts)) return;
-  const stored = await getBossRecords(db, accountId);
-  if (hasKillCounts(stored?.killCounts)) return;
+  // Every sync of such a player gets here, so only write when there is
+  // something to plan.
+  const [stored] = await db
+    .select({
+      killCounts: bossRecords.killCounts,
+      nextCheckAt: hiscoreChecks.nextCheckAt,
+    })
+    .from(accounts)
+    .leftJoin(bossRecords, eq(bossRecords.accountId, accounts.id))
+    .leftJoin(hiscoreChecks, eq(hiscoreChecks.accountId, accounts.id))
+    .where(eq(accounts.id, accountId));
+  if (!stored || stored.nextCheckAt) return;
+  if (hasKillCounts(stored.killCounts ?? undefined)) return;
 
   const soon = sql`now() + ${FIRST_CHECK_DELAY}::interval`;
   await db
@@ -106,40 +115,39 @@ export async function runHiscoreChecks(db: Database, env: Env): Promise<void> {
     const results = await Promise.all(
       due.slice(i, i + CONCURRENT_CHECKS).map(async (check) => {
         try {
-          return await runCheck(
-            db,
-            env,
-            check,
-            xpByAccount.get(check.accountId) ?? {},
-          );
+          const storedXp = xpByAccount.get(check.accountId) ?? {};
+          return { check, ...(await runCheck(db, check, storedXp)) };
         } catch (error) {
           console.error("Failed to check the hiscores:", error);
-          return "error";
+          // Or it would stay due, and be first in line, forever.
+          await retryCheck(db, check).catch(() => {});
+          return { check, outcome: "error" };
         }
       }),
     );
-    for (const result of results) {
-      outcomes[result] = (outcomes[result] ?? 0) + 1;
+    for (const { check, outcome, milestones } of results) {
+      outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+      // One at a time: drawing cards side by side runs out of memory.
+      if (milestones?.length) await postMilestones(db, env, check, milestones);
     }
     // The hiscores are down. Leave the rest for the next run rather than
     // spend their attempts.
-    if (results.every((result) => result === "unavailable")) break;
+    if (results.every(({ outcome }) => outcome === "unavailable")) break;
   }
   console.log({ event: "hiscore_checks", due: due.length, ...outcomes });
 }
 
 async function runCheck(
   db: Database,
-  env: Env,
   check: DueCheck,
   storedXp: SkillXp,
-): Promise<string> {
+): Promise<{ outcome: string; milestones?: KcMilestoneEvent[] }> {
   const { accountId, username, accountType } = check;
 
   // The plugin has started reporting kill counts since.
   if (hasKillCounts(check.killCounts ?? undefined)) {
     await finishCheck(db, accountId);
-    return "not_needed";
+    return { outcome: "not_needed" };
   }
 
   const leaderboard = getHiscoreLeaderboardForAccountType(accountType);
@@ -148,16 +156,16 @@ async function runCheck(
   );
   if (hiscores === "unavailable") {
     await retryCheck(db, check);
-    return "unavailable";
+    return { outcome: "unavailable" };
   }
   if (!hiscores) {
     await finishCheck(db, accountId);
-    return "unranked";
+    return { outcome: "unranked" };
   }
   // Someone else may hold the name now, or the hiscores are still behind.
   if (!compareWithHiscores(hiscores, storedXp, {})?.claimantMatches) {
     await retryCheck(db, check);
-    return "xp_mismatch";
+    return { outcome: "xp_mismatch" };
   }
 
   const milestones = await recordHiscoreKillCounts(
@@ -166,21 +174,31 @@ async function runCheck(
     getHiscoreBossKillCounts(hiscores),
   );
   await finishCheck(db, accountId);
-  if (milestones.length === 0) return "checked";
+  return { outcome: "checked", milestones };
+}
 
-  await sendActivityMessages({
-    db,
-    discordToken: env.DISCORD_TOKEN,
-    discordApplicationId: env.DISCORD_APPLICATION_ID,
-    activities: milestones,
-    accountId,
-    rsn: username,
-    accountType: AccountTypes[accountType],
-    clanName: check.clanName,
-    bucket: env.BUCKET,
-    kv: env.KV,
-  });
-  return "milestone";
+async function postMilestones(
+  db: Database,
+  env: Env,
+  check: DueCheck,
+  milestones: KcMilestoneEvent[],
+) {
+  try {
+    await sendActivityMessages({
+      db,
+      discordToken: env.DISCORD_TOKEN,
+      discordApplicationId: env.DISCORD_APPLICATION_ID,
+      activities: milestones,
+      accountId: check.accountId,
+      rsn: check.username,
+      accountType: AccountTypes[check.accountType],
+      clanName: check.clanName,
+      bucket: env.BUCKET,
+      kv: env.KV,
+    });
+  } catch (error) {
+    console.error("Failed to post KC milestones:", error);
+  }
 }
 
 async function finishCheck(db: Database, accountId: string) {

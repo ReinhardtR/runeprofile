@@ -101,6 +101,16 @@ describe("scheduling", () => {
     expect(await planned()).toBeUndefined();
   });
 
+  test("a sync with a check already planned writes nothing", async () => {
+    const version = async () =>
+      (await client.query("SELECT xmin::text, xmax::text FROM hiscore_checks"))
+        .rows;
+    await schedule();
+    const before = await version();
+    await schedule();
+    expect(await version()).toEqual(before);
+  });
+
   test("at most hourly, but always once more after a sync", async () => {
     await schedule();
     fetchMock.mockImplementation(hiscores(450));
@@ -165,6 +175,13 @@ describe("checks", () => {
     fetchMock.mockImplementation(hiscores(9_000, 5_000_000));
     await runDue();
     expect(send).not.toHaveBeenCalled();
+    expect(await planned()).toBe(10);
+  });
+
+  test("an unreadable answer counts as a failed attempt", async () => {
+    await schedule();
+    fetchMock.mockImplementation(async () => Response.json({ error: "x" }));
+    await runDue();
     expect(await planned()).toBe(10);
   });
 

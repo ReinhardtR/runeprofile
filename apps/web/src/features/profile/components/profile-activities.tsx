@@ -366,7 +366,7 @@ const ProfileActivityRenderMap = {
           />
         </ActivityIcon>
         <ProfileActivityContent createdAt={event.createdAt}>
-          <span>{kc === 1 ? "Got their" : "Reached"}</span>
+          <span>{kc === 1 ? "Got" : "Reached"}</span>
           <span className="text-secondary-foreground">
             {kc === 1 ? "first" : numberWithDelimiter(kc)} KC at {bossName}
           </span>

@@ -203,7 +203,7 @@ function RenderKcMilestoneEvent({
       </TooltipTrigger>
       <TooltipContent>
         <p className="font-semibold text-sm">
-          {kc === 1 ? "Got their " : "Reached "}
+          {kc === 1 ? "Got " : "Reached "}
           <span className="text-secondary-foreground">
             {kc === 1 ? "first" : numberWithDelimiter(kc)}
           </span>{" "}
