@@ -201,6 +201,14 @@ describe("resolvePersonalBests", () => {
     ]);
   });
 
+  test("uses a faster team size time for The Nightmare's main line", () => {
+    const line = (personalBests: Record<string, number>) =>
+      resolvePersonalBests({ personalBests }).map((pb) => pb.seconds);
+    expect(line({ nightmare: 900, "nightmare 5 players": 220 })).toEqual([220]);
+    expect(line({ "nightmare 5 players": 220 })).toEqual([220]);
+    expect(line({ nightmare: 200, "nightmare 5 players": 220 })).toEqual([200]);
+  });
+
   test("is empty without records", () => {
     expect(resolvePersonalBests(null)).toEqual([]);
     expect(resolvePersonalBests({ personalBests: {} })).toEqual([]);

@@ -171,10 +171,28 @@ export function resolvePersonalBests(
         { counters: [counter] },
         { killCounts: {}, personalBests },
       );
-      const seconds = resolved?.value ?? null;
-      return seconds === null
+      // Chat Commands' overall time can lag behind its per-size times, so a
+      // line that also has a table column takes the fastest of them all.
+      const times = [
+        resolved?.value,
+        ...(page.personalBestTable?.columns ?? [])
+          .filter(({ key }) => counter.keys?.includes(key))
+          .flatMap(({ key }) =>
+            page.personalBestTable!.rows.map(
+              ({ suffix }) => personalBests[key + suffix],
+            ),
+          ),
+      ].filter((time) => time != null);
+      return times.length === 0
         ? []
-        : [{ page: page.name, label: counter.label, seconds, extra }];
+        : [
+            {
+              page: page.name,
+              label: counter.label,
+              seconds: Math.min(...times),
+              extra,
+            },
+          ];
     });
   });
 }

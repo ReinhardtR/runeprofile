@@ -682,7 +682,7 @@ function CollectionLogExtraPersonalBests(props: {
   return (
     <Popover>
       <PopoverTrigger
-        aria-label="Show personal bests"
+        aria-label="PBs: show personal bests"
         className="flex h-5 items-center gap-x-1 px-1 text-xl leading-none solid-text-shadow bg-white/5 hover:bg-white/20 cursor-pointer"
       >
         <Timer className="size-4" />
