@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useHydrated } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
+import { LoaderCircle } from "lucide-react";
 import React from "react";
 
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
@@ -36,13 +37,23 @@ type Highlight = {
 };
 
 /** The clan's standouts of the week: one player large, the rest to pick from. */
-export function ClanSpotlight({ name, clan }: { name: string; clan: Clan }) {
-  const { data: moments, isPending: isLoading } = useQuery(
-    clanMomentsQueryOptions({ name }),
-  );
+export function ClanSpotlight({
+  name,
+  clan,
+  heading: Heading = "h1",
+}: {
+  name: string;
+  /** Left out while it is loading. */
+  clan: Clan | undefined;
+  heading?: "h1" | "h3";
+}) {
+  const { data: moments, isPending: isLoading } = useQuery({
+    ...clanMomentsQueryOptions({ name }),
+    enabled: !!clan,
+  });
   // The moments can arrive between the server's render and the browser's first,
   // which have to be the same.
-  const isPending = !useHydrated() || isLoading;
+  const isPending = !useHydrated() || !clan || isLoading;
   const isAnimating = useAtomValue(isAnimatingAtom);
   const [selected, setSelected] = React.useState(0);
 
@@ -54,21 +65,35 @@ export function ClanSpotlight({ name, clan }: { name: string; clan: Clan }) {
       : (moments ?? []).map(toHighlight);
   const current = highlights[selected] ?? highlights[0];
 
+  const [loadedPlayer, setLoadedPlayer] = React.useState<string>();
+  const isPlayerLoading =
+    isPending || (!!current && loadedPlayer !== current.member.username);
+
   return (
     <section className="flex overflow-hidden rounded-lg border bg-card max-lg:flex-col">
       <div className="relative h-[330px] min-w-0 bg-[radial-gradient(ellipse_at_50%_65%,rgb(255_255_255/0.07),transparent_65%)] lg:h-[450px] lg:flex-1">
         <div className="absolute left-5 top-5 z-10">
-          <h1 className="text-4xl font-bold leading-none text-secondary-foreground">
-            {clan.name}
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {clan.total} {clan.total === 1 ? "member" : "members"}
-          </p>
+          <Heading className="text-4xl font-bold leading-none text-secondary-foreground">
+            {clan?.name ?? name}
+          </Heading>
+          {clan ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {clan.total} {clan.total === 1 ? "member" : "members"}
+            </p>
+          ) : (
+            <Skeleton className="mt-2 h-5 w-20" />
+          )}
         </div>
         {current?.icon && (
           <PixelIcon
             src={current.icon}
             className="absolute bottom-6 right-[8%] size-24 drop-shadow-solid md:size-36"
+          />
+        )}
+        {isPlayerLoading && (
+          <LoaderCircle
+            aria-label="Loading player"
+            className="absolute inset-0 m-auto size-6 animate-spin text-muted-foreground"
           />
         )}
         <div className="absolute inset-0">
@@ -77,6 +102,7 @@ export function ClanSpotlight({ name, clan }: { name: string; clan: Clan }) {
               username={current.member.username}
               isAnimating={isAnimating}
               framing="stage"
+              onLoaded={setLoadedPlayer}
             />
           )}
         </div>

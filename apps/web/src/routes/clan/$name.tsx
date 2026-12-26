@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import {
   ClanFeed,
+  ClanFeedSkeleton,
   ClanMembers,
   ClanSpotlight,
   FEED_FILTERS,
@@ -34,6 +35,10 @@ type ClanSearch = z.infer<typeof clanSearchSchema>;
 
 export const Route = createFileRoute("/clan/$name")({
   component: RouteComponent,
+  pendingComponent: PendingComponent,
+  // Soon enough to answer a click, late enough not to flash.
+  pendingMs: 200,
+  pendingMinMs: 300,
   notFoundComponent: ClanNotFoundComponent,
   validateSearch: zodValidator(clanSearchSchema),
   loaderDeps: ({ search }) => search,
@@ -123,13 +128,28 @@ function RouteComponent() {
         </div>
         {/* Days and times are in the visitor's time zone, which the server
             doesn't know. */}
-        <ClientOnly fallback={<Skeleton className="h-96 w-full rounded-md" />}>
+        <ClientOnly fallback={<ClanFeedSkeleton />}>
           {tab === "members" ? (
             <ClanMembers name={name} />
           ) : (
             <ClanFeed name={name} filter={activity} />
           )}
         </ClientOnly>
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+function PendingComponent() {
+  const { name } = Route.useParams();
+  return (
+    <>
+      <Header />
+      <main className="mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-6">
+        <ClanSpotlight name={name} clan={undefined} />
+        <Skeleton className="mb-9 mt-8 h-7 w-48" />
+        <ClanFeedSkeleton />
       </main>
       <Footer />
     </>
