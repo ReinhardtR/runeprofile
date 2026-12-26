@@ -115,7 +115,8 @@ export async function getClanCustomization(db: Database, accountId: string) {
 
 /**
  * Saves the page of the clan this player is in. The first time for a clan it
- * waits for an admin, after that changes show right away.
+ * waits for an admin, after that changes show right away. Returns the clan and
+ * player when it is newly waiting, so not for each change made while it does.
  */
 export async function saveClanPage(
   db: Database,
@@ -128,7 +129,7 @@ export async function saveClanPage(
     banner?: File | null;
   },
 ) {
-  const { clan, hasClanPerks, page } = await getEditor(db, accountId);
+  const { username, clan, hasClanPerks, page } = await getEditor(db, accountId);
   if (!hasClanPerks) throw RuneProfileClanSupportRequiredError;
   if (!clan?.canEdit) throw RuneProfileNotClanEditorError;
   if (page?.status === "blocked") throw RuneProfileClanPageBlockedError;
@@ -172,4 +173,7 @@ export async function saveClanPage(
     isReplaced("logo") ? page?.logo : null,
     isReplaced("banner") ? page?.banner : null,
   ]);
+
+  const isKnown = !!page && isSameClan(page.clanName, clan.name);
+  return isKnown ? null : { clanName: clan.name, username };
 }

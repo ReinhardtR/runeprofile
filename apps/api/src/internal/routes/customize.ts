@@ -8,6 +8,10 @@ import { ClanLinksSchema, CosmeticsSchema } from "@runeprofile/runescape";
 import { MAX_CLAN_PAGE_BYTES, clanImageSchema } from "~/lib/clan/clan-images";
 import { getClanCustomization, saveClanPage } from "~/lib/clan/clan-page";
 import {
+  ReviewWebhookEnv,
+  announceClanReview,
+} from "~/lib/clan/review-webhook";
+import {
   RuneProfileNotLoggedInError,
   RuneProfilePatreonStateError,
 } from "~/lib/errors";
@@ -225,7 +229,16 @@ export const customizeRouter = newRouter()
       const { username, ...changes } = c.req.valid("form");
       const { accountId } = await requireShownProfile(c, db, username);
       logFields(c, { account_id: accountId });
-      await saveClanPage(db, c.env.BUCKET, accountId, changes);
+      const waiting = await saveClanPage(db, c.env.BUCKET, accountId, changes);
+      if (waiting) {
+        c.executionCtx.waitUntil(
+          announceClanReview(
+            c.env as ReviewWebhookEnv,
+            waiting.clanName,
+            waiting.username,
+          ),
+        );
+      }
       return c.json(await getClanCustomization(db, accountId), STATUS.OK);
     },
   );
