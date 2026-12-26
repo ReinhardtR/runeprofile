@@ -127,6 +127,9 @@ export function ScrollArea({
         ref={contentRef}
         className={cn(
           "min-w-0 flex-1 overflow-auto scrollbar-hide",
+          // No rubber-banding at the ends, as in game. Only while there is
+          // something to scroll, so the page still scrolls over short lists.
+          isOverflowing && "overscroll-none",
           contentClassName,
         )}
       >

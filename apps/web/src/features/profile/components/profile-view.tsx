@@ -103,10 +103,14 @@ export function ProfileView({
                       ) as keyof typeof CombatAchievementTierIcons
                     ],
                   )}
-                  className={getProgressClass({
-                    obtained: caProgress.completedCount,
-                    total: caProgress.tasks.length,
-                  })}
+                  className={
+                    caProgress.completedCount >= caProgress.tasks.length
+                      ? "shimmer-text"
+                      : getProgressClass({
+                          obtained: caProgress.completedCount,
+                          total: caProgress.tasks.length,
+                        })
+                  }
                 >
                   {caProgress.completedCount} / {caProgress.tasks.length}
                 </PanelCount>
