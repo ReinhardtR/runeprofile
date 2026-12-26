@@ -3,9 +3,11 @@ import React from "react";
 import {
   NAME_EFFECT_COLORS,
   NameEffect,
+  SupporterBadge,
   nameGradient,
 } from "@runeprofile/runescape";
 
+import { Badge } from "~/features/supporter/badge";
 import "~/features/supporter/supporter.css";
 import { cn } from "~/shared/utils";
 
@@ -32,5 +34,35 @@ export function StyledName({
     >
       {username}
     </span>
+  );
+}
+
+/** What the API sends along with a name. Null for anyone who isn't a supporter. */
+export type NamePerks = {
+  badge: SupporterBadge;
+  nameEffect?: NameEffect;
+} | null;
+
+/** A name with everything a supporter gets on it. Goes in a flex row. */
+export function SupporterName({
+  username,
+  perks,
+  badgeSize = 14,
+  className,
+}: {
+  username: string;
+  perks?: NamePerks;
+  badgeSize?: number;
+  className?: string;
+}) {
+  return (
+    <>
+      <StyledName
+        username={username}
+        effect={perks?.nameEffect}
+        className={className}
+      />
+      {perks && <Badge badge={perks.badge} size={badgeSize} />}
+    </>
   );
 }

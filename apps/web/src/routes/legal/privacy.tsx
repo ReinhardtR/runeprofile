@@ -177,7 +177,9 @@ const SECTIONS: LegalSection[] = [
           RuneProfile does not use advertising, third-party analytics, tracking
           pixels or tracking cookies. The website stores one thing in your
           browser's local storage - which site-wide notices you have dismissed -
-          which never leaves your device.
+          which never leaves your device. If you log in to change how your
+          profile looks, a cookie keeps you logged in for 7 days, and the look
+          you are trying out is kept in that browser tab.
         </GuideParagraph>
       </>
     ),
@@ -231,9 +233,11 @@ const SECTIONS: LegalSection[] = [
             .
           </li>
           <li>
-            <b className="text-secondary-foreground">Ko-fi</b> - voluntary
-            donations. Payments go to Ko-fi directly; RuneProfile never sees
-            your payment details.
+            <b className="text-secondary-foreground">Patreon</b> - memberships.
+            Payments go to Patreon directly; RuneProfile never sees your payment
+            details. If you connect your Patreon to a profile, RuneProfile
+            stores your Patreon user id and membership tier with it, and nothing
+            else from your Patreon account. Disconnecting removes both.
           </li>
         </GuideList>
         <GuideParagraph>

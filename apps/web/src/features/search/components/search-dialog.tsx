@@ -5,6 +5,7 @@ import { atom, useAtom } from "jotai";
 import React from "react";
 
 import { searchProfiles } from "~/core/api";
+import { SupporterName } from "~/features/supporter";
 import {
   CommandDialog,
   CommandEmpty,
@@ -85,6 +86,7 @@ export const SearchDialog: React.FC = () => {
             searchQuery.data?.map((profile) => (
               <CommandItem
                 key={profile.username}
+                value={profile.username}
                 onSelect={() =>
                   runCommand(() =>
                     router.navigate({
@@ -94,7 +96,10 @@ export const SearchDialog: React.FC = () => {
                   )
                 }
               >
-                {profile.username}
+                <SupporterName
+                  username={profile.username}
+                  perks={profile.perks}
+                />
               </CommandItem>
             ))}
         </CommandGroup>

@@ -1,18 +1,19 @@
-import { KOFI_LINK } from "~/core/constants";
-import { KofiIcon } from "~/shared/components/icons";
+import { Heart } from "lucide-react";
+
+import { PATREON_LINK } from "~/core/constants";
 import { Button } from "~/shared/components/ui/button";
 
-export function DonateButton() {
+export function SupportButton() {
   return (
     <Button className="mt-4 w-52" size="lg" variant="secondary" asChild>
       <a
-        href={KOFI_LINK}
+        href={PATREON_LINK}
         target="_blank"
         rel="noreferrer"
         className="no-underline"
       >
-        <KofiIcon className="size-5 mr-2" />
-        Donate on Ko-fi
+        <Heart className="mr-2 size-5" />
+        Support on Patreon
       </a>
     </Button>
   );

@@ -6,7 +6,6 @@ import { renderModelToPng } from "@runeprofile/model-renderer/rasterizer";
 import {
   NameEffect,
   SKILLS,
-  SupporterBadge,
   badgeHtml,
   getLevelFromXP,
   nameEffectHtml,
@@ -248,12 +247,6 @@ async function generateOgImage({ request }: { request: Request }) {
       ) as keyof typeof CombatAchievementTierIcons
     ];
 
-  // Temporary, for the lab. TODO: read from the profile.
-  const nameEffect = (url.searchParams.get("name") || undefined) as
-    NameEffect | undefined;
-  const badge = (url.searchParams.get("badge") || undefined) as
-    SupporterBadge | undefined;
-
   const name = escapeHtml(profile.username);
   const nameSize =
     profile.username.length > 11 ? 68 : profile.username.length > 9 ? 80 : 92;
@@ -277,8 +270,8 @@ async function generateOgImage({ request }: { request: Request }) {
           ? `<img src="data:image/png;base64,${accountTypeIcon.data}" width="${accountTypeIcon.width}" height="${accountTypeIcon.height}" />`
           : ""
       }
-      ${nameText(name, nameSize, nameEffect)}
-      ${badge ? badgeHtml(badge, BADGE_WIDTH, "margin-left: 12px;") : ""}
+      ${nameText(name, nameSize, profile.perks?.nameEffect)}
+      ${profile.perks ? badgeHtml(profile.perks.badge, BADGE_WIDTH, "margin-left: 12px;") : ""}
     </div>`;
 
   const chips = `

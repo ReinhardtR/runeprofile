@@ -16,6 +16,7 @@ import { Backdrop } from "@runeprofile/runescape";
 
 import { Group, getProfileModel, getProfilePetModel } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
+import { SupporterName } from "~/features/supporter";
 import { FloorScene } from "~/features/supporter/floor-scene";
 import { GameIcon } from "~/shared/components/icons";
 import { loadDefaultModel } from "~/shared/model/default-model";
@@ -575,7 +576,11 @@ function GroupCharactersScene({ members }: { members: Group["members"] }) {
                     className="drop-shadow-solid"
                   />
                 )}
-                <span className="text-osrs-white">{member.username}</span>
+                <SupporterName
+                  username={member.username}
+                  perks={member.perks}
+                  className="text-osrs-white"
+                />
               </Link>
             );
           })}

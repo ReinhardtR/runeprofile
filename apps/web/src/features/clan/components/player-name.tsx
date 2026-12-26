@@ -1,11 +1,9 @@
 import { Link } from "@tanstack/react-router";
 
-import { NameEffect, SupporterBadge } from "@runeprofile/runescape";
-
 import { Profile } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
 import ClanRankIcons from "~/core/assets/clan-rank-icons.json";
-import { Badge, StyledName } from "~/features/supporter";
+import { NamePerks, SupporterName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { cn } from "~/shared/utils";
 
@@ -17,16 +15,14 @@ export function PlayerName({
   accountType,
   rankIcon,
   rankTitle = "Clan rank",
-  nameEffect,
-  badge,
+  perks,
   className,
 }: {
   username: string;
   accountType: Profile["accountType"];
   rankIcon: number | null;
   rankTitle?: string;
-  nameEffect?: NameEffect;
-  badge?: SupporterBadge;
+  perks?: NamePerks;
   className?: string;
 }) {
   const icons = [
@@ -60,12 +56,7 @@ export function PlayerName({
             />
           ),
       )}
-      <StyledName
-        username={username}
-        effect={nameEffect}
-        className="truncate"
-      />
-      {badge && <Badge badge={badge} size={14} className="shrink-0" />}
+      <SupporterName username={username} perks={perks} className="truncate" />
     </Link>
   );
 }

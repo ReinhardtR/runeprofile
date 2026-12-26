@@ -2,8 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useAtom } from "jotai";
 import { Info, Pause, Play } from "lucide-react";
 
-import { Cosmetics, SupporterBadge } from "@runeprofile/runescape";
-
 import { Profile } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
 import ClanRankIcons from "~/core/assets/clan-rank-icons.json";
@@ -11,7 +9,7 @@ import {
   PlayerModel,
   isAnimatingAtom,
 } from "~/features/profile/components/character/player-scene";
-import { Badge, StyledName } from "~/features/supporter";
+import { SupporterName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { DetailList, Panel } from "~/shared/components/osrs";
 import {
@@ -35,20 +33,14 @@ type CharacterCardProps = {
     | "groupName"
     | "createdAt"
     | "updatedAt"
+    | "perks"
   >;
-  cosmetics?: Cosmetics;
-  badge?: SupporterBadge;
   className?: string;
 };
 
 /** The player's 3D model with their name, and links to their clan and group. */
-export function CharacterCard({
-  profile,
-  cosmetics,
-  badge,
-  className,
-}: CharacterCardProps) {
-  const { username, accountType, clan, groupName } = profile;
+export function CharacterCard({ profile, className }: CharacterCardProps) {
+  const { username, accountType, clan, groupName, perks } = profile;
   const [isAnimating, setIsAnimating] = useAtom(isAnimatingAtom);
 
   const accountTypeIcon =
@@ -66,10 +58,9 @@ export function CharacterCard({
           size={18}
           className="drop-shadow-solid"
         />
-        <h1>
-          <StyledName username={username} effect={cosmetics?.nameEffect} />
+        <h1 className="contents">
+          <SupporterName username={username} perks={perks} badgeSize={18} />
         </h1>
-        {badge && <Badge badge={badge} />}
       </header>
 
       <div className="relative min-h-0 flex-1">
@@ -77,7 +68,7 @@ export function CharacterCard({
           <PlayerModel
             username={username}
             isAnimating={isAnimating}
-            backdrop={cosmetics?.backdrop}
+            backdrop={perks?.backdrop}
           />
         </div>
       </div>

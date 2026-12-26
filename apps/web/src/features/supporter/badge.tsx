@@ -1,5 +1,4 @@
 import {
-  HeartDesign,
   SUPPORTER_BADGES,
   SupporterBadge,
   badgeSvg,
@@ -13,12 +12,10 @@ import { cn } from "~/shared/utils";
  */
 export function Badge({
   badge,
-  design,
   size = 18,
   className,
 }: {
   badge: SupporterBadge;
-  design?: HeartDesign;
   /** Width of the heart, the same for every badge. */
   size?: number;
   className?: string;
@@ -33,7 +30,7 @@ export function Badge({
       style={{ width: size }}
     >
       <img
-        src={`data:image/svg+xml,${encodeURIComponent(badgeSvg(badge, design))}`}
+        src={`data:image/svg+xml,${encodeURIComponent(badgeSvg(badge))}`}
         alt={SUPPORTER_BADGES[badge]}
         title={SUPPORTER_BADGES[badge]}
         className="absolute left-0 max-w-none"

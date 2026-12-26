@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Client } from "@runeprofile/api/client";
 import {
   type ActivityEventTypeValue,
+  type Cosmetics,
   HiscoreLeaderboardKey,
 } from "@runeprofile/runescape";
 
@@ -35,6 +36,14 @@ const apiFetch: typeof fetch = async (input, init) => {
 
 // @ts-expect-error
 const api: Client = hc(import.meta.env.VITE_API_URL, { fetch: apiFetch });
+
+// Logging in works with a cookie, so these always go through our own origin.
+// In dev, Vite passes /local-api on to the API on this machine.
+const customizeApi = (
+  hc(import.meta.env.DEV ? "/local-api" : import.meta.env.VITE_API_URL, {
+    fetch: apiFetch,
+  }) as unknown as Client
+).customize;
 
 export type Profile = Awaited<ReturnType<typeof getProfile>>;
 
@@ -218,6 +227,43 @@ export async function getBatchHiscores(params: {
     },
   });
   return await getResponseData(response);
+}
+
+export type Customization = Awaited<ReturnType<typeof getCustomization>>;
+
+export async function getCustomization() {
+  return await getResponseData(await customizeApi.session.$get());
+}
+
+/** Trades the one-time link from the plugin for a login. */
+export async function startCustomizing(params: { token: string }) {
+  const response = await customizeApi.session.$post({ json: params });
+  return await getResponseData(response);
+}
+
+export async function stopCustomizing() {
+  return await getResponseData(await customizeApi.logout.$post());
+}
+
+export async function saveLook(look: Cosmetics) {
+  return await getResponseData(await customizeApi.look.$post({ json: look }));
+}
+
+/** Returns Patreon's page to continue on. */
+export async function startPatreonConnect() {
+  return await getResponseData(await customizeApi.patreon.start.$post());
+}
+
+export async function finishPatreonConnect(params: {
+  code: string;
+  state: string;
+}) {
+  const response = await customizeApi.patreon.finish.$post({ json: params });
+  return await getResponseData(response);
+}
+
+export async function disconnectPatreon() {
+  return await getResponseData(await customizeApi.patreon.disconnect.$post());
 }
 
 export class RuneProfileApiError extends Error {

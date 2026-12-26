@@ -39,38 +39,14 @@ const GOLD: Shades = {
   outline: "#2b1a05",
 };
 
-type Heart = {
-  /** Which brand color a pixel takes. */
-  side: (x: number, y: number) => Shades;
-  outline?: Shades;
-  crown?: boolean;
-};
-
-export const HEART_DESIGNS = {
-  split: { side: (x) => (x < 6 ? INDIGO : GOLD) },
-  diagonal: { side: (x, y) => (x + y < 11 ? INDIGO : GOLD) },
-  zigzag: {
-    side: (x, y) =>
-      x < 6 + [0, 0, 1, 2, 1, 0, -1, 0, 1, 0, 0, 0][y]! ? INDIGO : GOLD,
-  },
-  "gold-rim": { side: () => INDIGO, outline: GOLD },
-  "gold-core": {
-    side: (x, y) => (Math.abs(x - 6) + Math.abs(y - 5) < 4 ? GOLD : INDIGO),
-  },
-} satisfies Record<string, Heart>;
-export type HeartDesign = keyof typeof HEART_DESIGNS;
-
 /** The badge as a grid of colors, one per pixel. */
-export function drawBadge(
-  badge: SupporterBadge,
-  design: HeartDesign = "split",
-): (string | undefined)[][] {
-  const { side, outline }: Heart = HEART_DESIGNS[design];
+export function drawBadge(badge: SupporterBadge): (string | undefined)[][] {
   const heart = HEART.map((row, y) =>
     [...row].map((pixel, x) => {
-      const shades = side(x, y);
+      // One half in each of the brand's colors.
+      const shades = x < 6 ? INDIGO : GOLD;
       if (pixel === ".") return undefined;
-      if (pixel === "o") return outline ? outline.mid : shades.outline;
+      if (pixel === "o") return shades.outline;
       if (pixel === "w") return "#ffffff";
       const isLit = y < 4 && (x < 5 || (x > 6 && x < 9));
       const isShaded = x + y > 13 || (x > 9 && y > 3);
@@ -100,8 +76,8 @@ export function drawBadge(
 }
 
 /** The badge as an SVG image. */
-export function badgeSvg(badge: SupporterBadge, design?: HeartDesign) {
-  const rows = drawBadge(badge, design);
+export function badgeSvg(badge: SupporterBadge) {
+  const rows = drawBadge(badge);
   const pixels = rows.flatMap((row, y) =>
     row.map((color, x) =>
       color
