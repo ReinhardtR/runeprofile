@@ -6,11 +6,13 @@ import {
   getItemDropRates,
 } from "@runeprofile/runescape";
 
-import { Separator } from "~/shared/components/ui/separator";
 import { cn } from "~/shared/utils";
 
-/** Past this share of players having the item, call it dry: one drop rate in. */
-const DRY_THRESHOLD = 0.63;
+/**
+ * Share of players from which luck counts as good (green) or bad (red). It's the
+ * chance of having an item after one full drop rate of kills.
+ */
+const LUCK_THRESHOLD = 0.63;
 
 /** An item's drop rates, plus the player's luck when kill counts are given. */
 export function DropRatesInfo({
@@ -27,8 +29,7 @@ export function DropRatesInfo({
   const luck = killCounts ? getDropLuck(itemId, quantity, killCounts) : null;
 
   return (
-    <div className="min-w-[180px] text-xs">
-      <Separator className="my-1.5" />
+    <div className="mt-1 min-w-[180px] text-xs leading-tight">
       {rates.sources.map((source) => (
         <div
           key={source.name}
@@ -44,10 +45,9 @@ export function DropRatesInfo({
         </p>
       )}
       {luck && (
-        <>
-          <Separator className="my-1.5" />
+        <div className="mt-1">
           <LuckLine luck={luck} />
-        </>
+        </div>
       )}
     </div>
   );
@@ -55,7 +55,7 @@ export function DropRatesInfo({
 
 function LuckLine({ luck }: { luck: DropLuck }) {
   if (luck.type === "unobtained") {
-    const isDry = luck.chanceByNow >= DRY_THRESHOLD;
+    const isDry = luck.chanceByNow >= LUCK_THRESHOLD;
     return (
       <p className={cn("font-semibold", isDry && "text-red-400")}>
         {isDry && "Dry: "}
@@ -65,8 +65,8 @@ function LuckLine({ luck }: { luck: DropLuck }) {
     );
   }
 
-  const isLucky = luck.luckierThan >= 0.5;
-  const isUnlucky = luck.unluckierThan >= 0.5;
+  const isLucky = luck.luckierThan >= LUCK_THRESHOLD;
+  const isUnlucky = luck.unluckierThan >= LUCK_THRESHOLD;
   return (
     <>
       <div className="flex flex-row justify-between gap-x-6">
