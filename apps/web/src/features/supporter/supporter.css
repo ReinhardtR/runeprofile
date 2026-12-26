@@ -10,6 +10,11 @@
   animation: name-sheen 6s linear infinite;
 }
 
+/* For names in the interface font: the game font's shadow and glow smear it. */
+.name-effect-flat .name-effect {
+  filter: none;
+}
+
 @keyframes name-sheen {
   to {
     background-position: -200% 0;
