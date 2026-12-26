@@ -39,9 +39,10 @@ type Highlight = {
     clan: Pick<ClanMember["clan"], "icon" | "title">;
   };
   icon?: string;
-  /** The short version, for the strip. */
   value?: string;
   detail?: React.ReactNode;
+  /** The detail as plain text, for the strip when there is no value. */
+  short?: string;
   /** Everything it was won with, best first. */
   items?: HighlightItem[];
 };
@@ -93,8 +94,7 @@ export function ClanSpotlight({
             className="absolute inset-0 m-auto size-6 animate-spin text-muted-foreground"
           />
         )}
-        {/* Off to the side where the text would be on top of the player. */}
-        <div className="absolute inset-y-0 left-[22%] right-0 @4xl:left-0">
+        <div className="absolute inset-0">
           {current && (
             <PlayerModel
               username={current.member.username}
@@ -114,7 +114,7 @@ export function ClanSpotlight({
               className="size-16 shrink-0 rounded-md object-cover shadow-md"
             />
           )}
-          <div className="relative min-w-0">
+          <div className="min-w-0">
             <Heading className="text-3xl font-bold leading-tight text-secondary-foreground [text-shadow:0_1px_6px_rgb(0_0_0/0.6)]">
               {clan?.name ?? name}
             </Heading>
@@ -202,11 +202,11 @@ const Story = ({
       </div>
     )}
     {items && (
-      <ItemsTooltip items={items}>
+      <ItemsTooltip items={items} opensOnClick>
         <button
           type="button"
           aria-label="Show the items"
-          className="mt-2 flex flex-wrap items-center gap-1.5 text-left"
+          className="mt-2 cursor-pointer flex flex-wrap items-center gap-1.5 text-left"
         >
           {items.slice(0, MAX_STORY_ICONS).map(({ id }, index) => (
             <ItemIcon
@@ -233,7 +233,7 @@ const CELL_CLASS =
 
 /** All of it selects, except the name, which goes to the profile. */
 function HighlightCell({
-  highlight: { title, member, icon, value, items },
+  highlight: { title, member, icon, value, short, items },
   isSelected,
   onSelect,
 }: {
@@ -264,9 +264,9 @@ function HighlightCell({
           )}
           <div className="min-w-0">
             <p className="truncate text-xs text-muted-foreground">{title}</p>
-            {value && (
+            {(value ?? short) && (
               <p className="truncate font-runescape text-lg leading-5 text-osrs-yellow solid-text-shadow">
-                {value}
+                {value ?? short}
               </p>
             )}
           </div>
@@ -282,40 +282,58 @@ function HighlightCell({
 const MAX_TOOLTIP_ITEMS = 24;
 
 /** Names everything in a highlight that is about more than one item. */
-const ItemsTooltip = ({
+function ItemsTooltip({
   items,
+  opensOnClick,
   children,
 }: {
   items: HighlightItem[];
+  /** For a touchscreen, which can't hover. */
+  opensOnClick?: boolean;
   children: React.ReactElement;
-}) => (
-  <Tooltip>
-    <TooltipTrigger asChild>{children}</TooltipTrigger>
-    <TooltipContent className="max-w-[calc(100vw-16px)] px-3 py-2 font-runescape text-base leading-none solid-text-shadow">
-      <ul
-        className={cn(
-          "grid gap-x-5 gap-y-1",
-          items.length > MAX_TOOLTIP_ITEMS / 3 && "grid-cols-2",
+}) {
+  const [isOpen, setIsOpen] = React.useState(false);
+  // Prevented, or the tooltip closes itself on a click.
+  const clickProps = opensOnClick && {
+    onPointerDown: (event: React.PointerEvent) => event.preventDefault(),
+    onClick: (event: React.MouseEvent) => {
+      event.preventDefault();
+      setIsOpen(true);
+    },
+  };
+  return (
+    <Tooltip open={isOpen} onOpenChange={setIsOpen}>
+      <TooltipTrigger asChild {...clickProps}>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[calc(100vw-16px)] px-3 py-2 font-runescape text-base leading-none solid-text-shadow">
+        <ul
+          className={cn(
+            "grid gap-x-5 gap-y-1",
+            items.length > MAX_TOOLTIP_ITEMS / 3 && "grid-cols-2",
+          )}
+        >
+          {items
+            .slice(0, MAX_TOOLTIP_ITEMS)
+            .map(({ id, name, value }, index) => (
+              <li key={index} className="flex min-w-0 items-center gap-x-2">
+                <ItemIcon id={id} alt="" size={24} className="shrink-0" />
+                <span className="truncate text-osrs-white">{name}</span>
+                {value && (
+                  <span className="ml-auto pl-3 text-osrs-yellow">{value}</span>
+                )}
+              </li>
+            ))}
+        </ul>
+        {items.length > MAX_TOOLTIP_ITEMS && (
+          <p className="mt-2 text-osrs-light-gray">
+            and {items.length - MAX_TOOLTIP_ITEMS} more
+          </p>
         )}
-      >
-        {items.slice(0, MAX_TOOLTIP_ITEMS).map(({ id, name, value }, index) => (
-          <li key={index} className="flex min-w-0 items-center gap-x-2">
-            <ItemIcon id={id} alt="" size={24} className="shrink-0" />
-            <span className="truncate text-osrs-white">{name}</span>
-            {value && (
-              <span className="ml-auto pl-3 text-osrs-yellow">{value}</span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {items.length > MAX_TOOLTIP_ITEMS && (
-        <p className="mt-2 text-osrs-light-gray">
-          and {items.length - MAX_TOOLTIP_ITEMS} more
-        </p>
-      )}
-    </TooltipContent>
-  </Tooltip>
-);
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 const HighlightName = ({
   member,
@@ -371,7 +389,8 @@ function toHighlight(moment: ClanMoment): Highlight | undefined {
         title: "New pet",
         member,
         icon: itemIconUrl(moment.itemId),
-        value: moment.itemName,
+        short: moment.itemName,
+        detail: moment.itemName && <WikiLink name={moment.itemName} />,
       };
     case "most_money":
       return {

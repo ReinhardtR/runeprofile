@@ -66,9 +66,14 @@ export function FloorScene({
     <>
       <group scale-z={isWide ? 1 : CLOSE_UP_DEPTH}>
         <primitive object={scene.floor} />
+        {!scene.glow && <primitive object={scene.sparks} />}
       </group>
-      {scene.glow && <primitive object={scene.glow} />}
-      <primitive object={scene.sparks} />
+      {scene.glow && (
+        <>
+          <primitive object={scene.glow} />
+          <primitive object={scene.sparks} />
+        </>
+      )}
     </>
   );
 }
@@ -256,12 +261,14 @@ const circleParticles = (): Particle[] =>
 /* ---------- drawings, on a grid from -100 to 100 ---------- */
 
 const TEXTURE_SIZE = 1024;
+/** Smaller, since it is a blur anyway and blurring is slow. */
+const HALO_SIZE = 256;
 
-function createDrawing() {
+function createDrawing(size: number) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = TEXTURE_SIZE;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d")!;
-  ctx.scale(TEXTURE_SIZE / 200, TEXTURE_SIZE / 200);
+  ctx.scale(size / 200, size / 200);
   ctx.translate(100, 100);
   ctx.lineJoin = ctx.lineCap = "round";
   return { canvas, ctx };
@@ -269,10 +276,10 @@ function createDrawing() {
 
 /** The same circle, but only the light that comes off its lines. */
 function drawHalo([, color]: [string, string, string], design: CircleDesign) {
-  const { canvas, ctx } = createDrawing();
+  const { canvas, ctx } = createDrawing(HALO_SIZE);
   ctx.strokeStyle = ctx.fillStyle = ctx.shadowColor = color;
   // Wide and faint, then bright and close to the lines.
-  for (const blur of [100, 50]) {
+  for (const blur of [25, 12]) {
     ctx.shadowBlur = blur;
     DRAWINGS[design](new Pen(ctx, 1.8));
   }
@@ -283,7 +290,7 @@ function drawFloor(
   [light, color, dark]: [string, string, string],
   design?: CircleDesign,
 ) {
-  const { canvas, ctx } = createDrawing();
+  const { canvas, ctx } = createDrawing(TEXTURE_SIZE);
 
   const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 100);
   glow.addColorStop(0, `${color}${design ? "30" : "90"}`);

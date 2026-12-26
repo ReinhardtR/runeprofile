@@ -266,6 +266,11 @@ const Model = React.memo(
     const petMeshRef = useRef<Object3D>(null);
 
     const [playerModel, setPlayerModel] = useState<Object3D>();
+    /** Whose model that is, as the previous player stays up for a moment. */
+    const [shownUsername, setShownUsername] = useState<string>();
+    const [shownBackdrop, setShownBackdrop] = useState(backdrop);
+    if (shownUsername === username && shownBackdrop !== backdrop)
+      setShownBackdrop(backdrop);
     const [petModel, setPetModel] = useState<Object3D>();
 
     const hasModelRef = useRef(false);
@@ -306,6 +311,7 @@ const Model = React.memo(
       loadPlayerModel(username, files.player).then((object) => {
         show(object, setPlayerModel);
         if (!current) return;
+        setShownUsername(username);
         if (!isPetSettled) setPetModel(undefined);
         clearTimeout(grace);
         onLoadingChange?.(false);
@@ -376,21 +382,23 @@ const Model = React.memo(
 
     const playerPosition = [0, -3, 0] as const;
     const isStage = framing === "stage";
+    // Off to the side where the text would be on top of the player.
+    const stageX = isStage && viewWidth < 16.5 ? viewWidth * 0.11 : 0;
     // Clear of the circle, or else as far as it fits and a step forward, so the
     // player doesn't hide it.
-    const stagePetX = Math.min(3.5, viewWidth / 2 - 1);
+    const stagePetX = Math.min(3.5, viewWidth / 2 - stageX - 1);
     const [petX, petY, petZ] = isStage
       ? [Math.max(1.5, stagePetX), -3, stagePetX < 2.7 ? 1 : -1]
       : [2.5, -3.3, -3];
 
     return (
-      <>
+      <group position-x={stageX}>
         {playerModel && (
           <>
-            {backdrop && (
+            {shownBackdrop && (
               <group position={playerPosition}>
                 <FloorScene
-                  backdrop={backdrop}
+                  backdrop={shownBackdrop}
                   isAnimating={isAnimating}
                   turnRef={turnRef}
                   isWide={isStage}
@@ -418,7 +426,7 @@ const Model = React.memo(
             )}
           </>
         )}
-      </>
+      </group>
     );
   },
 );

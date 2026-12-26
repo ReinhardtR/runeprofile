@@ -44,8 +44,8 @@ export function ClanLinkList({ links }: { links: ClanLinks }) {
   const kinds = CLAN_LINK_KINDS.filter((kind) => links[kind]);
   if (kinds.length === 0) return null;
   return (
-    // On a phone the player stands right there, so they go down the side.
-    <ul className="mt-3 flex flex-wrap gap-1.5 max-sm:absolute max-sm:left-0 max-sm:top-full max-sm:flex-col">
+    // On a phone they start under the logo, or they would reach the player.
+    <ul className="mt-3 flex flex-wrap gap-1.5 max-sm:absolute max-sm:left-0 max-sm:top-full">
       {kinds.map((kind) => {
         const Icon = ICONS[kind];
         return (
