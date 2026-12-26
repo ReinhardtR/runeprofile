@@ -8,7 +8,6 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
-  getQuestById,
 } from "@runeprofile/runescape";
 
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
@@ -20,8 +19,9 @@ import MiscIcons from "~/core/assets/misc-icons.json";
 import QuestionMarkImage from "~/core/assets/misc/question-mark.png";
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ClanActivityEvent } from "~/features/clan";
-import { ItemIcon } from "~/shared/components/item-icon";
 import { GameIcon } from "~/shared/components/icons";
+import { ItemIcon } from "~/shared/components/item-icon";
+import { QuestLink } from "~/shared/components/quest-link";
 import {
   cn,
   formatRelativeTime,
@@ -327,7 +327,6 @@ export const ActivityRenderMap = {
     >,
     options?: ActivityRenderOptions,
   ) => {
-    const quest = getQuestById(event.data.questId);
     return (
       <>
         <ActivityIcon>
@@ -343,9 +342,7 @@ export const ActivityRenderMap = {
             showClanRank={options?.showClanRank}
           />
           <span>completed</span>
-          <span className="text-secondary-foreground">
-            {quest?.name ?? "Unknown"}
-          </span>
+          <QuestLink questId={event.data.questId} />
         </ActivityContent>
       </>
     );

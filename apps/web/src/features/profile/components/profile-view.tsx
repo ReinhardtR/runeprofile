@@ -9,6 +9,7 @@ import { Profile } from "~/core/api";
 import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
 import {
   RecentActivities,
+  RecentActivityList,
   RecentCollections,
 } from "~/features/profile/components/activity-strip";
 import { CharacterCard } from "~/features/profile/components/character/character-card";
@@ -66,9 +67,9 @@ export function ProfileView({
   );
 
   return (
-    <div className="flex w-full min-w-0 items-center justify-center px-3 py-6 sm:px-4 lg:py-10">
-      <div className="grid w-full max-w-[680px] grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-[956px] lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="contents lg:flex lg:flex-col lg:gap-4">
+    <div className="flex w-full min-w-0 items-center justify-center px-3 py-6 sm:px-4 lg:py-10 2xl:py-6">
+      <div className="grid w-full max-w-[680px] grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-[956px] lg:grid-cols-[260px_minmax(0,1fr)] 2xl:h-[clamp(780px,100vh-48px,1080px)] 2xl:max-w-[1760px] 2xl:grid-cols-[300px_minmax(0,1fr)_340px] 2xl:grid-rows-[minmax(0,1fr)]">
+        <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:gap-4">
           <CharacterCard
             profile={profile}
             className="min-h-[350px] lg:flex-1"
@@ -83,8 +84,8 @@ export function ProfileView({
           />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-6 sm:col-span-2 lg:col-span-1">
-          <div>
+        <div className="flex min-w-0 flex-col gap-6 sm:col-span-2 lg:col-span-1 2xl:contents">
+          <div className="2xl:flex 2xl:min-h-0 2xl:min-w-0 2xl:flex-col">
             <div role="tablist" className="flex">
               <MainPanelTab
                 label="Collection Log"
@@ -116,6 +117,7 @@ export function ProfileView({
                 caAccount={caAccount}
                 filters={caFilters}
                 onFiltersChange={(filters) => updateSearch(toCaSearch(filters))}
+                className="2xl:h-auto 2xl:min-h-0 2xl:flex-1"
               />
             ) : (
               <CollectionLog
@@ -134,11 +136,22 @@ export function ProfileView({
                     ...toCaSearch({ view: "tasks", monster, tierId: 0 }),
                   })
                 }
+                className="2xl:h-auto 2xl:min-h-0 2xl:flex-1"
               />
             )}
           </div>
-          <RecentCollections events={profile.recentItems} />
-          <RecentActivities events={profile.recentActivities} />
+          {/* Beside the log where there's width for it, otherwise below. */}
+          <div className="flex min-h-0 min-w-0 flex-col gap-6 2xl:pt-3">
+            <RecentCollections events={profile.recentItems} />
+            <RecentActivities
+              events={profile.recentActivities}
+              className="2xl:hidden"
+            />
+            <RecentActivityList
+              events={profile.recentActivities}
+              className="hidden min-h-0 flex-1 2xl:flex"
+            />
+          </div>
         </div>
       </div>
     </div>

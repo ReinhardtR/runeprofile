@@ -109,8 +109,8 @@ export function capitalize(str: string) {
 export const itemIconUrl = (itemId: number) =>
   `https://cdn.runeprofile.com/item/${itemId}.png`;
 
-export const itemWikiUrl = (itemName: string) =>
-  `https://oldschool.runescape.wiki/w/${itemName.replaceAll(" ", "_")}`;
+export const wikiUrl = (pageName: string) =>
+  `https://oldschool.runescape.wiki/w/${encodeURIComponent(pageName.replaceAll(" ", "_"))}`;
 
 export function base64ImgSrc(image: string) {
   return `data:image/png;base64,${image}`;

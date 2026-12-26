@@ -8,7 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/shared/components/ui/tooltip";
-import { cn, formatRelativeTime, itemWikiUrl } from "~/shared/utils";
+import { cn, formatRelativeTime, wikiUrl } from "~/shared/utils";
 
 /** What one group member contributes to a total. Null when unknown. */
 export type Share = { username: string; count: number | null };
@@ -29,7 +29,7 @@ export function LogItem({
     <Tooltip>
       <TooltipTrigger asChild>
         <a
-          href={itemWikiUrl(name)}
+          href={wikiUrl(name)}
           target="_blank"
           rel="noreferrer"
           className="relative flex h-16 w-[72px] items-center justify-center hover:brightness-125"

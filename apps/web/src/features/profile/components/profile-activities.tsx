@@ -12,7 +12,6 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
-  getQuestById,
 } from "@runeprofile/runescape";
 
 import { getProfileActivities } from "~/core/api";
@@ -25,6 +24,7 @@ import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ActivityIcon } from "~/features/clan/components/activity-renderers";
 import { ItemIcon } from "~/shared/components/item-icon";
 import { GameIcon } from "~/shared/components/icons";
+import { QuestLink } from "~/shared/components/quest-link";
 import { Button } from "~/shared/components/ui/button";
 import {
   DropdownMenu,
@@ -452,7 +452,6 @@ const ProfileActivityRenderMap = {
       { type: typeof ActivityEventType.QUEST_COMPLETED }
     >,
   ) => {
-    const quest = getQuestById(event.data.questId);
     return (
       <>
         <ActivityIcon>
@@ -464,9 +463,7 @@ const ProfileActivityRenderMap = {
         </ActivityIcon>
         <ProfileActivityContent createdAt={event.createdAt}>
           <span>Completed</span>
-          <span className="text-secondary-foreground">
-            {quest?.name ?? "Unknown"}
-          </span>
+          <QuestLink questId={event.data.questId} />
         </ProfileActivityContent>
       </>
     );
