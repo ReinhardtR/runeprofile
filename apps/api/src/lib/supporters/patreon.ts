@@ -26,7 +26,10 @@ export type PatreonEnv = Partial<{
   PATREON_CREATOR_REFRESH_TOKEN: string;
 }>;
 
-export function requireEnv<K extends keyof PatreonEnv>(env: PatreonEnv, key: K) {
+export function requireEnv<K extends keyof PatreonEnv>(
+  env: PatreonEnv,
+  key: K,
+) {
   const value = env[key];
   if (value) return value;
   console.error({ event: "patreon_not_configured", missing: key });
@@ -108,6 +111,7 @@ export function getAuthorizeUrl(
 
 const reference = z.object({ id: z.string() });
 const memberSchema = z.object({
+  attributes: z.object({ full_name: z.string().nullish() }).optional(),
   relationships: z.object({
     currently_entitled_tiers: z.object({ data: z.array(reference) }),
     // Null when they deleted their Patreon account.
@@ -175,7 +179,13 @@ export function parseWebhook(env: PatreonEnv, event: string, body: string) {
   const userId = data.relationships.user?.data?.id;
   if (!userId) return null;
   const isGone = event === "members:delete";
-  return { userId, tier: isGone ? null : getSupportTier(env, tierIdsOf(data)) };
+  return {
+    userId,
+    name: data.attributes?.full_name ?? null,
+    tier: isGone ? null : getSupportTier(env, tierIdsOf(data)),
+    // Not for free members, unlike members:create.
+    isNew: event === "members:pledge:create",
+  };
 }
 
 const CREATOR_TOKEN_KEY = "patreon:creator-refresh-token";

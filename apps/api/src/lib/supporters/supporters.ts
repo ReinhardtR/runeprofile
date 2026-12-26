@@ -179,7 +179,7 @@ const NO_PATREON = {
 /**
  * Connects a Patreon to a profile. When it already covers as many as it can,
  * nothing changes and those are returned, to choose from. `replace` is that
- * choice.
+ * choice. `isNew` is false when it already was connected.
  */
 export async function linkPatreon(
   db: Database,
@@ -187,7 +187,7 @@ export async function linkPatreon(
   /** Without a tier it takes the one the other profiles have. */
   patreon: { userId: string; tier?: SupportTier | null },
   replace?: string,
-): Promise<{ replaceOneOf: string[] | null }> {
+): Promise<{ replaceOneOf: string[] | null; isNew: boolean }> {
   return db.transaction(async (tx) => {
     await lockPatreon(tx, patreon.userId);
     let others = await getOtherProfiles(tx, accountId, patreon.userId);
@@ -198,7 +198,10 @@ export async function linkPatreon(
     if (others.length >= MAX_PATREON_PROFILES) {
       const replaced = others.find(({ username }) => username === replace);
       if (!replaced)
-        return { replaceOneOf: others.map(({ username }) => username) };
+        return {
+          replaceOneOf: others.map(({ username }) => username),
+          isNew: false,
+        };
       await tx
         .update(supporters)
         .set(NO_PATREON)
@@ -213,7 +216,7 @@ export async function linkPatreon(
       columns: {},
       with: {
         clanPage: { columns: { accountId: true } },
-        supporter: { columns: { hasFreeClanPerks: true } },
+        supporter: { columns: { hasFreeClanPerks: true, patreonUserId: true } },
       },
     });
     const hasPatreonClanPage =
@@ -230,7 +233,10 @@ export async function linkPatreon(
       .insert(supporters)
       .values({ accountId, ...link })
       .onConflictDoUpdate({ target: supporters.accountId, set: link });
-    return { replaceOneOf: null };
+    return {
+      replaceOneOf: null,
+      isNew: own?.supporter?.patreonUserId !== patreon.userId,
+    };
   });
 }
 

@@ -2,6 +2,7 @@ import { drizzle } from "@runeprofile/db";
 
 import { newRouter } from "~/lib/helpers";
 import { logFields } from "~/lib/logging";
+import { OwnerNewsEnv, announceNewMember } from "~/lib/owner-news";
 import { STATUS } from "~/lib/status";
 import {
   PatreonEnv,
@@ -30,6 +31,9 @@ export const patreonRouter = newRouter().post("/webhook", async (c) => {
       member.userId,
       member.tier,
     ));
+  if (member?.isNew) {
+    c.executionCtx.waitUntil(announceNewMember(c.env as OwnerNewsEnv, member));
+  }
   logFields(c, {
     patreon_event: event,
     patreon_tier: member?.tier ?? null,

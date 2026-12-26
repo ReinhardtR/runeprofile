@@ -14,16 +14,17 @@ import { ClanLinksSchema, CosmeticsSchema } from "@runeprofile/runescape";
 import { MAX_CLAN_PAGE_BYTES, clanImageSchema } from "~/lib/clan/clan-images";
 import { getClanCustomization, saveClanPage } from "~/lib/clan/clan-page";
 import {
-  ReviewWebhookEnv,
-  announceClanReview,
-} from "~/lib/clan/review-webhook";
-import {
   RuneProfileNotLoggedInError,
   RuneProfilePatreonStateError,
 } from "~/lib/errors";
 import { newRouter } from "~/lib/helpers";
 import { logFields } from "~/lib/logging";
 import { purgeOgImage } from "~/lib/og-cache";
+import {
+  OwnerNewsEnv,
+  announceClanReview,
+  announcePatreonConnected,
+} from "~/lib/owner-news";
 import { STATUS } from "~/lib/status";
 import {
   PatreonEnv,
@@ -82,6 +83,19 @@ async function answerChanged(c: Ctx, db: Database, accountId: string) {
   const customization = await getCustomization(db, accountId);
   c.executionCtx.waitUntil(purgeOgImage(c.env, customization.username));
   return customization;
+}
+
+function announceConnected(
+  c: Ctx,
+  { username, patreon }: Awaited<ReturnType<typeof getCustomization>>,
+) {
+  c.executionCtx.waitUntil(
+    announcePatreonConnected(
+      c.env as OwnerNewsEnv,
+      username,
+      patreon?.tier ?? null,
+    ),
+  );
 }
 
 const clanPageForm = shownProfile.extend({
@@ -217,7 +231,7 @@ export const customizeRouter = newRouter()
       });
       // The other profile on this Patreon too, as this is the latest news.
       await setPatreonTier(db, patreon.userId, patreon.tier);
-      const { replaceOneOf } = await linkPatreon(db, accountId, patreon);
+      const { replaceOneOf, isNew } = await linkPatreon(db, accountId, patreon);
       if (replaceOneOf) {
         const expiresAt = Date.now() + CHOICE_LIFETIME_SECONDS * 1000;
         await setSignedCookie(
@@ -235,6 +249,7 @@ export const customizeRouter = newRouter()
         patreon_full: !!replaceOneOf,
       });
       const customization = await answerChanged(c, db, accountId);
+      if (isNew) announceConnected(c, customization);
       return c.json({ customization, replaceOneOf }, STATUS.OK);
     },
   )
@@ -264,7 +279,7 @@ export const customizeRouter = newRouter()
       ) {
         throw RuneProfilePatreonStateError;
       }
-      const { replaceOneOf } = await linkPatreon(
+      const { replaceOneOf, isNew } = await linkPatreon(
         db,
         accountId,
         { userId },
@@ -276,6 +291,7 @@ export const customizeRouter = newRouter()
       }
       logFields(c, { account_id: accountId, patreon_full: !!replaceOneOf });
       const customization = await answerChanged(c, db, accountId);
+      if (isNew) announceConnected(c, customization);
       return c.json({ customization, replaceOneOf }, STATUS.OK);
     },
   )
@@ -308,7 +324,7 @@ export const customizeRouter = newRouter()
       if (waiting) {
         c.executionCtx.waitUntil(
           announceClanReview(
-            c.env as ReviewWebhookEnv,
+            c.env as OwnerNewsEnv,
             waiting.clanName,
             waiting.username,
           ),
