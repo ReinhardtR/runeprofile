@@ -6,7 +6,6 @@ import {
   ResolveDialog,
   formatIdle,
 } from "@/components/pending-name-actions";
-import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -17,16 +16,10 @@ import {
 } from "@/components/ui/table";
 import { isStaleHolder } from "@/lib/pending-names";
 import { Ban, TriangleAlert } from "lucide-react";
-import Link from "next/link";
 
-import { DeleteDialog } from "./DeleteDialog";
 import { EditAccountDialog } from "./EditAccountDialog";
-import {
-  ClanEditorButton,
-  EarlySupporterButton,
-  FreeClanPerksButton,
-} from "./PerkButtons";
-import { ResyncButton } from "./ResyncButton";
+import { MoreMenu } from "./MoreMenu";
+import { PerksMenu } from "./PerksMenu";
 
 interface AccountRow {
   id: string;
@@ -176,40 +169,16 @@ export function ResultsTable({
             <TableCell className="align-top">
               <ConflictCell row={r} />
             </TableCell>
-            <TableCell>
-              <div className="flex items-center gap-2 flex-wrap">
+            <TableCell className="align-top">
+              <div className="flex items-center gap-2">
                 <EditAccountDialog account={r} />
-                <DeleteDialog id={r.id} username={r.username} />
-                <ResyncButton id={r.id} forceResync={r.forceResync} />
-                <EarlySupporterButton
+                <PerksMenu id={r.id} username={r.username} initialPerks={r} />
+                <MoreMenu
                   id={r.id}
                   username={r.username}
-                  isEarlySupporter={r.isEarlySupporter}
+                  forceResync={r.forceResync}
+                  searchQuery={searchQuery}
                 />
-                <FreeClanPerksButton
-                  id={r.id}
-                  username={r.username}
-                  hasFreeClanPerks={r.hasFreeClanPerks}
-                />
-                <ClanEditorButton
-                  id={r.id}
-                  username={r.username}
-                  isClanEditor={r.isClanEditor}
-                />
-                <Button variant="outline" size="sm" asChild>
-                  <Link
-                    href={`/accounts/${encodeURIComponent(r.id)}/activities${searchQuery ? `?from=${encodeURIComponent(searchQuery)}` : ""}`}
-                  >
-                    Activities
-                  </Link>
-                </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <Link
-                    href={`/accounts/${encodeURIComponent(r.id)}/items${searchQuery ? `?from=${encodeURIComponent(searchQuery)}` : ""}`}
-                  >
-                    Items
-                  </Link>
-                </Button>
               </div>
             </TableCell>
           </TableRow>
