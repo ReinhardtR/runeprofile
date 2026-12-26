@@ -1,5 +1,6 @@
 /* Tailwind Config */
 @import "tailwindcss";
+@import "./osrs.css";
 
 @plugin 'tailwindcss-animate';
 
@@ -126,8 +127,9 @@
   --drop-shadow-solid-xs: 0.5px 0.5px 0 black;
 
   --font-runescape: "RuneScape";
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
 @layer base {
@@ -169,84 +171,6 @@
     1px 1px black,
     1.5px 1.5px black,
     2px 2px black;
-}
-
-.runescape-stats-tile {
-  border-image: url("~/core/assets/skill-tile.png") 10 10 10 10 fill / 10px 10px
-    10px 10px;
-  border-image-repeat: round;
-}
-
-.runescape-panel {
-  background-image: url("~/core/assets/card/background.png");
-  background-size: cover;
-  background-clip: padding-box;
-
-  border: solid transparent;
-  border-image-slice: 10 10 10 10;
-  border-image-width: 16px 16px 16px 16px;
-  border-image-outset: 0px 0px 0px 0px;
-  border-image-repeat: repeat;
-  border-image-source: url("~/core/assets/card/square.png");
-}
-
-.runescape-select-trigger {
-  background-image: url("~/core/assets/card/background-noshadow.png");
-  background-size: auto;
-  background-repeat: repeat;
-  border: 1px solid var(--osrs-border);
-  padding: 3px 0 3px 8px;
-}
-
-.runescape-select-trigger > .runescape-select-chevron {
-  margin: -3px 0 -3px 0;
-  height: calc(100% + 6px);
-  object-fit: fill;
-}
-
-.runescape-corners-border {
-  border-style: solid;
-  border-width: 12px 12px 12px 12px;
-  -moz-border-image: url("~/core/assets/osrs-border-corners.png") 9 9 9 9 round
-    round;
-  -webkit-border-image: url("~/core/assets/osrs-border-corners.png") 9 9 9 9
-    round round;
-  -o-border-image: url("~/core/assets/osrs-border-corners.png") 9 9 9 9 round
-    round;
-  border-image: url("~/core/assets/osrs-border-corners.png") 9 9 9 9 round round;
-}
-
-.runescape-scroll-track {
-  background-image: url("~/core/assets/scrollbar/track.png");
-  background-size: contain;
-  height: 22px;
-  width: 22px;
-}
-
-.runescape-scroll-thumb {
-  width: 22px;
-  border-style: solid;
-  border-image-source: url("~/core/assets/scrollbar/thumb.png");
-  border-image-slice: 7;
-  border-image-width: 16px;
-  border-image-repeat: stretch;
-  image-rendering: pixelated;
-}
-
-.runescape-scroll-up {
-  background-image: url("~/core/assets/scrollbar/arrow_up.png");
-  background-size: contain;
-  image-rendering: pixelated;
-  height: 22px;
-  width: 22px;
-}
-
-.runescape-scroll-down {
-  background-image: url("~/core/assets/scrollbar/arrow_down.png");
-  background-size: contain;
-  image-rendering: pixelated;
-  height: 22px;
-  width: 22px;
 }
 
 /* Hide default scrollbar for Chrome, Safari and Opera */

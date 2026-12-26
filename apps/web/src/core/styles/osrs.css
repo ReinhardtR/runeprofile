@@ -1,0 +1,147 @@
+/*
+ * The in-game interface look: sprites from the Dark Vanilla resource pack
+ * (github.com/nickyGyul/pack-dark-vanilla-nichy), darkened to suit the site.
+ * The frame is at half its original brightness, the stone at 78%, the plate at
+ * 92%. Frame and plate are stored at 3x, so they stay sharp when drawn at
+ * sizes that aren't a whole multiple of the original.
+ *
+ * Kept in the components layer so utility classes can override any of it.
+ */
+@layer components {
+  /* The window: a metal frame around a tiled stone fill. */
+  .osrs-panel {
+    border: 3px solid transparent;
+    border-image: url("~/core/assets/osrs/frame.png") 30 / 15px repeat;
+    background: url("~/core/assets/osrs/stone.png") padding-box;
+    font-family: var(--font-runescape);
+  }
+
+  /* Browsers reset this on buttons. */
+  .osrs-panel :where(button) {
+    text-shadow: inherit;
+  }
+
+  /* Soft shade where the stone meets the frame. */
+  .osrs-panel::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    box-shadow: inset 0 0 10px rgb(0 0 0 / 0.35);
+    pointer-events: none;
+  }
+
+  /* A flat stone tile, as behind the skills. */
+  .osrs-button {
+    border: 4px solid transparent;
+    border-image: url("~/core/assets/osrs/button.png") 8 fill / 8px repeat;
+    image-rendering: pixelated;
+  }
+
+  button.osrs-button:hover {
+    border-image-source: url("~/core/assets/osrs/button-hover.png");
+  }
+
+  /* A button with metal corners. */
+  .osrs-plate {
+    border: 12px solid transparent;
+    border-image: url("~/core/assets/osrs/plate.png") 27 / 12px repeat;
+    background: rgb(255 255 255 / 0.03);
+  }
+
+  button.osrs-plate:hover {
+    background-color: rgb(255 255 255 / 0.08);
+  }
+
+  .osrs-plate[data-selected="true"] {
+    background-color: rgb(255 255 255 / 0.15);
+  }
+
+  .osrs-scroll-track {
+    width: 22px;
+    background: url("~/core/assets/osrs/scroll-track.png") 0 0 / 22px auto
+      repeat-y;
+    image-rendering: pixelated;
+  }
+
+  .osrs-scroll-thumb {
+    border: 7px solid transparent;
+    border-image: url("~/core/assets/osrs/scroll-thumb.png") 5 fill / 7px
+      stretch;
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+
+  .osrs-scroll-up,
+  .osrs-scroll-down {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    background-size: 100% 100%;
+    image-rendering: pixelated;
+  }
+
+  .osrs-scroll-up {
+    background-image: url("~/core/assets/osrs/scroll-up.png");
+  }
+
+  .osrs-scroll-down {
+    background-image: url("~/core/assets/osrs/scroll-down.png");
+  }
+
+  :is(.osrs-scroll-up, .osrs-scroll-down, .osrs-scroll-thumb):hover {
+    filter: brightness(1.2);
+  }
+
+  :is(.osrs-button, .osrs-plate):focus-visible {
+    outline: 1px solid var(--osrs-orange);
+    outline-offset: -1px;
+  }
+
+  /*
+   * Draws the profile larger on big windows, like the game's stretched mode.
+   * Every step fits the whole profile: it is about 746px tall and 988px wide
+   * with its margins, plus 64px for the side panel.
+   */
+  .profile-scale {
+    --profile-scale: 1;
+    zoom: var(--profile-scale);
+  }
+
+  @media (min-width: 1280px) and (min-height: 895px) {
+    .profile-scale {
+      --profile-scale: 1.2;
+      /* Beats the utility that sets the normal, roomier margin. */
+      padding-block: 20px 12px !important;
+    }
+  }
+  @media (min-width: 1450px) and (min-height: 1045px) {
+    .profile-scale {
+      --profile-scale: 1.4;
+    }
+  }
+  @media (min-width: 1800px) and (min-height: 1195px) {
+    .profile-scale {
+      --profile-scale: 1.6;
+    }
+  }
+  @media (min-width: 1850px) and (min-height: 1345px) {
+    .profile-scale {
+      --profile-scale: 1.8;
+    }
+  }
+  @media (min-width: 2040px) and (min-height: 1492px) {
+    .profile-scale {
+      --profile-scale: 2;
+    }
+  }
+  @media (min-width: 2540px) and (min-height: 1865px) {
+    .profile-scale {
+      --profile-scale: 2.5;
+    }
+  }
+
+  /* For the 3D canvas, which measures itself in unscaled pixels. */
+  .profile-unscaled {
+    zoom: calc(1 / var(--profile-scale, 1));
+  }
+}

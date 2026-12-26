@@ -9,7 +9,6 @@ import {
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
   getKcBossName,
-  getQuestById,
 } from "@runeprofile/runescape";
 
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
@@ -24,6 +23,8 @@ import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ClanActivityEvent } from "~/features/clan";
 import { GameIcon } from "~/shared/components/icons";
 import { ItemIcon } from "~/shared/components/item-icon";
+import { QuestLink } from "~/shared/components/quest-link";
+import { WikiLink } from "~/shared/components/wiki-link";
 import {
   cn,
   formatRelativeTime,
@@ -129,9 +130,7 @@ export const ActivityRenderMap = {
             showClanRank={options?.showClanRank}
           />
           <span>obtained</span>
-          <span className="text-secondary-foreground">
-            {itemName ?? "Unknown Item"}
-          </span>
+          <WikiLink name={itemName} />
         </ActivityContent>
       </>
     );
@@ -361,7 +360,6 @@ export const ActivityRenderMap = {
     >,
     options?: ActivityRenderOptions,
   ) => {
-    const quest = getQuestById(event.data.questId);
     return (
       <>
         <ActivityIcon>
@@ -377,9 +375,7 @@ export const ActivityRenderMap = {
             showClanRank={options?.showClanRank}
           />
           <span>completed</span>
-          <span className="text-secondary-foreground">
-            {quest?.name ?? "Unknown"}
-          </span>
+          <QuestLink questId={event.data.questId} />
         </ActivityContent>
       </>
     );
@@ -437,10 +433,10 @@ export const ActivityRenderMap = {
           <span>
             {count > 1 ? "received a duplicate pet" : "received a new pet"}
           </span>
-          <span className="text-secondary-foreground">
-            {itemName}
-            {count > 1 && ` (x${count})`}
-          </span>
+          <WikiLink name={itemName} />
+          {count > 1 && (
+            <span className="text-secondary-foreground">(x{count})</span>
+          )}
         </ActivityContent>
       </>
     );
@@ -457,7 +453,7 @@ export const ActivityRenderMap = {
         <ActivityIcon>
           <ItemIcon
             id={event.data.itemId}
-            alt="Valuable drop"
+            alt={event.itemName ?? "Valuable drop"}
             size={36}
             className="z-10 drop-shadow-2xl mx-auto"
           />
@@ -467,7 +463,13 @@ export const ActivityRenderMap = {
             account={event.account}
             showClanRank={options?.showClanRank}
           />
-          <span>received a valuable drop worth</span>
+          <span>received</span>
+          {event.itemName ? (
+            <WikiLink name={event.itemName} />
+          ) : (
+            <span>a valuable drop</span>
+          )}
+          <span>worth</span>
           <span className="text-secondary-foreground">
             {numberWithDelimiter(event.data.value)} gp
           </span>

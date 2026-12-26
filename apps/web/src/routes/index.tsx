@@ -4,11 +4,7 @@ import { useSetAtom } from "jotai";
 import { Bot, Search } from "lucide-react";
 import React from "react";
 
-import {
-  COLLECTION_LOG_TABS,
-  FRONTPAGE_EVENT,
-  isFrontpageEventLive,
-} from "@runeprofile/runescape";
+import { FRONTPAGE_EVENT, isFrontpageEventLive } from "@runeprofile/runescape";
 
 import { Profile } from "~/core/api";
 import AchievementDiariesIcon from "~/core/assets/icons/achievement-diaries.png";
@@ -25,9 +21,10 @@ import {
   eventLeaderboardsQueryOptions,
   metricsQueryOptions,
 } from "~/features/frontpage-event";
+import { ProfileSidePanel, ProfileView } from "~/features/profile/components";
+import { ProfileSearch } from "~/features/profile/search";
 import { isSearchDialogOpenAtom } from "~/features/search";
 import { Footer } from "~/layouts";
-import { ProfileContent, ProfileSearch, SidePanel } from "~/routes/$username";
 import { Button } from "~/shared/components/ui/button";
 import { Separator } from "~/shared/components/ui/separator";
 import { cn, numberWithDelimiter } from "~/shared/utils";
@@ -86,8 +83,6 @@ function ProfileExample({
 
   const [search, setSearch] = React.useState<ProfileSearch>({});
 
-  const page = search.page || COLLECTION_LOG_TABS[0].pages[0].name;
-
   const updateSearch = React.useCallback((updates: Partial<ProfileSearch>) => {
     setSearch((prev) => ({ ...prev, ...updates }));
   }, []);
@@ -95,18 +90,17 @@ function ProfileExample({
   return (
     <div
       className={cn(
-        "flex flex-row items-stretch min-h-screen relative overflow-x-hidden",
+        "flex flex-row items-stretch min-h-screen relative overflow-x-clip",
         className,
       )}
       {...props}
     >
-      <ProfileContent
+      <ProfileView
         profile={profile}
-        page={page}
         search={search}
         updateSearch={updateSearch}
       />
-      <SidePanel
+      <ProfileSidePanel
         username={profile.username}
         accountTypeId={profile.accountType.id}
       />

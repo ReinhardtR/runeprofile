@@ -14,7 +14,7 @@ export function numberWithAbbreviation(x: number) {
   if (x >= 1e9 && x < 1e12) return +(x / 1e9).toFixed(1) + "B";
 }
 
-function parseAsUTC(date: string | Date): Date {
+export function parseAsUTC(date: string | Date): Date {
   if (date instanceof Date) {
     return date;
   }
@@ -122,6 +122,9 @@ export function capitalize(str: string) {
 
 export const itemIconUrl = (itemId: number) =>
   `https://cdn.runeprofile.com/item/${itemId}.png`;
+
+export const wikiUrl = (pageName: string) =>
+  `https://oldschool.runescape.wiki/w/${encodeURIComponent(pageName.replaceAll(" ", "_"))}`;
 
 export function base64ImgSrc(image: string) {
   return `data:image/png;base64,${image}`;

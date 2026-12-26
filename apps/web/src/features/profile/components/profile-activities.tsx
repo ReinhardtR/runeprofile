@@ -13,7 +13,6 @@ import {
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
   getKcBossName,
-  getQuestById,
 } from "@runeprofile/runescape";
 
 import { getProfileActivities } from "~/core/api";
@@ -27,6 +26,7 @@ import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ActivityIcon } from "~/features/clan/components/activity-renderers";
 import { GameIcon } from "~/shared/components/icons";
 import { ItemIcon } from "~/shared/components/item-icon";
+import { QuestLink } from "~/shared/components/quest-link";
 import { Button } from "~/shared/components/ui/button";
 import {
   DropdownMenu,
@@ -38,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "~/shared/components/ui/dropdown-menu";
 import { Skeleton } from "~/shared/components/ui/skeleton";
+import { WikiLink } from "~/shared/components/wiki-link";
 import {
   cn,
   formatRelativeTime,
@@ -49,7 +50,11 @@ import {
 // alongside the discriminated `ActivityEvent` union, so basing the row type on
 // `ActivityEvent` (rather than the endpoint's widened return type) lets the
 // per-type renderers narrow `data` correctly.
-type ProfileActivityEvent = ActivityEvent & { id: string; createdAt: string };
+type ProfileActivityEvent = ActivityEvent & {
+  id: string;
+  createdAt: string;
+  itemName?: string;
+};
 
 export function profileActivitiesInfiniteQueryOptions(params: {
   username: string;
@@ -280,7 +285,7 @@ const ProfileActivityRenderMap = {
         </ActivityIcon>
         <ProfileActivityContent createdAt={event.createdAt}>
           <span>Obtained</span>
-          <span className="text-secondary-foreground">{itemName}</span>
+          <WikiLink name={itemName} />
         </ProfileActivityContent>
       </>
     );
@@ -483,7 +488,6 @@ const ProfileActivityRenderMap = {
       { type: typeof ActivityEventType.QUEST_COMPLETED }
     >,
   ) => {
-    const quest = getQuestById(event.data.questId);
     return (
       <>
         <ActivityIcon>
@@ -495,9 +499,7 @@ const ProfileActivityRenderMap = {
         </ActivityIcon>
         <ProfileActivityContent createdAt={event.createdAt}>
           <span>Completed</span>
-          <span className="text-secondary-foreground">
-            {quest?.name ?? "Unknown"}
-          </span>
+          <QuestLink questId={event.data.questId} />
         </ProfileActivityContent>
       </>
     );
@@ -547,10 +549,10 @@ const ProfileActivityRenderMap = {
           <span>
             {count > 1 ? "Received a duplicate pet" : "Received a new pet"}
           </span>
-          <span className="text-secondary-foreground">
-            {itemName}
-            {count > 1 && ` (x${count})`}
-          </span>
+          <WikiLink name={itemName} />
+          {count > 1 && (
+            <span className="text-secondary-foreground">(x{count})</span>
+          )}
         </ProfileActivityContent>
       </>
     );
@@ -566,13 +568,19 @@ const ProfileActivityRenderMap = {
         <ActivityIcon>
           <ItemIcon
             id={event.data.itemId}
-            alt="Valuable drop"
+            alt={event.itemName ?? "Valuable drop"}
             size={36}
             className="z-10 drop-shadow-2xl mx-auto"
           />
         </ActivityIcon>
         <ProfileActivityContent createdAt={event.createdAt}>
-          <span>Received a valuable drop worth</span>
+          <span>Received</span>
+          {event.itemName ? (
+            <WikiLink name={event.itemName} />
+          ) : (
+            <span>a valuable drop</span>
+          )}
+          <span>worth</span>
           <span className="text-secondary-foreground">
             {numberWithDelimiter(event.data.value)} gp
           </span>

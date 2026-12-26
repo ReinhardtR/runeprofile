@@ -19,6 +19,7 @@ import {
   toCombatAchievementAccount,
 } from "@runeprofile/runescape";
 
+import { getDropItemName } from "~/lib/activity-log/drop-item-name";
 import {
   resolveNonHiscoreKillCounts,
   resolvePersonalBestTables,
@@ -271,11 +272,14 @@ async function getProfile(db: Database, condition: SQL) {
         { type: typeof ActivityEventType.NEW_ITEM_OBTAINED }
       > & { createdAt: string }
     >,
-    recentActivities: recentActivities as Array<
+    recentActivities: recentActivities.map((activity) => ({
+      ...activity,
+      itemName: getDropItemName(activity as ActivityEvent),
+    })) as Array<
       Exclude<
         ActivityEvent,
         { type: typeof ActivityEventType.NEW_ITEM_OBTAINED }
-      > & { createdAt: string }
+      > & { createdAt: string; itemName?: string }
     >,
 
     skills,

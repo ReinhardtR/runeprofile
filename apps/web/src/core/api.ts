@@ -112,6 +112,16 @@ export async function getClanMembers(params: {
   return await getResponseData(response);
 }
 
+export async function getAllClanMembers(params: { name: string }) {
+  const response = await api.clans[":name"].members.$get({ param: params });
+  return await getResponseData(response);
+}
+
+export async function getClanMoments(params: { name: string }) {
+  const response = await api.clans[":name"].moments.$get({ param: params });
+  return await getResponseData(response);
+}
+
 export async function getClanActivities(params: {
   name: string;
   cursor?: string;

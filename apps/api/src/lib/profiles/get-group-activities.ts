@@ -3,6 +3,7 @@ import { count, desc, eq, inArray } from "drizzle-orm";
 import { Database, accounts, activities, lower } from "@runeprofile/db";
 import { AccountTypes, ActivityEvent } from "@runeprofile/runescape";
 
+import { getDropItemName } from "~/lib/activity-log/drop-item-name";
 import { PaginationParams, getPaginationValues } from "~/lib/helpers";
 
 export async function getGroupActivities(
@@ -90,6 +91,7 @@ export async function getGroupActivities(
       id: activity.id,
       createdAt: activity.createdAt,
       ...activityData,
+      itemName: getDropItemName(activityData),
       account: {
         username: activity.username,
         accountType,

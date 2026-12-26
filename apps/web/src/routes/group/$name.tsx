@@ -18,8 +18,15 @@ import {
   GroupActivitiesList,
   groupActivitiesQueryOptions,
 } from "~/features/group";
-import { GroupCharacters } from "~/features/profile/components/character";
-import { CollectionLog } from "~/features/profile/components/collection-log";
+import {
+  GroupCharacters,
+  GroupCollectionLog,
+} from "~/features/profile/components";
+import {
+  findCollectionLogPage,
+  getCollectionLogProgress,
+  getProgressClass,
+} from "~/features/profile/utils/collection-log";
 import {
   aggregateGroupHiscores,
   getMostCommonClogPage,
@@ -28,8 +35,10 @@ import {
 import { Footer, Header } from "~/layouts";
 import { UnexpectedErrorPage } from "~/shared/components/UnexpectedErrorPage";
 import { GameIcon } from "~/shared/components/icons";
+import { PanelCount } from "~/shared/components/osrs";
 import { Button } from "~/shared/components/ui/button";
 import { Separator } from "~/shared/components/ui/separator";
+import { getCollectionLogRankIcon } from "~/shared/utils";
 
 const groupSearchSchema = z.object({
   page: z.string().optional().catch(undefined),
@@ -167,16 +176,8 @@ function RouteComponent() {
   const { items: mergedItems, distribution: itemDistribution } =
     mergeGroupItems(group.members);
 
-  // Get the current page object for hiscores aggregation
-  const currentPageObj = React.useMemo(() => {
-    for (const tab of COLLECTION_LOG_TABS) {
-      const page = tab.pages.find(
-        (p) => p.name.toLowerCase() === currentPage.toLowerCase(),
-      );
-      if (page) return page;
-    }
-    return COLLECTION_LOG_TABS[0].pages[0];
-  }, [currentPage]);
+  const { page: currentPageObj } = findCollectionLogPage(currentPage);
+  const clogProgress = getCollectionLogProgress(mergedItems);
 
   // Aggregate hiscores for current page
   const { distribution: killCountDistribution } = React.useMemo(
@@ -219,11 +220,18 @@ function RouteComponent() {
           <div className="flex flex-col lg:flex-row gap-y-8 gap-x-8">
             {/* Collection Log */}
             <div className="w-full lg:max-w-[680px]">
-              <CollectionLog
+              <GroupCollectionLog
                 page={currentPage}
                 onPageChange={setCurrentPage}
-                data={mergedItems}
-                mode="group"
+                items={mergedItems}
+                title={
+                  <PanelCount
+                    icon={getCollectionLogRankIcon(clogProgress.obtained)}
+                    className={getProgressClass(clogProgress)}
+                  >
+                    {clogProgress.obtained} / {clogProgress.total}
+                  </PanelCount>
+                }
                 itemDistribution={itemDistribution}
                 killCountDistribution={killCountDistribution}
               />
