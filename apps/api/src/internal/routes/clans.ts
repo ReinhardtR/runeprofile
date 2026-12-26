@@ -67,6 +67,12 @@ export const clansRouter = newRouter()
   .get(
     "/:name/moments",
     validator("param", z.object({ name: clanNameSchema })),
+    // KV can lag a minute behind a refresh. Without this, every visitor in that
+    // minute would start another one.
+    edgeCache({
+      cacheName: "clan-moments",
+      cacheControl: "public, max-age=0, s-maxage=60",
+    }),
     async (c) => {
       const { name } = c.req.valid("param");
       const { moments, source } = await getClanMoments({

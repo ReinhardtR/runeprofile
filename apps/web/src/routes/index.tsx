@@ -90,7 +90,7 @@ function ProfileExample({
   return (
     <div
       className={cn(
-        "flex flex-row items-stretch min-h-screen relative overflow-x-hidden",
+        "flex flex-row items-stretch min-h-screen relative overflow-x-clip",
         className,
       )}
       {...props}

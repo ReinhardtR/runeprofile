@@ -13,6 +13,7 @@ import {
   clanFeedQueryOptions,
 } from "~/features/clan/queries";
 import {
+  Highlight,
   StripCell,
   StripEntry,
   describeActivity,
@@ -20,12 +21,12 @@ import {
 import { ItemIcon } from "~/shared/components/item-icon";
 import { Button } from "~/shared/components/ui/button";
 import { Skeleton } from "~/shared/components/ui/skeleton";
-import { WikiLink } from "~/shared/components/wiki-link";
 import {
   cn,
   formatDate,
   formatRelativeTime,
   numberWithAbbreviation,
+  numberWithDelimiter,
   parseAsUTC,
   wikiUrl,
 } from "~/shared/utils";
@@ -82,13 +83,19 @@ export function ClanFeed({
   name: string;
   filter: FeedFilter | undefined;
 }) {
-  const { data, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useInfiniteQuery(
-      clanFeedQueryOptions({
-        name,
-        activityTypes: filter && FEED_FILTERS[filter].types,
-      }),
-    );
+  const {
+    data,
+    isError,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useInfiniteQuery(
+    clanFeedQueryOptions({
+      name,
+      activityTypes: filter && FEED_FILTERS[filter].types,
+    }),
+  );
 
   if (isError && !data)
     return <Notice>Couldn't load the activity. Try again in a bit.</Notice>;
@@ -101,8 +108,12 @@ export function ClanFeed({
       </div>
     );
 
-  const events = data.pages.flatMap((page) => page.activities);
-  if (events.length === 0) return <Notice>Nothing here yet.</Notice>;
+  const events = data.pages
+    .flatMap((page) => page.activities)
+    // Leaves out a legacy type that isn't shown anywhere.
+    .filter((event) => KIND_ORDER.includes(event.type));
+  if (events.length === 0 && !hasNextPage)
+    return <Notice>Nothing here yet.</Notice>;
 
   return (
     <>
@@ -127,7 +138,11 @@ export function ClanFeed({
           disabled={isFetchingNextPage}
           onClick={() => fetchNextPage()}
         >
-          {isFetchingNextPage ? "Loading..." : "Show more"}
+          {isFetchingNextPage
+            ? "Loading..."
+            : isFetchNextPageError
+              ? "Couldn't load more. Try again"
+              : "Show more"}
         </Button>
       )}
     </>
@@ -182,7 +197,18 @@ function PlayerDay({ events }: { events: ClanActivityEvent[] }) {
               <span className="flex w-[46px] shrink-0 justify-center drop-shadow-solid-sm">
                 {entry.icon}
               </span>
-              <span>{entry.summary}</span>
+              {entry.href ? (
+                <a
+                  href={entry.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:underline"
+                >
+                  {entry.summary}
+                </a>
+              ) : (
+                <span>{entry.summary}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -219,29 +245,38 @@ type FeedEntry = StripEntry & { id: string; createdAt: string };
  * thing: a first pet as the pet, anything else as the log slot with its value.
  */
 function describeDay(events: ClanActivityEvent[]): FeedEntry[] {
-  const values = new Map<number, number>();
-  const slots = new Set<number>();
   const pets = new Set<number>();
-  for (const event of events) {
-    if (event.type === "valuable_drop")
-      values.set(event.data.itemId, event.data.value);
-    if (event.type === "new_item_obtained") slots.add(event.data.itemId);
+  for (const event of events)
     if (event.type === "pet_obtained") pets.add(event.data.itemId);
+
+  /** Worth of each new log slot, by event id. */
+  const slotValues = new Map<string, number>();
+  const mergedDrops = new Set<string>();
+  for (const slot of events) {
+    if (slot.type !== "new_item_obtained") continue;
+    // Events are newest first, and an item's first drop is what filled its slot.
+    const drop = events.findLast(
+      (event) =>
+        event.type === "valuable_drop" &&
+        event.data.itemId === slot.data.itemId,
+    );
+    if (drop?.type !== "valuable_drop") continue;
+    slotValues.set(slot.id, drop.data.value);
+    mergedDrops.add(drop.id);
   }
 
   return events
-    .filter((event) => {
-      if (event.type === "valuable_drop") return !slots.has(event.data.itemId);
-      if (event.type === "new_item_obtained")
-        return !pets.has(event.data.itemId);
-      return true;
-    })
+    .filter(
+      (event) =>
+        !mergedDrops.has(event.id) &&
+        !(event.type === "new_item_obtained" && pets.has(event.data.itemId)),
+    )
     .sort((a, b) => KIND_ORDER.indexOf(a.type) - KIND_ORDER.indexOf(b.type))
     .flatMap((event) => {
       const { id, createdAt } = event;
       const entry =
         event.type === "new_item_obtained"
-          ? describeSlot(event.data.itemId, values.get(event.data.itemId))
+          ? describeSlot(event.data.itemId, slotValues.get(id))
           : describeActivity(event);
       return entry ? [{ ...entry, id, createdAt }] : [];
     });
@@ -254,7 +289,13 @@ function describeSlot(itemId: number, value: number | undefined): StripEntry {
     label: value && numberWithAbbreviation(value),
     summary: (
       <>
-        Obtained <WikiLink name={name} />
+        Obtained <Highlight>{name}</Highlight>
+        {value && (
+          <>
+            {" "}
+            worth <Highlight>{numberWithDelimiter(value)}&nbsp;gp</Highlight>
+          </>
+        )}
       </>
     ),
     href: wikiUrl(name),

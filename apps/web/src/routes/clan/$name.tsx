@@ -39,7 +39,11 @@ export const Route = createFileRoute("/clan/$name")({
   loaderDeps: ({ search }) => search,
   loader: async ({ params: { name }, context: { queryClient }, deps }) => {
     // Not waited for: the page shows placeholders until they are in.
-    queryClient.prefetchQuery(clanMomentsQueryOptions({ name }));
+    // The loader also runs on every tab and filter change, where asking again
+    // after a failure would reset the spotlight.
+    const moments = clanMomentsQueryOptions({ name });
+    if (!queryClient.getQueryState(moments.queryKey))
+      queryClient.prefetchQuery(moments);
     if (deps.tab === "members") {
       queryClient.prefetchQuery(clanMembersQueryOptions({ name }));
     } else {

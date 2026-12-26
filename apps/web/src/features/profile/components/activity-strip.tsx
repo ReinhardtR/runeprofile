@@ -94,15 +94,6 @@ function describeAll(events: Profile["recentActivities"]) {
   });
 }
 
-/** A link when there is somewhere to go, otherwise plain. */
-function EntryLink({
-  href,
-  ...props
-}: React.ComponentProps<"a"> & React.ComponentProps<"div">) {
-  if (!href) return <div {...props} />;
-  return <a href={href} target="_blank" rel="noreferrer" {...props} />;
-}
-
 /** The ten latest in a row, or all of them in a grid on a narrow screen. */
 function ActivityStrip({
   title,
@@ -141,11 +132,13 @@ export function StripCell({
   isMilestone,
   createdAt,
 }: StripEntry & { createdAt: string }) {
+  const [isOpen, setIsOpen] = React.useState(false);
   const content = (
     <>
       <span className="flex items-center justify-center drop-shadow-solid-sm">
         {icon}
       </span>
+      <span className="sr-only">{summary}</span>
       {label !== undefined && (
         <span className={cn("text-osrs-orange", isMilestone && "shimmer-text")}>
           {label}
@@ -156,12 +149,26 @@ export function StripCell({
   const cellClass = "flex flex-col items-center hover:brightness-125";
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <EntryLink href={href} className={cellClass}>
+    <Tooltip open={isOpen} onOpenChange={setIsOpen}>
+      {href ? (
+        <TooltipTrigger asChild>
+          <a href={href} target="_blank" rel="noreferrer" className={cellClass}>
+            {content}
+          </a>
+        </TooltipTrigger>
+      ) : (
+        <TooltipTrigger
+          type="button"
+          onClick={(event) => {
+            // A tap shows the story. By default a click closes the tooltip.
+            event.preventDefault();
+            setIsOpen(true);
+          }}
+          className={cn(cellClass, "cursor-default")}
+        >
           {content}
-        </EntryLink>
-      </TooltipTrigger>
+        </TooltipTrigger>
+      )}
       <TooltipContent className="max-w-[300px]">
         <p className="text-sm font-semibold">{summary}</p>
         {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
@@ -337,7 +344,7 @@ export function describeActivity(
   }
 }
 
-function Highlight({ children }: { children: React.ReactNode }) {
+export function Highlight({ children }: { children: React.ReactNode }) {
   return <span className="text-secondary-foreground">{children}</span>;
 }
 
