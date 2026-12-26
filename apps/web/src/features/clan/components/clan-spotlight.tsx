@@ -1,6 +1,6 @@
 import { useHydrated } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import { LoaderCircle } from "lucide-react";
+import { Clock, LoaderCircle } from "lucide-react";
 import React from "react";
 
 import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape";
@@ -69,7 +69,6 @@ export function ClanSpotlight({
   const isPending = !useHydrated() || !clan || !moments;
   const isAnimating = useAtomValue(isAnimatingAtom);
   const [selected, setSelected] = React.useState(0);
-  const captionId = React.useId();
 
   const weekly = moments?.flatMap((moment) => toHighlight(moment) ?? []) ?? [];
   const isQuiet = !isPending && weekly.length === 0;
@@ -131,35 +130,45 @@ export function ClanSpotlight({
         </div>
 
         {current && <Story highlight={current} />}
+
+        {current && !isQuiet && (
+          <p
+            // The list below has it as its name.
+            aria-hidden
+            className={cn(
+              "absolute bottom-2.5 right-2.5 flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs text-foreground/80",
+              branding?.bannerUrl && "bg-black/60",
+            )}
+          >
+            <Clock className="size-3.5" />
+            Last 7 days
+          </p>
+        )}
       </div>
 
-      <div
+      <ul
+        aria-label={isQuiet ? "Clan leadership" : "Last 7 days"}
         className={cn(
-          "relative",
+          "relative flex flex-wrap",
           branding?.bannerUrl ? "bg-black/80" : "border-t",
         )}
       >
-        <p id={captionId} className="p-2.5 text-xs text-foreground/80">
-          {isQuiet ? "Clan leadership" : "Highlights from the last 7 days"}
-        </p>
-        <ul aria-labelledby={captionId} className="flex flex-wrap">
-          {isPending &&
-            Array.from({ length: 5 }, (_, index) => (
-              <li key={index} className={cn(CELL_CLASS, "flex-col gap-y-3")}>
-                <Skeleton className="h-8 w-28" />
-                <Skeleton className="h-5 w-32" />
-              </li>
-            ))}
-          {highlights.map((highlight, index) => (
-            <HighlightCell
-              key={index}
-              highlight={highlight}
-              isSelected={highlight === current}
-              onSelect={() => setSelected(index)}
-            />
+        {isPending &&
+          Array.from({ length: 5 }, (_, index) => (
+            <li key={index} className={cn(CELL_CLASS, "flex-col gap-y-3")}>
+              <Skeleton className="h-8 w-28" />
+              <Skeleton className="h-5 w-32" />
+            </li>
           ))}
-        </ul>
-      </div>
+        {highlights.map((highlight, index) => (
+          <HighlightCell
+            key={index}
+            highlight={highlight}
+            isSelected={highlight === current}
+            onSelect={() => setSelected(index)}
+          />
+        ))}
+      </ul>
     </section>
   );
 }
