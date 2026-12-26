@@ -122,7 +122,15 @@ test("one player can win several, and only this week counts", async () => {
     "most_log_slots: bob",
   ]);
   expect(list[0]).toMatchObject({ value: 900, itemName: "Twisted bow" });
-  expect(list[2]).toMatchObject({ value: 1200, dropCount: 2 });
+  expect(list[2]).toMatchObject({
+    value: 1200,
+    dropCount: 2,
+    drops: [
+      { itemId: TWISTED_BOW, itemName: "Twisted bow", value: 900 },
+      { itemId: RANGER_BOOTS, itemName: "Ranger boots", value: 300 },
+    ],
+  });
+  expect(list[4]).toMatchObject({ value: 1, itemIds: [BEAVER] });
 });
 
 test("members who left or are banned can't win", async () => {
@@ -194,6 +202,18 @@ test("still answers when the cache can't be written", async () => {
   expect((await moments()).summary[0]).toBe("biggest_drop: Alice");
   expect(error).toHaveBeenCalled();
   error.mockRestore();
+});
+
+test("levels and XP aren't moments", async () => {
+  await addEvent("a", {
+    type: "level_up",
+    data: { name: "Attack", level: 99 },
+  });
+  await addEvent("a", {
+    type: "xp_milestone",
+    data: { name: "Attack", xp: 100_000_000 },
+  });
+  expect((await moments()).moments).toEqual([]);
 });
 
 test("a quiet clan has no moments", async () => {

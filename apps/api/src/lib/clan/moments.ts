@@ -1,10 +1,8 @@
 import {
   COLLECTION_LOG_ITEMS,
-  LevelUpEvent,
   NewItemObtainedEvent,
   PetObtainedEvent,
   ValuableDropEvent,
-  XpMilestoneEvent,
   getItemDropRates,
   isPet,
 } from "@runeprofile/runescape";
@@ -16,8 +14,6 @@ export const MOMENT_EVENT_TYPES = [
   "valuable_drop",
   "new_item_obtained",
   "pet_obtained",
-  "xp_milestone",
-  "level_up",
 ] as const;
 
 export type MomentEvent = {
@@ -25,13 +21,7 @@ export type MomentEvent = {
   accountId: string;
   /** Milliseconds since the epoch. */
   at: number;
-} & (
-  | ValuableDropEvent
-  | NewItemObtainedEvent
-  | PetObtainedEvent
-  | XpMilestoneEvent
-  | LevelUpEvent
-);
+} & (ValuableDropEvent | NewItemObtainedEvent | PetObtainedEvent);
 
 type EventOf<T extends MomentEvent["type"]> = Extract<MomentEvent, { type: T }>;
 
@@ -49,6 +39,8 @@ export type Moment = { accountId: string } & (
       /** Total gp. */
       value: number;
       dropCount: number;
+      /** Highest value first. */
+      drops: { itemId: number; itemName: string | undefined; value: number }[];
       /** The best of them, for the picture. */
       itemId: number;
     }
@@ -57,16 +49,11 @@ export type Moment = { accountId: string } & (
       value: number;
       /** The rarest of them, for the picture. */
       itemId: number;
-    }
-  | {
-      kind: "xp_milestone" | "level_up";
-      /** XP or level. */
-      value: number;
-      skill: string;
+      /** Rarest first. */
+      itemIds: number[];
     }
 );
 
-export const MAX_MOMENTS = 6;
 /** Anything more common isn't worth calling rare. */
 const MIN_RARITY = 100;
 
@@ -146,6 +133,13 @@ export function pickMoments(events: MomentEvent[]): Moment[] {
       accountId: richestDrop.accountId,
       value: sumValue(richest),
       dropCount: richest.length,
+      drops: richest
+        .map((drop) => ({
+          itemId: drop.data.itemId,
+          itemName: getDropItemName(drop),
+          value: drop.data.value,
+        }))
+        .sort((a, b) => b.value - a.value),
       itemId: richestDrop.data.itemId,
     });
   }
@@ -165,36 +159,18 @@ export function pickMoments(events: MomentEvent[]): Moment[] {
   }
 
   const collector = top(byAccount(slots), (list) => list.length);
-  const collectorItem =
-    collector && top(collector, ({ data }) => getRarity(data.itemId));
-  if (collector && collectorItem) {
+  if (collector) {
+    const itemIds = collector
+      .map(({ data }) => data.itemId)
+      .sort((a, b) => getRarity(b) - getRarity(a));
     moments.push({
       kind: "most_log_slots",
-      accountId: collectorItem.accountId,
+      accountId: collector[0]!.accountId,
       value: collector.length,
-      itemId: collectorItem.data.itemId,
+      itemId: itemIds[0]!,
+      itemIds,
     });
   }
 
-  const xp = top(ofType("xp_milestone"), ({ data }) => data.xp);
-  if (xp) {
-    moments.push({
-      kind: "xp_milestone",
-      accountId: xp.accountId,
-      value: xp.data.xp,
-      skill: xp.data.name,
-    });
-  }
-
-  const level = top(ofType("level_up"), ({ data }) => data.level);
-  if (level) {
-    moments.push({
-      kind: "level_up",
-      accountId: level.accountId,
-      value: level.data.level,
-      skill: level.data.name,
-    });
-  }
-
-  return moments.slice(0, MAX_MOMENTS);
+  return moments;
 }

@@ -56,6 +56,12 @@ export function getNamePerks(support: Support | null | undefined) {
   return perks && { badge: perks.badge, nameEffect: perks.nameEffect };
 }
 
+/** The same for a player whose model shows too, with what is at their feet. */
+export function getModelPerks(support: Support | null | undefined) {
+  const perks = getPerks(support);
+  return perks && { ...getNamePerks(support)!, backdrop: perks.backdrop };
+}
+
 /** For the Discord cards, which would rather miss a badge than not be drawn. */
 export async function getSupporterBadge(db: Database, accountId: string) {
   try {

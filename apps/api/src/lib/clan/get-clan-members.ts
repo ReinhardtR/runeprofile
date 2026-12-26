@@ -8,7 +8,7 @@ import {
   encodeCursor,
   getCursorPaginationValues,
 } from "~/lib/helpers";
-import { getNamePerks, supportSelection } from "~/lib/supporters/supporters";
+import { getModelPerks, supportSelection } from "~/lib/supporters/supporters";
 
 const memberColumns = {
   accountType: accounts.accountType,
@@ -21,7 +21,7 @@ const memberColumns = {
 type MemberRow = Pick<
   typeof accounts.$inferSelect,
   keyof typeof memberColumns
-> & { support: Parameters<typeof getNamePerks>[0] };
+> & { support: Parameters<typeof getModelPerks>[0] };
 
 /** Everyone in the clan, highest rank first. The biggest have a few hundred. */
 export async function getAllClanMembers(db: Database, clanName: string) {
@@ -171,7 +171,7 @@ function formatMembers(rows: MemberRow[]) {
       return {
         username: member.username,
         accountType,
-        perks: getNamePerks(member.support),
+        perks: getModelPerks(member.support),
         clan: {
           name: member.clanName!,
           rank: member.clanRank!,
