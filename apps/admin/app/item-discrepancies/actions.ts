@@ -177,10 +177,7 @@ export async function reconcileDiscrepancy(accountId: string): Promise<{
   );
 
   const itemIdsToDelete = itemsToDelete.map((item) => item.itemId);
-  const activityIdsToDelete = await findDiscrepantActivityIds(
-    accountId,
-    discrepancy.items,
-  );
+  const activityIdsToDelete = await findDiscrepantActivityIds(discrepancy);
 
   // Execute deletions and updates
   const operations: Promise<unknown>[] = [];
@@ -532,10 +529,7 @@ export async function getDetailsAndMaybeReconcile(accountId: string): Promise<
 
   const itemIdsToDelete = itemsToDelete.map((item) => item.itemId);
 
-  const activityIdsToDelete = await findDiscrepantActivityIds(
-    accountId,
-    discrepancy.items,
-  );
+  const activityIdsToDelete = await findDiscrepantActivityIds(discrepancy);
 
   // Execute deletions and updates
   const operations: Promise<unknown>[] = [];

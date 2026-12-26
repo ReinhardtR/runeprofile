@@ -293,10 +293,7 @@ export async function reconcileDiscrepancy(accountId: string): Promise<{
   );
 
   const itemIdsToDelete = itemsToDelete.map((item) => item.itemId);
-  const activityIdsToDelete = await findDiscrepantActivityIds(
-    accountId,
-    discrepancy.items,
-  );
+  const activityIdsToDelete = await findDiscrepantActivityIds(discrepancy);
 
   const operations: Promise<unknown>[] = [];
 
