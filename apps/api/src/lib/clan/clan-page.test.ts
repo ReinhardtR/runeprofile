@@ -18,6 +18,7 @@ import { Database, accounts, clanPages, supporters } from "@runeprofile/db";
 import { clanImagesRouter } from "~/internal/routes/clan-images";
 import { clansRouter } from "~/internal/routes/clans";
 import { customizeRouter } from "~/internal/routes/customize";
+import { profilesRouter } from "~/internal/routes/profiles";
 import { errorHandler, newRouter } from "~/lib/helpers";
 import { deleteProfile } from "~/lib/profiles/delete-profile";
 
@@ -47,6 +48,7 @@ const env = {
 const app = newRouter()
   .onError(errorHandler)
   .route("/customize", customizeRouter)
+  .route("/profiles", profilesRouter)
   .route("/clans", clansRouter)
   .route("/clan-images", clanImagesRouter);
 const request = async (path: string, init?: RequestInit) => {
@@ -166,7 +168,39 @@ describe("who can change a clan's page", () => {
 
   test("only the owner", async () => {
     const result = await save(await logIn(DEPUTY), {}, "Deputy");
-    expect([result.status, result.body.code]).toEqual([403, "NotClanOwner"]);
+    expect([result.status, result.body.code]).toEqual([403, "NotClanEditor"]);
+  });
+
+  test("or someone with permission, for as long as they have it", async () => {
+    const cookie = await logIn(DEPUTY);
+    const getPluginInfo = async (id: string) =>
+      (await request(`/profiles/accounts/${id}`)).body.canCustomizeClan;
+    expect(await getPluginInfo(OWNER)).toBe(true);
+    expect(await getPluginInfo(DEPUTY)).toBe(false);
+
+    const setEditor = (isClanEditor: boolean) =>
+      db
+        .update(supporters)
+        .set({ isClanEditor })
+        .where(eq(supporters.accountId, DEPUTY));
+    await setEditor(true);
+    expect(await getPluginInfo(DEPUTY)).toBe(true);
+    expect((await save(cookie, {}, "Deputy")).body.status).toBe("pending");
+    await setStatus("approved");
+    expect(await publicPage()).not.toBeNull();
+
+    // It isn't the perks, and it needs a clan.
+    await setTier(null);
+    expect((await save(cookie, {}, "Deputy")).body.code).toBe(
+      "ClanSupportRequired",
+    );
+    await setTier("clan");
+    await setEditor(false);
+    expect(await publicPage()).toBeNull();
+    await setEditor(true);
+    await db.update(accounts).set({ clanName: null });
+    expect(await getPluginInfo(DEPUTY)).toBe(false);
+    expect((await save(cookie, {}, "Deputy")).body.code).toBe("NotClanEditor");
   });
 
   test("only with the clan tier, or clan perks from an admin", async () => {

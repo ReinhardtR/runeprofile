@@ -236,7 +236,7 @@ function Account({
     draft.banner !== undefined ||
     !links ||
     CLAN_LINK_KINDS.some((kind) => links[kind] !== page.links[kind]);
-  const canSave = !!clan?.isOwner && hasClanPerks && status !== "blocked";
+  const canSave = !!clan?.canEdit && hasClanPerks && status !== "blocked";
 
   return (
     <section className="flex flex-col gap-y-3">
@@ -336,8 +336,8 @@ function getExplanation({
 }: ClanCustomization) {
   if (!clan)
     return `${username} isn't in a clan on RuneProfile. If you just joined one, or turned off "Include Clan in Profile" in the plugin, update your profile first.`;
-  if (!clan.isOwner)
-    return `Only the owner of ${clan.name} can change its page, and ${username} isn't the owner. If that just changed, update your profile in the plugin first.`;
+  if (!clan.canEdit)
+    return `Only the owner of ${clan.name} can change its page, and ${username} isn't the owner. If that just changed, update your profile in the plugin first. If you look after this page for your clan, ask us for permission on our Discord.`;
   if (status === "blocked")
     return "This clan's page was turned down or taken off. Ask on our Discord if you think that's wrong.";
   if (!hasClanPerks)

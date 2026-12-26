@@ -334,6 +334,9 @@ export const supporters = t.pgTable(
     patreonTier: t.text().$type<SupportTier>(),
     // Clan perks without a Patreon. Granted by hand in the admin app.
     hasFreeClanPerks: t.boolean().notNull().default(false),
+    // May change the page of the clan they are in without being its owner. Also
+    // granted in the admin app, and doesn't include the perks themselves.
+    isClanEditor: t.boolean().notNull().default(false),
     updatedAt,
     createdAt,
   },
@@ -352,9 +355,9 @@ export const supportersRelations = relations(supporters, ({ one }) => ({
 }));
 
 /**
- * What a clan owner put on their clan's page. It only shows once an admin
- * approved it, and only while the account still owns that clan and has clan
- * perks: see `getClanPage` in the API.
+ * What a clan's owner or editor put on their clan's page. It only shows once an admin
+ * approved it, and only while the account may still edit that clan's page and has
+ * clan perks: see `getClanPage` in the API.
  */
 export const clanPages = t.pgTable(
   "clan_pages",

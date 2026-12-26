@@ -24,7 +24,13 @@ export async function getClanPages() {
       updatedAt: clanPages.updatedAt,
       username: accounts.username,
       lastSync: accounts.updatedAt,
-      isStillOwner: sql<boolean>`coalesce(${accounts.clanRank} = ${CLAN_OWNER_RANK} and ${lower(accounts.clanName)} = ${lower(clanPages.clanName)}, false)`,
+      isInClan: sql<boolean>`coalesce(${lower(accounts.clanName)} = ${lower(clanPages.clanName)}, false)`,
+      isOwner: sql<boolean>`coalesce(${accounts.clanRank} = ${CLAN_OWNER_RANK}, false)`,
+      isClanEditor: supporters.isClanEditor,
+      // Whose version is approved now, if it isn't this one.
+      replaces: sql<
+        string | null
+      >`(select a.username from clan_pages p join accounts a on a.id = p.account_id where p.status = 'approved' and lower(p.clan_name) = lower(${clanPages.clanName}) and p.account_id <> ${clanPages.accountId})`,
       patreonTier: supporters.patreonTier,
       hasFreeClanPerks: supporters.hasFreeClanPerks,
       memberCount: sql<number>`(select count(*)::int from accounts a where ${inSameClan})`,
@@ -56,7 +62,7 @@ export async function approveClanPage(
   await requireAdmin();
 
   await db.transaction(async (tx) => {
-    // A clan has one page. The other is of an owner who handed over the clan.
+    // A clan has one page, so this replaces the version of someone else.
     await tx
       .update(clanPages)
       .set({ status: "pending" })

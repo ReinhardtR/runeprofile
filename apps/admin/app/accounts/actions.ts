@@ -165,6 +165,7 @@ export async function searchAccounts(q: string) {
     forceResync: accounts.forceResync,
     isEarlySupporter: sql<boolean>`coalesce(${supporters.isEarlySupporter}, false)`,
     hasFreeClanPerks: sql<boolean>`coalesce(${supporters.hasFreeClanPerks}, false)`,
+    isClanEditor: sql<boolean>`coalesce(${supporters.isClanEditor}, false)`,
     updatedAt: accounts.updatedAt,
     // Name conflict: the name this account wants, and who currently holds it.
     pendingUsername: accounts.pendingUsername,
@@ -264,4 +265,19 @@ export async function setFreeClanPerks(id: string, hasFreeClanPerks: boolean) {
     });
 
   return { hasFreeClanPerks };
+}
+
+/** Lets someone who isn't the owner change the page of the clan they are in. */
+export async function setClanEditor(id: string, isClanEditor: boolean) {
+  await requireAdmin();
+
+  await db
+    .insert(supporters)
+    .values({ accountId: id, isClanEditor })
+    .onConflictDoUpdate({
+      target: supporters.accountId,
+      set: { isClanEditor },
+    });
+
+  return { isClanEditor };
 }

@@ -88,10 +88,10 @@ export const RuneProfileClanSupportRequiredError = new RuneProfileError(
   "Only clan supporters can change their clan's page.",
 );
 
-export const RuneProfileNotClanOwnerError = new RuneProfileError(
+export const RuneProfileNotClanEditorError = new RuneProfileError(
   STATUS.FORBIDDEN,
-  "NotClanOwner",
-  "Only the owner of a clan can change its page.",
+  "NotClanEditor",
+  "Only the owner of a clan can change its page, or someone we gave permission.",
 );
 
 export const RuneProfileClanPageBlockedError = new RuneProfileError(
