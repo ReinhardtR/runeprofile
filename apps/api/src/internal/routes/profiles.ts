@@ -21,6 +21,7 @@ import {
   recordBossRecords,
 } from "~/lib/boss-records/boss-records";
 import { checkHiscoreKillCounts } from "~/lib/boss-records/hiscore-checks";
+import { canEditClanPage } from "~/lib/clan/clan-page";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 import {
   RuneProfileAccountNotFoundError,
@@ -111,9 +112,11 @@ export const profilesRouter = newRouter()
           username: true,
           accountType: true,
           clanName: true,
+          clanRank: true,
           createdAt: true,
           updatedAt: true,
         },
+        with: { supporter: { columns: { isClanEditor: true } } },
       });
 
       if (!account) {
@@ -125,6 +128,8 @@ export const profilesRouter = newRouter()
           username: account.username,
           accountType: AccountTypes[account.accountType]?.name ?? "Normal",
           clanName: account.clanName,
+          // Decides if the plugin shows its button for it.
+          canCustomizeClan: canEditClanPage(account),
           createdAt: account.createdAt,
           updatedAt: account.updatedAt,
         },

@@ -14,8 +14,17 @@ import {
   RuneProfileAccountNotFoundError,
   RuneProfileClanPageBlockedError,
   RuneProfileClanSupportRequiredError,
-  RuneProfileNotClanOwnerError,
+  RuneProfileNotClanEditorError,
 } from "~/lib/errors";
+
+/** Whether a player may change the page of the clan they are in. */
+export const canEditClanPage = (account: {
+  clanName: string | null;
+  clanRank: number | null;
+  supporter: { isClanEditor: boolean } | null;
+}) =>
+  !!account.clanName &&
+  (account.clanRank === CLAN_OWNER_RANK || !!account.supporter?.isClanEditor);
 
 const isSameClan = (a: string, b: string) =>
   a.toLowerCase() === b.toLowerCase();
@@ -36,10 +45,13 @@ export async function getClanPage(db: Database, clanName: string) {
       and(
         eq(lower(clanPages.clanName), name),
         eq(clanPages.status, "approved"),
-        // Gone as soon as the owner leaves, hands over the clan or stops
-        // supporting. Coming back brings it back.
+        // Gone as soon as whoever made it leaves, may not edit it anymore or
+        // stops supporting. Coming back brings it back.
         eq(lower(accounts.clanName), name),
-        eq(accounts.clanRank, CLAN_OWNER_RANK),
+        or(
+          eq(accounts.clanRank, CLAN_OWNER_RANK),
+          eq(supporters.isClanEditor, true),
+        ),
         eq(accounts.banned, false),
         or(
           eq(supporters.patreonTier, "clan"),
@@ -51,7 +63,7 @@ export async function getClanPage(db: Database, clanName: string) {
   return page ?? null;
 }
 
-async function getOwner(db: Database, accountId: string) {
+async function getEditor(db: Database, accountId: string) {
   const account = await db.query.accounts.findFirst({
     where: eq(accounts.id, accountId),
     columns: { username: true, clanName: true, clanRank: true },
@@ -61,17 +73,18 @@ async function getOwner(db: Database, accountId: string) {
           patreonUserId: true,
           patreonTier: true,
           hasFreeClanPerks: true,
+          isClanEditor: true,
         },
       },
       clanPage: true,
     },
   });
   if (!account) throw RuneProfileAccountNotFoundError;
-  const { username, clanName, clanRank, supporter, clanPage } = account;
+  const { username, clanName, supporter, clanPage } = account;
   return {
     username,
     clan: clanName
-      ? { name: clanName, isOwner: clanRank === CLAN_OWNER_RANK }
+      ? { name: clanName, canEdit: canEditClanPage(account) }
       : null,
     hasClanPerks:
       supporter?.patreonTier === "clan" || !!supporter?.hasFreeClanPerks,
@@ -82,13 +95,13 @@ async function getOwner(db: Database, accountId: string) {
 
 /** What a logged in player sees about their clan's page. */
 export async function getClanCustomization(db: Database, accountId: string) {
-  const { page, clan, ...owner } = await getOwner(db, accountId);
+  const { page, clan, ...editor } = await getEditor(db, accountId);
   // Approval was for that clan. Another one has to be sent in again.
   const isOtherClan =
     page?.status !== "blocked" &&
     !(page && clan && isSameClan(page.clanName, clan.name));
   return {
-    ...owner,
+    ...editor,
     clan,
     /** Null when there is nothing sent in for this clan yet. */
     status: page && !isOtherClan ? page.status : null,
@@ -101,7 +114,7 @@ export async function getClanCustomization(db: Database, accountId: string) {
 }
 
 /**
- * Saves the page of the clan this player owns. The first time for a clan it
+ * Saves the page of the clan this player is in. The first time for a clan it
  * waits for an admin, after that changes show right away.
  */
 export async function saveClanPage(
@@ -115,9 +128,9 @@ export async function saveClanPage(
     banner?: File | null;
   },
 ) {
-  const { clan, hasClanPerks, page } = await getOwner(db, accountId);
+  const { clan, hasClanPerks, page } = await getEditor(db, accountId);
   if (!hasClanPerks) throw RuneProfileClanSupportRequiredError;
-  if (!clan?.isOwner) throw RuneProfileNotClanOwnerError;
+  if (!clan?.canEdit) throw RuneProfileNotClanEditorError;
   if (page?.status === "blocked") throw RuneProfileClanPageBlockedError;
 
   const uploaded: string[] = [];

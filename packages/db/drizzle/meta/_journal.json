@@ -183,6 +183,13 @@
       "when": 1798284180384,
       "tag": "0025_clan_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798285286819,
+      "tag": "0026_clan_editor",
+      "breakpoints": true
     }
   ]
 }

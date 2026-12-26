@@ -18,7 +18,7 @@ export default async function ClanPagesPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Clan Pages</h1>
       <p className="text-sm text-muted-foreground">
         What clan supporters put on their clan&apos;s page. A clan is approved
-        once. Later changes by its owner show right away, until you block it.{" "}
+        once. Later changes show right away, until you block it.{" "}
         <span className="font-medium text-foreground">{pending}</span> waiting.
       </p>
       {pages.length === 0 && (
@@ -73,15 +73,26 @@ function ClanPageCard({ page }: { page: ClanPageRow }) {
           {page.memberCount} {page.memberCount === 1 ? "member" : "members"} on
           RuneProfile. {support}.
         </p>
-        {!page.isStillOwner && (
+        {!(page.isInClan && (page.isOwner || page.isClanEditor)) ? (
           <p className="text-destructive">
-            Not the owner of this clan anymore, so the page is hidden.
+            {page.isInClan
+              ? "Not the owner of this clan anymore, so the page is hidden."
+              : "Not in this clan anymore, so the page is hidden."}
+          </p>
+        ) : (
+          !page.isOwner && <p>Not the owner, but has your permission.</p>
+        )}
+        {page.replaces && page.status === "pending" && (
+          <p className="text-destructive">
+            The page shows what {page.replaces} made now. Approving this one
+            replaces it.
           </p>
         )}
         {page.otherOwners.length > 0 && (
           <p className="text-destructive">
-            Also says to be the owner: {page.otherOwners.join(", ")}. Check who
-            is right before you approve.
+            {page.isOwner ? "Also says to be the owner" : "Owner"}:{" "}
+            {page.otherOwners.join(", ")}. Check who is right before you
+            approve.
           </p>
         )}
         <ul>

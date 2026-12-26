@@ -1,8 +1,12 @@
 "use client";
 
-import { setEarlySupporter, setFreeClanPerks } from "@/app/accounts/actions";
+import {
+  setClanEditor,
+  setEarlySupporter,
+  setFreeClanPerks,
+} from "@/app/accounts/actions";
 import { Button } from "@/components/ui/button";
-import { Flag, Heart, LoaderCircle } from "lucide-react";
+import { Flag, Heart, LoaderCircle, PencilRuler } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -89,11 +93,31 @@ export const FreeClanPerksButton = (props: {
     isActive={props.hasFreeClanPerks}
     icon={Flag}
     title={{
-      on: "Can customize their clan's page without Patreon. Click to remove",
-      off: "Let them customize the page of the clan they own without Patreon",
+      on: "Has the clan perks without Patreon. Click to remove",
+      off: "Give the clan perks without Patreon",
     }}
     onChange={async (next) =>
       (await setFreeClanPerks(props.id, next)).hasFreeClanPerks
+    }
+  />
+);
+
+export const ClanEditorButton = (props: {
+  id: string;
+  username: string;
+  isClanEditor: boolean;
+}) => (
+  <PerkButton
+    label="Clan Editor"
+    username={props.username}
+    isActive={props.isClanEditor}
+    icon={PencilRuler}
+    title={{
+      on: "Can change their clan's page without being its owner. Click to remove",
+      off: "Let them change their clan's page without being its owner. They still need clan perks",
+    }}
+    onChange={async (next) =>
+      (await setClanEditor(props.id, next)).isClanEditor
     }
   />
 );

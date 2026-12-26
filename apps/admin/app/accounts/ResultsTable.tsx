@@ -21,7 +21,11 @@ import Link from "next/link";
 
 import { DeleteDialog } from "./DeleteDialog";
 import { EditAccountDialog } from "./EditAccountDialog";
-import { EarlySupporterButton, FreeClanPerksButton } from "./PerkButtons";
+import {
+  ClanEditorButton,
+  EarlySupporterButton,
+  FreeClanPerksButton,
+} from "./PerkButtons";
 import { ResyncButton } from "./ResyncButton";
 
 interface AccountRow {
@@ -36,6 +40,7 @@ interface AccountRow {
   forceResync: boolean;
   isEarlySupporter: boolean;
   hasFreeClanPerks: boolean;
+  isClanEditor: boolean;
   updatedAt: string;
   pendingUsername: string | null;
   holderUsername: string | null;
@@ -185,6 +190,11 @@ export function ResultsTable({
                   id={r.id}
                   username={r.username}
                   hasFreeClanPerks={r.hasFreeClanPerks}
+                />
+                <ClanEditorButton
+                  id={r.id}
+                  username={r.username}
+                  isClanEditor={r.isClanEditor}
                 />
                 <Button variant="outline" size="sm" asChild>
                   <Link
