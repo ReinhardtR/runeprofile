@@ -58,10 +58,10 @@
     0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
 
-  --osrs-yellow: #ffff00;
-  --osrs-orange: #ff981f;
-  --osrs-red: #ff3b30;
-  --osrs-green: #0dc10d;
+  --osrs-yellow: oklch(0.97 0.18 100);
+  --osrs-orange: oklch(0.77 0.23 55);
+  --osrs-red: oklch(0.57 0.28 30);
+  --osrs-green: oklch(0.73 0.24 145);
   --osrs-gray: oklch(0.53 0.01 85);
   --osrs-light-gray: oklch(0.69 0 0);
   --osrs-white: oklch(0.9 0 0);

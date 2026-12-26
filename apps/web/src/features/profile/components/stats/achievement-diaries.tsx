@@ -33,11 +33,14 @@ export function AchievementDiaries({
   });
 
   return (
-    <ScrollArea className="osrs-well h-full" contentClassName="flex flex-col">
+    <ScrollArea
+      className="h-full border-2 border-osrs-dark-border"
+      contentClassName="flex flex-col gap-y-0.5 p-1 text-lg leading-tight"
+    >
       {areas.map((area) => (
         <div
           key={area.name}
-          className="flex flex-col gap-y-1 border-b border-black/60 px-1.5 py-[5px] last:border-b-0 odd:bg-white/[0.03]"
+          className="rounded-xs border-2 border-osrs-dark-border p-0.5"
         >
           <div
             className={cn(
@@ -50,11 +53,11 @@ export function AchievementDiaries({
             )}
           >
             <span>{area.name}</span>
-            <span>
+            <span className="text-base">
               {area.completed}/{area.total}
             </span>
           </div>
-          <div className="grid grid-cols-4 gap-x-0.5">
+          <div className="grid grid-cols-4 [&>:not(:last-child)>*]:border-r-0">
             {area.tiers.map((tier) => (
               <div
                 key={tier.name}

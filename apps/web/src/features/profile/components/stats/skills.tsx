@@ -61,8 +61,8 @@ export function Skills({ data }: { data: Profile["skills"] }) {
 
   return (
     <TooltipProvider delayDuration={100} skipDelayDuration={0}>
-      <div className="flex h-full flex-col gap-0.5">
-        <div className="grid flex-1 grid-cols-3 grid-rows-8 gap-0.5">
+      <div className="flex h-full flex-col gap-y-px p-1 pt-2">
+        <div className="grid flex-1 grid-cols-3 grid-rows-8 gap-px">
           {skills.map(({ name, level, virtualLevel, xp }) => (
             <LevelTile
               key={name}
@@ -97,7 +97,7 @@ export function Skills({ data }: { data: Profile["skills"] }) {
             />
           ))}
         </div>
-        <div className="grid h-[34px] grid-cols-2 gap-0.5">
+        <div className="grid h-[31px] grid-cols-2 gap-px">
           <LevelTile
             icon={MiscIcons["combat"]}
             name="Combat level"
@@ -176,15 +176,15 @@ function LevelTile({
           <GameIcon
             src={icon}
             alt={name}
-            size={25}
+            size={24}
             isBase64={isBase64}
-            className="object-scale-down"
+            className="object-scale-down drop-shadow-solid-sm"
           />
           <span
             className={cn(
-              "text-center font-bold",
+              "text-center text-lg font-bold leading-none",
               // Room for three digits, so the icons stay in line.
-              virtual?.isShown ? "min-w-7" : "min-w-5",
+              virtual?.isShown ? "min-w-8" : "min-w-6",
               isMax
                 ? "text-osrs-green"
                 : isUntrained

@@ -18,10 +18,9 @@ import QuestIcon from "~/core/assets/icons/quest.png";
 import MiscIcons from "~/core/assets/misc-icons.json";
 import QuestionMarkImage from "~/core/assets/misc/question-mark.png";
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
-import SkillIcons from "~/core/assets/skills-icons.json";
 import { GameIcon } from "~/shared/components/icons";
 import { ItemIcon } from "~/shared/components/item-icon";
-import { Panel, ScrollArea } from "~/shared/components/osrs";
+import { Panel } from "~/shared/components/osrs";
 import {
   Tooltip,
   TooltipContent,
@@ -34,14 +33,6 @@ import {
   numberWithDelimiter,
   wikiUrl,
 } from "~/shared/utils";
-
-type IconSize = "large" | "small";
-
-/** For icons drawn as smooth images, which have no pixel grid to stick to. */
-const IMAGE_CLASS: Record<IconSize, string> = {
-  large: "size-10",
-  small: "size-7",
-};
 
 type StripEntry = {
   icon: React.ReactNode;
@@ -68,7 +59,7 @@ export function RecentCollections({
       entries={events.map(({ data, createdAt }) => {
         const name = COLLECTION_LOG_ITEMS[data.itemId] ?? "Unknown";
         return {
-          icon: <ItemIcon id={data.itemId} alt={name} size={72} />,
+          icon: <ItemIcon id={data.itemId} alt={name} size={54} />,
           summary: name,
           href: wikiUrl(name),
           createdAt,
@@ -89,66 +80,14 @@ export function RecentActivities({
     <ActivityStrip
       title="Latest Activities"
       className={className}
-      entries={describeAll(events, "large")}
+      entries={describeAll(events)}
     />
   );
 }
 
-/** The same events as RecentActivities, spelled out one per line. */
-export function RecentActivityList({
-  events,
-  className,
-}: {
-  events: Profile["recentActivities"];
-  className?: string;
-}) {
-  const entries = describeAll(events, "small");
-
-  return (
-    <Panel
-      title="Latest Activities"
-      className={cn("flex flex-col p-1 pt-3", className)}
-    >
-      {entries.length === 0 ? (
-        <p className="m-auto text-osrs-gray">None tracked yet</p>
-      ) : (
-        <ScrollArea className="osrs-well min-h-0">
-          <ul>
-            {entries.map(({ icon, summary, href, note, createdAt }, index) => (
-              <li
-                key={index}
-                title={note}
-                className="border-b border-black/60 text-osrs-white odd:bg-white/[0.04]"
-              >
-                <EntryLink
-                  href={href}
-                  className="flex items-center gap-x-2.5 px-2 py-2 [a&]:hover:bg-white/10"
-                >
-                  <span className="flex w-9 shrink-0 items-center justify-center drop-shadow-solid-sm">
-                    {icon}
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-y-1">
-                    <span>{summary}</span>
-                    <span
-                      className="text-osrs-light-gray"
-                      suppressHydrationWarning
-                    >
-                      {formatRelativeTime(createdAt)}
-                    </span>
-                  </span>
-                </EntryLink>
-              </li>
-            ))}
-          </ul>
-        </ScrollArea>
-      )}
-    </Panel>
-  );
-}
-
-function describeAll(events: Profile["recentActivities"], size: IconSize) {
+function describeAll(events: Profile["recentActivities"]) {
   return events.flatMap((event) => {
-    const entry = describeActivity(event, size);
+    const entry = describeActivity(event);
     return entry ? [{ ...entry, createdAt: event.createdAt }] : [];
   });
 }
@@ -162,7 +101,7 @@ function EntryLink({
   return <a href={href} target="_blank" rel="noreferrer" {...props} />;
 }
 
-/** As many entries as fit on one row, or three rows on a narrow screen. */
+/** The ten latest in a row, or all of them in a grid on a narrow screen. */
 function ActivityStrip({
   title,
   entries,
@@ -173,18 +112,15 @@ function ActivityStrip({
   className?: string;
 }) {
   return (
-    <Panel title={title} className={cn("@container px-1.5", className)}>
+    <Panel title={title} className={cn("xl:h-24 xl:w-full", className)}>
       {entries.length === 0 ? (
-        <p className="flex h-[88px] items-center justify-center text-osrs-gray">
+        <p className="flex h-full items-center justify-center text-xl text-osrs-gray">
           None tracked yet
         </p>
       ) : (
-        <ul className="grid auto-rows-[0px] grid-cols-[repeat(auto-fill,minmax(72px,1fr))] grid-rows-[repeat(3,88px)] overflow-hidden @xl:grid-rows-[88px]">
+        <ul className="grid h-full grid-cols-3 content-evenly items-center justify-items-center px-1 xl:grid-cols-10 xl:[&>:nth-child(n+11)]:hidden">
           {entries.map((entry, index) => (
-            <li
-              key={index}
-              className="flex items-center justify-center overflow-hidden"
-            >
+            <li key={index}>
               <StripCell {...entry} />
             </li>
           ))}
@@ -205,7 +141,7 @@ function StripCell({
 }: StripEntry & { createdAt: string }) {
   const content = (
     <>
-      <span className="flex h-[58px] items-center justify-center drop-shadow-solid">
+      <span className="flex items-center justify-center drop-shadow-solid-sm">
         {icon}
       </span>
       {label !== undefined && (
@@ -215,8 +151,7 @@ function StripCell({
       )}
     </>
   );
-  const cellClass =
-    "flex h-full w-[72px] flex-col items-center justify-center gap-y-1 hover:brightness-125";
+  const cellClass = "flex flex-col items-center hover:brightness-125";
 
   return (
     <Tooltip>
@@ -239,13 +174,12 @@ function StripCell({
 /** Null for event types this strip doesn't show. */
 function describeActivity(
   event: Profile["recentActivities"][number],
-  size: IconSize,
 ): StripEntry | null {
   switch (event.type) {
     case ActivityEventType.LEVEL_UP: {
       const { name, level } = event.data;
       return {
-        icon: <SkillIcon name={name} size={size} />,
+        icon: <SkillIcon name={name} />,
         label: `Lvl. ${level}`,
         summary: (
           <>
@@ -258,7 +192,7 @@ function describeActivity(
     case ActivityEventType.XP_MILESTONE: {
       const { name, xp } = event.data;
       return {
-        icon: <SkillIcon name={name} size={size} />,
+        icon: <SkillIcon name={name} />,
         label: numberWithAbbreviation(xp),
         summary: (
           <>
@@ -278,7 +212,7 @@ function describeActivity(
           <img
             src={AchievementDiaryIcon}
             alt=""
-            className={IMAGE_CLASS[size]}
+            className="size-9 object-contain"
           />
         ),
         label: tierName,
@@ -297,7 +231,7 @@ function describeActivity(
       const { tierId } = event.data;
       const tierName = getCombatAchievementTierName(tierId) ?? "Unknown";
       return {
-        icon: <TierIcon tierId={tierId} size={size} />,
+        icon: <TierIcon tierId={tierId} />,
         label: tierName === "Grandmaster" ? "GM" : tierName,
         summary: (
           <>
@@ -311,7 +245,7 @@ function describeActivity(
     case ActivityEventType.COMBAT_ACHIEVEMENT_TASK_COMPLETED: {
       const task = getCombatAchievementTaskByIndex(event.data.taskIndex);
       return {
-        icon: <TierIcon tierId={task?.tierId} size={size} />,
+        icon: <TierIcon tierId={task?.tierId} />,
         label: "Task",
         summary: (
           <>
@@ -325,7 +259,7 @@ function describeActivity(
       const quest = getQuestById(event.data.questId);
       const points = quest?.points ?? 0;
       return {
-        icon: <img src={QuestIcon} alt="" className={IMAGE_CLASS[size]} />,
+        icon: <img src={QuestIcon} alt="" className="size-9 object-contain" />,
         label: `${points} ${points === 1 ? "pt" : "pts"}`,
         summary: (
           <>
@@ -337,13 +271,7 @@ function describeActivity(
     }
     case ActivityEventType.MAXED:
       return {
-        icon: (
-          <GameIcon
-            src={MiscIcons["max_cape"]}
-            alt="Max cape"
-            size={size === "large" ? 46 : 23}
-          />
-        ),
+        icon: <GameIcon src={MiscIcons["max_cape"]} alt="Max cape" size={36} />,
         label: "Maxed",
         summary: "Max Total Level",
         isMilestone: true,
@@ -351,7 +279,7 @@ function describeActivity(
     case ActivityEventType.VALUABLE_DROP: {
       const { itemId, value } = event.data;
       return {
-        icon: <ItemIcon id={itemId} alt="" size={size === "large" ? 72 : 36} />,
+        icon: <ItemIcon id={itemId} alt="" size={36} />,
         label: numberWithAbbreviation(value),
         summary: (
           <>
@@ -370,30 +298,24 @@ function Highlight({ children }: { children: React.ReactNode }) {
   return <span className="text-secondary-foreground">{children}</span>;
 }
 
-function SkillIcon({ name, size }: { name: string; size: IconSize }) {
-  const icons = size === "large" ? SkillIconsLarge : SkillIcons;
+function SkillIcon({ name }: { name: string }) {
   return (
     <GameIcon
-      src={icons[name.toLowerCase() as keyof typeof icons]}
+      src={SkillIconsLarge[name.toLowerCase() as keyof typeof SkillIconsLarge]}
       alt={name}
-      size={size === "large" ? 50 : 25}
-      className="object-scale-down"
+      size={36}
     />
   );
 }
 
-function TierIcon({
-  tierId,
-  size,
-}: {
-  tierId: number | undefined;
-  size: IconSize;
-}) {
+function TierIcon({ tierId }: { tierId: number | undefined }) {
   const icon =
     CombatAchievementTierIcons[
       String(tierId) as keyof typeof CombatAchievementTierIcons
     ];
   if (!icon)
-    return <img src={QuestionMarkImage} alt="" className={IMAGE_CLASS[size]} />;
-  return <GameIcon src={icon} alt="" size={size === "large" ? 48 : 32} />;
+    return (
+      <img src={QuestionMarkImage} alt="" className="size-9 object-contain" />
+    );
+  return <GameIcon src={icon} alt="" size={36} />;
 }

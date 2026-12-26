@@ -7,9 +7,9 @@ import {
 
 import { Profile } from "~/core/api";
 import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
+import CombatAchievementsIcon from "~/core/assets/icons/combat-achievements.png";
 import {
   RecentActivities,
-  RecentActivityList,
   RecentCollections,
 } from "~/features/profile/components/activity-strip";
 import { CharacterCard } from "~/features/profile/components/character/character-card";
@@ -29,16 +29,19 @@ import {
   getProgressClass,
 } from "~/features/profile/utils/collection-log";
 import { getCombatAchievementProgress } from "~/features/profile/utils/combat-achievements";
+import { PanelCount } from "~/shared/components/osrs";
 import { base64ImgSrc, cn, getCollectionLogRankIcon } from "~/shared/utils";
 
 export function ProfileView({
   profile,
   search,
   updateSearch,
+  className,
 }: {
   profile: Profile;
   search: ProfileSearch;
   updateSearch: UpdateProfileSearch;
+  className?: string;
 }) {
   const activeTab = search.tab ?? "skills";
   // Opening the combat achievements tab brings its task list with it, unless
@@ -66,134 +69,106 @@ export function ProfileView({
     caAccount,
   );
 
-  return (
-    <div className="flex w-full min-w-0 items-center justify-center px-3 py-6 sm:px-4 lg:py-10 2xl:py-6">
-      <div className="grid w-full max-w-[680px] grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-[956px] lg:grid-cols-[260px_minmax(0,1fr)] 2xl:h-[clamp(780px,100vh-48px,1080px)] 2xl:max-w-[1760px] 2xl:grid-cols-[300px_minmax(0,1fr)_340px] 2xl:grid-rows-[minmax(0,1fr)]">
-        <div className="contents lg:flex lg:min-h-0 lg:flex-col lg:gap-4">
-          <CharacterCard
-            profile={profile}
-            className="min-h-[350px] lg:flex-1"
-          />
-          <StatsPanel
-            profile={profile}
-            activeTab={activeTab}
-            onTabChange={(tab) => updateSearch({ tab, "ca-panel": undefined })}
-            caAccount={caAccount}
-            selectedCaTierId={caFilters.tierId}
-            onCaTierChange={(tierId) => updateSearch(toCaSearch({ tierId }))}
-          />
-        </div>
+  const clogRankIcon = getCollectionLogRankIcon(clogProgress.obtained);
 
-        <div className="flex min-w-0 flex-col gap-6 sm:col-span-2 lg:col-span-1 2xl:contents">
-          <div className="2xl:flex 2xl:min-h-0 2xl:min-w-0 2xl:flex-col">
-            <div role="tablist" className="flex">
-              <MainPanelTab
-                label="Collection Log"
-                icon={getCollectionLogRankIcon(clogProgress.obtained)}
-                completed={clogProgress.obtained}
-                total={clogProgress.total}
-                isActive={mainPanel === "clog"}
-                onClick={() => updateSearch({ "ca-panel": "clog" })}
-              />
-              <MainPanelTab
-                label="Combat Achievements"
-                icon={base64ImgSrc(
-                  CombatAchievementTierIcons[
-                    String(
-                      caTier || 1,
-                    ) as keyof typeof CombatAchievementTierIcons
-                  ],
-                )}
-                completed={caProgress.completedCount}
-                total={caProgress.tasks.length}
-                isActive={mainPanel === "cas"}
-                onClick={() => updateSearch({ "ca-panel": "cas" })}
-              />
-            </div>
-            {mainPanel === "cas" ? (
-              <CombatAchievementsPanel
-                profile={profile}
-                progress={caProgress}
-                caAccount={caAccount}
-                filters={caFilters}
-                onFiltersChange={(filters) => updateSearch(toCaSearch(filters))}
-                className="2xl:h-auto 2xl:min-h-0 2xl:flex-1"
-              />
-            ) : (
-              <CollectionLog
-                username={profile.username}
-                accountTypeId={accountType.id}
-                items={profile.items}
-                page={
-                  search.page ??
-                  profile.defaultClogPage ??
-                  COLLECTION_LOG_PAGES[0]
-                }
-                onPageChange={(page) => updateSearch({ page })}
-                onViewCombatAchievements={(monster) =>
-                  updateSearch({
-                    "ca-panel": "cas",
-                    ...toCaSearch({ view: "tasks", monster, tierId: 0 }),
-                  })
-                }
-                className="2xl:h-auto 2xl:min-h-0 2xl:flex-1"
-              />
-            )}
-          </div>
-          {/* Beside the log where there's width for it, otherwise below. */}
-          <div className="flex min-h-0 min-w-0 flex-col gap-6 2xl:pt-3">
-            <RecentCollections events={profile.recentItems} />
-            <RecentActivities
-              events={profile.recentActivities}
-              className="2xl:hidden"
+  return (
+    <div
+      className={cn(
+        "flex w-full min-w-0 flex-col items-center justify-center gap-8 py-16 xl:flex-row xl:gap-4",
+        className,
+      )}
+    >
+      <div className="flex flex-wrap justify-center gap-4 xl:flex-col">
+        <CharacterCard profile={profile} />
+        <StatsPanel
+          profile={profile}
+          activeTab={activeTab}
+          onTabChange={(tab) => updateSearch({ tab, "ca-panel": undefined })}
+          caAccount={caAccount}
+          selectedCaTierId={caFilters.tierId}
+          onCaTierChange={(tierId) => updateSearch(toCaSearch({ tierId }))}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-6 lg:w-[680px] xl:flex-col xl:flex-nowrap">
+        <div className="relative lg:w-full">
+          {mainPanel === "cas" ? (
+            <CombatAchievementsPanel
+              title={
+                <PanelCount
+                  icon={base64ImgSrc(
+                    CombatAchievementTierIcons[
+                      String(
+                        caTier || 1,
+                      ) as keyof typeof CombatAchievementTierIcons
+                    ],
+                  )}
+                  className={getProgressClass({
+                    obtained: caProgress.completedCount,
+                    total: caProgress.tasks.length,
+                  })}
+                >
+                  {caProgress.completedCount} / {caProgress.tasks.length}
+                </PanelCount>
+              }
+              profile={profile}
+              progress={caProgress}
+              caAccount={caAccount}
+              filters={caFilters}
+              onFiltersChange={(filters) => updateSearch(toCaSearch(filters))}
             />
-            <RecentActivityList
-              events={profile.recentActivities}
-              className="hidden min-h-0 flex-1 2xl:flex"
+          ) : (
+            <CollectionLog
+              title={
+                <PanelCount
+                  icon={clogRankIcon}
+                  className={getProgressClass(clogProgress)}
+                >
+                  {clogProgress.obtained} / {clogProgress.total}
+                </PanelCount>
+              }
+              username={profile.username}
+              accountTypeId={accountType.id}
+              items={profile.items}
+              page={
+                search.page ??
+                profile.defaultClogPage ??
+                COLLECTION_LOG_PAGES[0]
+              }
+              onPageChange={(page) => updateSearch({ page })}
+              onViewCombatAchievements={(monster) =>
+                updateSearch({
+                  "ca-panel": "cas",
+                  ...toCaSearch({ view: "tasks", monster, tierId: 0 }),
+                })
+              }
             />
-          </div>
+          )}
+          <button
+            type="button"
+            aria-label={
+              mainPanel === "cas"
+                ? "View collection log"
+                : "View combat achievements"
+            }
+            onClick={() =>
+              updateSearch({ "ca-panel": mainPanel === "cas" ? "clog" : "cas" })
+            }
+            className="absolute -top-[14px] left-4 z-30 flex h-7 cursor-pointer items-center gap-1 px-1.5 font-runescape text-sm text-osrs-orange brightness-75 drop-shadow-solid solid-text-shadow hover:brightness-100 lg:left-auto lg:right-4"
+          >
+            <span className="hidden lg:inline">
+              {mainPanel === "cas" ? "View Clog" : "View CAs"}
+            </span>
+            <img
+              src={mainPanel === "cas" ? clogRankIcon : CombatAchievementsIcon}
+              alt=""
+              className="size-6 object-contain"
+            />
+          </button>
         </div>
+        <RecentCollections events={profile.recentItems} />
+        <RecentActivities events={profile.recentActivities} />
       </div>
     </div>
-  );
-}
-
-function MainPanelTab({
-  label,
-  icon,
-  completed,
-  total,
-  isActive,
-  onClick,
-}: {
-  label: string;
-  icon: string;
-  completed: number;
-  total: number;
-  isActive: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      aria-label={`${label}: ${completed} of ${total}`}
-      data-state={isActive ? "active" : "inactive"}
-      onClick={onClick}
-      className="osrs-stone-tab osrs-text flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-x-2 text-osrs-orange outline-none"
-    >
-      <img src={icon} alt="" className="size-6 object-contain" />
-      <span className="hidden font-bold sm:inline">{label}</span>
-      <span
-        className={cn(
-          "text-osrs-yellow",
-          getProgressClass({ obtained: completed, total }),
-          completed >= total && "shimmer-text",
-        )}
-      >
-        {completed}/{total}
-      </span>
-    </button>
   );
 }

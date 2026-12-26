@@ -39,7 +39,7 @@ export function CombatAchievementTiers({
   );
 
   return (
-    <div className="grid h-full grid-cols-2 grid-rows-3 gap-1">
+    <div className="grid h-full grid-cols-2 grid-rows-3 gap-1 p-1">
       {tiers.map((tier) => {
         const isSelected = selectedTierId === tier.id;
         const isCompleted = tier.total > 0 && tier.completed >= tier.total;
@@ -51,10 +51,13 @@ export function CombatAchievementTiers({
             aria-pressed={isSelected}
             data-selected={isSelected}
             onClick={() => onTierClick(isSelected ? 0 : tier.id)}
-            className="osrs-plate flex cursor-pointer flex-col items-center justify-between px-1 py-0.5"
+            className="osrs-plate flex min-h-0 cursor-pointer flex-col items-center justify-center"
           >
             <span
-              className={cn("text-osrs-orange", allCompleted && "shimmer-text")}
+              className={cn(
+                "text-lg leading-none text-osrs-orange",
+                allCompleted && "shimmer-text",
+              )}
             >
               {tier.name}
             </span>
@@ -65,10 +68,11 @@ export function CombatAchievementTiers({
                 ]
               }
               alt=""
-              size={32}
+              size={38}
             />
             <span
               className={cn(
+                "text-sm leading-none",
                 isCompleted
                   ? "text-osrs-green"
                   : tier.completed > 0

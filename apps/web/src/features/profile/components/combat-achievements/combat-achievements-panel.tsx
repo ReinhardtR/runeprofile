@@ -14,6 +14,7 @@ import { Panel, ProgressBar } from "~/shared/components/osrs";
 import { cn } from "~/shared/utils";
 
 type CombatAchievementsPanelProps = {
+  title?: React.ReactNode;
   profile: Pick<
     Profile,
     | "combatAchievementTiers"
@@ -28,6 +29,7 @@ type CombatAchievementsPanelProps = {
 };
 
 export function CombatAchievementsPanel({
+  title,
   profile,
   progress,
   caAccount,
@@ -46,24 +48,28 @@ export function CombatAchievementsPanel({
 
   return (
     <Panel
-      className={cn("@container h-[480px] p-1 text-osrs-orange", className)}
+      title={title}
+      className={cn(
+        "@container text-osrs-orange lg:h-[480px] lg:w-full",
+        className,
+      )}
     >
       {isMissingTasks ? (
-        <div className="osrs-well flex h-full items-center justify-center p-8">
-          <p className="max-w-[320px] text-center leading-5">
+        <div className="flex h-full items-center justify-center bg-black/90 p-8">
+          <p className="max-w-[320px] text-center text-[22px] leading-snug">
             This profile was last updated before individual task tracking was
             added. Update via the RuneLite plugin to view tasks.
           </p>
         </div>
       ) : (
-        <div className="flex h-full flex-col gap-y-1">
-          <div className="flex gap-x-1">
+        <div className="flex h-full flex-col">
+          <div className="m-1.5 flex flex-col gap-1.5 @xl:flex-row">
             <button
               type="button"
               onClick={() =>
                 onFiltersChange({ view: isTaskView ? "bosses" : "tasks" })
               }
-              className="osrs-button h-7 w-[100px] shrink-0 cursor-pointer hover:text-osrs-white @xl:w-[140px]"
+              className="h-7 shrink-0 cursor-pointer rounded-sm border-2 border-black bg-black/60 text-[17px] leading-none outline-none hover:text-osrs-white focus-visible:text-osrs-white @xl:w-[132px]"
             >
               {isTaskView ? "Boss List" : "Task List"}
             </button>
@@ -79,7 +85,7 @@ export function CombatAchievementsPanel({
                 onChange={(event) => setBossQuery(event.target.value)}
                 placeholder="Search..."
                 aria-label="Search bosses"
-                className="osrs-well h-7 min-w-0 flex-1 px-2 text-osrs-white outline-none placeholder:text-osrs-gray focus:shadow-[inset_0_0_0_1px_var(--osrs-orange)]"
+                className="h-7 min-w-0 shrink-0 rounded-sm border-2 border-black bg-black/60 px-2 text-[17px] leading-none text-osrs-white outline-none placeholder:text-osrs-gray focus:border-osrs-orange/50 @xl:flex-1"
               />
             )}
           </div>
@@ -120,11 +126,11 @@ function PointsBar({
     <ProgressBar
       value={points}
       max={maxPoints}
-      tone={next ? "green" : "shimmer"}
-      className="h-7 min-w-0 flex-1"
+      tone={next ? "points" : "shimmer"}
+      className="h-7 min-w-0 shrink-0 rounded-sm bg-black/60 @xl:flex-1"
     >
-      <span className="truncate px-2 text-osrs-white">
-        <span className="hidden @xl:inline">Total </span>Points: {points}
+      <span className="truncate px-2 text-lg leading-none text-osrs-white">
+        Total Points: {points}
         <span className="hidden @xl:inline">
           {next
             ? ` – Next unlock in ${next.points - points} points`

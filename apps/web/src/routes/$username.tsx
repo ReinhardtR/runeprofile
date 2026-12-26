@@ -135,6 +135,7 @@ function RouteComponent() {
       profile={profile}
       search={search}
       updateSearch={updateSearch}
+      className="profile-scale"
     />
   );
 

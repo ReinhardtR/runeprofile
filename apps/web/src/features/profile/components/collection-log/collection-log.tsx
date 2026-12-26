@@ -163,9 +163,12 @@ function CollectionLogPanel({
   return (
     <Panel
       title={title}
-      className={cn("@container h-[480px] p-1 text-osrs-orange", className)}
+      className={cn(
+        "@container text-osrs-orange lg:h-[480px] lg:w-full",
+        className,
+      )}
     >
-      <div className="flex h-full flex-col">
+      <div className="flex h-full flex-col px-1.5 pb-1 pt-2 @xl:px-0.5 @xl:pb-0 @xl:pt-0.5">
         <PageSelect
           page={page}
           owned={owned}
@@ -177,7 +180,7 @@ function CollectionLogPanel({
           onPageChange={onPageChange}
           className="hidden @xl:flex"
         />
-        <div className="osrs-well flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 border-2 border-osrs-dark-border @xl:border-x-0 @xl:border-b-0 @xl:border-osrs-border">
           <PageList
             // Remounted per tab, so a new tab starts scrolled to the top.
             key={tab.name}
@@ -185,22 +188,22 @@ function CollectionLogPanel({
             page={page}
             owned={owned}
             onPageChange={onPageChange}
-            className="hidden w-[204px] shrink-0 border-r border-[#3d3c38] @xl:flex"
+            className="hidden w-[260px] shrink-0 @xl:flex"
           />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <header className="flex items-start gap-x-2 border-b border-[#3d3c38] p-2">
-              <div className="min-w-0 flex-1 space-y-1">
-                <h3 className="hidden font-bold @xl:block">{page.name}</h3>
-                <p>
-                  Obtained:{" "}
-                  <span
-                    className={getProgressClass(progress) ?? "text-osrs-yellow"}
-                  >
-                    {progress.obtained}/{progress.total}
-                  </span>
-                </p>
-                <KillCounts killCounts={killCounts} />
-              </div>
+          <div className="flex min-w-0 flex-1 flex-col @xl:border-l-2 @xl:border-osrs-border">
+            <header className="relative border-b-2 border-osrs-dark-border p-1 text-xl leading-none @xl:border-osrs-border">
+              <h3 className="hidden text-2xl font-bold leading-none @xl:block">
+                {page.name}
+              </h3>
+              <KillCounts killCounts={killCounts} />
+              <p>
+                Obtained:{" "}
+                <span
+                  className={getProgressClass(progress) ?? "text-osrs-yellow"}
+                >
+                  {progress.obtained}/{progress.total}
+                </span>
+              </p>
               {hasCombatAchievements && onViewCombatAchievements && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -208,9 +211,13 @@ function CollectionLogPanel({
                       type="button"
                       aria-label={`View ${caBossName} combat achievements`}
                       onClick={() => onViewCombatAchievements(caBossName)}
-                      className="osrs-plate flex h-8 w-11 shrink-0 cursor-pointer items-center justify-center"
+                      className="osrs-plate absolute right-1 top-1 hidden h-7 w-16 cursor-pointer items-center justify-center @xl:flex"
                     >
-                      <img src={CombatAchievementsIcon} alt="" />
+                      <img
+                        src={CombatAchievementsIcon}
+                        alt=""
+                        className="size-5 max-w-none"
+                      />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>View Combat Achievements</TooltipContent>
@@ -220,7 +227,7 @@ function CollectionLogPanel({
             <ScrollArea
               key={page.name}
               className="min-h-0"
-              contentClassName="grid auto-rows-[64px] grid-cols-[repeat(auto-fill,minmax(72px,1fr))] content-start justify-items-center gap-y-1 p-1.5"
+              contentClassName="grid grid-cols-3 content-start justify-items-center p-1 @xl:grid-cols-6"
             >
               {page.items.map((id) => (
                 <LogItem
@@ -256,13 +263,13 @@ function TabList({
         const next = COLLECTION_LOG_TABS.find((t) => t.name === name);
         if (next) onPageChange(next.pages[0].name.toLowerCase());
       }}
-      className={cn("gap-x-px", className)}
+      className={cn("gap-x-1", className)}
     >
       {COLLECTION_LOG_TABS.map(({ name }) => (
         <ToggleGroup.Item
           key={name}
           value={name}
-          className="osrs-tab h-[26px] flex-1 cursor-pointer text-center data-[state=on]:text-osrs-white"
+          className="flex-1 cursor-pointer truncate rounded-t-md border-x border-t-2 border-osrs-border bg-osrs-tab px-2 text-center text-[20px] outline-none hover:bg-osrs-tab-selected/60 focus-visible:text-osrs-white data-[state=on]:bg-osrs-tab-selected"
         >
           {name}
         </ToggleGroup.Item>
@@ -302,7 +309,7 @@ function PageList({
             key={p.name}
             value={p.name}
             className={cn(
-              "shrink-0 cursor-pointer truncate px-1.5 py-[3px] text-start outline-none odd:bg-white/[0.04] hover:bg-white/10 focus-visible:bg-white/10 data-[state=on]:bg-white/[0.17]",
+              "shrink-0 cursor-pointer truncate px-1 text-start text-[20px] outline-none odd:bg-white/5 hover:bg-white/20 focus-visible:bg-white/20 data-[state=on]:bg-white/15",
               getProgressClass(getPageProgress(p, owned)),
             )}
           >
@@ -327,12 +334,12 @@ function PageSelect({
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger
         className={cn(
-          "osrs-button mb-1 flex h-9 w-full shrink-0 cursor-pointer items-center justify-center gap-x-1 font-bold",
+          "osrs-plate flex w-full shrink-0 cursor-pointer items-center justify-center text-lg font-bold",
           className,
         )}
       >
         <span className="truncate">{page.name}</span>
-        <ChevronDown className="size-4" />
+        <ChevronDown className="ml-1 size-6" />
       </PopoverTrigger>
       <PopoverContent className="w-(--radix-popover-trigger-width) p-0">
         <Command>

@@ -88,12 +88,12 @@ export function TasksView({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-1 @xl:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col border-t border-osrs-border @xl:flex-row">
       <button
         type="button"
         aria-expanded={areFiltersOpen}
         onClick={() => setAreFiltersOpen((isOpen) => !isOpen)}
-        className="osrs-button flex h-7 shrink-0 cursor-pointer items-center justify-center gap-x-1.5 @xl:hidden"
+        className="mx-1.5 my-1 flex h-7 shrink-0 cursor-pointer items-center justify-center gap-x-1.5 rounded-sm border-2 border-black bg-black/60 text-[17px] leading-none hover:text-osrs-white @xl:hidden"
       >
         <FilterIcon className="size-3.5" />
         Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
@@ -101,10 +101,13 @@ export function TasksView({
 
       <div
         className={cn(
-          "osrs-well shrink-0 grid-cols-2 content-start gap-x-2 gap-y-3 p-2 @xl:grid @xl:w-[140px] @xl:grid-cols-1",
+          "shrink-0 grid-cols-2 content-start gap-x-2 gap-y-2 p-1.5 pl-2 @xl:grid @xl:w-[140px] @xl:grid-cols-1 @xl:gap-y-4 @xl:border-r @xl:border-osrs-border",
           areFiltersOpen ? "grid" : "hidden",
         )}
       >
+        <h3 className="hidden pt-1 text-center font-bold leading-none @xl:block">
+          Filters
+        </h3>
         <FilterField label="Tier">
           <Select
             aria-label="Tier"
@@ -142,7 +145,7 @@ export function TasksView({
         {activeFilterCount > 0 && (
           <button
             type="button"
-            className="osrs-button col-span-full h-7 cursor-pointer hover:text-osrs-white"
+            className="col-span-full h-7 cursor-pointer rounded-sm border-2 border-black bg-black/60 text-[17px] leading-none hover:text-osrs-white"
             onClick={() =>
               onFiltersChange({
                 tierId: 0,
@@ -175,8 +178,8 @@ function FilterField({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-y-1">
-      <span>{label}:</span>
+    <div className="flex min-w-0 flex-col gap-y-0.5">
+      <span className="text-[15px] leading-none">{label}:</span>
       {children}
     </div>
   );
@@ -200,14 +203,16 @@ function TaskList({
     count: tasks.length,
     getScrollElement: () => scrollRef.current,
     getItemKey: (i) => tasks[i].index,
-    estimateSize: () => 45,
+    estimateSize: () => 52,
     overscan: 12,
   });
 
   return (
-    <ScrollArea className="osrs-well min-h-0" scrollRef={scrollRef}>
+    <ScrollArea className="min-h-0" scrollRef={scrollRef}>
       {tasks.length === 0 ? (
-        <p className="py-8 text-center text-osrs-gray">No tasks found</p>
+        <p className="py-8 text-center text-lg text-osrs-gray">
+          No tasks found
+        </p>
       ) : (
         <div
           className="relative w-full"
@@ -263,15 +268,15 @@ function TaskRow({
       aria-expanded={isExpanded}
       onClick={onToggle}
       className={cn(
-        "group flex w-full cursor-pointer gap-x-2 border-b border-black/60 px-2 py-1.5 text-left outline-none hover:bg-white/10 focus-visible:bg-white/10",
-        isExpanded ? "bg-white/[0.09]" : isStriped && "bg-white/[0.04]",
+        "group flex w-full cursor-pointer gap-x-2 border-b border-osrs-border/30 px-2 py-1 text-left outline-none hover:bg-white/10 focus-visible:bg-white/10",
+        isExpanded ? "bg-white/[0.08]" : isStriped && "bg-white/[0.03]",
       )}
     >
-      <span className="flex h-8 shrink-0 items-center gap-x-1.5">
+      <span className="flex h-[42px] shrink-0 items-center gap-x-2">
         <img
           src={isExpanded ? CollapseIcon : ExpandIcon}
           alt=""
-          className="group-hover:brightness-125"
+          className="size-[18px] object-contain [image-rendering:pixelated] group-hover:brightness-125"
         />
         <GameIcon
           src={
@@ -286,7 +291,7 @@ function TaskRow({
       <span className="flex min-w-0 flex-col justify-center">
         <span
           className={cn(
-            "font-bold",
+            "text-[19px] leading-tight",
             isCompleted ? "text-osrs-green" : "text-osrs-light-gray",
           )}
         >
@@ -309,7 +314,7 @@ function TaskRow({
 
 function TaskDetail({ label, value }: { label: string; value: string }) {
   return (
-    <span>
+    <span className="text-[16px] leading-tight">
       {label}: <span className="text-osrs-white">{value}</span>
     </span>
   );

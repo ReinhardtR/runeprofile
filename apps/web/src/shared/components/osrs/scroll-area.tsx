@@ -108,9 +108,11 @@ export function ScrollArea({
     const track = trackRef.current;
     const thumb = thumbRef.current;
     if (!dragRef.current || !content || !track || !thumb) return;
+    // Rects, not client heights: pointer positions are in scaled pixels too.
     const ratio =
       (content.scrollHeight - content.clientHeight) /
-      (track.clientHeight - thumb.offsetHeight);
+      (track.getBoundingClientRect().height -
+        thumb.getBoundingClientRect().height);
     content.scrollTop =
       dragRef.current.scrollTop + (event.clientY - dragRef.current.y) * ratio;
   };

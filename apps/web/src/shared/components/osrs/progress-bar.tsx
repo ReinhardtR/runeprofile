@@ -1,15 +1,17 @@
 import { cn } from "~/shared/utils";
 
 export type ProgressTone =
-  "red" | "low" | "medium" | "high" | "yellow" | "green" | "shimmer";
+  "red" | "low" | "medium" | "high" | "yellow" | "green" | "points" | "shimmer";
 
 const TONE_CLASS: Record<ProgressTone, string> = {
-  red: "osrs-bar-fill text-osrs-red",
-  low: "osrs-bar-fill text-osrs-diary-low",
-  medium: "osrs-bar-fill text-osrs-diary-med",
-  high: "osrs-bar-fill text-osrs-diary-high",
-  yellow: "osrs-bar-fill text-[#d8c500]",
-  green: "osrs-bar-fill text-osrs-green",
+  red: "bg-osrs-red",
+  low: "bg-osrs-diary-low",
+  medium: "bg-osrs-diary-med",
+  high: "bg-osrs-diary-high",
+  yellow: "bg-osrs-yellow",
+  green: "bg-osrs-green",
+  points:
+    "bg-[linear-gradient(rgb(25,100,25),rgb(40,155,40)_20%,rgb(65,210,65)_45%_55%,rgb(40,155,40)_80%,rgb(25,100,25))]",
   shimmer: "shimmer-bar",
 };
 
@@ -39,7 +41,7 @@ export function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={max}
       className={cn(
-        "relative h-2 w-full overflow-hidden border border-black bg-black/60",
+        "relative h-[10px] w-full overflow-hidden border-2 border-black",
         className,
       )}
     >
@@ -50,7 +52,7 @@ export function ProgressBar({
       {Array.from({ length: segments - 1 }, (_, i) => (
         <div
           key={i}
-          className="absolute inset-y-0 w-px bg-black"
+          className="absolute inset-y-0 w-0.5 bg-black"
           style={{ left: `${((i + 1) / segments) * 100}%` }}
         />
       ))}

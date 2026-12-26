@@ -25,6 +25,7 @@ import {
 import {
   findCollectionLogPage,
   getCollectionLogProgress,
+  getProgressClass,
 } from "~/features/profile/utils/collection-log";
 import {
   aggregateGroupHiscores,
@@ -34,6 +35,7 @@ import {
 import { Footer, Header } from "~/layouts";
 import { UnexpectedErrorPage } from "~/shared/components/UnexpectedErrorPage";
 import { GameIcon } from "~/shared/components/icons";
+import { PanelCount } from "~/shared/components/osrs";
 import { Button } from "~/shared/components/ui/button";
 import { Separator } from "~/shared/components/ui/separator";
 import { getCollectionLogRankIcon } from "~/shared/utils";
@@ -222,16 +224,13 @@ function RouteComponent() {
                 page={currentPage}
                 onPageChange={setCurrentPage}
                 items={mergedItems}
-                className="mt-5"
                 title={
-                  <>
-                    <img
-                      src={getCollectionLogRankIcon(clogProgress.obtained)}
-                      alt=""
-                      className="size-5 object-contain"
-                    />
-                    {clogProgress.obtained}/{clogProgress.total}
-                  </>
+                  <PanelCount
+                    icon={getCollectionLogRankIcon(clogProgress.obtained)}
+                    className={getProgressClass(clogProgress)}
+                  >
+                    {clogProgress.obtained} / {clogProgress.total}
+                  </PanelCount>
                 }
                 itemDistribution={itemDistribution}
                 killCountDistribution={killCountDistribution}

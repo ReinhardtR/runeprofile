@@ -32,10 +32,10 @@ export function QuestList({ data }: { data: Profile["quests"] }) {
   const points = completed.reduce((sum, quest) => sum + quest.points, 0);
 
   return (
-    <div className="flex h-full flex-col gap-y-1">
+    <div className="flex h-full flex-col p-2">
       <div
         className={cn(
-          "flex justify-between px-1 py-1",
+          "flex justify-between text-xl",
           completed.length === quests.length
             ? "text-osrs-green"
             : "text-osrs-orange",
@@ -47,19 +47,24 @@ export function QuestList({ data }: { data: Profile["quests"] }) {
         </span>
       </div>
       <ScrollArea
-        className="osrs-well min-h-0"
-        contentClassName="flex flex-col gap-y-3 p-1.5"
+        className="min-h-0 rounded-xs border-2 border-osrs-dark-border"
+        contentClassName="flex flex-col gap-y-4 p-1.5"
       >
         {SECTIONS.map(({ type, label }) => (
           <section key={type}>
-            <h3 className="pb-1 font-bold text-osrs-orange">{label}</h3>
-            <ul>
+            <h3 className="pb-2 text-[21px] font-bold leading-4 text-osrs-orange">
+              {label}
+            </h3>
+            <ul className="flex flex-col gap-y-[7px]">
               {quests
                 .filter((quest) => quest.type === type)
                 .map((quest) => (
                   <li
                     key={quest.id}
-                    className={cn("py-px", STATE_CLASS[quest.state])}
+                    className={cn(
+                      "text-lg leading-4",
+                      STATE_CLASS[quest.state],
+                    )}
                   >
                     {quest.name}
                   </li>

@@ -18,7 +18,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/shared/components/ui/tooltip";
-import { cn } from "~/shared/utils";
 
 const TABS: readonly { value: ProfileTab; label: string; icon: string }[] = [
   { value: "skills", label: "Skills", icon: SkillsIcon },
@@ -50,33 +49,33 @@ export function StatsPanel({
     <Tabs.Root
       value={activeTab}
       onValueChange={(tab) => onTabChange(tab as ProfileTab)}
-      className={cn("flex flex-col", className)}
+      className={className}
     >
-      <Tabs.List className="flex">
-        {TABS.map(({ value, label, icon }) => (
-          <Tooltip key={value}>
-            {/* The span takes the tooltip's data-state, which would otherwise
-                overwrite the one the tab uses to say it is active. */}
-            <TooltipTrigger asChild>
-              <span className="flex flex-1">
-                <Tabs.Trigger
-                  value={value}
-                  aria-label={label}
-                  className="osrs-stone-tab flex h-9 flex-1 cursor-pointer items-center justify-center outline-none"
-                >
-                  <img
-                    src={icon}
-                    alt=""
-                    className="size-6 object-scale-down [image-rendering:auto]"
-                  />
-                </Tabs.Trigger>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-          </Tooltip>
-        ))}
-      </Tabs.List>
-      <Panel className="h-[328px] p-1">
+      <Panel>
+        <Tabs.List className="absolute inset-x-0 -top-4 z-30 flex justify-center gap-x-4">
+          {TABS.map(({ value, label, icon }) => (
+            <Tooltip key={value}>
+              {/* The span takes the tooltip's data-state, which would otherwise
+                  overwrite the one the tab uses to say it is active. */}
+              <TooltipTrigger asChild>
+                <span>
+                  <Tabs.Trigger
+                    value={value}
+                    aria-label={label}
+                    className="flex size-8 cursor-pointer items-center justify-center brightness-50 drop-shadow-solid outline-none hover:brightness-100 focus-visible:brightness-100 data-[state=active]:brightness-100"
+                  >
+                    <img
+                      src={icon}
+                      alt=""
+                      className={value === "skills" ? "size-7" : undefined}
+                    />
+                  </Tabs.Trigger>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{label}</TooltipContent>
+            </Tooltip>
+          ))}
+        </Tabs.List>
         <Tabs.Content value="skills" className="h-full">
           <Skills data={profile.skills} />
         </Tabs.Content>

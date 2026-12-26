@@ -29,12 +29,14 @@ export function Select<T extends string>({
       <BaseSelect.Trigger
         aria-label={ariaLabel}
         className={cn(
-          "osrs-text osrs-well flex h-5 w-full cursor-pointer items-center text-osrs-orange outline-none hover:text-osrs-white focus-visible:text-osrs-white",
+          "flex h-[26px] w-full cursor-pointer items-stretch border border-osrs-border bg-black/20 font-runescape text-[17px] leading-6 text-osrs-orange outline-none [text-shadow:none] hover:brightness-125 focus-visible:brightness-125",
           className,
         )}
       >
-        <BaseSelect.Value className="flex-1 truncate px-1 text-center" />
-        <BaseSelect.Icon className="osrs-scroll-down">{null}</BaseSelect.Icon>
+        <BaseSelect.Value className="flex-1 truncate pl-2 text-center" />
+        <BaseSelect.Icon className="osrs-scroll-down !h-full">
+          {null}
+        </BaseSelect.Icon>
       </BaseSelect.Trigger>
 
       <BaseSelect.Portal>
@@ -45,14 +47,14 @@ export function Select<T extends string>({
           className="z-50"
           style={{ width: "var(--anchor-width)" }}
         >
-          <BaseSelect.Popup className="osrs-text osrs-well !bg-[#1c1c1b] text-osrs-orange outline-none">
+          <BaseSelect.Popup className="border border-osrs-border bg-[#1f1f1f] font-runescape text-[17px] leading-tight text-osrs-orange outline-none">
             <ScrollArea className="max-h-[220px]">
               <BaseSelect.List>
                 {options.map((option) => (
                   <BaseSelect.Item
                     key={option.value}
                     value={option.value}
-                    className="cursor-pointer px-1.5 py-[3px] outline-none data-[highlighted]:bg-white/10 data-[selected]:text-osrs-white"
+                    className="cursor-pointer px-2 py-[3px] outline-none data-[highlighted]:bg-white/15 data-[selected]:text-osrs-white"
                   >
                     <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText>
                   </BaseSelect.Item>

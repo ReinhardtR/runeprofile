@@ -32,18 +32,18 @@ export function LogItem({
           href={wikiUrl(name)}
           target="_blank"
           rel="noreferrer"
-          className="relative flex h-16 w-[72px] items-center justify-center hover:brightness-125"
+          className="relative hover:brightness-125"
         >
           {quantity > 1 && (
-            <span className="absolute left-0 top-0 z-10 text-osrs-yellow">
+            <span className="absolute left-0 top-0 z-10 text-lg text-osrs-yellow">
               {quantity}
             </span>
           )}
           <ItemIcon
             id={id}
             alt={name}
-            size={72}
-            className={cn("drop-shadow-solid", !owned && "opacity-30")}
+            size={54}
+            className={cn("drop-shadow-2xl", !owned && "opacity-30")}
           />
         </a>
       </TooltipTrigger>

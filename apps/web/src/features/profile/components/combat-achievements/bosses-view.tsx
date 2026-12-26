@@ -37,11 +37,11 @@ export function BossesView({
 
   return (
     <ScrollArea
-      className="osrs-well min-h-0"
-      contentClassName="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] content-start gap-1 p-1"
+      className="min-h-0 border-t border-osrs-border"
+      contentClassName="grid grid-cols-2 content-start gap-1 p-1.5 @xl:grid-cols-6"
     >
       {visible.length === 0 && (
-        <p className="col-span-full py-8 text-center text-osrs-gray">
+        <p className="col-span-full py-8 text-center text-lg text-osrs-gray">
           No bosses found
         </p>
       )}
@@ -51,7 +51,7 @@ export function BossesView({
             <button
               type="button"
               onClick={() => onSelect(boss.name)}
-              className="osrs-plate flex h-[88px] cursor-pointer flex-col items-center justify-between px-1.5 pb-1 pt-2"
+              className="osrs-plate flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5"
             >
               <BossIcon name={boss.name} />
               <ProgressBar
@@ -91,7 +91,7 @@ function BossIcon({ name }: { name: string }) {
     <GameIcon
       src={icon ?? QuestionMarkImage}
       alt={name}
-      size={50}
+      size={40}
       isBase64={!!icon}
       pixelated={!!icon}
     />

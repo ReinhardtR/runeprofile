@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
-import { Pause, Play } from "lucide-react";
+import { Info, Pause, Play } from "lucide-react";
 
 import { Profile } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
@@ -9,6 +9,11 @@ import ClanRankIcons from "~/core/assets/clan-rank-icons.json";
 import { PlayerModel } from "~/features/profile/components/character/player-scene";
 import { GameIcon } from "~/shared/components/icons";
 import { DetailList, Panel } from "~/shared/components/osrs";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "~/shared/components/ui/popover";
 import {
   Tooltip,
   TooltipContent,
@@ -41,56 +46,35 @@ export function CharacterCard({ profile, className }: CharacterCardProps) {
 
   return (
     <Panel className={cn("flex flex-col", className)}>
-      {/* A pool of light, so dark outfits don't sink into the stone. */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_58%,rgb(255_244_214/0.13),transparent)]" />
-
-      <header className="pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-col items-center gap-y-1.5">
-        <div className="flex items-center gap-x-2">
-          <GameIcon
-            src={accountTypeIcon}
-            alt={accountType.name}
-            size={26}
-            className="drop-shadow-solid"
-          />
-          <h1 className="osrs-title text-osrs-white">{username}</h1>
-        </div>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <p
-              className="pointer-events-auto cursor-default text-osrs-light-gray"
-              suppressHydrationWarning
-            >
-              Updated {formatRelativeTime(profile.updatedAt)}
-            </p>
-          </TooltipTrigger>
-          <TooltipContent>
-            <DetailList
-              rows={[
-                { label: "Created", value: formatDate(profile.createdAt) },
-                { label: "Updated", value: formatDate(profile.updatedAt) },
-              ]}
-            />
-          </TooltipContent>
-        </Tooltip>
+      <header className="pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-xl font-bold leading-none text-osrs-white">
+        <GameIcon
+          src={accountTypeIcon}
+          alt={accountType.name}
+          size={18}
+          className="drop-shadow-solid"
+        />
+        <h1>{username}</h1>
       </header>
 
-      <div className="relative min-h-0 flex-1 pt-10">
-        <PlayerModel username={username} isAnimating={isAnimating} />
+      <div className="relative min-h-0 flex-1">
+        <div className="profile-unscaled absolute inset-0">
+          <PlayerModel username={username} isAnimating={isAnimating} />
+        </div>
       </div>
 
-      <footer className="pointer-events-none absolute inset-x-2 bottom-2 z-20 flex items-end justify-between gap-x-2">
+      <div className="absolute bottom-4 left-4 z-20 flex flex-col gap-y-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
               aria-label={isAnimating ? "Pause animation" : "Play animation"}
               onClick={() => setIsAnimating(!isAnimating)}
-              className="osrs-button pointer-events-auto flex size-7 shrink-0 cursor-pointer items-center justify-center text-osrs-orange"
+              className={cn(OVERLAY_CLASS, "cursor-pointer p-1")}
             >
               {isAnimating ? (
-                <Pause className="size-3.5" fill="currentColor" />
+                <Pause className="size-4" />
               ) : (
-                <Play className="size-3.5" fill="currentColor" />
+                <Play className="size-4" />
               )}
             </button>
           </TooltipTrigger>
@@ -98,40 +82,64 @@ export function CharacterCard({ profile, className }: CharacterCardProps) {
             {isAnimating ? "Pause animation" : "Play animation"}
           </TooltipContent>
         </Tooltip>
+        <Popover>
+          <PopoverTrigger
+            aria-label="Profile dates"
+            className={cn(OVERLAY_CLASS, "cursor-pointer p-1")}
+          >
+            <Info className="size-4" />
+          </PopoverTrigger>
+          <PopoverContent className="w-[260px] px-2.5 py-1.5" side="top">
+            <DetailList
+              rows={[
+                { label: "Created", value: formatDate(profile.createdAt) },
+                {
+                  label: "Updated",
+                  value: formatRelativeTime(profile.updatedAt),
+                },
+              ]}
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
 
-        <div className="flex min-w-0 flex-col items-end gap-y-1">
-          {groupName && (
-            <Link
-              to="/group/$name"
-              params={{ name: groupName }}
-              className={AFFILIATION_CLASS}
-            >
-              <GameIcon src={accountTypeIcon} alt="Group" size={13} />
-              <span className="truncate">{groupName}</span>
-            </Link>
-          )}
-          {clan && (
-            <Link
-              to="/clan/$name"
-              params={{ name: clan.name }}
-              title={clan.title}
-              className={AFFILIATION_CLASS}
-            >
-              <GameIcon
-                src={
-                  ClanRankIcons[String(clan.icon) as keyof typeof ClanRankIcons]
-                }
-                alt={clan.title}
-                size={13}
-              />
-              <span className="truncate">{clan.name}</span>
-            </Link>
-          )}
-        </div>
-      </footer>
+      <div className="absolute bottom-4 right-4 z-20 flex max-w-[180px] flex-col gap-y-1">
+        {groupName && (
+          <Link
+            to="/group/$name"
+            params={{ name: groupName }}
+            className={AFFILIATION_CLASS}
+          >
+            <GameIcon src={accountTypeIcon} alt="Group" size={16} />
+            <span className="truncate">{groupName}</span>
+          </Link>
+        )}
+        {clan && (
+          <Link
+            to="/clan/$name"
+            params={{ name: clan.name }}
+            title={clan.title}
+            className={AFFILIATION_CLASS}
+          >
+            <GameIcon
+              src={
+                ClanRankIcons[String(clan.icon) as keyof typeof ClanRankIcons]
+              }
+              alt={clan.title}
+              size={16}
+            />
+            <span className="truncate">{clan.name}</span>
+          </Link>
+        )}
+      </div>
     </Panel>
   );
 }
 
-const AFFILIATION_CLASS =
-  "osrs-button pointer-events-auto flex h-7 max-w-full items-center gap-x-1.5 px-1.5 text-osrs-orange hover:text-osrs-white";
+const OVERLAY_CLASS =
+  "rounded-md border border-border bg-background/80 text-osrs-orange transition-colors hover:border-primary";
+
+const AFFILIATION_CLASS = cn(
+  OVERLAY_CLASS,
+  "flex items-center gap-x-2 px-4 py-1 font-bold hover:bg-background hover:underline",
+);
