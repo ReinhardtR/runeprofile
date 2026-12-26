@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 
-import { Database, accounts, clanPages, supporters } from "@runeprofile/db";
+import { Database, accounts, supporters } from "@runeprofile/db";
 import {
   Cosmetics,
   MAX_PATREON_PROFILES,
@@ -12,6 +12,7 @@ import {
 import {
   RuneProfileAccountNotFoundError,
   RuneProfileClanPageElsewhereError,
+  RuneProfilePatreonStateError,
   RuneProfileSupportRequiredError,
 } from "~/lib/errors";
 
@@ -156,6 +157,13 @@ const lockPatreon = (tx: Tx, userId: string) =>
     sql`select pg_advisory_xact_lock(hashtextextended(${`patreon:${userId}`}, 0))`,
   );
 
+/** The database allows one at a time, so before another one gets it. */
+const releaseClanPage = (tx: Tx, patreonUserId: string) =>
+  tx
+    .update(supporters)
+    .set({ hasPatreonClanPage: false })
+    .where(eq(supporters.patreonUserId, patreonUserId));
+
 const NO_PATREON = {
   patreonUserId: null,
   patreonTier: null,
@@ -177,8 +185,9 @@ export async function linkPatreon(
   return db.transaction(async (tx) => {
     await lockPatreon(tx, patreon.userId);
     let others = await getOtherProfiles(tx, accountId, patreon.userId);
-    const tier =
-      patreon.tier === undefined ? (others[0]?.tier ?? null) : patreon.tier;
+    const tier = patreon.tier === undefined ? others[0]?.tier : patreon.tier;
+    // All of them were disconnected meanwhile, so we can't know the tier.
+    if (tier === undefined) throw RuneProfilePatreonStateError;
 
     if (others.length >= MAX_PATREON_PROFILES) {
       const replaced = others.find(({ username }) => username === replace);
@@ -192,14 +201,24 @@ export async function linkPatreon(
     }
 
     // A clan page from before comes back, unless the other profile has one.
-    const page = await tx.query.clanPages.findFirst({
-      where: eq(clanPages.accountId, accountId),
-      columns: { accountId: true },
+    // Free clan perks don't need the Patreon for that.
+    const own = await tx.query.accounts.findFirst({
+      where: eq(accounts.id, accountId),
+      columns: {},
+      with: {
+        clanPage: { columns: { accountId: true } },
+        supporter: { columns: { hasFreeClanPerks: true } },
+      },
     });
+    const hasPatreonClanPage =
+      !!own?.clanPage &&
+      !own.supporter?.hasFreeClanPerks &&
+      !others.some((o) => o.hasClanPage && !o.hasFreeClanPerks);
+    if (hasPatreonClanPage) await releaseClanPage(tx, patreon.userId);
     const link = {
       patreonUserId: patreon.userId,
       patreonTier: tier,
-      hasPatreonClanPage: !!page && !others.some((other) => other.hasClanPage),
+      hasPatreonClanPage,
     };
     await tx
       .insert(supporters)
@@ -240,15 +259,7 @@ export async function coverClanPage(
   await lockPatreon(tx, patreonUserId);
   if (!move && (await getClanPageElsewhere(tx, accountId, patreonUserId)))
     throw RuneProfileClanPageElsewhereError;
-  await tx
-    .update(supporters)
-    .set({ hasPatreonClanPage: false })
-    .where(
-      and(
-        eq(supporters.patreonUserId, patreonUserId),
-        ne(supporters.accountId, accountId),
-      ),
-    );
+  await releaseClanPage(tx, patreonUserId);
   await tx
     .update(supporters)
     .set({ hasPatreonClanPage: true })

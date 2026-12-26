@@ -505,6 +505,16 @@ describe("connecting Patreon", () => {
       expect((await replace(carol, "Alice")).status).toBe(200);
     });
 
+    test("starts over when the others were disconnected while choosing", async () => {
+      const { carol } = await fill();
+      await db
+        .update(supporters)
+        .set({ patreonUserId: null, patreonTier: null });
+      const { body } = await replace(carol, "Alice");
+      expect(body.code).toBe("PatreonStateMismatch");
+      expect(await tierOf(CAROL)).toBeUndefined();
+    });
+
     test("connecting a profile again doesn't count twice", async () => {
       const alice = await logIn(ALICE);
       await connect(alice, "u1", ["3"]);

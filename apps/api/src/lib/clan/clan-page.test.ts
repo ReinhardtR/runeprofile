@@ -416,6 +416,35 @@ describe("two profiles on one Patreon", () => {
     ).rejects.toThrow();
   });
 
+  test("free clan perks don't take it when connecting", async () => {
+    await db.insert(clanPages).values([
+      { accountId: OWNER, clanName: "The Pax", status: "approved" },
+      { accountId: DEPUTY, clanName: "Second", status: "approved" },
+    ]);
+    await share();
+    const setFree = (hasFreeClanPerks: boolean) =>
+      db
+        .update(supporters)
+        .set({ hasFreeClanPerks })
+        .where(eq(supporters.accountId, OWNER));
+    const patreon = { userId: "u1", tier: "clan" } as const;
+    await setFree(true);
+    await linkPatreon(db, OWNER, patreon);
+    await linkPatreon(db, DEPUTY, patreon);
+    expect(await publicPage()).not.toBeNull();
+    expect(await publicPage("Second")).not.toBeNull();
+
+    // Or keep it, when they were given later.
+    await unlinkPatreon(db, DEPUTY);
+    await setFree(false);
+    await linkPatreon(db, OWNER, patreon);
+    expect(await coveredOf(OWNER)).toBe(true);
+    await setFree(true);
+    await linkPatreon(db, DEPUTY, patreon);
+    expect(await publicPage("Second")).not.toBeNull();
+    expect(await publicPage()).not.toBeNull();
+  });
+
   test("free clan perks leave the Patreon for the other one", async () => {
     await share();
     await save(await logIn(OWNER));
