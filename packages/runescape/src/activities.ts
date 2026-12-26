@@ -12,6 +12,7 @@ export const ActivityEventType = {
   XP_MILESTONE: "xp_milestone",
   VALUABLE_DROP: "valuable_drop",
   PET_OBTAINED: "pet_obtained",
+  KC_MILESTONE: "kc_milestone",
 } as const;
 
 export type ActivityEventTypeValue =
@@ -128,6 +129,15 @@ export const PetObtainedEventSchema = z.object({
   }),
 });
 export type PetObtainedEvent = z.infer<typeof PetObtainedEventSchema>;
+export const KcMilestoneEventSchema = z.object({
+  type: z.literal(ActivityEventType.KC_MILESTONE),
+  data: z.object({
+    /** The boss or activity's name on the hiscores. */
+    boss: z.string(),
+    kc: z.number(),
+  }),
+});
+export type KcMilestoneEvent = z.infer<typeof KcMilestoneEventSchema>;
 
 export const ActivityEventSchema = z.discriminatedUnion("type", [
   LevelUpEventSchema,
@@ -141,6 +151,7 @@ export const ActivityEventSchema = z.discriminatedUnion("type", [
   XpMilestoneEventSchema,
   ValuableDropEventSchema,
   PetObtainedEventSchema,
+  KcMilestoneEventSchema,
 ]);
 
 export type ActivityEvent = z.infer<typeof ActivityEventSchema>;

@@ -10,6 +10,7 @@ export * from "./drop-luck";
 export * from "./drop-rates";
 export * from "./frontpage-event";
 export * from "./hiscores";
+export * from "./kc-milestones";
 export * from "./loot-sources";
 export * from "./pets";
 export * from "./quests";

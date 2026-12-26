@@ -7,6 +7,7 @@ import {
   CombatAchievementTaskCompletedEvent,
   CombatAchievementTierCompletedEvent,
   CombatAchievementTierReachedEvent,
+  KcMilestoneEvent,
   LevelUpEvent,
   MaxedEvent,
   NewItemObtainedEvent,
@@ -18,6 +19,7 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
 
@@ -25,6 +27,7 @@ import {
   buildActivityUrl,
   buildPlayerTitle,
   getAchievementDiaryIconUrl,
+  getBossIconUrl,
   getCombatAchievementIconUrl,
   getItemIconUrl,
   getItemName,
@@ -65,6 +68,8 @@ export function createActivityEmbed(params: {
       return createLevelUpEmbed({ ...common, event: activity });
     case "xp_milestone":
       return createXpMilestoneEmbed({ ...common, event: activity });
+    case "kc_milestone":
+      return createKcMilestoneEmbed({ ...common, event: activity });
     case "quest_completed":
       return createQuestCompletedEmbed({ ...common, event: activity });
     case "achievement_diary_tier_completed":
@@ -165,6 +170,24 @@ function createXpMilestoneEmbed(params: EmbedParams<XpMilestoneEvent>): Embed {
     .thumbnail({ url: getSkillIconUrl(name) })
     .footer({ text: "XP Milestone" })
     .color(0x3498db); // Blue
+}
+
+function createKcMilestoneEmbed(params: EmbedParams<KcMilestoneEvent>): Embed {
+  const { discordApplicationId, event, rsn, accountType, url } = params;
+  const { boss, kc } = event.data;
+  const name = getKcBossName(boss);
+
+  return new Embed()
+    .title(buildPlayerTitle({ discordApplicationId, rsn, accountType }))
+    .url(url)
+    .description(
+      kc === 1
+        ? `Got their **first KC** at **${name}**`
+        : `Reached **${numberWithDelimiter(kc)} KC** at **${name}**`,
+    )
+    .thumbnail({ url: getBossIconUrl(boss) })
+    .footer({ text: "KC Milestone" })
+    .color(0x2dd4bf); // Teal
 }
 
 function createQuestCompletedEmbed(

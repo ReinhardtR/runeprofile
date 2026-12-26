@@ -2,7 +2,16 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { Database, bossRecords } from "@runeprofile/db";
-import { COLLECTION_LOG_TABS, CollectionLogPage } from "@runeprofile/runescape";
+import {
+  BossKillCounts,
+  COLLECTION_LOG_TABS,
+  CollectionLogPage,
+  KcMilestoneEvent,
+  getBossKillCounts,
+  getKcMilestonePassed,
+} from "@runeprofile/runescape";
+
+import { addActivities } from "~/lib/activity-log/add-activities";
 
 // Chat Commands keys are lowercase boss names ("theatre of blood hard mode").
 // Bounded so a client can't grow the row without limit.
@@ -45,6 +54,8 @@ export const bossRecordsInputSchema = {
   ),
 };
 
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
 export type BossRecordsInput = {
   killCounts?: Record<string, number>;
   personalBests?: Record<string, number>;
@@ -55,43 +66,167 @@ export type BossRecords = {
   personalBests: Record<string, number>;
 };
 
+// More at once is a player catching up (counts from another computer, say),
+// not someone passing them just now.
+const MAX_MILESTONES_AT_ONCE = 5;
+
 /**
- * Merges the reported values into the account's stored records. Keys are
- * never removed: Chat Commands only adds or overwrites them, and a client
- * that reports nothing (plugin disabled, fresh install) must not wipe them.
+ * Raises the highest known counts to the reported ones, and gives an event
+ * for every boss that passed a milestone on the way.
+ *
+ * The first count seen for a boss is only a starting point: there is no
+ * telling when its milestones were passed. The exception is a count of 1
+ * with `isFirstKill`, which can only be the first kill itself.
+ */
+function raiseHighestKillCounts(
+  previous: BossKillCounts,
+  reported: BossKillCounts,
+  isFirstKill: boolean,
+): { highest: BossKillCounts; events: KcMilestoneEvent[] } {
+  const highest = { ...previous };
+  const events: KcMilestoneEvent[] = [];
+
+  for (const [boss, newKc] of Object.entries(reported)) {
+    const oldKc = previous[boss] ?? (isFirstKill && newKc === 1 ? 0 : newKc);
+    highest[boss] = Math.max(previous[boss] ?? 0, newKc);
+
+    const kc = getKcMilestonePassed(boss, oldKc, newKc);
+    if (kc !== undefined) {
+      events.push({ type: "kc_milestone", data: { boss, kc } });
+    }
+  }
+
+  return {
+    highest,
+    events: events.length > MAX_MILESTONES_AT_ONCE ? [] : events,
+  };
+}
+
+const isSubset = (
+  part: Record<string, number>,
+  whole: Record<string, number>,
+) => Object.entries(part).every(([key, value]) => whole[key] === value);
+
+/**
+ * Merges the reported values into the account's stored records and logs the
+ * KC milestones they passed. Keys are never removed: Chat Commands only adds
+ * or overwrites them, and a client that reports nothing (plugin disabled,
+ * fresh install) must not wipe them.
  *
  * Skips the write when nothing changed, so routine syncs don't churn the row.
  * The account must exist (the row references it).
  */
-export async function upsertBossRecords(
+export async function recordBossRecords(
   db: Database,
   accountId: string,
   input: BossRecordsInput,
-): Promise<void> {
+  options: { forceResync: boolean } = { forceResync: false },
+): Promise<KcMilestoneEvent[]> {
   const killCounts = input.killCounts ?? {};
   const personalBests = input.personalBests ?? {};
   if (
     Object.keys(killCounts).length === 0 &&
     Object.keys(personalBests).length === 0
   ) {
-    return;
+    return [];
   }
 
-  await db
-    .insert(bossRecords)
-    .values({ accountId, killCounts, personalBests })
-    .onConflictDoUpdate({
-      target: bossRecords.accountId,
-      set: {
-        killCounts: sql`${bossRecords.killCounts} || excluded.kill_counts`,
-        personalBests: sql`${bossRecords.personalBests} || excluded.personal_bests`,
+  const stored = await getBossRecords(db, accountId);
+  if (
+    stored &&
+    isSubset(killCounts, stored.killCounts) &&
+    isSubset(personalBests, stored.personalBests) &&
+    !options.forceResync
+  ) {
+    return [];
+  }
+
+  return db.transaction(async (tx) => {
+    const row = await lockBossRecords(tx, accountId);
+    const known = getBossKillCounts(row.killCounts);
+    const previous = row.highestKillCounts ?? known;
+    const reported = getBossKillCounts(killCounts);
+    // Lower than last time: another computer, where a 1 may be years old.
+    const isBehind = Object.entries(reported).some(
+      ([boss, kc]) => kc < (known[boss] ?? 0),
+    );
+    const { highest, events } = raiseHighestKillCounts(
+      previous,
+      reported,
+      Object.keys(known).length > 0 && !isBehind,
+    );
+
+    await tx
+      .update(bossRecords)
+      .set({
+        killCounts: sql`${bossRecords.killCounts} || ${JSON.stringify(killCounts)}::jsonb`,
+        personalBests: sql`${bossRecords.personalBests} || ${JSON.stringify(personalBests)}::jsonb`,
+        // A force resync also corrects counts that were wrongly too high.
+        highestKillCounts: options.forceResync
+          ? { ...previous, ...reported }
+          : highest,
         updatedAt: sql`now()`,
-      },
-      setWhere: sql`not (
-        ${bossRecords.killCounts} @> excluded.kill_counts
-        and ${bossRecords.personalBests} @> excluded.personal_bests
-      )`,
-    });
+      })
+      .where(eq(bossRecords.accountId, accountId));
+
+    if (options.forceResync || events.length === 0) return [];
+    await addActivities(tx, { accountId, activities: events });
+    return events;
+  });
+}
+
+/**
+ * Logs the KC milestones passed according to the hiscores, for players whose
+ * plugin reports no kill counts.
+ */
+export async function recordHiscoreKillCounts(
+  db: Database,
+  accountId: string,
+  reported: BossKillCounts,
+): Promise<KcMilestoneEvent[]> {
+  return db.transaction(async (tx) => {
+    const row = await lockBossRecords(tx, accountId);
+    const previous = row.highestKillCounts ?? getBossKillCounts(row.killCounts);
+    // The hiscores hide low counts, so a boss showing up is no first kill.
+    const { highest, events } = raiseHighestKillCounts(
+      previous,
+      reported,
+      false,
+    );
+    if (isSubset(highest, previous)) return [];
+
+    await tx
+      .update(bossRecords)
+      .set({ highestKillCounts: highest })
+      .where(eq(bossRecords.accountId, accountId));
+
+    if (events.length > 0) {
+      await addActivities(tx, { accountId, activities: events });
+    }
+    return events;
+  });
+}
+
+/** Locked, so two syncs at once cannot both log the same milestone. */
+async function lockBossRecords(tx: Transaction, accountId: string) {
+  const lock = () =>
+    tx
+      .select({
+        killCounts: bossRecords.killCounts,
+        highestKillCounts: bossRecords.highestKillCounts,
+      })
+      .from(bossRecords)
+      .where(eq(bossRecords.accountId, accountId))
+      .for("update");
+  const [row] = await lock();
+  if (row) return row;
+
+  // There is nothing to lock yet, so make it.
+  await tx
+    .insert(bossRecords)
+    .values({ accountId, killCounts: {}, personalBests: {} })
+    .onConflictDoNothing();
+  return (await lock())[0]!;
 }
 
 export async function getBossRecords(

@@ -12,11 +12,13 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
 
 import { getProfileActivities } from "~/core/api";
 import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
+import HiscoreIcons from "~/core/assets/hiscore-icons.json";
 import AchievementDiaryIcon from "~/core/assets/icons/achievement-diaries.png";
 import QuestIcon from "~/core/assets/icons/quest.png";
 import MiscIcons from "~/core/assets/misc-icons.json";
@@ -80,6 +82,7 @@ const ACTIVITY_TYPE_LABELS: Partial<Record<ActivityEventTypeValue, string>> = {
   [ActivityEventType.XP_MILESTONE]: "XP Milestone",
   [ActivityEventType.VALUABLE_DROP]: "Valuable Drop",
   [ActivityEventType.PET_OBTAINED]: "Pet",
+  [ActivityEventType.KC_MILESTONE]: "KC Milestone",
 };
 
 export function ProfileActivities({
@@ -339,6 +342,33 @@ const ProfileActivityRenderMap = {
             })}
           >
             {numberWithAbbreviation(event.data.xp)} XP in {event.data.name}
+          </span>
+        </ProfileActivityContent>
+      </>
+    );
+  },
+  [ActivityEventType.KC_MILESTONE]: (
+    event: Extract<
+      ProfileActivityEvent,
+      { type: typeof ActivityEventType.KC_MILESTONE }
+    >,
+  ) => {
+    const { boss, kc } = event.data;
+    const bossName = getKcBossName(boss);
+    return (
+      <>
+        <ActivityIcon>
+          <GameIcon
+            src={HiscoreIcons[boss as keyof typeof HiscoreIcons]}
+            alt={bossName}
+            size={26}
+            className="drop-shadow-solid-sm"
+          />
+        </ActivityIcon>
+        <ProfileActivityContent createdAt={event.createdAt}>
+          <span>{kc === 1 ? "Got" : "Reached"}</span>
+          <span className="text-secondary-foreground">
+            {kc === 1 ? "first" : numberWithDelimiter(kc)} KC at {bossName}
           </span>
         </ProfileActivityContent>
       </>
