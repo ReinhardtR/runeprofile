@@ -25,7 +25,6 @@ function event(
     clogItemIds,
     purpleItemIds,
     launchesAt: null,
-    trailerUrl: null,
   };
 }
 

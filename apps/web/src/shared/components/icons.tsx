@@ -20,6 +20,25 @@ export function DiscordIcon({ className }: { className?: string }) {
   );
 }
 
+/** Patreon's symbol on a tile, in Patreon's own colour. */
+export function PatreonIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+    >
+      <rect width="24" height="24" rx="5.5" fill="#ff424d" />
+      <path
+        transform="translate(5 4.4) scale(.61)"
+        fill="#fff"
+        d="M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.231 1.093 7.391 1.046 11.54c-.039 3.411.302 12.396 5.369 12.46 3.765.047 4.326-4.804 6.068-7.141 1.24-1.662 2.836-2.132 4.801-2.618 3.376-.836 5.678-3.501 5.673-7.031Z"
+      />
+    </svg>
+  );
+}
+
 interface GameIconProps {
   /** Base64 image data or full data URL; renders nothing when missing */
   src: string | undefined | null;

@@ -8,8 +8,6 @@ export type FrontpageEvent = {
   purpleItemIds: number[];
   // ISO timestamp for the teaser countdown; null hides it.
   launchesAt: string | null;
-  // Linked from the hero's "Watch the trailer" button.
-  trailerUrl: string | null;
 };
 
 // The themed event the frontpage hero shows, or null for the default hero.
@@ -20,7 +18,6 @@ export const FRONTPAGE_EVENT: FrontpageEvent | null = {
   // Obligator, Ascension crossbows, Zorya's tome, Rondache, Horn of Bran.
   purpleItemIds: [34717, 34681, 34727, 34719, 34679],
   launchesAt: "2026-10-20T11:00:00Z",
-  trailerUrl: "https://www.youtube.com/watch?v=loH7UPjhWyw",
 };
 
 export function isFrontpageEventLive(event: FrontpageEvent): boolean {
