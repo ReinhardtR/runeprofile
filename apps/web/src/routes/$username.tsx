@@ -368,6 +368,7 @@ export function ProfileContent({
                 })
               }
               data={profile.items}
+              nonHiscoreKillCounts={profile.nonHiscoreKillCounts}
               personalBests={profile.personalBests}
               personalBestTables={profile.personalBestTables}
             />

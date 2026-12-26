@@ -102,6 +102,7 @@ export function CollectionLog({
   onPageChange,
   onNavigateToCaBoss,
   data,
+  nonHiscoreKillCounts,
   personalBests = [],
   personalBestTables = [],
   mode = "single",
@@ -114,6 +115,7 @@ export function CollectionLog({
   onPageChange: (page: string) => void;
   onNavigateToCaBoss?: (bossName: string) => void;
   data: Profile["items"];
+  nonHiscoreKillCounts?: Profile["nonHiscoreKillCounts"];
   personalBests?: Profile["personalBests"];
   personalBestTables?: Profile["personalBestTables"];
   mode?: "single" | "group";
@@ -181,12 +183,9 @@ export function CollectionLog({
   const itemsCount = items.length;
 
   const killCounts = React.useMemo(() => {
-    const hiscoreKillCounts = getHiscoreKillCounts(currentPage);
-    if (hiscoreKillCounts.length === 0) return [];
-
     // If we have kill count distribution (group mode), use that
     if (killCountDistribution) {
-      return hiscoreKillCounts.map(([, kcLabel]) => {
+      return getHiscoreKillCounts(currentPage).map(([, kcLabel]) => {
         const distribution = killCountDistribution.get(kcLabel);
         if (!distribution) {
           return {
@@ -209,10 +208,28 @@ export function CollectionLog({
       });
     }
 
-    // Single player mode - use hiscores query
-    return hiscoreKillCounts.map(([hiscoreName, kcLabel]) => {
+    // Single player mode - use hiscores query, or what the plugin uploaded for
+    // counts that aren't on the hiscores (left out when we don't have one)
+    return (currentPage.counters ?? []).flatMap((counter) => {
+      if (counter.type !== "kc") return [];
+
+      if (!counter.hiscore) {
+        const uploaded = nonHiscoreKillCounts?.find(
+          (kc) => kc.page === currentPage.name && kc.label === counter.label,
+        );
+        return uploaded
+          ? [
+              {
+                label: counter.label,
+                count: uploaded.count,
+                distribution: undefined,
+              },
+            ]
+          : [];
+      }
+
       const hiscoreEntry = hiscoresQuery.data?.activities.find(
-        (activity) => activity.name === hiscoreName,
+        (activity) => activity.name === counter.hiscore,
       );
 
       let killCount;
@@ -222,13 +239,16 @@ export function CollectionLog({
         killCount = -1;
       }
 
-      return {
-        label: kcLabel,
-        count: killCount,
-        distribution: undefined,
-      };
+      return [
+        { label: counter.label, count: killCount, distribution: undefined },
+      ];
     });
-  }, [hiscoresQuery.data, currentPage, killCountDistribution]);
+  }, [
+    hiscoresQuery.data,
+    currentPage,
+    killCountDistribution,
+    nonHiscoreKillCounts,
+  ]);
 
   const pagePersonalBests = personalBests.filter(
     (pb) => pb.page === currentPage.name,

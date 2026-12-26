@@ -12,6 +12,7 @@ import {
   getBossRecords,
   recordBossRecords,
   recordHiscoreKillCounts,
+  resolveNonHiscoreKillCounts,
   resolvePageCounters,
   resolvePersonalBestTables,
   resolvePersonalBests,
@@ -305,6 +306,34 @@ describe("resolvePageCounters", () => {
     expect(
       resolvePageCounters(page("Royal Titans"), records).map((c) => c.value),
     ).toEqual([7, 95]);
+  });
+});
+
+describe("resolveNonHiscoreKillCounts", () => {
+  test("returns only known kill counts that aren't on the hiscores", () => {
+    expect(
+      resolveNonHiscoreKillCounts({
+        killCounts: {
+          "hunter rumours": 1204,
+          "hallowed sepulchre": 310,
+          // On the hiscores, so the website reads it there.
+          zulrah: 50,
+          "some made up boss": 4,
+        },
+      }),
+    ).toEqual([
+      {
+        page: "Hallowed Sepulchre",
+        label: "Grand Hallowed Coffins opened",
+        count: 310,
+      },
+      { page: "Hunter Guild", label: "Rumours Completed", count: 1204 },
+    ]);
+  });
+
+  test("is empty without records", () => {
+    expect(resolveNonHiscoreKillCounts(null)).toEqual([]);
+    expect(resolveNonHiscoreKillCounts({ killCounts: {} })).toEqual([]);
   });
 });
 
