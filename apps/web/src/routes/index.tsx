@@ -79,6 +79,7 @@ function ProfileExample({
   const profile = {
     ...PgnProfileSnapshot,
     nameContested: false,
+    nonHiscoreKillCounts: [],
     personalBests: [],
     personalBestTables: [],
   } as Profile;

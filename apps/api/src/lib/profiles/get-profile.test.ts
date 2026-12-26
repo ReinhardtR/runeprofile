@@ -26,7 +26,7 @@ beforeAll(async () => {
     .values([account("a", "Has Times"), account("b", "No Times")]);
   await db.insert(bossRecords).values({
     accountId: "a".repeat(28),
-    killCounts: { zulrah: 10 },
+    killCounts: { zulrah: 10, "hunter rumours": 1204, "made up kc": 7 },
     personalBests: {
       zulrah: 45.6,
       "theatre of blood 3 players": 1018.8,
@@ -56,8 +56,16 @@ test("a profile carries its personal bests, without made up names", async () => 
   expect(json).not.toContain("a".repeat(28));
 });
 
+test("a profile carries the kill counts the hiscores don't have", async () => {
+  const profile = await getProfileByUsername(db, "has times");
+  expect(profile.nonHiscoreKillCounts).toEqual([
+    { page: "Hunter Guild", label: "Rumours Completed", count: 1204 },
+  ]);
+});
+
 test("a profile without boss records has none", async () => {
   const profile = await getProfileByUsername(db, "No Times");
+  expect(profile.nonHiscoreKillCounts).toEqual([]);
   expect(profile.personalBests).toEqual([]);
   expect(profile.personalBestTables).toEqual([]);
 });

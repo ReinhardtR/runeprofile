@@ -275,6 +275,34 @@ const PAGES: CollectionLogPage[] = COLLECTION_LOG_TABS.flatMap(
   (tab) => tab.pages,
 );
 
+export type PageKillCount = {
+  page: string;
+  label: string;
+  count: number;
+};
+
+/**
+ * The kill counts collection log pages have a line for but the hiscores don't,
+ * such as Hunter rumours. The website reads the others from the hiscores.
+ * Only known names are returned, for the same reason as personal bests below.
+ */
+export function resolveNonHiscoreKillCounts(
+  records: Pick<BossRecords, "killCounts"> | null,
+): PageKillCount[] {
+  if (!records) return [];
+  return PAGES.flatMap((page) => {
+    const counters = (page.counters ?? []).filter(
+      (counter) => counter.type === "kc" && !counter.hiscore,
+    );
+    return resolvePageCounters(
+      { counters },
+      { killCounts: records.killCounts, personalBests: {} },
+    ).flatMap(({ label, value }) =>
+      value === null ? [] : [{ page: page.name, label, count: value }],
+    );
+  });
+}
+
 export type PagePersonalBest = {
   page: string;
   label: string;
