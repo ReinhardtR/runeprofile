@@ -137,28 +137,6 @@ export const bossRecordsRelations = relations(bossRecords, ({ one }) => ({
   }),
 }));
 
-// Players to look up on the hiscores for KC milestones, because their plugin
-// reports no kill counts. Null `nextCheckAt` means nothing is due.
-export const hiscoreChecks = t.pgTable(
-  "hiscore_checks",
-  {
-    accountId: t
-      .text()
-      .notNull()
-      .primaryKey()
-      .references(account, { onDelete: "cascade" }),
-    nextCheckAt: t.timestamp({ mode: "string" }),
-    failedAttempts: t.smallint().notNull().default(0),
-    lastFinishedAt: t.timestamp({ mode: "string" }),
-  },
-  (table) => [
-    t
-      .index("hiscore_checks_next_check_at_index")
-      .on(table.nextCheckAt)
-      .where(sql`${table.nextCheckAt} is not null`),
-  ],
-);
-
 export const items = t.pgTable(
   "items",
   {
