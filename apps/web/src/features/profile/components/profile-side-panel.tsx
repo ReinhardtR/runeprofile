@@ -19,7 +19,7 @@ import { isSearchDialogOpenAtom } from "~/features/search";
 import { DiscordIcon, KofiIcon } from "~/shared/components/icons";
 import { Button, ButtonProps } from "~/shared/components/ui/button";
 import { ScrollArea } from "~/shared/components/ui/scroll-area";
-import { Sheet, SheetContent } from "~/shared/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "~/shared/components/ui/sheet";
 import {
   Tooltip,
   TooltipContent,
@@ -40,6 +40,8 @@ export function ProfileSidePanel({
   const [isHiscoresOpen, setIsHiscoresOpen] = React.useState(false);
   const [isActivitiesOpen, setIsActivitiesOpen] = React.useState(false);
 
+  const railRef = React.useRef<HTMLDivElement>(null);
+
   const hiscoresQuery = useQuery(
     hiscoresQueryOptions({
       username,
@@ -49,7 +51,10 @@ export function ProfileSidePanel({
 
   return (
     <>
-      <div className="w-16 bg-card flex flex-col items-center py-2 px-1 z-50 gap-y-2">
+      <div
+        ref={railRef}
+        className="w-16 bg-card flex flex-col items-center py-2 px-1 z-50 gap-y-2"
+      >
         <Link to="/" className="size-14">
           <SidePanelButton className="p-0" tooltip="Home page">
             <img src={Logo} className="w-full h-full" />
@@ -120,33 +125,84 @@ export function ProfileSidePanel({
           <KofiIcon className="size-12 group-hover:text-primary-foreground" />
         </SidePanelButton>
       </div>
-      <ErrorBoundary fallback={null}>
-        <Sheet modal={false} open={isHiscoresOpen}>
-          <SheetContent className="absolute p-0 right-16 max-w-[400px] backdrop-blur-md bg-card/50 z-40">
-            <ScrollArea className="h-full shadow-2xl">
-              <Hiscores
-                username={username}
-                accountTypeId={accountTypeId}
-                className="pr-2"
-              />
-            </ScrollArea>
-          </SheetContent>
-        </Sheet>
-      </ErrorBoundary>
-      <ErrorBoundary fallback={null}>
-        <Sheet modal={false} open={isActivitiesOpen}>
-          <SheetContent className="absolute p-0 right-16 max-w-[400px] backdrop-blur-md bg-card/50 z-40">
-            <ScrollArea className="h-full shadow-2xl">
-              <ProfileActivities
-                username={username}
-                enabled={isActivitiesOpen}
-                className="p-4"
-              />
-            </ScrollArea>
-          </SheetContent>
-        </Sheet>
-      </ErrorBoundary>
+      <SidePanelSheet
+        title="Hiscores"
+        isOpen={isHiscoresOpen}
+        onClose={() => setIsHiscoresOpen(false)}
+        railRef={railRef}
+      >
+        <Hiscores
+          username={username}
+          accountTypeId={accountTypeId}
+          className="pr-2"
+        />
+      </SidePanelSheet>
+      <SidePanelSheet
+        title="Activities"
+        isOpen={isActivitiesOpen}
+        onClose={() => setIsActivitiesOpen(false)}
+        railRef={railRef}
+      >
+        <ProfileActivities
+          username={username}
+          enabled={isActivitiesOpen}
+          className="p-4"
+        />
+      </SidePanelSheet>
     </>
+  );
+}
+
+/** Slides out from behind the rail and stays in view while the page scrolls. */
+function SidePanelSheet({
+  title,
+  isOpen,
+  onClose,
+  railRef,
+  children,
+}: {
+  /** For screen readers only. */
+  title: string;
+  isOpen: boolean;
+  onClose: () => void;
+  railRef: React.RefObject<HTMLDivElement | null>;
+  children: React.ReactNode;
+}) {
+  return (
+    <ErrorBoundary fallback={null}>
+      <div className="pointer-events-none absolute inset-y-0 right-16 z-40 flex items-start">
+        <Sheet
+          modal={false}
+          open={isOpen}
+          onOpenChange={(open) => !open && onClose()}
+        >
+          <SheetContent
+            aria-describedby={undefined}
+            className="pointer-events-auto sticky inset-auto top-0 h-dvh max-h-full w-[75vw] max-w-[400px] bg-card/50 p-0 outline-none backdrop-blur-md"
+            onOpenAutoFocus={(event) => {
+              // The panel itself, as focusing its first tile opens a tooltip.
+              event.preventDefault();
+              (event.currentTarget as HTMLElement).focus();
+            }}
+            onEscapeKeyDown={(event) => {
+              // An open menu goes first.
+              if (document.querySelector("[role=menu]")) event.preventDefault();
+            }}
+            onFocusOutside={(event) => event.preventDefault()}
+            onPointerDownOutside={(event) => {
+              // The rail's own buttons open, close and switch panels.
+              if (railRef.current?.contains(event.target as Node))
+                event.preventDefault();
+            }}
+          >
+            <SheetTitle className="sr-only">{title}</SheetTitle>
+            <ScrollArea className="h-full shadow-2xl [&>[data-radix-scroll-area-viewport]]:overscroll-contain">
+              {children}
+            </ScrollArea>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </ErrorBoundary>
   );
 }
 

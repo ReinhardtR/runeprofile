@@ -1,5 +1,6 @@
-import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape";
+import { COLLECTION_LOG_ITEMS, type KillCounts } from "@runeprofile/runescape";
 
+import { DropRatesInfo } from "~/features/profile/components/drop-rates-info";
 import { OwnedItem } from "~/features/profile/utils/collection-log";
 import { ItemIcon } from "~/shared/components/item-icon";
 import { DetailList } from "~/shared/components/osrs";
@@ -17,10 +18,13 @@ export function LogItem({
   id,
   owned,
   shares,
+  killCounts,
 }: {
   id: number;
   owned: OwnedItem | undefined;
   shares?: Share[];
+  /** Shows the player's luck next to the drop rates. */
+  killCounts?: KillCounts;
 }) {
   const name = COLLECTION_LOG_ITEMS[id] ?? "Unknown";
   const quantity = owned?.quantity ?? 0;
@@ -66,6 +70,11 @@ export function LogItem({
             Obtained {formatRelativeTime(owned.obtainedAt)}
           </p>
         )}
+        <DropRatesInfo
+          itemId={id}
+          quantity={quantity}
+          killCounts={killCounts}
+        />
       </TooltipContent>
     </Tooltip>
   );

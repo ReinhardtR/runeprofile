@@ -12,18 +12,20 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
 } from "@runeprofile/runescape";
 
 import { getProfileActivities } from "~/core/api";
 import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
+import HiscoreIcons from "~/core/assets/hiscore-icons.json";
 import AchievementDiaryIcon from "~/core/assets/icons/achievement-diaries.png";
 import QuestIcon from "~/core/assets/icons/quest.png";
 import MiscIcons from "~/core/assets/misc-icons.json";
 import QuestionMarkImage from "~/core/assets/misc/question-mark.png";
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ActivityIcon } from "~/features/clan/components/activity-renderers";
-import { ItemIcon } from "~/shared/components/item-icon";
 import { GameIcon } from "~/shared/components/icons";
+import { ItemIcon } from "~/shared/components/item-icon";
 import { QuestLink } from "~/shared/components/quest-link";
 import { Button } from "~/shared/components/ui/button";
 import {
@@ -36,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "~/shared/components/ui/dropdown-menu";
 import { Skeleton } from "~/shared/components/ui/skeleton";
+import { WikiLink } from "~/shared/components/wiki-link";
 import {
   cn,
   formatRelativeTime,
@@ -47,7 +50,11 @@ import {
 // alongside the discriminated `ActivityEvent` union, so basing the row type on
 // `ActivityEvent` (rather than the endpoint's widened return type) lets the
 // per-type renderers narrow `data` correctly.
-type ProfileActivityEvent = ActivityEvent & { id: string; createdAt: string };
+type ProfileActivityEvent = ActivityEvent & {
+  id: string;
+  createdAt: string;
+  itemName?: string;
+};
 
 export function profileActivitiesInfiniteQueryOptions(params: {
   username: string;
@@ -79,6 +86,8 @@ const ACTIVITY_TYPE_LABELS: Partial<Record<ActivityEventTypeValue, string>> = {
   [ActivityEventType.MAXED]: "Maxed",
   [ActivityEventType.XP_MILESTONE]: "XP Milestone",
   [ActivityEventType.VALUABLE_DROP]: "Valuable Drop",
+  [ActivityEventType.PET_OBTAINED]: "Pet",
+  [ActivityEventType.KC_MILESTONE]: "KC Milestone",
 };
 
 export function ProfileActivities({
@@ -276,7 +285,7 @@ const ProfileActivityRenderMap = {
         </ActivityIcon>
         <ProfileActivityContent createdAt={event.createdAt}>
           <span>Obtained</span>
-          <span className="text-secondary-foreground">{itemName}</span>
+          <WikiLink name={itemName} />
         </ProfileActivityContent>
       </>
     );
@@ -338,6 +347,33 @@ const ProfileActivityRenderMap = {
             })}
           >
             {numberWithAbbreviation(event.data.xp)} XP in {event.data.name}
+          </span>
+        </ProfileActivityContent>
+      </>
+    );
+  },
+  [ActivityEventType.KC_MILESTONE]: (
+    event: Extract<
+      ProfileActivityEvent,
+      { type: typeof ActivityEventType.KC_MILESTONE }
+    >,
+  ) => {
+    const { boss, kc } = event.data;
+    const bossName = getKcBossName(boss);
+    return (
+      <>
+        <ActivityIcon>
+          <GameIcon
+            src={HiscoreIcons[boss as keyof typeof HiscoreIcons]}
+            alt={bossName}
+            size={26}
+            className="drop-shadow-solid-sm"
+          />
+        </ActivityIcon>
+        <ProfileActivityContent createdAt={event.createdAt}>
+          <span>{kc === 1 ? "Got" : "Reached"}</span>
+          <span className="text-secondary-foreground">
+            {kc === 1 ? "first" : numberWithDelimiter(kc)} KC at {bossName}
           </span>
         </ProfileActivityContent>
       </>
@@ -491,6 +527,36 @@ const ProfileActivityRenderMap = {
       </>
     );
   },
+  [ActivityEventType.PET_OBTAINED]: (
+    event: Extract<
+      ProfileActivityEvent,
+      { type: typeof ActivityEventType.PET_OBTAINED }
+    >,
+  ) => {
+    const { itemId, count } = event.data;
+    const itemName = COLLECTION_LOG_ITEMS[itemId] ?? "Unknown";
+    return (
+      <>
+        <ActivityIcon>
+          <ItemIcon
+            id={itemId}
+            alt={itemName}
+            size={36}
+            className="z-10 drop-shadow-2xl mx-auto"
+          />
+        </ActivityIcon>
+        <ProfileActivityContent createdAt={event.createdAt}>
+          <span>
+            {count > 1 ? "Received a duplicate pet" : "Received a new pet"}
+          </span>
+          <WikiLink name={itemName} />
+          {count > 1 && (
+            <span className="text-secondary-foreground">(x{count})</span>
+          )}
+        </ProfileActivityContent>
+      </>
+    );
+  },
   [ActivityEventType.VALUABLE_DROP]: (
     event: Extract<
       ProfileActivityEvent,
@@ -502,13 +568,19 @@ const ProfileActivityRenderMap = {
         <ActivityIcon>
           <ItemIcon
             id={event.data.itemId}
-            alt="Valuable drop"
+            alt={event.itemName ?? "Valuable drop"}
             size={36}
             className="z-10 drop-shadow-2xl mx-auto"
           />
         </ActivityIcon>
         <ProfileActivityContent createdAt={event.createdAt}>
-          <span>Received a valuable drop worth</span>
+          <span>Received</span>
+          {event.itemName ? (
+            <WikiLink name={event.itemName} />
+          ) : (
+            <span>a valuable drop</span>
+          )}
+          <span>worth</span>
           <span className="text-secondary-foreground">
             {numberWithDelimiter(event.data.value)} gp
           </span>

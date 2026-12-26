@@ -1,10 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearch,
-} from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Filter, LoaderCircle } from "lucide-react";
 
 import {
@@ -26,6 +21,7 @@ import {
 
 import { ActivitiesListSkeleton } from "./activities-list-skeleton";
 import { ActivityRenderMap } from "./activity-renderers";
+import { ActivityRow } from "./activity-row";
 
 const ACTIVITY_TYPE_LABELS: Partial<Record<ActivityEventTypeValue, string>> = {
   [ActivityEventType.LEVEL_UP]: "Level Up",
@@ -38,6 +34,8 @@ const ACTIVITY_TYPE_LABELS: Partial<Record<ActivityEventTypeValue, string>> = {
   [ActivityEventType.MAXED]: "Maxed",
   [ActivityEventType.XP_MILESTONE]: "XP Milestone",
   [ActivityEventType.VALUABLE_DROP]: "Valuable Drop",
+  [ActivityEventType.PET_OBTAINED]: "Pet",
+  [ActivityEventType.KC_MILESTONE]: "KC Milestone",
 };
 
 // Only surface activity types that the feed can actually render. This excludes
@@ -159,16 +157,9 @@ export function ActivitiesList() {
         if (!render) return null;
 
         return (
-          <Link
-            key={event.id}
-            to="/$username"
-            params={{ username: event.account.username }}
-            className="pt-3 overflow-hidden flex flex-row relative group"
-          >
-            <div className="bg-card border rounded-md min-h-16 lg:h-16 px-4 py-2 lg:py-0 flex flex-row items-center gap-x-2 flex-1 group-hover:border-primary">
-              {render(event as any)}
-            </div>
-          </Link>
+          <ActivityRow key={event.id} username={event.account.username}>
+            {render(event as any)}
+          </ActivityRow>
         );
       })}
 

@@ -141,7 +141,7 @@ function RouteComponent() {
 
   return (
     <>
-      <div className="flex flex-row items-stretch min-h-screen overflow-x-hidden relative">
+      <div className="flex flex-row items-stretch min-h-screen overflow-x-clip relative">
         {profile.nameContested ? (
           <div className="flex w-full min-w-0 flex-col">
             <NameContestedNotice username={profile.username} />

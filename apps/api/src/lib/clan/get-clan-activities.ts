@@ -12,6 +12,7 @@ import {
   ActivityEventTypeValue,
 } from "@runeprofile/runescape";
 
+import { getDropItemName } from "~/lib/activity-log/drop-item-name";
 import {
   CursorPaginationParams,
   encodeCursor,
@@ -144,6 +145,7 @@ export async function getClanActivities(
       id: activity.id,
       createdAt: activity.createdAt,
       ...activityData,
+      itemName: getDropItemName(activityData),
       account: {
         username: activity.username,
         accountType,

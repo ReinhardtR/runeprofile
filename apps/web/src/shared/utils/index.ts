@@ -72,6 +72,20 @@ export function formatRelativeTime(date: string | Date) {
   return formatDate(dateObj);
 }
 
+/** Formats like RuneLite: "1:23", "0:45.60", "1:02:47.40". */
+export function formatPersonalBest(seconds: number) {
+  const totalCentis = Math.round(seconds * 100);
+  const centis = totalCentis % 100;
+  const totalSecs = Math.floor(totalCentis / 100);
+  const hours = Math.floor(totalSecs / 3600);
+  const mins = Math.floor((totalSecs % 3600) / 60);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+
+  const minutesPart = hours > 0 ? `${hours}:${pad(mins)}` : `${mins}`;
+  const centisPart = centis > 0 ? `.${pad(centis)}` : "";
+  return `${minutesPart}:${pad(totalSecs % 60)}${centisPart}`;
+}
+
 export function getSkillXp(skills: Profile["skills"], skill: string) {
   return skills.find((s) => s.name === skill)?.xp || 0;
 }

@@ -8,11 +8,13 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
 
 import { Profile } from "~/core/api";
 import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
+import HiscoreIcons from "~/core/assets/hiscore-icons.json";
 import AchievementDiaryIcon from "~/core/assets/icons/achievement-diaries.png";
 import QuestIcon from "~/core/assets/icons/quest.png";
 import MiscIcons from "~/core/assets/misc-icons.json";
@@ -203,6 +205,29 @@ function describeActivity(
         isMilestone: xp >= MAX_SKILL_XP,
       };
     }
+    case ActivityEventType.KC_MILESTONE: {
+      const { boss, kc } = event.data;
+      const bossName = getKcBossName(boss);
+      return {
+        icon: (
+          <GameIcon
+            src={HiscoreIcons[boss as keyof typeof HiscoreIcons]}
+            alt=""
+            size={36}
+          />
+        ),
+        label: `${numberWithAbbreviation(kc)} KC`,
+        summary: (
+          <>
+            {kc === 1 ? "Got " : "Reached "}
+            <Highlight>
+              {kc === 1 ? "first" : numberWithDelimiter(kc)}
+            </Highlight>{" "}
+            KC at <Highlight>{bossName}</Highlight>
+          </>
+        ),
+      };
+    }
     case ActivityEventType.ACHIEVEMENT_DIARY_TIER_COMPLETED: {
       const { areaId, tier } = event.data;
       const areaName = getAchievementDiaryAreaName(areaId) ?? "Unknown";
@@ -276,17 +301,35 @@ function describeActivity(
         summary: "Max Total Level",
         isMilestone: true,
       };
+    case ActivityEventType.PET_OBTAINED: {
+      const { itemId, count } = event.data;
+      const name = COLLECTION_LOG_ITEMS[itemId];
+      return {
+        icon: <ItemIcon id={itemId} alt="" size={36} />,
+        label: count > 1 ? `Pet x${count}` : "Pet",
+        summary: (
+          <>
+            Received a {count > 1 ? "duplicate" : "new"} pet{" "}
+            <Highlight>{name ?? "Unknown"}</Highlight>
+          </>
+        ),
+        href: name && wikiUrl(name),
+      };
+    }
     case ActivityEventType.VALUABLE_DROP: {
       const { itemId, value } = event.data;
+      const { itemName } = event;
       return {
         icon: <ItemIcon id={itemId} alt="" size={36} />,
         label: numberWithAbbreviation(value),
         summary: (
           <>
-            Received a valuable drop worth{" "}
-            <Highlight>{numberWithDelimiter(value)}&nbsp;gp</Highlight>
+            Received{" "}
+            {itemName ? <Highlight>{itemName}</Highlight> : "a valuable drop"}{" "}
+            worth <Highlight>{numberWithDelimiter(value)}&nbsp;gp</Highlight>
           </>
         ),
+        href: itemName && wikiUrl(itemName),
       };
     }
     default:

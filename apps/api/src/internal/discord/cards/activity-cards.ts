@@ -12,6 +12,7 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
   getQuestDifficultyName,
 } from "@runeprofile/runescape";
@@ -21,6 +22,7 @@ import {
   initFontMetrics,
   measureText,
 } from "~/internal/discord/cards/font-metrics";
+import HiscoreIcons from "~/internal/discord/cards/hiscore-icons.json";
 import {
   getItemIconUrl,
   getItemName,
@@ -352,7 +354,7 @@ type CardContent = {
   /** Renders the name with per-character pearlescent hues. */
   namePearl?: boolean;
   /**
-   * The big moments — maxed, Grandmaster, 100m+ drops — get the heavier
+   * The big moments — maxed, Grandmaster, pets, 100m+ drops — get the heavier
    * background wash and an accent sheen without being asked.
    */
   flashy?: boolean;
@@ -398,6 +400,7 @@ const BLUE: [number, number, number] = [95, 168, 255];
 const PURPLE: [number, number, number] = [124, 111, 255];
 const RED: [number, number, number] = [227, 69, 69];
 const GOLD: [number, number, number] = [232, 179, 76];
+const TEAL: [number, number, number] = [45, 212, 191];
 
 // Valuable drop tiers, matching the embed theme: gold at 1m+, neon pink
 // at 10m+, and pearlescent at 100m+.
@@ -456,6 +459,24 @@ function dropTier(
   return { accent: DROP_GOLD, subtitleColor: "#ffd700", nameColor: "#ffd700" };
 }
 
+/**
+ * Pets are rarer than most drops, so they get a sunset gradient built like the
+ * pearlescent one, but keep single-colored text to stay a step below it.
+ */
+const PET_TREATMENT: Pick<
+  CardContent,
+  "accent" | "nameColor" | "subtitleColor" | "flashy" | "edgeGradient" | "sheen"
+> = {
+  accent: [255, 140, 105],
+  nameColor: "#ffc2a6",
+  subtitleColor: "#ffab85",
+  flashy: true,
+  edgeGradient:
+    "linear-gradient(to bottom, rgb(255,200,90), rgb(255,130,90), rgb(240,80,150), rgb(150,90,255))",
+  sheen:
+    "linear-gradient(115deg, rgba(0,0,0,0) 16%, rgba(255,200,90,0.13) 30%, rgba(255,130,90,0.17) 45%, rgba(240,80,150,0.17) 60%, rgba(150,90,255,0.15) 76%, rgba(0,0,0,0) 92%)",
+};
+
 function skillIcon(name: string): string {
   const key = name.toLowerCase() as keyof typeof CardAssets.skillIcons;
   return CardAssets.skillIcons[key]
@@ -468,6 +489,12 @@ function caTierIcon(tierId: number | undefined): string {
   return CardAssets.caTierIcons[key]
     ? png(CardAssets.caTierIcons[key])
     : png(CardAssets.caIcon);
+}
+
+function bossIcon(boss: string): string {
+  return png(
+    HiscoreIcons[boss as keyof typeof HiscoreIcons] ?? CardAssets.logo,
+  );
 }
 
 function buildCardContent(activity: ActivityEvent): CardContent {
@@ -491,6 +518,18 @@ function buildCardContent(activity: ActivityEvent): CardContent {
         panelIcon: getItemIconUrl(itemId),
         panelTitle: getItemName(itemId),
         panelSubtitle: "New collection log item",
+      };
+    }
+    case "pet_obtained": {
+      const { itemId, count } = activity.data;
+      const duplicate = count > 1;
+      return {
+        ...PET_TREATMENT,
+        verb: duplicate ? "received a duplicate pet" : "received a new pet",
+        panelIcon: getItemIconUrl(itemId),
+        panelTitle: getItemName(itemId),
+        panelSubtitle: duplicate ? "Duplicate pet!" : "New pet!",
+        badge: duplicate ? `x${count}` : undefined,
       };
     }
     case "level_up": {
@@ -518,6 +557,26 @@ function buildCardContent(activity: ActivityEvent): CardContent {
         panelTitle: name,
         panelSubtitle: `${numberWithDelimiter(xp)} XP`,
         badge: String(numberWithAbbreviation(xp)),
+      };
+    }
+    case "kc_milestone": {
+      const { boss, kc } = activity.data;
+      // "Theatre of Blood: Hard Mode" is too long for one line beside the
+      // count, and the mode is the part that would be cut off.
+      const [name, mode] = getKcBossName(boss).split(": ");
+      return {
+        accent: TEAL,
+        nameColor: "#7eeadb",
+        verb: kc === 1 ? "got a first kill" : "hit a KC milestone",
+        panelIcon: bossIcon(boss),
+        panelTitle: name ?? boss,
+        panelSubtitle: mode
+          ? `${kc === 1 ? "First " : ""}${mode} KC`
+          : kc === 1
+            ? "First KC"
+            : "Kill count",
+        badge:
+          kc >= 10_000 ? numberWithAbbreviation(kc) : numberWithDelimiter(kc),
       };
     }
     case "quest_completed": {
@@ -618,7 +677,7 @@ const FULL_BLEED = `position: absolute; left: 0; top: 0; width: ${CARD_WIDTH}px;
  * texture under a diagonal accent wash that dies out before it reaches the
  * panel, with the far edge shaded down.
  *
- * Flashy events — maxed, Grandmaster, 100m+ drops — get a stronger wash
+ * Flashy events — maxed, Grandmaster, pets, 100m+ drops — get a stronger wash
  * that reaches further across the card, plus heavier corner shading.
  */
 function bgLayers(content: CardContent): string {

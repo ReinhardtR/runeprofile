@@ -134,6 +134,8 @@ export function ProfileView({
               username={profile.username}
               accountTypeId={accountType.id}
               items={profile.items}
+              personalBests={profile.personalBests}
+              personalBestTables={profile.personalBestTables}
               page={
                 search.page ??
                 profile.defaultClogPage ??

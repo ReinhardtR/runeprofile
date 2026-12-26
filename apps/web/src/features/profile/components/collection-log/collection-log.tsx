@@ -9,6 +9,7 @@ import {
   COMBAT_ACHIEVEMENT_BOSSES,
   CollectionLogPage,
   CollectionLogTab,
+  type KillCounts as DropKillCounts,
   getHiscoreKillCounts,
   getHiscoreLeaderboardForAccountType,
 } from "@runeprofile/runescape";
@@ -23,6 +24,10 @@ import {
   LogItem,
   Share,
 } from "~/features/profile/components/collection-log/log-item";
+import {
+  ExtraPersonalBests,
+  PersonalBests,
+} from "~/features/profile/components/collection-log/personal-bests";
 import { hiscoresQueryOptions } from "~/features/profile/components/hiscores";
 import {
   OwnedItem,
@@ -52,6 +57,9 @@ import {
 } from "~/shared/components/ui/tooltip";
 import { cn } from "~/shared/utils";
 
+/** Fewer items than this likely means the log was never synced. */
+const MIN_ITEMS_FOR_LUCK = 10;
+
 type CollectionLogBaseProps = {
   title?: React.ReactNode;
   items: Profile["items"];
@@ -64,10 +72,14 @@ type CollectionLogBaseProps = {
 export function CollectionLog({
   username,
   accountTypeId,
+  personalBests,
+  personalBestTables,
   ...props
 }: CollectionLogBaseProps & {
   username: string;
   accountTypeId: number;
+  personalBests: Profile["personalBests"];
+  personalBestTables: Profile["personalBestTables"];
   onViewCombatAchievements: (bossName: string) => void;
 }) {
   const { data: hiscores } = useQuery(
@@ -87,8 +99,32 @@ export function CollectionLog({
     return { label, count: entry ? Math.max(entry.score, 0) : null };
   });
 
+  // Without a synced log every item looks missing, and the player very dry.
+  const isLogSynced = owned.size >= MIN_ITEMS_FOR_LUCK;
+  const luckKillCounts = React.useMemo(
+    () =>
+      isLogSynced
+        ? new Map(
+            hiscores?.activities
+              // Unranked: there is a kill count, but we don't know it.
+              .filter((activity) => activity.score > 0)
+              .map((activity) => [activity.name, activity.score]),
+          )
+        : undefined,
+    [hiscores, isLogSynced],
+  );
+
   return (
-    <CollectionLogPanel {...props} owned={owned} killCounts={killCounts} />
+    <CollectionLogPanel
+      {...props}
+      owned={owned}
+      killCounts={killCounts}
+      luckKillCounts={luckKillCounts}
+      personalBests={personalBests.filter((pb) => pb.page === page.name)}
+      personalBestTable={personalBestTables.find(
+        (table) => table.page === page.name,
+      )}
+    />
   );
 }
 
@@ -143,12 +179,18 @@ function CollectionLogPanel({
   onPageChange,
   owned,
   killCounts,
+  luckKillCounts,
+  personalBests = [],
+  personalBestTable,
   getShares,
   onViewCombatAchievements,
   className,
 }: CollectionLogBaseProps & {
   owned: Map<number, OwnedItem>;
   killCounts: KillCount[];
+  luckKillCounts?: DropKillCounts;
+  personalBests?: Profile["personalBests"];
+  personalBestTable?: Profile["personalBestTables"][number];
   getShares?: (itemId: number) => Share[] | undefined;
   onViewCombatAchievements?: (bossName: string) => void;
 }) {
@@ -164,11 +206,11 @@ function CollectionLogPanel({
     <Panel
       title={title}
       className={cn(
-        "@container text-osrs-orange lg:h-[480px] lg:w-full",
+        "@container text-osrs-orange max-lg:flex max-lg:h-auto max-lg:min-h-[353px] lg:h-[480px] lg:w-full",
         className,
       )}
     >
-      <div className="flex h-full flex-col px-1.5 pb-1 pt-2 @xl:px-0.5 @xl:pb-0 @xl:pt-0.5">
+      <div className="flex min-w-0 flex-1 flex-col px-1.5 lg:h-full pb-1 pt-2 @xl:px-0.5 @xl:pb-0 @xl:pt-0.5">
         <PageSelect
           page={page}
           owned={owned}
@@ -196,14 +238,24 @@ function CollectionLogPanel({
                 {page.name}
               </h3>
               <KillCounts killCounts={killCounts} />
-              <p>
-                Obtained:{" "}
-                <span
-                  className={getProgressClass(progress) ?? "text-osrs-yellow"}
-                >
-                  {progress.obtained}/{progress.total}
-                </span>
-              </p>
+              <PersonalBests
+                personalBests={personalBests.filter((pb) => !pb.extra)}
+              />
+              <div className="flex items-center justify-between">
+                <p>
+                  Obtained:{" "}
+                  <span
+                    className={getProgressClass(progress) ?? "text-osrs-yellow"}
+                  >
+                    {progress.obtained}/{progress.total}
+                  </span>
+                </p>
+                <ExtraPersonalBests
+                  key={page.name}
+                  personalBests={personalBests.filter((pb) => pb.extra)}
+                  table={personalBestTable}
+                />
+              </div>
               {hasCombatAchievements && onViewCombatAchievements && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -226,7 +278,7 @@ function CollectionLogPanel({
             </header>
             <ScrollArea
               key={page.name}
-              className="min-h-0"
+              className="min-h-0 max-lg:shrink-0 max-lg:basis-[160px]"
               contentClassName="grid grid-cols-3 content-start justify-items-center p-1 @xl:grid-cols-6"
             >
               {page.items.map((id) => (
@@ -235,6 +287,7 @@ function CollectionLogPanel({
                   id={id}
                   owned={owned.get(id)}
                   shares={getShares?.(id)}
+                  killCounts={luckKillCounts}
                 />
               ))}
             </ScrollArea>

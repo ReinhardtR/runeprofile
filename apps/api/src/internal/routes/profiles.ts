@@ -17,8 +17,9 @@ import { deleteActivity } from "~/lib/activity-log/delete-activity";
 import { getActivities } from "~/lib/activity-log/get-activities";
 import {
   bossRecordsInputSchema,
-  upsertBossRecords,
+  recordBossRecords,
 } from "~/lib/boss-records/boss-records";
+import { scheduleHiscoreCheck } from "~/lib/boss-records/hiscore-checks";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 import {
   RuneProfileAccountNotFoundError,
@@ -44,6 +45,7 @@ import {
   cascadeFreedName,
   isUsernameUniqueViolation,
   resolveUsername,
+  settleNameClaim,
 } from "~/lib/profiles/resolve-username";
 import { searchProfiles } from "~/lib/profiles/search-profiles";
 import { setDefaultClogPage } from "~/lib/profiles/set-default-clog-page";
@@ -318,40 +320,19 @@ export const profilesRouter = newRouter()
           id: data.id,
           reportedUsername: data.username,
           currentUsername: profileUpdates.currentProfile?.username ?? null,
-          provesOwnership: async (holder) => {
-            const verdict = await verifyNameOwnership(db, kv, {
-              name: data.username,
-              claimant: {
-                id: data.id,
-                accountType: data.accountType,
-                skills: data.skills,
-              },
-              holder,
-            }).catch((error) => {
-              // Never fail a sync over this; the claim just stays parked.
-              console.error("Failed to verify name ownership:", error);
-              return { proven: false, reason: "error" } as const;
-            });
-            logFields(c, {
-              name_check: verdict.proven ? verdict.evidence : verdict.reason,
-            });
-            return verdict.proven;
-          },
         });
         const updates = {
           ...profileUpdates,
           username: resolution.username,
           pendingUsername: resolution.pendingUsername,
         };
-        const activities = updates.forceResync
-          ? []
-          : checkActivityEvents(updates);
-        const { updatedAt, appliedItemDeltas } = await updateProfile(
-          db,
-          bucket,
-          updates,
-          activities,
-        );
+        const { updatedAt, appliedItemDeltas, activities } =
+          await updateProfile(
+            db,
+            bucket,
+            updates,
+            updates.forceResync ? [] : checkActivityEvents(updates),
+          );
         return {
           updates,
           resolution,
@@ -373,8 +354,13 @@ export const profilesRouter = newRouter()
           await deleteDiffProfileCache(kv, data.id);
           result = await runUpdate();
         }
-        const { updates, resolution, activities, updatedAt, appliedItemDeltas } =
-          result;
+        const {
+          updates,
+          resolution,
+          activities,
+          updatedAt,
+          appliedItemDeltas,
+        } = result;
 
         // A delta only applies to an item already known to be obtained, so a
         // shortfall means the loot feed saw a tracked item the collection log
@@ -394,10 +380,21 @@ export const profilesRouter = newRouter()
 
         // Outside the profile transaction: losing these must never fail a sync.
         try {
-          await upsertBossRecords(db, data.id, { killCounts, personalBests });
+          const milestones = await recordBossRecords(
+            db,
+            data.id,
+            { killCounts, personalBests },
+            { forceResync: updates.forceResync },
+          );
+          activities.push(...milestones);
         } catch (err) {
           console.error("Failed to store boss records:", err);
         }
+        c.executionCtx.waitUntil(
+          scheduleHiscoreCheck(db, data.id, killCounts).catch((err) => {
+            console.error("Failed to schedule a hiscores check:", err);
+          }),
+        );
         logFields(c, {
           username: updates.username,
           profile_created: created,
@@ -415,21 +412,57 @@ export const profilesRouter = newRouter()
         }
 
         // Update diff cache after successful write
-        c.executionCtx.waitUntil(
-          setDiffProfileCache(
-            kv,
-            data.id,
-            buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
-              ...updates,
-              combatAchievementVarps: updates.combatAchievementVarps.newVarps,
-              // Delta rows carry their post-update quantity, which the cache
-              // needs to stay consistent with the database
-              items: [...updates.items, ...appliedItemDeltas],
-            }),
-          ).catch((err) => {
-            console.error("Failed to update diff cache:", err);
+        const cacheUpdated = setDiffProfileCache(
+          kv,
+          data.id,
+          buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
+            ...updates,
+            combatAchievementVarps: updates.combatAchievementVarps.newVarps,
+            // Delta rows carry their post-update quantity, which the cache
+            // needs to stay consistent with the database
+            items: [...updates.items, ...appliedItemDeltas],
           }),
-        );
+        ).catch((err) => {
+          console.error("Failed to update diff cache:", err);
+        });
+        c.executionCtx.waitUntil(cacheUpdated);
+
+        // Asks the hiscores and Wise Old Man who owns a contested name. Only
+        // after the update, which must never wait on either site; and after
+        // the cache write, which would otherwise bring the old name back.
+        if (updates.pendingUsername) {
+          const claim = {
+            id: data.id,
+            username: updates.username,
+            pendingUsername: updates.pendingUsername,
+          };
+          c.executionCtx.waitUntil(
+            cacheUpdated
+              .then(() =>
+                settleNameClaim(db, bucket, kv, claim, async (holder) => {
+                  const verdict = await verifyNameOwnership(db, kv, {
+                    name: claim.pendingUsername,
+                    claimant: {
+                      id: data.id,
+                      accountType: data.accountType,
+                      skills: data.skills,
+                    },
+                    holder,
+                  });
+                  console.log({
+                    event: "name_check",
+                    account_id: data.id,
+                    result: verdict.proven ? verdict.evidence : verdict.reason,
+                  });
+                  return verdict.proven;
+                }),
+              )
+              .catch((err) => {
+                // The claim just stays parked.
+                console.error("Failed to settle name claim:", err);
+              }),
+          );
+        }
 
         // Detect and store item discrepancies (runs in background)
         const discrepancy = detectItemDiscrepancies(
@@ -482,13 +515,32 @@ export const profilesRouter = newRouter()
 
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, id),
-        columns: { id: true },
+        columns: { username: true, accountType: true, clanName: true },
       });
       if (!account) {
         throw RuneProfileAccountNotFoundError;
       }
 
-      await upsertBossRecords(db, id, { killCounts, personalBests });
+      const milestones = await recordBossRecords(db, id, {
+        killCounts,
+        personalBests,
+      });
+      if (milestones.length > 0) {
+        c.executionCtx.waitUntil(
+          sendActivityMessages({
+            db,
+            discordToken: c.env.DISCORD_TOKEN,
+            discordApplicationId: c.env.DISCORD_APPLICATION_ID,
+            activities: milestones,
+            accountId: id,
+            rsn: account.username,
+            accountType: AccountTypes[account.accountType],
+            clanName: account.clanName,
+            bucket: c.env.BUCKET,
+            kv: c.env.KV,
+          }),
+        );
+      }
 
       return c.json({ message: "Boss records updated" }, STATUS.OK);
     },

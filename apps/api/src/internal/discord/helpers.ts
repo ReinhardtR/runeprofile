@@ -3,8 +3,10 @@ import {
   ActivityEvent,
   COLLECTION_LOG_ITEMS,
   COLLECTION_LOG_TABS,
+  CollectionLogPage,
   TRACKED_ITEM_NAMES,
   getCombatAchievementTaskByIndex,
+  getHiscoreKillCounts,
 } from "@runeprofile/runescape";
 
 import { getAccountTypeEmoji } from "~/internal/discord/emojis";
@@ -93,15 +95,28 @@ const SITE_BASE_URL = "https://runeprofile.com";
 // item to the collection log page that contains it. The profile route only
 // accepts a `page` value that matches a lowercased page name, so we lowercase here.
 const ITEM_ID_TO_PAGE_NAME = new Map<number, string>();
+// Hiscore boss name -> the page with its kill count.
+const BOSS_TO_PAGE = new Map<string, CollectionLogPage>();
 for (const tab of COLLECTION_LOG_TABS) {
   for (const page of tab.pages) {
     const name = page.name.toLowerCase();
+    for (const [boss] of getHiscoreKillCounts(page)) {
+      if (!BOSS_TO_PAGE.has(boss)) BOSS_TO_PAGE.set(boss, page);
+    }
     for (const itemId of page.items) {
       if (!ITEM_ID_TO_PAGE_NAME.has(itemId)) {
         ITEM_ID_TO_PAGE_NAME.set(itemId, name);
       }
     }
   }
+}
+
+/** An item only that boss drops, usually its pet: bosses have no hosted icon. */
+export function getBossIconUrl(boss: string): string {
+  const itemId = BOSS_TO_PAGE.get(boss)?.items[0];
+  return itemId === undefined
+    ? getSkillIconUrl("Slayer")
+    : getItemIconUrl(itemId);
 }
 
 // Builds a deep link to the section of the player's profile most relevant to the
@@ -115,6 +130,7 @@ export function buildActivityUrl(params: {
 
   switch (activity.type) {
     case "new_item_obtained":
+    case "pet_obtained":
     case "valuable_drop": {
       // Many valuable drops are not collection log items; fall back to the profile.
       const pageName = ITEM_ID_TO_PAGE_NAME.get(activity.data.itemId);
@@ -124,6 +140,10 @@ export function buildActivityUrl(params: {
     case "xp_milestone":
     case "maxed":
       return `${base}?tab=skills`;
+    case "kc_milestone": {
+      const pageName = BOSS_TO_PAGE.get(activity.data.boss)?.name.toLowerCase();
+      return pageName ? `${base}?page=${encodeURIComponent(pageName)}` : base;
+    }
     case "quest_completed":
       return `${base}?tab=quests`;
     case "achievement_diary_tier_completed":

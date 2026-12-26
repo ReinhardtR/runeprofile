@@ -7,9 +7,11 @@ import {
   CombatAchievementTaskCompletedEvent,
   CombatAchievementTierCompletedEvent,
   CombatAchievementTierReachedEvent,
+  KcMilestoneEvent,
   LevelUpEvent,
   MaxedEvent,
   NewItemObtainedEvent,
+  PetObtainedEvent,
   QuestCompletedEvent,
   ValuableDropEvent,
   XpMilestoneEvent,
@@ -17,6 +19,7 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
 
@@ -24,6 +27,7 @@ import {
   buildActivityUrl,
   buildPlayerTitle,
   getAchievementDiaryIconUrl,
+  getBossIconUrl,
   getCombatAchievementIconUrl,
   getItemIconUrl,
   getItemName,
@@ -56,12 +60,16 @@ export function createActivityEmbed(params: {
   switch (activity.type) {
     case "new_item_obtained":
       return createNewItemObtainedEmbed({ ...common, event: activity });
+    case "pet_obtained":
+      return createPetObtainedEmbed({ ...common, event: activity });
     case "valuable_drop":
       return createValuableDropEmbed({ ...common, event: activity });
     case "level_up":
       return createLevelUpEmbed({ ...common, event: activity });
     case "xp_milestone":
       return createXpMilestoneEmbed({ ...common, event: activity });
+    case "kc_milestone":
+      return createKcMilestoneEmbed({ ...common, event: activity });
     case "quest_completed":
       return createQuestCompletedEmbed({ ...common, event: activity });
     case "achievement_diary_tier_completed":
@@ -98,6 +106,22 @@ function createNewItemObtainedEmbed(
     .thumbnail({ url: getItemIconUrl(event.data.itemId) })
     .footer({ text: "Collection Log" })
     .color(0x00ff00); // Green
+}
+
+function createPetObtainedEmbed(params: EmbedParams<PetObtainedEvent>): Embed {
+  const { discordApplicationId, event, rsn, accountType, url } = params;
+  const { itemId, count } = event.data;
+  const itemName = getItemName(itemId);
+
+  return new Embed()
+    .title(buildPlayerTitle({ discordApplicationId, rsn, accountType }))
+    .url(url)
+    .description(
+      count > 1 ? `**${itemName}** (duplicate, x${count})` : `**${itemName}**`,
+    )
+    .thumbnail({ url: getItemIconUrl(itemId) })
+    .footer({ text: "Pet" })
+    .color(0x4ade80); // Light green
 }
 
 function createValuableDropEmbed(
@@ -146,6 +170,24 @@ function createXpMilestoneEmbed(params: EmbedParams<XpMilestoneEvent>): Embed {
     .thumbnail({ url: getSkillIconUrl(name) })
     .footer({ text: "XP Milestone" })
     .color(0x3498db); // Blue
+}
+
+function createKcMilestoneEmbed(params: EmbedParams<KcMilestoneEvent>): Embed {
+  const { discordApplicationId, event, rsn, accountType, url } = params;
+  const { boss, kc } = event.data;
+  const name = getKcBossName(boss);
+
+  return new Embed()
+    .title(buildPlayerTitle({ discordApplicationId, rsn, accountType }))
+    .url(url)
+    .description(
+      kc === 1
+        ? `Got their **first KC** at **${name}**`
+        : `Reached **${numberWithDelimiter(kc)} KC** at **${name}**`,
+    )
+    .thumbnail({ url: getBossIconUrl(boss) })
+    .footer({ text: "KC Milestone" })
+    .color(0x2dd4bf); // Teal
 }
 
 function createQuestCompletedEmbed(

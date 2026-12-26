@@ -9,6 +9,7 @@ import {
   MAX_TOTAL_LEVEL,
   MaxedEvent,
   NewItemObtainedEvent,
+  PetObtainedEvent,
   QuestCompletedEvent,
   QuestState,
   SKILLS,
@@ -20,6 +21,7 @@ import {
   getCombatAchievementTierReached,
   getLevelFromXP,
   getQuestById,
+  isPet,
   legacy_calculateCombatAchievementPoints,
   toCombatAchievementAccount,
 } from "@runeprofile/runescape";
@@ -55,10 +57,16 @@ export function getCombatAchievementAccountForUpdate(
 export function checkActivityEvents(updates: ProfileUpdates) {
   if (!updates.currentProfile) return [];
 
+  const newItemEvents = checkNewItemObtainedEvents(
+    updates.currentProfile.items,
+    updates.items,
+  );
+
   const events: Array<ActivityEvent> = [
     ...checkLevelUpEvents(updates.skills),
     ...checkXpMilestoneEvents(updates.skills),
-    ...checkNewItemObtainedEvents(updates.currentProfile.items, updates.items),
+    ...newItemEvents,
+    ...checkFirstPetEvents(newItemEvents, updates.items),
     ...checkAchievementDiaryTierCompletedEvents(updates.achievementDiaryTiers),
     ...checkCombatAchievementEvents(
       updates.combatAchievementVarps,
@@ -169,6 +177,43 @@ export function checkNewItemObtainedEvents(
   }
 
   return events;
+}
+
+/**
+ * Pets that just became new collection log items. Always a count of 1, even
+ * when a late log read already shows duplicates: 1 is what marks a first pet.
+ */
+export function checkFirstPetEvents(
+  newItemEvents: NewItemObtainedEvent[],
+  itemUpdates: ProfileUpdates["items"],
+): PetObtainedEvent[] {
+  const newItemIds = new Set(newItemEvents.map((event) => event.data.itemId));
+  return toPetEvents(
+    itemUpdates
+      .filter((item) => newItemIds.has(item.id))
+      .map((item) => ({ id: item.id, quantity: 1 })),
+  );
+}
+
+/**
+ * Pets whose count was just raised by a live increase. A count raised by
+ * reading the whole log is left out: that pet can be months old.
+ */
+export function checkDuplicatePetEvents(
+  appliedItemDeltas: Array<{ id: number; quantity: number }>,
+): PetObtainedEvent[] {
+  return toPetEvents(appliedItemDeltas);
+}
+
+function toPetEvents(
+  items: Array<{ id: number; quantity: number }>,
+): PetObtainedEvent[] {
+  return items
+    .filter((item) => isPet(item.id))
+    .map((item) => ({
+      type: "pet_obtained",
+      data: { itemId: item.id, count: item.quantity },
+    }));
 }
 
 export function checkAchievementDiaryTierCompletedEvents(

@@ -40,6 +40,21 @@ const ValuableDropData = z.object({
   value: z.number().openapi({ description: "Estimated value in gold pieces" }),
 });
 
+const PetObtainedData = z.object({
+  itemId: z.number().openapi({ description: "Collection log item ID" }),
+  count: z.number().openapi({
+    description:
+      "1 for a first pet, which also has a new_item_obtained activity. For a duplicate, how many of the pet the player has now obtained",
+  }),
+});
+
+const KcMilestoneData = z.object({
+  boss: z
+    .string()
+    .openapi({ description: "Boss or activity name on the hiscores" }),
+  kc: z.number().openapi({ description: "Kill count milestone reached" }),
+});
+
 // --- Activity variant factories ---
 
 function activityVariant<T extends string, S extends z.ZodRawShape>(
@@ -129,6 +144,18 @@ const ValuableDropActivity = activityVariant(
   "ValuableDropActivity",
 );
 
+const PetObtainedActivity = activityVariant(
+  "pet_obtained",
+  PetObtainedData,
+  "PetObtainedActivity",
+);
+
+const KcMilestoneActivity = activityVariant(
+  "kc_milestone",
+  KcMilestoneData,
+  "KcMilestoneActivity",
+);
+
 // --- Clan activity variants ---
 
 const LevelUpClanActivity = clanActivityVariant(
@@ -172,6 +199,18 @@ const ValuableDropClanActivity = clanActivityVariant(
   "ValuableDropClanActivity",
 );
 
+const PetObtainedClanActivity = clanActivityVariant(
+  "pet_obtained",
+  PetObtainedData,
+  "PetObtainedClanActivity",
+);
+
+const KcMilestoneClanActivity = clanActivityVariant(
+  "kc_milestone",
+  KcMilestoneData,
+  "KcMilestoneClanActivity",
+);
+
 // --- Discriminated unions ---
 
 export const ActivityDataSchema = z.discriminatedUnion("type", [
@@ -183,6 +222,8 @@ export const ActivityDataSchema = z.discriminatedUnion("type", [
   MaxedActivity,
   XpMilestoneActivity,
   ValuableDropActivity,
+  PetObtainedActivity,
+  KcMilestoneActivity,
 ]);
 
 export type Activity = z.infer<typeof ActivityDataSchema>;
@@ -196,6 +237,8 @@ export const ClanActivitySchema = z.discriminatedUnion("type", [
   MaxedClanActivity,
   XpMilestoneClanActivity,
   ValuableDropClanActivity,
+  PetObtainedClanActivity,
+  KcMilestoneClanActivity,
 ]);
 
 export type ClanActivity = z.infer<typeof ClanActivitySchema>;

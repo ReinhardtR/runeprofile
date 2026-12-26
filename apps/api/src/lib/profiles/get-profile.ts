@@ -19,6 +19,11 @@ import {
   toCombatAchievementAccount,
 } from "@runeprofile/runescape";
 
+import { getDropItemName } from "~/lib/activity-log/drop-item-name";
+import {
+  resolvePersonalBestTables,
+  resolvePersonalBests,
+} from "~/lib/boss-records/boss-records";
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
 
@@ -52,6 +57,11 @@ async function getProfile(db: Database, condition: SQL) {
       combatAchievementVarps: {
         columns: {
           varps: true,
+        },
+      },
+      bossRecords: {
+        columns: {
+          personalBests: true,
         },
       },
       items: {
@@ -260,16 +270,21 @@ async function getProfile(db: Database, condition: SQL) {
         { type: typeof ActivityEventType.NEW_ITEM_OBTAINED }
       > & { createdAt: string }
     >,
-    recentActivities: recentActivities as Array<
+    recentActivities: recentActivities.map((activity) => ({
+      ...activity,
+      itemName: getDropItemName(activity as ActivityEvent),
+    })) as Array<
       Exclude<
         ActivityEvent,
         { type: typeof ActivityEventType.NEW_ITEM_OBTAINED }
-      > & { createdAt: string }
+      > & { createdAt: string; itemName?: string }
     >,
 
     skills,
     quests,
     items,
+    personalBests: resolvePersonalBests(profile.bossRecords),
+    personalBestTables: resolvePersonalBestTables(profile.bossRecords),
     achievementDiaryTiers,
     combatAchievementTiers,
     combatAchievementVarps: varpData,

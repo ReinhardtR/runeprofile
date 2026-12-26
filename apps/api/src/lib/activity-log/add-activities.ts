@@ -10,7 +10,7 @@ import {
 import { ActivityEvent } from "@runeprofile/runescape";
 
 export async function addActivities(
-  db: Database,
+  db: Pick<Database, "transaction">,
   input: {
     accountId: string;
     activities: Array<ActivityEvent>;
