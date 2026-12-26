@@ -134,6 +134,7 @@ export function ProfileView({
               username={profile.username}
               accountTypeId={accountType.id}
               items={profile.items}
+              nonHiscoreKillCounts={profile.nonHiscoreKillCounts}
               personalBests={profile.personalBests}
               personalBestTables={profile.personalBestTables}
               page={

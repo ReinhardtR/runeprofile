@@ -12,6 +12,7 @@ import {
   getBossRecords,
   recordBossRecords,
   recordHiscoreKillCounts,
+  resolveNonHiscoreKillCounts,
   resolvePageCounters,
   resolvePersonalBestTables,
   resolvePersonalBests,
@@ -208,6 +209,15 @@ describe("KC milestones", () => {
     expect(await logged()).toEqual([]);
   });
 
+  test("a count that catches up is not logged, now or later", async () => {
+    await sync({ venenatis: 700 });
+    expect(await sync({ venenatis: 1_606 })).toEqual([]);
+    expect(await sync({ venenatis: 1_607 })).toEqual([]);
+    expect(await sync({ venenatis: 2_500 })).toEqual([
+      milestone("Venenatis", 2_500),
+    ]);
+  });
+
   test("logs nothing on a force resync, and not later either", async () => {
     await sync({ zulrah: 499 });
     await recordBossRecords(
@@ -305,6 +315,34 @@ describe("resolvePageCounters", () => {
     expect(
       resolvePageCounters(page("Royal Titans"), records).map((c) => c.value),
     ).toEqual([7, 95]);
+  });
+});
+
+describe("resolveNonHiscoreKillCounts", () => {
+  test("returns only known kill counts that aren't on the hiscores", () => {
+    expect(
+      resolveNonHiscoreKillCounts({
+        killCounts: {
+          "hunter rumours": 1204,
+          "hallowed sepulchre": 310,
+          // On the hiscores, so the website reads it there.
+          zulrah: 50,
+          "some made up boss": 4,
+        },
+      }),
+    ).toEqual([
+      {
+        page: "Hallowed Sepulchre",
+        label: "Grand Hallowed Coffins opened",
+        count: 310,
+      },
+      { page: "Hunter Guild", label: "Rumours Completed", count: 1204 },
+    ]);
+  });
+
+  test("is empty without records", () => {
+    expect(resolveNonHiscoreKillCounts(null)).toEqual([]);
+    expect(resolveNonHiscoreKillCounts({ killCounts: {} })).toEqual([]);
   });
 });
 

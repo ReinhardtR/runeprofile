@@ -16,6 +16,12 @@ describe("getKcMilestonePassed", () => {
     ["Zulrah", 0, 1, undefined],
     // Only the highest of several
     ["Zulrah", 400, 2_600, 2_500],
+    // Passed a while ago
+    ["Duke Sucellus", 60, 183, undefined],
+    ["Lunar Chests", 40, 91, undefined],
+    ["Yama", 90, 110, 100],
+    ["Yama", 90, 111, undefined],
+    ["TzKal-Zuk", 4, 6, 5],
     // Already there, or going down
     ["Zulrah", 500, 501, undefined],
     ["Zulrah", 505, 480, undefined],

@@ -72,12 +72,14 @@ type CollectionLogBaseProps = {
 export function CollectionLog({
   username,
   accountTypeId,
+  nonHiscoreKillCounts,
   personalBests,
   personalBestTables,
   ...props
 }: CollectionLogBaseProps & {
   username: string;
   accountTypeId: number;
+  nonHiscoreKillCounts?: Profile["nonHiscoreKillCounts"];
   personalBests: Profile["personalBests"];
   personalBestTables: Profile["personalBestTables"];
   onViewCombatAchievements: (bossName: string) => void;
@@ -94,10 +96,19 @@ export function CollectionLog({
     [props.items],
   );
 
-  const killCounts = getHiscoreKillCounts(page).map(([hiscoreName, label]) => {
-    const entry = hiscores?.activities.find((a) => a.name === hiscoreName);
-    return { label, count: entry ? Math.max(entry.score, 0) : null };
-  });
+  const killCounts = (page.counters ?? []).flatMap(
+    ({ type, hiscore, label }) => {
+      if (type !== "kc") return [];
+      if (hiscore) {
+        const entry = hiscores?.activities.find((a) => a.name === hiscore);
+        return [{ label, count: entry ? Math.max(entry.score, 0) : null }];
+      }
+      // Not on the hiscores: what the plugin uploaded, or left out without one.
+      return (nonHiscoreKillCounts ?? []).filter(
+        (kc) => kc.page === page.name && kc.label === label,
+      );
+    },
+  );
 
   // Without a synced log every item looks missing, and the player very dry.
   const isLogSynced = owned.size >= MIN_ITEMS_FOR_LUCK;

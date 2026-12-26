@@ -21,6 +21,7 @@ import {
 
 import { getDropItemName } from "~/lib/activity-log/drop-item-name";
 import {
+  resolveNonHiscoreKillCounts,
   resolvePersonalBestTables,
   resolvePersonalBests,
 } from "~/lib/boss-records/boss-records";
@@ -61,6 +62,7 @@ async function getProfile(db: Database, condition: SQL) {
       },
       bossRecords: {
         columns: {
+          killCounts: true,
           personalBests: true,
         },
       },
@@ -283,6 +285,7 @@ async function getProfile(db: Database, condition: SQL) {
     skills,
     quests,
     items,
+    nonHiscoreKillCounts: resolveNonHiscoreKillCounts(profile.bossRecords),
     personalBests: resolvePersonalBests(profile.bossRecords),
     personalBestTables: resolvePersonalBestTables(profile.bossRecords),
     achievementDiaryTiers,
