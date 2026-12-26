@@ -332,6 +332,9 @@ export const supporters = t.pgTable(
     patreonUserId: t.text(),
     // Null when the connected Patreon has no active paid membership.
     patreonTier: t.text().$type<SupportTier>(),
+    // A Patreon covers two profiles but only one clan page. True on the profile
+    // whose clan page that is.
+    hasPatreonClanPage: t.boolean().notNull().default(false),
     // Clan perks without a Patreon. Granted by hand in the admin app.
     hasFreeClanPerks: t.boolean().notNull().default(false),
     // May change the page of the clan they are in without being its owner. Also
@@ -341,10 +344,11 @@ export const supporters = t.pgTable(
     createdAt,
   },
   (table) => [
-    // One Patreon supports one profile at a time.
+    t.index("supporters_patreon_user_id_index").on(table.patreonUserId),
     t
-      .uniqueIndex("supporters_patreon_user_id_unique_index")
-      .on(table.patreonUserId),
+      .uniqueIndex("supporters_patreon_clan_page_unique_index")
+      .on(table.patreonUserId)
+      .where(sql`${table.hasPatreonClanPage}`),
   ],
 );
 export const supportersRelations = relations(supporters, ({ one }) => ({

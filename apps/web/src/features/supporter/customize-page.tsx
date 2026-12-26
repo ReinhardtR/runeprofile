@@ -31,6 +31,10 @@ import {
   takeDraft,
 } from "~/features/supporter/customize-session";
 import { StyledName } from "~/features/supporter/name";
+import {
+  ConnectedPatreon,
+  ReplaceChoice,
+} from "~/features/supporter/patreon-connection";
 import { Panel, PanelThemeProvider } from "~/shared/components/osrs";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/utils";
@@ -48,6 +52,7 @@ export function CustomizePage() {
       key={session.data.customization?.username ?? ""}
       customization={session.data.customization}
       problem={session.data.problem}
+      replaceOneOf={session.data.replaceOneOf}
     />
   );
 }
@@ -55,9 +60,11 @@ export function CustomizePage() {
 function Editor({
   customization,
   problem,
+  replaceOneOf,
 }: {
   customization: Customization | null;
   problem?: string;
+  replaceOneOf?: string[] | null;
 }) {
   const [look, setLook] = React.useState<Cosmetics>(
     () => takeDraft() ?? customization?.cosmetics ?? {},
@@ -71,7 +78,11 @@ function Editor({
       sidebar={
         <>
           {customization ? (
-            <Account customization={customization} look={look} />
+            <Account
+              customization={customization}
+              look={look}
+              replaceOneOf={replaceOneOf}
+            />
           ) : (
             <LoggedOut />
           )}
@@ -153,9 +164,11 @@ function LoggedOut() {
 function Account({
   customization,
   look,
+  replaceOneOf,
 }: {
   customization: Customization;
   look: Cosmetics;
+  replaceOneOf?: string[] | null;
 }) {
   const { username, badge, patreon, cosmetics } = customization;
   const queryClient = useQueryClient();
@@ -235,11 +248,14 @@ function Account({
         <p className="text-muted-foreground">
           {patreon
             ? "Your Patreon is connected, but it has no active membership. Once it does, you can save a look here."
-            : "Looks are for supporters. Connect your Patreon to save one. It covers one RuneScape account at a time, and you can move it later."}
+            : "Looks are for supporters. Connect your Patreon to save one. It covers two RuneScape accounts, and you can switch them later."}
         </p>
       )}
 
-      {!patreon && (
+      {replaceOneOf && (
+        <ReplaceChoice username={username} options={replaceOneOf} />
+      )}
+      {!patreon && !replaceOneOf && (
         // Named, so nobody connects their Patreon to someone else's profile.
         <Button
           variant={badge ? "outline" : "default"}
@@ -249,7 +265,7 @@ function Account({
           Connect Patreon to {username}
         </Button>
       )}
-      {!badge && (
+      {!badge && !replaceOneOf && (
         <Button variant="secondary" asChild>
           <a href={PATREON_LINK} target="_blank" rel="noreferrer">
             Become a supporter
@@ -257,17 +273,12 @@ function Account({
         </Button>
       )}
       {patreon && (
-        <p className="flex justify-between gap-x-4 text-xs text-muted-foreground">
-          Patreon connected
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={run(() => disconnect.mutate({ username }))}
-            className="cursor-pointer hover:underline"
-          >
-            Disconnect
-          </button>
-        </p>
+        <ConnectedPatreon
+          username={username}
+          patreon={patreon}
+          isBusy={isBusy}
+          onDisconnect={run(() => disconnect.mutate({ username }))}
+        />
       )}
       {error && (
         <p role="alert" className="text-destructive">

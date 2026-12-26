@@ -268,6 +268,15 @@ export async function finishPatreonConnect(params: {
   return await getResponseData(response);
 }
 
+/** Connects the Patreon that was just approved, in place of another profile. */
+export async function replacePatreonProfile(params: {
+  username: string;
+  replace: string;
+}) {
+  const response = await customizeApi.patreon.replace.$post({ json: params });
+  return await getResponseData(response);
+}
+
 export async function disconnectPatreon(params: { username: string }) {
   const response = await customizeApi.patreon.disconnect.$post({
     json: params,
@@ -289,8 +298,11 @@ export async function saveClanPage({
   banner,
   links,
   username,
+  move,
 }: {
   username: string;
+  /** Stops the clan page of the other profile on the same Patreon. */
+  move: boolean;
   links: ClanLinks;
   logo?: File | null;
   banner?: File | null;
@@ -301,6 +313,7 @@ export async function saveClanPage({
       links: JSON.stringify(links),
       ...(logo !== undefined && { logo: logo ?? "" }),
       ...(banner !== undefined && { banner: banner ?? "" }),
+      ...(move && { move: "true" as const }),
     },
   });
   return await getResponseData(response);

@@ -32,6 +32,7 @@ export async function getClanPages() {
         string | null
       >`(select a.username from clan_pages p join accounts a on a.id = p.account_id where p.status = 'approved' and lower(p.clan_name) = lower(${clanPages.clanName}) and p.account_id <> ${clanPages.accountId})`,
       patreonTier: supporters.patreonTier,
+      hasPatreonClanPage: supporters.hasPatreonClanPage,
       hasFreeClanPerks: supporters.hasFreeClanPerks,
       memberCount: sql<number>`(select count(*)::int from accounts a where ${inSameClan})`,
       // Ranks come from each player's own plugin, so an old owner who stopped

@@ -34,6 +34,8 @@ vi.mock("@runeprofile/db", async (original) => ({
 
 const ALICE = "a".repeat(28);
 const BOB = "b".repeat(28);
+const CAROL = "c".repeat(28);
+const DAN = "d".repeat(28);
 
 let isLimited = false;
 const kv = new Map<string, string>();
@@ -191,6 +193,8 @@ beforeEach(async () => {
   await db.insert(accounts).values([
     { id: ALICE, username: "Alice", ...clan },
     { id: BOB, username: "Bob", ...clan },
+    { id: CAROL, username: "Carol", accountType: 0 },
+    { id: DAN, username: "Dan", accountType: 0 },
   ]);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
@@ -384,23 +388,139 @@ describe("saving a look", () => {
 describe("connecting Patreon", () => {
   test("gives the tier that is paid for", async () => {
     const browser = await logIn(ALICE);
-    expect((await connect(browser, "u1", ["3"])).body.patreon).toEqual({
+    const connected = async (tiers: string[]) =>
+      (await connect(browser, "u1", tiers)).body.customization.patreon;
+    expect(await connected(["3"])).toEqual({
       tier: "supporter",
+      otherProfiles: [],
     });
-    expect((await connect(browser, "u1", ["3", "6"])).body.patreon.tier).toBe(
-      "clan",
-    );
+    expect((await connected(["3", "6"])).tier).toBe("clan");
     // A free member, or another creator's tier.
-    expect((await connect(browser, "u1", ["999"])).body.patreon.tier).toBe(
-      null,
-    );
+    expect((await connected(["999"])).tier).toBe(null);
   });
 
-  test("moves to the last profile it was connected to", async () => {
-    await connect(await logIn(ALICE), "u1", ["3"]);
-    await connect(await logIn(BOB), "u1", ["3"]);
-    expect(await tierOf(ALICE)).toBeNull();
-    expect(await tierOf(BOB)).toBe("supporter");
+  describe("to more than one profile", () => {
+    /** Alice and Bob are on it, and Carol has to choose. */
+    async function fill() {
+      await connect(await logIn(ALICE), "u1", ["3"]);
+      await connect(await logIn(BOB), "u1", ["3"]);
+      const carol = await logIn(CAROL);
+      const result = await connect(carol, "u1", ["3"]);
+      return { carol, result };
+    }
+    const replace = (browser: Browser, replaced: string, username = "Carol") =>
+      browser.post("/customize/patreon/replace", {
+        username,
+        replace: replaced,
+      });
+
+    test("covers two, each with their own look", async () => {
+      const alice = await logIn(ALICE);
+      await connect(alice, "u1", ["3"]);
+      const bob = await logIn(BOB);
+      const { body } = await connect(bob, "u1", ["6"]);
+      expect(body.customization.patreon).toEqual({
+        tier: "clan",
+        otherProfiles: ["Alice"],
+      });
+      // What Patreon just said goes for both.
+      expect(await tierOf(ALICE)).toBe("clan");
+
+      const look = { nameEffect: "ember" };
+      await alice.post("/customize/look", { username: "Alice", look });
+      expect((await getProfileByUsername(db, "alice")).perks?.nameEffect).toBe(
+        "ember",
+      );
+      expect((await getProfileByUsername(db, "bob")).perks).toEqual({
+        badge: "supporter",
+      });
+
+      await sendWebhook("members:delete", member("u1", []));
+      expect([await tierOf(ALICE), await tierOf(BOB)]).toEqual([null, null]);
+      mockPatreon({ pages: [{ data: [member("u1", ["3"])] }] });
+      await syncPatreon(db, env.KV, env as never);
+      expect([await tierOf(ALICE), await tierOf(BOB)]).toEqual([
+        "supporter",
+        "supporter",
+      ]);
+    });
+
+    test("asks which one a third replaces, and changes nothing yet", async () => {
+      const { carol, result } = await fill();
+      expect(result.body.replaceOneOf).toEqual(["Alice", "Bob"]);
+      expect(result.body.customization.patreon).toBeNull();
+      expect(await tierOf(ALICE)).toBe("supporter");
+
+      // Cancelled at Patreon while choosing.
+      await sendWebhook("members:update", member("u1", []));
+      const { body } = await replace(carol, "Alice");
+      expect(body.replaceOneOf).toBeNull();
+      expect(body.customization.patreon).toEqual({
+        tier: null,
+        otherProfiles: ["Bob"],
+      });
+      const alice = await db.query.supporters.findFirst({
+        where: eq(supporters.accountId, ALICE),
+      });
+      expect([alice?.patreonUserId, alice?.patreonTier]).toEqual([null, null]);
+      expect(JSON.stringify([result.body, body])).not.toContain(CAROL);
+      // The choice is spent.
+      expect((await replace(carol, "Bob")).body.code).toBe(
+        "PatreonStateMismatch",
+      );
+    });
+
+    test("only replaces a profile that is on that Patreon", async () => {
+      const { carol } = await fill();
+      await connect(await logIn(DAN), "u2", ["3"]);
+      const { body } = await replace(carol, "Dan");
+      expect(body.replaceOneOf).toEqual(["Alice", "Bob"]);
+      expect(await tierOf(DAN)).toBe("supporter");
+      expect(await tierOf(CAROL)).toBeUndefined();
+    });
+
+    test("needs the choice this login was given, unchanged and in time", async () => {
+      const { carol } = await fill();
+      const cookie = "__Host-patreon-choice";
+      const choice = carol.cookies.get(cookie)!;
+      const refused = async (browser: Browser, username?: string) => {
+        const { body } = await replace(browser, "Alice", username);
+        expect(body.code).toBe("PatreonStateMismatch");
+        expect(await tierOf(ALICE)).toBe("supporter");
+      };
+
+      const dan = await logIn(DAN);
+      await refused(dan, "Dan");
+      dan.cookies.set(cookie, choice);
+      await refused(dan, "Dan");
+
+      carol.cookies.set(cookie, choice.replace("u1", "u2"));
+      await refused(carol);
+
+      carol.cookies.set(cookie, choice);
+      const later = Date.now() + 16 * 60 * 1000;
+      vi.spyOn(Date, "now").mockReturnValue(later);
+      await refused(carol);
+      vi.mocked(Date.now).mockRestore();
+      expect((await replace(carol, "Alice")).status).toBe(200);
+    });
+
+    test("connecting a profile again doesn't count twice", async () => {
+      const alice = await logIn(ALICE);
+      await connect(alice, "u1", ["3"]);
+      await connect(await logIn(BOB), "u1", ["3"]);
+      const { body } = await connect(alice, "u1", ["3"]);
+      expect(body.replaceOneOf).toBeNull();
+    });
+
+    test("disconnecting one leaves the other, and makes room", async () => {
+      const { carol } = await fill();
+      const bob = await logIn(BOB);
+      await bob.post("/customize/patreon/disconnect", { username: "Bob" });
+      expect(await tierOf(ALICE)).toBe("supporter");
+      const { body } = await connect(carol, "u1", ["3"]);
+      expect(body.customization.patreon.otherProfiles).toEqual(["Alice"]);
+    });
   });
 
   test("refuses an answer this browser didn't ask for", async () => {

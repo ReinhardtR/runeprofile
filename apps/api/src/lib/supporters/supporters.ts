@@ -1,8 +1,9 @@
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 
-import { Database, accounts, supporters } from "@runeprofile/db";
+import { Database, accounts, clanPages, supporters } from "@runeprofile/db";
 import {
   Cosmetics,
+  MAX_PATREON_PROFILES,
   SupportTier,
   SupporterBadge,
   parseStoredCosmetics,
@@ -10,6 +11,7 @@ import {
 
 import {
   RuneProfileAccountNotFoundError,
+  RuneProfileClanPageElsewhereError,
   RuneProfileSupportRequiredError,
 } from "~/lib/errors";
 
@@ -82,7 +84,7 @@ export async function getCustomization(db: Database, accountId: string) {
     username,
     badge: supporter ? getBadge(supporter) : null,
     cosmetics: parseStoredCosmetics(supporter?.cosmetics),
-    patreon: supporter?.patreonUserId ? { tier: supporter.patreonTier } : null,
+    patreon: await getPatreonConnection(db, accountId, supporter),
   };
 }
 
@@ -105,49 +107,175 @@ export async function saveCosmetics(
   if (saved.length === 0) throw RuneProfileSupportRequiredError;
 }
 
-/** Connects a Patreon to a profile, taking it off the one it was on before. */
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** The other profiles a Patreon is connected to. */
+const getOtherProfiles = (
+  db: Database | Tx,
+  accountId: string,
+  patreonUserId: string,
+) =>
+  db
+    .select({
+      accountId: supporters.accountId,
+      username: accounts.username,
+      tier: supporters.patreonTier,
+      hasClanPage: supporters.hasPatreonClanPage,
+      hasFreeClanPerks: supporters.hasFreeClanPerks,
+    })
+    .from(supporters)
+    .innerJoin(accounts, eq(accounts.id, supporters.accountId))
+    .where(
+      and(
+        eq(supporters.patreonUserId, patreonUserId),
+        ne(supporters.accountId, accountId),
+      ),
+    )
+    .orderBy(accounts.username);
+
+/** What a player sees about the Patreon on their profile. Null without one. */
+export async function getPatreonConnection(
+  db: Database,
+  accountId: string,
+  supporter:
+    | Pick<typeof supporters.$inferSelect, "patreonUserId" | "patreonTier">
+    | null
+    | undefined,
+) {
+  if (!supporter?.patreonUserId) return null;
+  const others = await getOtherProfiles(db, accountId, supporter.patreonUserId);
+  return {
+    tier: supporter.patreonTier,
+    otherProfiles: others.map(({ username }) => username),
+  };
+}
+
+/** One change to a Patreon's profiles at a time, so the limits always hold. */
+const lockPatreon = (tx: Tx, userId: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`patreon:${userId}`}, 0))`,
+  );
+
+const NO_PATREON = {
+  patreonUserId: null,
+  patreonTier: null,
+  hasPatreonClanPage: false,
+};
+
+/**
+ * Connects a Patreon to a profile. When it already covers as many as it can,
+ * nothing changes and those are returned, to choose from. `replace` is that
+ * choice.
+ */
 export async function linkPatreon(
   db: Database,
   accountId: string,
-  patreon: { userId: string; tier: SupportTier | null },
-) {
-  const link = { patreonUserId: patreon.userId, patreonTier: patreon.tier };
-  await db.transaction(async (tx) => {
-    await tx
-      .update(supporters)
-      .set({ patreonUserId: null, patreonTier: null })
-      .where(
-        and(
-          eq(supporters.patreonUserId, patreon.userId),
-          ne(supporters.accountId, accountId),
-        ),
-      );
+  /** Without a tier it takes the one the other profiles have. */
+  patreon: { userId: string; tier?: SupportTier | null },
+  replace?: string,
+): Promise<{ replaceOneOf: string[] | null }> {
+  return db.transaction(async (tx) => {
+    await lockPatreon(tx, patreon.userId);
+    let others = await getOtherProfiles(tx, accountId, patreon.userId);
+    const tier =
+      patreon.tier === undefined ? (others[0]?.tier ?? null) : patreon.tier;
+
+    if (others.length >= MAX_PATREON_PROFILES) {
+      const replaced = others.find(({ username }) => username === replace);
+      if (!replaced)
+        return { replaceOneOf: others.map(({ username }) => username) };
+      await tx
+        .update(supporters)
+        .set(NO_PATREON)
+        .where(eq(supporters.accountId, replaced.accountId));
+      others = others.filter((other) => other !== replaced);
+    }
+
+    // A clan page from before comes back, unless the other profile has one.
+    const page = await tx.query.clanPages.findFirst({
+      where: eq(clanPages.accountId, accountId),
+      columns: { accountId: true },
+    });
+    const link = {
+      patreonUserId: patreon.userId,
+      patreonTier: tier,
+      hasPatreonClanPage: !!page && !others.some((other) => other.hasClanPage),
+    };
     await tx
       .insert(supporters)
       .values({ accountId, ...link })
       .onConflictDoUpdate({ target: supporters.accountId, set: link });
+    return { replaceOneOf: null };
   });
 }
 
 export async function unlinkPatreon(db: Database, accountId: string) {
   await db
     .update(supporters)
-    .set({ patreonUserId: null, patreonTier: null })
+    .set(NO_PATREON)
     .where(eq(supporters.accountId, accountId));
+}
+
+/** The profile whose clan page this Patreon covers, if it's another one. */
+export async function getClanPageElsewhere(
+  db: Database | Tx,
+  accountId: string,
+  patreonUserId: string,
+) {
+  const others = await getOtherProfiles(db, accountId, patreonUserId);
+  // With free clan perks it keeps its clan page anyway.
+  return others.find((o) => o.hasClanPage && !o.hasFreeClanPerks) ?? null;
+}
+
+/**
+ * Makes a Patreon cover the clan page of this profile. With `move` it may take
+ * that from another profile, whose clan page then stops showing.
+ */
+export async function coverClanPage(
+  tx: Tx,
+  accountId: string,
+  patreonUserId: string,
+  move: boolean,
+) {
+  await lockPatreon(tx, patreonUserId);
+  if (!move && (await getClanPageElsewhere(tx, accountId, patreonUserId)))
+    throw RuneProfileClanPageElsewhereError;
+  await tx
+    .update(supporters)
+    .set({ hasPatreonClanPage: false })
+    .where(
+      and(
+        eq(supporters.patreonUserId, patreonUserId),
+        ne(supporters.accountId, accountId),
+      ),
+    );
+  await tx
+    .update(supporters)
+    .set({ hasPatreonClanPage: true })
+    .where(
+      and(
+        eq(supporters.accountId, accountId),
+        // Could be disconnected since we looked.
+        eq(supporters.patreonUserId, patreonUserId),
+      ),
+    );
 }
 
 /** Every connected Patreon, with the tier we think it has. */
 export async function getConnectedPatreons(db: Database) {
   const rows = await db
-    .select({ userId: supporters.patreonUserId, tier: supporters.patreonTier })
+    .selectDistinct({
+      userId: supporters.patreonUserId,
+      tier: supporters.patreonTier,
+    })
     .from(supporters)
     .where(isNotNull(supporters.patreonUserId));
   return rows.map(({ userId, tier }) => ({ userId: userId!, tier }));
 }
 
 /**
- * Updates the profile a Patreon is connected to, if there is one. With `from`,
- * only when it still has that tier.
+ * Updates the profiles a Patreon is connected to, if there are any. With `from`,
+ * only those that still have that tier.
  */
 export async function setPatreonTier(
   db: Database,

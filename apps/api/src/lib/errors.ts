@@ -88,6 +88,12 @@ export const RuneProfileClanSupportRequiredError = new RuneProfileError(
   "Only clan supporters can change their clan's page.",
 );
 
+export const RuneProfileClanPageElsewhereError = new RuneProfileError(
+  STATUS.CONFLICT,
+  "ClanPageElsewhere",
+  "Your Patreon already covers another clan's page.",
+);
+
 export const RuneProfileNotClanEditorError = new RuneProfileError(
   STATUS.FORBIDDEN,
   "NotClanEditor",
