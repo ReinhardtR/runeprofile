@@ -84,7 +84,7 @@ function ClanPageCard({ page }: { page: ClanPageRow }) {
         )}
         {page.replaces && page.status === "pending" && (
           <p className="text-destructive">
-            The page shows what {page.replaces} made now. Approving this one
+            The version by {page.replaces} is approved now. Approving this one
             replaces it.
           </p>
         )}

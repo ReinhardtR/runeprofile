@@ -27,7 +27,7 @@ export async function getClanPages() {
       isInClan: sql<boolean>`coalesce(${lower(accounts.clanName)} = ${lower(clanPages.clanName)}, false)`,
       isOwner: sql<boolean>`coalesce(${accounts.clanRank} = ${CLAN_OWNER_RANK}, false)`,
       isClanEditor: supporters.isClanEditor,
-      // Whose version shows now, if it isn't this one.
+      // Whose version is approved now, if it isn't this one.
       replaces: sql<
         string | null
       >`(select a.username from clan_pages p join accounts a on a.id = p.account_id where p.status = 'approved' and lower(p.clan_name) = lower(${clanPages.clanName}) and p.account_id <> ${clanPages.accountId})`,
