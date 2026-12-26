@@ -85,16 +85,14 @@ async function answerChanged(c: Ctx, db: Database, accountId: string) {
   return customization;
 }
 
+/** Only for paying members, as anyone can connect a free Patreon. */
 function announceConnected(
   c: Ctx,
   { username, patreon }: Awaited<ReturnType<typeof getCustomization>>,
 ) {
+  if (!patreon?.tier) return;
   c.executionCtx.waitUntil(
-    announcePatreonConnected(
-      c.env as OwnerNewsEnv,
-      username,
-      patreon?.tier ?? null,
-    ),
+    announcePatreonConnected(c.env as OwnerNewsEnv, username, patreon.tier),
   );
 }
 

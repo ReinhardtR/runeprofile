@@ -10,14 +10,16 @@ const TIER_NAMES: Record<SupportTier, string> = {
   supporter: "Supporter",
   clan: "Clan Supporter",
 };
-const tierName = (tier: SupportTier | null) =>
-  tier ? TIER_NAMES[tier] : "No paid membership";
 
 const profileUrl = (username: string) =>
-  `https://www.runeprofile.com/${encodeURIComponent(username)}`;
+  `https://runeprofile.com/${encodeURIComponent(username)}`;
 
 /** Names are typed by others, so they can't bring links or formatting. */
-const plain = (text: string) => text.replace(/[\\*_~`|<>[\]()#:]/g, "\\$&");
+const plain = (text: string) =>
+  text
+    .trim()
+    .slice(0, 100)
+    .replace(/[\\*_~`|<>[\]()#:]/g, "\\$&");
 
 async function tellOwner(
   env: OwnerNewsEnv,
@@ -72,16 +74,19 @@ export const announceNewMember = (
 ) =>
   tellOwner(env, {
     title: "New Patreon member",
-    fields: { Name: member.name || "Hidden", Tier: tierName(member.tier) },
+    fields: {
+      Name: member.name?.trim() || "Hidden",
+      Tier: member.tier ? TIER_NAMES[member.tier] : "Not known yet",
+    },
   });
 
 export const announcePatreonConnected = (
   env: OwnerNewsEnv,
   username: string,
-  tier: SupportTier | null,
+  tier: SupportTier,
 ) =>
   tellOwner(env, {
     title: "Patreon connected to a profile",
     url: profileUrl(username),
-    fields: { Profile: username, Tier: tierName(tier) },
+    fields: { Profile: username, Tier: TIER_NAMES[tier] },
   });

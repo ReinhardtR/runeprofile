@@ -111,7 +111,7 @@ export function getAuthorizeUrl(
 
 const reference = z.object({ id: z.string() });
 const memberSchema = z.object({
-  attributes: z.object({ full_name: z.string().nullish() }).optional(),
+  attributes: z.object({ full_name: z.string().nullish() }).nullish(),
   relationships: z.object({
     currently_entitled_tiers: z.object({ data: z.array(reference) }),
     // Null when they deleted their Patreon account.
