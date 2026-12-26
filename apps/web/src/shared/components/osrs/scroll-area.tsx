@@ -14,7 +14,8 @@ type ScrollAreaProps = {
 
 /**
  * A native scroll container with the in-game scrollbar drawn beside it. The
- * scrollbar is hidden while everything fits.
+ * scrollbar is always there, so the layout stays the same whatever the content;
+ * the thumb fills the track while everything fits.
  */
 export function ScrollArea({
   children,
@@ -41,13 +42,13 @@ export function ScrollArea({
 
     const track = trackRef.current;
     const thumb = thumbRef.current;
-    if (!track || !thumb || scrollHeight <= clientHeight) return;
+    if (!track || !thumb) return;
 
     const height = Math.max(
       (clientHeight / scrollHeight) * track.clientHeight,
       MIN_THUMB_HEIGHT,
     );
-    const progress = scrollTop / (scrollHeight - clientHeight);
+    const progress = scrollTop / Math.max(scrollHeight - clientHeight, 1);
     thumb.style.height = `${Math.round(height)}px`;
     thumb.style.transform = `translateY(${Math.round(
       progress * (track.clientHeight - height),
@@ -79,9 +80,6 @@ export function ScrollArea({
       content.removeEventListener("scroll", syncThumb);
     };
   }, [contentRef, syncThumb]);
-
-  // The track only has a size once the scrollbar is showing.
-  React.useLayoutEffect(syncThumb, [isOverflowing, syncThumb]);
 
   const scrollBy = (top: number) => contentRef.current?.scrollBy({ top });
 
@@ -138,10 +136,7 @@ export function ScrollArea({
 
       {/* Mouse affordances only: the content itself scrolls natively by wheel,
           touch and keyboard, so none of this is announced or tabbable. */}
-      <div
-        className={cn("flex flex-col", !isOverflowing && "hidden")}
-        aria-hidden="true"
-      >
+      <div className="flex flex-col" aria-hidden="true">
         <button
           type="button"
           tabIndex={-1}
@@ -155,7 +150,7 @@ export function ScrollArea({
         >
           <div
             ref={thumbRef}
-            className="osrs-scroll-thumb absolute inset-x-0 top-0 cursor-pointer"
+            className="osrs-scroll-thumb absolute inset-x-0 top-0 h-full cursor-pointer"
             onPointerDown={handleThumbPointerDown}
             onPointerMove={handleThumbPointerMove}
             onPointerUp={endDrag}

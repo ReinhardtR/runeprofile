@@ -46,6 +46,9 @@ export function CharacterCard({ profile, className }: CharacterCardProps) {
 
   return (
     <Panel className={cn("flex flex-col", className)}>
+      {/* A faint vignette, so the player doesn't stand on a flat fill. */}
+      <div className="absolute inset-[7px] bg-[radial-gradient(ellipse_72%_66%_at_50%_52%,rgb(255_255_255/0.0175),transparent_45%,rgb(0_0_0/0.25))]" />
+
       <header className="pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-xl font-bold leading-none text-osrs-white">
         <GameIcon
           src={accountTypeIcon}
