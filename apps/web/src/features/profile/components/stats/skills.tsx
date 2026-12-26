@@ -1,3 +1,6 @@
+import { useAtom } from "jotai";
+import { atomWithStorage } from "jotai/utils";
+
 import {
   MAX_COMBAT_LEVEL,
   MAX_COMBAT_XP,
@@ -27,28 +30,53 @@ import {
 } from "~/shared/components/ui/tooltip";
 import { cn, numberWithDelimiter } from "~/shared/utils";
 
+// Two settings, as in RuneLite's virtual levels plugin.
+const virtualSkillsAtom = atomWithStorage("virtual-skill-levels", false);
+const virtualTotalAtom = atomWithStorage("virtual-total-level", false);
+
 export function Skills({ data }: { data: Profile["skills"] }) {
+  const [virtualSkills, setVirtualSkills] = useAtom(virtualSkillsAtom);
+  const [virtualTotal, setVirtualTotal] = useAtom(virtualTotalAtom);
+
   const xpByName = new Map(data.map((skill) => [skill.name, skill.xp]));
   const skills = SKILLS.map((name) => {
     const xp = xpByName.get(name) ?? 0;
-    return { name, xp, level: getLevelFromXP(xp) };
+    return {
+      name,
+      xp,
+      level: getLevelFromXP(xp),
+      virtualLevel: getVirtualLevelFromXP(xp),
+    };
   });
 
   const combatLevel = getCombatLevelFromSkills(skills);
   const combatXp = getCombatXpFromSkills(skills);
   const totalLevel = skills.reduce((sum, skill) => sum + skill.level, 0);
+  const virtualTotalLevel = skills.reduce(
+    (sum, skill) => sum + skill.virtualLevel,
+    0,
+  );
+  const hasVirtualLevels = virtualTotalLevel > totalLevel;
   const totalXp = skills.reduce((sum, skill) => sum + skill.xp, 0);
 
   return (
     <TooltipProvider delayDuration={100} skipDelayDuration={0}>
       <div className="flex h-full flex-col gap-0.5">
         <div className="grid flex-1 grid-cols-3 grid-rows-8 gap-0.5">
-          {skills.map(({ name, level, xp }) => (
+          {skills.map(({ name, level, virtualLevel, xp }) => (
             <LevelTile
               key={name}
               icon={SkillIcons[name.toLowerCase() as keyof typeof SkillIcons]}
               name={name}
-              value={level}
+              value={virtualSkills ? virtualLevel : level}
+              virtual={
+                hasVirtualLevels
+                  ? {
+                      isShown: virtualSkills,
+                      onToggle: () => setVirtualSkills(!virtualSkills),
+                    }
+                  : undefined
+              }
               isMax={level === MAX_SKILL_LEVEL}
               isMaxXp={xp >= MAX_SKILL_XP}
               isUntrained={level === 1 || (name === "Hitpoints" && level <= 10)}
@@ -60,10 +88,9 @@ export function Skills({ data }: { data: Profile["skills"] }) {
                 },
                 ...(level >= MAX_SKILL_LEVEL
                   ? [
-                      {
-                        label: "Virtual level",
-                        value: getVirtualLevelFromXP(xp),
-                      },
+                      virtualSkills
+                        ? { label: "Level", value: level }
+                        : { label: "Virtual level", value: virtualLevel },
                     ]
                   : []),
               ]}
@@ -83,11 +110,22 @@ export function Skills({ data }: { data: Profile["skills"] }) {
             icon={TotalLevelIcon}
             isBase64={false}
             name="Total level"
-            value={totalLevel}
+            value={virtualTotal ? virtualTotalLevel : totalLevel}
+            virtual={
+              hasVirtualLevels
+                ? {
+                    isShown: virtualTotal,
+                    onToggle: () => setVirtualTotal(!virtualTotal),
+                  }
+                : undefined
+            }
             isMax={totalLevel === MAX_TOTAL_LEVEL}
             isMaxXp={totalXp >= MAX_TOTAL_XP}
             details={[
               { label: "Total level", value: totalLevel },
+              ...(hasVirtualLevels
+                ? [{ label: "Virtual total level", value: virtualTotalLevel }]
+                : []),
               { label: "Total XP", value: numberWithDelimiter(totalXp) },
             ]}
           />
@@ -105,6 +143,7 @@ function LevelTile({
   isMax,
   isMaxXp,
   isUntrained = false,
+  virtual,
   details,
 }: {
   icon: string;
@@ -114,12 +153,26 @@ function LevelTile({
   isMax: boolean;
   isMaxXp: boolean;
   isUntrained?: boolean;
+  /** Makes the tile a button that switches to virtual levels and back. */
+  virtual?: { isShown: boolean; onToggle: () => void };
   details: React.ComponentProps<typeof DetailList>["rows"];
 }) {
+  const Tile = virtual ? "button" : "div";
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div className="osrs-button flex min-h-0 select-none items-center justify-center gap-x-2">
+        <Tile
+          {...(virtual && {
+            type: "button",
+            onClick: virtual.onToggle,
+            "aria-pressed": virtual.isShown,
+          })}
+          className={cn(
+            "osrs-button flex min-h-0 select-none items-center justify-center gap-x-2",
+            virtual && "cursor-pointer",
+          )}
+        >
           <GameIcon
             src={icon}
             alt={name}
@@ -129,7 +182,9 @@ function LevelTile({
           />
           <span
             className={cn(
-              "min-w-5 text-center font-bold",
+              "text-center font-bold",
+              // Room for three digits, so the icons stay in line.
+              virtual?.isShown ? "min-w-7" : "min-w-5",
               isMax
                 ? "text-osrs-green"
                 : isUntrained
@@ -140,10 +195,15 @@ function LevelTile({
           >
             {value}
           </span>
-        </div>
+        </Tile>
       </TooltipTrigger>
       <TooltipContent className="pointer-events-none">
         <DetailList rows={details} />
+        {virtual && (
+          <p className="pb-1 pt-1.5 text-xs text-muted-foreground">
+            Click to show {virtual.isShown ? "real" : "virtual"} levels
+          </p>
+        )}
       </TooltipContent>
     </Tooltip>
   );
