@@ -47,7 +47,7 @@ export function QuestList({ data }: { data: Profile["quests"] }) {
         </span>
       </div>
       <ScrollArea
-        className="min-h-0 rounded-xs border-2 border-osrs-dark-border"
+        className="min-h-0 rounded-xs border-2 border-osrs-groove"
         contentClassName="flex flex-col gap-y-4 p-1.5"
       >
         {SECTIONS.map(({ type, label }) => (

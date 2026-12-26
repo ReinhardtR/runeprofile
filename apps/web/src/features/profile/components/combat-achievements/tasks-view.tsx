@@ -88,7 +88,7 @@ export function TasksView({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col border-t border-osrs-border @xl:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col border-t-2 border-osrs-groove @xl:flex-row">
       <button
         type="button"
         aria-expanded={areFiltersOpen}
@@ -101,7 +101,7 @@ export function TasksView({
 
       <div
         className={cn(
-          "shrink-0 grid-cols-2 content-start gap-x-2 gap-y-2 p-1.5 pl-2 @xl:grid @xl:w-[140px] @xl:grid-cols-1 @xl:gap-y-4 @xl:border-r @xl:border-osrs-border",
+          "shrink-0 grid-cols-2 content-start gap-x-2 gap-y-2 p-1.5 pl-2 @xl:grid @xl:w-[140px] @xl:grid-cols-1 @xl:gap-y-4 border-osrs-groove @xl:border-r-2",
           areFiltersOpen ? "grid" : "hidden",
         )}
       >
@@ -268,7 +268,7 @@ function TaskRow({
       aria-expanded={isExpanded}
       onClick={onToggle}
       className={cn(
-        "group flex w-full cursor-pointer gap-x-2 border-b border-osrs-border/30 px-2 py-1 text-left outline-none hover:bg-white/10 focus-visible:bg-white/10",
+        "group flex w-full cursor-pointer gap-x-2 border-b border-osrs-groove px-2 py-1 text-left outline-none hover:bg-white/10 focus-visible:bg-white/10",
         isExpanded ? "bg-white/[0.08]" : isStriped && "bg-white/[0.03]",
       )}
     >

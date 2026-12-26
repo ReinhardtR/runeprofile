@@ -37,7 +37,7 @@ export function BossesView({
 
   return (
     <ScrollArea
-      className="min-h-0 border-t border-osrs-border"
+      className="min-h-0 border-t-2 border-osrs-groove"
       contentClassName="grid grid-cols-2 content-start gap-1 p-1.5 @xl:grid-cols-6"
     >
       {visible.length === 0 && (
