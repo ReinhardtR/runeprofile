@@ -64,6 +64,7 @@ const settings = (
 ): DiscordChannelSettings => ({
   version: 2,
   filters: filters(overrides),
+  format: "cards",
 });
 
 describe("filterActivities", () => {
@@ -385,6 +386,7 @@ describe("parseDiscordChannelSettings", () => {
     };
     expect(parseDiscordChannelSettings(doc)).toEqual({
       version: 2,
+      format: "cards",
       filters: {
         mode: "blocklist",
         types: [ActivityEventType.MAXED],

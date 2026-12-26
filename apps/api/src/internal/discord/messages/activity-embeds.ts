@@ -114,7 +114,9 @@ function createValuableDropEmbed(
   return new Embed()
     .title(buildPlayerTitle({ discordApplicationId, rsn, accountType }))
     .url(url)
-    .description(`**${numberWithDelimiter(value)} gp**`)
+    .description(
+      `**${getItemName(itemId)}** (${numberWithDelimiter(value)} gp)`,
+    )
     .thumbnail({ url: getItemIconUrl(itemId) })
     .footer({ text: "Valuable Drop" })
     .color(color);

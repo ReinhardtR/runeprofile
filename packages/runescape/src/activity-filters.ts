@@ -264,21 +264,35 @@ export type ChannelActivityFilters = z.infer<
   typeof ChannelActivityFiltersSchema
 >;
 
+/** How a channel gets its activities: drawn as images, or as plain embeds. */
+export const ActivityFormatSchema = z.enum(["cards", "embeds"]);
+export type ActivityFormat = z.infer<typeof ActivityFormatSchema>;
+
 const DiscordChannelSettingsV1Schema = z.object({
   version: z.literal(1),
   filters: ChannelActivityFiltersSchema,
 });
 
 /**
- * Per-channel Discord bot settings, stored as a single JSONB document.
+ * Per-channel Discord bot settings, stored as a single JSONB document. What
+ * a channel left at the default is not stored, so it follows the defaults
+ * when those change.
+ *
  * Bump `version` (and migrate in `parseDiscordChannelSettings`) when the
  * shape — or the meaning of an absent key — changes.
  */
 export const DiscordChannelSettingsSchema = z.object({
   version: z.literal(2),
-  filters: ChannelActivityFiltersSchema,
+  filters: ChannelActivityFiltersSchema.default((): ChannelActivityFilters =>
+    structuredClone(DEFAULT_CHANNEL_SETTINGS.filters),
+  ),
+  format: ActivityFormatSchema.default("cards"),
 });
 export type DiscordChannelSettings = z.infer<
+  typeof DiscordChannelSettingsSchema
+>;
+/** The document as stored, with the defaults left out. */
+export type StoredDiscordChannelSettings = z.input<
   typeof DiscordChannelSettingsSchema
 >;
 
@@ -317,6 +331,7 @@ export function parseDiscordChannelSettings(
           ...v1.data.filters.thresholds,
         },
       },
+      format: "cards",
     };
   }
 
@@ -339,14 +354,12 @@ export const DEFAULT_CHANNEL_SETTINGS: DiscordChannelSettings = {
         CA_TASK_DEFAULT_TIER_THRESHOLD,
     },
   },
+  format: "cards",
 };
 
-/** Settings that pass every activity through — used by `/watch filter clear`. */
-export const PASS_EVERYTHING_CHANNEL_SETTINGS: DiscordChannelSettings = {
-  version: 2,
-  filters: {
-    mode: "blocklist",
-    types: [],
-    thresholds: {},
-  },
+/** Filters that pass every activity through — used by `/watch filter clear`. */
+export const PASS_EVERYTHING_FILTERS: ChannelActivityFilters = {
+  mode: "blocklist",
+  types: [],
+  thresholds: {},
 };

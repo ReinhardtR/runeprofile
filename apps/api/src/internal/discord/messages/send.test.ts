@@ -36,6 +36,8 @@ const levelUp = (level: number): ActivityEvent => ({
 
 /** Channels Discord was asked to post to, in order. */
 let posted: string[];
+/** The embeds of the last post, as Discord got them. */
+let lastEmbeds: { description?: string; image?: { url: string } }[];
 /** What each of those posts held: "card" or "embed" per activity. */
 let contents: ("card" | "embed")[][];
 let respond: (channelId: string, hasCards: boolean) => Response;
@@ -102,8 +104,9 @@ beforeEach(async () => {
           ? init.body.get("payload_json")
           : init.body;
       const { embeds } = JSON.parse(String(body)) as {
-        embeds: { image?: { url: string } }[];
+        embeds: typeof lastEmbeds;
       };
+      lastEmbeds = embeds;
       const content = embeds.map((embed) =>
         embed.image?.url.startsWith("attachment://") ? "card" : "embed",
       );
@@ -219,6 +222,38 @@ describe("sendActivityMessages", () => {
     await send(levelUps(3), toPlayer);
 
     expect(contents).toEqual([["embed", "card", "card"]]);
+  });
+
+  test("sends embeds to a channel that asked for them, drawing nothing", async () => {
+    await db.insert(discordChannelSettings).values({
+      channelId: "c-player",
+      settings: { version: 2, format: "embeds" },
+    });
+
+    await send(levelUps(2), toPlayer);
+    expect(contents).toEqual([["embed", "embed"]]);
+    expect(render).not.toHaveBeenCalled();
+
+    // The other channel watching this player's clan still gets cards.
+    await send(levelUps(2), { onlyChannelId: "c-clan" });
+    expect(contents.at(-1)).toEqual(["card", "card"]);
+  });
+
+  test("a valuable drop's embed names the item and its value", async () => {
+    render.mockRejectedValueOnce(new Error("bad model"));
+    await send(
+      [
+        {
+          type: ActivityEventType.VALUABLE_DROP,
+          data: { itemId: 20997, value: 1_412_006_319 },
+        },
+      ],
+      toPlayer,
+    );
+
+    expect(lastEmbeds[0]?.description).toBe(
+      "**Twisted bow** (1,412,006,319 gp)",
+    );
   });
 
   test("falls back to embeds where images are refused", async () => {
