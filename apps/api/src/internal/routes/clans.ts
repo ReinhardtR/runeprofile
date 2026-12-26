@@ -3,7 +3,11 @@ import { z } from "zod";
 import { drizzle } from "@runeprofile/db";
 
 import { getClanActivities } from "~/lib/clan/get-clan-activities";
-import { getClanMembersWithPagination } from "~/lib/clan/get-clan-members";
+import {
+  getAllClanMembers,
+  getClanMembersWithPagination,
+} from "~/lib/clan/get-clan-members";
+import { getClanMoments } from "~/lib/clan/get-clan-moments";
 import { newRouter } from "~/lib/helpers";
 import { edgeCache, logFields } from "~/lib/logging";
 import {
@@ -43,6 +47,37 @@ export const clansRouter = newRouter()
         ...result,
         name: result.members[0]?.clan.name ?? name,
       });
+    },
+  )
+  .get(
+    "/:name/members",
+    validator("param", z.object({ name: clanNameSchema })),
+    edgeCache({
+      cacheName: "clan-members",
+      cacheControl: "public, max-age=0, s-maxage=600",
+    }),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { name } = c.req.valid("param");
+      logFields(c, { clan_name: name });
+
+      return c.json({ members: await getAllClanMembers(db, name) });
+    },
+  )
+  .get(
+    "/:name/moments",
+    validator("param", z.object({ name: clanNameSchema })),
+    async (c) => {
+      const { name } = c.req.valid("param");
+      const { moments, source } = await getClanMoments({
+        db: drizzle(c.env.HYPERDRIVE),
+        kv: c.env.KV,
+        clanName: name,
+        waitUntil: (promise) => c.executionCtx.waitUntil(promise),
+      });
+      logFields(c, { clan_name: name, cache_status: source });
+
+      return c.json({ moments });
     },
   )
   .get(

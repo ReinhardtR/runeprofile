@@ -9,6 +9,26 @@ import {
   getCursorPaginationValues,
 } from "~/lib/helpers";
 
+const memberColumns = {
+  accountType: accounts.accountType,
+  username: accounts.username,
+  clanName: accounts.clanName,
+  clanRank: accounts.clanRank,
+  clanIcon: accounts.clanIcon,
+  clanTitle: accounts.clanTitle,
+};
+type MemberRow = Pick<typeof accounts.$inferSelect, keyof typeof memberColumns>;
+
+/** Everyone in the clan, highest rank first. The biggest have a few hundred. */
+export async function getAllClanMembers(db: Database, clanName: string) {
+  const rows = await db
+    .select(memberColumns)
+    .from(accounts)
+    .where(eq(lower(accounts.clanName), clanName.toLowerCase()))
+    .orderBy(desc(accounts.clanRank), asc(lower(accounts.username)));
+  return formatMembers(rows);
+}
+
 export async function getClanMembersWithPagination(
   db: Database,
   clanName: string,
@@ -55,14 +75,7 @@ export async function getClanMembersWithPagination(
 
   // Build the query with appropriate ordering
   const membersQuery = db
-    .select({
-      accountType: accounts.accountType,
-      username: accounts.username,
-      clanName: accounts.clanName,
-      clanRank: accounts.clanRank,
-      clanIcon: accounts.clanIcon,
-      clanTitle: accounts.clanTitle,
-    })
+    .select(memberColumns)
     .from(accounts)
     .where(whereCondition)
     .orderBy(
@@ -123,7 +136,20 @@ export async function getClanMembersWithPagination(
         })
       : null;
 
-  const formattedMembers = filteredMembers
+  const formattedMembers = formatMembers(filteredMembers);
+
+  return {
+    total: totalMembers[0]?.count || 0,
+    members: formattedMembers,
+    nextCursor,
+    prevCursor,
+    hasMore,
+    hasPrev,
+  };
+}
+
+function formatMembers(rows: MemberRow[]) {
+  return rows
     .filter(
       (member) =>
         !!member.clanName &&
@@ -147,13 +173,4 @@ export async function getClanMembersWithPagination(
         },
       };
     });
-
-  return {
-    total: totalMembers[0]?.count || 0,
-    members: formattedMembers,
-    nextCursor,
-    prevCursor,
-    hasMore,
-    hasPrev,
-  };
 }
