@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "dev": "vite dev --port=3001",
-    "build": "vite build",
+    "build": "vite build && node scripts/keep-old-assets.mjs",
     "preview": "vite preview",
     "cf-typegen": "wrangler types"
   },

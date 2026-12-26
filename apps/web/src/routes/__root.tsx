@@ -6,6 +6,7 @@ import {
   createRootRouteWithContext,
 } from "@tanstack/react-router";
 
+import { ASSET_RECOVERY_SCRIPT } from "~/core/asset-recovery";
 import globalCss from "~/core/styles/global.css?url";
 import { GlobalAlertBanner } from "~/features/alerts";
 import { SearchDialog } from "~/features/search";
@@ -50,6 +51,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: ASSET_RECOVERY_SCRIPT }} />
         <HeadContent />
       </head>
       <body className="m-0 min-h-svh scroll-smooth bg-background font-sans text-foreground overscroll-none">
