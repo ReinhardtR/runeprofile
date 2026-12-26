@@ -19,7 +19,8 @@ export function ClanExample({ className }: { className?: string }) {
   });
   const name = data?.clan.name ?? PLACEHOLDER_NAME;
 
-  if (isError) return null;
+  // Only once it has been tried, or coming back to the page never tries again.
+  if ((isNear && isError) || data?.clan.total === 0) return null;
   return (
     <section
       ref={ref}

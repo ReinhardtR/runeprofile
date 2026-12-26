@@ -161,8 +161,7 @@ type PlayerModelProps = {
    * stands in the middle with the pet beside them, always on the same ground.
    */
   framing?: "card" | "stage";
-  /** Called with the username once their model shows, or can't be loaded. */
-  onLoaded?: (username: string) => void;
+  onLoadingChange?: (isLoading: boolean) => void;
 };
 
 export function PlayerModel(props: PlayerModelProps) {
@@ -177,7 +176,7 @@ function PlayerModelScene({
   username,
   isAnimating,
   framing = "card",
-  onLoaded,
+  onLoadingChange,
 }: PlayerModelProps) {
   return (
     <Canvas
@@ -195,14 +194,19 @@ function PlayerModelScene({
         username={username}
         isAnimating={isAnimating}
         framing={framing}
-        onLoaded={onLoaded}
+        onLoadingChange={onLoadingChange}
       />
     </Canvas>
   );
 }
 
 const Model = React.memo(
-  ({ username, isAnimating, framing = "card", onLoaded }: PlayerModelProps) => {
+  ({
+    username,
+    isAnimating,
+    framing = "card",
+    onLoadingChange,
+  }: PlayerModelProps) => {
     const playerMeshRef = useRef<Object3D>(null);
     const petMeshRef = useRef<Object3D>(null);
 
@@ -238,10 +242,11 @@ const Model = React.memo(
       setPlayerModel(undefined);
       setPetModel(undefined);
       animator.clear();
+      onLoadingChange?.(true);
 
       loadPlayerModel(username).then((object) => {
         show(object, setPlayerModel);
-        if (current) onLoaded?.(username);
+        if (current) onLoadingChange?.(false);
       });
 
       getProfilePetModel({ username })
@@ -260,7 +265,7 @@ const Model = React.memo(
         animator.clear();
         loaded.forEach(disposeModel);
       };
-    }, [username, animator, invalidate, onLoaded]);
+    }, [username, animator, invalidate, onLoadingChange]);
 
     useFrame((state, frameDelta) => {
       if (!playerMeshRef.current) return;

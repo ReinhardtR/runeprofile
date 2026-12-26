@@ -44,14 +44,22 @@ export const metricsRouter = newRouter()
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
 
-      const [clan, { moments }] = await Promise.all([
+      const [clan, moments] = await Promise.all([
         getClanMembersWithPagination(db, EXAMPLE_CLAN, { limit: 5 }),
         getClanMoments({
           db,
           kv: c.env.KV,
           clanName: EXAMPLE_CLAN,
           waitUntil: (promise) => c.executionCtx.waitUntil(promise),
-        }),
+        }).then(
+          (result) => result.moments,
+          (error) => {
+            console.error("Loading the example clan's moments failed:", error);
+            // The clan's leaders stand in, but not for hours.
+            c.header("Cache-Control", "public, max-age=60");
+            return [];
+          },
+        ),
       ]);
 
       return c.json({ clan: { ...clan, name: EXAMPLE_CLAN }, moments });

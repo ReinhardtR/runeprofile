@@ -58,9 +58,10 @@ export function ClanSpotlight({
       : moments.map(toHighlight);
   const current = highlights[selected] ?? highlights[0];
 
-  const [loadedPlayer, setLoadedPlayer] = React.useState<string>();
-  const isPlayerLoading =
-    isPending || (!!current && loadedPlayer !== current.member.username);
+  // Reported by the scene itself, so there is no endless spinner in a browser
+  // that can't draw it.
+  const [isModelLoading, setIsModelLoading] = React.useState(false);
+  const PanelHeading = Heading === "h1" ? "h2" : "h4";
 
   return (
     <section className="flex overflow-hidden rounded-lg border bg-card max-lg:flex-col">
@@ -83,7 +84,7 @@ export function ClanSpotlight({
             className="absolute bottom-6 right-[8%] size-24 drop-shadow-solid md:size-36"
           />
         )}
-        {isPlayerLoading && (
+        {(isPending || isModelLoading) && (
           <LoaderCircle
             aria-label="Loading player"
             className="absolute inset-0 m-auto size-6 animate-spin text-muted-foreground"
@@ -95,15 +96,15 @@ export function ClanSpotlight({
               username={current.member.username}
               isAnimating={isAnimating}
               framing="stage"
-              onLoaded={setLoadedPlayer}
+              onLoadingChange={setIsModelLoading}
             />
           )}
         </div>
       </div>
       <div className="flex shrink-0 flex-col border-l max-lg:border-l-0 max-lg:border-t lg:w-[400px]">
-        <h2 className="border-b px-5 py-3 text-sm font-semibold text-primary">
+        <PanelHeading className="border-b px-5 py-3 text-sm font-semibold text-primary">
           {isQuiet ? "Clan leadership" : "This week"}
-        </h2>
+        </PanelHeading>
         <ul className="flex flex-1 flex-col divide-y divide-border/60">
           {isPending &&
             Array.from({ length: 6 }, (_, index) => (
