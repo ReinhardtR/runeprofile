@@ -233,7 +233,7 @@ function CollectionLogPanel({
           onPageChange={onPageChange}
           className="hidden @xl:flex"
         />
-        <div className="flex min-h-0 flex-1 border-2 border-osrs-dark-border @xl:border-x-0 @xl:border-b-0 @xl:border-osrs-border">
+        <div className="flex min-h-0 flex-1 border-2 border-osrs-groove @xl:border-x-0 @xl:border-b-0">
           <PageList
             // Remounted per tab, so a new tab starts scrolled to the top.
             key={tab.name}
@@ -243,8 +243,8 @@ function CollectionLogPanel({
             onPageChange={onPageChange}
             className="hidden w-[260px] shrink-0 @xl:flex"
           />
-          <div className="flex min-w-0 flex-1 flex-col @xl:border-l-2 @xl:border-osrs-border">
-            <header className="relative border-b-2 border-osrs-dark-border p-1 text-xl leading-none @xl:border-osrs-border">
+          <div className="flex min-w-0 flex-1 flex-col border-osrs-groove @xl:border-l-2">
+            <header className="relative border-b-2 border-osrs-groove p-1 text-xl leading-none">
               <h3 className="hidden text-2xl font-bold leading-none @xl:block">
                 {page.name}
               </h3>
@@ -333,7 +333,7 @@ function TabList({
         <ToggleGroup.Item
           key={name}
           value={name}
-          className="flex-1 cursor-pointer truncate rounded-t-md border-x border-t-2 border-osrs-border bg-osrs-tab px-2 text-center text-[20px] outline-none hover:bg-osrs-tab-selected/60 focus-visible:text-osrs-white data-[state=on]:bg-osrs-tab-selected"
+          className="flex-1 cursor-pointer truncate rounded-t-md border-x border-t-2 border-osrs-dark-border bg-osrs-tab px-2 text-center text-[20px] outline-none hover:bg-osrs-tab-selected/60 focus-visible:text-osrs-white data-[state=on]:border-osrs-border data-[state=on]:bg-osrs-tab-selected"
         >
           {name}
         </ToggleGroup.Item>
