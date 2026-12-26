@@ -11,6 +11,7 @@ export * from "./drop-rates";
 export * from "./frontpage-event";
 export * from "./hiscores";
 export * from "./loot-sources";
+export * from "./pets";
 export * from "./quests";
 export * from "./skills";
 export * from "./usernames";

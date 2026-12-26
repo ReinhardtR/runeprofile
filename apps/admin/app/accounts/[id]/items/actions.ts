@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { findDiscrepantActivityIds } from "@/lib/discrepant-activities";
 import { invalidateDiffCache } from "@/lib/invalidate-diff-cache";
 import { requireAdmin } from "@/lib/require-admin";
 import {
@@ -267,7 +268,7 @@ export async function getDiscrepancyDetails(
  * Reconcile all discrepancies for an account:
  * 1. Delete items where realQuantity = 0
  * 2. Update quantities for mismatched items
- * 3. Delete associated activities for removed items
+ * 3. Delete the activities this makes false
  * 4. Remove the discrepancy from KV
  */
 export async function reconcileDiscrepancy(accountId: string): Promise<{
@@ -292,25 +293,7 @@ export async function reconcileDiscrepancy(accountId: string): Promise<{
   );
 
   const itemIdsToDelete = itemsToDelete.map((item) => item.itemId);
-  const activitiesToDelete =
-    itemIdsToDelete.length > 0
-      ? await db
-          .select({ id: activities.id, data: activities.data })
-          .from(activities)
-          .where(
-            and(
-              eq(activities.accountId, accountId),
-              eq(activities.type, "new_item_obtained"),
-            ),
-          )
-      : [];
-
-  const activityIdsToDelete = activitiesToDelete
-    .filter((a) => {
-      const data = a.data as { itemId: number };
-      return itemIdsToDelete.includes(data.itemId);
-    })
-    .map((a) => a.id);
+  const activityIdsToDelete = await findDiscrepantActivityIds(discrepancy);
 
   const operations: Promise<unknown>[] = [];
 

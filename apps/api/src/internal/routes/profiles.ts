@@ -343,15 +343,13 @@ export const profilesRouter = newRouter()
           username: resolution.username,
           pendingUsername: resolution.pendingUsername,
         };
-        const activities = updates.forceResync
-          ? []
-          : checkActivityEvents(updates);
-        const { updatedAt, appliedItemDeltas } = await updateProfile(
-          db,
-          bucket,
-          updates,
-          activities,
-        );
+        const { updatedAt, appliedItemDeltas, activities } =
+          await updateProfile(
+            db,
+            bucket,
+            updates,
+            updates.forceResync ? [] : checkActivityEvents(updates),
+          );
         return {
           updates,
           resolution,
@@ -373,8 +371,13 @@ export const profilesRouter = newRouter()
           await deleteDiffProfileCache(kv, data.id);
           result = await runUpdate();
         }
-        const { updates, resolution, activities, updatedAt, appliedItemDeltas } =
-          result;
+        const {
+          updates,
+          resolution,
+          activities,
+          updatedAt,
+          appliedItemDeltas,
+        } = result;
 
         // A delta only applies to an item already known to be obtained, so a
         // shortfall means the loot feed saw a tracked item the collection log

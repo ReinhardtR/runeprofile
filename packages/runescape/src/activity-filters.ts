@@ -216,6 +216,9 @@ export const ACTIVITY_FILTER_META: Record<
   [ActivityEventType.NEW_ITEM_OBTAINED]: {
     label: "New Item Obtained",
   },
+  [ActivityEventType.PET_OBTAINED]: {
+    label: "Pet",
+  },
   [ActivityEventType.MAXED]: {
     label: "Maxed",
   },

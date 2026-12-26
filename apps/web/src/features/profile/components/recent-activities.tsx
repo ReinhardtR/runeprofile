@@ -1,5 +1,6 @@
 import {
   ActivityEventType,
+  COLLECTION_LOG_ITEMS,
   MAX_SKILL_XP,
   getAchievementDiaryAreaName,
   getAchievementDiaryTierName,
@@ -46,6 +47,7 @@ const ActivityRenderMap = {
   [ActivityEventType.QUEST_COMPLETED]: RenderQuestCompletedEvent,
   [ActivityEventType.MAXED]: RenderMaxedEvent,
   [ActivityEventType.VALUABLE_DROP]: RenderValuableDropEvent,
+  [ActivityEventType.PET_OBTAINED]: RenderPetObtainedEvent,
 };
 
 export function RecentActivities({
@@ -415,6 +417,44 @@ function RenderValuableDropEvent({
           <span className="text-secondary-foreground">
             {numberWithDelimiter(event.data.value)} gp
           </span>
+        </p>
+        <p className="text-xs text-muted-foreground mt-1">
+          {formatRelativeTime(event.createdAt)}
+        </p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function RenderPetObtainedEvent({
+  event,
+}: {
+  event: Extract<
+    ProfileRecentActivity,
+    { type: typeof ActivityEventType.PET_OBTAINED }
+  >;
+}) {
+  const { itemId, count } = event.data;
+  const itemName = COLLECTION_LOG_ITEMS[itemId] ?? "Unknown";
+  return (
+    <Tooltip>
+      <TooltipTrigger>
+        <div className="flex flex-col items-center justify-center col-span-1">
+          <img
+            src={itemIconUrl(itemId)}
+            alt={itemName}
+            className="size-9 object-contain drop-shadow-solid-sm"
+            style={{ imageRendering: "pixelated" }}
+          />
+          <p className="font-runescape text-osrs-orange solid-text-shadow">
+            {count > 1 ? `Pet x${count}` : "Pet"}
+          </p>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p className="font-semibold text-sm">
+          {count > 1 ? "Received a duplicate pet " : "Received a new pet "}
+          <span className="text-secondary-foreground">{itemName}</span>
         </p>
         <p className="text-xs text-muted-foreground mt-1">
           {formatRelativeTime(event.createdAt)}

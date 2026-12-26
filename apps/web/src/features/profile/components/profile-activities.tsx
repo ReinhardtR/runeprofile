@@ -23,8 +23,8 @@ import MiscIcons from "~/core/assets/misc-icons.json";
 import QuestionMarkImage from "~/core/assets/misc/question-mark.png";
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ActivityIcon } from "~/features/clan/components/activity-renderers";
-import { ItemIcon } from "~/shared/components/item-icon";
 import { GameIcon } from "~/shared/components/icons";
+import { ItemIcon } from "~/shared/components/item-icon";
 import { Button } from "~/shared/components/ui/button";
 import {
   DropdownMenu,
@@ -79,6 +79,7 @@ const ACTIVITY_TYPE_LABELS: Partial<Record<ActivityEventTypeValue, string>> = {
   [ActivityEventType.MAXED]: "Maxed",
   [ActivityEventType.XP_MILESTONE]: "XP Milestone",
   [ActivityEventType.VALUABLE_DROP]: "Valuable Drop",
+  [ActivityEventType.PET_OBTAINED]: "Pet",
 };
 
 export function ProfileActivities({
@@ -490,6 +491,36 @@ const ProfileActivityRenderMap = {
         <ProfileActivityContent createdAt={event.createdAt}>
           <span className="shimmer-text">Maxed</span>
           <span>all skills.</span>
+        </ProfileActivityContent>
+      </>
+    );
+  },
+  [ActivityEventType.PET_OBTAINED]: (
+    event: Extract<
+      ProfileActivityEvent,
+      { type: typeof ActivityEventType.PET_OBTAINED }
+    >,
+  ) => {
+    const { itemId, count } = event.data;
+    const itemName = COLLECTION_LOG_ITEMS[itemId] ?? "Unknown";
+    return (
+      <>
+        <ActivityIcon>
+          <ItemIcon
+            id={itemId}
+            alt={itemName}
+            size={36}
+            className="z-10 drop-shadow-2xl mx-auto"
+          />
+        </ActivityIcon>
+        <ProfileActivityContent createdAt={event.createdAt}>
+          <span>
+            {count > 1 ? "Received a duplicate pet" : "Received a new pet"}
+          </span>
+          <span className="text-secondary-foreground">
+            {itemName}
+            {count > 1 && ` (x${count})`}
+          </span>
         </ProfileActivityContent>
       </>
     );

@@ -247,6 +247,18 @@ export function AccountActivitiesTable({
             </div>
           );
         }
+        case "pet_obtained":
+          return (
+            <div>
+              <span className="font-medium">
+                {COLLECTION_LOG_ITEMS[anyData.itemId] || "Unknown Pet"}
+              </span>
+              <span className="text-muted-foreground"> x{anyData.count}</span>
+              <div className="text-xs text-muted-foreground">
+                ID: {anyData.itemId}
+              </div>
+            </div>
+          );
         case "xp_milestone":
           return `${anyData.name} → ${anyData.xp?.toLocaleString()} XP`;
         case "valuable_drop":
@@ -363,6 +375,7 @@ export function AccountActivitiesTable({
       combat_achievement_task_completed: "bg-red-50 text-red-700",
       xp_milestone: "bg-indigo-100 text-indigo-800",
       valuable_drop: "bg-orange-100 text-orange-800",
+      pet_obtained: "bg-emerald-100 text-emerald-800",
       maxed: "bg-pink-100 text-pink-800",
     };
     return colors[type] || "bg-gray-100 text-gray-800";
@@ -472,6 +485,7 @@ export function AccountActivitiesTable({
                     <div
                       className={
                         activity.type === "new_item_obtained" ||
+                        activity.type === "pet_obtained" ||
                         activity.type === "valuable_drop"
                           ? ""
                           : "truncate"
