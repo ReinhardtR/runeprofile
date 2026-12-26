@@ -46,10 +46,10 @@ const CANVAS_DPR: [number, number] = [1, 2];
  */
 const CANVAS_GL = { alpha: true, powerPreference: "low-power" } as const;
 
-/** Smaller and higher up, so the floor around the player is in view. */
+/** Slightly smaller and higher up, so the floor at their feet is in view. */
 const BACKDROP_FRAMING = {
-  scale: 0.88,
-  position: [0, 0.3, 0] as [number, number, number],
+  scale: 0.93,
+  position: [0, 0.32, 0] as [number, number, number],
 };
 
 /** Far away and zoomed in, so figures off to the side do not look stretched. */
@@ -212,8 +212,8 @@ type PlayerModelProps = {
   username: string;
   isAnimating: boolean;
   /**
-   * "card" centers whatever is there. "stage" is for wide boxes: the player
-   * stands in the middle with the pet beside them, always on the same ground.
+   * "stage" is for wide boxes: the pet stands beside the player, on the same
+   * ground, instead of behind them.
    */
   framing?: "card" | "stage";
   onLoadingChange?: (isLoading: boolean) => void;
@@ -380,9 +380,7 @@ const Model = React.memo(
     const [petX, petY, petZ] = isStage ? [-2.7, -3, 0] : [2.5, -3.3, -3];
 
     return (
-      // With a backdrop the player stands still in the middle of it, instead of
-      // being centered together with their pet and whatever they hold.
-      <Center disable={isStage || !!backdrop}>
+      <>
         {playerModel && (
           <group {...(backdrop && BACKDROP_FRAMING)}>
             {backdrop && (
@@ -411,7 +409,7 @@ const Model = React.memo(
             )}
           </group>
         )}
-      </Center>
+      </>
     );
   },
 );

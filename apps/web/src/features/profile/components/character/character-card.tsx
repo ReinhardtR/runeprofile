@@ -11,7 +11,7 @@ import {
   PlayerModel,
   isAnimatingAtom,
 } from "~/features/profile/components/character/player-scene";
-import { Badge, StyledName, backdropGlow } from "~/features/supporter";
+import { Badge, StyledName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { DetailList, Panel } from "~/shared/components/osrs";
 import {
@@ -58,12 +58,6 @@ export function CharacterCard({
     <Panel className={cn("flex flex-col", className)}>
       {/* A faint vignette, so the player doesn't stand on a flat fill. */}
       <div className="absolute inset-[7px] bg-[radial-gradient(ellipse_72%_66%_at_50%_52%,rgb(255_255_255/0.0175),transparent_45%,rgb(0_0_0/0.25))]" />
-      {cosmetics?.backdrop && (
-        <div
-          className="absolute inset-[7px]"
-          style={{ background: backdropGlow(cosmetics.backdrop) }}
-        />
-      )}
 
       <header className="pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-xl font-bold leading-none text-osrs-white">
         <GameIcon

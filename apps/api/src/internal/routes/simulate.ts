@@ -5,7 +5,6 @@ import {
   type AccountType,
   AccountTypes,
   ActivityEventSchema,
-  CosmeticsSchema,
 } from "@runeprofile/runescape";
 
 import {
@@ -33,7 +32,6 @@ const simulateBodySchema = z.object({
     .min(0)
     .max(AccountTypes.length - 1)
     .optional(),
-  nameEffect: CosmeticsSchema.shape.nameEffect,
   badge: z.enum(["supporter", "early-supporter"]).optional(),
   format: z.enum(["embeds", "cards"]).default("embeds"),
 });
@@ -51,15 +49,8 @@ export const simulateRouter = newRouter()
       );
     }
 
-    const {
-      channelId,
-      activities,
-      rsn,
-      accountType,
-      nameEffect,
-      badge,
-      format,
-    } = c.req.valid("json");
+    const { channelId, activities, rsn, accountType, badge, format } =
+      c.req.valid("json");
 
     const acct: AccountType | undefined =
       accountType != null ? AccountTypes[accountType] : undefined;
@@ -75,7 +66,6 @@ export const simulateRouter = newRouter()
             activity,
             rsn,
             accountType: acct,
-            nameEffect,
             badge,
             avatarDataUri,
           }),
@@ -147,8 +137,7 @@ export const simulateRouter = newRouter()
         );
       }
 
-      const { activities, rsn, accountType, nameEffect, badge } =
-        c.req.valid("json");
+      const { activities, rsn, accountType, badge } = c.req.valid("json");
       const acct: AccountType | undefined =
         accountType != null ? AccountTypes[accountType] : undefined;
 
@@ -157,7 +146,6 @@ export const simulateRouter = newRouter()
         activity: activities[0]!,
         rsn,
         accountType: acct,
-        nameEffect,
         badge,
         avatarDataUri,
       });

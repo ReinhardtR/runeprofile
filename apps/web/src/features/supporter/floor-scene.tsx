@@ -1,16 +1,16 @@
 import { useFrame } from "@react-three/fiber";
 import React from "react";
 import {
-  Box3,
-  CanvasTexture,
-  CircleGeometry,
+  BufferGeometry,
   Color,
+  ConeGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  PlaneGeometry,
-  SRGBColorSpace,
+  OctahedronGeometry,
   Vector3,
 } from "three";
 
@@ -18,15 +18,16 @@ import { Backdrop } from "@runeprofile/runescape";
 
 import { BACKDROP_SCENES, CircleDesign } from "~/features/supporter/backdrops";
 
-const FLOOR_RADIUS = 1.75;
 /** Clear of the shadow, which lies on the same floor. */
 const FLOOR_LIFT = 0.01;
-const TURN_SPEED = 0.12;
+const TURN = Math.PI * 2;
+const TURN_SPEED = 0.15;
+/** The game animates its effects in steps, not smoothly. */
+const STEPS_PER_SECOND = 12;
 
 /**
- * What a backdrop puts at the player's feet: a glowing circle or fire, with
- * sparks rising around them. Part of the 3D scene, so it's always under the
- * player whatever their size, and the sparks pass in front and behind.
+ * What a backdrop puts at the player's feet: a circle or a ring of fire. Drawn
+ * like the game's own spell effects, from a few flat polygons in solid colors.
  */
 export function FloorScene({
   backdrop,
@@ -38,353 +39,348 @@ export function FloorScene({
   const scene = React.useMemo(() => createScene(backdrop), [backdrop]);
   React.useEffect(() => () => scene.dispose(), [scene]);
 
-  // Starts late, so the first frame already has sparks in the air.
   const time = React.useRef(20);
   useFrame((_, delta) => {
     if (isAnimating) time.current += Math.min(delta, 0.1);
-    scene.update(time.current);
+    scene.update(
+      Math.floor(time.current * STEPS_PER_SECOND) / STEPS_PER_SECOND,
+    );
   });
 
-  return (
-    <>
-      <primitive object={scene.floor} />
-      <primitive object={scene.sparks} />
-    </>
-  );
+  return scene.meshes.map((mesh) => (
+    <primitive key={mesh.uuid} object={mesh} />
+  ));
 }
 
 function createScene(backdrop: Backdrop) {
-  const scene = BACKDROP_SCENES[backdrop];
-  const isFire = scene.kind === "fire";
+  const { colors, ...scene } = BACKDROP_SCENES[backdrop];
+  const [light, mid, dark] = colors.map((color) => new Color(color)) as [
+    Color,
+    Color,
+    Color,
+  ];
 
-  const texture = new CanvasTexture(
-    drawFloor(scene.colors, isFire ? "fire" : scene.design),
-  );
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
+  const shape = new FlatShape(light, mid, dark);
+  DRAWINGS[scene.kind === "fire" ? "fire" : scene.design](shape);
   const floor = new Mesh(
-    new CircleGeometry(FLOOR_RADIUS, 48),
+    shape.build(),
     new MeshBasicMaterial({
-      map: texture,
+      vertexColors: true,
       transparent: true,
       depthWrite: false,
+      side: DoubleSide,
     }),
   );
   floor.position.y = FLOOR_LIFT;
-  floor.rotation.x = -Math.PI / 2;
   floor.renderOrder = -1;
 
-  const particles = isFire ? fireParticles() : circleParticles();
-  const sparks = new InstancedMesh(
-    new PlaneGeometry(1, 1),
-    new MeshBasicMaterial(),
-    particles.length,
-  );
-  sparks.frustumCulled = false;
+  const parts =
+    scene.kind === "fire"
+      ? [createFlames(mid, dark, 1), createFlames(light, mid, 0.55)]
+      : [createMotes(light, mid)];
 
-  // Counted as a single point, so they don't move the player off center.
-  floor.geometry.boundingBox = new Box3(new Vector3(), new Vector3());
-  sparks.boundingBox = new Box3(new Vector3(), new Vector3());
-
-  const [hot, warm, cold] = scene.colors.map((color) => new Color(color));
-  const matrix = new Matrix4();
-  const color = new Color();
+  const meshes = [floor, ...parts.map((part) => part.mesh)];
+  for (const { mesh } of parts) mesh.frustumCulled = false;
 
   return {
-    floor,
-    sparks,
+    meshes,
     update(time: number) {
-      if (!isFire) floor.rotation.z = time * TURN_SPEED;
-      particles.forEach((p, index) => {
-        const age = (time / p.life + p.offset) % 1;
-        const angle = p.angle + (isFire ? 0 : time * TURN_SPEED);
-        const drift = Math.sin(time * 1.7 + p.offset * 40) * p.sway * age;
-        // Shrinks away instead of fading, which keeps the sparks solid pixels.
-        const size = p.size * Math.min(1, age * 8) * (1 - age) ** 0.7;
-        matrix.makeScale(size, size * p.stretch, 1);
-        matrix.setPosition(
-          Math.cos(angle) * p.radius + drift,
-          age * p.height + (size * p.stretch) / 2,
-          Math.sin(angle) * p.radius,
-        );
-        sparks.setMatrixAt(index, matrix);
-        color
-          .copy(hot!)
-          .lerp(warm!, Math.min(1, age * 2.5))
-          .lerp(cold!, Math.max(0, age * 1.6 - 0.6));
-        sparks.setColorAt(index, color);
-      });
-      sparks.instanceMatrix.needsUpdate = true;
-      if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true;
+      if (scene.kind === "circle") floor.rotation.y = time * TURN_SPEED;
+      for (const { mesh, place } of parts) {
+        for (let i = 0; i < mesh.count; i++)
+          mesh.setMatrixAt(i, place(i, time));
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
     dispose() {
-      texture.dispose();
-      floor.geometry.dispose();
-      floor.material.dispose();
-      sparks.geometry.dispose();
-      (sparks.material as MeshBasicMaterial).dispose();
-      sparks.dispose();
+      for (const mesh of meshes) {
+        mesh.geometry.dispose();
+        (mesh.material as MeshBasicMaterial).dispose();
+      }
+      parts.forEach(({ mesh }) => mesh.dispose());
     },
   };
 }
 
-type Particle = {
-  angle: number;
-  radius: number;
-  life: number;
-  offset: number;
-  size: number;
-  stretch: number;
-  height: number;
-  sway: number;
+/* ---------- the parts that move ---------- */
+
+type Part = {
+  mesh: InstancedMesh;
+  place: (index: number, time: number) => Matrix4;
 };
 
-const random = (min: number, max: number) => min + Math.random() * (max - min);
+/** The same "random" number every time, from 0 to 1. */
+const vary = (index: number, seed: number) =>
+  Math.abs(Math.sin(index * 127.1 + seed * 311.7) * 43758.5453) % 1;
 
-const FLAMES = 240;
-
-/** Low flames in a ring, and embers that break off and fly up. */
-const fireParticles = (): Particle[] => [
-  ...Array.from({ length: FLAMES }, (_, i) => {
-    const angle = (i / FLAMES) * Math.PI * 2;
-    // Higher in some spots than others, so it reads as separate flames.
-    const tongue = Math.abs(Math.sin(angle * 4.5));
-    return {
-      angle: angle + random(-0.04, 0.04),
-      radius: random(1.2, 1.42),
-      life: random(0.6, 1.1),
-      offset: Math.random(),
-      size: random(0.07, 0.12),
-      stretch: random(1.2, 2),
-      height: 0.18 + tongue * random(0.4, 0.95),
-      sway: 0.08,
-    };
-  }),
-  ...Array.from({ length: 34 }, () => ({
-    angle: random(0, Math.PI * 2),
-    radius: random(0.5, 1.6),
-    life: random(2.4, 4.6),
-    offset: Math.random(),
-    size: random(0.05, 0.09),
-    stretch: 1,
-    height: random(2.5, 5),
-    sway: 0.35,
-  })),
-];
-
-/** A few motes that lift off the circle. */
-const circleParticles = (): Particle[] =>
-  Array.from({ length: 30 }, () => ({
-    angle: random(0, Math.PI * 2),
-    radius: random(1.1, 1.65),
-    life: random(3, 6),
-    offset: Math.random(),
-    size: random(0.04, 0.08),
-    stretch: 1,
-    height: random(1.2, 3.6),
-    sway: 0.12,
-  }));
-
-/* ---------- drawings, on a grid from -100 to 100 ---------- */
-
-const TEXTURE_SIZE = 768;
-const TURN = Math.PI * 2;
-
-function drawFloor(
-  [hot, warm, cold]: [string, string, string],
-  design: CircleDesign | "fire",
-) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = TEXTURE_SIZE;
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(TEXTURE_SIZE / 200, TEXTURE_SIZE / 200);
-  ctx.translate(100, 100);
-  ctx.lineJoin = ctx.lineCap = "round";
-
-  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 100);
-  glow.addColorStop(0, `${warm}${design === "fire" ? "b0" : "55"}`);
-  glow.addColorStop(0.7, `${cold}${design === "fire" ? "70" : "38"}`);
-  glow.addColorStop(1, `${cold}00`);
-  ctx.fillStyle = glow;
-  ctx.fillRect(-100, -100, 200, 200);
-
-  // A wide soft pass for the light, then a thin bright one for the line.
-  for (const [color, width, blur] of [
-    [warm, 1.5, 26],
-    [hot, 0.75, 8],
-  ] as const) {
-    ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.shadowColor = warm;
-    ctx.shadowBlur = blur;
-    DRAWINGS[design](new Pen(ctx, width));
-  }
-  return canvas;
+/** Gives every face its own shade, which is what makes it look low-poly. */
+function shadeFaces(source: BufferGeometry, from: Color, to: Color) {
+  const geometry = source.toNonIndexed();
+  source.dispose();
+  const count = geometry.getAttribute("position").count;
+  const colors = Array.from({ length: count }, (_, vertex) =>
+    from
+      .clone()
+      .lerp(to, [0.15, 0.75, 0.45, 1][Math.floor(vertex / 3) % 4]!)
+      .toArray(),
+  );
+  geometry.setAttribute("color", new Float32BufferAttribute(colors.flat(), 3));
+  return geometry;
 }
 
-type Point = [x: number, y: number];
-const polar = (angle: number, radius: number): Point => [
-  Math.cos(angle) * radius,
-  Math.sin(angle) * radius,
+const FLAMES = 11;
+
+/** Pointed flames in a ring that jump up and down. */
+function createFlames(from: Color, to: Color, scale: number): Part {
+  const cone = new ConeGeometry(0.2, 1, 4, 1, true).translate(0, 0.5, 0);
+  const matrix = new Matrix4();
+  return {
+    mesh: new InstancedMesh(
+      shadeFaces(cone, from, to),
+      new MeshBasicMaterial({ vertexColors: true }),
+      FLAMES,
+    ),
+    place(index, time) {
+      const angle = ((index + vary(index, 1) * 0.5) / FLAMES) * TURN;
+      const flicker = Math.sin(time * 7 + index * 2.4);
+      const height = 0.24 + vary(index, 2) * 0.24 + flicker * 0.08;
+      const width = 0.75 + vary(index, 3) * 0.35;
+      // The inner flame stands a little in front, so it shows on the outside.
+      const radius = 0.98 + (1 - scale) * 0.2;
+      matrix.makeRotationY(angle + index);
+      matrix.scale(
+        new Vector3(width * scale, height * scale * 1.2, width * scale),
+      );
+      matrix.setPosition(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+      return matrix;
+    },
+  };
+}
+
+const MOTES = 7;
+
+/** A few small shards that lift off the circle. */
+function createMotes(from: Color, to: Color): Part {
+  const matrix = new Matrix4();
+  return {
+    mesh: new InstancedMesh(
+      shadeFaces(new OctahedronGeometry(0.05), from, to),
+      new MeshBasicMaterial({ vertexColors: true }),
+      MOTES,
+    ),
+    place(index, time) {
+      const age = (time / (3 + vary(index, 1) * 2) + vary(index, 2)) % 1;
+      const angle = (index / MOTES) * TURN + time * TURN_SPEED;
+      const size = Math.min(1, age * 6, (1 - age) * 3);
+      matrix.makeRotationY(time * 2 + index);
+      matrix.scale(new Vector3(size, size * 1.6, size));
+      matrix.setPosition(
+        Math.cos(angle) * 1.05,
+        0.05 + age * 1.3,
+        Math.sin(angle) * 1.05,
+      );
+      return matrix;
+    },
+  };
+}
+
+/* ---------- the drawings on the floor ---------- */
+
+type Point = [x: number, z: number];
+const polar = (turn: number, radius: number): Point => [
+  Math.cos(turn * TURN) * radius,
+  Math.sin(turn * TURN) * radius,
 ];
 
-class Pen {
+/** Collects flat polygons on the floor. Angles are in turns, from 0 to 1. */
+class FlatShape {
+  private readonly positions: number[] = [];
+  private readonly colors: number[] = [];
+
   constructor(
-    readonly ctx: CanvasRenderingContext2D,
-    /** Line widths are multiples of this. */
-    private readonly unit: number,
+    readonly light: Color,
+    readonly mid: Color,
+    readonly dark: Color,
   ) {}
 
-  line(points: Point[], width = 1, isClosed = false) {
-    this.ctx.lineWidth = this.unit * width;
-    this.ctx.beginPath();
-    points.forEach(([x, y]) => this.ctx.lineTo(x, y));
-    if (isClosed) this.ctx.closePath();
-    this.ctx.stroke();
+  polygon(points: Point[], color: Color, shade = 1) {
+    const { r, g, b } = color;
+    for (let i = 1; i < points.length - 1; i++)
+      for (const [x, z] of [points[0]!, points[i]!, points[i + 1]!]) {
+        this.positions.push(x, 0, z);
+        this.colors.push(r * shade, g * shade, b * shade);
+      }
   }
 
-  ring(radius: number, width = 1, from = 0, to = TURN) {
-    this.ctx.lineWidth = this.unit * width;
-    this.ctx.beginPath();
-    this.ctx.arc(0, 0, radius, from, to);
-    this.ctx.stroke();
-  }
-
-  /** A star that connects every `step`th of its points. */
-  star(points: number, step: number, radius: number, width = 1) {
-    this.ctx.lineWidth = this.unit * width;
-    for (let start = 0; start < points; start++)
-      this.line(
-        [0, step].map((i) =>
-          polar(((start + i) / points) * TURN - TURN / 4, radius),
-        ),
-        width,
+  /** A ring of straight pieces. Every other one is a little darker. */
+  ring(
+    radius: number,
+    width: number,
+    color: Color,
+    { pieces = 16, from = 0, to = 1 } = {},
+  ) {
+    for (let i = 0; i < pieces; i++) {
+      const [a, b] = [i, i + 1].map((n) => from + (n / pieces) * (to - from));
+      this.polygon(
+        [
+          polar(a!, radius),
+          polar(b!, radius),
+          polar(b!, radius - width),
+          polar(a!, radius - width),
+        ],
+        color,
+        i % 2 ? 0.82 : 1,
       );
-  }
-
-  /** Repeats a drawing around the circle, with "up" pointing outward. */
-  around(count: number, radius: number, draw: (index: number) => void) {
-    for (let index = 0; index < count; index++) {
-      this.ctx.save();
-      this.ctx.rotate((index / count) * TURN);
-      this.ctx.translate(0, -radius);
-      draw(index);
-      this.ctx.restore();
     }
   }
 
-  curve(path: string, width = 1, isFilled = false) {
-    this.ctx.lineWidth = this.unit * width;
-    if (isFilled) this.ctx.fill(new Path2D(path));
-    else this.ctx.stroke(new Path2D(path));
+  line([x1, z1]: Point, [x2, z2]: Point, width: number, color: Color) {
+    const length = Math.hypot(x2 - x1, z2 - z1);
+    const nx = ((z2 - z1) / length) * (width / 2);
+    const nz = (-(x2 - x1) / length) * (width / 2);
+    this.polygon(
+      [
+        [x1 + nx, z1 + nz],
+        [x2 + nx, z2 + nz],
+        [x2 - nx, z2 - nz],
+        [x1 - nx, z1 - nz],
+      ],
+      color,
+    );
+  }
+
+  /** A star burnt into the ground, with a colored edge. */
+  star(points: number, step: number, radius: number, edge: Color) {
+    for (const [width, color] of [
+      [0.13, edge],
+      [0.075, BURNT],
+    ] as const)
+      for (let i = 0; i < points; i++)
+        this.line(
+          polar(i / points, radius),
+          polar((i + step) / points, radius),
+          width,
+          color,
+        );
+  }
+
+  /** A burnt ring with a rim of loose, glowing pieces around it. */
+  burntRing(radius: number, rim: Color, pieces = 18) {
+    this.ring(radius, 0.12, BURNT);
+    each(pieces, (turn, i) =>
+      this.ring(radius + 0.05 + vary(i, 4) * 0.02, 0.055, rim, {
+        pieces: 1,
+        from: turn + 0.004,
+        to: turn + (0.5 + vary(i, 5) * 0.5) / pieces,
+      }),
+    );
+    // Bits of ground that broke off.
+    each(9, (turn, i) =>
+      this.spike(
+        turn + vary(i, 6) * 0.08,
+        radius + 0.1,
+        radius + 0.17 + vary(i, 7) * 0.1,
+        0.05,
+        BURNT,
+      ),
+    );
+  }
+
+  /** A filled shape with a jagged edge. */
+  jagged(points: number, outer: number, inner: number, color: Color) {
+    each(points * 2, (turn, i) => {
+      const [a, b] = i % 2 ? [inner, outer] : [outer, inner];
+      this.polygon(
+        [[0, 0], polar(turn, a), polar(turn + 0.5 / points, b)],
+        color,
+        i % 2 ? 0.92 : 1,
+      );
+    });
+  }
+
+  /** A pointed shape along the radius, half lit and half in shade. */
+  spike(turn: number, from: number, to: number, width: number, color: Color) {
+    const middle = from + (to - from) * 0.35;
+    for (const side of [-1, 1])
+      this.polygon(
+        [
+          polar(turn, from),
+          polar(turn + (side * width) / middle / TURN, middle),
+          polar(turn, to),
+        ],
+        color,
+        side < 0 ? 1 : 0.7,
+      );
+  }
+
+  build() {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new Float32BufferAttribute(this.positions, 3),
+    );
+    geometry.setAttribute("color", new Float32BufferAttribute(this.colors, 3));
+    return geometry;
   }
 }
 
-const RUNES = [
-  "M-3 5V-5L3 0-3 2",
-  "M-3 5V-5M-3-2 3-5M-3 2 3-1",
-  "M0 5V-5M-4-1 0-5 4-1",
-  "M-3-5V5M3-5V5M-3-2 3 2",
-  "M-3 5 3-5M-3-5 3 5",
-  "M3-5-2 0 3 5",
-];
+const each = (count: number, draw: (turn: number, index: number) => void) => {
+  for (let i = 0; i < count; i++) draw(i / count, i);
+};
 
-const DRAWINGS: Record<CircleDesign | "fire", (pen: Pen) => void> = {
-  arcane(pen) {
-    pen.ring(92, 2);
-    pen.ring(72, 1.4);
-    pen.star(8, 2, 72, 1.3);
-    pen.star(8, 3, 72, 0.7);
-    pen.ring(28, 1.2);
-    pen.around(16, 82, (i) => pen.curve(RUNES[i % RUNES.length]!, 1.6));
+/** Nearly black, like ground that has been scorched. */
+const BURNT = new Color("#0b0908");
+
+const DRAWINGS: Record<CircleDesign | "fire", (shape: FlatShape) => void> = {
+  arcane(shape) {
+    shape.star(8, 3, 1.1, shape.dark);
+    shape.burntRing(1.2, shape.mid);
+    each(8, (turn) => shape.spike(turn, 0.86, 1.1, 0.08, shape.light));
   },
-  blood(pen) {
-    pen.ring(78, 2.2);
-    pen.ring(72, 0.9);
-    pen.star(7, 3, 72, 1.4);
-    pen.ring(20, 1.4);
-    // Claws around the rim, and drops between them.
-    pen.around(14, 78, (i) =>
+  blood(shape) {
+    shape.jagged(9, 1.1, 0.8, shape.dark);
+    shape.star(7, 3, 1.1, shape.mid);
+    shape.burntRing(1.2, shape.mid);
+  },
+  nature(shape) {
+    shape.burntRing(1.02, shape.dark);
+    each(18, (turn, i) =>
       i % 2
-        ? pen.curve("M0-14C3-9 4-7 4-5A4 4 0 0 1-4-5C-4-7-3-9 0-14Z", 1, true)
-        : pen.curve("M-7 0C-5-7-2-12 3-18 2-10 4-5 7 0", 1.5),
+        ? shape.spike(turn, 1, 1.36, 0.11, shape.mid)
+        : shape.spike(turn, 1, 0.66, 0.1, i % 4 ? shape.mid : shape.light),
     );
-    pen.around(7, 46, () => pen.ring(4, 1.2));
   },
-  nature(pen) {
-    // Two vines that wind around each other.
-    for (const phase of [0, Math.PI])
-      pen.line(
-        Array.from({ length: 181 }, (_, i) => {
-          const angle = (i / 180) * TURN;
-          return polar(angle, 76 + Math.sin(angle * 10 + phase) * 6);
-        }),
-        1.8,
-      );
-    pen.around(20, 76, (i) => {
-      const side = i % 2 ? 1 : -1;
-      pen.curve(
-        `M0 ${side * 5}C7 ${side * 8} 9 ${side * 14} 5 ${side * 19}-3 ${side * 17}-5 ${side * 11} 0 ${side * 5}Z`,
-        1.1,
-        true,
-      );
-    });
-    pen.ring(50, 1);
-    pen.around(6, 0, () =>
-      pen.curve("M0 0C-15-18-12-38 0-48 12-38 15-18 0 0Z", 1.5),
-    );
-    pen.around(6, 0, () => pen.curve("M0-10V-34", 0.9));
-  },
-  holy(pen) {
-    pen.ring(62, 2);
-    pen.ring(56, 0.9);
-    pen.around(24, 62, (i) =>
-      pen.curve(i % 2 ? "M-3-4 0-18 3-4" : "M-6-3 0-32 6-3Z", 1.4),
-    );
-    pen.around(4, 0, () => pen.curve("M-9-9 0-54 9-9", 1.6));
-    pen.around(4, 0, () => pen.curve("M0-14V-44", 0.9));
-    pen.ctx.save();
-    pen.ctx.rotate(TURN / 8);
-    pen.around(4, 0, () => pen.curve("M-6-10 0-36 6-10", 1.2));
-    pen.ctx.restore();
-    pen.ring(9, 1.4);
-  },
-  void(pen) {
-    // Arms that curl into the middle, inside a broken ring.
-    pen.around(6, 0, () =>
-      pen.line(
-        Array.from({ length: 40 }, (_, i) =>
-          polar((i / 39) * 2.5, 12 + (i / 39) ** 1.3 * 56),
-        ),
-        1.9,
+  holy(shape) {
+    each(16, (turn, i) =>
+      shape.spike(
+        turn,
+        1,
+        i % 2 ? 1.2 : 1.42,
+        0.11,
+        i % 2 ? shape.dark : shape.mid,
       ),
     );
-    for (let i = 0; i < 6; i++) {
-      const start = (i / 6) * TURN;
-      pen.ring(78, 2.4, start, start + 0.72);
-      pen.ring(90, 1.1, start + 0.45, start + 1.3);
-    }
-    pen.around(6, 78, () => pen.curve("M-5 0 0-8 5 0 0 8Z", 1, true));
-    pen.ring(10, 1.6);
+    shape.star(8, 2, 0.92, shape.dark);
+    shape.burntRing(1, shape.light);
   },
-  /** Cracks in the ground, glowing from below. */
-  fire(pen) {
-    for (let i = 0; i < 13; i++) {
-      const base = (i / 13) * TURN;
-      const wobble = (step: number) => Math.sin(i * 12.9 + step * 7.3) * 0.17;
-      const reach = 52 + ((i * 37) % 26);
-      const points = Array.from({ length: 6 }, (_, step) =>
-        polar(base + wobble(step), 12 + (step / 5) * reach),
+  /** A hole in the ground with something turning inside. */
+  void(shape) {
+    shape.jagged(16, 1.2, 1.14, BURNT);
+    for (const [index, radius] of [1, 0.78, 0.55, 0.32].entries())
+      each(3, (turn, i) =>
+        shape.ring(radius, 0.07, i % 2 ? shape.mid : shape.dark, {
+          pieces: 4,
+          from: turn + index * 0.13,
+          to: turn + index * 0.13 + 0.16 + vary(i + index, 8) * 0.12,
+        }),
       );
-      pen.line(points, 1.7);
-      const [x, y] = points[3]!;
-      const [dx, dy] = polar(base + (i % 2 ? 0.8 : -0.8), 17);
-      pen.line(
-        [
-          [x, y],
-          [x + dx, y + dy],
-        ],
-        1,
-      );
-    }
+    shape.burntRing(1.2, shape.mid);
+  },
+  /** Molten ground, hottest in the middle. */
+  fire(shape) {
+    shape.jagged(13, 1.12, 1.02, shape.dark);
+    shape.jagged(11, 0.86, 0.6, shape.mid);
+    shape.jagged(7, 0.46, 0.26, shape.light);
+    shape.burntRing(1.14, shape.mid);
   },
 };

@@ -112,9 +112,14 @@ export function badgeSvg(badge: SupporterBadge, design?: HeartDesign) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${rows[0]!.length} ${rows.length}" shape-rendering="crispEdges">${pixels.join("")}</svg>`;
 }
 
-/** The badge as an `<img>` for the image renderer. `heart` is its width. */
+/**
+ * The badge as an `<img>` for the image renderer. `heart` is its width. A crown
+ * sticks out above the row instead of pushing the heart down.
+ */
 export function badgeHtml(badge: SupporterBadge, heart: number, style = "") {
   const rows = drawBadge(badge);
-  const height = Math.round((heart * rows.length) / rows[0]!.length);
-  return `<img src="data:image/svg+xml;base64,${btoa(badgeSvg(badge))}" width="${Math.round(heart)}" height="${height}" style="${style}" />`;
+  const pixel = heart / rows[0]!.length;
+  const height = Math.round(pixel * rows.length);
+  const crown = Math.round(pixel * (rows.length - HEART.length));
+  return `<img src="data:image/svg+xml;base64,${btoa(badgeSvg(badge))}" width="${Math.round(heart)}" height="${height}" style="margin-top: -${crown}px; ${style}" />`;
 }

@@ -8,7 +8,6 @@ import {
 import {
   AccountType,
   ActivityEvent,
-  NameEffect,
   SupporterBadge,
   badgeHtml,
   getAchievementDiaryAreaName,
@@ -18,7 +17,6 @@ import {
   getKcBossName,
   getQuestById,
   getQuestDifficultyName,
-  nameEffectHtml,
 } from "@runeprofile/runescape";
 
 import CardAssets from "~/internal/discord/cards/card-assets.json";
@@ -326,7 +324,6 @@ export async function renderActivityCardPng(params: {
   activity: ActivityEvent;
   rsn: string;
   accountType?: AccountType;
-  nameEffect?: NameEffect;
   badge?: SupporterBadge;
   avatarDataUri: string;
 }): Promise<Uint8Array> {
@@ -716,12 +713,10 @@ export function buildCardHtml(params: {
   activity: ActivityEvent;
   rsn: string;
   accountType?: AccountType;
-  nameEffect?: NameEffect;
   badge?: SupporterBadge;
   avatarDataUri: string;
 }): string {
-  const { activity, rsn, accountType, nameEffect, badge, avatarDataUri } =
-    params;
+  const { activity, rsn, accountType, badge, avatarDataUri } = params;
   const content = buildCardContent(activity);
   const name = escapeHtml(rsn);
   const accountTypeIcon =
@@ -752,8 +747,7 @@ export function buildCardHtml(params: {
   // The name gets the same treatment as the account icon beside it: a
   // black rim on every side plus the drop shadow, so it stays legible
   // wherever the model or a wash sits behind it.
-  const nameShadow = `${S}px 0 0 #000, -${S}px 0 0 #000, 0 ${S}px 0 #000, 0 -${S}px 0 #000, ${2 * S}px ${2 * S}px 0 rgba(0,0,0,0.9)`;
-  const shadowName = `text-shadow: ${nameShadow};`;
+  const shadowName = `text-shadow: ${S}px 0 0 #000, -${S}px 0 0 #000, 0 ${S}px 0 #000, 0 -${S}px 0 #000, ${2 * S}px ${2 * S}px 0 rgba(0,0,0,0.9);`;
 
   // Baked rim light + pixel shadow make the icon tactile on the dark card.
   // The asset is baked for a 1:1 blit at ACCOUNT_ICON_BAKE_SCALE, so its
@@ -776,24 +770,16 @@ export function buildCardHtml(params: {
   // some accents are too dark against the card to read as a name.
   const nameColor = content.nameColor ?? rgba(content.accent, 1);
   const PEARL_NAME_HUES = ["#a5ecff", "#dcb8ff", "#ffb8e0", "#b8ffdf"];
-  // A supporter's own name effect goes before the event's color.
-  const nameHtml = nameEffect
-    ? nameEffectHtml({
-        name,
-        effect: nameEffect,
-        size: 35 * S,
-        shadow: nameShadow,
-      })
-    : content.namePearl
-      ? `<div style="display: flex;">${(rsn.match(/\S\s*/g) ?? [])
-          .map(
-            // As with the subtitle: preserve the spaces, or a two-word name
-            // renders as one.
-            (chunk, i) =>
-              `<span style="font-size: ${35 * S}px; font-weight: 700; color: ${PEARL_NAME_HUES[i % PEARL_NAME_HUES.length]}; line-height: 1; white-space: pre; ${shadowName}">${escapeHtml(chunk)}</span>`,
-          )
-          .join("")}</div>`
-      : `<span style="font-size: ${35 * S}px; font-weight: 700; color: ${nameColor}; line-height: 1; ${shadowName}">${name}</span>`;
+  const nameHtml = content.namePearl
+    ? `<div style="display: flex;">${(rsn.match(/\S\s*/g) ?? [])
+        .map(
+          // As with the subtitle: preserve the spaces, or a two-word name
+          // renders as one.
+          (chunk, i) =>
+            `<span style="font-size: ${35 * S}px; font-weight: 700; color: ${PEARL_NAME_HUES[i % PEARL_NAME_HUES.length]}; line-height: 1; white-space: pre; ${shadowName}">${escapeHtml(chunk)}</span>`,
+        )
+        .join("")}</div>`
+    : `<span style="font-size: ${35 * S}px; font-weight: 700; color: ${nameColor}; line-height: 1; ${shadowName}">${name}</span>`;
   const header = `
         <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
           <div style="display: flex; align-items: center; gap: ${11 * S}px;">
