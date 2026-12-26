@@ -178,11 +178,11 @@ async function drawKit(theme: PanelTheme) {
         `${theme}-thumb`,
         16,
         16,
-        1,
+        2,
         tile(16, 16, mix(metal, accent, 0.05), mix(metal, accent, 0.4), false),
       ),
-      sprite(`${theme}-up`, 16, 16, 1, arrow(true)),
-      sprite(`${theme}-down`, 16, 16, 1, arrow(false)),
+      sprite(`${theme}-up`, 16, 16, 3, arrow(true)),
+      sprite(`${theme}-down`, 16, 16, 3, arrow(false)),
     ]);
 
   return {
