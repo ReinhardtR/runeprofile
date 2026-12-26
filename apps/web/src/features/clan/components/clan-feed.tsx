@@ -22,7 +22,6 @@ import { ItemIcon } from "~/shared/components/item-icon";
 import { Button } from "~/shared/components/ui/button";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import {
-  cn,
   formatDate,
   formatRelativeTime,
   numberWithAbbreviation,
@@ -71,8 +70,6 @@ const KIND_ORDER: ActivityEventTypeValue[] = Object.values(
   FEED_FILTERS,
 ).flatMap((filter) => filter.types);
 
-/** Up to this many things are named; more become a strip of icons. */
-const MAX_NAMED = 2;
 const MAX_ICONS = 11;
 
 /** What the clan did: a card per day, in it a row per player. */
@@ -192,55 +189,25 @@ function PlayerDay({ events }: { events: ClanActivityEvent[] }) {
         />
         <span className="sm:hidden">{time}</span>
       </div>
-      {entries.length <= MAX_NAMED ? (
-        <ul className="grid flex-1 gap-x-6 gap-y-1 font-runescape text-lg leading-tight text-osrs-light-gray sm:grid-cols-2">
-          {entries.map((entry) => (
-            <li
-              key={entry.id}
-              className={cn(
-                "flex items-center gap-x-3",
-                entries.length === 1 && "sm:col-span-2",
-              )}
+      <ul className="flex flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 font-runescape solid-text-shadow">
+        {shown.map(({ id, ...entry }) => (
+          <li key={id} className="flex min-w-[46px] justify-center">
+            <StripCell {...entry} />
+          </li>
+        ))}
+        {shown.length < entries.length && (
+          <li>
+            <button
+              type="button"
+              aria-label={`Show ${entries.length - shown.length} more`}
+              onClick={() => setIsExpanded(true)}
+              className="h-9 min-w-[46px] cursor-pointer text-lg text-osrs-yellow hover:brightness-125"
             >
-              <span className="flex w-[46px] shrink-0 justify-center drop-shadow-solid-sm">
-                {entry.icon}
-              </span>
-              {entry.href ? (
-                <a
-                  href={entry.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:underline"
-                >
-                  {entry.summary}
-                </a>
-              ) : (
-                <span>{entry.summary}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="flex flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 font-runescape solid-text-shadow">
-          {shown.map(({ id, ...entry }) => (
-            <li key={id} className="flex min-w-[46px] justify-center">
-              <StripCell {...entry} />
-            </li>
-          ))}
-          {shown.length < entries.length && (
-            <li>
-              <button
-                type="button"
-                aria-label={`Show ${entries.length - shown.length} more`}
-                onClick={() => setIsExpanded(true)}
-                className="h-9 min-w-[46px] cursor-pointer text-lg text-osrs-yellow hover:brightness-125"
-              >
-                +{entries.length - shown.length}
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+              +{entries.length - shown.length}
+            </button>
+          </li>
+        )}
+      </ul>
       <span className="max-sm:hidden">{time}</span>
     </div>
   );
