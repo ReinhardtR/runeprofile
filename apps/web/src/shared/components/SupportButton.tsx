@@ -11,7 +11,7 @@ export function SupportButton() {
         rel="noreferrer"
         className="no-underline"
       >
-        <PatreonIcon className="mr-2 size-4 shrink-0" />
+        <PatreonIcon className="mr-2 size-5 shrink-0" />
         Support on Patreon
       </a>
     </Button>

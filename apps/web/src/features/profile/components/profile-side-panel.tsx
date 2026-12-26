@@ -128,7 +128,7 @@ export function ProfileSidePanel({
           onClick={() => window.open(PATREON_LINK, "_blank")}
           role="link"
         >
-          <PatreonIcon className="size-5 group-hover:text-primary-foreground" />
+          <PatreonIcon className="size-6" />
         </SidePanelButton>
       </div>
       <SidePanelSheet

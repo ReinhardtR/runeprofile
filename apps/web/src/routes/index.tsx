@@ -184,7 +184,7 @@ function DefaultHero({
           rel="noreferrer"
           className="flex h-12 transform items-center justify-center space-x-2 rounded-full border border-secondary-foreground bg-black/75 px-4 py-1.5 font-medium shadow transition-all hover:scale-110"
         >
-          <PatreonIcon className="h-4 w-4" />
+          <PatreonIcon className="h-5 w-5" />
           <span>Patreon</span>
         </a>
       </div>

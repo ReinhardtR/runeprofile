@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
-import { Bot, Play, Search } from "lucide-react";
+import { Bot, Search } from "lucide-react";
 import React from "react";
 
 import { FrontpageEvent, isFrontpageEventLive } from "@runeprofile/runescape";
@@ -97,17 +97,6 @@ export function EventHero({ event }: { event: FrontpageEvent }) {
             </div>
 
             <div className="flex w-fit flex-row flex-wrap items-center gap-2 rounded-3xl bg-background/80 p-4">
-              {event.trailerUrl && (
-                <a
-                  href={event.trailerUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex h-12 items-center justify-center gap-x-2 rounded-2xl border border-secondary-foreground bg-black/75 px-4 py-1.5 font-medium shadow"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                  <span>Watch the trailer</span>
-                </a>
-              )}
               <Button
                 variant="outline"
                 className="flex h-12 items-center justify-center gap-x-2 rounded-2xl border border-primary bg-black/75 px-4 py-1.5 text-base font-medium shadow hover:bg-black/75"
@@ -136,7 +125,7 @@ export function EventHero({ event }: { event: FrontpageEvent }) {
                 rel="noreferrer"
                 className="flex h-12 items-center justify-center space-x-2 rounded-2xl border border-secondary-foreground bg-black/75 px-4 py-1.5 font-medium shadow"
               >
-                <PatreonIcon className="h-4 w-4" />
+                <PatreonIcon className="h-5 w-5" />
                 <span>Patreon</span>
               </a>
             </div>
