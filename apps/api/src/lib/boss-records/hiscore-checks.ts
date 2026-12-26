@@ -146,7 +146,9 @@ async function runCheck(
 
   // The plugin has started reporting kill counts since.
   if (hasKillCounts(check.killCounts ?? undefined)) {
-    await finishCheck(db, accountId);
+    await db
+      .delete(hiscoreChecks)
+      .where(eq(hiscoreChecks.accountId, accountId));
     return { outcome: "not_needed" };
   }
 
@@ -201,10 +203,22 @@ async function postMilestones(
   }
 }
 
+/**
+ * Clears the plan, unless the player synced so recently that the hiscores may
+ * not have shown it yet: syncs do not plan a check while one is planned.
+ */
 async function finishCheck(db: Database, accountId: string) {
   await db
     .update(hiscoreChecks)
-    .set({ nextCheckAt: null, failedAttempts: 0, lastFinishedAt: sql`now()` })
+    .set({
+      nextCheckAt: sql`(
+        select now() + ${MIN_TIME_BETWEEN_CHECKS}::interval from ${accounts}
+        where ${accounts.id} = ${accountId}
+        and ${accounts.updatedAt} > now() - ${FIRST_CHECK_DELAY}::interval
+      )`,
+      failedAttempts: 0,
+      lastFinishedAt: sql`now()`,
+    })
     .where(eq(hiscoreChecks.accountId, accountId));
 }
 

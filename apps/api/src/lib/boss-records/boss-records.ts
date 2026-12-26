@@ -120,7 +120,7 @@ export async function recordBossRecords(
   db: Database,
   accountId: string,
   input: BossRecordsInput,
-  options: { logMilestones: boolean } = { logMilestones: true },
+  options: { forceResync: boolean } = { forceResync: false },
 ): Promise<KcMilestoneEvent[]> {
   const killCounts = input.killCounts ?? {};
   const personalBests = input.personalBests ?? {};
@@ -135,39 +135,41 @@ export async function recordBossRecords(
   if (
     stored &&
     isSubset(killCounts, stored.killCounts) &&
-    isSubset(personalBests, stored.personalBests)
+    isSubset(personalBests, stored.personalBests) &&
+    !options.forceResync
   ) {
     return [];
   }
 
   return db.transaction(async (tx) => {
     const row = await lockBossRecords(tx, accountId);
-    const known = getBossKillCounts(row?.killCounts ?? {});
+    const known = getBossKillCounts(row.killCounts);
+    const previous = row.highestKillCounts ?? known;
+    const reported = getBossKillCounts(killCounts);
+    // Lower than last time: another computer, where a 1 may be years old.
+    const isBehind = Object.entries(reported).some(
+      ([boss, kc]) => kc < (known[boss] ?? 0),
+    );
     const { highest, events } = raiseHighestKillCounts(
-      row?.highestKillCounts ?? known,
-      getBossKillCounts(killCounts),
-      Object.keys(known).length > 0,
+      previous,
+      reported,
+      Object.keys(known).length > 0 && !isBehind,
     );
 
     await tx
-      .insert(bossRecords)
-      .values({
-        accountId,
-        killCounts,
-        personalBests,
-        highestKillCounts: highest,
+      .update(bossRecords)
+      .set({
+        killCounts: sql`${bossRecords.killCounts} || ${JSON.stringify(killCounts)}::jsonb`,
+        personalBests: sql`${bossRecords.personalBests} || ${JSON.stringify(personalBests)}::jsonb`,
+        // A force resync also corrects counts that were wrongly too high.
+        highestKillCounts: options.forceResync
+          ? { ...previous, ...reported }
+          : highest,
+        updatedAt: sql`now()`,
       })
-      .onConflictDoUpdate({
-        target: bossRecords.accountId,
-        set: {
-          killCounts: sql`${bossRecords.killCounts} || excluded.kill_counts`,
-          personalBests: sql`${bossRecords.personalBests} || excluded.personal_bests`,
-          highestKillCounts: highest,
-          updatedAt: sql`now()`,
-        },
-      });
+      .where(eq(bossRecords.accountId, accountId));
 
-    if (!options.logMilestones || events.length === 0) return [];
+    if (options.forceResync || events.length === 0) return [];
     await addActivities(tx, { accountId, activities: events });
     return events;
   });
@@ -184,8 +186,7 @@ export async function recordHiscoreKillCounts(
 ): Promise<KcMilestoneEvent[]> {
   return db.transaction(async (tx) => {
     const row = await lockBossRecords(tx, accountId);
-    const previous =
-      row?.highestKillCounts ?? getBossKillCounts(row?.killCounts ?? {});
+    const previous = row.highestKillCounts ?? getBossKillCounts(row.killCounts);
     // The hiscores hide low counts, so a boss showing up is no first kill.
     const { highest, events } = raiseHighestKillCounts(
       previous,
@@ -195,17 +196,9 @@ export async function recordHiscoreKillCounts(
     if (isSubset(highest, previous)) return [];
 
     await tx
-      .insert(bossRecords)
-      .values({
-        accountId,
-        killCounts: {},
-        personalBests: {},
-        highestKillCounts: highest,
-      })
-      .onConflictDoUpdate({
-        target: bossRecords.accountId,
-        set: { highestKillCounts: highest },
-      });
+      .update(bossRecords)
+      .set({ highestKillCounts: highest })
+      .where(eq(bossRecords.accountId, accountId));
 
     if (events.length > 0) {
       await addActivities(tx, { accountId, activities: events });
@@ -216,15 +209,24 @@ export async function recordHiscoreKillCounts(
 
 /** Locked, so two syncs at once cannot both log the same milestone. */
 async function lockBossRecords(tx: Transaction, accountId: string) {
-  const [row] = await tx
-    .select({
-      killCounts: bossRecords.killCounts,
-      highestKillCounts: bossRecords.highestKillCounts,
-    })
-    .from(bossRecords)
-    .where(eq(bossRecords.accountId, accountId))
-    .for("update");
-  return row;
+  const lock = () =>
+    tx
+      .select({
+        killCounts: bossRecords.killCounts,
+        highestKillCounts: bossRecords.highestKillCounts,
+      })
+      .from(bossRecords)
+      .where(eq(bossRecords.accountId, accountId))
+      .for("update");
+  const [row] = await lock();
+  if (row) return row;
+
+  // There is nothing to lock yet, so make it.
+  await tx
+    .insert(bossRecords)
+    .values({ accountId, killCounts: {}, personalBests: {} })
+    .onConflictDoNothing();
+  return (await lock())[0]!;
 }
 
 export async function getBossRecords(

@@ -171,6 +171,27 @@ describe("KC milestones", () => {
     ]);
   });
 
+  test("a count of 1 from a computer that is behind is no first kill", async () => {
+    await sync({ zulrah: 500 });
+    expect(await sync({ zulrah: 80, "sol heredit": 1 })).toEqual([]);
+    // Playing on from there, a new one is
+    expect(
+      await sync({ zulrah: 80, "sol heredit": 1, "tzkal-zuk": 1 }),
+    ).toEqual([milestone("TzKal-Zuk", 1)]);
+  });
+
+  test("a force resync corrects a count that was too high", async () => {
+    await sync({ zulrah: 1_000_000 });
+    expect(await sync({ zulrah: 499 })).toEqual([]);
+    await recordBossRecords(
+      db,
+      ID,
+      { killCounts: { zulrah: 499 } },
+      { forceResync: true },
+    );
+    expect(await sync({ zulrah: 500 })).toEqual([milestone("Zulrah", 500)]);
+  });
+
   test("does not repeat after a computer with older counts syncs", async () => {
     await sync({ zulrah: 499 });
     await sync({ zulrah: 505 });
@@ -193,7 +214,7 @@ describe("KC milestones", () => {
       db,
       ID,
       { killCounts: { zulrah: 500 } },
-      { logMilestones: false },
+      { forceResync: true },
     );
     expect(await sync({ zulrah: 501 })).toEqual([]);
     expect(await logged()).toEqual([]);

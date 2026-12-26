@@ -12,7 +12,7 @@ import {
   type LegalSection,
 } from "~/features/info";
 
-const LAST_UPDATED = "2 August 2026";
+const LAST_UPDATED = "26 December 2026";
 
 export const Route = createFileRoute("/legal/privacy")({
   component: RouteComponent,

@@ -31,7 +31,8 @@ beforeEach(async () => {
   await client.exec(`
     DROP TABLE IF EXISTS clan_activities, activities, hiscore_checks, skills, boss_records, accounts;
     CREATE TABLE accounts (
-      id text PRIMARY KEY, username text, account_type int, clan_name text
+      id text PRIMARY KEY, username text, account_type int, clan_name text,
+      updated_at timestamp DEFAULT now() - interval '1 day' NOT NULL
     );
     CREATE TABLE skills (account_id text, name text, xp int);
     CREATE TABLE boss_records (
@@ -51,7 +52,7 @@ beforeEach(async () => {
       account_id text PRIMARY KEY, next_check_at timestamp,
       failed_attempts smallint DEFAULT 0 NOT NULL, last_finished_at timestamp
     );
-    INSERT INTO accounts VALUES ('${ID}', 'Some Player', 0, null);
+    INSERT INTO accounts (id, username, account_type, clan_name) VALUES ('${ID}', 'Some Player', 0, null);
     INSERT INTO skills VALUES ('${ID}', 'Attack', 1000000);
   `);
 });
@@ -117,6 +118,16 @@ describe("scheduling", () => {
     await runDue();
     expect(await planned()).toBeNull();
     await schedule();
+    expect(await planned()).toBe(60);
+  });
+});
+
+describe("a sync just before a check finishes", () => {
+  test("gets a check of its own", async () => {
+    await schedule();
+    await client.exec("UPDATE accounts SET updated_at = now()");
+    fetchMock.mockImplementation(hiscores(450));
+    await runDue();
     expect(await planned()).toBe(60);
   });
 });
@@ -194,7 +205,7 @@ describe("checks", () => {
 
   test("stops a run when the hiscores are down", async () => {
     await client.exec(`
-      INSERT INTO accounts SELECT 'p' || i, 'player ' || i, 0, null FROM generate_series(1, 20) i;
+      INSERT INTO accounts (id, username, account_type, clan_name) SELECT 'p' || i, 'player ' || i, 0, null FROM generate_series(1, 20) i;
       INSERT INTO hiscore_checks (account_id, next_check_at) SELECT 'p' || i, now() FROM generate_series(1, 20) i;
     `);
     fetchMock.mockImplementation(down);

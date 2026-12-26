@@ -426,6 +426,45 @@ export async function cascadeFreedName(
   }
 }
 
+/**
+ * Replays a parked claim as if the claimant had synced its pending name, and
+ * applies the outcome. Returns whether the claimant got the name.
+ */
+export async function settleNameClaim(
+  db: Database,
+  bucket: R2Bucket,
+  kv: KVNamespace,
+  claim: { id: string; username: string; pendingUsername: string },
+  provesOwnership?: (holder: NameHolder) => Promise<boolean>,
+): Promise<boolean> {
+  const resolution = await resolveUsername(db, bucket, kv, {
+    id: claim.id,
+    reportedUsername: claim.pendingUsername,
+    currentUsername: claim.username,
+    provesOwnership,
+  });
+  if (resolution.pendingUsername !== null) return false;
+
+  // resolveUsername leaves the claimant's own row to the caller (it may
+  // already carry the new name from an in-transaction move); apply the
+  // resolution the way the profile update does, minus activity bookkeeping.
+  await db
+    .update(accounts)
+    .set({ username: resolution.username, pendingUsername: null })
+    .where(eq(accounts.id, claim.id));
+
+  await applyRename(bucket, kv, {
+    id: claim.id,
+    oldUsername: claim.username,
+    newUsername: resolution.username,
+  });
+
+  if (resolution.freedName) {
+    await cascadeFreedName(db, bucket, kv, resolution.freedName);
+  }
+  return true;
+}
+
 export function isUsernameUniqueViolation(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const err = error as { code?: string; constraint_name?: string };

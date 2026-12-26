@@ -1,5 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,6 +95,8 @@ for (const sheet of SHEETS) {
   );
 
   if (added.length === 0 && removed.length === 0 && changed.length === 0) {
+    // The copies can still have drifted from the first one.
+    for (const copy of targets.slice(1)) copyFileSync(targets[0]!, copy);
     console.log(`${sheet.label}: no changes.`);
     continue;
   }

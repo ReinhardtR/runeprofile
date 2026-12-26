@@ -45,6 +45,7 @@ import {
   cascadeFreedName,
   isUsernameUniqueViolation,
   resolveUsername,
+  settleNameClaim,
 } from "~/lib/profiles/resolve-username";
 import { searchProfiles } from "~/lib/profiles/search-profiles";
 import { setDefaultClogPage } from "~/lib/profiles/set-default-clog-page";
@@ -319,25 +320,6 @@ export const profilesRouter = newRouter()
           id: data.id,
           reportedUsername: data.username,
           currentUsername: profileUpdates.currentProfile?.username ?? null,
-          provesOwnership: async (holder) => {
-            const verdict = await verifyNameOwnership(db, kv, {
-              name: data.username,
-              claimant: {
-                id: data.id,
-                accountType: data.accountType,
-                skills: data.skills,
-              },
-              holder,
-            }).catch((error) => {
-              // Never fail a sync over this; the claim just stays parked.
-              console.error("Failed to verify name ownership:", error);
-              return { proven: false, reason: "error" } as const;
-            });
-            logFields(c, {
-              name_check: verdict.proven ? verdict.evidence : verdict.reason,
-            });
-            return verdict.proven;
-          },
         });
         const updates = {
           ...profileUpdates,
@@ -402,13 +384,17 @@ export const profilesRouter = newRouter()
             db,
             data.id,
             { killCounts, personalBests },
-            { logMilestones: !updates.forceResync },
+            { forceResync: updates.forceResync },
           );
           activities.push(...milestones);
-          await scheduleHiscoreCheck(db, data.id, killCounts);
         } catch (err) {
           console.error("Failed to store boss records:", err);
         }
+        c.executionCtx.waitUntil(
+          scheduleHiscoreCheck(db, data.id, killCounts).catch((err) => {
+            console.error("Failed to schedule a hiscores check:", err);
+          }),
+        );
         logFields(c, {
           username: updates.username,
           profile_created: created,
@@ -426,21 +412,57 @@ export const profilesRouter = newRouter()
         }
 
         // Update diff cache after successful write
-        c.executionCtx.waitUntil(
-          setDiffProfileCache(
-            kv,
-            data.id,
-            buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
-              ...updates,
-              combatAchievementVarps: updates.combatAchievementVarps.newVarps,
-              // Delta rows carry their post-update quantity, which the cache
-              // needs to stay consistent with the database
-              items: [...updates.items, ...appliedItemDeltas],
-            }),
-          ).catch((err) => {
-            console.error("Failed to update diff cache:", err);
+        const cacheUpdated = setDiffProfileCache(
+          kv,
+          data.id,
+          buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
+            ...updates,
+            combatAchievementVarps: updates.combatAchievementVarps.newVarps,
+            // Delta rows carry their post-update quantity, which the cache
+            // needs to stay consistent with the database
+            items: [...updates.items, ...appliedItemDeltas],
           }),
-        );
+        ).catch((err) => {
+          console.error("Failed to update diff cache:", err);
+        });
+        c.executionCtx.waitUntil(cacheUpdated);
+
+        // Asks the hiscores and Wise Old Man who owns a contested name. Only
+        // after the update, which must never wait on either site; and after
+        // the cache write, which would otherwise bring the old name back.
+        if (updates.pendingUsername) {
+          const claim = {
+            id: data.id,
+            username: updates.username,
+            pendingUsername: updates.pendingUsername,
+          };
+          c.executionCtx.waitUntil(
+            cacheUpdated
+              .then(() =>
+                settleNameClaim(db, bucket, kv, claim, async (holder) => {
+                  const verdict = await verifyNameOwnership(db, kv, {
+                    name: claim.pendingUsername,
+                    claimant: {
+                      id: data.id,
+                      accountType: data.accountType,
+                      skills: data.skills,
+                    },
+                    holder,
+                  });
+                  console.log({
+                    event: "name_check",
+                    account_id: data.id,
+                    result: verdict.proven ? verdict.evidence : verdict.reason,
+                  });
+                  return verdict.proven;
+                }),
+              )
+              .catch((err) => {
+                // The claim just stays parked.
+                console.error("Failed to settle name claim:", err);
+              }),
+          );
+        }
 
         // Detect and store item discrepancies (runs in background)
         const discrepancy = detectItemDiscrepancies(
