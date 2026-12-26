@@ -98,6 +98,7 @@ export function CollectionLog({
   onNavigateToCaBoss,
   data,
   personalBests = [],
+  personalBestTables = [],
   mode = "single",
   itemDistribution,
   killCountDistribution,
@@ -109,6 +110,7 @@ export function CollectionLog({
   onNavigateToCaBoss?: (bossName: string) => void;
   data: Profile["items"];
   personalBests?: Profile["personalBests"];
+  personalBestTables?: Profile["personalBestTables"];
   mode?: "single" | "group";
   itemDistribution?: Map<number, { username: string; quantity: number }[]>;
   killCountDistribution?: Map<string, { username: string; count: number }[]>;
@@ -225,6 +227,10 @@ export function CollectionLog({
 
   const pagePersonalBests = personalBests.filter(
     (pb) => pb.page === currentPage.name,
+  );
+
+  const pagePersonalBestTable = personalBestTables.find(
+    (table) => table.page === currentPage.name,
   );
 
   const caBossName =
@@ -361,6 +367,7 @@ export function CollectionLog({
                     <CollectionLogExtraPersonalBests
                       key={currentPage.name}
                       personalBests={pagePersonalBests.filter((pb) => pb.extra)}
+                      table={pagePersonalBestTable}
                     />
                   </div>
                 </div>
@@ -451,6 +458,7 @@ export function CollectionLog({
             <CollectionLogExtraPersonalBests
               key={currentPage.name}
               personalBests={pagePersonalBests.filter((pb) => pb.extra)}
+              table={pagePersonalBestTable}
             />
           </div>
         </div>
@@ -667,8 +675,9 @@ function CollectionLogPagePersonalBests(props: {
 /** Personal bests the in-game page doesn't show, tucked behind a button. */
 function CollectionLogExtraPersonalBests(props: {
   personalBests: Profile["personalBests"];
+  table?: Profile["personalBestTables"][number];
 }) {
-  if (props.personalBests.length === 0) return null;
+  if (props.personalBests.length === 0 && !props.table) return null;
 
   return (
     <Popover>
@@ -684,7 +693,51 @@ function CollectionLogExtraPersonalBests(props: {
         className="w-auto p-2 font-runescape text-osrs-orange"
       >
         <CollectionLogPagePersonalBests personalBests={props.personalBests} />
+        {props.table && <PersonalBestTable table={props.table} />}
       </PopoverContent>
     </Popover>
+  );
+}
+
+function PersonalBestTable({
+  table,
+}: {
+  table: Profile["personalBestTables"][number];
+}) {
+  return (
+    <table className="text-xl leading-none solid-text-shadow">
+      {table.columns.some((label) => label) && (
+        <thead>
+          <tr>
+            <th />
+            {table.columns.map((label) => (
+              <th key={label} className="pl-4 text-right font-normal">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+      )}
+      <tbody>
+        {table.rows.map((row) => (
+          <tr key={row.label}>
+            <th className="text-left font-normal whitespace-nowrap">
+              {row.label}
+            </th>
+            {row.seconds.map((seconds, i) => (
+              <td
+                key={table.columns[i]}
+                className={cn(
+                  "pl-4 text-right",
+                  seconds === null ? "text-osrs-gray" : "text-osrs-white",
+                )}
+              >
+                {seconds === null ? "-" : formatPersonalBest(seconds)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

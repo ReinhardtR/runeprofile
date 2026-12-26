@@ -24,6 +24,27 @@ export type CollectionLogCounter = {
   keys?: string[];
   hiscore?: string;
 };
+/**
+ * A breakdown of personal bests the in-game page doesn't show, e.g. raid times
+ * per team size. A cell's Chat Commands key is the column's key plus the row's
+ * suffix ("theatre of blood hard mode" + " 3 players").
+ */
+export type PersonalBestTable = {
+  columns: { label?: string; key: string }[];
+  rows: {
+    label: string;
+    suffix: string;
+    /** Shows the column's fastest time across all rows. */
+    fastest?: boolean;
+  }[];
+};
+const teamSizeRows = (...sizes: string[]): PersonalBestTable["rows"] =>
+  sizes.map((size) => ({
+    label: size,
+    suffix: size === "Solo" ? " solo" : ` ${size} players`,
+  }));
+const ANY_SIZE_ROW = { label: "Any size", suffix: "", fastest: true };
+const JAD_CHALLENGES = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"];
 export type CollectionLogPage = {
   name: string;
   items: number[];
@@ -35,6 +56,7 @@ export type CollectionLogPage = {
    * counts in page order.
    */
   logCounters?: string[];
+  personalBestTable?: PersonalBestTable;
   aliases?: string[];
 };
 /** The page's kill counts that exist on the hiscores, as [hiscore name, label]. */
@@ -830,6 +852,13 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           "phosani nightmare",
           "phosanis nightmare",
         ],
+        personalBestTable: {
+          columns: [{ key: "nightmare" }],
+          rows: teamSizeRows("Solo", "2", "3", "4", "5", "6+").map((row) => ({
+            ...row,
+            label: row.label === "Solo" ? row.label : `${row.label} players`,
+          })),
+        },
       },
       {
         name: "Obor",
@@ -1270,6 +1299,30 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           "raids cm",
           "chambers of xeric - challenge mode",
         ],
+        personalBestTable: {
+          columns: [
+            { label: "Normal", key: "chambers of xeric" },
+            { label: "Challenge", key: "chambers of xeric challenge mode" },
+          ],
+          rows: [
+            ANY_SIZE_ROW,
+            ...teamSizeRows(
+              "Solo",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "10",
+              "11-15",
+              "16-23",
+              "24+",
+            ),
+          ],
+        },
       },
       {
         name: "The Fractured Archive",
@@ -1366,6 +1419,14 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           "tob hard",
           "hmt",
         ],
+        personalBestTable: {
+          columns: [
+            { label: "Entry", key: "theatre of blood entry mode" },
+            { label: "Normal", key: "theatre of blood" },
+            { label: "Hard", key: "theatre of blood hard mode" },
+          ],
+          rows: [ANY_SIZE_ROW, ...teamSizeRows("Solo", "2", "3", "4", "5")],
+        },
       },
       {
         name: "Tombs of Amascut",
@@ -1419,6 +1480,17 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         ],
         logCounters: ["KC", "Expert KC"],
         aliases: ["toa", "tomb", "tombs", "raids 3", "tomb of amascut"],
+        personalBestTable: {
+          columns: [
+            { label: "Entry", key: "tombs of amascut entry mode" },
+            { label: "Normal", key: "tombs of amascut" },
+            { label: "Expert", key: "tombs of amascut expert mode" },
+          ],
+          rows: [
+            ANY_SIZE_ROW,
+            ...teamSizeRows("Solo", "2", "3", "4", "5", "6", "7", "8"),
+          ],
+        },
       },
     ],
   },
@@ -1808,6 +1880,17 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
           },
         ],
         aliases: ["hs", "sepc", "sepulchre"],
+        personalBestTable: {
+          columns: [{ key: "hallowed sepulchre" }],
+          rows: [
+            { label: "Full run", suffix: "" },
+            { label: "Floor 1", suffix: " floor 1" },
+            { label: "Floor 2", suffix: " floor 2" },
+            { label: "Floor 3", suffix: " floor 3" },
+            { label: "Floor 4", suffix: " floor 4" },
+            { label: "Floor 5", suffix: " floor 5" },
+          ],
+        },
       },
       {
         name: "Last Man Standing",
@@ -2157,6 +2240,13 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         name: "TzHaar",
         items: [6568, 6524, 6528, 6523, 6525, 6526, 6522, 21298, 21301, 21304],
         aliases: ["tz haar", "tz", "tzh"],
+        personalBestTable: {
+          columns: [{ key: "tzhaar-ket-rak's" }],
+          rows: JAD_CHALLENGES.map((name) => ({
+            label: `${name} challenge`,
+            suffix: ` ${name.toLowerCase()} challenge`,
+          })),
+        },
       },
       {
         name: "Miscellaneous",

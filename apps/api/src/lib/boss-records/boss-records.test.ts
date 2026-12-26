@@ -11,6 +11,7 @@ import {
   bossRecordsInputSchema,
   getBossRecords,
   resolvePageCounters,
+  resolvePersonalBestTables,
   resolvePersonalBests,
   upsertBossRecords,
 } from "~/lib/boss-records/boss-records";
@@ -183,24 +184,78 @@ describe("resolvePersonalBests", () => {
       resolvePersonalBests({
         personalBests: {
           zulrah: 45.6,
-          "theatre of blood": 948,
-          "theatre of blood 3 players": 1146,
+          "tztok-jad": 1466.4,
           "some made up boss": 4.2,
+          // In the page's table instead.
+          "theatre of blood": 948,
         },
       }),
     ).toEqual([
-      { page: "Zulrah", label: "Personal Best", seconds: 45.6, extra: false },
       {
-        page: "Theatre of Blood",
+        page: "The Fight Caves",
         label: "Personal Best",
-        seconds: 948,
+        seconds: 1466.4,
         extra: true,
       },
+      { page: "Zulrah", label: "Personal Best", seconds: 45.6, extra: false },
     ]);
   });
 
   test("is empty without records", () => {
     expect(resolvePersonalBests(null)).toEqual([]);
     expect(resolvePersonalBests({ personalBests: {} })).toEqual([]);
+  });
+});
+
+describe("resolvePersonalBestTables", () => {
+  test("keeps only the team sizes and modes with times", () => {
+    expect(
+      resolvePersonalBestTables({
+        personalBests: {
+          "theatre of blood": 948,
+          // Faster than the overall time, so it is the fastest one.
+          "theatre of blood 4 players": 940,
+          "theatre of blood hard mode 5 players": 1200,
+          "theatre of blood 99 players": 1,
+        },
+      }),
+    ).toEqual([
+      {
+        page: "Theatre of Blood",
+        columns: ["Normal", "Hard"],
+        rows: [
+          { label: "Any size", seconds: [940, 1200] },
+          { label: "4", seconds: [940, null] },
+          { label: "5", seconds: [null, 1200] },
+        ],
+      },
+    ]);
+  });
+
+  test("lists Sepulchre floors and Jad challenges", () => {
+    expect(
+      resolvePersonalBestTables({
+        personalBests: {
+          "hallowed sepulchre floor 2": 40.8,
+          "tzhaar-ket-rak's first challenge": 43,
+        },
+      }),
+    ).toEqual([
+      {
+        page: "Hallowed Sepulchre",
+        columns: [""],
+        rows: [{ label: "Floor 2", seconds: [40.8] }],
+      },
+      {
+        page: "TzHaar",
+        columns: [""],
+        rows: [{ label: "First challenge", seconds: [43] }],
+      },
+    ]);
+  });
+
+  test("is empty without records", () => {
+    expect(resolvePersonalBestTables(null)).toEqual([]);
+    expect(resolvePersonalBestTables({ personalBests: {} })).toEqual([]);
   });
 });

@@ -19,7 +19,10 @@ import {
   toCombatAchievementAccount,
 } from "@runeprofile/runescape";
 
-import { resolvePersonalBests } from "~/lib/boss-records/boss-records";
+import {
+  resolvePersonalBestTables,
+  resolvePersonalBests,
+} from "~/lib/boss-records/boss-records";
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
 
@@ -277,6 +280,7 @@ async function getProfile(db: Database, condition: SQL) {
     quests,
     items,
     personalBests: resolvePersonalBests(profile.bossRecords),
+    personalBestTables: resolvePersonalBestTables(profile.bossRecords),
     achievementDiaryTiers,
     combatAchievementTiers,
     combatAchievementVarps: varpData,

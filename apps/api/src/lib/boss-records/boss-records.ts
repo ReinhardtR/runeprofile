@@ -136,6 +136,10 @@ export function resolvePageCounters(
   });
 }
 
+const PAGES: CollectionLogPage[] = COLLECTION_LOG_TABS.flatMap(
+  (tab) => tab.pages,
+);
+
 export type PagePersonalBest = {
   page: string;
   label: string;
@@ -153,21 +157,73 @@ export function resolvePersonalBests(
   records: Pick<BossRecords, "personalBests"> | null,
 ): PagePersonalBest[] {
   if (!records) return [];
-  return COLLECTION_LOG_TABS.flatMap((tab) => tab.pages).flatMap((page) =>
-    resolvePageCounters(page, {
-      killCounts: {},
-      personalBests: records.personalBests,
-    }).flatMap(({ type, label, value }, i) =>
-      type === "pb" && value !== null
-        ? [
-            {
-              page: page.name,
-              label,
-              seconds: value,
-              extra: !!page.counters?.[i]?.extra,
-            },
-          ]
-        : [],
-    ),
-  );
+  const { personalBests } = records;
+  return PAGES.flatMap((page) => {
+    const tableKeys = new Set(
+      page.personalBestTable?.columns.map((c) => c.key),
+    );
+    return (page.counters ?? []).flatMap((counter) => {
+      if (counter.type !== "pb") return [];
+      const extra = !!counter.extra;
+      // The page's table already has a row for it.
+      if (extra && counter.keys?.some((key) => tableKeys.has(key))) return [];
+      const [resolved] = resolvePageCounters(
+        { counters: [counter] },
+        { killCounts: {}, personalBests },
+      );
+      const seconds = resolved?.value ?? null;
+      return seconds === null
+        ? []
+        : [{ page: page.name, label: counter.label, seconds, extra }];
+    });
+  });
+}
+
+export type PagePersonalBestTable = {
+  page: string;
+  // Empty label: the table needs no header.
+  columns: string[];
+  rows: { label: string; seconds: (number | null)[] }[];
+};
+
+/** Pages' personal best breakdowns, without the rows and columns that have no times. */
+export function resolvePersonalBestTables(
+  records: Pick<BossRecords, "personalBests"> | null,
+): PagePersonalBestTable[] {
+  if (!records) return [];
+  return PAGES.flatMap((page) => {
+    const table = page.personalBestTable;
+    if (!table) return [];
+
+    const columns = table.columns.flatMap(({ label, key }) => {
+      const times = table.rows.map(
+        (row) => records.personalBests[key + row.suffix] ?? null,
+      );
+      const known = times.filter((time) => time !== null);
+      if (known.length === 0) return [];
+      const fastest = Math.min(...known);
+      return [
+        {
+          label: label ?? "",
+          times: times.map((time, i) =>
+            table.rows[i]!.fastest ? fastest : time,
+          ),
+        },
+      ];
+    });
+    if (columns.length === 0) return [];
+
+    return [
+      {
+        page: page.name,
+        columns: columns.map((column) => column.label),
+        rows: table.rows
+          .map((row, i) => ({
+            label: row.label,
+            seconds: columns.map((column) => column.times[i]!),
+          }))
+          .filter((row) => row.seconds.some((time) => time !== null)),
+      },
+    ];
+  });
 }
