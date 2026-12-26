@@ -8,8 +8,8 @@ import {
   GuideList,
   GuideParagraph,
   GuideTable,
-  type LegalSection,
   LegalPage,
+  type LegalSection,
 } from "~/features/info";
 
 const LAST_UPDATED = "2 August 2026";
@@ -69,13 +69,21 @@ const SECTIONS: LegalSection[] = [
             and so on);
           </li>
           <li>your clan name, rank, title and icon, and your group name;</li>
-          <li>skill experience, quest progress and achievement diary progress;</li>
+          <li>
+            skill experience, quest progress and achievement diary progress;
+          </li>
           <li>combat achievement progress;</li>
           <li>collection log items and their quantities;</li>
+          <li>
+            boss kill counts and personal bests stored by RuneLite&apos;s Chat
+            Commands plugin;
+          </li>
           <li>valuable drops you record through the plugin; and</li>
           <li>
             an activity history derived from the changes between updates (level
-            ups, new collection log items, completed quests and so on).
+            ups, new collection log items, kill count milestones, completed
+            quests and so on). If the plugin has no kill counts to send, they
+            are looked up on the official hiscores.
           </li>
         </GuideList>
         <GuideCallout variant="warning" title="This data is public">
@@ -184,7 +192,9 @@ const SECTIONS: LegalSection[] = [
           <li>display profiles, clans and groups on the website;</li>
           <li>serve the public API;</li>
           <li>generate activity messages for the Discord bot;</li>
-          <li>build hiscores and similar aggregate views of public data; and</li>
+          <li>
+            build hiscores and similar aggregate views of public data; and
+          </li>
           <li>keep the service secure, available and free of abuse.</li>
         </GuideList>
         <GuideParagraph>
@@ -239,17 +249,20 @@ const SECTIONS: LegalSection[] = [
     content: (
       <GuideList>
         <li>
-          <b className="text-secondary-foreground">Profile data</b> is kept until
-          the profile is deleted. Each update overwrites the previous state.
+          <b className="text-secondary-foreground">Profile data</b> is kept
+          until the profile is deleted. Each update overwrites the previous
+          state.
         </li>
         <li>
           <b className="text-secondary-foreground">Activity history</b> is kept
           alongside the profile and is removed when the profile is deleted.
         </li>
         <li>
-          <b className="text-secondary-foreground">Discord watches and
-          settings</b> are kept until the watch is removed, the channel is
-          deleted, or the bot is removed from the server.
+          <b className="text-secondary-foreground">
+            Discord watches and settings
+          </b>{" "}
+          are kept until the watch is removed, the channel is deleted, or the
+          bot is removed from the server.
         </li>
         <li>
           <b className="text-secondary-foreground">Request logs</b> are kept

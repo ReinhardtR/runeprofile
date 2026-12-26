@@ -6,11 +6,13 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
 
 import { Profile } from "~/core/api";
 import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
+import HiscoreIcons from "~/core/assets/hiscore-icons.json";
 import AchievementDiaryIcon from "~/core/assets/icons/achievement-diaries.png";
 import QuestIcon from "~/core/assets/icons/quest.png";
 import MiscIcons from "~/core/assets/misc-icons.json";
@@ -48,6 +50,7 @@ const ActivityRenderMap = {
   [ActivityEventType.MAXED]: RenderMaxedEvent,
   [ActivityEventType.VALUABLE_DROP]: RenderValuableDropEvent,
   [ActivityEventType.PET_OBTAINED]: RenderPetObtainedEvent,
+  [ActivityEventType.KC_MILESTONE]: RenderKcMilestoneEvent,
 };
 
 export function RecentActivities({
@@ -164,6 +167,47 @@ function RenderXpMilestoneEvent({
           </span>{" "}
           XP in{" "}
           <span className="text-secondary-foreground">{event.data.name}</span>
+        </p>
+        <p className="text-xs text-muted-foreground mt-1">
+          {formatRelativeTime(event.createdAt)}
+        </p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function RenderKcMilestoneEvent({
+  event,
+}: {
+  event: Extract<
+    ProfileRecentActivity,
+    { type: typeof ActivityEventType.KC_MILESTONE }
+  >;
+}) {
+  const { boss, kc } = event.data;
+  const bossName = getKcBossName(boss);
+  return (
+    <Tooltip>
+      <TooltipTrigger>
+        <div className="flex flex-col items-center justify-center col-span-1">
+          <GameIcon
+            src={HiscoreIcons[boss as keyof typeof HiscoreIcons]}
+            alt={bossName}
+            size={36}
+            className="drop-shadow-solid-sm"
+          />
+          <p className="font-runescape text-osrs-orange solid-text-shadow">
+            {numberWithAbbreviation(kc)} KC
+          </p>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p className="font-semibold text-sm">
+          {kc === 1 ? "Got their " : "Reached "}
+          <span className="text-secondary-foreground">
+            {kc === 1 ? "first" : numberWithDelimiter(kc)}
+          </span>{" "}
+          KC at <span className="text-secondary-foreground">{bossName}</span>
         </p>
         <p className="text-xs text-muted-foreground mt-1">
           {formatRelativeTime(event.createdAt)}

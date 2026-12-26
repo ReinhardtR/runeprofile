@@ -261,6 +261,8 @@ export function AccountActivitiesTable({
           );
         case "xp_milestone":
           return `${anyData.name} → ${anyData.xp?.toLocaleString()} XP`;
+        case "kc_milestone":
+          return `${anyData.boss} → ${anyData.kc?.toLocaleString()} KC`;
         case "valuable_drop":
           return (
             <div className="flex items-center gap-2">
@@ -374,6 +376,7 @@ export function AccountActivitiesTable({
       combat_achievement_tier_completed: "bg-red-100 text-red-800",
       combat_achievement_task_completed: "bg-red-50 text-red-700",
       xp_milestone: "bg-indigo-100 text-indigo-800",
+      kc_milestone: "bg-teal-100 text-teal-800",
       valuable_drop: "bg-orange-100 text-orange-800",
       pet_obtained: "bg-emerald-100 text-emerald-800",
       maxed: "bg-pink-100 text-pink-800",

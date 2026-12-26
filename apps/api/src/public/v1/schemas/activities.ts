@@ -48,6 +48,13 @@ const PetObtainedData = z.object({
   }),
 });
 
+const KcMilestoneData = z.object({
+  boss: z
+    .string()
+    .openapi({ description: "Boss or activity name on the hiscores" }),
+  kc: z.number().openapi({ description: "Kill count milestone reached" }),
+});
+
 // --- Activity variant factories ---
 
 function activityVariant<T extends string, S extends z.ZodRawShape>(
@@ -143,6 +150,12 @@ const PetObtainedActivity = activityVariant(
   "PetObtainedActivity",
 );
 
+const KcMilestoneActivity = activityVariant(
+  "kc_milestone",
+  KcMilestoneData,
+  "KcMilestoneActivity",
+);
+
 // --- Clan activity variants ---
 
 const LevelUpClanActivity = clanActivityVariant(
@@ -192,6 +205,12 @@ const PetObtainedClanActivity = clanActivityVariant(
   "PetObtainedClanActivity",
 );
 
+const KcMilestoneClanActivity = clanActivityVariant(
+  "kc_milestone",
+  KcMilestoneData,
+  "KcMilestoneClanActivity",
+);
+
 // --- Discriminated unions ---
 
 export const ActivityDataSchema = z.discriminatedUnion("type", [
@@ -204,6 +223,7 @@ export const ActivityDataSchema = z.discriminatedUnion("type", [
   XpMilestoneActivity,
   ValuableDropActivity,
   PetObtainedActivity,
+  KcMilestoneActivity,
 ]);
 
 export type Activity = z.infer<typeof ActivityDataSchema>;
@@ -218,6 +238,7 @@ export const ClanActivitySchema = z.discriminatedUnion("type", [
   XpMilestoneClanActivity,
   ValuableDropClanActivity,
   PetObtainedClanActivity,
+  KcMilestoneClanActivity,
 ]);
 
 export type ClanActivity = z.infer<typeof ClanActivitySchema>;

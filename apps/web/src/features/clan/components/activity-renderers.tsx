@@ -8,12 +8,14 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
 
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
 import ClanRankIcons from "~/core/assets/clan-rank-icons.json";
 import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
+import HiscoreIcons from "~/core/assets/hiscore-icons.json";
 import AchievementDiaryIcon from "~/core/assets/icons/achievement-diaries.png";
 import QuestIcon from "~/core/assets/icons/quest.png";
 import MiscIcons from "~/core/assets/misc-icons.json";
@@ -201,6 +203,38 @@ export const ActivityRenderMap = {
             })}
           >
             {numberWithAbbreviation(event.data.xp)} XP in {event.data.name}
+          </span>
+        </ActivityContent>
+      </>
+    );
+  },
+  [ActivityEventType.KC_MILESTONE]: (
+    event: Extract<
+      ClanActivityEvent,
+      { type: typeof ActivityEventType.KC_MILESTONE }
+    >,
+    options?: ActivityRenderOptions,
+  ) => {
+    const { boss, kc } = event.data;
+    const bossName = getKcBossName(boss);
+    return (
+      <>
+        <ActivityIcon>
+          <GameIcon
+            src={HiscoreIcons[boss as keyof typeof HiscoreIcons]}
+            alt={bossName}
+            size={26}
+            className="drop-shadow-solid-sm"
+          />
+        </ActivityIcon>
+        <ActivityContent createdAt={event.createdAt}>
+          <ActivityAccount
+            account={event.account}
+            showClanRank={options?.showClanRank}
+          />
+          <span>{kc === 1 ? "got their" : "reached"}</span>
+          <span className="text-secondary-foreground">
+            {kc === 1 ? "first" : numberWithDelimiter(kc)} KC at {bossName}
           </span>
         </ActivityContent>
       </>

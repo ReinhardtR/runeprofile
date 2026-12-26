@@ -124,6 +124,10 @@ export const bossRecords = t.pgTable("boss_records", {
   accountId: t.text().notNull().primaryKey().references(account),
   killCounts: t.jsonb().notNull().$type<Record<string, number>>(),
   personalBests: t.jsonb().notNull().$type<Record<string, number>>(),
+  // Highest kill count seen per boss from any source, by hiscore name. KC
+  // milestones are judged against it: `killCounts` can go down when a second
+  // computer with older counts syncs. Null until the first check.
+  highestKillCounts: t.jsonb().$type<Record<string, number>>(),
   updatedAt,
 });
 export const bossRecordsRelations = relations(bossRecords, ({ one }) => ({
@@ -132,6 +136,28 @@ export const bossRecordsRelations = relations(bossRecords, ({ one }) => ({
     references: [accounts.id],
   }),
 }));
+
+// Players to look up on the hiscores for KC milestones, because their plugin
+// reports no kill counts. Null `nextCheckAt` means nothing is due.
+export const hiscoreChecks = t.pgTable(
+  "hiscore_checks",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    nextCheckAt: t.timestamp({ mode: "string" }),
+    failedAttempts: t.smallint().notNull().default(0),
+    lastFinishedAt: t.timestamp({ mode: "string" }),
+  },
+  (table) => [
+    t
+      .index("hiscore_checks_next_check_at_index")
+      .on(table.nextCheckAt)
+      .where(sql`${table.nextCheckAt} is not null`),
+  ],
+);
 
 export const items = t.pgTable(
   "items",

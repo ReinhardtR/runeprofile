@@ -219,6 +219,9 @@ export const ACTIVITY_FILTER_META: Record<
   [ActivityEventType.PET_OBTAINED]: {
     label: "Pet",
   },
+  [ActivityEventType.KC_MILESTONE]: {
+    label: "KC Milestone",
+  },
   [ActivityEventType.MAXED]: {
     label: "Maxed",
   },

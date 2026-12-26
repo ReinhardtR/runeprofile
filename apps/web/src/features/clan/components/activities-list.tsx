@@ -39,6 +39,7 @@ const ACTIVITY_TYPE_LABELS: Partial<Record<ActivityEventTypeValue, string>> = {
   [ActivityEventType.XP_MILESTONE]: "XP Milestone",
   [ActivityEventType.VALUABLE_DROP]: "Valuable Drop",
   [ActivityEventType.PET_OBTAINED]: "Pet",
+  [ActivityEventType.KC_MILESTONE]: "KC Milestone",
 };
 
 // Only surface activity types that the feed can actually render. This excludes

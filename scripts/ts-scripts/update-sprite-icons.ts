@@ -16,7 +16,15 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RENDERER_DIR = path.resolve(__dirname, "../item-icons");
-const ASSETS_DIR = path.resolve(__dirname, "../../apps/web/src/core/assets");
+const WEB_ASSETS_DIR = path.resolve(
+  __dirname,
+  "../../apps/web/src/core/assets",
+);
+// Discord cards draw boss icons too.
+const CARD_ASSETS_DIR = path.resolve(
+  __dirname,
+  "../../apps/api/src/internal/discord/cards",
+);
 
 const SHEETS = [
   {
@@ -27,12 +35,14 @@ const SHEETS = [
     // structs, but nothing covering clue scrolls, LMS, raid variants etc.).
     mainClass: "com.runeprofile.itemicons.DumpHiscoreIcons",
     file: "hiscore-icons.json",
+    dirs: [WEB_ASSETS_DIR, CARD_ASSETS_DIR],
   },
   {
     label: "Clan rank icons",
     // Fully cache-native: enum 3798 (CLAN_RANK_GRAPHIC) maps rank id -> sprite.
     mainClass: "com.runeprofile.itemicons.DumpClanRankIcons",
     file: "clan-rank-icons.json",
+    dirs: [WEB_ASSETS_DIR],
   },
 ];
 
@@ -65,12 +75,12 @@ for (const sheet of SHEETS) {
     { cwd: RENDERER_DIR, stdio: "inherit" },
   );
 
-  const target = path.join(ASSETS_DIR, sheet.file);
+  const targets = sheet.dirs.map((dir) => path.join(dir, sheet.file));
   const next: Record<string, string> = JSON.parse(
     readFileSync(outJson, "utf-8"),
   );
   const current: Record<string, string> = JSON.parse(
-    readFileSync(target, "utf-8"),
+    readFileSync(targets[0]!, "utf-8"),
   );
 
   const added = Object.keys(next).filter((k) => !(k in current));
@@ -84,7 +94,7 @@ for (const sheet of SHEETS) {
     continue;
   }
 
-  writeFileSync(target, readFileSync(outJson));
+  for (const target of targets) writeFileSync(target, readFileSync(outJson));
   console.log(
     `${sheet.label}: ${added.length} added, ${changed.length} changed, ${removed.length} removed.`,
   );

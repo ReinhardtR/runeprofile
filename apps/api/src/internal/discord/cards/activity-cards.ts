@@ -12,6 +12,7 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
   getQuestDifficultyName,
 } from "@runeprofile/runescape";
@@ -21,6 +22,7 @@ import {
   initFontMetrics,
   measureText,
 } from "~/internal/discord/cards/font-metrics";
+import HiscoreIcons from "~/internal/discord/cards/hiscore-icons.json";
 import {
   getItemIconUrl,
   getItemName,
@@ -398,6 +400,7 @@ const BLUE: [number, number, number] = [95, 168, 255];
 const PURPLE: [number, number, number] = [124, 111, 255];
 const RED: [number, number, number] = [227, 69, 69];
 const GOLD: [number, number, number] = [232, 179, 76];
+const TEAL: [number, number, number] = [45, 212, 191];
 
 // Valuable drop tiers, matching the embed theme: gold at 1m+, neon pink
 // at 10m+, and pearlescent at 100m+.
@@ -488,6 +491,12 @@ function caTierIcon(tierId: number | undefined): string {
     : png(CardAssets.caIcon);
 }
 
+function bossIcon(boss: string): string {
+  return png(
+    HiscoreIcons[boss as keyof typeof HiscoreIcons] ?? CardAssets.logo,
+  );
+}
+
 function buildCardContent(activity: ActivityEvent): CardContent {
   switch (activity.type) {
     case "valuable_drop": {
@@ -548,6 +557,26 @@ function buildCardContent(activity: ActivityEvent): CardContent {
         panelTitle: name,
         panelSubtitle: `${numberWithDelimiter(xp)} XP`,
         badge: String(numberWithAbbreviation(xp)),
+      };
+    }
+    case "kc_milestone": {
+      const { boss, kc } = activity.data;
+      // "Theatre of Blood: Hard Mode" is too long for one line beside the
+      // count, and the mode is the part that would be cut off.
+      const [name, mode] = getKcBossName(boss).split(": ");
+      return {
+        accent: TEAL,
+        nameColor: "#7eeadb",
+        verb: kc === 1 ? "got a first kill" : "hit a KC milestone",
+        panelIcon: bossIcon(boss),
+        panelTitle: name ?? boss,
+        panelSubtitle: mode
+          ? `${mode}${kc === 1 ? ", first" : ""} KC`
+          : kc === 1
+            ? "First KC"
+            : "Kill count",
+        badge:
+          kc >= 10_000 ? numberWithAbbreviation(kc) : numberWithDelimiter(kc),
       };
     }
     case "quest_completed": {
