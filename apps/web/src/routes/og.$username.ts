@@ -3,7 +3,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import type { RenderOptions } from "@runeprofile/image-renderer";
 import { escapeHtml } from "@runeprofile/image-renderer/html";
 import { renderModelToPng } from "@runeprofile/model-renderer/rasterizer";
-import { SKILLS, getLevelFromXP } from "@runeprofile/runescape";
+import {
+  NameEffect,
+  SKILLS,
+  SupporterBadge,
+  badgeHtml,
+  getLevelFromXP,
+  nameEffectHtml,
+} from "@runeprofile/runescape";
 
 import { RuneProfileApiError, getProfile, getProfileModel } from "~/core/api";
 import AccountTypeIconsShadowed from "~/core/assets/account-type-icons-shadowed.json";
@@ -130,6 +137,15 @@ function collectionLogRankIcon(uniqueItemsObtained: number): string {
   return `data:image/png;base64,${CollectionLogRankIcons[rank]}`;
 }
 
+const BADGE_WIDTH = 52;
+const NAME_SHADOW = "4px 4px 0 rgba(0,0,0,0.9)";
+
+/** The name, in the player's effect. `name` is already escaped. */
+const nameText = (name: string, size: number, effect?: NameEffect) =>
+  effect
+    ? nameEffectHtml({ name, effect, size, shadow: NAME_SHADOW })
+    : `<span style="font-size: ${size}px; font-weight: 700; line-height: 1; color: ${NAME_COLOR}; text-shadow: ${NAME_SHADOW};">${name}</span>`;
+
 async function generateOgImage({ request }: { request: Request }) {
   // Everything below is server-only; the guard lets the client bundle drop
   // the image renderer (and its WASM) entirely.
@@ -232,6 +248,12 @@ async function generateOgImage({ request }: { request: Request }) {
       ) as keyof typeof CombatAchievementTierIcons
     ];
 
+  // Temporary, for the lab. TODO: read from the profile.
+  const nameEffect = (url.searchParams.get("name") || undefined) as
+    NameEffect | undefined;
+  const badge = (url.searchParams.get("badge") || undefined) as
+    SupporterBadge | undefined;
+
   const name = escapeHtml(profile.username);
   const nameSize =
     profile.username.length > 11 ? 68 : profile.username.length > 9 ? 80 : 92;
@@ -255,7 +277,8 @@ async function generateOgImage({ request }: { request: Request }) {
           ? `<img src="data:image/png;base64,${accountTypeIcon.data}" width="${accountTypeIcon.width}" height="${accountTypeIcon.height}" />`
           : ""
       }
-      <span style="font-size: ${nameSize}px; font-weight: 700; color: ${NAME_COLOR}; line-height: 1; text-shadow: 4px 4px 0 rgba(0,0,0,0.9);">${name}</span>
+      ${nameText(name, nameSize, nameEffect)}
+      ${badge ? badgeHtml(badge, BADGE_WIDTH, "margin-left: 12px;") : ""}
     </div>`;
 
   const chips = `

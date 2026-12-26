@@ -11,7 +11,7 @@ import {
   PlayerModel,
   isAnimatingAtom,
 } from "~/features/profile/components/character/player-scene";
-import { Badge, ModelBackdrop, StyledName } from "~/features/supporter";
+import { Badge, StyledName, backdropGlow } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { DetailList, Panel } from "~/shared/components/osrs";
 import {
@@ -59,9 +59,9 @@ export function CharacterCard({
       {/* A faint vignette, so the player doesn't stand on a flat fill. */}
       <div className="absolute inset-[7px] bg-[radial-gradient(ellipse_72%_66%_at_50%_52%,rgb(255_255_255/0.0175),transparent_45%,rgb(0_0_0/0.25))]" />
       {cosmetics?.backdrop && (
-        <ModelBackdrop
-          backdrop={cosmetics.backdrop}
-          isAnimating={isAnimating}
+        <div
+          className="absolute inset-[7px]"
+          style={{ background: backdropGlow(cosmetics.backdrop) }}
         />
       )}
 
@@ -80,7 +80,11 @@ export function CharacterCard({
 
       <div className="relative min-h-0 flex-1">
         <div className="profile-unscaled absolute inset-0">
-          <PlayerModel username={username} isAnimating={isAnimating} />
+          <PlayerModel
+            username={username}
+            isAnimating={isAnimating}
+            backdrop={cosmetics?.backdrop}
+          />
         </div>
       </div>
 

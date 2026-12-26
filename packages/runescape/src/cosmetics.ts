@@ -4,12 +4,15 @@ import { z } from "zod";
 // and never send their own content, so a profile can't show anything else.
 
 export const BACKDROPS = {
-  mist: "Mist",
-  embers: "Embers",
-  "rune-circle": "Rune circle",
-  "light-shaft": "Shaft of light",
-  starfall: "Starfall",
-  snowfall: "Snowfall",
+  "arcane-circle": "Arcane circle",
+  "blood-circle": "Blood circle",
+  "nature-circle": "Nature circle",
+  "holy-circle": "Holy circle",
+  "void-circle": "Void circle",
+  "ember-fire": "Embers",
+  "frost-fire": "Frostfire",
+  "cursed-fire": "Cursed fire",
+  "shadow-fire": "Shadowflame",
 } as const;
 
 export const NAME_EFFECTS = {
@@ -17,16 +20,19 @@ export const NAME_EFFECTS = {
   ember: "Ember",
   frost: "Frost",
   venom: "Venom",
+  blood: "Blood",
+  void: "Void",
   prismatic: "Prismatic",
-  wave: "Wave",
 } as const;
 
-export const PANEL_TEXTURES = {
-  oak: "Dark oak",
-  marble: "Black marble",
-  brick: "Dungeon brick",
-  scales: "Dragon scales",
-  damask: "Royal cloth",
+export const PANEL_THEMES = {
+  royal: "Royal",
+  molten: "Molten",
+  arcane: "Arcane",
+  overgrown: "Overgrown",
+  bone: "Bone",
+  void: "Void",
+  blossom: "Blossom",
 } as const;
 
 export const SUPPORTER_BADGES = {
@@ -36,7 +42,7 @@ export const SUPPORTER_BADGES = {
 
 export type Backdrop = keyof typeof BACKDROPS;
 export type NameEffect = keyof typeof NAME_EFFECTS;
-export type PanelTexture = keyof typeof PANEL_TEXTURES;
+export type PanelTheme = keyof typeof PANEL_THEMES;
 export type SupporterBadge = keyof typeof SUPPORTER_BADGES;
 
 const pick = <T extends string>(options: Record<T, string>) =>
@@ -46,6 +52,6 @@ const pick = <T extends string>(options: Record<T, string>) =>
 export const CosmeticsSchema = z.object({
   backdrop: pick(BACKDROPS),
   nameEffect: pick(NAME_EFFECTS),
-  panelTexture: pick(PANEL_TEXTURES),
+  panelTheme: pick(PANEL_THEMES),
 });
 export type Cosmetics = z.infer<typeof CosmeticsSchema>;

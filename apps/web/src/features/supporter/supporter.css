@@ -1,184 +1,23 @@
-/* Only transforms and opacity move, so the browser never has to redraw. */
-@keyframes backdrop-drift {
-  to {
-    transform: translateX(-400px);
-  }
-}
-@keyframes backdrop-rise {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  60% {
-    opacity: 0.8;
-  }
-  100% {
-    transform: translate(var(--sway), -270px);
-    opacity: 0;
-  }
-}
-@keyframes backdrop-snow {
-  50% {
-    transform: translate(var(--sway), 180px);
-  }
-  100% {
-    transform: translate(0, 360px);
-  }
-}
-@keyframes backdrop-flicker {
-  0%,
-  100% {
-    opacity: 0.85;
-  }
-  23% {
-    opacity: 1;
-  }
-  41% {
-    opacity: 0.78;
-  }
-  58% {
-    opacity: 0.95;
-  }
-  76% {
-    opacity: 0.82;
-  }
-}
-@keyframes backdrop-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes backdrop-pulse {
-  0%,
-  100% {
-    opacity: 0.65;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-@keyframes backdrop-twinkle {
-  0%,
-  100% {
-    opacity: 0.9;
-  }
-  50% {
-    opacity: 0.25;
-  }
-}
-@keyframes backdrop-fall {
-  0% {
-    transform: rotate(-38deg) translateX(0);
-    opacity: 0;
-  }
-  1.5% {
-    opacity: 0.9;
-  }
-  9%,
-  100% {
-    transform: rotate(-38deg) translateX(-300px);
-    opacity: 0;
-  }
-}
-
-.backdrop[data-paused="true"] * {
-  animation-play-state: paused !important;
-}
-
 /* The letters are the gradient, so their shadow has to be a filter. */
 .name-effect {
+  background-image: var(--name-gradient);
   background-size: 200% 100%;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   text-shadow: none;
   filter: drop-shadow(1px 1px 0 black) drop-shadow(1px 1px 0 black)
     drop-shadow(0 0 5px var(--name-glow));
-  animation: name-sheen var(--name-speed, 5s) linear infinite;
+  animation: name-sheen 6s linear infinite;
 }
-.name-effect-gold {
-  --name-glow: rgb(255 190 40 / 0.35);
-  background-image: linear-gradient(
-    100deg,
-    #e8a91c 0 35%,
-    #fff3b8 50%,
-    #e8a91c 65% 100%
-  );
-}
-.name-effect-ember {
-  --name-glow: rgb(255 90 10 / 0.55);
-  --name-speed: 3.5s;
-  background-image: linear-gradient(
-    100deg,
-    #ff5a1f,
-    #ffb13d 25%,
-    #ff5a1f 50%,
-    #ff8a2a 75%,
-    #ff5a1f
-  );
-}
-.name-effect-frost {
-  --name-glow: rgb(90 180 255 / 0.5);
-  background-image: linear-gradient(
-    100deg,
-    #7cc6f5 0 30%,
-    #ffffff 50%,
-    #7cc6f5 70% 100%
-  );
-}
-.name-effect-venom {
-  --name-glow: rgb(80 220 90 / 0.45);
-  background-image: linear-gradient(
-    100deg,
-    #3fbf5a,
-    #b4f26a 25%,
-    #3fbf5a 50%,
-    #2fa88a 75%,
-    #3fbf5a
-  );
-}
-.name-effect-prismatic {
-  --name-glow: rgb(170 160 255 / 0.4);
-  --name-speed: 6s;
-  background-image: linear-gradient(
-    100deg,
-    #ff8f8f,
-    #ffd37a 17%,
-    #9df0a0 34%,
-    #82cfff 51%,
-    #c3a0ff 68%,
-    #ff9fd0 84%,
-    #ff8f8f
-  );
-}
+
 @keyframes name-sheen {
   to {
     background-position: -200% 0;
   }
 }
 
-.name-effect-wave > span {
-  display: inline-block;
-  white-space: pre;
-  animation: name-wave 1.8s ease-in-out infinite;
-}
-@keyframes name-wave {
-  0%,
-  60%,
-  100% {
-    transform: none;
-  }
-  30% {
-    transform: translateY(-3px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .backdrop *,
-  .name-effect,
-  .name-effect-wave > span {
-    animation: none !important;
+  .name-effect {
+    animation: none;
   }
 }

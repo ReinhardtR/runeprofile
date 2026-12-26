@@ -19,3 +19,5 @@ export * from "./skills";
 export * from "./usernames";
 export * from "./valuable-drops";
 export * from "./xp";
+export * from "./badge-art";
+export * from "./name-effects";

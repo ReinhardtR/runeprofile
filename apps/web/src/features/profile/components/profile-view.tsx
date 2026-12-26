@@ -31,7 +31,7 @@ import {
   getProgressClass,
 } from "~/features/profile/utils/collection-log";
 import { getCombatAchievementProgress } from "~/features/profile/utils/combat-achievements";
-import { panelTextureStyle } from "~/features/supporter";
+import { panelThemeStyle } from "~/features/supporter";
 import { PanelCount } from "~/shared/components/osrs";
 import { base64ImgSrc, cn, getCollectionLogRankIcon } from "~/shared/utils";
 
@@ -80,7 +80,7 @@ export function ProfileView({
 
   return (
     <div
-      style={panelTextureStyle(cosmetics?.panelTexture)}
+      style={panelThemeStyle(cosmetics?.panelTheme)}
       className={cn(
         "flex w-full min-w-0 flex-col items-center justify-center gap-8 py-16 xl:flex-row xl:gap-4",
         className,
