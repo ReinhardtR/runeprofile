@@ -15,8 +15,14 @@ const db = pgliteDrizzle(client, {
 
 const ID = "a".repeat(28);
 const fetchMock = vi.fn();
+const cooldowns = new Map<string, string>();
+const kv = {
+  get: async (key: string) => cooldowns.get(key) ?? null,
+  put: async (key: string, value: string) => void cooldowns.set(key, value),
+} as unknown as KVNamespace;
 
 beforeEach(async () => {
+  cooldowns.clear();
   vi.stubGlobal("fetch", fetchMock.mockReset());
   await client.exec(`
     DROP TABLE IF EXISTS clan_activities, activities, boss_records, accounts;
@@ -50,7 +56,7 @@ const answer = (zulrah: number, attackXp = 1_000_000) =>
     }),
   );
 const check = (killCounts?: Record<string, number>) =>
-  checkHiscoreKillCounts(db, {
+  checkHiscoreKillCounts(db, kv, {
     id: ID,
     username: "Some Player",
     accountType: 0,
@@ -88,7 +94,7 @@ test("not when the plugin reported some before", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test("retries, then gives up until the next sync", async () => {
+test("retries once, then leaves it to a sync after the cooldown", async () => {
   answer(450);
   await check();
 
@@ -98,12 +104,12 @@ test("retries, then gives up until the next sync", async () => {
   const failed = check();
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
   await vi.advanceTimersByTimeAsync(2_000);
-  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-  await vi.advanceTimersByTimeAsync(5_000);
   expect(await failed).toEqual([]);
-  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(await check()).toEqual([]);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 
   // Nothing was lost
+  cooldowns.clear();
   answer(505);
   expect(await check()).toEqual(ZULRAH_500);
 });
@@ -115,8 +121,9 @@ test("ignores hiscores that belong to someone else", async () => {
   expect(await check()).toEqual([]);
 });
 
-test("does not retry a player who is not on the hiscores", async () => {
+test("does not keep asking about a player who is not on the hiscores", async () => {
   fetchMock.mockResolvedValue(new Response("", { status: 404 }));
+  expect(await check()).toEqual([]);
   expect(await check()).toEqual([]);
   expect(fetchMock).toHaveBeenCalledOnce();
 });

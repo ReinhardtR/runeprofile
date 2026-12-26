@@ -493,7 +493,7 @@ export const profilesRouter = newRouter()
 
         if (!updates.forceResync) {
           c.executionCtx.waitUntil(
-            checkHiscoreKillCounts(db, { ...data, killCounts })
+            checkHiscoreKillCounts(db, kv, { ...data, killCounts })
               .then(async (milestones) => {
                 // One at a time: drawing cards side by side runs out of memory.
                 await posted.catch(() => {});

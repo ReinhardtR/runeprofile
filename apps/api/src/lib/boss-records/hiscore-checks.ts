@@ -15,11 +15,12 @@ import {
 import { fetchJson } from "~/lib/fetch-json";
 import { SkillXp, compareWithHiscores } from "~/lib/profiles/name-ownership";
 
-/**
- * Waits after each failed attempt; when they run out, the next sync tries
- * again. Kept short: a Worker gets 30 seconds after its response.
- */
-const RETRY_DELAYS_MS = [2_000, 5_000];
+// One quick retry, then a later sync tries again. A Worker gets 30 seconds
+// after its response, and posting a milestone has to fit in there too.
+const RETRY_DELAY_MS = 2_000;
+// Players sync often; do not pile on while the hiscores are down.
+const UNAVAILABLE_COOLDOWN_SECONDS = 300;
+const UNRANKED_COOLDOWN_SECONDS = 3600;
 
 /**
  * Logs the KC milestones the hiscores show, for a player who just synced
@@ -27,6 +28,7 @@ const RETRY_DELAYS_MS = [2_000, 5_000];
  */
 export async function checkHiscoreKillCounts(
   db: Database,
+  kv: KVNamespace,
   player: {
     id: string;
     username: string;
@@ -39,21 +41,37 @@ export async function checkHiscoreKillCounts(
   const stored = await getBossRecords(db, player.id);
   if (hasKillCounts(stored?.killCounts)) return [];
 
+  const cooldownKey = `hiscore-check:${player.id}`;
+  if (await kv.get(cooldownKey)) return [];
+
   const leaderboard = getHiscoreLeaderboardForAccountType(player.accountType);
   const url = `${HISCORE_LEADERBOARDS[leaderboard].url}?player=${encodeURIComponent(player.username)}`;
   let hiscores = await fetchJson<HiscoreData>(url);
-  for (const delay of RETRY_DELAYS_MS) {
-    if (hiscores !== "unavailable") break;
-    await new Promise((resolve) => setTimeout(resolve, delay));
+  if (hiscores === "unavailable") {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     hiscores = await fetchJson<HiscoreData>(url);
   }
-  if (hiscores === "unavailable" || !hiscores) return [];
 
+  const log = (result: string) =>
+    console.log({ event: "hiscore_check", account_id: player.id, result });
+
+  if (hiscores === "unavailable" || !hiscores) {
+    const result = hiscores ?? "unranked";
+    log(result);
+    await kv.put(cooldownKey, result, {
+      expirationTtl: hiscores
+        ? UNAVAILABLE_COOLDOWN_SECONDS
+        : UNRANKED_COOLDOWN_SECONDS,
+    });
+    return [];
+  }
   // Someone else may hold the name, or the hiscores are behind: they only
   // update on logout. A later sync gets another look.
   if (!compareWithHiscores(hiscores, player.skills, {})?.claimantMatches) {
+    log("xp_mismatch");
     return [];
   }
+  log("checked");
   return recordHiscoreKillCounts(
     db,
     player.id,
