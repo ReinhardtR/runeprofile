@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Client } from "@runeprofile/api/client";
 import {
   type ActivityEventTypeValue,
+  type ClanLinks,
   type Cosmetics,
   HiscoreLeaderboardKey,
 } from "@runeprofile/runescape";
@@ -39,10 +40,11 @@ const api: Client = hc(import.meta.env.VITE_API_URL, { fetch: apiFetch });
 
 // Logging in works with a cookie, so these always go through our own origin.
 // In dev, Vite passes /local-api on to the API on this machine.
+const CUSTOMIZE_API_URL = import.meta.env.DEV
+  ? "/local-api"
+  : import.meta.env.VITE_API_URL;
 const customizeApi = (
-  hc(import.meta.env.DEV ? "/local-api" : import.meta.env.VITE_API_URL, {
-    fetch: apiFetch,
-  }) as unknown as Client
+  hc(CUSTOMIZE_API_URL, { fetch: apiFetch }) as unknown as Client
 ).customize;
 
 export type Profile = Awaited<ReturnType<typeof getProfile>>;
@@ -272,6 +274,40 @@ export async function disconnectPatreon(params: { username: string }) {
   });
   return await getResponseData(response);
 }
+
+export type ClanCustomization = Awaited<
+  ReturnType<typeof getClanCustomization>
+>;
+
+export async function getClanCustomization() {
+  return await getResponseData(await customizeApi.clan.$get());
+}
+
+/** A picture left out stays as it is, null takes it off. */
+export async function saveClanPage({
+  logo,
+  banner,
+  links,
+  username,
+}: {
+  username: string;
+  links: ClanLinks;
+  logo?: File | null;
+  banner?: File | null;
+}) {
+  const response = await customizeApi.clan.$post({
+    form: {
+      username,
+      links: JSON.stringify(links),
+      ...(logo !== undefined && { logo: logo ?? "" }),
+      ...(banner !== undefined && { banner: banner ?? "" }),
+    },
+  });
+  return await getResponseData(response);
+}
+
+export const clanImageUrl = (fileName: string, options?: { own?: boolean }) =>
+  `${options?.own ? CUSTOMIZE_API_URL : import.meta.env.VITE_API_URL}/clan-images/${fileName}`;
 
 export class RuneProfileApiError extends Error {
   code: string;

@@ -57,6 +57,9 @@ export const Footer: React.FC = () => {
             <Link to="/customize">Supporter Looks</Link>
           </FooterLink>
           <FooterLink>
+            <Link to="/customize/clan">Clan Page Looks</Link>
+          </FooterLink>
+          <FooterLink>
             <a
               href="https://api.runeprofile.com/v1/docs"
               target="_blank"

@@ -82,6 +82,30 @@ export const RuneProfileSupportRequiredError = new RuneProfileError(
   "Only supporters can save a look.",
 );
 
+export const RuneProfileClanSupportRequiredError = new RuneProfileError(
+  STATUS.FORBIDDEN,
+  "ClanSupportRequired",
+  "Only clan supporters can change their clan's page.",
+);
+
+export const RuneProfileNotClanOwnerError = new RuneProfileError(
+  STATUS.FORBIDDEN,
+  "NotClanOwner",
+  "Only the owner of a clan can change its page.",
+);
+
+export const RuneProfileClanPageBlockedError = new RuneProfileError(
+  STATUS.FORBIDDEN,
+  "ClanPageBlocked",
+  "This clan's page can't be changed right now.",
+);
+
+export const RuneProfileInvalidImageError = new RuneProfileError(
+  STATUS.BAD_REQUEST,
+  "InvalidImage",
+  "This picture can't be used. Please try another one.",
+);
+
 export const RuneProfilePatreonError = new RuneProfileError(
   STATUS.INTERNAL_SERVER_ERROR,
   "PatreonError",

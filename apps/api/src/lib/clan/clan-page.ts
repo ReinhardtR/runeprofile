@@ -1,0 +1,162 @@
+import { and, eq, ne, or, sql } from "drizzle-orm";
+
+import {
+  Database,
+  accounts,
+  clanPages,
+  lower,
+  supporters,
+} from "@runeprofile/db";
+import { CLAN_OWNER_RANK, ClanLinks } from "@runeprofile/runescape";
+
+import { deleteClanImages, uploadClanImage } from "~/lib/clan/clan-images";
+import {
+  RuneProfileAccountNotFoundError,
+  RuneProfileClanPageBlockedError,
+  RuneProfileClanSupportRequiredError,
+  RuneProfileNotClanOwnerError,
+} from "~/lib/errors";
+
+const isSameClan = (a: string, b: string) =>
+  a.toLowerCase() === b.toLowerCase();
+
+/** What a clan supporter added to the page of their clan, if anything. */
+export async function getClanPage(db: Database, clanName: string) {
+  const name = clanName.toLowerCase();
+  const [page] = await db
+    .select({
+      logo: clanPages.logo,
+      banner: clanPages.banner,
+      links: clanPages.links,
+    })
+    .from(clanPages)
+    .innerJoin(accounts, eq(accounts.id, clanPages.accountId))
+    .innerJoin(supporters, eq(supporters.accountId, clanPages.accountId))
+    .where(
+      and(
+        eq(lower(clanPages.clanName), name),
+        eq(clanPages.status, "approved"),
+        // Gone as soon as the owner leaves, hands over the clan or stops
+        // supporting. Coming back brings it back.
+        eq(lower(accounts.clanName), name),
+        eq(accounts.clanRank, CLAN_OWNER_RANK),
+        eq(accounts.banned, false),
+        or(
+          eq(supporters.patreonTier, "clan"),
+          eq(supporters.hasFreeClanPerks, true),
+        ),
+      ),
+    )
+    .limit(1);
+  return page ?? null;
+}
+
+async function getOwner(db: Database, accountId: string) {
+  const account = await db.query.accounts.findFirst({
+    where: eq(accounts.id, accountId),
+    columns: { username: true, clanName: true, clanRank: true },
+    with: {
+      supporter: {
+        columns: {
+          patreonUserId: true,
+          patreonTier: true,
+          hasFreeClanPerks: true,
+        },
+      },
+      clanPage: true,
+    },
+  });
+  if (!account) throw RuneProfileAccountNotFoundError;
+  const { username, clanName, clanRank, supporter, clanPage } = account;
+  return {
+    username,
+    clan: clanName
+      ? { name: clanName, isOwner: clanRank === CLAN_OWNER_RANK }
+      : null,
+    hasClanPerks:
+      supporter?.patreonTier === "clan" || !!supporter?.hasFreeClanPerks,
+    patreon: supporter?.patreonUserId ? { tier: supporter.patreonTier } : null,
+    page: clanPage,
+  };
+}
+
+/** What a logged in player sees about their clan's page. */
+export async function getClanCustomization(db: Database, accountId: string) {
+  const { page, clan, ...owner } = await getOwner(db, accountId);
+  // Approval was for that clan. Another one has to be sent in again.
+  const isOtherClan =
+    page?.status !== "blocked" &&
+    !(page && clan && isSameClan(page.clanName, clan.name));
+  return {
+    ...owner,
+    clan,
+    /** Null when there is nothing sent in for this clan yet. */
+    status: page && !isOtherClan ? page.status : null,
+    page: {
+      logo: page?.logo ?? null,
+      banner: page?.banner ?? null,
+      links: page?.links ?? {},
+    },
+  };
+}
+
+/**
+ * Saves the page of the clan this player owns. The first time for a clan it
+ * waits for an admin, after that changes show right away.
+ */
+export async function saveClanPage(
+  db: Database,
+  bucket: R2Bucket,
+  accountId: string,
+  changes: {
+    links: ClanLinks;
+    /** Null takes the picture off, undefined keeps it. */
+    logo?: File | null;
+    banner?: File | null;
+  },
+) {
+  const { clan, hasClanPerks, page } = await getOwner(db, accountId);
+  if (!hasClanPerks) throw RuneProfileClanSupportRequiredError;
+  if (!clan?.isOwner) throw RuneProfileNotClanOwnerError;
+  if (page?.status === "blocked") throw RuneProfileClanPageBlockedError;
+
+  const uploaded: string[] = [];
+  try {
+    const store = async (kind: "logo" | "banner") => {
+      const file = changes[kind];
+      if (!file) return file;
+      const fileName = await uploadClanImage(bucket, kind, file);
+      uploaded.push(fileName);
+      return fileName;
+    };
+    const content = {
+      clanName: clan.name,
+      links: changes.links,
+      logo: await store("logo"),
+      banner: await store("banner"),
+    };
+    const saved = await db
+      .insert(clanPages)
+      .values({ accountId, ...content })
+      .onConflictDoUpdate({
+        target: clanPages.accountId,
+        set: {
+          ...content,
+          status: sql`case when ${lower(clanPages.clanName)} = ${clan.name.toLowerCase()} then ${clanPages.status} else 'pending' end`,
+        },
+        // Checked again, for when an admin blocks it at this very moment.
+        setWhere: ne(clanPages.status, "blocked"),
+      })
+      .returning({ accountId: clanPages.accountId });
+    if (saved.length === 0) throw RuneProfileClanPageBlockedError;
+  } catch (error) {
+    await deleteClanImages(bucket, uploaded);
+    throw error;
+  }
+
+  const isReplaced = (kind: "logo" | "banner") => changes[kind] !== undefined;
+  await deleteClanImages(bucket, [
+    isReplaced("logo") ? page?.logo : null,
+    isReplaced("banner") ? page?.banner : null,
+  ]);
+}

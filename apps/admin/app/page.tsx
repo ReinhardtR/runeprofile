@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import {
   ChevronRight,
+  Flag,
   ImageIcon,
   KeyRound,
   MessageSquare,
@@ -21,6 +22,12 @@ const tools: Tool[] = [
     href: "/accounts",
     description: "Search accounts by username or id.",
     icon: Users,
+  },
+  {
+    name: "Clan Pages",
+    href: "/clan-pages",
+    description: "Approve what clan owners put on their clan's page.",
+    icon: Flag,
   },
   {
     name: "API Keys",

@@ -20,6 +20,7 @@ import {
   clanMembersQueryOptions,
   clanMomentsQueryOptions,
   clanQueryOptions,
+  getClanBranding,
 } from "~/features/clan";
 import { Footer, Header } from "~/layouts";
 import { Button } from "~/shared/components/ui/button";
@@ -102,6 +103,7 @@ function RouteComponent() {
           name={name}
           clan={clan}
           moments={hasNoMoments ? [] : moments}
+          branding={getClanBranding(clan.page)}
         />
         <div className="mb-5 mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b">
           <div role="tablist" className="flex gap-x-6">

@@ -4,6 +4,8 @@ import * as t from "drizzle-orm/pg-core";
 import {
   ActivityEvent,
   ActivityEventTypeValue,
+  ClanLinks,
+  ClanPageStatus,
   Cosmetics,
   StoredDiscordChannelSettings,
   SupportTier,
@@ -60,6 +62,7 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
   skills: many(skills),
   activities: many(activities),
   supporter: one(supporters),
+  clanPage: one(clanPages),
 }));
 
 const account = () => accounts.id;
@@ -329,6 +332,8 @@ export const supporters = t.pgTable(
     patreonUserId: t.text(),
     // Null when the connected Patreon has no active paid membership.
     patreonTier: t.text().$type<SupportTier>(),
+    // Clan perks without a Patreon. Granted by hand in the admin app.
+    hasFreeClanPerks: t.boolean().notNull().default(false),
     updatedAt,
     createdAt,
   },
@@ -342,6 +347,45 @@ export const supporters = t.pgTable(
 export const supportersRelations = relations(supporters, ({ one }) => ({
   account: one(accounts, {
     fields: [supporters.accountId],
+    references: [accounts.id],
+  }),
+}));
+
+/**
+ * What a clan owner put on their clan's page. It only shows once an admin
+ * approved it, and only while the account still owns that clan and has clan
+ * perks: see `getClanPage` in the API.
+ */
+export const clanPages = t.pgTable(
+  "clan_pages",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    clanName: t.text().notNull(),
+    // Approval is for the clan, so later changes don't need it again. Blocked
+    // means an admin turned it down or took it off, and the owner can't edit.
+    status: t.text().notNull().default("pending").$type<ClanPageStatus>(),
+    // File names in the bucket, under clan-images/.
+    logo: t.text(),
+    banner: t.text(),
+    links: t.jsonb().notNull().default({}).$type<ClanLinks>(),
+    updatedAt,
+    createdAt,
+  },
+  (table) => [
+    // A clan has one page, also when a former owner's profile is out of date.
+    t
+      .uniqueIndex("clan_pages_approved_clan_name_unique_index")
+      .on(lower(table.clanName))
+      .where(sql`${table.status} = 'approved'`),
+  ],
+);
+export const clanPagesRelations = relations(clanPages, ({ one }) => ({
+  account: one(accounts, {
+    fields: [clanPages.accountId],
     references: [accounts.id],
   }),
 }));

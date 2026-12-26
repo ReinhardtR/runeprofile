@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { drizzle } from "@runeprofile/db";
 import { FRONTPAGE_EVENT } from "@runeprofile/runescape";
 
+import { clanImagesRouter } from "~/internal/routes/clan-images";
 import { clansRouter } from "~/internal/routes/clans";
 import { customizeRouter } from "~/internal/routes/customize";
 import { discordRouter } from "~/internal/routes/discord";
@@ -45,6 +46,7 @@ export const app = newRouter()
   .route("/v1", publicApiV1)
   .route("/profiles", profilesRouter)
   .route("/clans", clansRouter)
+  .route("/clan-images", clanImagesRouter)
   .route("/groups", groupsRouter)
   .route("/hiscores", hiscoresRouter)
   .route("/manifest", manifestRouter)
