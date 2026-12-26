@@ -4008,3 +4008,13 @@ export const COLLECTION_LOG_ITEMS: Record<number, string> = {
 
 export const COLLECTION_LOG_ITEM_IDS =
   Object.keys(COLLECTION_LOG_ITEMS).map(Number);
+
+const PET_ITEM_IDS = new Set(
+  COLLECTION_LOG_TABS.flatMap((tab) => tab.pages).find(
+    (page) => page.name === "All Pets",
+  )?.items,
+);
+
+export function isPet(itemId: number): boolean {
+  return PET_ITEM_IDS.has(itemId);
+}

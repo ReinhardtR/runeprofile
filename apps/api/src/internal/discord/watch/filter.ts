@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { Database, discordChannelSettings } from "@runeprofile/db";
 import {
   type ActivityEvent,
+  ActivityEventType,
   type ActivityEventTypeValue,
   type ChannelActivityFilters,
   DEFAULT_CHANNEL_SETTINGS,
@@ -202,6 +203,8 @@ export function removeFilter(
  *   are dropped.
  * - Thresholds: an activity is dropped when its extracted value is below the
  *   configured minimum for its type.
+ * - A first pet is both a pet and a new collection log item. A channel that
+ *   would get both only gets the pet.
  */
 export function filterActivities(
   activities: ActivityEvent[],
@@ -209,7 +212,7 @@ export function filterActivities(
 ): ActivityEvent[] {
   const types = new Set(filters.types);
 
-  return activities.filter((activity) => {
+  const allowed = activities.filter((activity) => {
     const type = activity.type;
 
     if (filters.mode === "allowlist" ? !types.has(type) : types.has(type)) {
@@ -224,4 +227,17 @@ export function filterActivities(
 
     return true;
   });
+
+  const petItemIds = new Set(
+    allowed.flatMap((activity) =>
+      activity.type === ActivityEventType.PET_OBTAINED
+        ? [activity.data.itemId]
+        : [],
+    ),
+  );
+  return allowed.filter(
+    (activity) =>
+      activity.type !== ActivityEventType.NEW_ITEM_OBTAINED ||
+      !petItemIds.has(activity.data.itemId),
+  );
 }

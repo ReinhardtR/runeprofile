@@ -115,6 +115,7 @@ export function buildActivityUrl(params: {
 
   switch (activity.type) {
     case "new_item_obtained":
+    case "pet_obtained":
     case "valuable_drop": {
       // Many valuable drops are not collection log items; fall back to the profile.
       const pageName = ITEM_ID_TO_PAGE_NAME.get(activity.data.itemId);

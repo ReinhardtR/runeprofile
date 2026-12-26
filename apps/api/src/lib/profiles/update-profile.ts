@@ -16,6 +16,7 @@ import {
 import { buildConflictUpdateColumns } from "@runeprofile/db";
 import { ActivityEvent } from "@runeprofile/runescape";
 
+import { checkDuplicatePetEvents } from "~/lib/activity-log/check-activity-events";
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
 
@@ -28,6 +29,8 @@ export async function updateProfile(
   updatedAt: string;
   /** Resulting quantities of the items a delta was applied to. */
   appliedItemDeltas: Array<{ id: number; quantity: number }>;
+  /** Everything recorded: the given events plus any duplicate pets. */
+  activities: ActivityEvent[];
 }> {
   const accountId = updates.id;
 
@@ -102,29 +105,13 @@ export async function updateProfile(
       xp: skill.xp,
     }));
 
-  const activitiesValues: Array<InferInsertModel<typeof activities>> =
-    activityEvents.map((activity) => ({
-      id: crypto.randomUUID(),
-      accountId,
-      type: activity.type,
-      data: activity.data,
-    }));
-
   // The plugin reports "no clan" as an empty-string clan name — normalize to
   // null so '' never reaches the database (empty-string clan names previously
   // accumulated in accounts and bloated the clan_activities indexes).
   const clanName = updates.clan?.name || null;
 
-  const clanActivitiesValues: Array<InferInsertModel<typeof clanActivities>> =
-    clanName
-      ? activitiesValues.map((activity) => ({
-          activityId: activity.id,
-          clanName: clanName.toLowerCase(),
-          activityType: activity.type,
-        }))
-      : [];
-
   let resultUpdatedAt: string | undefined;
+  let recordedActivities = activityEvents;
 
   await db.transaction(async (tx) => {
     await Promise.all([
@@ -273,13 +260,36 @@ export async function updateProfile(
             set: buildConflictUpdateColumns(skills, ["xp"]),
           }),
       ),
-      withValues(activitiesValues, (values) =>
-        tx.insert(activities).values(values),
-      ),
-      withValues(clanActivitiesValues, (values) =>
-        tx.insert(clanActivities).values(values),
-      ),
     ]);
+
+    // A duplicate pet's count is only known once its increase is applied
+    recordedActivities = [
+      ...activityEvents,
+      ...checkDuplicatePetEvents(appliedItemDeltas),
+    ];
+
+    const activitiesValues: Array<InferInsertModel<typeof activities>> =
+      recordedActivities.map((activity) => ({
+        id: crypto.randomUUID(),
+        accountId,
+        type: activity.type,
+        data: activity.data,
+      }));
+    const clanActivitiesValues: Array<InferInsertModel<typeof clanActivities>> =
+      clanName
+        ? activitiesValues.map((activity) => ({
+            activityId: activity.id,
+            clanName: clanName.toLowerCase(),
+            activityType: activity.type,
+          }))
+        : [];
+
+    await withValues(activitiesValues, (values) =>
+      tx.insert(activities).values(values),
+    );
+    await withValues(clanActivitiesValues, (values) =>
+      tx.insert(clanActivities).values(values),
+    );
   });
 
   // Rename player models if username changed
@@ -301,6 +311,7 @@ export async function updateProfile(
   return {
     updatedAt: resultUpdatedAt ?? new Date().toISOString(),
     appliedItemDeltas,
+    activities: recordedActivities,
   };
 }
 

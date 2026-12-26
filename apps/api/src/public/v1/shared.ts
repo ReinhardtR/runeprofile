@@ -14,7 +14,8 @@ export function enrichActivity(event: ActivityEvent) {
   const enriched: Record<string, string> = {};
 
   switch (event.type) {
-    case "new_item_obtained": {
+    case "new_item_obtained":
+    case "pet_obtained": {
       const name = COLLECTION_LOG_ITEMS[event.data.itemId];
       if (name) enriched.itemName = name;
       break;

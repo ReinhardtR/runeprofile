@@ -418,3 +418,39 @@ describe("parseDiscordChannelSettings", () => {
     expect(result).toEqual([caTask(COLLATERAL_DAMAGE_INDEX)]);
   });
 });
+
+describe("first pets", () => {
+  const BEAVER = 13322;
+  const pet: ActivityEvent = {
+    type: ActivityEventType.PET_OBTAINED,
+    data: { itemId: BEAVER, count: 1 },
+  };
+  const newItem = (itemId: number): ActivityEvent => ({
+    type: ActivityEventType.NEW_ITEM_OBTAINED,
+    data: { itemId },
+  });
+
+  test("only the pet is sent to a channel that takes both", () => {
+    expect(
+      filterActivities([newItem(BEAVER), newItem(1), pet], filters()),
+    ).toEqual([newItem(1), pet]);
+  });
+
+  test("the new item is sent to a channel that blocks pets", () => {
+    expect(
+      filterActivities(
+        [newItem(BEAVER), pet],
+        filters({ types: [ActivityEventType.PET_OBTAINED] }),
+      ),
+    ).toEqual([newItem(BEAVER)]);
+  });
+
+  test("a pets-only channel gets the pet", () => {
+    expect(
+      filterActivities(
+        [newItem(BEAVER), newItem(1), pet],
+        filters({ mode: "allowlist", types: [ActivityEventType.PET_OBTAINED] }),
+      ),
+    ).toEqual([pet]);
+  });
+});

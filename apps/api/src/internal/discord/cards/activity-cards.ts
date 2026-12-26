@@ -398,6 +398,7 @@ const BLUE: [number, number, number] = [95, 168, 255];
 const PURPLE: [number, number, number] = [124, 111, 255];
 const RED: [number, number, number] = [227, 69, 69];
 const GOLD: [number, number, number] = [232, 179, 76];
+const GREEN: [number, number, number] = [74, 222, 128];
 
 // Valuable drop tiers, matching the embed theme: gold at 1m+, neon pink
 // at 10m+, and pearlescent at 100m+.
@@ -491,6 +492,19 @@ function buildCardContent(activity: ActivityEvent): CardContent {
         panelIcon: getItemIconUrl(itemId),
         panelTitle: getItemName(itemId),
         panelSubtitle: "New collection log item",
+      };
+    }
+    case "pet_obtained": {
+      const { itemId, count } = activity.data;
+      const duplicate = count > 1;
+      return {
+        accent: GREEN,
+        nameColor: "#7ee8a4",
+        verb: duplicate ? "received a duplicate pet" : "received a new pet",
+        panelIcon: getItemIconUrl(itemId),
+        panelTitle: getItemName(itemId),
+        panelSubtitle: duplicate ? "Duplicate pet" : "New pet",
+        badge: duplicate ? `x${count}` : undefined,
       };
     }
     case "level_up": {

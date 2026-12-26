@@ -20,8 +20,8 @@ import MiscIcons from "~/core/assets/misc-icons.json";
 import QuestionMarkImage from "~/core/assets/misc/question-mark.png";
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ClanActivityEvent } from "~/features/clan";
-import { ItemIcon } from "~/shared/components/item-icon";
 import { GameIcon } from "~/shared/components/icons";
+import { ItemIcon } from "~/shared/components/item-icon";
 import {
   cn,
   formatRelativeTime,
@@ -372,6 +372,41 @@ export const ActivityRenderMap = {
           <span>has</span>
           <span className="shimmer-text">Maxed</span>
           <span>all skills.</span>
+        </ActivityContent>
+      </>
+    );
+  },
+  [ActivityEventType.PET_OBTAINED]: (
+    event: Extract<
+      ClanActivityEvent,
+      { type: typeof ActivityEventType.PET_OBTAINED }
+    >,
+    options?: ActivityRenderOptions,
+  ) => {
+    const { itemId, count } = event.data;
+    const itemName = COLLECTION_LOG_ITEMS[itemId] ?? "Unknown";
+    return (
+      <>
+        <ActivityIcon>
+          <ItemIcon
+            id={itemId}
+            alt={itemName}
+            size={36}
+            className="z-10 drop-shadow-2xl mx-auto"
+          />
+        </ActivityIcon>
+        <ActivityContent createdAt={event.createdAt}>
+          <ActivityAccount
+            account={event.account}
+            showClanRank={options?.showClanRank}
+          />
+          <span>
+            {count > 1 ? "received a duplicate pet" : "received a new pet"}
+          </span>
+          <span className="text-secondary-foreground">
+            {itemName}
+            {count > 1 && ` (x${count})`}
+          </span>
         </ActivityContent>
       </>
     );

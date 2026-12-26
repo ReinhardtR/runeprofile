@@ -10,6 +10,7 @@ import {
   LevelUpEvent,
   MaxedEvent,
   NewItemObtainedEvent,
+  PetObtainedEvent,
   QuestCompletedEvent,
   ValuableDropEvent,
   XpMilestoneEvent,
@@ -56,6 +57,8 @@ export function createActivityEmbed(params: {
   switch (activity.type) {
     case "new_item_obtained":
       return createNewItemObtainedEmbed({ ...common, event: activity });
+    case "pet_obtained":
+      return createPetObtainedEmbed({ ...common, event: activity });
     case "valuable_drop":
       return createValuableDropEmbed({ ...common, event: activity });
     case "level_up":
@@ -98,6 +101,22 @@ function createNewItemObtainedEmbed(
     .thumbnail({ url: getItemIconUrl(event.data.itemId) })
     .footer({ text: "Collection Log" })
     .color(0x00ff00); // Green
+}
+
+function createPetObtainedEmbed(params: EmbedParams<PetObtainedEvent>): Embed {
+  const { discordApplicationId, event, rsn, accountType, url } = params;
+  const { itemId, count } = event.data;
+  const itemName = getItemName(itemId);
+
+  return new Embed()
+    .title(buildPlayerTitle({ discordApplicationId, rsn, accountType }))
+    .url(url)
+    .description(
+      count > 1 ? `**${itemName}** (duplicate, x${count})` : `**${itemName}**`,
+    )
+    .thumbnail({ url: getItemIconUrl(itemId) })
+    .footer({ text: "Pet" })
+    .color(0x4ade80); // Light green
 }
 
 function createValuableDropEmbed(

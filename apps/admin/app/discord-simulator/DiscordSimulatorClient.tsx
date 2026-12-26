@@ -77,6 +77,8 @@ function getActivityLabel(activity: { type: string; data: unknown }): string {
       return getItemName(data.itemId as number);
     case "valuable_drop":
       return `${getItemName(data.itemId as number)} (${numberWithDelimiter(data.value as number)} gp)`;
+    case "pet_obtained":
+      return `${getItemName(data.itemId as number)} (pet x${data.count})`;
     case "xp_milestone":
       return `${numberWithAbbreviation(data.xp as number)} XP in ${data.name}`;
     case "quest_completed": {
@@ -129,6 +131,14 @@ const PRESET_ACTIVITIES: { label: string; activity: ActivityEvent }[] = [
       type: "valuable_drop",
       data: { itemId: 20997, value: 1_450_000_000 },
     },
+  },
+  {
+    label: "Pet · First Beaver",
+    activity: { type: "pet_obtained", data: { itemId: 13322, count: 1 } },
+  },
+  {
+    label: "Pet · Duplicate Beaver",
+    activity: { type: "pet_obtained", data: { itemId: 13322, count: 2 } },
   },
   {
     label: "Quest · Desert Treasure II",

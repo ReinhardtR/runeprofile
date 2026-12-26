@@ -17,6 +17,8 @@ import {
   checkCombatAchievementEvents,
   checkCombatAchievementTaskCompletedEvents,
   checkCombatAchievementTierReachedEvents,
+  checkDuplicatePetEvents,
+  checkFirstPetEvents,
   checkLevelUpEvents,
   checkMaxedEvent,
   checkNewItemObtainedEvents,
@@ -612,5 +614,36 @@ describe("GROUP IRONMAN COMBAT ACHIEVEMENT TIER EVENTS", () => {
         storedGimGroupSize: 4,
       }),
     ).toEqual(gim(0));
+  });
+});
+
+describe("PET EVENTS", () => {
+  const BEAVER = 13322;
+  const TWISTED_BOW = 20997;
+
+  test("a first pet comes with its new item event", () => {
+    const items = [
+      { id: BEAVER, quantity: 1, oldQuantity: 0 },
+      { id: TWISTED_BOW, quantity: 1, oldQuantity: 0 },
+    ];
+    expect(
+      checkFirstPetEvents(checkNewItemObtainedEvents([], items), items),
+    ).toEqual([{ type: "pet_obtained", data: { itemId: BEAVER, count: 1 } }]);
+  });
+
+  test("a count raised by reading the log is not a pet drop", () => {
+    const items = [{ id: BEAVER, quantity: 2, oldQuantity: 1 }];
+    expect(
+      checkFirstPetEvents(checkNewItemObtainedEvents([], items), items),
+    ).toEqual([]);
+  });
+
+  test("a live increase is a duplicate, for pets only", () => {
+    expect(
+      checkDuplicatePetEvents([
+        { id: BEAVER, quantity: 3 },
+        { id: TWISTED_BOW, quantity: 2 },
+      ]),
+    ).toEqual([{ type: "pet_obtained", data: { itemId: BEAVER, count: 3 } }]);
   });
 });

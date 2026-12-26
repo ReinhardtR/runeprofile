@@ -40,6 +40,14 @@ const ValuableDropData = z.object({
   value: z.number().openapi({ description: "Estimated value in gold pieces" }),
 });
 
+const PetObtainedData = z.object({
+  itemId: z.number().openapi({ description: "Collection log item ID" }),
+  count: z.number().openapi({
+    description:
+      "How many of this pet the player has obtained, this one included. 1 is a first pet, which also has a new_item_obtained activity",
+  }),
+});
+
 // --- Activity variant factories ---
 
 function activityVariant<T extends string, S extends z.ZodRawShape>(
@@ -129,6 +137,12 @@ const ValuableDropActivity = activityVariant(
   "ValuableDropActivity",
 );
 
+const PetObtainedActivity = activityVariant(
+  "pet_obtained",
+  PetObtainedData,
+  "PetObtainedActivity",
+);
+
 // --- Clan activity variants ---
 
 const LevelUpClanActivity = clanActivityVariant(
@@ -172,6 +186,12 @@ const ValuableDropClanActivity = clanActivityVariant(
   "ValuableDropClanActivity",
 );
 
+const PetObtainedClanActivity = clanActivityVariant(
+  "pet_obtained",
+  PetObtainedData,
+  "PetObtainedClanActivity",
+);
+
 // --- Discriminated unions ---
 
 export const ActivityDataSchema = z.discriminatedUnion("type", [
@@ -183,6 +203,7 @@ export const ActivityDataSchema = z.discriminatedUnion("type", [
   MaxedActivity,
   XpMilestoneActivity,
   ValuableDropActivity,
+  PetObtainedActivity,
 ]);
 
 export type Activity = z.infer<typeof ActivityDataSchema>;
@@ -196,6 +217,7 @@ export const ClanActivitySchema = z.discriminatedUnion("type", [
   MaxedClanActivity,
   XpMilestoneClanActivity,
   ValuableDropClanActivity,
+  PetObtainedClanActivity,
 ]);
 
 export type ClanActivity = z.infer<typeof ClanActivitySchema>;
