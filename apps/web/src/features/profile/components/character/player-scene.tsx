@@ -1,6 +1,7 @@
 import { Center } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ClientOnly, Link } from "@tanstack/react-router";
+import { atomWithStorage } from "jotai/utils";
 import { useRef, useState } from "react";
 import React from "react";
 import { Euler, Object3D } from "three";
@@ -16,6 +17,9 @@ import { Group, getProfileModel, getProfilePetModel } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
 import { GameIcon } from "~/shared/components/icons";
 import { loadDefaultModel } from "~/shared/model/default-model";
+
+/** Whether models turn. The visitor's choice, remembered. */
+export const isAnimatingAtom = atomWithStorage("character-animation", true);
 
 /**
  * Orientation and size that put a model where the card expects it. Shared rather
@@ -39,6 +43,12 @@ const CANVAS_DPR: [number, number] = [1, 2];
  * other window on the system.
  */
 const CANVAS_GL = { alpha: true, powerPreference: "low-power" } as const;
+
+/** Far away and zoomed in, so figures off to the side do not look stretched. */
+const STAGE_CAMERA = {
+  position: [0, 0, 14.4] as [number, number, number],
+  fov: 31,
+};
 
 /**
  * How often a moving scene is redrawn. Left to itself the canvas draws at the
@@ -143,7 +153,17 @@ function useModelAnimator(): ModelAnimator {
 
 // The three.js canvas (and the scene hooks inside it) only work in the
 // browser — never render it during SSR.
-export function PlayerModel(props: { username: string; isAnimating: boolean }) {
+type PlayerModelProps = {
+  username: string;
+  isAnimating: boolean;
+  /**
+   * "card" centers whatever is there. "stage" is for wide boxes: the player
+   * stands in the middle with the pet beside them, always on the same ground.
+   */
+  framing?: "card" | "stage";
+};
+
+export function PlayerModel(props: PlayerModelProps) {
   return (
     <ClientOnly fallback={null}>
       <PlayerModelScene {...props} />
@@ -154,13 +174,12 @@ export function PlayerModel(props: { username: string; isAnimating: boolean }) {
 function PlayerModelScene({
   username,
   isAnimating,
-}: {
-  username: string;
-  isAnimating: boolean;
-}) {
+  framing = "card",
+}: PlayerModelProps) {
   return (
     <Canvas
       gl={CANVAS_GL}
+      camera={framing === "stage" ? STAGE_CAMERA : undefined}
       dpr={CANVAS_DPR}
       flat
       // Only ever draws when asked. FrameDriver asks at a capped rate while the
@@ -169,13 +188,13 @@ function PlayerModelScene({
       frameloop="demand"
     >
       <FrameDriver active={isAnimating} />
-      <Model username={username} isAnimating={isAnimating} />
+      <Model username={username} isAnimating={isAnimating} framing={framing} />
     </Canvas>
   );
 }
 
 const Model = React.memo(
-  ({ username, isAnimating }: { username: string; isAnimating: boolean }) => {
+  ({ username, isAnimating, framing }: Required<PlayerModelProps>) => {
     const playerMeshRef = useRef<Object3D>(null);
     const petMeshRef = useRef<Object3D>(null);
 
@@ -253,10 +272,11 @@ const Model = React.memo(
     });
 
     const playerPosition = [0, -3, 0] as const;
-    const petPosition = [2.5, -3.3, -3] as const;
+    const isStage = framing === "stage";
+    const [petX, petY, petZ] = isStage ? [-2.7, -3, 0] : [2.5, -3.3, -3];
 
     return (
-      <Center>
+      <Center disable={isStage}>
         {playerModel && (
           <group>
             <Model3D
@@ -271,10 +291,10 @@ const Model = React.memo(
             {petModel && (
               <Model3D
                 object={petModel}
-                position={petPosition}
+                position={[petX, petY, petZ]}
                 rotation={MODEL_ROTATION}
                 scale={MODEL_SCALE}
-                shadowPosition={[2.5, -3.31, -3]}
+                shadowPosition={[petX, petY - 0.01, petZ]}
                 meshRef={petMeshRef}
               />
             )}

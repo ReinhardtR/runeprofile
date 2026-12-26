@@ -1,12 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { useAtom } from "jotai";
-import { atomWithStorage } from "jotai/utils";
 import { Info, Pause, Play } from "lucide-react";
 
 import { Profile } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
 import ClanRankIcons from "~/core/assets/clan-rank-icons.json";
-import { PlayerModel } from "~/features/profile/components/character/player-scene";
+import {
+  PlayerModel,
+  isAnimatingAtom,
+} from "~/features/profile/components/character/player-scene";
 import { GameIcon } from "~/shared/components/icons";
 import { DetailList, Panel } from "~/shared/components/osrs";
 import {
@@ -20,8 +22,6 @@ import {
   TooltipTrigger,
 } from "~/shared/components/ui/tooltip";
 import { cn, formatDate, formatRelativeTime } from "~/shared/utils";
-
-const isAnimatingAtom = atomWithStorage("character-animation", true);
 
 type CharacterCardProps = {
   profile: Pick<

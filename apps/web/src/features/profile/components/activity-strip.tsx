@@ -36,7 +36,7 @@ import {
   wikiUrl,
 } from "~/shared/utils";
 
-type StripEntry = {
+export type StripEntry = {
   icon: React.ReactNode;
   /** Under the icon. Left out when the icon says it all. */
   label?: React.ReactNode;
@@ -132,7 +132,7 @@ function ActivityStrip({
   );
 }
 
-function StripCell({
+export function StripCell({
   icon,
   label,
   summary,
@@ -174,7 +174,7 @@ function StripCell({
 }
 
 /** Null for event types this strip doesn't show. */
-function describeActivity(
+export function describeActivity(
   event: Profile["recentActivities"][number],
 ): StripEntry | null {
   switch (event.type) {

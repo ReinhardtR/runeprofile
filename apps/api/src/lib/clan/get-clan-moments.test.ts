@@ -24,7 +24,7 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
 const TWISTED_BOW = 20997;
-const ABYSSAL_WHIP = 4151;
+const RANGER_BOOTS = 2577;
 const BEAVER = 13322;
 const id = (letter: string) => letter.repeat(28);
 
@@ -105,7 +105,7 @@ afterEach(async () => {
 
 test("one player can win several, and only this week counts", async () => {
   await addEvent("a", drop(900));
-  await addEvent("a", drop(300, ABYSSAL_WHIP));
+  await addEvent("a", drop(300, RANGER_BOOTS));
   await addEvent("b", drop(5_000), NOW - 8 * DAY);
   await addEvent("b", {
     type: "new_item_obtained",
