@@ -20,6 +20,7 @@ import { SupporterName } from "~/features/supporter";
 import { FloorScene } from "~/features/supporter/floor-scene";
 import { GameIcon } from "~/shared/components/icons";
 import { loadDefaultModel } from "~/shared/model/default-model";
+import { cn } from "~/shared/utils";
 
 /** Whether models turn. The visitor's choice, remembered. */
 export const isAnimatingAtom = atomWithStorage("character-animation", true);
@@ -231,8 +232,21 @@ function PlayerModelScene({
   onLoadingChange,
   backdrop,
 }: PlayerModelProps) {
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const handleLoadingChange = React.useCallback(
+    (isLoading: boolean) => {
+      if (!isLoading) setHasLoaded(true);
+      onLoadingChange?.(isLoading);
+    },
+    [onLoadingChange],
+  );
+
   return (
     <Canvas
+      className={cn(
+        "transition-opacity duration-500",
+        !hasLoaded && "opacity-0",
+      )}
       gl={CANVAS_GL}
       camera={framing === "stage" ? STAGE_CAMERA : undefined}
       dpr={CANVAS_DPR}
@@ -247,7 +261,7 @@ function PlayerModelScene({
         username={username}
         isAnimating={isAnimating}
         framing={framing}
-        onLoadingChange={onLoadingChange}
+        onLoadingChange={handleLoadingChange}
         backdrop={backdrop}
       />
     </Canvas>

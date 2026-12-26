@@ -6,7 +6,7 @@
  * multiple of the original. The stone is our own: a large seamless tile of soft
  * patches and wear, in the same shade as the pack's darkened stone.
  *
- * Supporters can swap all of it with these variables, see panel-theme.tsx.
+ * Supporters can swap all of it with these variables, see panel-themes.css.
  *
  * Kept in the components layer so utility classes can override any of it.
  */
@@ -14,13 +14,32 @@
   /* The window: a metal frame around a tiled stone fill. */
   .osrs-panel {
     border: 3px solid transparent;
-    border-image: var(
-      --osrs-frame,
-      url("~/core/assets/osrs/frame.png") 30 / 15px repeat
-    );
+    border-image: url("~/core/assets/osrs/frame.png") 30 / 15px repeat;
+    /* The color is for while the stone loads. */
     background: var(--osrs-stone, url("~/core/assets/osrs/stone.webp"))
-      padding-box;
+      padding-box var(--osrs-stone-color, transparent);
     font-family: var(--font-runescape);
+  }
+
+  /* A themed frame lies over the stone and under the content. */
+  .osrs-panel:has(> .osrs-panel-frame) {
+    isolation: isolate;
+    border-color: var(--osrs-dark-border);
+    border-image: none;
+  }
+
+  /* 7.5px past the panel on all sides, which is OUTSET in panel-frames. */
+  .osrs-panel-frame {
+    --reach: calc(3px + 7.5px);
+    position: absolute;
+    z-index: -1;
+    top: calc(-1 * var(--reach));
+    left: calc(-1 * var(--reach));
+    width: calc(100% + 2 * var(--reach));
+    height: calc(100% + 2 * var(--reach));
+    max-width: none;
+    pointer-events: none;
+    transition: opacity 400ms ease-out;
   }
 
   /* Browsers reset this on buttons. */
