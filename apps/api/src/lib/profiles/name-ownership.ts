@@ -7,6 +7,8 @@ import {
   getHiscoreLeaderboardForAccountType,
 } from "@runeprofile/runescape";
 
+import { fetchJson } from "~/lib/fetch-json";
+
 /**
  * Evidence for who really owns a contested name.
  *
@@ -34,15 +36,9 @@ export const UNCORROBORATED_IDLE_DAYS = 14;
 const MATCH_MAX_DIFF = 0.02;
 const MISMATCH_MIN_DIFF = 0.1;
 
-const REQUEST_TIMEOUT_MS = 4000;
 // Autosyncs retry the claim, so a failed check is not repeated on every one.
 const RETRY_AFTER_SECONDS = 3600;
 const RETRY_UNAVAILABLE_SECONDS = 300;
-// Shared between claimants, so claims on one name cannot flood either site.
-const RESPONSE_CACHE_SECONDS = 300;
-
-// Wise Old Man asks for a way to contact us.
-const USER_AGENT = "RuneProfile (https://runeprofile.com)";
 
 export type SkillXp = Record<string, number>;
 
@@ -117,24 +113,6 @@ export function nameChangedSince(
       normalizeName(change.newName) === wanted &&
       new Date(change.resolvedAt).getTime() > since,
   );
-}
-
-/** The parsed body, null when there is none (404), or "unavailable". */
-async function fetchJson<T>(url: string): Promise<T | null | "unavailable"> {
-  try {
-    const response = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT },
-      cf: {
-        cacheEverything: true,
-        cacheTtlByStatus: { "200-299": RESPONSE_CACHE_SECONDS },
-      },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    if (response.status === 404) return null;
-    return response.ok ? ((await response.json()) as T) : "unavailable";
-  } catch {
-    return "unavailable";
-  }
 }
 
 export async function verifyNameOwnership(

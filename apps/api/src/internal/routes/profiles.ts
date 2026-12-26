@@ -17,8 +17,9 @@ import { deleteActivity } from "~/lib/activity-log/delete-activity";
 import { getActivities } from "~/lib/activity-log/get-activities";
 import {
   bossRecordsInputSchema,
-  upsertBossRecords,
+  recordBossRecords,
 } from "~/lib/boss-records/boss-records";
+import { scheduleHiscoreCheck } from "~/lib/boss-records/hiscore-checks";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 import {
   RuneProfileAccountNotFoundError,
@@ -397,7 +398,14 @@ export const profilesRouter = newRouter()
 
         // Outside the profile transaction: losing these must never fail a sync.
         try {
-          await upsertBossRecords(db, data.id, { killCounts, personalBests });
+          const milestones = await recordBossRecords(
+            db,
+            data.id,
+            { killCounts, personalBests },
+            { logMilestones: !updates.forceResync },
+          );
+          activities.push(...milestones);
+          await scheduleHiscoreCheck(db, data.id, killCounts);
         } catch (err) {
           console.error("Failed to store boss records:", err);
         }
@@ -485,13 +493,32 @@ export const profilesRouter = newRouter()
 
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, id),
-        columns: { id: true },
+        columns: { username: true, accountType: true, clanName: true },
       });
       if (!account) {
         throw RuneProfileAccountNotFoundError;
       }
 
-      await upsertBossRecords(db, id, { killCounts, personalBests });
+      const milestones = await recordBossRecords(db, id, {
+        killCounts,
+        personalBests,
+      });
+      if (milestones.length > 0) {
+        c.executionCtx.waitUntil(
+          sendActivityMessages({
+            db,
+            discordToken: c.env.DISCORD_TOKEN,
+            discordApplicationId: c.env.DISCORD_APPLICATION_ID,
+            activities: milestones,
+            accountId: id,
+            rsn: account.username,
+            accountType: AccountTypes[account.accountType],
+            clanName: account.clanName,
+            bucket: c.env.BUCKET,
+            kv: c.env.KV,
+          }),
+        );
+      }
 
       return c.json({ message: "Boss records updated" }, STATUS.OK);
     },

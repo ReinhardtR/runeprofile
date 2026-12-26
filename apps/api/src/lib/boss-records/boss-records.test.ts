@@ -10,10 +10,11 @@ import { COLLECTION_LOG_TABS, CollectionLogPage } from "@runeprofile/runescape";
 import {
   bossRecordsInputSchema,
   getBossRecords,
+  recordBossRecords,
+  recordHiscoreKillCounts,
   resolvePageCounters,
   resolvePersonalBestTables,
   resolvePersonalBests,
-  upsertBossRecords,
 } from "~/lib/boss-records/boss-records";
 
 const client = new PGlite();
@@ -26,16 +27,32 @@ const ID = "a".repeat(28);
 
 beforeEach(async () => {
   await client.exec(`
+    DROP TABLE IF EXISTS clan_activities;
+    DROP TABLE IF EXISTS activities;
     DROP TABLE IF EXISTS boss_records;
     DROP TABLE IF EXISTS accounts;
-    CREATE TABLE accounts (id text PRIMARY KEY NOT NULL);
+    CREATE TABLE accounts (id text PRIMARY KEY NOT NULL, clan_name text);
     CREATE TABLE boss_records (
       account_id text PRIMARY KEY NOT NULL REFERENCES accounts(id),
       kill_counts jsonb NOT NULL,
       personal_bests jsonb NOT NULL,
+      highest_kill_counts jsonb,
       updated_at timestamp DEFAULT now() NOT NULL
     );
-    INSERT INTO accounts (id) VALUES ('${ID}');
+    CREATE TABLE activities (
+      id text PRIMARY KEY NOT NULL,
+      account_id text NOT NULL REFERENCES accounts(id),
+      type text NOT NULL,
+      data json NOT NULL,
+      created_at timestamp DEFAULT now() NOT NULL
+    );
+    CREATE TABLE clan_activities (
+      activity_id text PRIMARY KEY NOT NULL REFERENCES activities(id),
+      clan_name text NOT NULL,
+      activity_type text NOT NULL,
+      created_at timestamp DEFAULT now() NOT NULL
+    );
+    INSERT INTO accounts (id, clan_name) VALUES ('${ID}', 'My Clan');
   `);
 });
 
@@ -81,13 +98,13 @@ describe("bossRecordsInputSchema", () => {
   });
 });
 
-describe("upsertBossRecords", () => {
+describe("recordBossRecords", () => {
   test("creates the row, then merges new keys over old ones", async () => {
-    await upsertBossRecords(db, ID, {
+    await recordBossRecords(db, ID, {
       killCounts: { zulrah: 10, vorkath: 3 },
       personalBests: { zulrah: 61.2 },
     });
-    await upsertBossRecords(db, ID, {
+    await recordBossRecords(db, ID, {
       killCounts: { zulrah: 11, nex: 1 },
     });
 
@@ -98,21 +115,113 @@ describe("upsertBossRecords", () => {
   });
 
   test("skips the write when nothing changed", async () => {
-    await upsertBossRecords(db, ID, { killCounts: { zulrah: 10, nex: 2 } });
+    await recordBossRecords(db, ID, { killCounts: { zulrah: 10, nex: 2 } });
     await client.exec("UPDATE boss_records SET updated_at = '2000-01-01'");
 
     // a subset of what is stored is not a change
-    await upsertBossRecords(db, ID, { killCounts: { zulrah: 10 } });
+    await recordBossRecords(db, ID, { killCounts: { zulrah: 10 } });
     expect(await updatedAt()).toBe("2000-01-01 00:00:00");
 
-    await upsertBossRecords(db, ID, { killCounts: { zulrah: 12 } });
+    await recordBossRecords(db, ID, { killCounts: { zulrah: 12 } });
     expect(await updatedAt()).not.toBe("2000-01-01 00:00:00");
   });
 
   test("does nothing when there is nothing to store", async () => {
-    await upsertBossRecords(db, ID, {});
-    await upsertBossRecords(db, ID, { killCounts: {}, personalBests: {} });
+    await recordBossRecords(db, ID, {});
+    await recordBossRecords(db, ID, { killCounts: {}, personalBests: {} });
     expect(await getBossRecords(db, ID)).toBeNull();
+  });
+});
+
+describe("KC milestones", () => {
+  const sync = (killCounts: Record<string, number>) =>
+    recordBossRecords(db, ID, { killCounts });
+  const milestone = (boss: string, kc: number) => ({
+    type: "kc_milestone",
+    data: { boss, kc },
+  });
+  const logged = async () =>
+    (await client.query<{ data: unknown }>("SELECT data FROM activities")).rows;
+
+  test("logs a passed milestone once, for the player and their clan", async () => {
+    expect(await sync({ zulrah: 499 })).toEqual([]);
+    expect(await sync({ zulrah: 503 })).toEqual([milestone("Zulrah", 500)]);
+    expect(await sync({ zulrah: 503 })).toEqual([]);
+    expect(await sync({ zulrah: 504 })).toEqual([]);
+
+    expect(await logged()).toEqual([{ data: { boss: "Zulrah", kc: 500 } }]);
+    const clan = await client.query("SELECT clan_name FROM clan_activities");
+    expect(clan.rows).toEqual([{ clan_name: "my clan" }]);
+  });
+
+  test("starts from counts stored before milestones existed", async () => {
+    await client.exec(
+      `INSERT INTO boss_records VALUES ('${ID}', '{"zulrah": 499, "vorkath": 800}', '{}')`,
+    );
+    expect(await sync({ zulrah: 500, vorkath: 801 })).toEqual([
+      milestone("Zulrah", 500),
+    ]);
+  });
+
+  test("a boss seen for the first time only counts on its first kill", async () => {
+    // Nothing to compare a first sync with, not even a count of 1
+    expect(await sync({ "tzkal-zuk": 1, zulrah: 900 })).toEqual([]);
+    expect(await sync({ "sol heredit": 1, vorkath: 5_000 })).toEqual([
+      milestone("Sol Heredit", 1),
+    ]);
+  });
+
+  test("does not repeat after a computer with older counts syncs", async () => {
+    await sync({ zulrah: 499 });
+    await sync({ zulrah: 505 });
+    await sync({ zulrah: 480 });
+    expect(await sync({ zulrah: 506 })).toEqual([]);
+  });
+
+  test("stays quiet when many counts jump at once", async () => {
+    const bosses = ["zulrah", "vorkath", "kraken", "cerberus", "nex", "yama"];
+    const all = (kc: number) =>
+      Object.fromEntries(bosses.map((boss) => [boss, kc]));
+    await sync(all(10));
+    expect(await sync(all(3_000))).toEqual([]);
+    expect(await logged()).toEqual([]);
+  });
+
+  test("logs nothing on a force resync, and not later either", async () => {
+    await sync({ zulrah: 499 });
+    await recordBossRecords(
+      db,
+      ID,
+      { killCounts: { zulrah: 500 } },
+      { logMilestones: false },
+    );
+    expect(await sync({ zulrah: 501 })).toEqual([]);
+    expect(await logged()).toEqual([]);
+  });
+
+  test("one milestone when two syncs report it at the same time", async () => {
+    await sync({ zulrah: 499 });
+    const results = await Promise.all([
+      sync({ zulrah: 500 }),
+      sync({ zulrah: 501 }),
+    ]);
+    expect(results.flat()).toHaveLength(1);
+  });
+
+  test("hiscores and plugin counts share one history", async () => {
+    const hiscores = (counts: Record<string, number>) =>
+      recordHiscoreKillCounts(db, ID, counts);
+    expect(await hiscores({ Zulrah: 450, "TzKal-Zuk": 1 })).toEqual([]);
+    expect(await hiscores({ Zulrah: 510 })).toEqual([milestone("Zulrah", 500)]);
+    // A bad reading, then the right one again
+    expect(await hiscores({ Zulrah: 20 })).toEqual([]);
+    expect(await hiscores({ Zulrah: 512 })).toEqual([]);
+    // The plugin takes over
+    expect(await sync({ zulrah: 513 })).toEqual([]);
+    expect(await sync({ zulrah: 1_000 })).toEqual([milestone("Zulrah", 1_000)]);
+    expect((await getBossRecords(db, ID))?.killCounts).toEqual({
+      zulrah: 1_000,
+    });
   });
 });
 

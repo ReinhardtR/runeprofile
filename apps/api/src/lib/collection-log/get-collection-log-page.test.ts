@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as schema from "@runeprofile/db";
 import { Database } from "@runeprofile/db";
 
-import { upsertBossRecords } from "~/lib/boss-records/boss-records";
+import { recordBossRecords } from "~/lib/boss-records/boss-records";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 
 const client = new PGlite();
@@ -37,6 +37,7 @@ beforeEach(async () => {
       account_id text PRIMARY KEY NOT NULL REFERENCES accounts(id),
       kill_counts jsonb NOT NULL,
       personal_bests jsonb NOT NULL,
+      highest_kill_counts jsonb,
       updated_at timestamp DEFAULT now() NOT NULL
     );
     INSERT INTO accounts (id, username) VALUES ('${ID}', 'Some Player');
@@ -59,7 +60,7 @@ function stubFetch() {
 describe("getCollectionLogPage counters", () => {
   test("serves plugin values without asking the hiscores", async () => {
     const fetchMock = stubFetch();
-    await upsertBossRecords(db, ID, {
+    await recordBossRecords(db, ID, {
       killCounts: { zulrah: 1234 },
       personalBests: { zulrah: 54 },
     });
@@ -76,7 +77,7 @@ describe("getCollectionLogPage counters", () => {
 
   test("leaves kill counts the plugin lacks unknown, even with a hiscore", async () => {
     const fetchMock = stubFetch();
-    await upsertBossRecords(db, ID, {
+    await recordBossRecords(db, ID, {
       killCounts: { "chambers of xeric": 77 },
       personalBests: {},
     });
