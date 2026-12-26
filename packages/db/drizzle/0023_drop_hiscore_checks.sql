@@ -1,0 +1,1 @@
+DROP TABLE "hiscore_checks" CASCADE;

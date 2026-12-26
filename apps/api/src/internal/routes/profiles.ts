@@ -5,6 +5,7 @@ import { z } from "zod";
 import { accounts, drizzle, lower } from "@runeprofile/db";
 import {
   AccountTypes,
+  ActivityEvent,
   ValuableDropEventSchema,
   resolveAccountType,
 } from "@runeprofile/runescape";
@@ -19,7 +20,7 @@ import {
   bossRecordsInputSchema,
   recordBossRecords,
 } from "~/lib/boss-records/boss-records";
-import { scheduleHiscoreCheck } from "~/lib/boss-records/hiscore-checks";
+import { checkHiscoreKillCounts } from "~/lib/boss-records/hiscore-checks";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 import {
   RuneProfileAccountNotFoundError,
@@ -390,11 +391,6 @@ export const profilesRouter = newRouter()
         } catch (err) {
           console.error("Failed to store boss records:", err);
         }
-        c.executionCtx.waitUntil(
-          scheduleHiscoreCheck(db, data.id, killCounts).catch((err) => {
-            console.error("Failed to schedule a hiscores check:", err);
-          }),
-        );
         logFields(c, {
           username: updates.username,
           profile_created: created,
@@ -477,20 +473,35 @@ export const profilesRouter = newRouter()
           );
         }
 
-        if (activities.length > 0) {
+        const post = async (events: ActivityEvent[]) => {
+          if (events.length === 0) return;
+          await sendActivityMessages({
+            db,
+            discordToken: c.env.DISCORD_TOKEN,
+            discordApplicationId: c.env.DISCORD_APPLICATION_ID,
+            activities: events,
+            accountId: data.id,
+            rsn: updates.username,
+            accountType: AccountTypes[data.accountType],
+            clanName: data.clan?.name ?? null,
+            bucket: c.env.BUCKET,
+            kv: c.env.KV,
+          });
+        };
+        const posted = post(activities);
+        c.executionCtx.waitUntil(posted);
+
+        if (!updates.forceResync) {
           c.executionCtx.waitUntil(
-            sendActivityMessages({
-              db,
-              discordToken: c.env.DISCORD_TOKEN,
-              discordApplicationId: c.env.DISCORD_APPLICATION_ID,
-              activities,
-              accountId: data.id,
-              rsn: updates.username,
-              accountType: AccountTypes[data.accountType],
-              clanName: data.clan?.name ?? null,
-              bucket: c.env.BUCKET,
-              kv: c.env.KV,
-            }),
+            checkHiscoreKillCounts(db, { ...data, killCounts })
+              .then(async (milestones) => {
+                // One at a time: drawing cards side by side runs out of memory.
+                await posted.catch(() => {});
+                await post(milestones);
+              })
+              .catch((err) => {
+                console.error("Failed to check the hiscores:", err);
+              }),
           );
         }
       } catch (error) {

@@ -11,7 +11,6 @@ import { manifestRouter } from "~/internal/routes/manifest";
 import { metricsRouter } from "~/internal/routes/metrics";
 import { profilesRouter } from "~/internal/routes/profiles";
 import { simulateRouter } from "~/internal/routes/simulate";
-import { runHiscoreChecks } from "~/lib/boss-records/hiscore-checks";
 import { errorHandler, newRouter } from "~/lib/helpers";
 import { wideEventLogger } from "~/lib/logging";
 import { refreshEventLeaderboards } from "~/lib/metrics/get-event-leaderboards";
@@ -60,7 +59,6 @@ export default {
         break;
       case "*/10 * * * *":
         ctx.waitUntil(refreshEventLeaderboards(db, env.KV, FRONTPAGE_EVENT));
-        ctx.waitUntil(runHiscoreChecks(db, env));
         break;
     }
   },

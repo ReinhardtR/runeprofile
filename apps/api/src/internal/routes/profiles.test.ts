@@ -110,26 +110,41 @@ test("a sync logs the KC milestones it passed", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test("a sync without kill counts plans a hiscores check, and makes none", async () => {
+test("a sync without kill counts asks the hiscores, without waiting", async () => {
+  let answer!: (response: Response) => void;
+  fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+
   const { status, background } = await sync();
+  expect(status).toBe(200);
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  answer(
+    Response.json({
+      skills: [{ name: "Attack", xp: 1_000_000 }],
+      activities: [{ name: "Zulrah", score: 450 }],
+    }),
+  );
   await background;
 
-  expect(status).toBe(200);
-  expect(fetchMock).not.toHaveBeenCalled();
-  const { rows } = await client.query("SELECT account_id FROM hiscore_checks");
-  expect(rows).toEqual([{ account_id: ME }]);
+  const { rows } = await client.query(
+    "SELECT highest_kill_counts FROM boss_records",
+  );
+  expect(rows).toEqual([{ highest_kill_counts: { Zulrah: 450 } }]);
 });
+
+// So that only the name check asks the hiscores
+const PLUGIN_KCS = { killCounts: { zulrah: 5 } };
 
 test("a sync for a taken name does not wait for the hiscores", async () => {
   await addIdleHolder();
   await (
-    await sync()
+    await sync(PLUGIN_KCS)
   ).background;
   let answer!: (response: Response) => void;
   fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
 
   // Resolves while the hiscores have yet to answer
   const { status, background } = await sync({
+    ...PLUGIN_KCS,
     username: "Wanted",
     skills: { Attack: 1_000_001 },
   });
@@ -158,7 +173,10 @@ test("a sync for a taken name survives a failing hiscores", async () => {
   await addIdleHolder();
   fetchMock.mockRejectedValue(new Error("down"));
 
-  const { status, background } = await sync({ username: "Wanted" });
+  const { status, background } = await sync({
+    ...PLUGIN_KCS,
+    username: "Wanted",
+  });
   await background;
 
   expect(status).toBe(200);
@@ -170,15 +188,15 @@ test("a sync for a taken name survives a failing hiscores", async () => {
 test("a late answer does not undo a newer name", async () => {
   await addIdleHolder();
   await (
-    await sync()
+    await sync(PLUGIN_KCS)
   ).background;
   let answer!: (response: Response) => void;
   fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-  const { background } = await sync({ username: "Wanted" });
+  const { background } = await sync({ ...PLUGIN_KCS, username: "Wanted" });
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
   await (
-    await sync({ username: "Newer" })
+    await sync({ ...PLUGIN_KCS, username: "Newer" })
   ).background;
   answer(Response.json({ skills: [{ name: "Attack", xp: 1_000_000 }] }));
   await background;
