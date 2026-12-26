@@ -209,7 +209,11 @@ export const PANEL_FRAMES: Record<PanelTheme, (r: Relief) => void> = {
       const [start, end] = reach[side.index] as [number, number];
       const left = Math.max(1 - t / start, 1 - (side.length - 1 - t) / end);
       return left > 0
-        ? mix(C.goldDull, C.gold, Math.min(1, left * 1.4))
+        ? mix(
+            dark(t, d, side),
+            mix(C.goldDull, C.gold, Math.min(1, left * 1.4)),
+            Math.min(1, left * 4),
+          )
         : dark(t, d, side);
     });
     for (const { x, y } of r.corners) {
