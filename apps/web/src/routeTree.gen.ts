@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as UsernameRouteImport } from './routes/$username'
+import { Route as LabRouteImport } from './routes/lab'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ClanNameRouteImport } from './routes/clan/$name'
 import { Route as GroupNameRouteImport } from './routes/group/$name'
@@ -29,6 +30,11 @@ const IndexRoute = IndexRouteImport.update({
 const UsernameRoute = UsernameRouteImport.update({
   id: '/$username',
   path: '/$username',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LabRoute = LabRouteImport.update({
+  id: '/lab',
+  path: '/lab',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -80,6 +86,7 @@ const OgUsernameRoute = OgUsernameRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
+  '/lab': typeof LabRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
   '/group/$name': typeof GroupNameRoute
@@ -93,6 +100,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
+  '/lab': typeof LabRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
   '/group/$name': typeof GroupNameRoute
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
+  '/lab': typeof LabRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
   '/group/$name': typeof GroupNameRoute
@@ -122,6 +131,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$username'
+    | '/lab'
     | '/api/$'
     | '/clan/$name'
     | '/group/$name'
@@ -135,6 +145,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$username'
+    | '/lab'
     | '/api/$'
     | '/clan/$name'
     | '/group/$name'
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$username'
+    | '/lab'
     | '/api/$'
     | '/clan/$name'
     | '/group/$name'
@@ -162,6 +174,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   UsernameRoute: typeof UsernameRoute
+  LabRoute: typeof LabRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ClanNameRoute: typeof ClanNameRoute
   GroupNameRoute: typeof GroupNameRoute
@@ -187,6 +200,13 @@ declare module '@tanstack/react-router' {
       path: '/$username'
       fullPath: '/$username'
       preLoaderRoute: typeof UsernameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lab': {
+      id: '/lab'
+      path: '/lab'
+      fullPath: '/lab'
+      preLoaderRoute: typeof LabRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/$': {
@@ -258,6 +278,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   UsernameRoute: UsernameRoute,
+  LabRoute: LabRoute,
   ApiSplatRoute: ApiSplatRoute,
   ClanNameRoute: ClanNameRoute,
   GroupNameRoute: GroupNameRoute,
