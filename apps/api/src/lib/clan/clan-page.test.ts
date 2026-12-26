@@ -1,0 +1,335 @@
+import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
+import { drizzle as pgliteDrizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
+
+import * as schema from "@runeprofile/db";
+import { Database, accounts, clanPages, supporters } from "@runeprofile/db";
+
+import { clanImagesRouter } from "~/internal/routes/clan-images";
+import { clansRouter } from "~/internal/routes/clans";
+import { customizeRouter } from "~/internal/routes/customize";
+import { errorHandler, newRouter } from "~/lib/helpers";
+import { deleteProfile } from "~/lib/profiles/delete-profile";
+
+const pglite = pgliteDrizzle(new PGlite(), { schema, casing: "snake_case" });
+const db = pglite as unknown as Database;
+vi.mock("@runeprofile/db", async (original) => ({
+  ...(await original<typeof import("@runeprofile/db")>()),
+  drizzle: () => db,
+}));
+
+const OWNER = "a".repeat(28);
+const DEPUTY = "b".repeat(28);
+
+const files = new Map<string, ArrayBuffer>();
+const bucket = {
+  put: async (key: string, body: ArrayBuffer) => void files.set(key, body),
+  get: async (key: string) =>
+    files.has(key) ? { body: files.get(key) } : null,
+  delete: async (keys: string | string[]) =>
+    [keys].flat().forEach((key) => files.delete(key)),
+} as unknown as R2Bucket;
+const env = {
+  CUSTOMIZE_RATE_LIMIT: { limit: async () => ({ success: true }) },
+  BUCKET: bucket,
+} as unknown as Env;
+
+const app = newRouter()
+  .onError(errorHandler)
+  .route("/customize", customizeRouter)
+  .route("/clans", clansRouter)
+  .route("/clan-images", clanImagesRouter);
+const request = async (path: string, init?: RequestInit) => {
+  const response = await app.request(path, init, env, {
+    waitUntil: () => {},
+    passThroughOnException: () => {},
+  } as never);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: response.status, body: (await response.json()) as any };
+};
+
+async function logIn(id: string) {
+  const link = await request("/customize/link", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id, page: "clan" }),
+  });
+  const url = new URL(link.body.url);
+  expect(url.pathname).toBe("/customize/clan");
+  const response = await app.request(
+    "/customize/session",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: url.hash.slice(1) }),
+    },
+    env,
+  );
+  return response.headers.getSetCookie()[0]!.split(";")[0]!;
+}
+
+function png(width = 256, height = 256) {
+  const view = new DataView(new ArrayBuffer(40));
+  [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].forEach((byte, i) =>
+    view.setUint8(i, byte),
+  );
+  view.setUint32(16, width);
+  view.setUint32(20, height);
+  return new File([view.buffer], "logo.png");
+}
+function jpeg(width = 1184, height = 720) {
+  const view = new DataView(new ArrayBuffer(40));
+  view.setUint16(0, 0xffd8);
+  view.setUint16(2, 0xffe0); // A segment before the one with the size.
+  view.setUint16(4, 6);
+  view.setUint16(10, 0xffc0);
+  view.setUint16(12, 17);
+  view.setUint16(15, height);
+  view.setUint16(17, width);
+  return new File([view.buffer], "banner.jpg");
+}
+
+function save(
+  cookie: string,
+  fields: Record<string, string | File> = {},
+  username = "Owner",
+) {
+  const body = new FormData();
+  body.set("username", username);
+  body.set("links", "{}");
+  for (const [key, value] of Object.entries(fields)) body.set(key, value);
+  return request("/customize/clan", {
+    method: "POST",
+    headers: { cookie },
+    body,
+  });
+}
+const read = (cookie: string) =>
+  request("/customize/clan", { headers: { cookie } });
+const publicPage = async (name = "The Pax") =>
+  (await request(`/clans/${encodeURIComponent(name)}`)).body.page;
+const setStatus = (status: "approved" | "blocked") =>
+  db.update(clanPages).set({ status });
+const setTier = (patreonTier: "clan" | "supporter" | null) =>
+  db.update(supporters).set({ patreonTier });
+
+beforeAll(async () => {
+  await migrate(pglite, { migrationsFolder: "../../packages/db/drizzle" });
+});
+beforeEach(async () => {
+  files.clear();
+  const clan = { accountType: 0, clanName: "The Pax", clanIcon: 1 };
+  await db.insert(accounts).values([
+    {
+      id: OWNER,
+      username: "Owner",
+      ...clan,
+      clanRank: 126,
+      clanTitle: "Owner",
+    },
+    {
+      id: DEPUTY,
+      username: "Deputy",
+      ...clan,
+      clanRank: 125,
+      clanTitle: "Dep",
+    },
+  ]);
+  await db.insert(supporters).values([
+    { accountId: OWNER, patreonUserId: "u1", patreonTier: "clan" },
+    { accountId: DEPUTY, patreonUserId: "u2", patreonTier: "clan" },
+  ]);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "log").mockImplementation(() => {});
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await db.delete(accounts);
+});
+
+describe("who can change a clan's page", () => {
+  test("only someone logged in, for the profile they see", async () => {
+    expect((await save("")).status).toBe(401);
+    const cookie = await logIn(OWNER);
+    expect((await save(cookie, {}, "Deputy")).body.code).toBe("OtherProfile");
+  });
+
+  test("only the owner", async () => {
+    const result = await save(await logIn(DEPUTY), {}, "Deputy");
+    expect([result.status, result.body.code]).toEqual([403, "NotClanOwner"]);
+  });
+
+  test("only with the clan tier, or clan perks from an admin", async () => {
+    const cookie = await logIn(OWNER);
+    for (const tier of ["supporter", null] as const) {
+      await setTier(tier);
+      const result = await save(cookie, { logo: png() });
+      expect([result.status, result.body.code]).toEqual([
+        403,
+        "ClanSupportRequired",
+      ]);
+    }
+    expect(files.size).toBe(0);
+    await db.update(supporters).set({ hasFreeClanPerks: true });
+    expect((await save(cookie)).status).toBe(200);
+  });
+
+  test("never answers with the account id", async () => {
+    const cookie = await logIn(OWNER);
+    const answers = [await save(cookie), await read(cookie)];
+    await setStatus("approved");
+    answers.push(await request("/clans/The%20Pax"));
+    expect(JSON.stringify(answers)).not.toContain(OWNER);
+  });
+});
+
+describe("approval", () => {
+  test("nothing shows before it, and later changes show right away", async () => {
+    const cookie = await logIn(OWNER);
+    expect((await read(cookie)).body.status).toBeNull();
+    const links = JSON.stringify({ discord: "discord.gg/pax" });
+    expect((await save(cookie, { links })).body.status).toBe("pending");
+    expect(await publicPage()).toBeNull();
+
+    await setStatus("approved");
+    expect(await publicPage()).toEqual({
+      logo: null,
+      banner: null,
+      links: { discord: "https://discord.gg/pax" },
+    });
+    const next = JSON.stringify({ twitch: "twitch.tv/pax" });
+    expect((await save(cookie, { links: next })).body.status).toBe("approved");
+    expect((await publicPage("the pax")).links).toEqual({
+      twitch: "https://twitch.tv/pax",
+    });
+  });
+
+  test("a blocked page is hidden and can't be changed", async () => {
+    const cookie = await logIn(OWNER);
+    await save(cookie);
+    await setStatus("blocked");
+    expect(await publicPage()).toBeNull();
+    const result = await save(cookie, { logo: png() });
+    expect(result.body.code).toBe("ClanPageBlocked");
+    expect(files.size).toBe(0);
+
+    // Not by moving to another clan either.
+    await db.update(accounts).set({ clanName: "Other" });
+    expect((await save(cookie)).body.code).toBe("ClanPageBlocked");
+    expect((await read(cookie)).body.status).toBe("blocked");
+  });
+
+  test("it is for one clan, so another one needs it again", async () => {
+    const cookie = await logIn(OWNER);
+    await save(cookie);
+    await setStatus("approved");
+    await db.update(accounts).set({ clanName: "Other" });
+    expect(await publicPage("Other")).toBeNull();
+    expect(await publicPage("The Pax")).toBeNull();
+    expect((await read(cookie)).body.status).toBeNull();
+    expect((await save(cookie)).body.status).toBe("pending");
+    expect(await publicPage("Other")).toBeNull();
+  });
+
+  test("the page goes when support or ownership ends, and comes back", async () => {
+    await save(await logIn(OWNER));
+    await setStatus("approved");
+    await setTier("supporter");
+    expect(await publicPage()).toBeNull();
+    await setTier("clan");
+    expect(await publicPage()).not.toBeNull();
+    const own = eq(accounts.id, OWNER);
+    await db.update(accounts).set({ clanRank: 0 }).where(own);
+    expect(await publicPage()).toBeNull();
+    await db.update(accounts).set({ clanRank: 126, banned: true }).where(own);
+    expect(await publicPage()).toBeNull();
+  });
+
+  test("a clan can't have two approved pages", async () => {
+    await db.insert(clanPages).values([
+      { accountId: OWNER, clanName: "The Pax", status: "approved" },
+      { accountId: DEPUTY, clanName: "the pax" },
+    ]);
+    await expect(setStatus("approved")).rejects.toThrow();
+  });
+});
+
+describe("pictures", () => {
+  test("are stored, served, kept, replaced and taken off", async () => {
+    const cookie = await logIn(OWNER);
+    const first = await save(cookie, { logo: png(), banner: jpeg() });
+    const { logo, banner } = first.body.page;
+    expect([...files.keys()].sort()).toEqual(
+      [`clan-images/${logo}`, `clan-images/${banner}`].sort(),
+    );
+    const served = await app.request(`/clan-images/${logo}`, {}, env);
+    expect(served.status).toBe(200);
+    expect(served.headers.get("content-type")).toBe("image/png");
+    expect(served.headers.get("x-content-type-options")).toBe("nosniff");
+
+    expect((await save(cookie)).body.page).toEqual(first.body.page);
+
+    const second = await save(cookie, { logo: png(), banner: "" });
+    expect(second.body.page.banner).toBeNull();
+    expect(second.body.page.logo).not.toBe(logo);
+    expect([...files.keys()]).toEqual([`clan-images/${second.body.page.logo}`]);
+    expect((await app.request(`/clan-images/${logo}`, {}, env)).status).toBe(
+      404,
+    );
+  });
+
+  test("of another type or size are refused, leaving nothing behind", async () => {
+    const cookie = await logIn(OWNER);
+    const html = new File(["<script>alert(1)</script>".repeat(4)], "a.png", {
+      type: "image/png",
+    });
+    const cut = new File([new Uint8Array([0xff, 0xd8, 0xff])], "a.jpg");
+    for (const fields of [
+      { logo: html },
+      { logo: jpeg() },
+      { logo: png(5000, 5000) },
+      { logo: png(), banner: png() },
+      { logo: png(), banner: jpeg(100, 100) },
+      { banner: cut },
+    ]) {
+      const result = await save(cookie, fields as Record<string, File>);
+      expect([result.status, result.body.code]).toEqual([400, "InvalidImage"]);
+    }
+    const big = new File([new Uint8Array(1024 * 1024 + 1)], "a.png");
+    expect((await save(cookie, { logo: big })).status).toBe(400);
+    expect(files.size).toBe(0);
+    expect(await db.query.clanPages.findMany()).toEqual([]);
+  });
+
+  test("only files of clan pages are served", async () => {
+    files.set("alice", new ArrayBuffer(1));
+    for (const path of ["alice", "..%2Falice", "clan-images%2Fx.png"])
+      expect((await app.request(`/clan-images/${path}`, {}, env)).status).toBe(
+        400,
+      );
+  });
+
+  test("go with the profile", async () => {
+    await save(await logIn(OWNER), { logo: png(), banner: jpeg() });
+    const deleted = await deleteProfile(db, bucket, OWNER);
+    expect(deleted).toEqual({ username: "Owner" });
+    expect(files.size).toBe(0);
+    expect(await db.query.clanPages.findMany()).toEqual([]);
+  });
+});
+
+test("links to other places are refused", async () => {
+  const cookie = await logIn(OWNER);
+  for (const links of ['{"discord":"evil.com"}', "not json"])
+    expect((await save(cookie, { links })).status).toBe(400);
+});

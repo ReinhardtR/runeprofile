@@ -1,5 +1,6 @@
 "use server";
 
+import { deleteClanImages } from "@/lib/clan-images";
 import { db } from "@/lib/db";
 import { invalidateDiffCache } from "@/lib/invalidate-diff-cache";
 import { createPetModelKey, createPlayerModelKey } from "@/lib/model-keys";
@@ -28,6 +29,7 @@ export async function deleteAccount(id: string) {
   const account = await db.query.accounts.findFirst({
     where: eq(accounts.id, id),
     columns: { username: true },
+    with: { clanPage: { columns: { logo: true, banner: true } } },
   });
   if (!account) {
     throw new Error("Account not found");
@@ -52,6 +54,8 @@ export async function deleteAccount(id: string) {
 
   await invalidateDiffCache(id);
 
+  await deleteClanImages(Object.values(account.clanPage ?? {}));
+
   // Delete player model files from R2 bucket
   try {
     const { env } = getCloudflareContext();
@@ -64,7 +68,7 @@ export async function deleteAccount(id: string) {
     // Don't throw - account is already deleted from DB
   }
 
-  return account;
+  return { username: account.username };
 }
 
 export async function updateAccount(
@@ -160,6 +164,7 @@ export async function searchAccounts(q: string) {
     groupName: accounts.groupName,
     forceResync: accounts.forceResync,
     isEarlySupporter: sql<boolean>`coalesce(${supporters.isEarlySupporter}, false)`,
+    hasFreeClanPerks: sql<boolean>`coalesce(${supporters.hasFreeClanPerks}, false)`,
     updatedAt: accounts.updatedAt,
     // Name conflict: the name this account wants, and who currently holds it.
     pendingUsername: accounts.pendingUsername,
@@ -244,4 +249,19 @@ export async function setEarlySupporter(id: string, isEarlySupporter: boolean) {
     });
 
   return { isEarlySupporter };
+}
+
+/** Lets a clan owner customize their clan's page without a Patreon. */
+export async function setFreeClanPerks(id: string, hasFreeClanPerks: boolean) {
+  await requireAdmin();
+
+  await db
+    .insert(supporters)
+    .values({ accountId: id, hasFreeClanPerks })
+    .onConflictDoUpdate({
+      target: supporters.accountId,
+      set: { hasFreeClanPerks },
+    });
+
+  return { hasFreeClanPerks };
 }

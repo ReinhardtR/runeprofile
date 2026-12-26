@@ -35,7 +35,8 @@ async function openSession(): Promise<Session> {
   const token = window.location.hash.slice(1);
   const params = new URLSearchParams(window.location.search);
   // Both work only once and are private, so they don't stay in the address bar.
-  window.history.replaceState(window.history.state, "", "/customize");
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, "", pathname);
 
   if (token) {
     try {
@@ -46,6 +47,13 @@ async function openSession(): Promise<Session> {
   }
 
   const [code, state] = [params.get("code"), params.get("state")];
+  const startedOn = sessionStorage.getItem(PATREON_RETURN_KEY);
+  sessionStorage.removeItem(PATREON_RETURN_KEY);
+  if (state && startedOn && startedOn !== pathname) {
+    window.location.replace(startedOn + search);
+    // The page is on its way out, so it only has to keep saying "Loading".
+    return new Promise(() => {});
+  }
   let problem = params.has("error")
     ? "Your Patreon wasn't connected."
     : undefined;
@@ -68,6 +76,14 @@ async function openSession(): Promise<Session> {
       problem: problem ?? (isLoggedOut ? undefined : getErrorMessage(error)),
     };
   }
+}
+
+/* Patreon always sends people back to /customize, wherever they came from. */
+const PATREON_RETURN_KEY = "patreon-return";
+
+export function goToPatreon(url: string) {
+  sessionStorage.setItem(PATREON_RETURN_KEY, window.location.pathname);
+  window.location.assign(url);
 }
 
 /* A look that isn't saved yet survives the trip to Patreon and back. */

@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useSetAtom } from "jotai";
-import { Search } from "lucide-react";
 import React from "react";
 
 import {
@@ -19,16 +17,16 @@ import {
   startPatreonConnect,
   stopCustomizing,
 } from "~/core/api";
-import Logo from "~/core/assets/misc/logo.png";
 import { PATREON_LINK } from "~/core/constants";
 import { ProfileView } from "~/features/profile/components";
 import { CharacterCard } from "~/features/profile/components/character/character-card";
 import { ProfileSearch } from "~/features/profile/search";
-import { isSearchDialogOpenAtom } from "~/features/search";
 import { BACKDROP_SCENES } from "~/features/supporter/backdrops";
+import { CustomizeLayout, Notice } from "~/features/supporter/customize-layout";
 import {
   customizeSessionQueryOptions,
   getErrorMessage,
+  goToPatreon,
   storeDraft,
   takeDraft,
 } from "~/features/supporter/customize-session";
@@ -54,38 +52,6 @@ export function CustomizePage() {
   );
 }
 
-/** Instead of the site's header, which would sit on top of the profile. */
-function TopRow({ className }: { className?: string }) {
-  const setIsSearchOpen = useSetAtom(isSearchDialogOpenAtom);
-  return (
-    <div className={cn("flex items-center justify-between", className)}>
-      <Link to="/" className="flex items-center gap-x-2">
-        <img src={Logo} alt="" width={42} height={42} />
-        <span className="flex flex-col text-lg font-black leading-none tracking-wide">
-          <span className="text-primary">RUNE</span>
-          <span className="text-secondary-foreground">PROFILE</span>
-        </span>
-      </Link>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Search for a player"
-        onClick={() => setIsSearchOpen(true)}
-      >
-        <Search className="size-4" />
-      </Button>
-    </div>
-  );
-}
-
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-[70vh] w-full flex-col items-center justify-center gap-y-4 text-muted-foreground">
-      {children}
-    </div>
-  );
-}
-
 function Editor({
   customization,
   problem,
@@ -100,77 +66,69 @@ function Editor({
     setLook((previous) => ({ ...previous, ...changes }));
 
   return (
-    <div className="flex min-h-screen max-lg:flex-col">
-      <TopRow className="bg-card px-5 py-3 lg:hidden" />
-      <aside className="flex shrink-0 flex-col gap-y-6 bg-card p-5 text-sm max-lg:order-2 lg:sticky lg:top-0 lg:h-screen lg:w-[320px] lg:overflow-y-auto lg:border-r">
-        <TopRow className="max-lg:hidden" />
-        {problem && (
-          <p
-            role="alert"
-            className="rounded-md border border-destructive p-3 text-foreground"
-          >
-            {problem}
-          </p>
-        )}
-        {customization ? (
-          <Account customization={customization} look={look} />
-        ) : (
-          <LoggedOut />
-        )}
-        <Choices
-          title="Backdrop"
-          options={BACKDROPS}
-          value={look.backdrop}
-          onChange={(backdrop) => update({ backdrop })}
-          render={(backdrop, label) => (
-            <span className="flex items-center gap-x-2">
-              <span
-                className="size-3 shrink-0 rounded-full"
-                style={{ background: BACKDROP_SCENES[backdrop].colors[1] }}
-              />
-              {label}
-            </span>
+    <CustomizeLayout
+      problem={problem}
+      sidebar={
+        <>
+          {customization ? (
+            <Account customization={customization} look={look} />
+          ) : (
+            <LoggedOut />
           )}
-        />
-        <Choices
-          title="Name effect"
-          options={NAME_EFFECTS}
-          value={look.nameEffect}
-          onChange={(nameEffect) => update({ nameEffect })}
-          render={(nameEffect, label) => (
-            <span className="font-runescape text-lg font-bold leading-none solid-text-shadow">
-              <StyledName username={label} effect={nameEffect} />
-            </span>
-          )}
-        />
-        <Choices
-          title="Panel theme"
-          options={PANEL_THEMES}
-          value={look.panelTheme}
-          onChange={(panelTheme) => update({ panelTheme })}
-          render={(panelTheme, label) => (
-            <>
-              <span
-                className="pointer-events-none relative mb-1 block h-12 overflow-hidden"
-                aria-hidden
-              >
-                <PanelThemeProvider value={panelTheme}>
-                  <Panel className="absolute left-2 top-2 h-32 w-60" />
-                </PanelThemeProvider>
+          <Choices
+            title="Backdrop"
+            options={BACKDROPS}
+            value={look.backdrop}
+            onChange={(backdrop) => update({ backdrop })}
+            render={(backdrop, label) => (
+              <span className="flex items-center gap-x-2">
+                <span
+                  className="size-3 shrink-0 rounded-full"
+                  style={{ background: BACKDROP_SCENES[backdrop].colors[1] }}
+                />
+                {label}
               </span>
-              {label}
-            </>
-          )}
-        />
-      </aside>
-      <main className="min-w-0 flex-1 overflow-x-clip lg:flex lg:items-center">
-        <Preview
-          username={customization?.username ?? EXAMPLE_PLAYER}
-          badge={customization?.badge ?? "supporter"}
-          look={look}
-        />
-      </main>
-    </div>
+            )}
+          />
+          <Choices
+            title="Name effect"
+            options={NAME_EFFECTS}
+            value={look.nameEffect}
+            onChange={(nameEffect) => update({ nameEffect })}
+            render={(nameEffect, label) => (
+              <span className="font-runescape text-lg font-bold leading-none solid-text-shadow">
+                <StyledName username={label} effect={nameEffect} />
+              </span>
+            )}
+          />
+          <Choices
+            title="Panel theme"
+            options={PANEL_THEMES}
+            value={look.panelTheme}
+            onChange={(panelTheme) => update({ panelTheme })}
+            render={(panelTheme, label) => (
+              <>
+                <span
+                  className="pointer-events-none relative mb-1 block h-12 overflow-hidden"
+                  aria-hidden
+                >
+                  <PanelThemeProvider value={panelTheme}>
+                    <Panel className="absolute left-2 top-2 h-32 w-60" />
+                  </PanelThemeProvider>
+                </span>
+                {label}
+              </>
+            )}
+          />
+        </>
+      }
+    >
+      <Preview
+        username={customization?.username ?? EXAMPLE_PLAYER}
+        badge={customization?.badge ?? "supporter"}
+        look={look}
+      />
+    </CustomizeLayout>
   );
 }
 
@@ -227,7 +185,7 @@ function Account({
     mutationFn: startPatreonConnect,
     onSuccess: ({ url }) => {
       storeDraft(look);
-      window.location.assign(url);
+      goToPatreon(url);
     },
   });
 

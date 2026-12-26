@@ -1,3 +1,4 @@
+export { type ClanBranding, getClanBranding } from "./clan-branding";
 export { ClanExample } from "./clan-example";
 export {
   ClanFeed,

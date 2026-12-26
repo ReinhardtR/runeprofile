@@ -20,8 +20,8 @@ import { Ban, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { DeleteDialog } from "./DeleteDialog";
-import { EarlySupporterButton } from "./EarlySupporterButton";
 import { EditAccountDialog } from "./EditAccountDialog";
+import { EarlySupporterButton, FreeClanPerksButton } from "./PerkButtons";
 import { ResyncButton } from "./ResyncButton";
 
 interface AccountRow {
@@ -35,6 +35,7 @@ interface AccountRow {
   groupName: string | null;
   forceResync: boolean;
   isEarlySupporter: boolean;
+  hasFreeClanPerks: boolean;
   updatedAt: string;
   pendingUsername: string | null;
   holderUsername: string | null;
@@ -179,6 +180,11 @@ export function ResultsTable({
                   id={r.id}
                   username={r.username}
                   isEarlySupporter={r.isEarlySupporter}
+                />
+                <FreeClanPerksButton
+                  id={r.id}
+                  username={r.username}
+                  hasFreeClanPerks={r.hasFreeClanPerks}
                 />
                 <Button variant="outline" size="sm" asChild>
                   <Link

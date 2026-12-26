@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { drizzle } from "@runeprofile/db";
 
+import { getClanPage } from "~/lib/clan/clan-page";
 import { getClanActivities } from "~/lib/clan/get-clan-activities";
 import {
   getAllClanMembers,
@@ -37,15 +38,15 @@ export const clansRouter = newRouter()
       const { cursor, direction, limit } = c.req.valid("query");
       logFields(c, { clan_name: name });
 
-      const result = await getClanMembersWithPagination(db, name, {
-        cursor,
-        direction,
-        limit,
-      });
+      const [result, page] = await Promise.all([
+        getClanMembersWithPagination(db, name, { cursor, direction, limit }),
+        getClanPage(db, name),
+      ]);
 
       return c.json({
         ...result,
         name: result.members[0]?.clan.name ?? name,
+        page,
       });
     },
   )
