@@ -25,49 +25,65 @@ export const usePanelTheme = () => React.use(PanelThemeContext);
 export function PanelFrame({ theme }: { theme: PanelTheme }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const seed = React.useId();
-  const [isDrawn, setIsDrawn] = React.useState(false);
+  const [state, setState] = React.useState<"waiting" | "drawn" | "failed">(
+    "waiting",
+  );
 
   React.useEffect(() => {
     const canvas = ref.current;
     const panel = canvas?.parentElement;
     if (!canvas || !panel) return;
 
-    let isCurrent = true;
-    let size = "";
+    let observer: ResizeObserver | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const draw = async () => {
-      const { drawPanelFrame } =
-        await import("~/features/supporter/panel-frames/draw");
-      // Layout sizes, since the profile can be zoomed.
-      const { offsetWidth: width, offsetHeight: height } = panel;
-      const drawnFor = `${width}x${height}`;
-      if (!isCurrent || !width || !height || drawnFor === size) return;
-      size = drawnFor;
-      drawPanelFrame(canvas, theme, { width, height, seed });
-      setIsDrawn(true);
+    let isCurrent = true;
+    const fail = (error: unknown) => {
+      console.error("Couldn't draw the frame.", error);
+      if (isCurrent) setState("failed");
     };
-    const drawOrLog = () =>
-      draw().catch((error) => console.error("Couldn't draw the frame.", error));
 
-    const observer = new ResizeObserver(() => {
-      clearTimeout(timer);
-      // The old frame stretches along while the window is being resized.
-      timer = setTimeout(drawOrLog, size ? 150 : 0);
-    });
-    observer.observe(panel);
+    import("~/features/supporter/panel-frames/draw")
+      .then(({ drawPanelFrame }) => {
+        if (!isCurrent) return;
+        let drawn = { width: 0, height: 0 };
+        const draw = () => {
+          // Layout sizes, since the profile can be zoomed.
+          const { offsetWidth: width, offsetHeight: height } = panel;
+          if (!width || !height) return;
+          if (width === drawn.width && height === drawn.height) return;
+          drawn = { width, height };
+          try {
+            drawPanelFrame(canvas, theme, { width, height, seed });
+            setState("drawn");
+          } catch (error) {
+            fail(error);
+          }
+        };
+        observer = new ResizeObserver(() => {
+          clearTimeout(timer);
+          // While the window is being resized the old frame stretches along.
+          // New content only changes the height, and is drawn before it shows.
+          if (drawn.width && panel.offsetWidth !== drawn.width)
+            timer = setTimeout(draw, 150);
+          else draw();
+        });
+        observer.observe(panel);
+      })
+      .catch(fail);
     return () => {
       isCurrent = false;
       clearTimeout(timer);
-      observer.disconnect();
+      observer?.disconnect();
     };
   }, [theme, seed]);
 
+  // Without this the panel has its default frame.
+  if (state === "failed") return null;
   return (
     <canvas
       ref={ref}
       aria-hidden
-      className={cn("osrs-panel-frame", !isDrawn && "opacity-0")}
+      className={cn("osrs-panel-frame", state === "waiting" && "opacity-0")}
     />
   );
 }

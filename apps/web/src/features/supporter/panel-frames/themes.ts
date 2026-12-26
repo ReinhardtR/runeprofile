@@ -113,6 +113,7 @@ const RUNES = [
   ["###", ".#.", "#.#"],
 ];
 
+/** The rest of a theme is in scripts/ts-scripts/draw-panel-themes.ts. */
 export const PANEL_FRAMES: Record<PanelTheme, (r: Relief) => void> = {
   // Two dark rails with a groove. Worn smooth, bolted at the corners.
   iron(r) {

@@ -15,13 +15,14 @@
   .osrs-panel {
     border: 3px solid transparent;
     border-image: url("~/core/assets/osrs/frame.png") 30 / 15px repeat;
+    /* The color is for while the stone loads. */
     background: var(--osrs-stone, url("~/core/assets/osrs/stone.webp"))
-      padding-box;
+      padding-box var(--osrs-stone-color, transparent);
     font-family: var(--font-runescape);
   }
 
   /* A themed frame lies over the stone and under the content. */
-  .osrs-panel[data-panel-theme] {
+  .osrs-panel:has(> .osrs-panel-frame) {
     isolation: isolate;
     border-color: var(--osrs-dark-border);
     border-image: none;

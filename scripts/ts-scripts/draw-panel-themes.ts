@@ -187,6 +187,7 @@ async function drawKit(theme: PanelTheme) {
 
   return {
     "--osrs-stone": stoneUrl,
+    "--osrs-stone-color": css(stone),
     "--osrs-tile-top": css(lit(fill, 1.08)),
     "--osrs-tile-bottom": css(lit(fill, 0.94)),
     "--osrs-tile-hover-top": css(lit(hovered, 1.08)),
