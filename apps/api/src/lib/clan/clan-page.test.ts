@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { drizzle as pgliteDrizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import {
+  type MockInstance,
   afterEach,
   beforeAll,
   beforeEach,
@@ -32,6 +33,7 @@ vi.mock("@runeprofile/db", async (original) => ({
 const OWNER = "a".repeat(28);
 const DEPUTY = "b".repeat(28);
 
+let discord: MockInstance<typeof fetch>;
 const files = new Map<string, ArrayBuffer>();
 const bucket = {
   put: async (key: string, body: ArrayBuffer) => void files.set(key, body),
@@ -43,6 +45,7 @@ const bucket = {
 const env = {
   CUSTOMIZE_RATE_LIMIT: { limit: async () => ({ success: true }) },
   BUCKET: bucket,
+  CLAN_REVIEW_WEBHOOK_URL: "https://discord.com/api/webhooks/1/secret",
 } as unknown as Env;
 
 const app = newRouter()
@@ -151,6 +154,9 @@ beforeEach(async () => {
     { accountId: OWNER, patreonUserId: "u1", patreonTier: "clan" },
     { accountId: DEPUTY, patreonUserId: "u2", patreonTier: "clan" },
   ]);
+  discord = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => new Response(null, { status: 204 }));
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
@@ -246,6 +252,31 @@ describe("approval", () => {
     expect((await publicPage("the pax")).links).toEqual({
       twitch: "https://twitch.tv/pax",
     });
+  });
+
+  test("is asked for in our Discord once for each clan", async () => {
+    const cookie = await logIn(OWNER);
+    await save(cookie);
+    await save(cookie);
+    await setStatus("approved");
+    await save(cookie);
+    expect(discord).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(discord.mock.calls[0]![1]!.body as string);
+    expect(body.allowed_mentions).toEqual({ parse: [] });
+    expect(
+      body.embeds[0].fields.map((f: { value: string }) => f.value),
+    ).toEqual(["The Pax", "Owner"]);
+    expect(JSON.stringify(body)).not.toContain(OWNER);
+
+    // Another clan, with Discord down: it still saves, and the log has no URL.
+    await db.update(accounts).set({ clanName: "Other" });
+    discord.mockResolvedValue(new Response(null, { status: 404 }));
+    expect((await save(cookie)).body.status).toBe("pending");
+    expect(discord).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalled());
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+      "webhooks",
+    );
   });
 
   test("a blocked page is hidden and can't be changed", async () => {
