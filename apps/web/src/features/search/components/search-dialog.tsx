@@ -86,6 +86,7 @@ export const SearchDialog: React.FC = () => {
             searchQuery.data?.map((profile) => (
               <CommandItem
                 key={profile.username}
+                className="name-effect-flat"
                 value={profile.username}
                 onSelect={() =>
                   runCommand(() =>
