@@ -4,7 +4,6 @@ import { useAtom } from "jotai";
 import {
   Activity,
   Bot,
-  Heart,
   LoaderCircle,
   SearchIcon,
   X,
@@ -23,7 +22,7 @@ import {
 } from "~/features/profile/components/hiscores";
 import { ProfileActivities } from "~/features/profile/components/profile-activities";
 import { isSearchDialogOpenAtom } from "~/features/search";
-import { DiscordIcon } from "~/shared/components/icons";
+import { DiscordIcon, PatreonIcon } from "~/shared/components/icons";
 import { Button, ButtonProps } from "~/shared/components/ui/button";
 import { ScrollArea } from "~/shared/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetTitle } from "~/shared/components/ui/sheet";
@@ -129,7 +128,7 @@ export function ProfileSidePanel({
           onClick={() => window.open(PATREON_LINK, "_blank")}
           role="link"
         >
-          <Heart className="size-6 group-hover:text-primary-foreground" />
+          <PatreonIcon className="size-5 group-hover:text-primary-foreground" />
         </SidePanelButton>
       </div>
       <SidePanelSheet

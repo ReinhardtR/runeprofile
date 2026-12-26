@@ -16,6 +16,7 @@ import SkillsIcon from "~/core/assets/icons/skills.png";
 import HeroImage from "~/core/assets/misc/hero-image.png";
 import RuneLiteLogo from "~/core/assets/misc/runelite-logo.png";
 import PgnProfileSnapshot from "~/core/assets/pgn-profile-snapshot.json";
+import { PATREON_LINK } from "~/core/constants";
 import { ClanExample } from "~/features/clan";
 import {
   EventHero,
@@ -26,6 +27,7 @@ import { ProfileView } from "~/features/profile/components";
 import { ProfileSearch } from "~/features/profile/search";
 import { isSearchDialogOpenAtom } from "~/features/search";
 import { Footer } from "~/layouts";
+import { PatreonIcon } from "~/shared/components/icons";
 import { Button } from "~/shared/components/ui/button";
 import { Separator } from "~/shared/components/ui/separator";
 import { cn, numberWithDelimiter } from "~/shared/utils";
@@ -176,6 +178,15 @@ function DefaultHero({
           <Bot className="h-5 w-5" />
           <span>Discord Bot</span>
         </Link>
+        <a
+          href={PATREON_LINK}
+          target="_blank"
+          rel="noreferrer"
+          className="flex h-12 transform items-center justify-center space-x-2 rounded-full border border-secondary-foreground bg-black/75 px-4 py-1.5 font-medium shadow transition-all hover:scale-110"
+        >
+          <PatreonIcon className="h-4 w-4" />
+          <span>Patreon</span>
+        </a>
       </div>
 
       <div className="absolute inset-0 z-20 bg-primary/90">

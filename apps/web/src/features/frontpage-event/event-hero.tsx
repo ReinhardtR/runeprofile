@@ -14,7 +14,9 @@ import EventLoopAv1 from "~/core/assets/misc/fractured-archive-loop-av1.mp4";
 import EventLoopH264 from "~/core/assets/misc/fractured-archive-loop-h264.mp4";
 import Logo from "~/core/assets/misc/logo.png";
 import RuneLiteLogo from "~/core/assets/misc/runelite-logo.png";
+import { PATREON_LINK } from "~/core/constants";
 import { isSearchDialogOpenAtom } from "~/features/search";
+import { PatreonIcon } from "~/shared/components/icons";
 import { Button } from "~/shared/components/ui/button";
 import { Separator } from "~/shared/components/ui/separator";
 import { cn, numberWithDelimiter } from "~/shared/utils";
@@ -128,6 +130,15 @@ export function EventHero({ event }: { event: FrontpageEvent }) {
                 <Bot className="h-5 w-5" />
                 <span>Discord Bot</span>
               </Link>
+              <a
+                href={PATREON_LINK}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-12 items-center justify-center space-x-2 rounded-2xl border border-secondary-foreground bg-black/75 px-4 py-1.5 font-medium shadow"
+              >
+                <PatreonIcon className="h-4 w-4" />
+                <span>Patreon</span>
+              </a>
             </div>
           </div>
         </div>
