@@ -74,6 +74,10 @@ When the limit is exceeded, the API returns a \`429 Too Many Requests\` response
 
 Responses are cached for at least 1 minute, so repeated requests for the same resource will return identical data. There is no benefit to polling more frequently than once per minute.
 
+## Times
+
+All times are in UTC. Times in responses have no timezone marker, like \`2026-12-27 16:33:30.796169\`, so tell your date library that they are UTC. In JavaScript: \`new Date(time.replace(" ", "T") + "Z")\`.
+
 ## Authentication
 
 Pass your API key via the \`X-API-Key\` header. Keys are optional — all endpoints work without one, just at a lower rate limit. Join the Discord to request an API key or inquire about partner access.
