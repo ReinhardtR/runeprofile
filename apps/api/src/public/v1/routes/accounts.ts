@@ -38,6 +38,12 @@ import {
   toCombatAchievementAccount,
 } from "@runeprofile/runescape";
 
+import {
+  getBossRecords,
+  resolveNonHiscoreKillCounts,
+  resolvePersonalBestTables,
+  resolvePersonalBests,
+} from "~/lib/boss-records/boss-records";
 import { STATUS } from "~/lib/status";
 
 import { createV1App } from "../app";
@@ -199,6 +205,24 @@ function formatCombatAchievements(
     completed: combatMap.get(tier.id) ?? 0,
     total: getCombatAchievementTierTaskCount(tier.id, caAccount) ?? 0,
   }));
+}
+
+/** Unknown without varps: the legacy counts don't say which tasks were done. */
+function getCombatAchievementProgress(
+  caAccount: CombatAchievementAccount,
+  varpData: Record<string, number> | null,
+) {
+  if (!varpData) return { points: null, tierReached: null };
+  const points = calculateCombatAchievementPoints(
+    decodeCombatAchievements(varpData),
+    caAccount,
+  );
+  const tierId = getCombatAchievementTierReached(points, caAccount);
+  return {
+    points,
+    tierReached:
+      COMBAT_ACHIEVEMENT_TIERS.find((tier) => tier.id === tierId)?.name ?? null,
+  };
 }
 
 function formatCollectionLog(itemRows: { id: number; quantity: number }[]) {
@@ -402,7 +426,7 @@ const getFullProfileRoute = createRoute({
   tags: ["Accounts"],
   summary: "Full profile",
   description:
-    "Returns the complete account profile including skills, quests, collection log, achievement diaries, and combat achievements in a single response. This is a heavy endpoint — prefer the individual endpoints unless you need all data at once.",
+    "Returns the complete account profile including skills, quests, collection log, achievement diaries, combat achievements, personal bests and kill counts in a single response. This is a heavy endpoint — prefer the individual endpoints unless you need all data at once.",
   request: {
     params: z.object({ username: UsernameParam }),
   },
@@ -519,11 +543,14 @@ export const accountsRouter = createV1App()
     });
 
     // Combat achievements
+    const caAccount = toCombatAchievementAccount(account);
+    const varps = varpRow?.varps ?? null;
     const combatAchievements = formatCombatAchievements(
       combatRows,
-      toCombatAchievementAccount(account),
-      varpRow?.varps ?? null,
+      caAccount,
+      varps,
     );
+    const caProgress = getCombatAchievementProgress(caAccount, varps);
 
     return c.json(
       {
@@ -542,6 +569,8 @@ export const accountsRouter = createV1App()
         },
         collectionLog: { obtained: clogObtained, total: totalClogItems },
         combatAchievements,
+        combatAchievementPoints: caProgress.points,
+        combatAchievementTierReached: caProgress.tierReached,
         achievementDiaries,
         createdAt: account.createdAt,
         updatedAt: account.updatedAt,
@@ -638,13 +667,18 @@ export const accountsRouter = createV1App()
       }),
     ]);
 
+    const caAccount = toCombatAchievementAccount(account);
+    const varps = varpRow?.varps ?? null;
+    const { points, tierReached } = getCombatAchievementProgress(
+      caAccount,
+      varps,
+    );
+
     return c.json(
       {
-        data: formatCombatAchievements(
-          combatRows,
-          toCombatAchievementAccount(account),
-          varpRow?.varps ?? null,
-        ),
+        totalPoints: points,
+        tierReached,
+        data: formatCombatAchievements(combatRows, caAccount, varps),
       },
       STATUS.OK,
       CACHE_HEADER,
@@ -718,33 +752,45 @@ export const fullProfileRouter = createV1App().openapi(
       );
     }
 
-    const [skillRows, questRows, itemRows, diaryRows, combatRows, varpRow] =
-      await Promise.all([
-        db.query.skills.findMany({
-          where: eq(skillsTable.accountId, account.id),
-          columns: { name: true, xp: true },
-        }),
-        db.query.quests.findMany({
-          where: eq(questsTable.accountId, account.id),
-          columns: { id: true, state: true },
-        }),
-        db.query.items.findMany({
-          where: eq(items.accountId, account.id),
-          columns: { id: true, quantity: true },
-        }),
-        db.query.achievementDiaryTiers.findMany({
-          where: eq(achievementDiaryTiersTable.accountId, account.id),
-          columns: { areaId: true, tier: true, completedCount: true },
-        }),
-        db.query.combatAchievementTiers.findMany({
-          where: eq(combatAchievementTiersTable.accountId, account.id),
-          columns: { id: true, completedCount: true },
-        }),
-        db.query.combatAchievementVarps.findFirst({
-          where: eq(combatAchievementVarpsTable.accountId, account.id),
-          columns: { varps: true },
-        }),
-      ]);
+    const [
+      skillRows,
+      questRows,
+      itemRows,
+      diaryRows,
+      combatRows,
+      varpRow,
+      records,
+    ] = await Promise.all([
+      db.query.skills.findMany({
+        where: eq(skillsTable.accountId, account.id),
+        columns: { name: true, xp: true },
+      }),
+      db.query.quests.findMany({
+        where: eq(questsTable.accountId, account.id),
+        columns: { id: true, state: true },
+      }),
+      db.query.items.findMany({
+        where: eq(items.accountId, account.id),
+        columns: { id: true, quantity: true },
+      }),
+      db.query.achievementDiaryTiers.findMany({
+        where: eq(achievementDiaryTiersTable.accountId, account.id),
+        columns: { areaId: true, tier: true, completedCount: true },
+      }),
+      db.query.combatAchievementTiers.findMany({
+        where: eq(combatAchievementTiersTable.accountId, account.id),
+        columns: { id: true, completedCount: true },
+      }),
+      db.query.combatAchievementVarps.findFirst({
+        where: eq(combatAchievementVarpsTable.accountId, account.id),
+        columns: { varps: true },
+      }),
+      getBossRecords(db, account.id),
+    ]);
+
+    const caAccount = toCombatAchievementAccount(account);
+    const varps = varpRow?.varps ?? null;
+    const caProgress = getCombatAchievementProgress(caAccount, varps);
 
     return c.json(
       {
@@ -758,9 +804,14 @@ export const fullProfileRouter = createV1App().openapi(
         achievementDiaries: formatAchievementDiaries(diaryRows),
         combatAchievements: formatCombatAchievements(
           combatRows,
-          toCombatAchievementAccount(account),
-          varpRow?.varps ?? null,
+          caAccount,
+          varps,
         ),
+        combatAchievementPoints: caProgress.points,
+        combatAchievementTierReached: caProgress.tierReached,
+        personalBests: resolvePersonalBests(records),
+        personalBestTables: resolvePersonalBestTables(records),
+        killCounts: resolveNonHiscoreKillCounts(records),
         createdAt: account.createdAt,
         updatedAt: account.updatedAt,
       },

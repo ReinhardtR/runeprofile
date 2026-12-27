@@ -1,5 +1,10 @@
 import { z } from "@hono/zod-openapi";
 
+import {
+  KillCountSchema,
+  PersonalBestSchema,
+  PersonalBestTableSchema,
+} from "./boss-records";
 import { AccountTypeSchema } from "./shared";
 
 export const SkillSchema = z
@@ -66,6 +71,17 @@ export const CombatAchievementTierSchema = z
   })
   .openapi("CombatAchievementTier");
 
+const CombatAchievementProgress = {
+  combatAchievementPoints: z.number().nullable().openapi({
+    description:
+      "Total combat achievement points earned, excluding exempt tasks. Null when the player's plugin hasn't reported their tasks yet.",
+  }),
+  combatAchievementTierReached: z.string().nullable().openapi({
+    description:
+      "Highest tier name where the points threshold is met, null when none or unknown",
+  }),
+};
+
 export const ClanInfoSchema = z
   .object({
     name: z.string(),
@@ -114,6 +130,7 @@ export const AccountSummarySchema = z
       }),
     }),
     combatAchievements: z.array(CombatAchievementTierSchema),
+    ...CombatAchievementProgress,
     achievementDiaries: z.array(
       z.object({
         areaId: z.number(),
@@ -140,7 +157,11 @@ export const AchievementDiariesResponseSchema = z
   .openapi("AchievementDiariesResponse");
 
 export const CombatAchievementsResponseSchema = z
-  .object({ data: z.array(CombatAchievementTierSchema) })
+  .object({
+    totalPoints: CombatAchievementProgress.combatAchievementPoints,
+    tierReached: CombatAchievementProgress.combatAchievementTierReached,
+    data: z.array(CombatAchievementTierSchema),
+  })
   .openapi("CombatAchievementsResponse");
 
 export const CombatAchievementTaskSchema = z
@@ -229,7 +250,13 @@ export const FullProfileSchema = z
       ),
     }),
     combatAchievements: z.array(CombatAchievementTierSchema),
+    ...CombatAchievementProgress,
     achievementDiaries: z.array(AchievementDiaryAreaSchema),
+    personalBests: z.array(PersonalBestSchema),
+    personalBestTables: z.array(PersonalBestTableSchema),
+    killCounts: z.array(KillCountSchema).openapi({
+      description: "Collection log counts that the hiscores don't have",
+    }),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
   })

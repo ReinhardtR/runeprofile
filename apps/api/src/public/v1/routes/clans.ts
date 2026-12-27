@@ -20,10 +20,11 @@ import { drizzle } from "@runeprofile/db";
 import {
   AccountTypes,
   type ActivityEvent,
-  ActivityEventTypeSchema,
-  type ActivityEventTypeValue,
+  COLLECTION_LOG_ITEMS,
 } from "@runeprofile/runescape";
 
+import { getClanPage } from "~/lib/clan/clan-page";
+import { type ClanMoment, getClanMoments } from "~/lib/clan/get-clan-moments";
 import { decodeCursor, encodeCursor } from "~/lib/helpers";
 import { STATUS } from "~/lib/status";
 
@@ -32,8 +33,13 @@ import {
   ClanActivitiesResponseSchema,
   type ClanActivity,
 } from "../schemas/activities";
-import { ClanResponseSchema } from "../schemas/clans";
 import {
+  ClanHighlightsResponseSchema,
+  ClanResponseSchema,
+} from "../schemas/clans";
+import {
+  ActivitiesLimitQuery,
+  ActivityTypesQuery,
   BadRequestResponse,
   ClanNameParam,
   CursorQuery,
@@ -48,8 +54,6 @@ import { CACHE_HEADER, enrichActivity } from "../shared";
 
 const MAX_MEMBERS_LIMIT = 100;
 const DEFAULT_MEMBERS_LIMIT = 50;
-const MAX_ACTIVITIES_LIMIT = 50;
-const DEFAULT_ACTIVITIES_LIMIT = 20;
 
 const MembersLimitQuery = z.coerce
   .number()
@@ -61,46 +65,6 @@ const MembersLimitQuery = z.coerce
   .openapi({
     param: { name: "limit", in: "query" },
     description: `Number of members per page (max ${MAX_MEMBERS_LIMIT})`,
-  });
-
-const ActivitiesLimitQuery = z.coerce
-  .number()
-  .int()
-  .min(1)
-  .max(MAX_ACTIVITIES_LIMIT)
-  .optional()
-  .default(DEFAULT_ACTIVITIES_LIMIT)
-  .openapi({
-    param: { name: "limit", in: "query" },
-    description: `Number of activities per page (max ${MAX_ACTIVITIES_LIMIT})`,
-  });
-
-const ActivityTypesQuery = z
-  .string()
-  .optional()
-  .transform((val) => {
-    if (!val) return undefined;
-    const types = val
-      .split(",")
-      .filter(
-        (t): t is ActivityEventTypeValue =>
-          ActivityEventTypeSchema.safeParse(t).success,
-      );
-    return types.length > 0 ? types : undefined;
-  })
-  .openapi({
-    param: {
-      name: "activityTypes",
-      in: "query",
-      style: "form",
-      explode: false,
-    },
-    description: "Comma-separated list of activity types to filter by.",
-    type: "array",
-    items: {
-      type: "string",
-      enum: ActivityEventTypeSchema.options,
-    },
   });
 
 // --- Route: GET /clans/:name ---
@@ -166,6 +130,85 @@ const getClanActivitiesRoute = createRoute({
   },
 });
 
+// --- Route: GET /clans/:name/highlights ---
+const getClanHighlightsRoute = createRoute({
+  method: "get",
+  path: "/clans/{name}/highlights",
+  tags: ["Clans"],
+  summary: "Highlights",
+  description:
+    "Returns the clan's standouts of the last 7 days: the biggest drop, the rarest drop, the newest pet, and who made the most money and got the most collection log items. Kinds nobody qualifies for are left out. Can be up to an hour old.",
+  request: { params: z.object({ name: ClanNameParam }) },
+  responses: {
+    200: {
+      content: { "application/json": { schema: ClanHighlightsResponseSchema } },
+      description: "Clan highlights",
+    },
+    400: BadRequestResponse,
+    404: {
+      content: { "application/json": { schema: ErrorSchema } },
+      description: "Clan not found",
+    },
+    429: RateLimitResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+const clanImageUrl = (requestUrl: string, fileName: string | null) =>
+  fileName && new URL(`/clan-images/${fileName}`, requestUrl).href;
+
+const collectionLogItem = (id: number) => ({
+  id,
+  name: COLLECTION_LOG_ITEMS[id] ?? null,
+});
+
+function formatHighlight(moment: ClanMoment) {
+  // Picked by hand: the member also holds supporter perks.
+  const { username, accountType, clan } = moment.member;
+  const member = { username, accountType, clan };
+  switch (moment.kind) {
+    case "biggest_drop": {
+      const { kind, value, itemId, itemName } = moment;
+      return {
+        kind,
+        member,
+        item: { id: itemId, name: itemName ?? null },
+        value,
+      };
+    }
+    case "rarest_drop":
+      return {
+        kind: moment.kind,
+        member,
+        item: collectionLogItem(moment.itemId),
+        oneIn: moment.value,
+      };
+    case "new_pet":
+      return {
+        kind: moment.kind,
+        member,
+        item: collectionLogItem(moment.itemId),
+      };
+    case "most_money":
+      return {
+        kind: moment.kind,
+        member,
+        totalValue: moment.value,
+        drops: moment.drops.map(({ itemId, itemName, value }) => ({
+          id: itemId,
+          name: itemName ?? null,
+          value,
+        })),
+      };
+    case "most_log_slots":
+      return {
+        kind: moment.kind,
+        member,
+        items: moment.itemIds.map(collectionLogItem),
+      };
+  }
+}
+
 // --- Register routes ---
 export const clansRouter = createV1App()
   // GET /clans/:name
@@ -206,7 +249,7 @@ export const clansRouter = createV1App()
       ? and(clanCondition, cursorCondition)
       : clanCondition;
 
-    const [fetchedMembers, totalResult] = await Promise.all([
+    const [fetchedMembers, totalResult, page] = await Promise.all([
       db
         .select({
           accountType: accounts.accountType,
@@ -231,6 +274,7 @@ export const clansRouter = createV1App()
         .select({ count: count(accounts.username) })
         .from(accounts)
         .where(clanCondition),
+      getClanPage(db, name),
     ]);
 
     const total = totalResult[0]?.count ?? 0;
@@ -299,12 +343,47 @@ export const clansRouter = createV1App()
       {
         name: clanName,
         total,
+        page: page && {
+          logoUrl: clanImageUrl(c.req.url, page.logo),
+          bannerUrl: clanImageUrl(c.req.url, page.banner),
+          links: page.links,
+        },
         members: formattedMembers,
         nextCursor,
         prevCursor,
         hasMore,
         hasPrev,
       },
+      STATUS.OK,
+      CACHE_HEADER,
+    );
+  })
+  // GET /clans/:name/highlights
+  .openapi(getClanHighlightsRoute, async (c) => {
+    const { name } = c.req.valid("param");
+    const db = drizzle(c.env.HYPERDRIVE);
+
+    // Also keeps made-up names from filling the highlights' KV cache.
+    const member = await db.query.accounts.findFirst({
+      where: eq(lower(accounts.clanName), name.toLowerCase()),
+      columns: { username: true },
+    });
+    if (!member) {
+      return c.json(
+        { error: "Clan not found", code: "NOT_FOUND" },
+        STATUS.NOT_FOUND,
+      );
+    }
+
+    const { moments } = await getClanMoments({
+      db,
+      kv: c.env.KV,
+      clanName: name,
+      waitUntil: (promise) => c.executionCtx.waitUntil(promise),
+    });
+
+    return c.json(
+      { data: moments.map(formatHighlight) },
       STATUS.OK,
       CACHE_HEADER,
     );

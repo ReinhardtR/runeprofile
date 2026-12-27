@@ -1,5 +1,13 @@
 import { z } from "@hono/zod-openapi";
 
+import {
+  ActivityEventTypeSchema,
+  type ActivityEventTypeValue,
+} from "@runeprofile/runescape";
+
+const MAX_ACTIVITIES_LIMIT = 50;
+const DEFAULT_ACTIVITIES_LIMIT = 20;
+
 export const ErrorSchema = z
   .object({
     error: z.string(),
@@ -25,6 +33,55 @@ export const ClanNameParam = z
     param: { name: "name", in: "path" },
     example: "The Pax",
     description: "The clan name",
+  });
+
+export const GroupNameParam = z
+  .string()
+  .min(1)
+  .max(100)
+  .openapi({
+    param: { name: "name", in: "path" },
+    description: "The Group Ironman group name",
+  });
+
+export const ActivitiesLimitQuery = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(MAX_ACTIVITIES_LIMIT)
+  .optional()
+  .default(DEFAULT_ACTIVITIES_LIMIT)
+  .openapi({
+    param: { name: "limit", in: "query" },
+    description: `Number of activities per page (max ${MAX_ACTIVITIES_LIMIT})`,
+  });
+
+export const ActivityTypesQuery = z
+  .string()
+  .optional()
+  .transform((val) => {
+    if (!val) return undefined;
+    const types = val
+      .split(",")
+      .filter(
+        (t): t is ActivityEventTypeValue =>
+          ActivityEventTypeSchema.safeParse(t).success,
+      );
+    return types.length > 0 ? types : undefined;
+  })
+  .openapi({
+    param: {
+      name: "activityTypes",
+      in: "query",
+      style: "form",
+      explode: false,
+    },
+    description: "Comma-separated list of activity types to filter by.",
+    type: "array",
+    items: {
+      type: "string",
+      enum: ActivityEventTypeSchema.options,
+    },
   });
 
 export const CursorQuery = z
@@ -90,6 +147,11 @@ export const BadRequestResponse = {
 export const NotFoundResponse = {
   content: errorContent,
   description: "Resource not found",
+} as const;
+
+export const AccountNotFoundResponse = {
+  content: errorContent,
+  description: "Account not found",
 } as const;
 
 export const RateLimitResponse = {
