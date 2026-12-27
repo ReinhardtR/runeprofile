@@ -26,3 +26,12 @@ test("a cursor from before that still works", () => {
     "2026-12-26T11:18:42.935Z",
   );
 });
+
+test("a cursor keeps names with an underscore, space or dash", () => {
+  for (const username of ["a_b", "a b", "a-b", "_"]) {
+    const cursor = encodeCursor({ clanRank: "126", username });
+    expect(decodeCursor(cursor)).toEqual({ clanRank: "126", username });
+  }
+  // From before names were escaped.
+  expect(decodeCursor("r-3i_u-Zezima B")?.username).toBe("Zezima B");
+});

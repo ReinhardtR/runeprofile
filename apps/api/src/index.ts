@@ -43,8 +43,10 @@ export const app = newRouter()
   // The public API has its own, for any website. This one would answer the
   // browser's preflight before that gets to.
   .use("*", (c, next) =>
-    c.req.path.startsWith("/v1/") ? next() : siteCors(c, next),
+    /^\/(v1|clan-images)\//.test(c.req.path) ? next() : siteCors(c, next),
   )
+  // The public API links to these.
+  .use("/clan-images/*", cors({ origin: "*" }))
   .use(wideEventLogger)
   .route("/v1", publicApiV1)
   .route("/profiles", profilesRouter)

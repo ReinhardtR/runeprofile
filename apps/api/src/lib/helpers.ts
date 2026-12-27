@@ -103,6 +103,11 @@ function encodeCursorValue(key: string, value: string) {
     return uuidToBase62(value);
   }
 
+  // A name can hold the "_" that separates the fields.
+  if (key === "username") {
+    return encodeURIComponent(value).replace(/_/g, "%5F");
+  }
+
   if (key === "clanRank") {
     const parsed = Number.parseInt(value, 10);
     return Number.isNaN(parsed) ? value : parsed.toString(36);
@@ -119,6 +124,10 @@ function encodeCursorValue(key: string, value: string) {
 function decodeCursorValue(key: string, value: string) {
   if (key === "id") {
     return base62ToUuid(value);
+  }
+
+  if (key === "username") {
+    return decodeURIComponent(value);
   }
 
   if (key === "clanRank") {
