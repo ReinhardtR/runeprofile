@@ -213,8 +213,52 @@ test("a group's activities page both ways", async () => {
     `${feed}&direction=prev&cursor=${second.body.prevCursor}`,
   );
   expect(back.body.activities).toEqual(first.body.activities);
+  const nearest = await get(
+    `${feed}&direction=prev&cursor=${third.body.prevCursor}`,
+  );
+  expect(nearest.body.activities).toEqual(second.body.activities);
   const drops = await get(`${feed}&activityTypes=valuable_drop`);
   expect(types(drops)).toEqual(["valuable_drop"]);
+});
+
+test("every feed goes back to the page right before", async () => {
+  for (const [url, list] of [
+    ["/accounts/alice/activities?limit=1", "activities"],
+    ["/clans/clan/activities?limit=1", "activities"],
+  ] as const) {
+    const pages = [await get(url)];
+    for (let i = 0; i < 2; i++) {
+      pages.push(await get(`${url}&cursor=${pages[i]!.body.nextCursor}`));
+    }
+    const back = await get(
+      `${url}&direction=prev&cursor=${pages[2]!.body.prevCursor}`,
+    );
+    expect(back.body[list]).toEqual(pages[1]!.body[list]);
+  }
+});
+
+test("a clan's members go back to the page right before", async () => {
+  const extra = ["Cat", "Dan"].map((username, i) => ({
+    id: username.repeat(10).slice(0, 28),
+    username,
+    accountType: 0,
+    clanName: "Big",
+    clanRank: 10 - i,
+    clanIcon: 1,
+    clanTitle: "Member",
+  }));
+  await db
+    .insert(schema.accounts)
+    .values([
+      ...extra,
+      { ...extra[0]!, id: "e".repeat(28), username: "Eve", clanRank: 1 },
+    ]);
+  const third = await get("/clans/big?limit=1&cursor=r-9_u-Dan");
+  expect(third.body.members[0].username).toBe("Eve");
+  const back = await get(
+    `/clans/big?limit=1&direction=prev&cursor=${third.body.prevCursor}`,
+  );
+  expect(back.body.members[0].username).toBe("Dan");
 });
 
 test("valuable drops outside the collection log have a name", async () => {

@@ -106,15 +106,15 @@ export async function getClanMembersWithPagination(
 
   let filteredMembers = fetchedMembers;
 
-  // If going backwards, reverse the results to maintain original order
-  if (direction === "prev") {
-    filteredMembers = filteredMembers.reverse();
-  }
-
   // Determine if there are more results in the current query direction
   const hasMoreInDirection = filteredMembers.length > limit;
   if (hasMoreInDirection) {
     filteredMembers = filteredMembers.slice(0, limit);
+  }
+
+  // If going backwards, reverse the results to maintain original order
+  if (direction === "prev") {
+    filteredMembers = filteredMembers.reverse();
   }
 
   // Determine cursors

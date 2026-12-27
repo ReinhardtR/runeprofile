@@ -286,11 +286,13 @@ export const clansRouter = createV1App()
       );
     }
 
-    let members =
-      direction === "prev" ? fetchedMembers.reverse() : fetchedMembers;
+    let members = fetchedMembers;
     const hasMoreInDirection = members.length > limit;
     if (hasMoreInDirection) {
       members = members.slice(0, limit);
+    }
+    if (direction === "prev") {
+      members = members.reverse();
     }
 
     const firstItem = members[0];
@@ -470,13 +472,13 @@ export const clansRouter = createV1App()
       )
       .limit(fetchLimit);
 
-    if (direction === "prev") {
-      rows = rows.reverse();
-    }
-
     const hasMoreInDirection = rows.length > limit;
     if (hasMoreInDirection) {
       rows = rows.slice(0, limit);
+    }
+
+    if (direction === "prev") {
+      rows = rows.reverse();
     }
 
     const firstItem = rows[0];

@@ -132,13 +132,13 @@ export const activitiesRouter = createV1App().openapi(
       )
       .limit(fetchLimit);
 
-    if (direction === "prev") {
-      rows = rows.reverse();
-    }
-
     const hasMoreInDirection = rows.length > limit;
     if (hasMoreInDirection) {
       rows = rows.slice(0, limit);
+    }
+
+    if (direction === "prev") {
+      rows = rows.reverse();
     }
 
     const firstItem = rows[0];

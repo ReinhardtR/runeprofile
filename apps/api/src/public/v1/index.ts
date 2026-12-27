@@ -25,7 +25,7 @@ import { modelsRouter } from "./routes/models";
 const v1 = createV1App();
 
 // --- Middleware ---
-v1.use("*", cors({ origin: "*" }));
+v1.use("*", cors({ origin: "*", exposeHeaders: ["ETag"] }));
 v1.use("*", apiKeyMiddleware);
 v1.use("/accounts/*", v1RateLimiter);
 v1.use("/clans/*", v1RateLimiter);
