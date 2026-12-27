@@ -44,6 +44,7 @@ test("covers every hiscore boss once, with its Chat Commands keys", () => {
   ]);
   expect(KC_MILESTONE_BOSSES.get("Mimic")).toEqual(["mimic"]);
   expect(KC_MILESTONE_BOSSES.size).toBeGreaterThan(65);
+  expect(KC_MILESTONE_BOSSES.has("Clue Scrolls (all)")).toBe(false);
 });
 
 test("reads Chat Commands counts, ignoring unknown keys", () => {

@@ -327,10 +327,18 @@ describe("resolveNonHiscoreKillCounts", () => {
           "hallowed sepulchre": 310,
           // On the hiscores, so the website reads it there.
           zulrah: 50,
+          "guardians of the rift": 413,
+          // Read from the client by the plugin.
+          "gnome restaurant hard deliveries": 32,
           "some made up boss": 4,
         },
       }),
     ).toEqual([
+      {
+        page: "Gnome Restaurant",
+        label: "Gnome restaurant hard deliveries",
+        count: 32,
+      },
       {
         page: "Hallowed Sepulchre",
         label: "Grand Hallowed Coffins opened",

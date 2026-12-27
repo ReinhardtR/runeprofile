@@ -23,6 +23,11 @@ export type CollectionLogCounter = {
   extra?: boolean;
   keys?: string[];
   hiscore?: string;
+  /**
+   * The client variable that holds this count, so it needs no Chat Commands.
+   * Stored as the first of `keys`.
+   */
+  source?: { varp: number } | { varbit: number };
 };
 /**
  * A breakdown of personal bests the in-game page doesn't show, e.g. raid times
@@ -1774,7 +1779,9 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
             label: "Total clues completed",
             shortLabel: "KC",
             type: "kc",
+            keys: ["clue scrolls (all)"],
             hiscore: "Clue Scrolls (all)",
+            source: { varp: 1116 }, // COMPLETED_CLUES_TOTAL
           },
         ],
         aliases: ["shared rewards", "shared clue", "shared clues", "shared"],
@@ -1796,6 +1803,15 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
         items: [
           12703, 10548, 10550, 10549, 10547, 10551, 10555, 10552, 10553, 10589,
           10564,
+        ],
+        counters: [
+          {
+            label: "High-level Gambles",
+            shortLabel: "Gambles",
+            type: "kc",
+            keys: ["barbarian assault high-level gambles"],
+            source: { varbit: 4768 }, // BARBASSAULT_GAMBLECOUNT
+          },
         ],
         aliases: ["ba", "barb"],
       },
@@ -1832,6 +1848,22 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "Gnome Restaurant",
         items: [9469, 9470, 9472, 9475],
+        counters: [
+          {
+            label: "Gnome restaurant easy deliveries",
+            shortLabel: "Easy",
+            type: "kc",
+            keys: ["gnome restaurant easy deliveries"],
+            source: { varbit: 11960 }, // COLLECTION_ALUFT_EASY_DELIVERIES
+          },
+          {
+            label: "Gnome restaurant hard deliveries",
+            shortLabel: "Hard",
+            type: "kc",
+            keys: ["gnome restaurant hard deliveries"],
+            source: { varbit: 11961 }, // COLLECTION_ALUFT_HARD_DELIVERIES
+          },
+        ],
         aliases: ["gnome", "restaurant"],
       },
       {
@@ -1847,6 +1879,7 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
             type: "kc",
             keys: ["guardians of the rift"],
             hiscore: "Rifts closed",
+            source: { varp: 3397 }, // TOTAL_GOTR_KILLS
           },
         ],
         aliases: [
@@ -1917,6 +1950,15 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "Mastering Mixology",
         items: [29974, 29978, 29982, 29986, 29992, 29996, 30002],
+        counters: [
+          {
+            label: "Orders fulfilled",
+            shortLabel: "Orders",
+            type: "kc",
+            keys: ["mastering mixology"],
+            source: { varp: 4480 }, // TOTAL_MIXOLOGY_ORDERS
+          },
+        ],
         aliases: ["mixology", "mastering mix"],
       },
       {
@@ -2234,6 +2276,15 @@ export const COLLECTION_LOG_TABS: CollectionLogTab[] = [
       {
         name: "Tormented Demons",
         items: [29580, 29574, 29684],
+        counters: [
+          {
+            label: "Tormented Demon kills",
+            shortLabel: "KC",
+            type: "kc",
+            keys: ["tormented demon"],
+            source: { varp: 4240 }, // WGS_TORMENTED_DEMON_KILLCOUNT
+          },
+        ],
         aliases: ["td", "tds"],
       },
       {

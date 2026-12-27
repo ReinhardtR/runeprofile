@@ -1,5 +1,6 @@
 import { Database } from "@runeprofile/db";
 import {
+  CLIENT_KILL_COUNT_KEYS,
   HISCORE_LEADERBOARDS,
   HiscoreData,
   KcMilestoneEvent,
@@ -79,5 +80,17 @@ export async function checkHiscoreKillCounts(
   );
 }
 
-const hasKillCounts = (killCounts: Record<string, number> | undefined) =>
-  Object.keys(getBossKillCounts(killCounts ?? {})).length > 0;
+/**
+ * Whether Chat Commands reports kill counts. The few the plugin reads from the
+ * client itself say nothing about the other bosses, so they don't count.
+ */
+const hasKillCounts = (killCounts: Record<string, number> = {}) =>
+  Object.keys(
+    getBossKillCounts(
+      Object.fromEntries(
+        Object.entries(killCounts).filter(
+          ([key]) => !CLIENT_KILL_COUNT_KEYS.has(key),
+        ),
+      ),
+    ),
+  ).length > 0;
