@@ -16,9 +16,7 @@ import {
   ACHIEVEMENT_DIARIES,
   ACHIEVEMENT_DIARY_TIER_NAMES,
   AccountTypes,
-  COLLECTION_LOG_ITEMS,
   COLLECTION_LOG_ITEM_IDS,
-  COLLECTION_LOG_TABS,
   COMBAT_ACHIEVEMENT_TASKS,
   COMBAT_ACHIEVEMENT_TIERS,
   CombatAchievementAccount,
@@ -47,6 +45,7 @@ import {
 import { STATUS } from "~/lib/status";
 
 import { createV1App } from "../app";
+import { collectionLogFormatter } from "../format-collection-log";
 import {
   AccountSummarySchema,
   AchievementDiariesResponseSchema,
@@ -223,41 +222,6 @@ function getCombatAchievementProgress(
     tierReached:
       COMBAT_ACHIEVEMENT_TIERS.find((tier) => tier.id === tierId)?.name ?? null,
   };
-}
-
-function formatCollectionLog(itemRows: { id: number; quantity: number }[]) {
-  const itemMap = new Map(itemRows.map((i) => [i.id, i.quantity]));
-
-  const totalItems = COLLECTION_LOG_ITEM_IDS.length;
-  const totalObtained = COLLECTION_LOG_ITEM_IDS.filter(
-    (id) => (itemMap.get(id) ?? 0) > 0,
-  ).length;
-
-  const tabs = COLLECTION_LOG_TABS.map((tab) => {
-    const pages = tab.pages.map((page) => {
-      let pageObtained = 0;
-      const pageItems = page.items.map((itemId) => {
-        const quantity = itemMap.get(itemId) ?? 0;
-        if (quantity > 0) pageObtained++;
-        return {
-          id: itemId,
-          name: COLLECTION_LOG_ITEMS[itemId] ?? "Unknown",
-          quantity,
-        };
-      });
-      return {
-        name: page.name,
-        obtained: pageObtained,
-        total: page.items.length,
-        items: pageItems,
-      };
-    });
-    const tabObtained = pages.reduce((sum, p) => sum + p.obtained, 0);
-    const tabTotal = pages.reduce((sum, p) => sum + p.total, 0);
-    return { name: tab.name, obtained: tabObtained, total: tabTotal, pages };
-  });
-
-  return { obtained: totalObtained, total: totalItems, tabs };
 }
 
 // --- Route: GET /accounts/:username (summary) ---
@@ -800,7 +764,7 @@ export const fullProfileRouter = createV1App().openapi(
         groupName: account.groupName,
         skills: formatSkills(skillRows),
         quests: formatQuests(questRows),
-        collectionLog: formatCollectionLog(itemRows),
+        collectionLog: collectionLogFormatter(itemRows, records).formatAll(),
         achievementDiaries: formatAchievementDiaries(diaryRows),
         combatAchievements: formatCombatAchievements(
           combatRows,

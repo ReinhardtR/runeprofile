@@ -104,7 +104,12 @@ beforeAll(async () => {
   await db.insert(schema.bossRecords).values({
     accountId: ALICE,
     killCounts: { "hunter rumours": 12, "rude name": 5 },
-    personalBests: { zulrah: 55.2, "rude name": 1 },
+    personalBests: {
+      zulrah: 55.2,
+      "rude name": 1,
+      nightmare: 1000,
+      "nightmare 3 players": 900,
+    },
   });
   await db
     .insert(schema.combatAchievementVarps)
@@ -143,6 +148,7 @@ beforeAll(async () => {
 test("personal bests and kill counts, without the names we don't know", async () => {
   const bests = await get("/accounts/alice/personal-bests");
   expect(bests.body.data).toEqual([
+    expect.objectContaining({ page: "The Nightmare", seconds: 900 }),
     expect.objectContaining({ page: "Zulrah", seconds: 55.2 }),
   ]);
   const counts = await get("/accounts/alice/kill-counts");
@@ -154,12 +160,36 @@ test("personal bests and kill counts, without the names we don't know", async ()
   expect((await get("/accounts/nobody/kill-counts")).status).toBe(404);
 });
 
+test("collection log pages have the counters of the in-game page", async () => {
+  const log = "/accounts/alice/collection-log";
+  const page = await get(`${log}/bosses/zulrah`);
+  expect(page.body.counters).toEqual([
+    { label: expect.any(String), type: "kc", value: null },
+    { label: expect.any(String), type: "pb", value: 55.2 },
+  ]);
+  const inTabs = [
+    (await get(`${log}/bosses`)).body,
+    (await get(log)).body.tabs[0],
+    (await get("/accounts/alice/full")).body.collectionLog.tabs[0],
+  ];
+  for (const tab of inTabs) expect(tab.pages).toContainEqual(page.body);
+});
+
+test("a counter takes the fastest time of any team size, like the personal bests", async () => {
+  const { body } = await get(
+    "/accounts/alice/collection-log/bosses/the%20nightmare",
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const times = body.counters.map((c: any) => c.type === "pb" && c.value);
+  expect(times).toContain(900);
+});
+
 test("combat achievement points are null while unknown", async () => {
   const progress = { combatAchievementPoints: 0 };
   expect((await get("/accounts/alice")).body).toMatchObject(progress);
   const full = await get("/accounts/alice/full");
   expect(full.body).toMatchObject(progress);
-  expect(full.body.personalBests).toHaveLength(1);
+  expect(full.body.personalBests).toHaveLength(2);
   expect(full.body.killCounts).toHaveLength(1);
   expect((await get("/accounts/bob")).body.combatAchievementPoints).toBeNull();
   expect(

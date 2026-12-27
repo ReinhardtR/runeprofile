@@ -5,6 +5,7 @@ import {
   PersonalBestSchema,
   PersonalBestTableSchema,
 } from "./boss-records";
+import { CollectionLogTabSchema } from "./collection-log";
 import { AccountTypeSchema } from "./shared";
 
 export const SkillSchema = z
@@ -227,27 +228,7 @@ export const FullProfileSchema = z
       total: z.number().openapi({
         description: "Total number of unique collection log items",
       }),
-      tabs: z.array(
-        z.object({
-          name: z.string(),
-          obtained: z.number(),
-          total: z.number(),
-          pages: z.array(
-            z.object({
-              name: z.string(),
-              obtained: z.number(),
-              total: z.number(),
-              items: z.array(
-                z.object({
-                  id: z.number(),
-                  name: z.string(),
-                  quantity: z.number(),
-                }),
-              ),
-            }),
-          ),
-        }),
-      ),
+      tabs: z.array(CollectionLogTabSchema),
     }),
     combatAchievements: z.array(CombatAchievementTierSchema),
     ...CombatAchievementProgress,
