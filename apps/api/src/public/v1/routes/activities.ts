@@ -3,11 +3,7 @@ import { SQL, and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 
 import { accounts, activities, lower } from "@runeprofile/db";
 import { drizzle } from "@runeprofile/db";
-import {
-  type ActivityEvent,
-  ActivityEventTypeSchema,
-  type ActivityEventTypeValue,
-} from "@runeprofile/runescape";
+import type { ActivityEvent } from "@runeprofile/runescape";
 
 import { decodeCursor, encodeCursor } from "~/lib/helpers";
 import { STATUS } from "~/lib/status";
@@ -15,6 +11,8 @@ import { STATUS } from "~/lib/status";
 import { createV1App } from "../app";
 import { ActivitiesResponseSchema, type Activity } from "../schemas/activities";
 import {
+  ActivitiesLimitQuery,
+  ActivityTypesQuery,
   BadRequestResponse,
   CursorQuery,
   DirectionQuery,
@@ -27,49 +25,6 @@ import {
 } from "../schemas/shared";
 import { CACHE_HEADER, enrichActivity } from "../shared";
 
-const MAX_LIMIT = 50;
-const DEFAULT_LIMIT = 20;
-
-const LimitQuery = z.coerce
-  .number()
-  .int()
-  .min(1)
-  .max(MAX_LIMIT)
-  .optional()
-  .default(DEFAULT_LIMIT)
-  .openapi({
-    param: { name: "limit", in: "query" },
-    description: `Number of items per page (max ${MAX_LIMIT})`,
-  });
-
-const ActivityTypesQuery = z
-  .string()
-  .optional()
-  .transform((val) => {
-    if (!val) return undefined;
-    const types = val
-      .split(",")
-      .filter(
-        (t): t is ActivityEventTypeValue =>
-          ActivityEventTypeSchema.safeParse(t).success,
-      );
-    return types.length > 0 ? types : undefined;
-  })
-  .openapi({
-    param: {
-      name: "activityTypes",
-      in: "query",
-      style: "form",
-      explode: false,
-    },
-    description: "Comma-separated list of activity types to filter by.",
-    type: "array",
-    items: {
-      type: "string",
-      enum: ActivityEventTypeSchema.options,
-    },
-  });
-
 const getActivitiesRoute = createRoute({
   method: "get",
   path: "/accounts/{username}/activities",
@@ -81,7 +36,7 @@ const getActivitiesRoute = createRoute({
     query: z.object({
       cursor: CursorQuery,
       direction: DirectionQuery,
-      limit: LimitQuery,
+      limit: ActivitiesLimitQuery,
       activityTypes: ActivityTypesQuery,
       from: FromQuery,
       to: ToQuery,
@@ -177,13 +132,13 @@ export const activitiesRouter = createV1App().openapi(
       )
       .limit(fetchLimit);
 
-    if (direction === "prev") {
-      rows = rows.reverse();
-    }
-
     const hasMoreInDirection = rows.length > limit;
     if (hasMoreInDirection) {
       rows = rows.slice(0, limit);
+    }
+
+    if (direction === "prev") {
+      rows = rows.reverse();
     }
 
     const firstItem = rows[0];

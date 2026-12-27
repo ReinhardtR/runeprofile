@@ -81,9 +81,31 @@ const cursorKeyMapReverse: Record<string, string> = Object.fromEntries(
   Object.entries(cursorKeyMap).map(([key, shortKey]) => [shortKey, key]),
 );
 
+/** Below this it's milliseconds: 1973 in microseconds, 5138 in milliseconds. */
+const MIN_EPOCH_MICROS = 1e14;
+
+/**
+ * Microseconds since the epoch of a database timestamp, which is in UTC. A
+ * Date only holds milliseconds, and a cursor rounded down to those skips the
+ * rows between it and the row it was made from.
+ */
+function toEpochMicros(timestamp: string) {
+  const [, seconds, fraction = ""] =
+    /^(.*?)(?:\.(\d+))?Z?$/.exec(timestamp.replace(" ", "T")) ?? [];
+  return (
+    Date.parse(`${seconds}Z`) * 1000 +
+    Number(fraction.slice(0, 6).padEnd(6, "0"))
+  );
+}
+
 function encodeCursorValue(key: string, value: string) {
   if (key === "id") {
     return uuidToBase62(value);
+  }
+
+  // A name can hold the "_" that separates the fields.
+  if (key === "username") {
+    return encodeURIComponent(value).replace(/_/g, "%5F");
   }
 
   if (key === "clanRank") {
@@ -92,8 +114,8 @@ function encodeCursorValue(key: string, value: string) {
   }
 
   if (key === "createdAt") {
-    const epochMs = Date.parse(value);
-    return Number.isNaN(epochMs) ? value : epochMs.toString(36);
+    const micros = toEpochMicros(value);
+    return Number.isNaN(micros) ? value : micros.toString(36);
   }
 
   return value;
@@ -104,15 +126,22 @@ function decodeCursorValue(key: string, value: string) {
     return base62ToUuid(value);
   }
 
+  if (key === "username") {
+    return decodeURIComponent(value);
+  }
+
   if (key === "clanRank") {
     const parsed = Number.parseInt(value, 36);
     return Number.isNaN(parsed) ? value : String(parsed);
   }
 
   if (key === "createdAt") {
-    const epochMs = Number.parseInt(value, 36);
-    if (!Number.isNaN(epochMs)) {
-      return new Date(epochMs).toISOString();
+    const epoch = Number.parseInt(value, 36);
+    if (!Number.isNaN(epoch)) {
+      // Cursors handed out before they held microseconds.
+      if (epoch < MIN_EPOCH_MICROS) return new Date(epoch).toISOString();
+      const iso = new Date(Math.floor(epoch / 1000)).toISOString();
+      return iso.replace("Z", `${String(epoch % 1000).padStart(3, "0")}Z`);
     }
   }
 

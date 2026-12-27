@@ -91,6 +91,6 @@ async function renameFile(bucket: R2Bucket, oldKey: string, newKey: string) {
   const file = await bucket.get(oldKey);
   if (!file) return;
   const data = await file.arrayBuffer();
-  await bucket.put(newKey, data);
+  await bucket.put(newKey, data, { httpMetadata: file.httpMetadata });
   await bucket.delete(oldKey);
 }

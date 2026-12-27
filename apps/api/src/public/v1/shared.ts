@@ -8,7 +8,14 @@ import {
   getCombatAchievementTaskByIndex,
 } from "@runeprofile/runescape";
 
+import { getDropItemName } from "~/lib/activity-log/drop-item-name";
+
 export const CACHE_HEADER = { "Cache-Control": "public, max-age=60" };
+
+export const ACCOUNT_NOT_FOUND = {
+  error: "Account not found",
+  code: "NOT_FOUND",
+};
 
 export function enrichActivity(event: ActivityEvent) {
   const enriched: Record<string, string> = {};
@@ -32,7 +39,8 @@ export function enrichActivity(event: ActivityEvent) {
         ACHIEVEMENT_DIARY_TIER_NAMES[event.data.tier] ?? "Unknown";
       break;
     }
-    case "combat_achievement_tier_completed": {
+    case "combat_achievement_tier_completed":
+    case "combat_achievement_tier_reached": {
       const tier = COMBAT_ACHIEVEMENT_TIERS.find(
         (t) => t.id === event.data.tierId,
       );
@@ -50,7 +58,7 @@ export function enrichActivity(event: ActivityEvent) {
       break;
     }
     case "valuable_drop": {
-      const name = COLLECTION_LOG_ITEMS[event.data.itemId];
+      const name = getDropItemName(event);
       if (name) enriched.itemName = name;
       break;
     }

@@ -26,22 +26,27 @@ import { publicApiV1 } from "~/public/v1/index";
 // entrypoint has no URL, so it is not reachable from the internet.
 export { AdminRpc } from "~/internal/admin/rpc";
 
+const siteCors = cors({
+  origin: [
+    "https://runeprofile.com",
+    "https://www.runeprofile.com",
+    "https://runeprofile.pages.dev",
+    // Temporary while validating the Workers migration pre-cutover.
+    "https://runeprofile-web.reinhardt.workers.dev",
+    "http://localhost:3001",
+  ],
+  allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
+});
+
 export const app = newRouter()
   .onError(errorHandler)
-  .use(
-    "*",
-    cors({
-      origin: [
-        "https://runeprofile.com",
-        "https://www.runeprofile.com",
-        "https://runeprofile.pages.dev",
-        // Temporary while validating the Workers migration pre-cutover.
-        "https://runeprofile-web.reinhardt.workers.dev",
-        "http://localhost:3001",
-      ],
-      allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
-    }),
+  // The public API has its own, for any website. This one would answer the
+  // browser's preflight before that gets to.
+  .use("*", (c, next) =>
+    /^\/(v1|clan-images)\//.test(c.req.path) ? next() : siteCors(c, next),
   )
+  // The public API links to these.
+  .use("/clan-images/*", cors({ origin: "*" }))
   .use(wideEventLogger)
   .route("/v1", publicApiV1)
   .route("/profiles", profilesRouter)

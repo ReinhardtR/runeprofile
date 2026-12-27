@@ -96,15 +96,15 @@ export async function getClanActivities(
 
   let activitiesList = await query;
 
-  // If going backwards, reverse the results to maintain desc order
-  if (direction === "prev") {
-    activitiesList = activitiesList.reverse();
-  }
-
   // Determine if there are more results in the current query direction
   const hasMoreInDirection = activitiesList.length > limit;
   if (hasMoreInDirection) {
     activitiesList = activitiesList.slice(0, limit);
+  }
+
+  // If going backwards, reverse the results to maintain desc order
+  if (direction === "prev") {
+    activitiesList = activitiesList.reverse();
   }
 
   // Determine cursors
