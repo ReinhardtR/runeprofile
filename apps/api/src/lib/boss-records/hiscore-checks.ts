@@ -1,16 +1,15 @@
 import { Database } from "@runeprofile/db";
 import {
-  CLIENT_KILL_COUNT_KEYS,
   HISCORE_LEADERBOARDS,
   HiscoreData,
   KcMilestoneEvent,
-  getBossKillCounts,
   getHiscoreBossKillCounts,
   getHiscoreLeaderboardForAccountType,
 } from "@runeprofile/runescape";
 
 import {
   getBossRecords,
+  hasChatCommandsKillCounts,
   recordHiscoreKillCounts,
 } from "~/lib/boss-records/boss-records";
 import { fetchJson } from "~/lib/fetch-json";
@@ -38,9 +37,9 @@ export async function checkHiscoreKillCounts(
     killCounts: Record<string, number> | undefined;
   },
 ): Promise<KcMilestoneEvent[]> {
-  if (hasKillCounts(player.killCounts)) return [];
+  if (hasChatCommandsKillCounts(player.killCounts)) return [];
   const stored = await getBossRecords(db, player.id);
-  if (hasKillCounts(stored?.killCounts)) return [];
+  if (hasChatCommandsKillCounts(stored?.killCounts)) return [];
 
   const cooldownKey = `hiscore-check:${player.id}`;
   if (await kv.get(cooldownKey)) return [];
@@ -79,18 +78,3 @@ export async function checkHiscoreKillCounts(
     getHiscoreBossKillCounts(hiscores),
   );
 }
-
-/**
- * Whether Chat Commands reports kill counts. The few the plugin reads from the
- * client itself say nothing about the other bosses, so they don't count.
- */
-const hasKillCounts = (killCounts: Record<string, number> = {}) =>
-  Object.keys(
-    getBossKillCounts(
-      Object.fromEntries(
-        Object.entries(killCounts).filter(
-          ([key]) => !CLIENT_KILL_COUNT_KEYS.has(key),
-        ),
-      ),
-    ),
-  ).length > 0;

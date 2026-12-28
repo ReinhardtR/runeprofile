@@ -172,6 +172,17 @@ describe("KC milestones", () => {
     ]);
   });
 
+  test("counts the plugin reads itself don't make a 1 a first kill", async () => {
+    // Without Chat Commands, only rifts are known
+    await sync({ "guardians of the rift": 413 });
+    expect(
+      await sync({ "guardians of the rift": 413, "tzkal-zuk": 1, zulrah: 900 }),
+    ).toEqual([]);
+    expect(await sync({ "sol heredit": 1 })).toEqual([
+      milestone("Sol Heredit", 1),
+    ]);
+  });
+
   test("a count of 1 from a computer that is behind is no first kill", async () => {
     await sync({ zulrah: 500 });
     expect(await sync({ zulrah: 80, "sol heredit": 1 })).toEqual([]);

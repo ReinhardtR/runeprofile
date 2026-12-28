@@ -80,9 +80,13 @@ const searchRateLimiter = rateLimiter<{ Bindings: Env }>({
 });
 
 // Raw values of the varps and varbits the manifest lists, by id.
+const variablesSchema = z.record(
+  z.string(),
+  z.number().int().min(-2_147_483_648).max(2_147_483_647),
+);
 const clientVariablesSchema = {
-  varps: z.record(z.string(), z.number().int()).optional(),
-  varbits: z.record(z.string(), z.number().int()).optional(),
+  varps: variablesSchema.optional(),
+  varbits: variablesSchema.optional(),
 };
 
 export const profilesRouter = newRouter()
