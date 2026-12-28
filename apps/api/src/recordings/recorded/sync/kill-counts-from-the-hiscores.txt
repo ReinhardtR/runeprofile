@@ -5,10 +5,13 @@ vary: Origin
 
 {"created": false, "message": "Profile updated"}
 
+~ accounts <id of carol> totals_day: null -> "2026-01-15"
 ~ accounts <id of carol> updated_at: "2026-01-13T12:00:00" -> "2026-01-15T12:00:00"
+~ accounts <id of carol> reported_name: null -> "Carol"
 + activities 00000901-0000-4000-8000-000000000000 {"account_id": "<id of carol>", "created_at": "2026-01-15T12:00:00", "data": {"boss": "Zulrah", "kc": 500}, "type": "kc_milestone"}
 ~ boss_records <id of carol> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
 ~ boss_records <id of carol> highest_kill_counts: {"Zulrah": 490} -> {"Zulrah": 510}
++ player_history 2026-01-01 <id of carol> {"days": [13, 13], "metrics": [1, 173], "totals": [1000000, 490]}
 
 kv put diff:<id of carol> for 86400s {
   "achievementDiaryTiers": []
