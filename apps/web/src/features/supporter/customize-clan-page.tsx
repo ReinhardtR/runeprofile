@@ -44,6 +44,7 @@ import {
 import {
   ConnectedPatreon,
   ReplaceChoice,
+  SupporterNote,
 } from "~/features/supporter/patreon-connection";
 import { Button } from "~/shared/components/ui/button";
 import { Input } from "~/shared/components/ui/input";
@@ -255,6 +256,7 @@ function Account({
     draft.banner !== undefined ||
     !links ||
     CLAN_LINK_KINDS.some((kind) => links[kind] !== page.links[kind]);
+  const explanation = getExplanation(customization);
   const canSave = !!clan?.canEdit && hasClanPerks && status !== "blocked";
 
   return (
@@ -284,7 +286,7 @@ function Account({
         </button>
       </div>
 
-      <p className="text-muted-foreground">{getExplanation(customization)}</p>
+      {explanation && <p className="text-muted-foreground">{explanation}</p>}
 
       {canSave && (
         <Button
@@ -318,12 +320,18 @@ function Account({
         <ReplaceChoice username={username} options={replaceOneOf} />
       )}
       {!hasClanPerks && !patreon && !replaceOneOf && (
-        <Button
-          disabled={isBusy}
-          onClick={run(() => connect.mutate({ username }))}
-        >
-          Connect Patreon to {username}
-        </Button>
+        <>
+          <Button
+            disabled={isBusy}
+            onClick={run(() => connect.mutate({ username }))}
+          >
+            Connect Patreon to {username}
+          </Button>
+          <SupporterNote>
+            Connect a Patreon with the Clan Supporter tier to save your clan's
+            page.
+          </SupporterNote>
+        </>
       )}
       {!hasClanPerks && !replaceOneOf && (
         <Button variant="secondary" asChild>
@@ -367,7 +375,7 @@ function getExplanation({
   if (!hasClanPerks)
     return patreon
       ? "Your Patreon is connected, but without the Clan Supporter tier. Once you have it, you can save your clan's page here."
-      : "This is for clan supporters. Connect your Patreon to save your clan's page.";
+      : null; // The note under the connect button says it.
   if (elsewhere)
     return `Your Patreon covers one clan page, and that's the one from ${elsewhere} now. You can use it for this clan instead. The other page then stops showing.`;
   if (status !== null && !isCovered)

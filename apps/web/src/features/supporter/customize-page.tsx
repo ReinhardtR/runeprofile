@@ -34,6 +34,7 @@ import { StyledName } from "~/features/supporter/name";
 import {
   ConnectedPatreon,
   ReplaceChoice,
+  SupporterNote,
 } from "~/features/supporter/patreon-connection";
 import { Panel, PanelThemeProvider } from "~/shared/components/osrs";
 import { Button } from "~/shared/components/ui/button";
@@ -237,18 +238,18 @@ function Account({
         </button>
       </div>
 
-      {badge ? (
+      {badge && (
         <Button
           disabled={isBusy || isSaved}
           onClick={run(() => save.mutate({ username, look }))}
         >
           {save.isPending ? "Saving" : isSaved ? "Saved" : "Save look"}
         </Button>
-      ) : (
+      )}
+      {!badge && patreon && (
         <p className="text-muted-foreground">
-          {patreon
-            ? "Your Patreon is connected, but it has no active membership. Once it does, you can save a look here."
-            : "Looks are for supporters. Connect your Patreon to save one. It covers two RuneScape accounts, and you can switch them later."}
+          Your Patreon is connected, but it has no active membership. Once it
+          does, you can save a look here.
         </p>
       )}
 
@@ -256,14 +257,21 @@ function Account({
         <ReplaceChoice username={username} options={replaceOneOf} />
       )}
       {!patreon && !replaceOneOf && (
-        // Named, so nobody connects their Patreon to someone else's profile.
-        <Button
-          variant={badge ? "outline" : "default"}
-          disabled={isBusy}
-          onClick={run(() => connect.mutate({ username }))}
-        >
-          Connect Patreon to {username}
-        </Button>
+        <>
+          {/* Named, so nobody connects their Patreon to someone else's profile. */}
+          <Button
+            variant={badge ? "outline" : "default"}
+            disabled={isBusy}
+            onClick={run(() => connect.mutate({ username }))}
+          >
+            Connect Patreon to {username}
+          </Button>
+          <SupporterNote>
+            {badge
+              ? "You already have it on this account, so you can save looks without connecting."
+              : "Connect your Patreon to save a look. It covers two RuneScape accounts, and you can switch them later."}
+          </SupporterNote>
+        </>
       )}
       {!badge && !replaceOneOf && (
         <Button variant="secondary" asChild>
