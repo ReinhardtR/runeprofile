@@ -17,6 +17,7 @@ import {
   combatAchievementVarps,
   items,
   lower,
+  playerDiaries,
   playerQuests,
   quests,
   skills,
@@ -39,6 +40,7 @@ export async function deleteAccount(id: string) {
     db
       .delete(achievementDiaryTiers)
       .where(eq(achievementDiaryTiers.accountId, id)),
+    db.delete(playerDiaries).where(eq(playerDiaries.accountId, id)),
     db
       .delete(combatAchievementTiers)
       .where(eq(combatAchievementTiers.accountId, id)),

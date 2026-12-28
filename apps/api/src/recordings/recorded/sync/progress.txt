@@ -33,6 +33,7 @@ vary: Origin
 ~ combat_achievement_varps <id of alice> varps: {"3116": 3} -> {"3116": 7}
 ~ items <id of alice> 12921 quantity: 1 -> 2
 + items <id of alice> 20997 {"created_at": "2026-01-15T12:00:00", "quantity": 1}
++ player_diaries <id of alice> {"counts": [10, 4], "tiers": [10, 11]}
 ~ player_quests <id of alice> started: [10] -> []
 ~ player_quests <id of alice> finished: [6] -> [6, 10]
 ~ quests <id of alice> 10 state: 1 -> 2
