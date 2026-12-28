@@ -91,7 +91,9 @@ export function ProfileView({
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-6 lg:w-[680px] xl:flex-col xl:flex-nowrap">
+        {/* The height of all three panels, so the first one doesn't move if the
+            browser paints before the other two have arrived. */}
+        <div className="flex flex-wrap items-center justify-center gap-6 lg:w-[680px] xl:min-h-[720px] xl:flex-col xl:flex-nowrap xl:justify-start">
           <div className="relative lg:w-full">
             {mainPanel === "cas" ? (
               <CombatAchievementsPanel

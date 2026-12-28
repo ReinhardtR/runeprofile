@@ -35,6 +35,8 @@ function profileQueryOptions(username: string) {
   });
 }
 
+const PROFILE_END_ID = "profile-end";
+
 export const Route = createFileRoute("/$username")({
   component: RouteComponent,
   errorComponent: ErrorComponent,
@@ -107,6 +109,16 @@ export const Route = createFileRoute("/$username")({
         { name: "twitter:description", content: description },
         { name: "twitter:image", content: ogImage },
       ],
+      links: loaderData && [
+        // The HTML arrives in pieces, and the side-by-side layout jumps if it is
+        // painted before the last panels are in. Holds the first paint for them.
+        {
+          rel: "expect",
+          href: `#${PROFILE_END_ID}`,
+          blocking: "render",
+          media: "(min-width: 1280px)",
+        },
+      ],
     };
   },
 });
@@ -141,7 +153,8 @@ function RouteComponent() {
 
   return (
     <>
-      <div className="flex flex-row items-stretch min-h-screen overflow-x-clip relative">
+      {/* A grid, so the side panel has its width before it has arrived. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_4rem] min-h-screen overflow-x-clip relative">
         {profile.nameContested ? (
           <div className="flex w-full min-w-0 flex-col">
             <NameContestedNotice username={profile.username} />
@@ -156,6 +169,9 @@ function RouteComponent() {
           accountTypeId={profile.accountType.id}
         />
       </div>
+      {/* After the profile, not around it: Chrome stops waiting as soon as the
+          element opens. */}
+      <div id={PROFILE_END_ID} hidden />
       <Footer />
     </>
   );
