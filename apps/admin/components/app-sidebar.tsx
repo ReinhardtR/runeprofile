@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sidebar";
 import {
   AlertTriangle,
+  Crown,
   Flag,
   Home,
   Hourglass,
@@ -31,6 +32,7 @@ const items = [
   { title: "Accounts", url: "/accounts", icon: Users },
   { title: "Models", url: "/models", icon: Shirt },
   { title: "Pending Names", url: "/pending-names", icon: Hourglass },
+  { title: "Clans", url: "/clans", icon: Crown },
   { title: "Clan Pages", url: "/clan-pages", icon: Flag },
   { title: "API Keys", url: "/api-keys", icon: KeyRound },
   { title: "Dup Activities", url: "/dup-activities", icon: ListChecks },

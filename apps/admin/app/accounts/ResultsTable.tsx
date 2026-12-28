@@ -33,7 +33,7 @@ interface AccountRow {
   forceResync: boolean;
   isEarlySupporter: boolean;
   hasFreeClanPerks: boolean;
-  isClanEditor: boolean;
+  isClanStaff: boolean;
   updatedAt: string;
   pendingUsername: string | null;
   holderUsername: string | null;

@@ -25,20 +25,27 @@ export default async function ClanPagesPage() {
         <p className="text-sm text-muted-foreground">Nothing sent in yet.</p>
       )}
       {pages.map((page) => (
-        <ClanPageCard key={page.accountId} page={page} />
+        <ClanPageCard key={page.clanId} page={page} />
       ))}
     </div>
   );
 }
 
 function ClanPageCard({ page }: { page: ClanPageRow }) {
-  const support = page.hasFreeClanPerks
-    ? "Free clan perks"
-    : page.patreonTier === "clan"
-      ? page.hasPatreonClanPage
-        ? "Clan supporter on Patreon"
-        : "Their Patreon doesn't cover this page now, so it is hidden"
-      : "No clan support right now, so the page is hidden";
+  const { sponsor } = page;
+  const hiddenBecause = page.isClanBlocked
+    ? "This clan is blocked"
+    : !sponsor
+      ? "Whoever paid for it deleted their profile"
+      : !page.isSponsorInClan
+        ? `${sponsor} paid for it, and isn't in this clan anymore`
+        : page.hasFreeClanPerks
+          ? null
+          : page.patreonTier !== "clan"
+            ? `${sponsor} paid for it, and has no clan support right now`
+            : page.isPatreonForThis
+              ? null
+              : `${sponsor} uses their Patreon for another clan now`;
   return (
     <Card className="flex-row flex-wrap items-start gap-6 p-4">
       <div className="flex gap-3">
@@ -60,41 +67,19 @@ function ClanPageCard({ page }: { page: ClanPageRow }) {
           </Badge>
         </h2>
         <p>
-          From{" "}
-          <a
-            href={`https://runeprofile.com/${encodeURIComponent(page.username)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium hover:underline"
-          >
-            {page.username}
-          </a>
-          , last synced {new Date(`${page.lastSync}Z`).toUTCString()}
-        </p>
-        <p className="text-muted-foreground">
+          {page.owner ? `Run by ${page.owner}` : "Not claimed"}, with{" "}
           {page.memberCount} {page.memberCount === 1 ? "member" : "members"} on
-          RuneProfile. {support}.
+          RuneProfile
         </p>
-        {!(page.isInClan && (page.isOwner || page.isClanEditor)) ? (
+        {hiddenBecause ? (
           <p className="text-destructive">
-            {page.isInClan
-              ? "Not the owner of this clan anymore, so the page is hidden."
-              : "Not in this clan anymore, so the page is hidden."}
+            {hiddenBecause}, so the page is hidden.
           </p>
         ) : (
-          !page.isOwner && <p>Not the owner, but has your permission.</p>
-        )}
-        {page.replaces && page.status === "pending" && (
-          <p className="text-destructive">
-            The version by {page.replaces} is approved now. Approving this one
-            replaces it.
-          </p>
-        )}
-        {page.otherOwners.length > 0 && (
-          <p className="text-destructive">
-            {page.isOwner ? "Also says to be the owner" : "Owner"}:{" "}
-            {page.otherOwners.join(", ")}. Check who is right before you
-            approve.
+          <p className="text-muted-foreground">
+            {page.hasFreeClanPerks
+              ? `Free clan perks of ${sponsor}`
+              : `Paid for by the Patreon of ${sponsor}`}
           </p>
         )}
         <ul>
@@ -117,7 +102,7 @@ function ClanPageCard({ page }: { page: ClanPageRow }) {
         </ul>
       </div>
       <ClanPageActions
-        accountId={page.accountId}
+        clanId={page.clanId}
         clanName={page.clanName}
         status={page.status}
         updatedAt={page.updatedAt}

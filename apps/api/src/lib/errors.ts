@@ -1,3 +1,5 @@
+import { MAX_CLAN_STAFF } from "@runeprofile/runescape";
+
 import { STATUS } from "~/lib/status";
 
 export class RuneProfileError extends Error {
@@ -103,7 +105,31 @@ export const RuneProfileClanPageElsewhereError = new RuneProfileError(
 export const RuneProfileNotClanEditorError = new RuneProfileError(
   STATUS.FORBIDDEN,
   "NotClanEditor",
-  "Only the owner of a clan can change its page, or someone we gave permission.",
+  "Only the owner of a clan and its staff can change its page.",
+);
+
+export const RuneProfileNotClanOwnerError = new RuneProfileError(
+  STATUS.FORBIDDEN,
+  "NotClanOwner",
+  "Only the owner of a clan can do this.",
+);
+
+export const RuneProfileClanBlockedError = new RuneProfileError(
+  STATUS.FORBIDDEN,
+  "ClanBlocked",
+  "This clan can't be managed right now.",
+);
+
+export const RuneProfileNotClanMemberError = new RuneProfileError(
+  STATUS.NOT_FOUND,
+  "NotClanMember",
+  "This player isn't in your clan on RuneProfile.",
+);
+
+export const RuneProfileClanStaffFullError = new RuneProfileError(
+  STATUS.CONFLICT,
+  "ClanStaffFull",
+  `A clan can have up to ${MAX_CLAN_STAFF} staff.`,
 );
 
 export const RuneProfileClanPageBlockedError = new RuneProfileError(

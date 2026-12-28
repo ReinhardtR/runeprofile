@@ -1,6 +1,13 @@
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 
-import { Database, accounts, supporters } from "@runeprofile/db";
+import {
+  Database,
+  accounts,
+  clanLooks,
+  clans,
+  lower,
+  supporters,
+} from "@runeprofile/db";
 import {
   Cosmetics,
   MAX_PATREON_PROFILES,
@@ -127,11 +134,19 @@ const getOtherProfiles = (
       accountId: supporters.accountId,
       username: accounts.username,
       tier: supporters.patreonTier,
-      hasClanPage: supporters.hasPatreonClanPage,
       hasFreeClanPerks: supporters.hasFreeClanPerks,
+      /** The clan whose page this Patreon covers for them. */
+      clanId: clanLooks.clanId,
     })
     .from(supporters)
     .innerJoin(accounts, eq(accounts.id, supporters.accountId))
+    .leftJoin(
+      clanLooks,
+      and(
+        eq(clanLooks.sponsorId, supporters.accountId),
+        eq(clanLooks.patreonUserId, supporters.patreonUserId),
+      ),
+    )
     .where(
       and(
         eq(supporters.patreonUserId, patreonUserId),
@@ -163,18 +178,33 @@ const lockPatreon = (tx: Tx, userId: string) =>
     sql`select pg_advisory_xact_lock(hashtextextended(${`patreon:${userId}`}, 0))`,
   );
 
-/** The database allows one at a time, so before another one gets it. */
+/** Takes a Patreon off the clan page it covers, which then stops showing. */
 const releaseClanPage = (tx: Tx, patreonUserId: string) =>
   tx
-    .update(supporters)
-    .set({ hasPatreonClanPage: false })
-    .where(eq(supporters.patreonUserId, patreonUserId));
+    .update(clanLooks)
+    .set({ patreonUserId: null, updatedAt: sql`${clanLooks.updatedAt}` })
+    .where(eq(clanLooks.patreonUserId, patreonUserId));
 
-const NO_PATREON = {
-  patreonUserId: null,
-  patreonTier: null,
-  hasPatreonClanPage: false,
-};
+async function disconnect(tx: Tx, accountId: string) {
+  await tx
+    .update(supporters)
+    .set({
+      patreonUserId: null,
+      patreonTier: null,
+      // Not used anymore, but only one profile on a Patreon can still have it.
+      hasPatreonClanPage: false,
+    })
+    .where(eq(supporters.accountId, accountId));
+  await tx
+    .update(clanLooks)
+    .set({ patreonUserId: null, updatedAt: sql`${clanLooks.updatedAt}` })
+    .where(
+      and(
+        eq(clanLooks.sponsorId, accountId),
+        isNotNull(clanLooks.patreonUserId),
+      ),
+    );
+}
 
 /**
  * Connects a Patreon to a profile. When it already covers as many as it can,
@@ -189,6 +219,15 @@ export async function linkPatreon(
   replace?: string,
 ): Promise<{ replaceOneOf: string[] | null; isNew: boolean }> {
   return db.transaction(async (tx) => {
+    // Their clan before the Patreon, like saving its page does. The other way
+    // around they can deadlock.
+    await tx
+      .select({ id: clans.id })
+      .from(clans)
+      .where(
+        sql`lower(${clans.name}) = (select lower(clan_name) from accounts where id = ${accountId})`,
+      )
+      .for("update");
     await lockPatreon(tx, patreon.userId);
     let others = await getOtherProfiles(tx, accountId, patreon.userId);
     const tier = patreon.tier === undefined ? others[0]?.tier : patreon.tier;
@@ -202,86 +241,92 @@ export async function linkPatreon(
           replaceOneOf: others.map(({ username }) => username),
           isNew: false,
         };
-      await tx
-        .update(supporters)
-        .set(NO_PATREON)
-        .where(eq(supporters.accountId, replaced.accountId));
+      await disconnect(tx, replaced.accountId);
       others = others.filter((other) => other !== replaced);
     }
 
-    // A clan page from before comes back, unless the other profile has one.
-    // Free clan perks don't need the Patreon for that.
-    const own = await tx.query.accounts.findFirst({
-      where: eq(accounts.id, accountId),
-      columns: {},
-      with: {
-        clanPage: { columns: { accountId: true } },
-        supporter: { columns: { hasFreeClanPerks: true, patreonUserId: true } },
-      },
+    const own = await tx.query.supporters.findFirst({
+      where: eq(supporters.accountId, accountId),
+      columns: { hasFreeClanPerks: true, patreonUserId: true },
     });
-    const hasPatreonClanPage =
-      !!own?.clanPage &&
-      !own.supporter?.hasFreeClanPerks &&
-      !others.some((o) => o.hasClanPage && !o.hasFreeClanPerks);
-    if (hasPatreonClanPage) await releaseClanPage(tx, patreon.userId);
-    const link = {
-      patreonUserId: patreon.userId,
-      patreonTier: tier,
-      hasPatreonClanPage,
-    };
+    const isNew = own?.patreonUserId !== patreon.userId;
+    // The one from before no longer covers anything for them.
+    if (isNew) await disconnect(tx, accountId);
+    const link = { patreonUserId: patreon.userId, patreonTier: tier };
     await tx
       .insert(supporters)
       .values({ accountId, ...link })
       .onConflictDoUpdate({ target: supporters.accountId, set: link });
-    return {
-      replaceOneOf: null,
-      isNew: own?.supporter?.patreonUserId !== patreon.userId,
-    };
+
+    // A clan page from before comes back, unless the other profile has one.
+    // Free clan perks don't need the Patreon for that.
+    const [page] = await tx
+      .select({ clanId: clanLooks.clanId })
+      .from(clanLooks)
+      .innerJoin(clans, eq(clans.id, clanLooks.clanId))
+      .innerJoin(accounts, eq(accounts.id, clanLooks.sponsorId))
+      .where(
+        and(
+          eq(clanLooks.sponsorId, accountId),
+          eq(lower(clans.name), lower(accounts.clanName)),
+        ),
+      );
+    const isTaken = others.some((o) => o.clanId && !o.hasFreeClanPerks);
+    if (page && !own?.hasFreeClanPerks && !isTaken) {
+      await releaseClanPage(tx, patreon.userId);
+      await tx
+        .update(clanLooks)
+        .set({
+          patreonUserId: patreon.userId,
+          updatedAt: sql`${clanLooks.updatedAt}`,
+        })
+        .where(eq(clanLooks.clanId, page.clanId));
+    }
+    return { replaceOneOf: null, isNew };
   });
 }
 
-export async function unlinkPatreon(db: Database, accountId: string) {
-  await db
-    .update(supporters)
-    .set(NO_PATREON)
-    .where(eq(supporters.accountId, accountId));
-}
+export const unlinkPatreon = (db: Database, accountId: string) =>
+  db.transaction((tx) => disconnect(tx, accountId));
 
-/** The profile whose clan page this Patreon covers, if it's another one. */
+/**
+ * The profile whose clan page this Patreon covers, if it's another one and for
+ * another clan.
+ */
 export async function getClanPageElsewhere(
   db: Database | Tx,
   accountId: string,
   patreonUserId: string,
+  clanId: number | null,
 ) {
   const others = await getOtherProfiles(db, accountId, patreonUserId);
   // With free clan perks it keeps its clan page anyway.
-  return others.find((o) => o.hasClanPage && !o.hasFreeClanPerks) ?? null;
+  return (
+    others.find(
+      (o) => o.clanId && o.clanId !== clanId && !o.hasFreeClanPerks,
+    ) ?? null
+  );
 }
 
 /**
- * Makes a Patreon cover the clan page of this profile. With `move` it may take
- * that from another profile, whose clan page then stops showing.
+ * Frees a Patreon for the page of a clan this profile is about to save. With
+ * `move` it may take it from another profile, whose clan page then stops
+ * showing.
  */
 export async function coverClanPage(
   tx: Tx,
   accountId: string,
   patreonUserId: string,
   move: boolean,
+  clanId: number,
 ) {
   await lockPatreon(tx, patreonUserId);
-  if (!move && (await getClanPageElsewhere(tx, accountId, patreonUserId)))
+  if (
+    !move &&
+    (await getClanPageElsewhere(tx, accountId, patreonUserId, clanId))
+  )
     throw RuneProfileClanPageElsewhereError;
   await releaseClanPage(tx, patreonUserId);
-  await tx
-    .update(supporters)
-    .set({ hasPatreonClanPage: true })
-    .where(
-      and(
-        eq(supporters.accountId, accountId),
-        // Could be disconnected since we looked.
-        eq(supporters.patreonUserId, patreonUserId),
-      ),
-    );
 }
 
 /** Every connected Patreon, with the tier we think it has. */

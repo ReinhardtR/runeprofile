@@ -13,6 +13,12 @@ import { ClanLinksSchema, CosmeticsSchema } from "@runeprofile/runescape";
 import { clanImageSchema } from "~/lib/clan/clan-images";
 import { getClanCustomization, saveClanPage } from "~/lib/clan/clan-page";
 import {
+  addClanStaff,
+  claimClan,
+  getClanManagement,
+  removeClanStaff,
+} from "~/lib/clan/clan-staff";
+import {
   RuneProfileNotLoggedInError,
   RuneProfilePatreonStateError,
 } from "~/lib/errors";
@@ -21,6 +27,7 @@ import { logFields } from "~/lib/logging";
 import { purgeOgImage } from "~/lib/og-cache";
 import {
   OwnerNewsEnv,
+  announceClanClaim,
   announceClanReview,
   announcePatreonConnected,
 } from "~/lib/owner-news";
@@ -112,6 +119,15 @@ const clanPageForm = shownProfile.extend({
   banner: clanImageSchema.optional(),
   move: z.literal("true").optional(),
 });
+
+/** Everything the clan's page in the browser needs. */
+async function answerClan(c: Ctx, db: Database, accountId: string) {
+  const [customization, management] = await Promise.all([
+    getClanCustomization(db, accountId),
+    getClanManagement(db, accountId),
+  ]);
+  return c.json({ ...customization, management }, STATUS.OK);
+}
 
 /**
  * Changing how a profile looks. The plugin knows the account id, which is the
@@ -302,7 +318,7 @@ export const customizeRouter = newRouter()
   .get("/clan", async (c) => {
     const db = drizzle(c.env.HYPERDRIVE);
     const { accountId } = await requireSession(c, db);
-    return c.json(await getClanCustomization(db, accountId), STATUS.OK);
+    return answerClan(c, db, accountId);
   })
   .post(
     "/clan",
@@ -326,6 +342,49 @@ export const customizeRouter = newRouter()
           ),
         );
       }
-      return c.json(await getClanCustomization(db, accountId), STATUS.OK);
+      return answerClan(c, db, accountId);
+    },
+  )
+  .post(
+    "/clan/claim",
+    customizeLimiter,
+    validator("json", shownProfile),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { username } = c.req.valid("json");
+      const { accountId } = await requireShownProfile(c, db, username);
+      logFields(c, { account_id: accountId });
+      const waiting = await claimClan(db, accountId);
+      if (waiting) {
+        c.executionCtx.waitUntil(
+          announceClanClaim(
+            c.env as OwnerNewsEnv,
+            waiting.clanName,
+            waiting.username,
+          ),
+        );
+      }
+      return answerClan(c, db, accountId);
+    },
+  )
+  .post(
+    "/clan/staff",
+    customizeLimiter,
+    validator(
+      "json",
+      shownProfile.extend({
+        // Longer than a name in the game, for archived profiles.
+        member: z.string().trim().min(1).max(20),
+        isStaff: z.boolean(),
+      }),
+    ),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { username, member, isStaff } = c.req.valid("json");
+      const { accountId } = await requireShownProfile(c, db, username);
+      logFields(c, { account_id: accountId });
+      const change = isStaff ? addClanStaff : removeClanStaff;
+      await change(db, accountId, member);
+      return answerClan(c, db, accountId);
     },
   );

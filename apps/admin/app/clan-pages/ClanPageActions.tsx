@@ -12,11 +12,11 @@ import {
 } from "./actions";
 
 export function ClanPageActions({
-  accountId,
+  clanId,
   clanName,
   status,
   updatedAt,
-}: Pick<ClanPageRow, "accountId" | "clanName" | "status" | "updatedAt">) {
+}: Pick<ClanPageRow, "clanId" | "clanName" | "status" | "updatedAt">) {
   const [isBusy, setIsBusy] = useState(false);
   const run = async (action: () => Promise<unknown>) => {
     setIsBusy(true);
@@ -36,9 +36,7 @@ export function ClanPageActions({
         <Button
           size="sm"
           disabled={isBusy}
-          onClick={() =>
-            run(() => approveClanPage(accountId, { clanName, updatedAt }))
-          }
+          onClick={() => run(() => approveClanPage(clanId, updatedAt))}
         >
           Approve
         </Button>
@@ -48,7 +46,7 @@ export function ClanPageActions({
           size="sm"
           variant="outline"
           disabled={isBusy}
-          onClick={() => run(() => unblockClanPage(accountId))}
+          onClick={() => run(() => unblockClanPage(clanId))}
         >
           Allow again
         </Button>
@@ -59,8 +57,8 @@ export function ClanPageActions({
           variant="outline"
           disabled={isBusy}
           onClick={() => {
-            const question = `Block ${clanName}? This deletes its logo, banner and links, and its owner can't change the page anymore.`;
-            if (confirm(question)) run(() => blockClanPage(accountId));
+            const question = `Block ${clanName}? This deletes its logo, banner and links, and nobody can change it anymore.`;
+            if (confirm(question)) run(() => blockClanPage(clanId));
           }}
         >
           {status === "pending" ? "Turn down" : "Block"}

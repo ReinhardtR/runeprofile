@@ -17,7 +17,6 @@ import {
   skills,
 } from "@runeprofile/db";
 
-import { deleteClanImages } from "~/lib/clan/clan-images";
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { deletePlayerModels } from "~/lib/models/manage-models";
 
@@ -31,7 +30,6 @@ export async function deleteProfile(
     columns: {
       username: true,
     },
-    with: { clanPage: { columns: { logo: true, banner: true } } },
   });
 
   if (!account) {
@@ -67,9 +65,6 @@ export async function deleteProfile(
     await deletePlayerModels(bucket, account.username);
   } catch (error) {
     console.error("Failed to delete player models:", error);
-  }
-  if (account.clanPage) {
-    await deleteClanImages(bucket, Object.values(account.clanPage));
   }
 
   return { username: account.username };

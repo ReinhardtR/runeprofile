@@ -94,12 +94,16 @@ beforeAll(async () => {
     isEarlySupporter: true,
     hasFreeClanPerks: true,
   });
-  await db.insert(schema.clanPages).values({
-    accountId: ALICE,
-    clanName: "Clan",
+  const [clan] = await db
+    .insert(schema.clans)
+    .values({ name: "Clan" })
+    .returning();
+  await db.insert(schema.clanLooks).values({
+    clanId: clan!.id,
     status: "approved",
     logo: LOGO,
     links: { discord: "https://discord.gg/x" },
+    sponsorId: ALICE,
   });
   await db.insert(schema.bossRecords).values({
     accountId: ALICE,

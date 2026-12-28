@@ -4,6 +4,7 @@ import * as t from "drizzle-orm/pg-core";
 import {
   ActivityEvent,
   ActivityEventTypeValue,
+  ClanClaimStatus,
   ClanLinks,
   ClanPageStatus,
   Cosmetics,
@@ -72,7 +73,6 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
   playerSkills: one(playerSkills),
   activities: many(activities),
   supporter: one(supporters),
-  clanPage: one(clanPages),
 }));
 
 const account = () => accounts.id;
@@ -439,13 +439,12 @@ export const supporters = t.pgTable(
     patreonUserId: t.text(),
     // Null when the connected Patreon has no active paid membership.
     patreonTier: t.text().$type<SupportTier>(),
-    // A Patreon covers two profiles but only one clan page. True on the profile
-    // whose clan page that is.
+    // Not used anymore, only cleared: `clan_looks` says which clan a Patreon
+    // covers.
     hasPatreonClanPage: t.boolean().notNull().default(false),
     // Clan perks without a Patreon. Granted by hand in the admin app.
     hasFreeClanPerks: t.boolean().notNull().default(false),
-    // May change the page of the clan they are in without being its owner. Also
-    // granted in the admin app, and doesn't include the perks themselves.
+    // Not used anymore: they are in `clan_staff`.
     isClanEditor: t.boolean().notNull().default(false),
     updatedAt,
     createdAt,
@@ -466,9 +465,8 @@ export const supportersRelations = relations(supporters, ({ one }) => ({
 }));
 
 /**
- * What a clan's owner or editor put on their clan's page. It only shows once an admin
- * approved it, and only while the account may still edit that clan's page and has
- * clan perks: see `getClanPage` in the API.
+ * Not used anymore, `clan_looks` took over. Still here so we can go back, until
+ * we drop it.
  */
 export const clanPages = t.pgTable(
   "clan_pages",
@@ -479,10 +477,7 @@ export const clanPages = t.pgTable(
       .primaryKey()
       .references(account, { onDelete: "cascade" }),
     clanName: t.text().notNull(),
-    // Approval is for the clan, so later changes don't need it again. Blocked
-    // means an admin turned it down or took it off, and the owner can't edit.
     status: t.text().notNull().default("pending").$type<ClanPageStatus>(),
-    // File names in the bucket, under clan-images/.
     logo: t.text(),
     banner: t.text(),
     links: t.jsonb().notNull().default({}).$type<ClanLinks>(),
@@ -490,19 +485,116 @@ export const clanPages = t.pgTable(
     createdAt,
   },
   (table) => [
-    // A clan has one page, also when a former owner's profile is out of date.
     t
       .uniqueIndex("clan_pages_approved_clan_name_unique_index")
       .on(lower(table.clanName))
       .where(sql`${table.status} = 'approved'`),
   ],
 );
-export const clanPagesRelations = relations(clanPages, ({ one }) => ({
-  account: one(accounts, {
-    fields: [clanPages.accountId],
-    references: [accounts.id],
-  }),
-}));
+
+/**
+ * What we know about a clan besides its members, who are the accounts with its
+ * name. Only made once someone claims it or gets a role in it. The game doesn't
+ * tell plugins a clan's id, so this one is ours, and stays the same when the
+ * clan is renamed: see `giveClan`.
+ */
+export const clans = t.pgTable(
+  "clans",
+  {
+    id: t.integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: t.text().notNull(),
+    // Who claimed it. Only counts while they are its owner in the game.
+    ownerId: t.text().references(account, { onDelete: "set null" }),
+    claimedAt: t.timestamp({ mode: "string" }),
+    // Set by an admin. Hides its page and takes away everyone's access.
+    blockedAt: t.timestamp({ mode: "string" }),
+    createdAt,
+  },
+  (table) => [
+    t.uniqueIndex("clans_name_unique_index").on(lower(table.name)),
+    t.uniqueIndex("clans_owner_id_unique_index").on(table.ownerId),
+  ],
+);
+
+const clanId = () =>
+  t
+    .integer()
+    .notNull()
+    .references(() => clans.id, { onDelete: "cascade" });
+
+/** The names a clan had before. */
+export const clanNameChanges = t.pgTable(
+  "clan_name_changes",
+  {
+    clanId: clanId(),
+    oldName: t.text().notNull(),
+    newName: t.text().notNull(),
+    /** When we noticed. */
+    changedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [t.primaryKey({ columns: [table.clanId, table.changedAt] })],
+);
+
+/** Picked by the owner. Only counts while they are in the clan. */
+export const clanStaff = t.pgTable(
+  "clan_staff",
+  {
+    // You are in one clan at a time.
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    clanId: clanId(),
+    createdAt,
+  },
+  (table) => [t.index("clan_staff_clan_id_index").on(table.clanId)],
+);
+
+/** Claims an admin has to look at. Turned down ones stay, also when they leave. */
+export const clanClaims = t.pgTable(
+  "clan_claims",
+  {
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    clanId: clanId(),
+    status: t.text().notNull().default("pending").$type<ClanClaimStatus>(),
+    createdAt,
+  },
+  (table) => [
+    t.primaryKey({ columns: [table.accountId, table.clanId] }),
+    t.index("clan_claims_clan_id_index").on(table.clanId),
+  ],
+);
+
+/**
+ * What the owner and staff put on their clan's page. It only shows once an admin
+ * approved it, and only while its sponsor supports us: see `getClanPage` in the
+ * API.
+ */
+export const clanLooks = t.pgTable(
+  "clan_looks",
+  {
+    clanId: clanId().primaryKey(),
+    // Approval is for the clan, so later changes don't need it again. Blocked
+    // means an admin turned it down or took it off, and nobody can edit it.
+    status: t.text().notNull().default("pending").$type<ClanPageStatus>(),
+    // File names in the bucket, under clan-images/.
+    logo: t.text(),
+    banner: t.text(),
+    links: t.jsonb().notNull().default({}).$type<ClanLinks>(),
+    // The member whose support pays for it.
+    sponsorId: t.text().references(account, { onDelete: "set null" }),
+    // The Patreon that covers it. Each covers one clan, though it can be on two
+    // profiles. Not needed when the sponsor has free clan perks.
+    patreonUserId: t.text(),
+    updatedAt,
+    createdAt,
+  },
+  (table) => [
+    t.uniqueIndex("clan_looks_patreon_user_id_index").on(table.patreonUserId),
+    t.index("clan_looks_sponsor_id_index").on(table.sponsorId),
+  ],
+);
 
 /**
  * Access to one profile's settings on the website: one-time links the plugin

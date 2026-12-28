@@ -11,6 +11,7 @@ import {
   MODEL_ETAG,
   type Step,
   answered,
+  claimClan,
   countEvent,
   del,
   empty,
@@ -131,7 +132,7 @@ record(
     username: "<img=22>Erin",
     accountType: 0,
     items: { 12921: 1 },
-    clan: { name: "The Pax", rank: 10, icon: 1, title: "Member" },
+    clan: { name: "The Pax", rank: 10, icon: 1, title: "Member", owner: null },
     eventSource: "manual",
   }),
 );
@@ -141,7 +142,13 @@ record(
     id: ID.alice,
     username: "Alice",
     accountType: 4,
-    clan: { name: "The Pax", rank: 126, icon: 1, title: "Owner" },
+    clan: {
+      name: "The Pax",
+      rank: 126,
+      icon: 1,
+      title: "Owner",
+      owner: "Alice",
+    },
     groupName: "The Duo",
     gimGroupSize: 3,
     achievementDiaryTiers: [
@@ -414,6 +421,7 @@ record("customize/clan of a member", logIn("bob"), get("/customize/clan"));
 record("customize/clan logged out", get("/customize/clan"));
 record(
   "customize/clan save",
+  claimClan,
   logIn("alice"),
   postForm("/customize/clan", {
     username: "Alice",
@@ -425,12 +433,14 @@ record(
 );
 record(
   "customize/clan first save",
+  claimClan,
   logIn("alice"),
-  empty("clan_pages"),
+  empty("clan_looks"),
   postForm("/customize/clan", { username: "Alice", links }),
 );
 record(
   "customize/clan save wrong size",
+  claimClan,
   logIn("alice"),
   postForm("/customize/clan", { username: "Alice", links, logo: png(9) }),
 );
@@ -441,8 +451,26 @@ record(
 );
 record(
   "customize/clan save without support",
-  logIn("carol"),
-  postForm("/customize/clan", { username: "Carol", links }),
+  claimClan,
+  logIn("alice"),
+  empty("supporters"),
+  postForm("/customize/clan", { username: "Alice", links }),
+);
+
+record(
+  "customize/clan claim",
+  logIn("alice"),
+  post("/customize/clan/claim", { username: "Alice" }),
+);
+const setStaff = (member: string, isStaff: boolean) =>
+  post("/customize/clan/staff", { username: "Alice", member, isStaff });
+record(
+  "customize/clan staff",
+  claimClan,
+  logIn("alice"),
+  setStaff("Bob", true),
+  setStaff("Bob", false),
+  setStaff("Carol", true),
 );
 
 /* ---------- patreon ---------- */

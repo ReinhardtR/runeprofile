@@ -6,11 +6,20 @@ vary: Origin
 
 {
   "clan": {"canEdit": false, "name": "The Pax"}
-  "elsewhere": "Alice"
+  "elsewhere": null
   "hasClanPerks": true
-  "isCovered": false
+  "isCovered": true
+  "management": {
+    "canClaim": false
+    "claim": null
+    "isBlocked": false
+    "renamedFrom": null
+    "role": null
+    "staff": []
+  }
   "page": {"banner": null, "links": {}, "logo": null}
   "patreon": {"otherProfiles": ["Alice"], "tier": "clan"}
+  "sharedBy": null
   "status": null
   "username": "Bob"
 }

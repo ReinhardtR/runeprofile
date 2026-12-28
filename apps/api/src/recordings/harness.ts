@@ -332,7 +332,6 @@ async function seed() {
       cosmetics: { nameEffect: "ember", backdrop: "arcane-circle" },
       patreonUserId: "patron-1",
       patreonTier: "clan",
-      hasPatreonClanPage: true,
     },
     {
       ...times(5),
@@ -342,14 +341,19 @@ async function seed() {
       patreonTier: "clan",
     },
   ]);
-  await db.insert(schema.clanPages).values({
+  const [pax] = await db
+    .insert(schema.clans)
+    .values({ name: "The Pax" })
+    .returning();
+  await db.insert(schema.clanLooks).values({
     ...times(5),
-    accountId: ID.alice,
-    clanName: "The Pax",
+    clanId: pax!.id,
     status: "approved",
     logo: LOGO,
     banner: BANNER,
     links: { discord: "https://discord.gg/pax" },
+    sponsorId: ID.alice,
+    patreonUserId: "patron-1",
   });
   await db.insert(schema.skills).values([
     { accountId: ID.alice, name: "Attack", xp: 13_034_431 },
@@ -562,7 +566,7 @@ async function startOver() {
     calls: [],
   };
   await client.exec(
-    `truncate ${tables.map(({ name }) => `"${name}"`).join()} cascade`,
+    `truncate ${tables.map(({ name }) => `"${name}"`).join()} restart identity cascade`,
   );
   await seed();
   // For the row estimates in /metrics.
@@ -770,7 +774,7 @@ export const logIn = (player: Exclude<Player, "erin">) => () =>
 export const hitRateLimit = () => void (world.isRateLimited = true);
 export const setEnv = (changes: Partial<typeof env>) => () =>
   void (envChanges = changes);
-export const empty = (table: "supporters" | "clan_pages") => async () => {
+export const empty = (table: "supporters" | "clan_looks") => async () => {
   await client.exec(`delete from ${table}`);
 };
 /** What the cron does every ten minutes. */
@@ -890,3 +894,8 @@ export async function play(steps: Step[]) {
   }
   return `${tidy(texts.join(`\n\n${"-".repeat(80)}\n\n`))}\n`;
 }
+
+/** Alice claimed The Pax. */
+export const claimClan = async () => {
+  await db.update(schema.clans).set({ ownerId: ID.alice, claimedAt: ago(5) });
+};

@@ -11,9 +11,9 @@ vary: Origin
   "username": "Alice"
 }
 
+~ clan_looks 1 patreon_user_id: "patron-1" -> null
 ~ supporters <id of alice> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
 ~ supporters <id of alice> patreon_tier: "clan" -> null
 ~ supporters <id of alice> patreon_user_id: "patron-1" -> null
-~ supporters <id of alice> has_patreon_clan_page: true -> false
 
 POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Alice.png", "https://runeprofile.com/og/Alice"]}

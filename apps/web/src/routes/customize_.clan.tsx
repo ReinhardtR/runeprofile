@@ -6,7 +6,7 @@ export const Route = createFileRoute("/customize_/clan")({
   component: CustomizeClanPage,
   head: () => ({
     meta: [
-      { title: "Customize your clan page | RuneProfile" },
+      { title: "Your clan | RuneProfile" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

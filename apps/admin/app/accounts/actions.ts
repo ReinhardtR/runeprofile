@@ -1,6 +1,5 @@
 "use server";
 
-import { deleteClanImages } from "@/lib/clan-images";
 import { db } from "@/lib/db";
 import { invalidateDiffCache } from "@/lib/invalidate-diff-cache";
 import { createPetModelKey, createPlayerModelKey } from "@/lib/model-keys";
@@ -13,15 +12,18 @@ import {
   achievementDiaryTiers,
   activities,
   bossRecords,
+  clanStaff,
   combatAchievementTiers,
   combatAchievementVarps,
   items,
+  lockClan,
   lower,
   playerDiaries,
   playerItems,
   playerQuests,
   playerSkills,
   quests,
+  setClanStaff,
   skills,
   supporters,
 } from "@runeprofile/db";
@@ -33,7 +35,6 @@ export async function deleteAccount(id: string) {
   const account = await db.query.accounts.findFirst({
     where: eq(accounts.id, id),
     columns: { username: true },
-    with: { clanPage: { columns: { logo: true, banner: true } } },
   });
   if (!account) {
     throw new Error("Account not found");
@@ -61,8 +62,6 @@ export async function deleteAccount(id: string) {
   await db.delete(accounts).where(eq(accounts.id, id));
 
   await invalidateDiffCache(id);
-
-  await deleteClanImages(Object.values(account.clanPage ?? {}));
 
   // Delete player model files from R2 bucket
   try {
@@ -173,7 +172,7 @@ export async function searchAccounts(q: string) {
     forceResync: accounts.forceResync,
     isEarlySupporter: sql<boolean>`coalesce(${supporters.isEarlySupporter}, false)`,
     hasFreeClanPerks: sql<boolean>`coalesce(${supporters.hasFreeClanPerks}, false)`,
-    isClanEditor: sql<boolean>`coalesce(${supporters.isClanEditor}, false)`,
+    isClanStaff: sql<boolean>`exists (select 1 from ${clanStaff} s where s.account_id = ${accounts.id} and s.clan_id = (select c.id from clans c where lower(c.name) = lower(${accounts.clanName})))`,
     updatedAt: accounts.updatedAt,
     // Name conflict: the name this account wants, and who currently holds it.
     pendingUsername: accounts.pendingUsername,
@@ -275,17 +274,23 @@ export async function setFreeClanPerks(id: string, hasFreeClanPerks: boolean) {
   return { hasFreeClanPerks };
 }
 
-/** Lets someone who isn't the owner change the page of the clan they are in. */
-export async function setClanEditor(id: string, isClanEditor: boolean) {
+/** Makes someone staff of the clan they are in, like its owner can. */
+export async function changeClanStaff(id: string, isClanStaff: boolean) {
   await requireAdmin();
 
-  await db
-    .insert(supporters)
-    .values({ accountId: id, isClanEditor })
-    .onConflictDoUpdate({
-      target: supporters.accountId,
-      set: { isClanEditor },
-    });
+  await db.transaction(async (tx) => {
+    if (!isClanStaff) {
+      await tx.delete(clanStaff).where(eq(clanStaff.accountId, id));
+      return;
+    }
+    const [account] = await tx
+      .select({ clanName: accounts.clanName })
+      .from(accounts)
+      .where(eq(accounts.id, id));
+    if (!account?.clanName) throw new Error("Not in a clan");
+    const clan = await lockClan(tx, account.clanName);
+    await setClanStaff(tx, clan.id, id);
+  });
 
-  return { isClanEditor };
+  return { isClanStaff };
 }

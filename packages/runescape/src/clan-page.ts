@@ -5,6 +5,14 @@ import { z } from "zod";
 /** In-game rank of the owner. Deputy owners are 125. */
 export const CLAN_OWNER_RANK = 126;
 
+/** What someone may do for their clan. Only the owner changes who is staff. */
+export type ClanRole = "owner" | "staff";
+
+/** How many staff an owner can pick. */
+export const MAX_CLAN_STAFF = 20;
+
+export type ClanClaimStatus = "pending" | "denied";
+
 export type ClanPageStatus = "pending" | "approved" | "blocked";
 
 /** Sizes the website makes of a picture before it is uploaded. */

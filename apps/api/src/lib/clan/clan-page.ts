@@ -1,13 +1,16 @@
-import { and, eq, ne, or, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, ne, sql } from "drizzle-orm";
 
 import {
   Database,
   accounts,
-  clanPages,
+  clanLooks,
+  clans,
+  getClanAccess,
+  lockClan,
   lower,
   supporters,
 } from "@runeprofile/db";
-import { CLAN_OWNER_RANK, ClanLinks } from "@runeprofile/runescape";
+import { ClanLinks } from "@runeprofile/runescape";
 
 import { deleteClanImages, uploadClanImage } from "~/lib/clan/clan-images";
 import {
@@ -23,114 +26,101 @@ import {
   getPatreonConnection,
 } from "~/lib/supporters/supporters";
 
-/** Whether a player may change the page of the clan they are in. */
-export const canEditClanPage = (account: {
-  clanName: string | null;
-  clanRank: number | null;
-  supporter: { isClanEditor: boolean } | null;
-}) =>
-  !!account.clanName &&
-  (account.clanRank === CLAN_OWNER_RANK || !!account.supporter?.isClanEditor);
+type Executor = Pick<Database, "select">;
 
-const isSameClan = (a: string, b: string) =>
-  a.toLowerCase() === b.toLowerCase();
+/**
+ * The page of a clan, whether it shows or not. It is covered while whoever pays
+ * for it is in the clan and still supports us. They don't need a role in it.
+ */
+const selectLook = (db: Executor) =>
+  db
+    .select({
+      ...getTableColumns(clanLooks),
+      sponsor: accounts.username,
+      isCovered: sql<boolean>`coalesce(
+        ${lower(accounts.clanName)} = ${lower(clans.name)} and not ${accounts.banned} and (
+          ${supporters.hasFreeClanPerks} or
+          (${supporters.patreonTier} = 'clan' and ${supporters.patreonUserId} = ${clanLooks.patreonUserId})
+        ), false)`,
+    })
+    .from(clanLooks)
+    .innerJoin(clans, eq(clans.id, clanLooks.clanId))
+    .leftJoin(accounts, eq(accounts.id, clanLooks.sponsorId))
+    .leftJoin(supporters, eq(supporters.accountId, clanLooks.sponsorId))
+    .$dynamic();
 
 /** What a clan supporter added to the page of their clan, if anything. */
 export async function getClanPage(db: Database, clanName: string) {
-  const name = clanName.toLowerCase();
-  const [page] = await db
-    .select({
-      logo: clanPages.logo,
-      banner: clanPages.banner,
-      links: clanPages.links,
-    })
-    .from(clanPages)
-    .innerJoin(accounts, eq(accounts.id, clanPages.accountId))
-    .innerJoin(supporters, eq(supporters.accountId, clanPages.accountId))
-    .where(
-      and(
-        eq(lower(clanPages.clanName), name),
-        eq(clanPages.status, "approved"),
-        // Gone as soon as whoever made it leaves, may not edit it anymore or
-        // stops supporting. Coming back brings it back.
-        eq(lower(accounts.clanName), name),
-        or(
-          eq(accounts.clanRank, CLAN_OWNER_RANK),
-          eq(supporters.isClanEditor, true),
-        ),
-        eq(accounts.banned, false),
-        or(
-          and(
-            eq(supporters.patreonTier, "clan"),
-            eq(supporters.hasPatreonClanPage, true),
-          ),
-          eq(supporters.hasFreeClanPerks, true),
-        ),
-      ),
-    )
-    .limit(1);
-  return page ?? null;
+  const [look] = await selectLook(db).where(
+    and(
+      eq(lower(clans.name), clanName.toLowerCase()),
+      eq(clanLooks.status, "approved"),
+      isNull(clans.blockedAt),
+    ),
+  );
+  if (!look?.isCovered) return null;
+  const { logo, banner, links } = look;
+  return { logo, banner, links };
 }
 
 async function getEditor(db: Database, accountId: string) {
-  const account = await db.query.accounts.findFirst({
-    where: eq(accounts.id, accountId),
-    columns: { username: true, clanName: true, clanRank: true },
-    with: {
-      supporter: {
-        columns: {
-          patreonUserId: true,
-          patreonTier: true,
-          hasPatreonClanPage: true,
-          hasFreeClanPerks: true,
-          isClanEditor: true,
-        },
+  const [access, supporter] = await Promise.all([
+    getClanAccess(db, accountId),
+    db.query.supporters.findFirst({
+      where: eq(supporters.accountId, accountId),
+      columns: {
+        patreonUserId: true,
+        patreonTier: true,
+        hasFreeClanPerks: true,
       },
-      clanPage: true,
-    },
-  });
-  if (!account) throw RuneProfileAccountNotFoundError;
-  const { username, clanName, supporter, clanPage } = account;
+    }),
+  ]);
+  if (!access) throw RuneProfileAccountNotFoundError;
+  const { username, clanName, clanId, role } = access;
+  const [look] =
+    role && clanId
+      ? await selectLook(db).where(eq(clanLooks.clanId, clanId))
+      : [];
+  // The owner and staff look after one page, so only one of them has to pay.
+  const sharedBy =
+    look?.isCovered && look.sponsorId !== accountId ? look.sponsor : null;
   // Free clan perks don't need the Patreon, which can cover another clan then.
   const paidBy =
-    !supporter?.hasFreeClanPerks && supporter?.patreonTier === "clan"
+    !sharedBy &&
+    !supporter?.hasFreeClanPerks &&
+    supporter?.patreonTier === "clan"
       ? supporter.patreonUserId
       : null;
   const elsewhere = paidBy
-    ? await getClanPageElsewhere(db, accountId, paidBy)
+    ? await getClanPageElsewhere(db, accountId, paidBy, clanId)
     : null;
   return {
     username,
-    clan: clanName
-      ? { name: clanName, canEdit: canEditClanPage(account) }
-      : null,
-    hasClanPerks: !!paidBy || !!supporter?.hasFreeClanPerks,
+    clan: clanName ? { name: clanName, canEdit: !!role } : null,
+    hasClanPerks: !!sharedBy || !!paidBy || !!supporter?.hasFreeClanPerks,
     paidBy,
+    /** Whose support pays for it when it's not their own. */
+    sharedBy,
     /** False when a saved page needs saving again before it can show. */
-    isCovered: !paidBy || !!supporter?.hasPatreonClanPage,
+    isCovered: look?.isCovered ?? true,
     /** The other profile this Patreon covers the clan page of. */
     elsewhere: elsewhere?.username ?? null,
     patreon: await getPatreonConnection(db, accountId, supporter),
-    page: clanPage,
+    look,
   };
 }
 
 /** What a logged in player sees about their clan's page. */
 export async function getClanCustomization(db: Database, accountId: string) {
-  const { page, clan, paidBy: _, ...editor } = await getEditor(db, accountId);
-  // Approval was for that clan. Another one has to be sent in again.
-  const isOtherClan =
-    page?.status !== "blocked" &&
-    !(page && clan && isSameClan(page.clanName, clan.name));
+  const { look, paidBy: _, ...editor } = await getEditor(db, accountId);
   return {
     ...editor,
-    clan,
     /** Null when there is nothing sent in for this clan yet. */
-    status: page && !isOtherClan ? page.status : null,
+    status: look?.status ?? null,
     page: {
-      logo: page?.logo ?? null,
-      banner: page?.banner ?? null,
-      links: page?.links ?? {},
+      logo: look?.logo ?? null,
+      banner: look?.banner ?? null,
+      links: look?.links ?? {},
     },
   };
 }
@@ -153,12 +143,13 @@ export async function saveClanPage(
     move?: boolean;
   },
 ) {
-  const { username, clan, hasClanPerks, paidBy, elsewhere, page } =
-    await getEditor(db, accountId);
-  if (!hasClanPerks) throw RuneProfileClanSupportRequiredError;
+  const editor = await getEditor(db, accountId);
+  const { username, clan, paidBy } = editor;
   if (!clan?.canEdit) throw RuneProfileNotClanEditorError;
-  if (page?.status === "blocked") throw RuneProfileClanPageBlockedError;
-  if (elsewhere && !changes.move) throw RuneProfileClanPageElsewhereError;
+  if (editor.look?.status === "blocked") throw RuneProfileClanPageBlockedError;
+  if (!editor.hasClanPerks) throw RuneProfileClanSupportRequiredError;
+  if (editor.elsewhere && !changes.move)
+    throw RuneProfileClanPageElsewhereError;
 
   const uploaded: string[] = [];
   try {
@@ -170,39 +161,52 @@ export async function saveClanPage(
       return fileName;
     };
     const content = {
-      clanName: clan.name,
       links: changes.links,
       logo: await store("logo"),
       banner: await store("banner"),
     };
-    await db.transaction(async (tx) => {
-      if (paidBy) await coverClanPage(tx, accountId, paidBy, !!changes.move);
+    const before = await db.transaction(async (tx) => {
+      // Uploading takes a while, in which they could have lost it.
+      const { id: clanId } = await lockClan(tx, clan.name);
+      const access = await getClanAccess(tx, accountId);
+      if (!access?.role || access.clanId !== clanId)
+        throw RuneProfileNotClanEditorError;
+      const [look] = await selectLook(tx).where(eq(clanLooks.clanId, clanId));
+
+      const isShared = look?.isCovered && look.sponsorId !== accountId;
+      if (!isShared && editor.sharedBy)
+        throw RuneProfileClanSupportRequiredError;
+      if (paidBy && !isShared)
+        await coverClanPage(tx, accountId, paidBy, !!changes.move, clanId);
       const saved = await tx
-        .insert(clanPages)
-        .values({ accountId, ...content })
+        .insert(clanLooks)
+        .values({
+          clanId,
+          sponsorId: accountId,
+          patreonUserId: paidBy,
+          ...content,
+        })
         .onConflictDoUpdate({
-          target: clanPages.accountId,
+          target: clanLooks.clanId,
           set: {
             ...content,
-            status: sql`case when ${lower(clanPages.clanName)} = ${clan.name.toLowerCase()} then ${clanPages.status} else 'pending' end`,
+            ...(!isShared && { sponsorId: accountId, patreonUserId: paidBy }),
+            updatedAt: sql`now()`,
           },
-          // Checked again, for when an admin blocks it at this very moment.
-          setWhere: ne(clanPages.status, "blocked"),
+          // Checked here, for when an admin blocks it at this very moment.
+          setWhere: ne(clanLooks.status, "blocked"),
         })
-        .returning({ accountId: clanPages.accountId });
+        .returning({ clanId: clanLooks.clanId });
       if (saved.length === 0) throw RuneProfileClanPageBlockedError;
+      return look;
     });
+    await deleteClanImages(bucket, [
+      changes.logo !== undefined ? before?.logo : null,
+      changes.banner !== undefined ? before?.banner : null,
+    ]);
+    return before ? null : { clanName: clan.name, username };
   } catch (error) {
     await deleteClanImages(bucket, uploaded);
     throw error;
   }
-
-  const isReplaced = (kind: "logo" | "banner") => changes[kind] !== undefined;
-  await deleteClanImages(bucket, [
-    isReplaced("logo") ? page?.logo : null,
-    isReplaced("banner") ? page?.banner : null,
-  ]);
-
-  const isKnown = !!page && isSameClan(page.clanName, clan.name);
-  return isKnown ? null : { clanName: clan.name, username };
 }

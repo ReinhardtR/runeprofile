@@ -68,6 +68,17 @@ export const announceClanReview = (
     fields: { Clan: clanName, "Sent in by": username },
   });
 
+export const announceClanClaim = (
+  env: OwnerNewsEnv,
+  clanName: string,
+  username: string,
+) =>
+  tellOwner(env, {
+    title: "Someone says they own a clan",
+    url: "https://admin.runeprofile.com/clans",
+    fields: { Clan: clanName, "Claimed by": username },
+  });
+
 export const announceNewMember = (
   env: OwnerNewsEnv,
   member: { name: string | null; tier: SupportTier | null },

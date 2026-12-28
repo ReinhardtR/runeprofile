@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  setClanEditor,
+  changeClanStaff,
   setEarlySupporter,
   setFreeClanPerks,
 } from "@/app/accounts/actions";
@@ -19,7 +19,7 @@ import { toast } from "sonner";
 interface Perks {
   isEarlySupporter: boolean;
   hasFreeClanPerks: boolean;
-  isClanEditor: boolean;
+  isClanStaff: boolean;
 }
 
 const PERKS: {
@@ -47,12 +47,12 @@ const PERKS: {
       (await setFreeClanPerks(id, isOn)).hasFreeClanPerks,
   },
   {
-    key: "isClanEditor",
-    label: "Clan Editor",
+    key: "isClanStaff",
+    label: "Clan Staff",
     description:
-      "Can change their clan's page without being its owner. Still needs clan perks",
+      "Helps to run the clan they are in now, as if its owner picked them",
     icon: PencilRuler,
-    save: async (id, isOn) => (await setClanEditor(id, isOn)).isClanEditor,
+    save: async (id, isOn) => (await changeClanStaff(id, isOn)).isClanStaff,
   },
 ];
 
@@ -69,7 +69,7 @@ export function PerksMenu({
   const [perks, setPerks] = useState<Perks>({
     isEarlySupporter: initialPerks.isEarlySupporter,
     hasFreeClanPerks: initialPerks.hasFreeClanPerks,
-    isClanEditor: initialPerks.isClanEditor,
+    isClanStaff: initialPerks.isClanStaff,
   });
   const [saving, setSaving] = useState<keyof Perks | null>(null);
 

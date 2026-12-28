@@ -5,16 +5,21 @@ content-type: application/json
 vary: Origin
 
 {
-  "clan": {"canEdit": true, "name": "The Pax"}
+  "clan": {"canEdit": false, "name": "The Pax"}
   "elsewhere": null
   "hasClanPerks": true
   "isCovered": true
-  "page": {
-    "banner": "10000000-0000-4000-8000-000000000002.jpg"
-    "links": {"discord": "https://discord.gg/pax"}
-    "logo": "10000000-0000-4000-8000-000000000001.png"
+  "management": {
+    "canClaim": true
+    "claim": null
+    "isBlocked": false
+    "renamedFrom": null
+    "role": null
+    "staff": []
   }
+  "page": {"banner": null, "links": {}, "logo": null}
   "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
-  "status": "approved"
+  "sharedBy": null
+  "status": null
   "username": "Alice"
 }

@@ -14,7 +14,16 @@ import {
 } from "vitest";
 
 import * as schema from "@runeprofile/db";
-import { Database, accounts, clanPages, supporters } from "@runeprofile/db";
+import {
+  Database,
+  accounts,
+  clanLooks,
+  clanStaff,
+  clans,
+  giveClan,
+  lockClan,
+  supporters,
+} from "@runeprofile/db";
 
 import { clanImagesRouter } from "~/internal/routes/clan-images";
 import { clansRouter } from "~/internal/routes/clans";
@@ -125,9 +134,22 @@ const read = (cookie: string) =>
 const publicPage = async (name = "The Pax") =>
   (await request(`/clans/${encodeURIComponent(name)}`)).body.page;
 const setStatus = (status: "approved" | "blocked") =>
-  db.update(clanPages).set({ status });
+  db.update(clanLooks).set({ status });
 const setTier = (patreonTier: "clan" | "supporter" | null) =>
   db.update(supporters).set({ patreonTier });
+
+const own = (accountId: string, clanName = "The Pax") =>
+  db.transaction(async (tx) =>
+    giveClan(tx, await lockClan(tx, clanName), accountId),
+  );
+/** A page that was approved, made by the clan's owner. */
+const addPage = async (accountId: string, clanName: string) => {
+  await own(accountId, clanName);
+  const clan = await lockClan(db, clanName);
+  await db
+    .insert(clanLooks)
+    .values({ clanId: clan.id, sponsorId: accountId, status: "approved" });
+};
 
 beforeAll(async () => {
   await migrate(pglite, { migrationsFolder: "../../packages/db/drizzle" });
@@ -155,6 +177,7 @@ beforeEach(async () => {
     { accountId: OWNER, patreonUserId: "u1", patreonTier: "clan" },
     { accountId: DEPUTY, patreonUserId: "u2", patreonTier: "clan" },
   ]);
+  await own(OWNER);
   discord = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async () => new Response(null, { status: 204 }));
@@ -164,6 +187,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks();
   await db.delete(accounts);
+  await db.delete(clans);
 });
 
 describe("who can change a clan's page", () => {
@@ -173,7 +197,16 @@ describe("who can change a clan's page", () => {
     expect((await save(cookie, {}, "Deputy")).body.code).toBe("OtherProfile");
   });
 
-  test("only the owner", async () => {
+  test("only an owner who claimed the clan", async () => {
+    await db.delete(clans);
+    const cookie = await logIn(OWNER);
+    expect((await read(cookie)).body.clan.canEdit).toBe(false);
+    expect((await save(cookie)).body.code).toBe("NotClanEditor");
+    await own(OWNER);
+    expect((await save(cookie)).body.status).toBe("pending");
+  });
+
+  test("not another member", async () => {
     const result = await save(await logIn(DEPUTY), {}, "Deputy");
     expect([result.status, result.body.code]).toEqual([403, "NotClanEditor"]);
   });
@@ -185,11 +218,12 @@ describe("who can change a clan's page", () => {
     expect(await getPluginInfo(OWNER)).toBe(true);
     expect(await getPluginInfo(DEPUTY)).toBe(false);
 
-    const setEditor = (isClanEditor: boolean) =>
-      db
-        .update(supporters)
-        .set({ isClanEditor })
-        .where(eq(supporters.accountId, DEPUTY));
+    const { id: clanId } = await lockClan(db, "The Pax");
+    const setEditor = async (isStaff: boolean) => {
+      await db.delete(clanStaff);
+      if (isStaff)
+        await db.insert(clanStaff).values({ accountId: DEPUTY, clanId });
+    };
     await setEditor(true);
     expect(await getPluginInfo(DEPUTY)).toBe(true);
     expect((await save(cookie, {}, "Deputy")).body.status).toBe("pending");
@@ -202,8 +236,10 @@ describe("who can change a clan's page", () => {
       "ClanSupportRequired",
     );
     await setTier("clan");
+    // The page is the clan's, so it stays when they lose the role.
     await setEditor(false);
-    expect(await publicPage()).toBeNull();
+    expect((await save(cookie, {}, "Deputy")).body.code).toBe("NotClanEditor");
+    expect(await publicPage()).not.toBeNull();
     await setEditor(true);
     await db.update(accounts).set({ clanName: null });
     expect(await getPluginInfo(DEPUTY)).toBe(false);
@@ -271,6 +307,7 @@ describe("approval", () => {
 
     // Another clan, with Discord down: it still saves, and the log has no URL.
     await db.update(accounts).set({ clanName: "Other" });
+    await own(OWNER, "Other");
     discord.mockResolvedValue(new Response(null, { status: 404 }));
     expect((await save(cookie)).body.status).toBe("pending");
     expect(discord).toHaveBeenCalledTimes(2);
@@ -289,10 +326,14 @@ describe("approval", () => {
     expect(result.body.code).toBe("ClanPageBlocked");
     expect(files.size).toBe(0);
 
-    // Not by moving to another clan either.
-    await db.update(accounts).set({ clanName: "Other" });
-    expect((await save(cookie)).body.code).toBe("ClanPageBlocked");
-    expect((await read(cookie)).body.status).toBe("blocked");
+    // Not by someone else who runs the clan either.
+    await db
+      .update(accounts)
+      .set({ clanRank: 126 })
+      .where(eq(accounts.id, DEPUTY));
+    await own(DEPUTY);
+    const next = await save(await logIn(DEPUTY), {}, "Deputy");
+    expect(next.body.code).toBe("ClanPageBlocked");
   });
 
   test("it is for one clan, so another one needs it again", async () => {
@@ -300,6 +341,7 @@ describe("approval", () => {
     await save(cookie);
     await setStatus("approved");
     await db.update(accounts).set({ clanName: "Other" });
+    await own(OWNER, "Other");
     expect(await publicPage("Other")).toBeNull();
     expect(await publicPage("The Pax")).toBeNull();
     expect((await read(cookie)).body.status).toBeNull();
@@ -307,7 +349,7 @@ describe("approval", () => {
     expect(await publicPage("Other")).toBeNull();
   });
 
-  test("the page goes when support or ownership ends, and comes back", async () => {
+  test("the page goes when support ends, and comes back", async () => {
     await save(await logIn(OWNER));
     await setStatus("approved");
     await setTier("supporter");
@@ -315,29 +357,61 @@ describe("approval", () => {
     await setTier("clan");
     expect(await publicPage()).not.toBeNull();
     const own = eq(accounts.id, OWNER);
+    // Paying for it doesn't take a role, but does take being in the clan.
     await db.update(accounts).set({ clanRank: 0 }).where(own);
+    expect(await publicPage()).not.toBeNull();
+    await db.update(accounts).set({ clanName: "Other" }).where(own);
     expect(await publicPage()).toBeNull();
-    await db.update(accounts).set({ clanRank: 126, banned: true }).where(own);
+    await db
+      .update(accounts)
+      .set({ clanName: "The Pax", banned: true })
+      .where(own);
     expect(await publicPage()).toBeNull();
   });
 
-  test("a clan can't have two approved pages", async () => {
-    await db.insert(clanPages).values([
-      { accountId: OWNER, clanName: "The Pax", status: "approved" },
-      { accountId: DEPUTY, clanName: "the pax" },
-    ]);
-    await expect(setStatus("approved")).rejects.toThrow();
+  test("the next owner takes the page over", async () => {
+    const cookie = await logIn(OWNER);
+    const links = JSON.stringify({ discord: "discord.gg/pax" });
+    await save(cookie, { links });
+    await setStatus("approved");
+    await db
+      .update(accounts)
+      .set({ clanRank: 0 })
+      .where(eq(accounts.id, OWNER));
+    await db
+      .update(accounts)
+      .set({ clanRank: 126 })
+      .where(eq(accounts.id, DEPUTY));
+    await own(DEPUTY);
+    expect((await save(cookie)).body.code).toBe("NotClanEditor");
+
+    const deputy = await logIn(DEPUTY);
+    expect((await read(deputy)).body).toMatchObject({
+      status: "approved",
+      sharedBy: "Owner",
+      page: { links: { discord: "https://discord.gg/pax" } },
+    });
+    // Once the old owner stops paying, theirs can.
+    await db
+      .update(supporters)
+      .set({ patreonTier: null })
+      .where(eq(supporters.accountId, OWNER));
+    expect(await publicPage()).toBeNull();
+    const saved = await save(deputy, { links }, "Deputy");
+    expect(saved.body).toMatchObject({ status: "approved", sharedBy: null });
+    expect(await publicPage()).not.toBeNull();
   });
 });
 
 describe("two profiles on one Patreon", () => {
   const links = JSON.stringify({ discord: "discord.gg/pax" });
-  const coveredOf = async (id: string) =>
+  /** Whose clan page the Patreon covers. */
+  const getCovered = async () =>
     (
-      await db.query.supporters.findFirst({
-        where: eq(supporters.accountId, id),
+      await db.query.clanLooks.findFirst({
+        where: eq(clanLooks.patreonUserId, "u1"),
       })
-    )?.hasPatreonClanPage;
+    )?.sponsorId;
   const share = async () => {
     await db.update(supporters).set({ patreonUserId: "u1" });
     // The deputy has a clan of their own.
@@ -345,6 +419,7 @@ describe("two profiles on one Patreon", () => {
       .update(accounts)
       .set({ clanName: "Second", clanRank: 126 })
       .where(eq(accounts.id, DEPUTY));
+    await own(DEPUTY, "Second");
   };
 
   test("pay for one clan page, which can move", async () => {
@@ -387,11 +462,9 @@ describe("two profiles on one Patreon", () => {
   });
 
   test("can't both get one by connecting later", async () => {
-    await db.insert(clanPages).values([
-      { accountId: OWNER, clanName: "The Pax", status: "approved" },
-      { accountId: DEPUTY, clanName: "Second", status: "approved" },
-    ]);
     await share();
+    await addPage(OWNER, "The Pax");
+    await addPage(DEPUTY, "Second");
     await linkPatreon(db, OWNER, { userId: "u1", tier: "clan" });
     await linkPatreon(db, DEPUTY, { userId: "u1", tier: "clan" });
     expect(await publicPage()).not.toBeNull();
@@ -410,18 +483,14 @@ describe("two profiles on one Patreon", () => {
     expect(await publicPage("Second")).not.toBeNull();
     // The database holds the line too.
     await expect(
-      db
-        .update(supporters)
-        .set({ patreonUserId: "u1", hasPatreonClanPage: true }),
+      db.update(clanLooks).set({ patreonUserId: "u1" }),
     ).rejects.toThrow();
   });
 
   test("free clan perks don't take it when connecting", async () => {
-    await db.insert(clanPages).values([
-      { accountId: OWNER, clanName: "The Pax", status: "approved" },
-      { accountId: DEPUTY, clanName: "Second", status: "approved" },
-    ]);
     await share();
+    await addPage(OWNER, "The Pax");
+    await addPage(DEPUTY, "Second");
     const setFree = (hasFreeClanPerks: boolean) =>
       db
         .update(supporters)
@@ -438,7 +507,7 @@ describe("two profiles on one Patreon", () => {
     await unlinkPatreon(db, DEPUTY);
     await setFree(false);
     await linkPatreon(db, OWNER, patreon);
-    expect(await coveredOf(OWNER)).toBe(true);
+    expect(await getCovered()).toBe(OWNER);
     await setFree(true);
     await linkPatreon(db, DEPUTY, patreon);
     expect(await publicPage("Second")).not.toBeNull();
@@ -458,10 +527,60 @@ describe("two profiles on one Patreon", () => {
     await setStatus("approved");
     expect(await publicPage()).not.toBeNull();
     expect(await publicPage("Second")).not.toBeNull();
-    expect([await coveredOf(OWNER), await coveredOf(DEPUTY)]).toEqual([
-      false,
-      true,
-    ]);
+    expect(await getCovered()).toBe(DEPUTY);
+  });
+
+  test("a page lost to another Patreon comes back with a save", async () => {
+    await save(await logIn(OWNER));
+    await setStatus("approved");
+    expect(await publicPage()).not.toBeNull();
+    // From another Patreon, which already covers the clan of someone else.
+    await db
+      .update(accounts)
+      .set({ clanName: "Second", clanRank: 126 })
+      .where(eq(accounts.id, DEPUTY));
+    await addPage(DEPUTY, "Second");
+    await linkPatreon(db, DEPUTY, { userId: "u2", tier: "clan" });
+    await linkPatreon(db, OWNER, { userId: "u2", tier: "clan" });
+    expect(await publicPage()).toBeNull();
+    expect(await publicPage("Second")).not.toBeNull();
+    expect(await getCovered()).toBeUndefined();
+  });
+
+  test("can move to a Patreon whose other profile had a page before", async () => {
+    const setOld = (id: string, patreonUserId: string) =>
+      db
+        .update(supporters)
+        .set({ patreonUserId, hasPatreonClanPage: true })
+        .where(eq(supporters.accountId, id));
+    await setOld(OWNER, "u1");
+    await setOld(DEPUTY, "u2");
+    await unlinkPatreon(db, DEPUTY);
+    const linked = await linkPatreon(db, DEPUTY, {
+      userId: "u1",
+      tier: "clan",
+    });
+    expect(linked.isNew).toBe(true);
+  });
+
+  test("both can look after the same clan", async () => {
+    await db.update(supporters).set({ patreonUserId: "u1" });
+    await db.insert(clanStaff).values({
+      accountId: DEPUTY,
+      clanId: (await lockClan(db, "The Pax")).id,
+    });
+    await save(await logIn(OWNER));
+    await setStatus("approved");
+    const deputy = await logIn(DEPUTY);
+    expect((await read(deputy)).body).toMatchObject({
+      sharedBy: "Owner",
+      elsewhere: null,
+    });
+    await unlinkPatreon(db, OWNER);
+    expect(await publicPage()).toBeNull();
+    await save(deputy, {}, "Deputy");
+    expect(await publicPage()).not.toBeNull();
+    expect(await getCovered()).toBe(DEPUTY);
   });
 });
 
@@ -509,7 +628,7 @@ describe("pictures", () => {
     const big = new File([new Uint8Array(1024 * 1024 + 1)], "a.png");
     expect((await save(cookie, { logo: big })).status).toBe(400);
     expect(files.size).toBe(0);
-    expect(await db.query.clanPages.findMany()).toEqual([]);
+    expect(await db.query.clanLooks.findMany()).toEqual([]);
   });
 
   test("only files of clan pages are served", async () => {
@@ -520,12 +639,15 @@ describe("pictures", () => {
       );
   });
 
-  test("go with the profile", async () => {
+  test("stay with the clan when its maker deletes their profile", async () => {
     await save(await logIn(OWNER), { logo: png(), banner: jpeg() });
     const deleted = await deleteProfile(db, bucket, OWNER);
     expect(deleted).toEqual({ username: "Owner" });
-    expect(files.size).toBe(0);
-    expect(await db.query.clanPages.findMany()).toEqual([]);
+    expect(files.size).toBe(2);
+    expect(await db.query.clanLooks.findMany()).toMatchObject([
+      { sponsorId: null },
+    ]);
+    expect(await publicPage()).toBeNull();
   });
 });
 

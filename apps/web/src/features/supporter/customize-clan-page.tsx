@@ -35,6 +35,7 @@ import {
   exampleClanQueryOptions,
 } from "~/features/clan";
 import { fitClanImage } from "~/features/supporter/clan-image";
+import { ClanManagement } from "~/features/supporter/clan-management";
 import { CustomizeLayout, Notice } from "~/features/supporter/customize-layout";
 import {
   customizeSessionQueryOptions,
@@ -68,7 +69,8 @@ export function CustomizeClanPage() {
     return <Notice>Loading</Notice>;
   return (
     <Editor
-      key={username ?? ""}
+      // Claiming the clan can bring in the page someone else made for it.
+      key={`${username} ${customization.data?.sharedBy}`}
       customization={customization.data}
       problem={session.data.problem}
       replaceOneOf={session.data.replaceOneOf}
@@ -173,7 +175,8 @@ function LoggedOut() {
       <p className="text-muted-foreground">
         Clan supporters can add a logo, a banner and links to their clan's page.
         Try it out here. To put it on your clan's page, open this page with the
-        Customize Clan button in the RuneProfile plugin, as the clan's owner.
+        Customize Clan button in the RuneProfile plugin, as the clan's owner or
+        staff.
       </p>
       <Button variant="secondary" asChild>
         <a href={PATREON_LINK} target="_blank" rel="noreferrer">
@@ -207,6 +210,7 @@ function Account({
     patreon,
     status,
     page,
+    management,
   } = customization;
   const queryClient = useQueryClient();
   const refresh = () => {
@@ -263,7 +267,6 @@ function Account({
     <section className="flex flex-col gap-y-3">
       <div className="flex items-start justify-between gap-x-4">
         <h1 className="text-lg font-bold">
-          Customize{" "}
           {clan ? (
             <Link
               to="/clan/$name"
@@ -273,7 +276,7 @@ function Account({
               {clan.name}
             </Link>
           ) : (
-            "your clan page"
+            "Your clan"
           )}
         </h1>
         <button
@@ -286,7 +289,17 @@ function Account({
         </button>
       </div>
 
-      {explanation && <p className="text-muted-foreground">{explanation}</p>}
+      {clan && management && (
+        <ClanManagement
+          username={username}
+          clanName={clan.name}
+          management={management}
+          queryKey={clanCustomizationQueryOptions(username).queryKey}
+        />
+      )}
+
+      {clan && <h2 className="mt-3 font-semibold">Clan page</h2>}
+      <p className="text-muted-foreground">{getExplanation(customization)}</p>
 
       {canSave && (
         <Button
@@ -365,17 +378,25 @@ function getExplanation({
   elsewhere,
   patreon,
   status,
+  management,
+  sharedBy,
 }: ClanCustomization) {
   if (!clan)
     return `${username} isn't in a clan on RuneProfile. If you just joined one, or turned off "Include Clan in Profile" in the plugin, update your profile first.`;
   if (!clan.canEdit)
-    return `Only the owner of ${clan.name} can change its page, and ${username} isn't the owner. If that just changed, update your profile in the plugin first. If you look after this page for your clan, ask us for permission on our Discord.`;
+    return management?.isBlocked
+      ? "Its page isn't showing either."
+      : management?.canClaim || management?.claim
+        ? "You can change its page once the clan is yours here."
+        : `Only the owner of ${clan.name} and the staff they pick can change its page. If ${username} just became one, update your profile in the plugin first.`;
   if (status === "blocked")
     return "This clan's page was turned down or taken off. Ask on our Discord if you think that's wrong.";
   if (!hasClanPerks)
     return patreon
       ? "Your Patreon is connected, but without the Clan Supporter tier. Once you have it, you can save your clan's page here."
-      : null; // The note under the connect button says it.
+      : "This is for clan supporters. One Patreon is enough for the whole clan, from the owner or one of the staff.";
+  if (sharedBy)
+    return `${sharedBy}'s support covers this page, and you can change it too. ${status === "approved" ? "Changes show right away." : "It shows once we've checked it."}`;
   if (elsewhere)
     return `Your Patreon covers one clan page, and that's the one from ${elsewhere} now. You can use it for this clan instead. The other page then stops showing.`;
   if (status !== null && !isCovered)

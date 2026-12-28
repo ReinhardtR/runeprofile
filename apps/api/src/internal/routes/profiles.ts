@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { rateLimiter } from "hono-rate-limiter";
 import { z } from "zod";
 
-import { accounts, drizzle, lower } from "@runeprofile/db";
+import { accounts, drizzle, getClanAccess, lower } from "@runeprofile/db";
 import {
   AccountTypes,
   ActivityEvent,
@@ -23,8 +23,8 @@ import {
   recordBossRecords,
 } from "~/lib/boss-records/boss-records";
 import { checkHiscoreKillCounts } from "~/lib/boss-records/hiscore-checks";
-import { canEditClanPage } from "~/lib/clan/clan-page";
 import { recordClanReport } from "~/lib/clan/clan-reports";
+import { followRename } from "~/lib/clan/clan-staff";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 import {
   RuneProfileAccountNotFoundError,
@@ -124,20 +124,21 @@ export const profilesRouter = newRouter()
       const { id } = c.req.valid("param");
       logFields(c, { account_id: id });
 
-      const account = await db.query.accounts.findFirst({
-        where: eq(accounts.id, id),
-        columns: {
-          username: true,
-          accountType: true,
-          clanName: true,
-          clanRank: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-        with: { supporter: { columns: { isClanEditor: true } } },
-      });
+      const [account, clanAccess] = await Promise.all([
+        db.query.accounts.findFirst({
+          where: eq(accounts.id, id),
+          columns: {
+            username: true,
+            accountType: true,
+            clanName: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        }),
+        getClanAccess(db, id),
+      ]);
 
-      if (!account) {
+      if (!account || !clanAccess) {
         throw RuneProfileAccountNotFoundError;
       }
 
@@ -147,7 +148,7 @@ export const profilesRouter = newRouter()
           accountType: AccountTypes[account.accountType]?.name ?? "Normal",
           clanName: account.clanName,
           // Decides if the plugin shows its button for it.
-          canCustomizeClan: canEditClanPage(account),
+          canCustomizeClan: clanAccess.isGameOwner || !!clanAccess.role,
           createdAt: account.createdAt,
           updatedAt: account.updatedAt,
         },
@@ -440,10 +441,13 @@ export const profilesRouter = newRouter()
           console.error("Failed to store boss records:", err);
         }
         if (data.clan) {
+          const { clan } = data;
           c.executionCtx.waitUntil(
-            recordClanReport(db, data.id, data.clan).catch((err) => {
-              console.error("Failed to store the clan report:", err);
-            }),
+            recordClanReport(db, data.id, clan)
+              .then((isNews) => (isNews ? followRename(db, clan.name) : null))
+              .catch((err) => {
+                console.error("Failed to store the clan report:", err);
+              }),
           );
         }
         logFields(c, {

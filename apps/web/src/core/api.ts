@@ -292,6 +292,23 @@ export async function getClanCustomization() {
   return await getResponseData(await customizeApi.clan.$get());
 }
 
+/** Asks for the owner's rights in the clan this player is in. */
+export async function claimClan(params: { username: string }) {
+  return await getResponseData(
+    await customizeApi.clan.claim.$post({ json: params }),
+  );
+}
+
+export async function setClanStaff(params: {
+  username: string;
+  member: string;
+  isStaff: boolean;
+}) {
+  return await getResponseData(
+    await customizeApi.clan.staff.$post({ json: params }),
+  );
+}
+
 /** A picture left out stays as it is, null takes it off. */
 export async function saveClanPage({
   logo,
