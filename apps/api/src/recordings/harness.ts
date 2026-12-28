@@ -200,7 +200,7 @@ const patreonMember = (userId: string, tiers: string[]) => ({
 /** What other sites answer. Undefined for one that isn't expected. */
 function answerFrom(url: URL): Response | undefined {
   const site = url.hostname;
-  if (site.endsWith("runescape.com")) {
+  if (["services.runescape.com", "secure.runescape.com"].includes(site)) {
     const player = url.searchParams.get("player");
     if (player === "Nobody") return new Response("", { status: 404 });
     if (player === "Broken") return new Response("", { status: 503 });
