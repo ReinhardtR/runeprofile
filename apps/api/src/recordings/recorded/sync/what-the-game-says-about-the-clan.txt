@@ -1,0 +1,39 @@
+POST /profiles
+200
+content-type: application/json
+vary: Origin
+
+{"created": false, "message": "Profile updated"}
+
+~ accounts <id of carol> clan_icon: null -> -1
+~ accounts <id of carol> clan_name: null -> "The Pax"
+~ accounts <id of carol> clan_rank: null -> 10
+~ accounts <id of carol> clan_title: null -> "Member"
+~ accounts <id of carol> totals_day: null -> "2026-01-15"
+~ accounts <id of carol> updated_at: "2026-01-13T12:00:00" -> "2026-01-15T12:00:00"
+~ accounts <id of carol> reported_name: null -> "Carol"
+~ boss_records <id of carol> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
+~ boss_records <id of carol> kill_counts: {} -> {"zulrah": 5}
++ clan_reports <id of carol> The Pax {"first_reported_at": "2026-01-15T12:00:00", "joined_on": "2024-03-09", "owner_name": "Alice", "reported_at": "2026-01-15T12:00:00"}
++ player_history <id of carol> 2026-01-01 {"days": [13, 13], "metrics": [1, 173], "totals": [1000000, 490]}
+
+kv put diff:<id of carol> for 86400s {
+  "achievementDiaryTiers": []
+  "combatAchievementTiers": []
+  "combatAchievementVarps": null
+  "items": []
+  "quests": []
+  "skills": [{"name": "Attack", "xp": 1000000}]
+  "updatedAt": "2026-01-13 12:00:00"
+  "username": "Carol"
+}
+kv put diff:<id of carol> for 86400s {
+  "achievementDiaryTiers": []
+  "combatAchievementTiers": []
+  "combatAchievementVarps": null
+  "items": []
+  "quests": []
+  "skills": [{"name": "Attack", "xp": 1000000}]
+  "updatedAt": "2026-01-15 12:00:00"
+  "username": "Carol"
+}

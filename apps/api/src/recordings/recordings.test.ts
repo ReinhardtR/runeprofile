@@ -177,6 +177,36 @@ record(
     accountType: 0,
   }),
 );
+record(
+  "sync/what the game says about the clan",
+  post("/profiles", {
+    ...carol,
+    ...withKills,
+    clan: {
+      name: "The Pax",
+      rank: 10,
+      icon: -1,
+      title: "Member",
+      joinedOn: "2024-03-09",
+      owner: "Alice",
+    },
+  }),
+);
+record(
+  "sync/unusable clan details",
+  post("/profiles", {
+    ...carol,
+    ...withKills,
+    clan: {
+      name: "The Pax",
+      rank: 10,
+      icon: 1,
+      title: "Member",
+      joinedOn: "yesterday",
+      owner: null,
+    },
+  }),
+);
 record("sync/invalid", post("/profiles", { id: "short", items: [] }));
 record("sync/not json", { ...post("/profiles"), body: "{" });
 record(

@@ -558,6 +558,26 @@ export const nameChanges = t.pgTable(
   (table) => [t.primaryKey({ columns: [table.accountId, table.changedAt] })],
 );
 
+/**
+ * What the game told each player about their clan, one row per clan name they
+ * reported. The day they joined should stay the same when a clan is renamed, so
+ * several members with the same day under two names point to a rename. One member
+ * isn't enough: they can leave a clan and join another on the same day.
+ */
+export const clanReports = t.pgTable(
+  "clan_reports",
+  {
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    clanName: t.text().notNull(),
+    joinedOn: t.date({ mode: "string" }),
+    ownerName: t.text(),
+    firstReportedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+    /** At most a day behind the last sync, so not every sync writes here. */
+    reportedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [t.primaryKey({ columns: [table.accountId, table.clanName] })],
+);
+
 // API key management
 export const apiKeys = t.pgTable(
   "api_keys",

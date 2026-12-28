@@ -23,6 +23,7 @@ import {
 } from "~/lib/boss-records/boss-records";
 import { checkHiscoreKillCounts } from "~/lib/boss-records/hiscore-checks";
 import { canEditClanPage } from "~/lib/clan/clan-page";
+import { recordClanReport } from "~/lib/clan/clan-reports";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 import {
   RuneProfileAccountNotFoundError,
@@ -292,6 +293,9 @@ export const profilesRouter = newRouter()
             rank: z.number(),
             icon: z.number(),
             title: z.string(),
+            // From plugin versions that report them. Never worth failing a sync.
+            joinedOn: z.string().date().optional().catch(undefined),
+            owner: z.string().trim().min(1).max(20).optional().catch(undefined),
           })
           .optional(),
         eventSource: z.string().optional(),
@@ -432,6 +436,13 @@ export const profilesRouter = newRouter()
           activities.push(...milestones);
         } catch (err) {
           console.error("Failed to store boss records:", err);
+        }
+        if (data.clan) {
+          c.executionCtx.waitUntil(
+            recordClanReport(db, data.id, data.clan).catch((err) => {
+              console.error("Failed to store the clan report:", err);
+            }),
+          );
         }
         logFields(c, {
           username: updates.username,
