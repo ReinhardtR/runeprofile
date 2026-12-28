@@ -7,7 +7,10 @@ import * as schema from "@runeprofile/db";
 import { Database } from "@runeprofile/db";
 import { SKILLS } from "@runeprofile/runescape";
 
-import { savePlayerSkills } from "~/lib/profiles/player-skills";
+import {
+  getPlayerSkills,
+  savePlayerSkills,
+} from "~/lib/profiles/player-skills";
 
 const client = new PGlite();
 const pglite = pgliteDrizzle(client, { schema, casing: "snake_case" });
@@ -67,6 +70,16 @@ test("a force resync can lower XP, also to zero", async () => {
   await save(ID, { Attack: 100, Hitpoints: 200 });
   await save(ID, { Attack: 0, Hitpoints: 150 });
   expect(await stored()).toEqual([0, 150]);
+});
+
+test("reads back the skills with XP known, and nothing for a player without any", async () => {
+  expect(await getPlayerSkills(db, ID)).toEqual([]);
+  await save(ID, { Sailing: 5, Attack: 100, Mining: 0 });
+  expect(await getPlayerSkills(db, ID)).toEqual([
+    { name: "Attack", xp: 100 },
+    { name: "Mining", xp: 0 },
+    { name: "Sailing", xp: 5 },
+  ]);
 });
 
 test("only touches this player, and writes nothing without changes", async () => {

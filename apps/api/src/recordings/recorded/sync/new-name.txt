@@ -13,7 +13,7 @@ vary: Origin
 + boss_records <id of dan> {"highest_kill_counts": {"Zulrah": 5}, "kill_counts": {"zulrah": 5}, "personal_bests": {}, "updated_at": "2026-01-15T12:00:00"}
 + name_changes <id of dan> 2026-01-15 12:00:00 {"new_name": "Danny", "old_name": "Dan"}
 + player_history <id of dan> 2026-01-01 {"days": [12], "metrics": [1], "totals": [500000]}
-+ player_skills <id of dan> {"xp": [1000000]}
+~ player_skills <id of dan> xp: [500000] -> [1000000]
 ~ skills <id of dan> Attack xp: 500000 -> 1000000
 
 bucket delete dan

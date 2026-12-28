@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { Database, playerSkills } from "@runeprofile/db";
 import { SKILL_METRICS } from "@runeprofile/runescape";
@@ -6,6 +6,24 @@ import { SKILL_METRICS } from "@runeprofile/runescape";
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 const UNKNOWN = -1;
+
+/** The skills a player has XP for, as far as we know. */
+export function listSkills(
+  row: { xp: number[] } | null | undefined,
+): { name: string; xp: number }[] {
+  return Object.entries(SKILL_METRICS)
+    .map(([name, number]) => ({ name, xp: row?.xp[number - 1] ?? UNKNOWN }))
+    .filter((skill) => skill.xp !== UNKNOWN);
+}
+
+export async function getPlayerSkills(db: Database, accountId: string) {
+  return listSkills(
+    await db.query.playerSkills.findFirst({
+      where: eq(playerSkills.accountId, accountId),
+      columns: { xp: true },
+    }),
+  );
+}
 
 /**
  * Saves the skills whose XP changed, and leaves the player's other skills as

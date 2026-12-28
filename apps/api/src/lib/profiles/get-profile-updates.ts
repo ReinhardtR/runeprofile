@@ -20,6 +20,7 @@ import {
 } from "~/lib/profiles/diff-cache";
 import { listDiaryTiers } from "~/lib/profiles/player-diaries";
 import { listQuests } from "~/lib/profiles/player-quests";
+import { listSkills } from "~/lib/profiles/player-skills";
 
 export type UpdateProfileInput = {
   id: string;
@@ -182,7 +183,7 @@ async function getProfileForDiff(
       },
       items: { columns: { id: true, quantity: true } },
       playerQuests: { columns: { started: true, finished: true } },
-      skills: { columns: { name: true, xp: true } },
+      playerSkills: { columns: { xp: true } },
     },
   });
 
@@ -201,7 +202,7 @@ async function getProfileForDiff(
       combatAchievementVarps: result.combatAchievementVarps?.varps ?? null,
       items: result.items,
       quests: listQuests(result.playerQuests),
-      skills: result.skills,
+      skills: listSkills(result.playerSkills),
     },
     account: result,
   };

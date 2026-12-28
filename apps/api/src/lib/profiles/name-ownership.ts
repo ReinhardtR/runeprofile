@@ -1,6 +1,4 @@
-import { eq } from "drizzle-orm";
-
-import { Database, skills } from "@runeprofile/db";
+import { Database } from "@runeprofile/db";
 import {
   HISCORE_LEADERBOARDS,
   HiscoreData,
@@ -8,6 +6,7 @@ import {
 } from "@runeprofile/runescape";
 
 import { fetchJson } from "~/lib/fetch-json";
+import { getPlayerSkills } from "~/lib/profiles/player-skills";
 
 /**
  * Evidence for who really owns a contested name.
@@ -159,10 +158,7 @@ export async function verifyNameOwnership(
     }
     if (!hiscores) return { proven: false, reason: "no-hiscores" };
 
-    const holderSkills = await db
-      .select({ name: skills.name, xp: skills.xp })
-      .from(skills)
-      .where(eq(skills.accountId, holder.id));
+    const holderSkills = await getPlayerSkills(db, holder.id);
     const result = compareWithHiscores(
       hiscores,
       claimant.skills,
