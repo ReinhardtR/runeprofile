@@ -16,6 +16,12 @@ export class RuneProfileError extends Error {
   }
 }
 
+export const RuneProfileRequestTooLargeError = new RuneProfileError(
+  STATUS.PAYLOAD_TOO_LARGE,
+  "RequestTooLarge",
+  "This request is too large.",
+);
+
 export const RuneProfileAccountNotFoundError = new RuneProfileError(
   STATUS.NOT_FOUND,
   "AccountNotFound",

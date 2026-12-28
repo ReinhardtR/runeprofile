@@ -1,6 +1,6 @@
 import { zValidator as zv } from "@hono/zod-validator";
 import { ValidationTargets } from "hono/types";
-import { ZodSchema, z } from "zod";
+import { ZodError, ZodSchema, z } from "zod";
 
 import {
   AccountTypes,
@@ -129,18 +129,20 @@ export const validator = <
 ) =>
   zv(target, schema, (result, c) => {
     if (!result.success) {
+      // A bad list has an issue for every item, many times the size of the body.
+      const issues = result.error.issues.slice(0, 10);
       // Log the issues, not the payload — a failed profile sync body can be
       // 100KB+ of collection log data.
       console.log({
         event: "validation_failed",
         target,
-        issues: result.error.issues.slice(0, 10).map((issue) => ({
+        issues: issues.map((issue) => ({
           path: issue.path.join("."),
           code: issue.code,
           message: issue.message,
           ...describeRejectedValue(issue.path, result.data),
         })),
       });
-      return c.json(result.error, 400);
+      return c.json(new ZodError(issues), 400);
     }
   });

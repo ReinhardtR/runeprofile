@@ -18,6 +18,7 @@ import { errorHandler, newRouter } from "~/lib/helpers";
 import { wideEventLogger } from "~/lib/logging";
 import { refreshEventLeaderboards } from "~/lib/metrics/get-event-leaderboards";
 import { sweepStalePendingNames } from "~/lib/profiles/sweep-stale-names";
+import { requestSizeLimit } from "~/lib/request-size";
 import { PatreonEnv, syncPatreon } from "~/lib/supporters/patreon";
 import { deleteExpiredTokens } from "~/lib/supporters/tokens";
 import { publicApiV1 } from "~/public/v1/index";
@@ -48,6 +49,7 @@ export const app = newRouter()
   // The public API links to these.
   .use("/clan-images/*", cors({ origin: "*" }))
   .use(wideEventLogger)
+  .use(requestSizeLimit)
   .route("/v1", publicApiV1)
   .route("/profiles", profilesRouter)
   .route("/clans", clansRouter)

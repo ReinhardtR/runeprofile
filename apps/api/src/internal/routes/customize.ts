@@ -1,4 +1,3 @@
-import { bodyLimit } from "hono/body-limit";
 import {
   deleteCookie,
   getCookie,
@@ -11,7 +10,7 @@ import { z } from "zod";
 import { Database, drizzle } from "@runeprofile/db";
 import { ClanLinksSchema, CosmeticsSchema } from "@runeprofile/runescape";
 
-import { MAX_CLAN_PAGE_BYTES, clanImageSchema } from "~/lib/clan/clan-images";
+import { clanImageSchema } from "~/lib/clan/clan-images";
 import { getClanCustomization, saveClanPage } from "~/lib/clan/clan-page";
 import {
   RuneProfileNotLoggedInError,
@@ -308,7 +307,6 @@ export const customizeRouter = newRouter()
   .post(
     "/clan",
     customizeLimiter,
-    bodyLimit({ maxSize: MAX_CLAN_PAGE_BYTES }),
     validator("form", clanPageForm),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
