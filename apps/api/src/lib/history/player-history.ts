@@ -27,8 +27,8 @@ export async function finishLastDay(
   accountId: string,
   /** As far as the caller knows. Null for a new profile. */
   totalsDay: string | null,
+  today: string,
 ) {
-  const today = getToday();
   if (totalsDay === null || totalsDay >= today) return;
   try {
     // All in one query, with the day again: a sync could just have stored

@@ -18,7 +18,6 @@ import { ActivityEvent } from "@runeprofile/runescape";
 
 import { checkDuplicatePetEvents } from "~/lib/activity-log/check-activity-events";
 import { recordNameChange } from "~/lib/history/name-changes";
-import { getToday } from "~/lib/history/player-history";
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
 
@@ -144,7 +143,7 @@ export async function updateProfile(
           // Keep the flag armed until items have been force resynced, which
           // requires a full clog payload — partial autosyncs must not eat it.
           forceResync: updates.forceResync && !updates.itemsForceResynced,
-          totalsDay: getToday(),
+          totalsDay: updates.today,
           updatedAt: sql`now()`,
         })
         .where(eq(accounts.id, accountId))

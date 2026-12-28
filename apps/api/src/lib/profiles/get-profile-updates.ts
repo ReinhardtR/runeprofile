@@ -11,7 +11,7 @@ import {
   isGroupIronman,
 } from "@runeprofile/runescape";
 
-import { getTotalsDay } from "~/lib/history/player-history";
+import { getToday, getTotalsDay } from "~/lib/history/player-history";
 import {
   DiffProfile,
   getDiffProfileFromCache,
@@ -69,6 +69,8 @@ export type ProfileUpdates = {
   lastReportedName: string | null;
   // The day the stored XP and kill counts are from. Null for a new profile.
   totalsDay: string | null;
+  // Decided once, or a sync around midnight could skip closing a day.
+  today: string;
   accountType: number;
   clan?: {
     name: string;
@@ -290,6 +292,7 @@ export async function getProfileUpdates(
       account?.username ??
       null,
     totalsDay: account && getTotalsDay(account),
+    today: getToday(),
     accountType: input.accountType,
     clan: input.clan,
     groupName: input.groupName,

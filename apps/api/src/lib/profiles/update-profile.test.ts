@@ -75,6 +75,7 @@ const sync = (itemDeltas: ProfileUpdates["itemDeltas"]) =>
       reportedName: "pgn",
       lastReportedName: "pgn",
       totalsDay: null,
+      today: "2026-12-28",
       accountType: 0,
       clan: { name: "The Pax", rank: 1, icon: 1, title: "" },
       currentProfile: { username: "pgn" } as ProfileUpdates["currentProfile"],
