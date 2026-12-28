@@ -68,6 +68,7 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
   quests: many(quests),
   playerQuests: one(playerQuests),
   skills: many(skills),
+  playerSkills: one(playerSkills),
   activities: many(activities),
   supporter: one(supporters),
   clanPage: one(clanPages),
@@ -251,8 +252,8 @@ export const skillsRelations = relations(skills, ({ one }) => ({
 /**
  * A player's XP in one row. A skill's place in the list is its number in
  * `SKILL_METRICS` (@runeprofile/runescape), and -1 means there is no XP known.
- * Takes over from `skills`, which has a row per skill: both are written until
- * every player is copied and nothing reads the old one.
+ * Took over from `skills`, which has a row per skill. That one is still written,
+ * so we can go back, but nothing reads it.
  */
 export const playerSkills = t.pgTable("player_skills", {
   accountId: t
@@ -262,6 +263,12 @@ export const playerSkills = t.pgTable("player_skills", {
     .references(account, { onDelete: "cascade" }),
   xp: t.integer().array().notNull(),
 });
+export const playerSkillsRelations = relations(playerSkills, ({ one }) => ({
+  account: one(accounts, {
+    fields: [playerSkills.accountId],
+    references: [accounts.id],
+  }),
+}));
 
 export const activities = t.pgTable(
   "activities",
@@ -487,8 +494,8 @@ export const profileTokens = t.pgTable(
  * only what changed: the i-th day, metric and total belong together. Day 0 is
  * everything that was known when the month began, so any date needs just the
  * last row up to it. Written once a day at most: see `finishLastDay` in the API.
- * A player's last day isn't in here until the next one begins: `skills` and
- * `boss_records` have it, and `accounts.totalsDay` says which day it is.
+ * A player's last day isn't in here until the next one begins: `player_skills`
+ * and `boss_records` have it, and `accounts.totalsDay` says which day it is.
  */
 export const playerHistory = t.pgTable(
   "player_history",

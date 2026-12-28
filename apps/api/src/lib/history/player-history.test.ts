@@ -111,7 +111,7 @@ test("the same day twice, or an older one, changes nothing", async () => {
 
 test("a sync that was overtaken doesn't add today's numbers", async () => {
   await client.exec(`
-    INSERT INTO skills (account_id, name, xp) VALUES ('${ME}', 'Attack', 100);
+    INSERT INTO player_skills (account_id, xp) VALUES ('${ME}', '{100}');
     UPDATE accounts SET totals_day = '2026-12-06';
   `);
   await finishLastDay(db, ME, "2026-12-05", "2026-12-06");

@@ -29,6 +29,7 @@ import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
 import { listDiaryTiers } from "~/lib/profiles/player-diaries";
 import { listQuests } from "~/lib/profiles/player-quests";
+import { listSkills } from "~/lib/profiles/player-skills";
 import { getPerks, supportColumns } from "~/lib/supporters/supporters";
 
 export type Profile = Awaited<ReturnType<typeof getProfile>>;
@@ -71,12 +72,7 @@ async function getProfile(db: Database, condition: SQL) {
         },
       },
       playerQuests: { columns: { started: true, finished: true } },
-      skills: {
-        columns: {
-          name: true,
-          xp: true,
-        },
-      },
+      playerSkills: { columns: { xp: true } },
       supporter: { columns: supportColumns },
     },
   });
@@ -133,7 +129,7 @@ async function getProfile(db: Database, condition: SQL) {
     AccountTypes.find((type) => type.id === profile.accountType) ||
     AccountTypes[0];
 
-  const skills = profile.skills.map((profileSkill) => {
+  const skills = listSkills(profile.playerSkills).map((profileSkill) => {
     const skillName = SKILLS.find(
       (skillName) => skillName === profileSkill.name,
     );

@@ -6,7 +6,7 @@ import path from "node:path";
 import { vi } from "vitest";
 
 import * as schema from "@runeprofile/db";
-import { FRONTPAGE_EVENT } from "@runeprofile/runescape";
+import { FRONTPAGE_EVENT, SKILLS } from "@runeprofile/runescape";
 
 import { app } from "~/index";
 import CardAssets from "~/internal/discord/cards/card-assets.json";
@@ -357,6 +357,17 @@ async function seed() {
     { accountId: ID.bob, name: "Attack", xp: 200_000_000 },
     { accountId: ID.carol, name: "Attack", xp: 1_000_000 },
     { accountId: ID.dan, name: "Attack", xp: 500_000 },
+  ]);
+  await db.insert(schema.playerSkills).values([
+    {
+      accountId: ID.alice,
+      xp: SKILLS.map(
+        (name) => ({ Attack: 13_034_431, Slayer: 5_000_000 })[name] ?? -1,
+      ),
+    },
+    { accountId: ID.bob, xp: [200_000_000] },
+    { accountId: ID.carol, xp: [1_000_000] },
+    { accountId: ID.dan, xp: [500_000] },
   ]);
   await db.insert(schema.items).values([
     { accountId: ID.alice, id: PET_SNAKELING, quantity: 1, createdAt: ago(3) },

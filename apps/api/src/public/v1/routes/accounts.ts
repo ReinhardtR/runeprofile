@@ -7,7 +7,6 @@ import {
   combatAchievementVarps as combatAchievementVarpsTable,
   items,
   lower,
-  skills as skillsTable,
 } from "@runeprofile/db";
 import { drizzle } from "@runeprofile/db";
 import {
@@ -42,6 +41,7 @@ import {
 } from "~/lib/boss-records/boss-records";
 import { getPlayerDiaries } from "~/lib/profiles/player-diaries";
 import { getPlayerQuests } from "~/lib/profiles/player-quests";
+import { getPlayerSkills } from "~/lib/profiles/player-skills";
 import { STATUS } from "~/lib/status";
 
 import { createV1App } from "../app";
@@ -426,10 +426,7 @@ export const accountsRouter = createV1App()
 
     const [skillRows, questRows, itemRows, diaryRows, combatRows, varpRow] =
       await Promise.all([
-        db.query.skills.findMany({
-          where: eq(skillsTable.accountId, account.id),
-          columns: { name: true, xp: true },
-        }),
+        getPlayerSkills(db, account.id),
         getPlayerQuests(db, account.id),
         db.query.items.findMany({
           where: eq(items.accountId, account.id),
@@ -550,10 +547,7 @@ export const accountsRouter = createV1App()
       );
     }
 
-    const skillRows = await db.query.skills.findMany({
-      where: eq(skillsTable.accountId, account.id),
-      columns: { name: true, xp: true },
-    });
+    const skillRows = await getPlayerSkills(db, account.id);
 
     return c.json({ data: formatSkills(skillRows) }, STATUS.OK, CACHE_HEADER);
   })
@@ -713,10 +707,7 @@ export const fullProfileRouter = createV1App().openapi(
       varpRow,
       records,
     ] = await Promise.all([
-      db.query.skills.findMany({
-        where: eq(skillsTable.accountId, account.id),
-        columns: { name: true, xp: true },
-      }),
+      getPlayerSkills(db, account.id),
       getPlayerQuests(db, account.id),
       db.query.items.findMany({
         where: eq(items.accountId, account.id),

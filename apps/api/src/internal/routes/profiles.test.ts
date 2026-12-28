@@ -96,7 +96,7 @@ const addIdleHolder = () =>
   client.exec(`
     INSERT INTO accounts (id, username, account_type, updated_at)
       VALUES ('${HOLDER}', 'Wanted', 0, now() - interval '2 days');
-    INSERT INTO skills (account_id, name, xp) VALUES ('${HOLDER}', 'Attack', 9000000);
+    INSERT INTO player_skills (account_id, xp) VALUES ('${HOLDER}', '{9000000}');
   `);
 
 test("a sync logs the KC milestones it passed", async () => {

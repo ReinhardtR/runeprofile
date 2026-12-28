@@ -7,6 +7,8 @@ import {
   getMetricTotals,
 } from "@runeprofile/runescape";
 
+import { listSkills } from "~/lib/profiles/player-skills";
+
 export const getToday = () => new Date().toISOString().slice(0, 10);
 
 /** The day a player's stored XP and kill counts are from. */
@@ -37,7 +39,7 @@ export async function finishLastDay(
       where: eq(accounts.id, accountId),
       columns: { totalsDay: true, updatedAt: true },
       with: {
-        skills: { columns: { name: true, xp: true } },
+        playerSkills: { columns: { xp: true } },
         bossRecords: { columns: { killCounts: true, highestKillCounts: true } },
       },
     });
@@ -45,9 +47,9 @@ export async function finishLastDay(
     const day = getTotalsDay(account);
     if (day >= today) return;
 
-    const { skills, bossRecords } = account;
+    const { playerSkills, bossRecords } = account;
     const totals = getMetricTotals({
-      skills,
+      skills: listSkills(playerSkills),
       killCounts:
         bossRecords?.highestKillCounts ??
         getBossKillCounts(bossRecords?.killCounts ?? {}),
