@@ -65,6 +65,7 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
   bossRecords: one(bossRecords),
   items: many(items),
   quests: many(quests),
+  playerQuests: one(playerQuests),
   skills: many(skills),
   activities: many(activities),
   supporter: one(supporters),
@@ -189,8 +190,8 @@ export const questsRelations = relations(quests, ({ one }) => ({
 
 /**
  * A player's quests in one row, by quest id. In neither list means not started.
- * Takes over from `quests`, which has a row per quest: both are written until
- * every player is copied and nothing reads the old one.
+ * Took over from `quests`, which has a row per quest. That one is still written,
+ * so we can go back, but nothing reads it.
  */
 export const playerQuests = t.pgTable("player_quests", {
   accountId: t
@@ -201,6 +202,12 @@ export const playerQuests = t.pgTable("player_quests", {
   started: t.integer().array().notNull(),
   finished: t.integer().array().notNull(),
 });
+export const playerQuestsRelations = relations(playerQuests, ({ one }) => ({
+  account: one(accounts, {
+    fields: [playerQuests.accountId],
+    references: [accounts.id],
+  }),
+}));
 
 export const skills = t.pgTable(
   "skills",
