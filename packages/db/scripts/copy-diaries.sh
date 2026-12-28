@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copies `achievement_diary_tiers` to `player_diaries`, 100 players at a time,
+# Copies `achievement_diary_tiers` to `player_diaries`, 1,000 players at a time,
 # then compares them. Safe to run again. Remove it together with the
 # `achievement_diary_tiers` table.
 #
@@ -18,13 +18,18 @@ query() { psql "$DATABASE_URL" -AtqX -v ON_ERROR_STOP=1 -v last="$last"; }
 # joined by \; goes to the server at once, so the distance to it doesn't count.
 copy_batch() {
   query <<'SQL'
+-- With this many players Postgres would rather read the whole old table.
+set enable_seqscan = off;
 -- Read once before locking: then the data is in memory and the lock is short.
 select coalesce(max(a.id), '') as upto, count(x.completed_count) as diaries
-from (select id from accounts where id > :'last' order by id limit 100) a
+from (select id from accounts where id > :'last' order by id limit 1000) a
 left join achievement_diary_tiers x on x.account_id = a.id \gset
 begin \;
 -- Gives up before Postgres would call it a deadlock and could cancel a sync.
 set local lock_timeout = '500ms' \;
+-- Lets these players go if the database stalls. The batch is then tried again.
+set local statement_timeout = '4s' \;
+set local transaction_timeout = '8s' \;
 -- Every sync updates its account first, so these players' diaries can't change.
 create temp table batch on commit drop as
   select id from accounts where id > :'last' and id <= :'upto' order by id
@@ -47,11 +52,12 @@ commit;
 SQL
 }
 
-# One statement sees both tables at the same moment, so no lock is needed.
+# One statement sees both tables at the same moment, so no lock is needed. That
+# many players at once, because Postgres reads the whole old table every time.
 compare_batch() {
   query <<'SQL'
 with batch as (
-  select id from accounts where id > :'last' order by id limit 500
+  select id from accounts where id > :'last' order by id limit 50000
 ), old as (
   select account_id,
     array_agg((area_id, tier, completed_count) order by area_id, tier) as diaries
@@ -86,7 +92,7 @@ while :; do
   last=$next
   different=$((different + ${result##*|}))
   batches=$((batches + 1))
-  [ $((batches % 100)) -eq 0 ] && echo "$(date -u +%T) $batches batches, different: $different, last: $last"
+  [ $((batches % 10)) -eq 0 ] && echo "$(date -u +%T) $batches batches, different: $different, last: $last"
   [ "$batches" -eq "$max" ] && break
 done
 echo "$mode: $batches batches, $different players different, last: $last"
