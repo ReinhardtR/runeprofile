@@ -1,0 +1,55 @@
+GET /clans/the%20pax?limit=1
+200
+content-type: application/json
+vary: Origin
+
+{
+  "hasMore": true
+  "hasPrev": false
+  "members": [
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "clan": {"icon": 1, "name": "The Pax", "rank": 126, "title": "Owner"}
+      "perks": {"backdrop": "arcane-circle", "badge": "supporter", "nameEffect": "ember"}
+      "username": "Alice"
+    }
+  ]
+  "name": "The Pax"
+  "nextCursor": "r-3i_u-Alice"
+  "page": {
+    "banner": "10000000-0000-4000-8000-000000000002.jpg"
+    "links": {"discord": "https://discord.gg/pax"}
+    "logo": "10000000-0000-4000-8000-000000000001.png"
+  }
+  "prevCursor": null
+  "total": 2
+}
+
+--------------------------------------------------------------------------------
+
+GET /clans/the%20pax?limit=1&cursor=r-3i_u-Alice
+200
+content-type: application/json
+vary: Origin
+
+{
+  "hasMore": false
+  "hasPrev": true
+  "members": [
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "clan": {"icon": 1, "name": "The Pax", "rank": 10, "title": "Member"}
+      "perks": {"badge": "early-supporter"}
+      "username": "Bob"
+    }
+  ]
+  "name": "The Pax"
+  "nextCursor": null
+  "page": {
+    "banner": "10000000-0000-4000-8000-000000000002.jpg"
+    "links": {"discord": "https://discord.gg/pax"}
+    "logo": "10000000-0000-4000-8000-000000000001.png"
+  }
+  "prevCursor": "r-a_u-Bob"
+  "total": 2
+}

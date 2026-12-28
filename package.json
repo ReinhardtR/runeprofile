@@ -7,6 +7,7 @@
     "dev:admin": "turbo run dev --filter=admin",
     "dev:setup": "turbo run dev:setup --ui=stream",
     "typecheck": "turbo run typecheck",
+    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test:run",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "clean:modules": "rm -rf node_modules && pnpm -r exec rm -rf node_modules",
     "clean:wrangler": "pnpm -r exec rm -rf .wrangler",

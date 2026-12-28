@@ -1,0 +1,6 @@
+DELETE /profiles/<id of erin>
+404
+content-type: application/json
+vary: Origin
+
+{"code": "AccountNotFound", "message": "Account not found."}

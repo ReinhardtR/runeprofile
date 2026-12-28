@@ -1,0 +1,5 @@
+OPTIONS /v1/drop-rates/12921
+204
+access-control-allow-methods: GET,HEAD,PUT,POST,DELETE,PATCH
+access-control-allow-origin: *
+access-control-expose-headers: ETag

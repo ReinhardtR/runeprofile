@@ -1,0 +1,12 @@
+POST /customize/patreon/replace
+400
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "code": "PatreonStateMismatch"
+  "message": "Connecting to Patreon was interrupted. Please try again."
+}
+
+rate limit customize for 192.0.2.1

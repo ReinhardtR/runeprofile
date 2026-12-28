@@ -1,0 +1,7 @@
+POST /customize/look
+403
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{"code": "SupportRequired", "message": "Only supporters can save a look."}

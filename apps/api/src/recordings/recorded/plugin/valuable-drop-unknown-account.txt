@@ -1,0 +1,6 @@
+POST /profiles/activities
+500
+content-type: application/json
+vary: Origin
+
+{"code": "UnexpectedError", "message": "Something unexpected went wrong."}

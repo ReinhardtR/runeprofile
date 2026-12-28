@@ -1,0 +1,17 @@
+POST /profiles/set-default-clog-page
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "invalid_type"
+      "expected": "string"
+      "message": "Required"
+      "path": ["page"]
+      "received": "undefined"
+    }
+  ]
+  "name": "ZodError"
+}

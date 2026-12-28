@@ -1,0 +1,81 @@
+GET /profiles/bob
+200
+cache-control: public, max-age=0, s-maxage=60
+content-type: application/json
+vary: Origin
+
+{
+  "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+  "achievementDiaryTiers": []
+  "clan": {"icon": 1, "name": "The Pax", "rank": 10, "title": "Member"}
+  "combatAchievementTierReached": null
+  "combatAchievementTiers": []
+  "combatAchievementVarps": null
+  "createdAt": "2025-10-07 12:00:00"
+  "defaultClogPage": null
+  "gimGroupSize": null
+  "groupName": "The Duo"
+  "items": [{"createdAt": "2026-01-13T12:00:00", "id": 20997, "name": "Twisted bow", "quantity": 1}]
+  "nameContested": false
+  "nonHiscoreKillCounts": []
+  "perks": {"badge": "early-supporter"}
+  "personalBestTables": []
+  "personalBests": []
+  "quests": []
+  "recentActivities": [
+    {
+      "createdAt": "2026-01-13 12:00:00"
+      "data": {"itemId": 20997, "value": 1500000000}
+      "itemName": "Twisted bow"
+      "type": "valuable_drop"
+    }
+  ]
+  "recentItems": [{"createdAt": "2026-01-13 12:00:00", "data": {"itemId": 20997}, "type": "new_item_obtained"}]
+  "skills": [{"name": "Attack", "xp": 200000000}]
+  "totalCombatAchievementPoints": null
+  "updatedAt": "2026-01-14 12:00:00"
+  "username": "Bob"
+}
+
+edge cache put profile
+
+--------------------------------------------------------------------------------
+
+GET /profiles/bob
+200
+cache-control: public, max-age=0, s-maxage=60
+content-type: application/json
+vary: Origin
+
+{
+  "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+  "achievementDiaryTiers": []
+  "clan": {"icon": 1, "name": "The Pax", "rank": 10, "title": "Member"}
+  "combatAchievementTierReached": null
+  "combatAchievementTiers": []
+  "combatAchievementVarps": null
+  "createdAt": "2025-10-07 12:00:00"
+  "defaultClogPage": null
+  "gimGroupSize": null
+  "groupName": "The Duo"
+  "items": [{"createdAt": "2026-01-13T12:00:00", "id": 20997, "name": "Twisted bow", "quantity": 1}]
+  "nameContested": false
+  "nonHiscoreKillCounts": []
+  "perks": {"badge": "early-supporter"}
+  "personalBestTables": []
+  "personalBests": []
+  "quests": []
+  "recentActivities": [
+    {
+      "createdAt": "2026-01-13 12:00:00"
+      "data": {"itemId": 20997, "value": 1500000000}
+      "itemName": "Twisted bow"
+      "type": "valuable_drop"
+    }
+  ]
+  "recentItems": [{"createdAt": "2026-01-13 12:00:00", "data": {"itemId": 20997}, "type": "new_item_obtained"}]
+  "skills": [{"name": "Attack", "xp": 200000000}]
+  "totalCombatAchievementPoints": null
+  "updatedAt": "2026-01-14 12:00:00"
+  "username": "Bob"
+}

@@ -1,0 +1,15 @@
+GET /clans/nobody
+200
+content-type: application/json
+vary: Origin
+
+{
+  "hasMore": false
+  "hasPrev": false
+  "members": []
+  "name": "nobody"
+  "nextCursor": null
+  "page": null
+  "prevCursor": null
+  "total": 0
+}

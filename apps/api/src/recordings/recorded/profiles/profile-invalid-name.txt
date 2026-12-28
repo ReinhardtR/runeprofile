@@ -1,0 +1,19 @@
+GET /profiles/much-too-long-name
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "too_big"
+      "exact": false
+      "inclusive": true
+      "maximum": 12
+      "message": "String must contain at most 12 character(s)"
+      "path": ["username"]
+      "type": "string"
+    }
+  ]
+  "name": "ZodError"
+}

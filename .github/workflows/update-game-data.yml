@@ -145,6 +145,12 @@ jobs:
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The API's recorded answers contain this data.
+      - name: Record the API's new answers
+        if: steps.summary.outputs.has_changes == 'true'
+        continue-on-error: true
+        run: pnpm --filter @runeprofile/api test:record
+
       - name: Create Pull Request
         if: steps.cache.outputs.new == 'true' && steps.summary.outputs.has_changes == 'true'
         uses: peter-evans/create-pull-request@v7
@@ -281,6 +287,12 @@ jobs:
           if [ -f /tmp/drop-rates-changes-summary.txt ]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # The API's recorded answers contain this data.
+      - name: Record the API's new answers
+        if: steps.summary.outputs.has_changes == 'true'
+        continue-on-error: true
+        run: pnpm --filter @runeprofile/api test:record
 
       - name: Create Pull Request
         if: steps.summary.outputs.has_changes == 'true'

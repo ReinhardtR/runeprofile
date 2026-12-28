@@ -1,0 +1,9 @@
+POST /profiles/set-default-clog-page
+200
+content-type: application/json
+vary: Origin
+
+{"message": "Default collection log page set successfully"}
+
+~ accounts <id of bob> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
+~ accounts <id of bob> default_clog_page: null -> "Vorkath"

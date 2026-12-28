@@ -1,0 +1,9 @@
+GET /clan-images/alice
+400
+access-control-allow-origin: *
+content-type: application/json
+
+{
+  "issues": [{"code": "invalid_string", "message": "Invalid", "path": ["fileName"], "validation": "regex"}]
+  "name": "ZodError"
+}

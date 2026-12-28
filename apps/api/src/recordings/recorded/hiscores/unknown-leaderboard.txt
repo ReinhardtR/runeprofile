@@ -1,0 +1,17 @@
+GET /hiscores/fastest/Alice
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "invalid_enum_value"
+      "message": "Invalid enum value. Expected 'normal' | 'ironman' | 'hardcore_ironman' | 'ultimate' | 'skiller_defence' | 'skiller' | 'hardcore_main', received 'fastest'"
+      "options": ["normal", "ironman", … 5 more <94 characters, f0589a9118d0>]
+      "path": ["leaderboard"]
+      "received": "fastest"
+    }
+  ]
+  "name": "ZodError"
+}

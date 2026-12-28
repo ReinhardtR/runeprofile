@@ -17,7 +17,9 @@
     "discord:register:ci": "tsx src/internal/discord/register.ts",
     "ngrok": "ngrok http 8787",
     "build": "tsc -p tsconfig.build.json",
-    "test": "vitest --ui --watch"
+    "test": "vitest --ui --watch",
+    "test:run": "vitest run",
+    "test:record": "vitest run src/recordings -u"
   },
   "dependencies": {
     "@hono/zod-openapi": "^0.18.4",

@@ -1,0 +1,17 @@
+GET /v1/drop-rates/12921
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=3600
+content-type: application/json
+
+{
+  "itemId": 12921
+  "itemName": "Pet Snakeling"
+  "moreSources": 0
+  "sources": [{"name": "Zulrah", "oneIn": 4000}]
+}
+
+edge cache put v1-api
+kv put api_key:<token 1> for 300s {"id": "key-2", "name": "P", "tier": "partner"}
+rate limit v1 partner for key-2
