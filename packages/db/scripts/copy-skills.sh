@@ -15,30 +15,33 @@ max=${3:-0}
 names='{Attack,Hitpoints,Mining,Strength,Agility,Smithing,Defence,Herblore,Fishing,Ranged,Thieving,Cooking,Prayer,Crafting,Firemaking,Magic,Fletching,Woodcutting,Runecraft,Slayer,Farming,Construction,Hunter,Sailing}'
 query() { psql "$DATABASE_URL" -AtqX -v ON_ERROR_STOP=1 -v last="$last" -v names="$names"; }
 
+# Syncs of these players wait from "create temp table" to "commit". Everything
+# joined by \; goes to the server at once, so the distance to it doesn't count.
 copy_batch() {
   query <<'SQL'
 -- Read once before locking: then the data is in memory and the lock is short.
-\o /dev/null
-select count(s.xp) from (select id from accounts where id > :'last' order by id limit 100) a
-join skills s on s.account_id = a.id;
-\o
-begin;
+select coalesce(max(a.id), '') as upto, count(s.xp) as skills
+from (select id from accounts where id > :'last' order by id limit 100) a
+left join skills s on s.account_id = a.id \gset
+begin \;
 -- Gives up before Postgres would call it a deadlock and could cancel a sync.
-set local lock_timeout = '500ms';
+set local lock_timeout = '500ms' \;
 -- Every sync updates its account first, so these players' skills can't change.
 create temp table batch on commit drop as
-  select id from accounts where id > :'last' order by id limit 100 for no key update;
+  select id from accounts where id > :'last' and id <= :'upto' order by id
+  for no key update \;
 -- Per player, or Postgres reads the whole table for every batch. Players without
 -- skills too, so copying again can also empty a row.
-insert into player_skills (account_id, xp)
+insert into player_skills as p (account_id, xp)
 select b.id, array(
   select coalesce(s.xp, -1) from unnest(:'names'::text[]) with ordinality n(name, place)
   left join skills s on s.account_id = b.id and s.name = n.name
   order by place)
 from batch b
-on conflict (account_id) do update set xp = excluded.xp;
-select max(id), 0 from batch;
+on conflict (account_id) do update set xp = excluded.xp
+  where p.xp is distinct from excluded.xp \;
 commit;
+\echo :upto|0
 SQL
 }
 
