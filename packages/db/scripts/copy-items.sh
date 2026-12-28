@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copies `items` to `player_items`, 50 players at a time, then compares them.
+# Copies `items` to `player_items`, 250 players at a time, then compares them.
 # Safe to run again. Remove it together with the `items` table.
 #
 #   DATABASE_URL=... copy-items.sh copy [after this account id] [max batches]
@@ -17,13 +17,18 @@ query() { psql "$DATABASE_URL" -AtqX -v ON_ERROR_STOP=1 -v last="$last"; }
 # joined by \; goes to the server at once, so the distance to it doesn't count.
 copy_batch() {
   query <<'SQL'
+-- With this many players Postgres would rather read the whole old table.
+set enable_seqscan = off;
 -- Read once before locking: then the data is in memory and the lock is short.
 select coalesce(max(a.id), '') as upto, count(i.quantity) as items
-from (select id from accounts where id > :'last' order by id limit 50) a
+from (select id from accounts where id > :'last' order by id limit 250) a
 left join items i on i.account_id = a.id \gset
 begin \;
 -- Gives up before Postgres would call it a deadlock and could cancel a sync.
 set local lock_timeout = '500ms' \;
+-- Lets these players go if the database stalls. The batch is then tried again.
+set local statement_timeout = '4s' \;
+set local transaction_timeout = '8s' \;
 -- Every write locks its account first, so these players' items can't change.
 create temp table batch on commit drop as
   select id from accounts where id > :'last' and id <= :'upto' order by id
@@ -46,12 +51,13 @@ commit;
 SQL
 }
 
-# One statement sees both tables at the same moment, so no lock is needed.
+# One statement sees both tables at the same moment, so no lock is needed. That
+# many players at once, because Postgres reads the whole old table every time.
 # `player_items` can hold every value of `items`, so different is all there is.
 compare_batch() {
   query <<'SQL'
 with batch as (
-  select id from accounts where id > :'last' order by id limit 200
+  select id from accounts where id > :'last' order by id limit 50000
 ), old as (
   select account_id, array_agg(id order by id) as ids,
     array_agg(quantity order by id) as quantities,
@@ -84,7 +90,7 @@ while :; do
   last=$next
   different=$((different + ${result##*|}))
   batches=$((batches + 1))
-  [ $((batches % 100)) -eq 0 ] && echo "$(date -u +%T) $batches batches, different: $different, last: $last"
+  [ $((batches % 10)) -eq 0 ] && echo "$(date -u +%T) $batches batches, different: $different, last: $last"
   [ "$batches" -eq "$max" ] && break
 done
 echo "$mode: $batches batches, $different players different, last: $last"
