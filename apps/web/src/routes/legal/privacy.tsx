@@ -68,7 +68,10 @@ const SECTIONS: LegalSection[] = [
             your RuneScape username and account type (main, ironman, hardcore,
             and so on);
           </li>
-          <li>your clan name, rank, title and icon, and your group name;</li>
+          <li>
+            your clan name, rank, title and icon, the day you joined the clan,
+            the name of its owner, and your group name;
+          </li>
           <li>
             skill experience, quest progress and achievement diary progress;
           </li>

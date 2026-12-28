@@ -232,6 +232,13 @@
       "when": 1798441526543,
       "tag": "0032_player_items",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798456925090,
+      "tag": "0033_clan_reports",
+      "breakpoints": true
     }
   ]
 }
