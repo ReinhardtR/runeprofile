@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Info } from "lucide-react";
+import React from "react";
 
 import { MAX_PATREON_PROFILES } from "@runeprofile/runescape";
 
@@ -7,7 +9,25 @@ import {
   customizeSessionQueryOptions,
   getErrorMessage,
 } from "~/features/supporter/customize-session";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "~/shared/components/ui/alert";
 import { Button } from "~/shared/components/ui/button";
+
+/** Goes under a connect button, to say what connecting is for. */
+export function SupporterNote({ children }: { children: React.ReactNode }) {
+  return (
+    <Alert variant="info" role="note" className="px-3.5 pb-3.5">
+      <Info />
+      <AlertTitle>Patreon supporter feature</AlertTitle>
+      <AlertDescription>
+        <p>{children}</p>
+      </AlertDescription>
+    </Alert>
+  );
+}
 
 /** Which profiles a Patreon is on, and a way to take it off this one. */
 export function ConnectedPatreon({
