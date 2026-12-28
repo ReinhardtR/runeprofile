@@ -6,7 +6,10 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import * as schema from "@runeprofile/db";
 import { Database } from "@runeprofile/db";
 
-import { savePlayerDiaries } from "~/lib/profiles/player-diaries";
+import {
+  getPlayerDiaries,
+  savePlayerDiaries,
+} from "~/lib/profiles/player-diaries";
 
 const client = new PGlite();
 const pglite = pgliteDrizzle(client, { schema, casing: "snake_case" });
@@ -75,6 +78,18 @@ test("a force resync can lower a count, also to none", async () => {
   await save(ID, [1, 0, 10], [1, 1, 12]);
   await save(ID, [1, 0, 3], [1, 1, 0]);
   expect(await stored()).toEqual({ tiers: [10, 11], counts: [3, 0] });
+});
+
+test("reads them back by area and tier, and nothing for a player without any", async () => {
+  expect(await getPlayerDiaries(db, ID)).toEqual([]);
+  await save(ID, [11, 3, 2], [1, 1, 4], [0, 0, 10]);
+  await save(ID, [1, 0, 10], [0, 0, 0]);
+  expect(await getPlayerDiaries(db, ID)).toEqual([
+    { areaId: 0, tier: 0, completedCount: 0 },
+    { areaId: 1, tier: 0, completedCount: 10 },
+    { areaId: 1, tier: 1, completedCount: 4 },
+    { areaId: 11, tier: 3, completedCount: 2 },
+  ]);
 });
 
 test("only touches this player, and writes nothing without changes", async () => {

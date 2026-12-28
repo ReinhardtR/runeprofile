@@ -27,6 +27,7 @@ import {
 } from "~/lib/boss-records/boss-records";
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
+import { listDiaryTiers } from "~/lib/profiles/player-diaries";
 import { listQuests } from "~/lib/profiles/player-quests";
 import { getPerks, supportColumns } from "~/lib/supporters/supporters";
 
@@ -44,13 +45,7 @@ async function getProfile(db: Database, condition: SQL) {
   const profile = await db.query.accounts.findFirst({
     where: condition,
     with: {
-      achievementDiaryTiers: {
-        columns: {
-          areaId: true,
-          tier: true,
-          completedCount: true,
-        },
-      },
+      playerDiaries: { columns: { tiers: true, counts: true } },
       combatAchievementTiers: {
         columns: {
           id: true,
@@ -148,7 +143,7 @@ async function getProfile(db: Database, condition: SQL) {
     };
   });
 
-  const achievementDiaryTiers = profile.achievementDiaryTiers.map(
+  const achievementDiaryTiers = listDiaryTiers(profile.playerDiaries).map(
     (profileTier) => {
       const area = ACHIEVEMENT_DIARIES.find(
         (tier) => profileTier.areaId === tier.id,

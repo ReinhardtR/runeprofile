@@ -375,6 +375,9 @@ async function seed() {
     { accountId: ID.alice, areaId: 0, tier: 1, completedCount: 3 },
   ]);
   await db
+    .insert(schema.playerDiaries)
+    .values({ accountId: ID.alice, tiers: [0, 1], counts: [10, 3] });
+  await db
     .insert(schema.combatAchievementTiers)
     .values([{ accountId: ID.alice, id: 1, completedCount: 2 }]);
   await db

@@ -3,7 +3,6 @@ import { eq } from "drizzle-orm";
 
 import {
   accounts,
-  achievementDiaryTiers as achievementDiaryTiersTable,
   combatAchievementTiers as combatAchievementTiersTable,
   combatAchievementVarps as combatAchievementVarpsTable,
   items,
@@ -41,6 +40,7 @@ import {
   resolvePersonalBestTables,
   resolvePersonalBests,
 } from "~/lib/boss-records/boss-records";
+import { getPlayerDiaries } from "~/lib/profiles/player-diaries";
 import { getPlayerQuests } from "~/lib/profiles/player-quests";
 import { STATUS } from "~/lib/status";
 
@@ -435,10 +435,7 @@ export const accountsRouter = createV1App()
           where: eq(items.accountId, account.id),
           columns: { id: true },
         }),
-        db.query.achievementDiaryTiers.findMany({
-          where: eq(achievementDiaryTiersTable.accountId, account.id),
-          columns: { areaId: true, tier: true, completedCount: true },
-        }),
+        getPlayerDiaries(db, account.id),
         db.query.combatAchievementTiers.findMany({
           where: eq(combatAchievementTiersTable.accountId, account.id),
           columns: { id: true, completedCount: true },
@@ -590,10 +587,7 @@ export const accountsRouter = createV1App()
       );
     }
 
-    const diaryRows = await db.query.achievementDiaryTiers.findMany({
-      where: eq(achievementDiaryTiersTable.accountId, account.id),
-      columns: { areaId: true, tier: true, completedCount: true },
-    });
+    const diaryRows = await getPlayerDiaries(db, account.id);
 
     return c.json(
       { data: formatAchievementDiaries(diaryRows) },
@@ -728,10 +722,7 @@ export const fullProfileRouter = createV1App().openapi(
         where: eq(items.accountId, account.id),
         columns: { id: true, quantity: true },
       }),
-      db.query.achievementDiaryTiers.findMany({
-        where: eq(achievementDiaryTiersTable.accountId, account.id),
-        columns: { areaId: true, tier: true, completedCount: true },
-      }),
+      getPlayerDiaries(db, account.id),
       db.query.combatAchievementTiers.findMany({
         where: eq(combatAchievementTiersTable.accountId, account.id),
         columns: { id: true, completedCount: true },
