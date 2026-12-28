@@ -1,0 +1,23 @@
+GET /v1/drop-rates/abc
+400
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+content-type: application/json
+
+{
+  "error": {
+    "issues": [
+      {
+        "code": "invalid_type"
+        "expected": "number"
+        "message": "Expected number, received nan"
+        "path": ["itemId"]
+        "received": "nan"
+      }
+    ]
+    "name": "ZodError"
+  }
+  "success": false
+}
+
+rate limit v1 for 192.0.2.1

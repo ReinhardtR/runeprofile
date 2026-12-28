@@ -1,0 +1,27 @@
+POST /profiles
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "too_small"
+      "exact": true
+      "inclusive": true
+      "message": "String must contain exactly 28 character(s)"
+      "minimum": 28
+      "path": ["id"]
+      "type": "string"
+    }
+    {
+      "code": "invalid_type"
+      "expected": "string"
+      "message": "Required"
+      "path": ["username"]
+      "received": "undefined"
+    }
+    … 5 more <826 characters, 576d3905b7c8>
+  ]
+  "name": "ZodError"
+}

@@ -1,0 +1,14 @@
+GET /hiscores/normal/Alice
+200
+cache-control: max-age=300
+content-type: application/json
+vary: Origin
+
+{
+  "activities": [{"id": 1, "name": "Zulrah", "rank": 9, "score": 510}]
+  "skills": [{"id": 1, "level": 73, "name": "Attack", "rank": 9, "xp": 1000000}]
+}
+
+edge cache put hiscores
+
+GET https://services.runescape.com/m=hiscore_oldschool/index_lite.json?player=Alice

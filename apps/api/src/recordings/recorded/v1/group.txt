@@ -1,0 +1,31 @@
+GET /v1/groups/the%20duo
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "members": [
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "clan": {"icon": 1, "name": "The Pax", "rank": 126, "title": "Owner"}
+      "collectionLog": {"obtained": 2, "total": 1738}
+      "createdAt": "2025-10-07 12:00:00"
+      "updatedAt": "2026-01-15 00:00:00"
+      "username": "Alice"
+    }
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "clan": {"icon": 1, "name": "The Pax", "rank": 10, "title": "Member"}
+      "collectionLog": {"obtained": 1, "total": 1738}
+      "createdAt": "2025-10-07 12:00:00"
+      "updatedAt": "2026-01-14 12:00:00"
+      "username": "Bob"
+    }
+  ]
+  "name": "The Duo"
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

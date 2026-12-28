@@ -1,0 +1,19 @@
+GET /profiles
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "invalid_type"
+      "expected": "string"
+      "message": "Required"
+      "path": ["q"]
+      "received": "undefined"
+    }
+  ]
+  "name": "ZodError"
+}
+
+rate limit search for 192.0.2.1

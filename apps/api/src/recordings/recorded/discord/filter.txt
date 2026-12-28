@@ -1,0 +1,22 @@
+POST /discord
+200
+content-type: application/json
+vary: Origin
+
+{"data": {"content": "Added block filter for: Maxed"}, "type": 4}
+
++ discord_channel_settings new-channel {"created_at": "2026-01-15T12:00:00", "settings": {"filters": {"mode": "blocklist", "thresholds": {"combat_achievement_task_completed": 5, "level_up": 50, "quest_completed": 2}, "types": ["maxed"]}, "version": 2}, "updated_at": "2026-01-15T12:00:00"}
+
+--------------------------------------------------------------------------------
+
+POST /discord
+200
+content-type: application/json
+vary: Origin
+
+{
+  "data": {
+    "content": "**Activity Filters**\n\n🚫 **Blocked:**\n- Maxed\n📊 **Thresholds:**\n- Level Up — minimum level 50\n- Quest Completed — minimum Experienced\n- Combat Achievement Task — minimum Master\n\n*All activity types except blocked ones will be sent, subject to thresholds.*"
+  }
+  "type": 4
+}

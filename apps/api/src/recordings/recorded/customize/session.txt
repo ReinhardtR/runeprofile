@@ -1,0 +1,12 @@
+GET /customize/session
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "badge": "supporter"
+  "cosmetics": {"backdrop": "arcane-circle", "nameEffect": "ember"}
+  "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
+  "username": "Alice"
+}

@@ -1,0 +1,35 @@
+DELETE /profiles/<id of alice>
+200
+content-type: application/json
+vary: Origin
+
+{"message": "Profile deleted successfully"}
+
+- accounts <id of alice>
+- achievement_diary_tiers <id of alice> 0 0
+- achievement_diary_tiers <id of alice> 0 1
+- activities 00000001-0000-4000-8000-000000000000
+- activities 00000002-0000-4000-8000-000000000000
+- activities 00000005-0000-4000-8000-000000000000
+- boss_records <id of alice>
+- clan_activities 00000001-0000-4000-8000-000000000000
+- clan_activities 00000002-0000-4000-8000-000000000000
+- clan_activities 00000005-0000-4000-8000-000000000000
+- clan_pages <id of alice>
+- combat_achievement_tiers 1 <id of alice>
+- combat_achievement_varps <id of alice>
+- items 12921 <id of alice>
+- items 12922 <id of alice>
+- profile_tokens <token 1>
+- profile_tokens <token 2>
+- quests 10 <id of alice>
+- quests 6 <id of alice>
+- skills Attack <id of alice>
+- skills Slayer <id of alice>
+- supporters <id of alice>
+
+bucket delete alice
+bucket delete alice-pet
+bucket delete clan-images/10000000-0000-4000-8000-000000000001.png
+bucket delete clan-images/10000000-0000-4000-8000-000000000002.jpg
+kv delete diff:<id of alice>

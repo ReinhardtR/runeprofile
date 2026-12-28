@@ -1,0 +1,6 @@
+POST /patreon/webhook
+401
+content-type: application/json
+vary: Origin
+
+{"code": "InvalidSignature", "message": "Invalid signature."}

@@ -1,0 +1,72 @@
+GET /v1/accounts/alice/full
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+  "achievementDiaries": [
+    {"area": "Ardougne", "areaId": 1, "tiers": <167 characters, 402e12bec659>}
+    {"area": "Desert", "areaId": 5, "tiers": <167 characters, 883b33ff1464>}
+    … 10 more <2512 characters, 8cf7fa424ad4>
+  ]
+  "clan": {"icon": 1, "name": "The Pax", "rank": 126, "title": "Owner"}
+  "collectionLog": {
+    "obtained": 2
+    "tabs": [
+      <28468 characters, 69bff92eda35>
+      <5519 characters, 7e6ded91225e>
+      <36940 characters, 540389fc9af2>
+      <15135 characters, ad817a6ff320>
+      <30122 characters, 5819bf98afc3>
+    ]
+    "total": 1738
+  }
+  "combatAchievementPoints": 4
+  "combatAchievementTierReached": null
+  "combatAchievements": [
+    {"completed": 1, "id": 1, "name": "Easy", "total": 41}
+    {"completed": 0, "id": 2, "name": "Medium", "total": 64}
+    {"completed": 1, "id": 3, "name": "Hard", "total": 89}
+    {"completed": 0, "id": 4, "name": "Elite", "total": 165}
+    {"completed": 0, "id": 5, "name": "Master", "total": 164}
+    {"completed": 0, "id": 6, "name": "Grandmaster", "total": 109}
+  ]
+  "createdAt": "2025-10-07 12:00:00"
+  "groupName": "The Duo"
+  "killCounts": [{"count": 12, "label": "Rumours Completed", "page": "Hunter Guild"}]
+  "personalBestTables": [
+    {
+      "columns": <4 characters, 055539df4a0b>
+      "page": "The Nightmare"
+      "rows": <39 characters, 7b79c190c377>
+    }
+  ]
+  "personalBests": [
+    {"extra": false, "label": "Personal Best", "page": "The Nightmare", "seconds": 900}
+    {"extra": false, "label": "Personal Best", "page": "Zulrah", "seconds": 55.2}
+  ]
+  "quests": [
+    {"id": 6, "name": "Below Ice Mountain", "points": 1, "state": "finished", "type": "free"}
+    {
+      "id": 10
+      "name": "Black Knights' Fortress"
+      "points": 3
+      "state": "in_progress"
+      "type": "free"
+    }
+    … 209 more <18270 characters, 66994dbbc6ae>
+  ]
+  "skills": [
+    {"level": 99, "name": "Attack", "virtualLevel": 99, "xp": 13034431, "xpToNextLevel": 1356729}
+    {"level": 1, "name": "Hitpoints", "virtualLevel": 1, "xp": 0, "xpToNextLevel": 83}
+    … 22 more <1770 characters, 5e5281b4e785>
+  ]
+  "updatedAt": "2026-01-15 00:00:00"
+  "username": "Alice"
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

@@ -1,0 +1,61 @@
+POST /customize/clan
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "clan": {"canEdit": true, "name": "The Pax"}
+  "elsewhere": null
+  "hasClanPerks": true
+  "isCovered": true
+  "page": {
+    "banner": null
+    "links": {"website": "https://example.org/"}
+    "logo": "00000901-0000-4000-8000-000000000000.png"
+  }
+  "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
+  "status": "approved"
+  "username": "Alice"
+}
+
+~ clan_pages <id of alice> logo: "10000000-0000-4000-8000-000000000001.png" -> "00000901-0000-4000-8000-000000000000.png"
+~ clan_pages <id of alice> links: {"discord": "https://discord.gg/pax"} -> {"website": "https://example.org/"}
+~ clan_pages <id of alice> banner: "10000000-0000-4000-8000-000000000002.jpg" -> null
+~ clan_pages <id of alice> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
+~ supporters <id of alice> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
+~ supporters <id of bob> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
+
+bucket delete clan-images/10000000-0000-4000-8000-000000000001.png
+bucket delete clan-images/10000000-0000-4000-8000-000000000002.jpg
+bucket put clan-images/00000901-0000-4000-8000-000000000000.png image/png <24 bytes, c259519f91f4>
+rate limit customize for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+GET /clans/the%20pax?limit=1
+200
+content-type: application/json
+vary: Origin
+
+{
+  "hasMore": true
+  "hasPrev": false
+  "members": [
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "clan": {"icon": 1, "name": "The Pax", "rank": 126, "title": "Owner"}
+      "perks": {"backdrop": "arcane-circle", "badge": "supporter", "nameEffect": "ember"}
+      "username": "Alice"
+    }
+  ]
+  "name": "The Pax"
+  "nextCursor": "r-3i_u-Alice"
+  "page": {
+    "banner": null
+    "links": {"website": "https://example.org/"}
+    "logo": "00000901-0000-4000-8000-000000000000.png"
+  }
+  "prevCursor": null
+  "total": 2
+}

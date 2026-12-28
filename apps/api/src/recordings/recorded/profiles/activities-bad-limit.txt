@@ -1,0 +1,17 @@
+GET /profiles/alice/activities?limit=abc
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "invalid_type"
+      "expected": "number"
+      "message": "Expected number, received nan"
+      "path": ["limit"]
+      "received": "nan"
+    }
+  ]
+  "name": "ZodError"
+}
