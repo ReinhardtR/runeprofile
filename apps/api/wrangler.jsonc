@@ -15,7 +15,7 @@
   // The daily one also compares supporters to Patreon (src/lib/supporters).
   // Both dispatched by cron string in the scheduled handler in src/index.ts.
   "triggers": {
-    "crons": ["15 4 * * *", "*/10 * * * *"]
+    "crons": ["15 4 * * *", "0 * * * *"]
   },
   "routes": [
     {

@@ -149,7 +149,7 @@ function UpdatedAt({ date }: { date: string }) {
 
   return (
     <p className="pt-1 text-center text-xs text-muted-foreground">
-      {label ? `Updated ${label} · refreshes every 10 mins` : "\u00a0"}
+      {label ? `Updated ${label} · refreshes every hour` : "\u00a0"}
     </p>
   );
 }

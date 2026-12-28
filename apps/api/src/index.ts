@@ -72,7 +72,7 @@ export default {
         ctx.waitUntil(deleteExpiredTokens(db));
         ctx.waitUntil(syncPatreon(db, env.KV, env as PatreonEnv));
         break;
-      case "*/10 * * * *":
+      case "0 * * * *":
         ctx.waitUntil(refreshEventLeaderboards(db, env.KV, FRONTPAGE_EVENT));
         break;
     }

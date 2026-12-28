@@ -76,7 +76,7 @@ export const metricsRouter = newRouter()
       return c.json(empty, STATUS.OK);
     }
 
-    // Filled by the */10 cron (refreshEventLeaderboards) — never computed per
+    // Filled by the hourly cron (refreshEventLeaderboards) — never computed per
     // request. Until the first run after launch the boards are empty, which
     // is also what they'd show minutes into an event anyway.
     const leaderboards = await c.env.KV.get<CachedEventLeaderboards>(
