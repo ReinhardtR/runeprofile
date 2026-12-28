@@ -304,3 +304,23 @@ jobs:
           body-path: /tmp/drop-rates-changes-summary.txt
           labels: automated
           delete-branch: true
+
+  # Main only takes pull requests with passing tests, and GitHub doesn't start
+  # workflows for the ones its own bot opens.
+  test-pull-requests:
+    needs: [update-data, update-icons, update-drop-rates]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start the tests
+        run: |
+          gh pr list --label automated --json headRefName --jq '.[].headRefName' |
+            while read -r branch; do
+              gh workflow run tests.yml --ref "$branch"
+            done
