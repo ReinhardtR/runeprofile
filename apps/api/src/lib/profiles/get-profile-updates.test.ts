@@ -610,6 +610,16 @@ describe("QUESTS", () => {
       ).toEqual([{ id: 17229, state: 2, oldState: 1 }]);
     });
 
+    test("a state we don't know changes nothing", () => {
+      expect(
+        getQuestUpdates({
+          newData: { 6: 3 },
+          oldData: [{ id: 6, state: 2 }],
+          forceResync: true,
+        }),
+      ).toEqual([]);
+    });
+
     test("an outdated plugin is a no-op once migrated", () => {
       expect(
         getQuestUpdates({

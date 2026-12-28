@@ -7,8 +7,8 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /**
  * Saves the quests whose state changed, and leaves the player's other quests as
- * they are. Merged by the database, so syncs at the same time can't undo each
- * other.
+ * they are. Merged by the database, so syncs at the same time keep each other's
+ * quests.
  */
 export async function savePlayerQuests(
   tx: Transaction,

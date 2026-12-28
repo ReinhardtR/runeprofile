@@ -6,6 +6,7 @@ import {
   COLLECTION_LOG_ITEM_IDS,
   COMBAT_ACHIEVEMENT_TIERS,
   QUESTS,
+  QuestState,
   SKILLS,
   getCollectionLogQuantityCap,
   isGroupIronman,
@@ -575,6 +576,8 @@ export function getItemDeltaUpdates({
 // completing the quest again.
 export const RENAMED_QUEST_IDS = new Map<number, number>([[17229, 21]]);
 
+const QUEST_STATES = new Set<number>(Object.values(QuestState));
+
 export function getQuestUpdates({
   newData,
   oldData,
@@ -592,7 +595,7 @@ export function getQuestUpdates({
     const newState =
       newData[quest.id] ??
       (previousId !== undefined ? newData[previousId] : undefined);
-    if (newState === undefined) {
+    if (newState === undefined || !QUEST_STATES.has(newState)) {
       continue;
     }
 
