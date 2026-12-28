@@ -211,6 +211,13 @@
       "when": 1798430601926,
       "tag": "0029_player_quests",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798432065903,
+      "tag": "0030_player_diaries",
+      "breakpoints": true
     }
   ]
 }

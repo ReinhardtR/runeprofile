@@ -20,6 +20,7 @@ import { checkDuplicatePetEvents } from "~/lib/activity-log/check-activity-event
 import { recordNameChange } from "~/lib/history/name-changes";
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
+import { savePlayerDiaries } from "~/lib/profiles/player-diaries";
 import { savePlayerQuests } from "~/lib/profiles/player-quests";
 
 export async function updateProfile(
@@ -167,6 +168,7 @@ export async function updateProfile(
             ]),
           }),
       ),
+      savePlayerDiaries(tx, accountId, updates.achievementDiaryTiers),
       withValues(combatAchievementTiersValues, (values) =>
         tx
           .insert(combatAchievementTiers)

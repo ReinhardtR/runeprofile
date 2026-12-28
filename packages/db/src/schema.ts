@@ -96,6 +96,22 @@ export const achievementDiariesRelations = relations(
   }),
 );
 
+/**
+ * A player's achievement diaries in one row: `counts[i]` tasks are done of
+ * `tiers[i]`, which is the area id * 10 + the tier. Not listed means none done.
+ * Takes over from `achievement_diary_tiers`, which has a row per tier: both are
+ * written until every player is copied and nothing reads the old one.
+ */
+export const playerDiaries = t.pgTable("player_diaries", {
+  accountId: t
+    .text()
+    .notNull()
+    .primaryKey()
+    .references(account, { onDelete: "cascade" }),
+  tiers: t.integer().array().notNull(),
+  counts: t.integer().array().notNull(),
+});
+
 export const combatAchievementTiers = t.pgTable(
   "combat_achievement_tiers",
   {
