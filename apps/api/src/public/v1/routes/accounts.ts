@@ -5,7 +5,6 @@ import {
   accounts,
   combatAchievementTiers as combatAchievementTiersTable,
   combatAchievementVarps as combatAchievementVarpsTable,
-  items,
   lower,
 } from "@runeprofile/db";
 import { drizzle } from "@runeprofile/db";
@@ -40,6 +39,7 @@ import {
   resolvePersonalBests,
 } from "~/lib/boss-records/boss-records";
 import { getPlayerDiaries } from "~/lib/profiles/player-diaries";
+import { getItemQuantities } from "~/lib/profiles/player-items";
 import { getPlayerQuests } from "~/lib/profiles/player-quests";
 import { getPlayerSkills } from "~/lib/profiles/player-skills";
 import { STATUS } from "~/lib/status";
@@ -428,10 +428,7 @@ export const accountsRouter = createV1App()
       await Promise.all([
         getPlayerSkills(db, account.id),
         getPlayerQuests(db, account.id),
-        db.query.items.findMany({
-          where: eq(items.accountId, account.id),
-          columns: { id: true },
-        }),
+        getItemQuantities(db, account.id),
         getPlayerDiaries(db, account.id),
         db.query.combatAchievementTiers.findMany({
           where: eq(combatAchievementTiersTable.accountId, account.id),
@@ -709,10 +706,7 @@ export const fullProfileRouter = createV1App().openapi(
     ] = await Promise.all([
       getPlayerSkills(db, account.id),
       getPlayerQuests(db, account.id),
-      db.query.items.findMany({
-        where: eq(items.accountId, account.id),
-        columns: { id: true, quantity: true },
-      }),
+      getItemQuantities(db, account.id),
       getPlayerDiaries(db, account.id),
       db.query.combatAchievementTiers.findMany({
         where: eq(combatAchievementTiersTable.accountId, account.id),

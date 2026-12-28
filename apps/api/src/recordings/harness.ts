@@ -374,6 +374,20 @@ async function seed() {
     { accountId: ID.alice, id: 12922, quantity: 2, createdAt: ago(20) },
     { accountId: ID.bob, id: TWISTED_BOW, quantity: 1, createdAt: ago(2) },
   ]);
+  await db.insert(schema.playerItems).values([
+    {
+      accountId: ID.alice,
+      ids: [PET_SNAKELING, 12922],
+      quantities: [1, 2],
+      loggedAt: [ago(3), ago(20)],
+    },
+    {
+      accountId: ID.bob,
+      ids: [TWISTED_BOW],
+      quantities: [1],
+      loggedAt: [ago(2)],
+    },
+  ]);
   await db.insert(schema.quests).values([
     { accountId: ID.alice, id: 6, state: 2 },
     { accountId: ID.alice, id: 10, state: 1 },

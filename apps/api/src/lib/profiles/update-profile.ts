@@ -97,7 +97,7 @@ export async function updateProfile(
     }
   }
 
-  const appliedItemDeltas: Array<{ id: number; quantity: number }> = [];
+  let appliedItemDeltas: Array<{ id: number; quantity: number }> = [];
 
   const questsValues: Array<InferInsertModel<typeof quests>> =
     updates.quests.map((quest) => ({
@@ -257,17 +257,15 @@ export async function updateProfile(
               inArray(items.id, ids),
               gt(items.quantity, 0),
             ),
-          )
-          .returning({ id: items.id, quantity: items.quantity })
-          .then((rows) => {
-            appliedItemDeltas.push(...rows);
-          }),
+          ),
       ),
       savePlayerItems(tx, accountId, itemsValues, {
         mayLower: updates.itemsMayLower,
       }),
       removePlayerItems(tx, accountId, deletedItemIds),
-      increasePlayerItems(tx, accountId, updates.itemDeltas),
+      increasePlayerItems(tx, accountId, updates.itemDeltas).then((rows) => {
+        appliedItemDeltas = rows;
+      }),
       withValues(questsValues, (values) =>
         tx
           .insert(quests)

@@ -28,6 +28,7 @@ import {
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
 import { listDiaryTiers } from "~/lib/profiles/player-diaries";
+import { itemColumns, listItems } from "~/lib/profiles/player-items";
 import { listQuests } from "~/lib/profiles/player-quests";
 import { listSkills } from "~/lib/profiles/player-skills";
 import { getPerks, supportColumns } from "~/lib/supporters/supporters";
@@ -64,13 +65,7 @@ async function getProfile(db: Database, condition: SQL) {
           personalBests: true,
         },
       },
-      items: {
-        columns: {
-          id: true,
-          quantity: true,
-          createdAt: true,
-        },
-      },
+      playerItems: { columns: itemColumns },
       playerQuests: { columns: { started: true, finished: true } },
       playerSkills: { columns: { xp: true } },
       supporter: { columns: supportColumns },
@@ -221,7 +216,8 @@ async function getProfile(db: Database, condition: SQL) {
     };
   });
 
-  const items = profile.items.map((profileItem) => {
+  const storedItems = await listItems(db, profile.id, profile.playerItems);
+  const items = storedItems.map((profileItem) => {
     const itemName = COLLECTION_LOG_ITEMS[profileItem.id];
     return {
       id: profileItem.id,

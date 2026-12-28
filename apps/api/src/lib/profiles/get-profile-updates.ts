@@ -19,6 +19,7 @@ import {
   setDiffProfileCache,
 } from "~/lib/profiles/diff-cache";
 import { listDiaryTiers } from "~/lib/profiles/player-diaries";
+import { itemColumns, listItems } from "~/lib/profiles/player-items";
 import { listQuests } from "~/lib/profiles/player-quests";
 import { listSkills } from "~/lib/profiles/player-skills";
 
@@ -181,13 +182,15 @@ async function getProfileForDiff(
       combatAchievementVarps: {
         columns: { varps: true },
       },
-      items: { columns: { id: true, quantity: true } },
+      playerItems: { columns: itemColumns },
       playerQuests: { columns: { started: true, finished: true } },
       playerSkills: { columns: { xp: true } },
     },
   });
 
   if (!result) return null;
+
+  const items = await listItems(db, id, result.playerItems);
 
   return {
     diffProfile: {
@@ -200,7 +203,7 @@ async function getProfileForDiff(
       })),
       combatAchievementTiers: result.combatAchievementTiers,
       combatAchievementVarps: result.combatAchievementVarps?.varps ?? null,
-      items: result.items,
+      items: items.map(({ id, quantity }) => ({ id, quantity })),
       quests: listQuests(result.playerQuests),
       skills: listSkills(result.playerSkills),
     },

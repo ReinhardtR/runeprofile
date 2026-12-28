@@ -65,6 +65,7 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
   combatAchievementVarps: one(combatAchievementVarps),
   bossRecords: one(bossRecords),
   items: many(items),
+  playerItems: one(playerItems),
   quests: many(quests),
   playerQuests: one(playerQuests),
   skills: many(skills),
@@ -198,8 +199,9 @@ export const itemsRelations = relations(items, ({ one }) => ({
 
 /**
  * A player's collection log in one row, as three lists by item id: the i-th id,
- * quantity and first logged date belong together. Takes over from `items`, which
- * has a row per item and is still what everything reads. Only write it with the
+ * quantity and first logged date belong together. Took over from `items`, which
+ * has a row per item. That one is still written, so we can go back, and read for
+ * players without a row here and by the admin app. Only write it with the
  * functions in `player-items.ts`.
  */
 export const playerItems = t.pgTable(
@@ -221,6 +223,12 @@ export const playerItems = t.pgTable(
     ),
   ],
 );
+export const playerItemsRelations = relations(playerItems, ({ one }) => ({
+  account: one(accounts, {
+    fields: [playerItems.accountId],
+    references: [accounts.id],
+  }),
+}));
 
 export const quests = t.pgTable(
   "quests",

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { Database, accounts, lower } from "@runeprofile/db";
 import {
@@ -16,6 +16,7 @@ import {
   RuneProfileClogPageNotFoundError,
   RuneProfileError,
 } from "~/lib/errors";
+import { getItemQuantities } from "~/lib/profiles/player-items";
 
 /**
  * Makes a page name or alias comparable to what a player types in chat:
@@ -75,23 +76,14 @@ export async function getCollectionLogPage(
     );
   }
 
-  const [itemsObtainedChunks, { counters, logCounters }] = await Promise.all([
-    db.query.items.findMany({
-      where: (items) =>
-        and(eq(items.accountId, account.id), inArray(items.id, page.items)),
-      columns: {
-        id: true,
-        quantity: true,
-      },
-    }),
+  const [itemsObtained, { counters, logCounters }] = await Promise.all([
+    getItemQuantities(db, account.id),
     // Kill counts are extra: a failure here must not take the page down.
     getPageCounters(db, account, page).catch((err) => {
       console.error("Failed to resolve collection log counters:", err);
       return { counters: [], logCounters: [] };
     }),
   ]);
-
-  const itemsObtained = itemsObtainedChunks.flat();
 
   return {
     name: page.name,

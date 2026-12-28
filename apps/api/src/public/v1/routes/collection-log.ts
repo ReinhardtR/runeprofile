@@ -1,11 +1,12 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { accounts, items, lower } from "@runeprofile/db";
+import { accounts, lower } from "@runeprofile/db";
 import { drizzle } from "@runeprofile/db";
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape";
 
 import { getBossRecords } from "~/lib/boss-records/boss-records";
+import { getItemQuantities } from "~/lib/profiles/player-items";
 import { STATUS } from "~/lib/status";
 
 import { createV1App } from "../app";
@@ -149,7 +150,6 @@ const getCollectionLogPageRoute = createRoute({
 async function fetchCollectionLog(
   db: ReturnType<typeof drizzle>,
   username: string,
-  itemIds?: number[],
 ) {
   const account = await db.query.accounts.findFirst({
     where: eq(lower(accounts.username), username.toLowerCase()),
@@ -157,13 +157,8 @@ async function fetchCollectionLog(
   });
   if (!account) return null;
 
-  const where =
-    itemIds && itemIds.length > 0
-      ? and(eq(items.accountId, account.id), inArray(items.id, itemIds))
-      : eq(items.accountId, account.id);
-
   const [itemRows, records] = await Promise.all([
-    db.query.items.findMany({ where, columns: { id: true, quantity: true } }),
+    getItemQuantities(db, account.id),
     getBossRecords(db, account.id),
   ]);
   return collectionLogFormatter(itemRows, records);
@@ -185,8 +180,7 @@ export const collectionLogTabRouter = createV1App().openapi(
       );
     }
 
-    const tabItemIds = tab.pages.flatMap((p) => p.items);
-    const log = await fetchCollectionLog(db, username, tabItemIds);
+    const log = await fetchCollectionLog(db, username);
     if (!log) {
       return c.json(
         { error: "Account not found", code: "NOT_FOUND" },
@@ -224,7 +218,7 @@ export const collectionLogPageRouter = createV1App().openapi(
       );
     }
 
-    const log = await fetchCollectionLog(db, username, page.items);
+    const log = await fetchCollectionLog(db, username);
     if (!log) {
       return c.json(
         { error: "Account not found", code: "NOT_FOUND" },
