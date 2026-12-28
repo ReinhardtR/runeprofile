@@ -17,7 +17,7 @@ export function eventLeaderboardsQueryOptions() {
     // failed or never settled (e.g. around a deploy) left the board on its
     // placeholders for the rest of the session, even after navigating away
     // and back. Stale after a minute so returning to the homepage refetches,
-    // and polled so an open tab follows the 10-minute cron.
+    // and polled so an open tab follows the hourly cron.
     staleTime: 60_000,
     refetchInterval: 10 * 60_000,
   });
