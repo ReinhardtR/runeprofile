@@ -11,7 +11,7 @@ set -euo pipefail
 mode=$1
 last=${2:-}
 max=${3:-0}
-query() { psql "$DATABASE_URL" -AtqX -v ON_ERROR_STOP=1 -v last="$last" 2>&1; }
+query() { psql "$DATABASE_URL" -AtqX -v ON_ERROR_STOP=1 -v last="$last"; }
 
 copy_batch() {
   query <<'SQL'
@@ -26,12 +26,14 @@ set local lock_timeout = '500ms';
 -- Every sync updates its account first, so these players' quests can't change.
 create temp table batch on commit drop as
   select id from accounts where id > :'last' order by id limit 100 for no key update;
+analyze batch;
 insert into player_quests (account_id, started, finished)
-select account_id,
-  coalesce(array_agg(id order by id) filter (where state = 1), '{}'),
-  coalesce(array_agg(id order by id) filter (where state = 2), '{}')
-from quests where account_id in (select id from batch) and state in (1, 2)
-group by account_id
+-- Players without quests too, so copying again can also empty a row.
+select b.id,
+  coalesce(array_agg(q.id order by q.id) filter (where q.state = 1), '{}'),
+  coalesce(array_agg(q.id order by q.id) filter (where q.state = 2), '{}')
+from batch b left join quests q on q.account_id = b.id
+group by b.id
 on conflict (account_id) do update
   set started = excluded.started, finished = excluded.finished;
 select max(id), 0 from batch;
@@ -47,11 +49,14 @@ with batch as (
 ), old as (
   select account_id,
     coalesce(array_agg(id order by id) filter (where state = 1), '{}') as started,
-    coalesce(array_agg(id order by id) filter (where state = 2), '{}') as finished
+    coalesce(array_agg(id order by id) filter (where state = 2), '{}') as finished,
+    -- The new table can't hold these.
+    bool_or(state not in (0, 1, 2)) as unknown
   from quests where account_id in (select id from batch)
   group by account_id
 )
 select max(b.id), count(*) filter (where
+  o.unknown or
   coalesce(o.started, '{}') <> array(select unnest(n.started) order by 1) or
   coalesce(o.finished, '{}') <> array(select unnest(n.finished) order by 1))
 from batch b
@@ -64,11 +69,12 @@ batches=0 failed=0 different=0
 while :; do
   if ! result=$("${mode}_batch"); then
     failed=$((failed + 1))
-    echo "try $failed after '$last': $result" >&2
+    echo "failed after '$last', $failed times in a row" >&2
     [ "$failed" -ge 50 ] && exit 1
     sleep 1
     continue
   fi
+  failed=0
   next=${result%%|*}
   [ -z "$next" ] && break
   last=$next
@@ -77,5 +83,5 @@ while :; do
   [ $((batches % 100)) -eq 0 ] && echo "$(date -u +%T) $batches batches, different: $different, last: $last"
   [ "$batches" -eq "$max" ] && break
 done
-echo "$mode: $batches batches, $failed failed tries, $different players different, last: $last"
+echo "$mode: $batches batches, $different players different, last: $last"
 [ "$different" -eq 0 ]
