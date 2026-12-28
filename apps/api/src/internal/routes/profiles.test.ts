@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import * as schema from "@runeprofile/db";
+import { placeholderUsername } from "@runeprofile/runescape";
 
 import { profilesRouter } from "~/internal/routes/profiles";
 
@@ -254,9 +255,10 @@ test("a profile from before the history starts at its last update", async () => 
   await (
     await sync({ killCounts: { zulrah: 5 } })
   ).background;
-  await client.exec(
-    "UPDATE accounts SET totals_day = NULL, updated_at = '2026-10-07 23:59'",
-  );
+  await client.exec(`
+    UPDATE accounts SET totals_day = NULL, updated_at = '2026-10-07 23:59';
+    UPDATE boss_records SET highest_kill_counts = NULL;
+  `);
   await (
     await sync({ killCounts: { zulrah: 6 } })
   ).background;
@@ -352,7 +354,7 @@ test("remembers a new name once", async () => {
   expect(await getNameChanges(ME)).toEqual(["me > Newer", "Newer > Me"]);
 });
 
-test("two syncs at once report one new name", async () => {
+test("a sync that was overtaken doesn't repeat the new name", async () => {
   await syncAs("Me");
   await Promise.all([syncAs("Newer"), syncAs("Newer")]);
   expect(await getNameChanges(ME)).toEqual(["Me > Newer"]);
@@ -363,6 +365,22 @@ test("remembers the new name of a profile from before we kept track", async () =
   await client.exec("UPDATE accounts SET reported_name = NULL");
   await syncAs("Newer");
   expect(await getNameChanges(ME)).toEqual(["Me > Newer"]);
+
+  // Their last name was one someone else still had.
+  await client.exec(
+    "UPDATE accounts SET reported_name = NULL, pending_username = 'Wanted'",
+  );
+  await syncAs("Newest");
+  expect(await getNameChanges(ME)).toEqual(["Me > Newer", "Wanted > Newest"]);
+});
+
+test("doesn't take a placeholder for a name", async () => {
+  await syncAs("Me");
+  await client.exec(
+    `UPDATE accounts SET reported_name = NULL, username = '${placeholderUsername()}'`,
+  );
+  await syncAs("Back Again");
+  expect(await getNameChanges(ME)).toEqual([]);
 });
 
 test("remembers a name someone else still has, and the next one of who lost it", async () => {

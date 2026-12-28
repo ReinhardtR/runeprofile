@@ -7,7 +7,11 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import * as schema from "@runeprofile/db";
 import { Database } from "@runeprofile/db";
 
-import { getKnownTotals, recordHistory } from "~/lib/history/player-history";
+import {
+  finishLastDay,
+  getKnownTotals,
+  recordHistory,
+} from "~/lib/history/player-history";
 
 const MIGRATIONS = path.resolve(
   import.meta.dirname,
@@ -101,17 +105,20 @@ test("the same day twice, or an older one, changes nothing", async () => {
 
   await record("2026-12-05", { [ATTACK]: 130 });
   await record("2026-12-04", { [ATTACK]: 70 });
-  await record("2026-11-25", { [ATTACK]: 70 });
+  await record("2026-10-25", { [ATTACK]: 70 });
   expect(await getRows()).toEqual(rows);
 });
 
-test("two at once add the day once", async () => {
-  await record("2026-12-05", { [ATTACK]: 100 });
-  await Promise.all([
-    record("2026-12-06", { [ATTACK]: 130 }),
-    record("2026-12-06", { [ATTACK]: 130 }),
-  ]);
-  expect(await getRows()).toMatchObject([{ days: [5, 6], totals: [100, 130] }]);
+test("a sync that was overtaken doesn't add today's numbers", async () => {
+  await client.exec(`
+    INSERT INTO skills (account_id, name, xp) VALUES ('${ME}', 'Attack', 100);
+    UPDATE accounts SET totals_day = '2026-12-06';
+  `);
+  await finishLastDay(db, ME, "2026-12-05", "2026-12-06");
+  expect(await getRows()).toEqual([]);
+
+  await finishLastDay(db, ME, "2026-12-06", "2026-12-07");
+  expect(await getRows()).toMatchObject([{ days: [6], totals: [100] }]);
 });
 
 test("goes away with the profile", async () => {

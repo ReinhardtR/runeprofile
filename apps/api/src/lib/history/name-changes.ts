@@ -22,7 +22,7 @@ export async function recordNameChange(
     .select({ reportedName: accounts.reportedName })
     .from(accounts)
     .where(eq(accounts.id, accountId))
-    .for("update");
+    .for("no key update");
   const oldName = account?.reportedName ?? names.last;
   if (isSameName(oldName, names.reported) || isPlaceholderUsername(oldName)) {
     return;

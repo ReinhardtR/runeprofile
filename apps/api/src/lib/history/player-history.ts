@@ -46,20 +46,20 @@ export async function finishLastDay(
     if (day >= today) return;
 
     const { skills, bossRecords } = account;
-    await recordHistory(db, accountId, {
-      day,
-      totals: getMetricTotals({
-        skills,
-        killCounts:
-          bossRecords?.highestKillCounts ??
-          getBossKillCounts(bossRecords?.killCounts ?? {}),
-      }),
+    const totals = getMetricTotals({
+      skills,
+      killCounts:
+        bossRecords?.highestKillCounts ??
+        getBossKillCounts(bossRecords?.killCounts ?? {}),
     });
-    await db
-      .update(accounts)
-      // This is no sync, so it must not look like one.
-      .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
-      .where(eq(accounts.id, accountId));
+    await db.transaction(async (tx) => {
+      await recordHistory(tx, accountId, { day, totals });
+      await tx
+        .update(accounts)
+        // This is no sync, so it must not look like one.
+        .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
+        .where(eq(accounts.id, accountId));
+    });
   } catch (error) {
     console.error("Failed to record history:", error);
   }
@@ -88,51 +88,49 @@ const NOTHING: Changes = { days: [], metrics: [], totals: [] };
  * directly: that would lose the day `finishLastDay` still has to add.
  */
 export async function recordHistory(
-  db: Database,
+  tx: Pick<Database, "select" | "insert" | "update">,
   accountId: string,
   { day, totals }: { day: string; totals: MetricTotals },
 ) {
   const month = `${day.slice(0, 7)}-01`;
   const dayOfMonth = Number(day.slice(8));
 
-  await db.transaction(async (tx) => {
-    // Locked, so two syncs at once can't both add the same day.
-    const [last] = await tx
-      .select()
-      .from(playerHistory)
-      .where(eq(playerHistory.accountId, accountId))
-      .orderBy(desc(playerHistory.month))
-      .limit(1)
-      .for("update");
-    if (last && last.month > month) return;
-    const isSameMonth = last?.month === month;
-    if (isSameMonth && last.days.at(-1)! >= dayOfMonth) return;
+  // Locked, so a second sync waits, and then sees that the day is in there.
+  const [last] = await tx
+    .select()
+    .from(playerHistory)
+    .where(eq(playerHistory.accountId, accountId))
+    .orderBy(desc(playerHistory.month))
+    .limit(1)
+    .for("update");
+  if (last && last.month > month) return;
+  const isSameMonth = last?.month === month;
+  if (isSameMonth && last.days.at(-1)! >= dayOfMonth) return;
 
-    const known: MetricTotals = last ? getKnownTotals(last) : new Map();
-    const changed: MetricTotals = new Map(
-      [...totals].filter(([metric, total]) => known.get(metric) !== total),
-    );
-    if (changed.size === 0) return;
+  const known: MetricTotals = last ? getKnownTotals(last) : new Map();
+  const changed: MetricTotals = new Map(
+    [...totals].filter(([metric, total]) => known.get(metric) !== total),
+  );
+  if (changed.size === 0) return;
 
-    if (isSameMonth) {
-      await tx
-        .update(playerHistory)
-        .set(append(last, dayOfMonth, changed))
-        .where(
-          and(
-            eq(playerHistory.accountId, accountId),
-            eq(playerHistory.month, month),
-          ),
-        );
-    } else {
-      await tx
-        .insert(playerHistory)
-        .values({
-          accountId,
-          month,
-          ...append(append(NOTHING, 0, known), dayOfMonth, changed),
-        })
-        .onConflictDoNothing();
-    }
-  });
+  if (isSameMonth) {
+    await tx
+      .update(playerHistory)
+      .set(append(last, dayOfMonth, changed))
+      .where(
+        and(
+          eq(playerHistory.accountId, accountId),
+          eq(playerHistory.month, month),
+        ),
+      );
+  } else {
+    await tx
+      .insert(playerHistory)
+      .values({
+        accountId,
+        month,
+        ...append(append(NOTHING, 0, known), dayOfMonth, changed),
+      })
+      .onConflictDoNothing();
+  }
 }
