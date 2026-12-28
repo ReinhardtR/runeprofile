@@ -4,6 +4,7 @@ import { Database, accounts, lower } from "@runeprofile/db";
 import { AccountTypes, COLLECTION_LOG_ITEMS } from "@runeprofile/runescape";
 
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
+import { itemColumns, listItems } from "~/lib/profiles/player-items";
 import { getNamePerks, supportColumns } from "~/lib/supporters/supporters";
 
 export type Group = Awaited<ReturnType<typeof getGroup>>;
@@ -13,15 +14,11 @@ export async function getGroup(db: Database, groupName: string) {
     where: eq(lower(accounts.groupName), groupName.toLowerCase()),
     orderBy: [asc(lower(accounts.username))],
     with: {
-      items: {
-        columns: {
-          id: true,
-          quantity: true,
-        },
-      },
+      playerItems: { columns: itemColumns },
       supporter: { columns: supportColumns },
     },
     columns: {
+      id: true,
       username: true,
       accountType: true,
       groupName: true,
@@ -39,7 +36,11 @@ export async function getGroup(db: Database, groupName: string) {
     throw RuneProfileAccountNotFoundError;
   }
 
-  const formattedMembers = members.map((member) => {
+  const itemsOfMembers = await Promise.all(
+    members.map((member) => listItems(db, member.id, member.playerItems)),
+  );
+
+  const formattedMembers = members.map((member, i) => {
     const accountType =
       AccountTypes.find((type) => type.id === member.accountType) ||
       AccountTypes[0];
@@ -59,7 +60,7 @@ export async function getGroup(db: Database, groupName: string) {
         }
       : null;
 
-    const items = member.items.map((item) => {
+    const items = itemsOfMembers[i]!.map((item) => {
       const itemName = COLLECTION_LOG_ITEMS[item.id];
       return {
         id: item.id,

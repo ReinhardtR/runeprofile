@@ -102,21 +102,29 @@ const changeQuantities = (
 /**
  * Raises quantities by what the loot feed saw. Only of items the player already
  * has. Stops at the item's cap, but never lowers a quantity already above it.
+ * Returns what they have of those items now.
  */
 export async function increasePlayerItems(
   tx: Transaction,
   accountId: string,
   deltas: { id: number; delta: number; cap: number }[],
-) {
-  if (deltas.length === 0) return;
+): Promise<Quantity[]> {
+  if (deltas.length === 0) return [];
   const ids = deltas.map((item) => item.id);
-  await changeQuantities(
+  const [row] = await changeQuantities(
     tx,
     accountId,
     ids,
     sql`unnest(${ints(ids)}, ${ints(deltas.map((item) => item.delta))}, ${ints(deltas.map((item) => item.cap))}) c(id, delta, cap)`,
     sql`case when s.quantity > 0 then least(s.quantity + c.delta, greatest(s.quantity, c.cap)) else s.quantity end`,
-  );
+  ).returning({
+    increased: sql<Quantity[] | null>`(
+      select json_agg(json_build_object('id', id, 'quantity', quantity) order by id)
+      from unnest(${playerItems.ids}, ${playerItems.quantities}) s(id, quantity)
+      where id = any(${ints(ids)}) and quantity > 0
+    )`,
+  });
+  return row?.increased ?? [];
 }
 
 /** Sets exact quantities, of items the player already has. */

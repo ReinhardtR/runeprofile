@@ -60,8 +60,10 @@ type Row = {
 // materialized per-account aggregate, then each board takes its own top N.
 // The Collection Log board ranks by unique clog items obtained, Purples by the
 // summed quantity of purples. Ties go to whoever got their latest new board
-// item first — items.created_at survives quantity upserts, so it marks when an
-// item was first logged.
+// item first.
+//
+// The event has an index with only the players who have one of its items: see
+// FRONTPAGE_EVENT. Without it this reads every player's row: right, but slow.
 export async function getEventLeaderboards(
   db: Database,
   event: FrontpageEvent,
@@ -74,20 +76,22 @@ export async function getEventLeaderboards(
 
   const clogArr = sql`${`{${clogIds.join(",")}}`}::int[]`;
   const purpleArr = sql`${`{${purpleIds.join(",")}}`}::int[]`;
-  const allArr = sql`${`{${allIds.join(",")}}`}::int[]`;
+  // In the query itself instead of as a parameter, and in this order, or Postgres
+  // can't tell that the index is about the same items.
+  const allArr = sql.raw(`'{${allIds.join(",")}}'::int[]`);
 
   const result = await db.execute(sql`
     with per_account as materialized (
       select
-        i.account_id,
+        p.account_id,
         (count(*) filter (where i.id = any(${clogArr})))::int as obtained,
-        max(i.created_at) filter (where i.id = any(${clogArr})) as clog_last,
+        max(i.logged_at) filter (where i.id = any(${clogArr})) as clog_last,
         coalesce(sum(i.quantity) filter (where i.id = any(${purpleArr})), 0)::int as quantity,
-        max(i.created_at) filter (where i.id = any(${purpleArr})) as purple_last,
+        max(i.logged_at) filter (where i.id = any(${purpleArr})) as purple_last,
         json_agg(json_build_object('id', i.id, 'quantity', i.quantity)) as items
-      from items i
-      where i.id = any(${allArr}) and i.quantity > 0
-      group by i.account_id
+      from player_items p, unnest(p.ids, p.quantities, p.logged_at) i(id, quantity, logged_at)
+      where p.ids && ${allArr} and i.id = any(${allArr}) and i.quantity > 0
+      group by p.account_id
     )
     (
       select 'clog' as board, a.username, a.account_type, p.obtained, p.quantity, p.items,

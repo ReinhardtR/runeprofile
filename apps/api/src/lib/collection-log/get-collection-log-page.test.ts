@@ -20,11 +20,18 @@ beforeEach(async () => {
   await client.exec(`
     DROP TABLE IF EXISTS boss_records;
     DROP TABLE IF EXISTS items;
+    DROP TABLE IF EXISTS player_items;
     DROP TABLE IF EXISTS accounts;
     CREATE TABLE accounts (
       id text PRIMARY KEY NOT NULL,
       username text NOT NULL,
       account_type integer NOT NULL DEFAULT 0
+    );
+    CREATE TABLE player_items (
+      account_id text PRIMARY KEY NOT NULL REFERENCES accounts(id),
+      ids integer[] NOT NULL,
+      quantities integer[] NOT NULL,
+      logged_at timestamp[] NOT NULL
     );
     CREATE TABLE items (
       account_id text NOT NULL REFERENCES accounts(id),

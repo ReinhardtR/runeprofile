@@ -21,6 +21,7 @@ vary: Origin
 - items <id of alice> 12921
 - items <id of alice> 12922
 - player_diaries <id of alice>
+- player_items <id of alice>
 - player_quests <id of alice>
 - player_skills <id of alice>
 - profile_tokens <token 1>
