@@ -20,6 +20,7 @@ vary: Origin
 - combat_achievement_varps <id of alice>
 - items <id of alice> 12921
 - items <id of alice> 12922
+- player_diaries <id of alice>
 - player_quests <id of alice>
 - profile_tokens <token 1>
 - profile_tokens <token 2>

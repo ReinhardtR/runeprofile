@@ -1,10 +1,32 @@
-import { SQL, sql } from "drizzle-orm";
+import { SQL, eq, sql } from "drizzle-orm";
 
 import { Database, playerDiaries } from "@runeprofile/db";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 type DiaryTier = { areaId: number; tier: number; completedCount: number };
+
+/** The diary tiers a player has a count for, by area and tier. */
+export function listDiaryTiers(
+  row: { tiers: number[]; counts: number[] } | null | undefined,
+): DiaryTier[] {
+  return (row?.tiers ?? [])
+    .map((tier, i) => ({
+      areaId: Math.floor(tier / 10),
+      tier: tier % 10,
+      completedCount: row!.counts[i]!,
+    }))
+    .sort((a, b) => a.areaId - b.areaId || a.tier - b.tier);
+}
+
+export async function getPlayerDiaries(db: Database, accountId: string) {
+  return listDiaryTiers(
+    await db.query.playerDiaries.findFirst({
+      where: eq(playerDiaries.accountId, accountId),
+      columns: { tiers: true, counts: true },
+    }),
+  );
+}
 
 /**
  * Saves the diary tiers whose count changed, and leaves the player's other tiers

@@ -18,6 +18,7 @@ import {
   getDiffProfileFromCache,
   setDiffProfileCache,
 } from "~/lib/profiles/diff-cache";
+import { listDiaryTiers } from "~/lib/profiles/player-diaries";
 import { listQuests } from "~/lib/profiles/player-quests";
 
 export type UpdateProfileInput = {
@@ -172,9 +173,7 @@ async function getProfileForDiff(
     where: (fields, { eq }) => eq(fields.id, id),
     columns: STORED_ACCOUNT_COLUMNS,
     with: {
-      achievementDiaryTiers: {
-        columns: { areaId: true, tier: true, completedCount: true },
-      },
+      playerDiaries: { columns: { tiers: true, counts: true } },
       combatAchievementTiers: {
         columns: { id: true, completedCount: true },
       },
@@ -193,7 +192,7 @@ async function getProfileForDiff(
     diffProfile: {
       username: result.username,
       updatedAt: result.updatedAt,
-      achievementDiaryTiers: result.achievementDiaryTiers.map((t) => ({
+      achievementDiaryTiers: listDiaryTiers(result.playerDiaries).map((t) => ({
         areaId: t.areaId,
         tierIndex: t.tier,
         completedCount: t.completedCount,
