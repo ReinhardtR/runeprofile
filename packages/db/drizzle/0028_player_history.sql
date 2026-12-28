@@ -1,3 +1,6 @@
+-- Changing "accounts" waits for running queries, and every sync waits behind it.
+-- Better to fail quickly and try again.
+SET LOCAL lock_timeout = '2s';--> statement-breakpoint
 CREATE TABLE "name_changes" (
 	"account_id" text NOT NULL,
 	"old_name" text NOT NULL,
