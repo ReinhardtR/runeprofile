@@ -18,6 +18,9 @@ CREATE TABLE "player_history" (
 	CONSTRAINT "player_history_account_id_month_pk" PRIMARY KEY("account_id","month")
 );
 --> statement-breakpoint
+-- Keeps the arrays of players who play every day in the row. Postgres would
+-- store them apart, which doubles the pages a clan's gains have to read.
+ALTER TABLE "player_history" ALTER COLUMN "days" SET STORAGE MAIN, ALTER COLUMN "metrics" SET STORAGE MAIN, ALTER COLUMN "totals" SET STORAGE MAIN;--> statement-breakpoint
 ALTER TABLE "accounts" ADD COLUMN "reported_name" text;--> statement-breakpoint
 ALTER TABLE "accounts" ADD COLUMN "totals_day" date;--> statement-breakpoint
 ALTER TABLE "name_changes" ADD CONSTRAINT "name_changes_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

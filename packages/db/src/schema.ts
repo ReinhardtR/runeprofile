@@ -427,6 +427,8 @@ export const profileTokens = t.pgTable(
  * only what changed: the i-th day, metric and total belong together. Day 0 is
  * everything that was known when the month began, so any date needs just the
  * last row up to it. Written once a day at most: see `finishLastDay` in the API.
+ * A player's last day isn't in here until the next one begins: `skills` and
+ * `boss_records` have it, and `accounts.totalsDay` says which day it is.
  */
 export const playerHistory = t.pgTable(
   "player_history",

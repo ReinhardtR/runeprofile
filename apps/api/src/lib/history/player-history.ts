@@ -84,7 +84,8 @@ const NOTHING: Changes = { days: [], metrics: [], totals: [] };
 
 /**
  * Adds what changed on a day that is over. A day that is already in there, or
- * is before the last one, changes nothing.
+ * is before the last one, changes nothing. So never add numbers from elsewhere
+ * directly: that would lose the day `finishLastDay` still has to add.
  */
 export async function recordHistory(
   db: Database,
