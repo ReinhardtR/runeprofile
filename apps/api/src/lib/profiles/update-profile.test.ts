@@ -26,6 +26,7 @@ beforeEach(async () => {
       id text PRIMARY KEY NOT NULL,
       username text NOT NULL,
       pending_username text,
+      reported_name text,
       account_type integer NOT NULL,
       clan_name text,
       clan_rank integer,
@@ -34,6 +35,7 @@ beforeEach(async () => {
       group_name text,
       gim_group_size smallint,
       force_resync boolean DEFAULT false NOT NULL,
+      totals_day date,
       updated_at timestamp DEFAULT now() NOT NULL
     );
     CREATE TABLE items (
@@ -70,6 +72,9 @@ const sync = (itemDeltas: ProfileUpdates["itemDeltas"]) =>
       id: ID,
       username: "pgn",
       pendingUsername: null,
+      reportedName: "pgn",
+      lastReportedName: "pgn",
+      totalsDay: null,
       accountType: 0,
       clan: { name: "The Pax", rank: 1, icon: 1, title: "" },
       currentProfile: { username: "pgn" } as ProfileUpdates["currentProfile"],
