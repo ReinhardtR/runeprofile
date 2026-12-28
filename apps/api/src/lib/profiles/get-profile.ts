@@ -27,6 +27,7 @@ import {
 } from "~/lib/boss-records/boss-records";
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
+import { listQuests } from "~/lib/profiles/player-quests";
 import { getPerks, supportColumns } from "~/lib/supporters/supporters";
 
 export type Profile = Awaited<ReturnType<typeof getProfile>>;
@@ -74,12 +75,7 @@ async function getProfile(db: Database, condition: SQL) {
           createdAt: true,
         },
       },
-      quests: {
-        columns: {
-          id: true,
-          state: true,
-        },
-      },
+      playerQuests: { columns: { started: true, finished: true } },
       skills: {
         columns: {
           name: true,
@@ -223,7 +219,7 @@ async function getProfile(db: Database, condition: SQL) {
     );
   }
 
-  const quests = profile.quests.map((profileQuest) => {
+  const quests = listQuests(profile.playerQuests).map((profileQuest) => {
     const quest = QUESTS.find((quest) => quest.id === profileQuest.id);
     return {
       id: profileQuest.id,

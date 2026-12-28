@@ -1,9 +1,29 @@
-import { SQL, sql } from "drizzle-orm";
+import { SQL, eq, sql } from "drizzle-orm";
 
 import { Database, playerQuests } from "@runeprofile/db";
 import { QuestState } from "@runeprofile/runescape";
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** The quests a player started or finished. The others aren't listed. */
+export function listQuests(
+  row: { started: number[]; finished: number[] } | null | undefined,
+): { id: number; state: QuestState }[] {
+  const withState = (state: QuestState) => (id: number) => ({ id, state });
+  return [
+    ...(row?.started ?? []).map(withState(QuestState.IN_PROGRESS)),
+    ...(row?.finished ?? []).map(withState(QuestState.FINISHED)),
+  ].sort((a, b) => a.id - b.id);
+}
+
+export async function getPlayerQuests(db: Database, accountId: string) {
+  return listQuests(
+    await db.query.playerQuests.findFirst({
+      where: eq(playerQuests.accountId, accountId),
+      columns: { started: true, finished: true },
+    }),
+  );
+}
 
 /**
  * Saves the quests whose state changed, and leaves the player's other quests as
