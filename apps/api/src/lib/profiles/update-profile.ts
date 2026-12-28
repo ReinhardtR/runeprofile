@@ -8,9 +8,13 @@ import {
   clanActivities,
   combatAchievementTiers,
   combatAchievementVarps,
+  increasePlayerItems,
   items,
   quests,
+  removePlayerItems,
+  savePlayerItems,
   skills,
+  startSavingItems,
   withValues,
 } from "@runeprofile/db";
 import { buildConflictUpdateColumns } from "@runeprofile/db";
@@ -123,6 +127,9 @@ export async function updateProfile(
         last: updates.lastReportedName,
         reported: updates.reportedName,
       });
+    }
+    if (updates.items.length > 0 || updates.itemDeltas.length > 0) {
+      await startSavingItems(tx, accountId);
     }
 
     await Promise.all([
@@ -256,6 +263,11 @@ export async function updateProfile(
             appliedItemDeltas.push(...rows);
           }),
       ),
+      savePlayerItems(tx, accountId, itemsValues, {
+        mayLower: updates.itemsMayLower,
+      }),
+      removePlayerItems(tx, accountId, deletedItemIds),
+      increasePlayerItems(tx, accountId, updates.itemDeltas),
       withValues(questsValues, (values) =>
         tx
           .insert(quests)

@@ -1,5 +1,6 @@
 "use server";
 
+import { changeItems, removeAllItems } from "@/lib/change-items";
 import { db } from "@/lib/db";
 import { findDiscrepantActivityIds } from "@/lib/discrepant-activities";
 import { invalidateDiffCache } from "@/lib/invalidate-diff-cache";
@@ -108,11 +109,7 @@ export async function deleteAccountItems(accountId: string, itemIds: number[]) {
   }
 
   // Delete items
-  await db
-    .delete(items)
-    .where(
-      and(eq(items.accountId, accountId), inArray(items.id, validItemIds)),
-    );
+  await changeItems(accountId, { remove: validItemIds });
 
   await invalidateDiffCache(accountId);
 
@@ -129,15 +126,12 @@ export async function updateItemQuantity(
 
   if (newQuantity <= 0) {
     // If quantity is 0 or negative, delete the item
-    await db
-      .delete(items)
-      .where(and(eq(items.accountId, accountId), eq(items.id, itemId)));
+    await changeItems(accountId, { remove: [itemId] });
   } else {
     // Update the quantity
-    await db
-      .update(items)
-      .set({ quantity: newQuantity })
-      .where(and(eq(items.accountId, accountId), eq(items.id, itemId)));
+    await changeItems(accountId, {
+      quantities: [{ id: itemId, quantity: newQuantity }],
+    });
   }
 
   await invalidateDiffCache(accountId);
@@ -150,7 +144,7 @@ export async function clearAllAccountItems(accountId: string) {
   await requireAdmin();
 
   // Delete all items for this account
-  await db.delete(items).where(eq(items.accountId, accountId));
+  await removeAllItems(accountId);
 
   await invalidateDiffCache(accountId);
 
@@ -295,37 +289,14 @@ export async function reconcileDiscrepancy(accountId: string): Promise<{
   const itemIdsToDelete = itemsToDelete.map((item) => item.itemId);
   const activityIdsToDelete = await findDiscrepantActivityIds(discrepancy);
 
-  const operations: Promise<unknown>[] = [];
-
-  if (itemIdsToDelete.length > 0) {
-    operations.push(
-      db
-        .delete(items)
-        .where(
-          and(
-            eq(items.accountId, accountId),
-            inArray(items.id, itemIdsToDelete),
-          ),
-        ),
-    );
-  }
-
-  for (const item of itemsToUpdate) {
-    operations.push(
-      db
-        .update(items)
-        .set({ quantity: item.realQuantity })
-        .where(and(eq(items.accountId, accountId), eq(items.id, item.itemId))),
-    );
-  }
-
-  if (activityIdsToDelete.length > 0) {
-    operations.push(
-      db.delete(activities).where(inArray(activities.id, activityIdsToDelete)),
-    );
-  }
-
-  await Promise.all(operations);
+  await changeItems(accountId, {
+    remove: itemIdsToDelete,
+    quantities: itemsToUpdate.map((item) => ({
+      id: item.itemId,
+      quantity: item.realQuantity,
+    })),
+    activityIds: activityIdsToDelete,
+  });
 
   const key = `${ITEM_DISCREPANCY_PREFIX}${accountId}`;
   await env.KV.delete(key);

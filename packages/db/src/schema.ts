@@ -196,6 +196,32 @@ export const itemsRelations = relations(items, ({ one }) => ({
   }),
 }));
 
+/**
+ * A player's collection log in one row, as three lists by item id: the i-th id,
+ * quantity and first logged date belong together. Takes over from `items`, which
+ * has a row per item and is still what everything reads. Only write it with the
+ * functions in `player-items.ts`.
+ */
+export const playerItems = t.pgTable(
+  "player_items",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    ids: t.integer().array().notNull(),
+    quantities: t.integer().array().notNull(),
+    loggedAt: t.timestamp({ mode: "string" }).array().notNull(),
+  },
+  (table) => [
+    t.check(
+      "player_items_same_length",
+      sql`cardinality(${table.ids}) = cardinality(${table.quantities}) and cardinality(${table.ids}) = cardinality(${table.loggedAt})`,
+    ),
+  ],
+);
+
 export const quests = t.pgTable(
   "quests",
   {

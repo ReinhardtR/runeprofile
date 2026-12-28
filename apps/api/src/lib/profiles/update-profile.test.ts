@@ -21,7 +21,7 @@ const TWISTED_BOW = 20997;
 
 beforeEach(async () => {
   await client.exec(`
-    DROP TABLE IF EXISTS clan_activities, activities, items, accounts;
+    DROP TABLE IF EXISTS clan_activities, activities, items, player_items, accounts;
     CREATE TABLE accounts (
       id text PRIMARY KEY NOT NULL,
       username text NOT NULL,
@@ -44,6 +44,12 @@ beforeEach(async () => {
       quantity integer NOT NULL,
       created_at timestamp DEFAULT now() NOT NULL,
       PRIMARY KEY (account_id, id)
+    );
+    CREATE TABLE player_items (
+      account_id text PRIMARY KEY NOT NULL REFERENCES accounts(id),
+      ids integer[] NOT NULL,
+      quantities integer[] NOT NULL,
+      logged_at timestamp[] NOT NULL
     );
     CREATE TABLE activities (
       id text PRIMARY KEY NOT NULL,
