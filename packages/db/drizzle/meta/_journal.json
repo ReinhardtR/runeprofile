@@ -225,6 +225,13 @@
       "when": 1798441142216,
       "tag": "0031_player_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798441526543,
+      "tag": "0032_player_items",
+      "breakpoints": true
     }
   ]
 }
