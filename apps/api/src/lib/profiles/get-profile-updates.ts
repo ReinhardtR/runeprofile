@@ -11,6 +11,7 @@ import {
   isGroupIronman,
 } from "@runeprofile/runescape";
 
+import { getToday, getTotalsDay } from "~/lib/history/player-history";
 import {
   DiffProfile,
   getDiffProfileFromCache,
@@ -63,6 +64,13 @@ export type ProfileUpdates = {
   itemsMayLower: boolean;
   username: string;
   pendingUsername: string | null;
+  // The name in the game now, and at the last sync. Null for a new profile.
+  reportedName: string;
+  lastReportedName: string | null;
+  // The day the stored XP and kill counts are from. Null for a new profile.
+  totalsDay: string | null;
+  // Decided once, or a sync around midnight could skip closing a day.
+  today: string;
   accountType: number;
   clan?: {
     name: string;
@@ -139,22 +147,28 @@ export function isFullItemPayload(items: UpdateProfileInput["items"]): boolean {
   return count >= MINIMUM_FULL_UPDATE_ITEMS;
 }
 
+const STORED_ACCOUNT_COLUMNS = {
+  username: true,
+  pendingUsername: true,
+  reportedName: true,
+  updatedAt: true,
+  totalsDay: true,
+  forceResync: true,
+  gimGroupSize: true,
+} as const;
+
+type StoredAccount = Pick<
+  typeof accounts.$inferSelect,
+  keyof typeof STORED_ACCOUNT_COLUMNS
+>;
+
 async function getProfileForDiff(
   db: Database,
   id: string,
-): Promise<{
-  diffProfile: DiffProfile;
-  forceResync: boolean;
-  gimGroupSize: number | null;
-} | null> {
+): Promise<{ diffProfile: DiffProfile; account: StoredAccount } | null> {
   const result = await db.query.accounts.findFirst({
     where: (fields, { eq }) => eq(fields.id, id),
-    columns: {
-      username: true,
-      updatedAt: true,
-      forceResync: true,
-      gimGroupSize: true,
-    },
+    columns: STORED_ACCOUNT_COLUMNS,
     with: {
       achievementDiaryTiers: {
         columns: { areaId: true, tier: true, completedCount: true },
@@ -188,8 +202,7 @@ async function getProfileForDiff(
       quests: result.quests,
       skills: result.skills,
     },
-    forceResync: result.forceResync,
-    gimGroupSize: result.gimGroupSize,
+    account: result,
   };
 }
 
@@ -200,8 +213,7 @@ export async function getProfileUpdates(
 ): Promise<ProfileUpdates> {
   // Try KV cache first, fall back to lightweight DB query
   let diffProfile: DiffProfile | null = null;
-  let forceResync = false;
-  let storedGimGroupSize: number | null = null;
+  let account: StoredAccount | null = null;
 
   try {
     diffProfile = await getDiffProfileFromCache(kv, input.id);
@@ -213,26 +225,18 @@ export async function getProfileUpdates(
   if (diffProfile) {
     // Validate cache against DB timestamp and check forceResync flag
     try {
-      const row = await db
-        .select({
-          updatedAt: accounts.updatedAt,
-          forceResync: accounts.forceResync,
-          gimGroupSize: accounts.gimGroupSize,
-        })
-        .from(accounts)
-        .where(eq(accounts.id, input.id))
-        .limit(1);
+      account =
+        (await db.query.accounts.findFirst({
+          where: eq(accounts.id, input.id),
+          columns: STORED_ACCOUNT_COLUMNS,
+        })) ?? null;
 
-      const dbRow = row[0];
-      forceResync = dbRow?.forceResync ?? false;
-      storedGimGroupSize = dbRow?.gimGroupSize ?? null;
-
-      if (!dbRow?.updatedAt || dbRow.updatedAt !== diffProfile.updatedAt) {
+      if (account?.updatedAt !== diffProfile.updatedAt) {
         // Cache is inconsistent with DB — discard and fetch fresh
         console.log({
           event: "diff_cache_invalid",
           account_id: input.id,
-          db_updated_at: dbRow?.updatedAt ?? null,
+          db_updated_at: account?.updatedAt ?? null,
           cache_updated_at: diffProfile.updatedAt,
         });
         diffProfile = null;
@@ -248,8 +252,7 @@ export async function getProfileUpdates(
 
     if (result) {
       diffProfile = result.diffProfile;
-      forceResync = result.forceResync;
-      storedGimGroupSize = result.gimGroupSize;
+      account = result.account;
 
       try {
         await setDiffProfileCache(kv, input.id, diffProfile);
@@ -259,6 +262,8 @@ export async function getProfileUpdates(
       }
     }
   }
+
+  const forceResync = account?.forceResync ?? false;
 
   // Items can only be force resynced against a full clog payload — deleting
   // stored items missing from a partial autosync batch would wipe the log.
@@ -280,11 +285,19 @@ export async function getProfileUpdates(
     itemsMayLower: itemsForceResynced || fullItemPayload,
     username: input.username,
     pendingUsername: null,
+    reportedName: input.username,
+    lastReportedName:
+      account?.reportedName ??
+      account?.pendingUsername ??
+      account?.username ??
+      null,
+    totalsDay: account && getTotalsDay(account),
+    today: getToday(),
     accountType: input.accountType,
     clan: input.clan,
     groupName: input.groupName,
     gimGroupSize: normalizeGimGroupSize(input.accountType, input.gimGroupSize),
-    storedGimGroupSize,
+    storedGimGroupSize: account?.gimGroupSize ?? null,
     achievementDiaryTiers: getAchievementDiaryTierUpdates({
       newData: input.achievementDiaryTiers,
       oldData: diffProfile?.achievementDiaryTiers || [],

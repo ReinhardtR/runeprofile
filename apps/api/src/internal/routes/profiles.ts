@@ -30,6 +30,11 @@ import {
 } from "~/lib/errors";
 import { newRouter } from "~/lib/helpers";
 import {
+  finishLastDay,
+  getToday,
+  getTotalsDay,
+} from "~/lib/history/player-history";
+import {
   detectItemDiscrepancies,
   storeItemDiscrepancy,
 } from "~/lib/item-discrepancies";
@@ -322,6 +327,12 @@ export const profilesRouter = newRouter()
 
       const runUpdate = async () => {
         const profileUpdates = await getProfileUpdates(db, kv, data);
+        await finishLastDay(
+          db,
+          data.id,
+          profileUpdates.totalsDay,
+          profileUpdates.today,
+        );
         const resolution = await resolveUsername(db, bucket, kv, {
           id: data.id,
           reportedUsername: data.username,
@@ -531,12 +542,19 @@ export const profilesRouter = newRouter()
 
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, id),
-        columns: { username: true, accountType: true, clanName: true },
+        columns: {
+          username: true,
+          accountType: true,
+          clanName: true,
+          totalsDay: true,
+          updatedAt: true,
+        },
       });
       if (!account) {
         throw RuneProfileAccountNotFoundError;
       }
 
+      await finishLastDay(db, id, getTotalsDay(account), getToday());
       const milestones = await recordBossRecords(db, id, {
         killCounts,
         personalBests,

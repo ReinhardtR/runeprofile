@@ -12,7 +12,7 @@ import {
   type LegalSection,
 } from "~/features/info";
 
-const LAST_UPDATED = "26 December 2026";
+const LAST_UPDATED = "28 December 2026";
 
 export const Route = createFileRoute("/legal/privacy")({
   component: RouteComponent,
@@ -78,7 +78,12 @@ const SECTIONS: LegalSection[] = [
             boss kill counts and personal bests stored by RuneLite&apos;s Chat
             Commands plugin;
           </li>
-          <li>valuable drops you record through the plugin; and</li>
+          <li>valuable drops you record through the plugin;</li>
+          <li>
+            how your skill experience and boss kill counts changed from day to
+            day, and the names your account had since we started keeping track;
+            and
+          </li>
           <li>
             an activity history derived from the changes between updates (level
             ups, new collection log items, kill count milestones, completed
@@ -255,7 +260,8 @@ const SECTIONS: LegalSection[] = [
         <li>
           <b className="text-secondary-foreground">Profile data</b> is kept
           until the profile is deleted. Each update overwrites the previous
-          state.
+          state, except for the history of your experience, kill counts and
+          names.
         </li>
         <li>
           <b className="text-secondary-foreground">Activity history</b> is kept
@@ -289,7 +295,7 @@ const SECTIONS: LegalSection[] = [
             <b className="text-secondary-foreground">Delete your profile</b> -
             use the <b className="text-secondary-foreground">Delete Profile</b>{" "}
             button in the plugin's Profile tab. This permanently removes your
-            profile and its activity history. Once deleted, the Discord bot has
+            profile and all of its history. Once deleted, the Discord bot has
             nothing left to report about you.
           </li>
           <li>

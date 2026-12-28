@@ -17,6 +17,7 @@ import { buildConflictUpdateColumns } from "@runeprofile/db";
 import { ActivityEvent } from "@runeprofile/runescape";
 
 import { checkDuplicatePetEvents } from "~/lib/activity-log/check-activity-events";
+import { recordNameChange } from "~/lib/history/name-changes";
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
 
@@ -114,12 +115,20 @@ export async function updateProfile(
   let recordedActivities = activityEvents;
 
   await db.transaction(async (tx) => {
+    if (updates.lastReportedName !== null) {
+      await recordNameChange(tx, accountId, {
+        last: updates.lastReportedName,
+        reported: updates.reportedName,
+      });
+    }
+
     await Promise.all([
       tx
         .update(accounts)
         .set({
           username: updates.username,
           pendingUsername: updates.pendingUsername,
+          reportedName: updates.reportedName,
           accountType: updates.accountType,
           ...(updates.clan !== undefined && {
             clanName,
@@ -134,6 +143,7 @@ export async function updateProfile(
           // Keep the flag armed until items have been force resynced, which
           // requires a full clog payload — partial autosyncs must not eat it.
           forceResync: updates.forceResync && !updates.itemsForceResynced,
+          totalsDay: updates.today,
           updatedAt: sql`now()`,
         })
         .where(eq(accounts.id, accountId))

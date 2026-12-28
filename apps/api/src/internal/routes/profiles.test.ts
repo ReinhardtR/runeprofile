@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import * as schema from "@runeprofile/db";
+import { placeholderUsername } from "@runeprofile/runescape";
 
 import { profilesRouter } from "~/internal/routes/profiles";
 
@@ -53,23 +54,14 @@ const ME = "a".repeat(28);
 const HOLDER = "b".repeat(28);
 
 /** Answers without waiting for the background work, which it hands back. */
-async function sync(body: object = {}) {
+async function post(path: string, body: object) {
   const background: Promise<unknown>[] = [];
   const response = await profilesRouter.request(
-    "/",
+    path,
     {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        id: ME,
-        username: "Me",
-        accountType: 0,
-        achievementDiaryTiers: [],
-        items: {},
-        quests: {},
-        skills: { Attack: 1_000_000 },
-        ...body,
-      }),
+      body: JSON.stringify({ id: ME, ...body }),
     },
     env,
     {
@@ -79,6 +71,17 @@ async function sync(body: object = {}) {
   );
   return { status: response.status, background: Promise.all(background) };
 }
+
+const sync = (body: object = {}) =>
+  post("/", {
+    username: "Me",
+    accountType: 0,
+    achievementDiaryTiers: [],
+    items: {},
+    quests: {},
+    skills: { Attack: 1_000_000 },
+    ...body,
+  });
 
 const names = async (id: string) =>
   (
@@ -206,4 +209,218 @@ test("a late answer does not undo a newer name", async () => {
     pending_username: null,
   });
   expect((await names(HOLDER))!.username).toBe("Wanted");
+});
+
+const getHistory = async () =>
+  (
+    await client.query<object>(
+      "SELECT month::text, days, metrics, totals FROM player_history",
+    )
+  ).rows;
+/** As if everything stored so far came in on this day. */
+const moveLastSyncTo = (day: string) =>
+  client.exec(
+    `UPDATE accounts SET totals_day = '${day}', updated_at = '${day} 12:00'`,
+  );
+const [ATTACK, ZULRAH] = [1, 173];
+
+test("the first sync of a day records what the player ended the last one with", async () => {
+  await (
+    await sync({ killCounts: { zulrah: 5 } })
+  ).background;
+  await (
+    await sync({ killCounts: { zulrah: 6 }, skills: { Attack: 1_100_000 } })
+  ).background;
+  // Today isn't over yet.
+  expect(await getHistory()).toEqual([]);
+
+  await moveLastSyncTo("2026-10-07");
+  for (const zulrah of [9, 10]) {
+    await (
+      await sync({ killCounts: { zulrah }, skills: { Attack: 1_500_000 } })
+    ).background;
+  }
+
+  expect(await getHistory()).toEqual([
+    {
+      month: "2026-10-01",
+      days: [7, 7],
+      metrics: [ATTACK, ZULRAH],
+      totals: [1_100_000, 6],
+    },
+  ]);
+});
+
+test("a profile from before the history starts at its last update", async () => {
+  await (
+    await sync({ killCounts: { zulrah: 5 } })
+  ).background;
+  await client.exec(`
+    UPDATE accounts SET totals_day = NULL, updated_at = '2026-10-07 23:59';
+    UPDATE boss_records SET highest_kill_counts = NULL;
+  `);
+  await (
+    await sync({ killCounts: { zulrah: 6 } })
+  ).background;
+
+  expect(await getHistory()).toMatchObject([
+    { month: "2026-10-01", days: [7, 7], totals: [1_000_000, 5] },
+  ]);
+});
+
+test("kill counts sent on their own don't end up on an earlier day", async () => {
+  await (
+    await sync({ killCounts: { zulrah: 5 } })
+  ).background;
+  await moveLastSyncTo("2026-10-07");
+  for (const zulrah of [8, 9]) {
+    const { status } = await post("/boss-records", { killCounts: { zulrah } });
+    expect(status).toBe(200);
+  }
+
+  expect(await getHistory()).toMatchObject([
+    { days: [7, 7], totals: [1_000_000, 5] },
+  ]);
+  // They are no sync.
+  const { rows } = await client.query<{ day: string }>(
+    "SELECT updated_at::date::text AS day FROM accounts",
+  );
+  expect(rows).toEqual([{ day: "2026-10-07" }]);
+
+  await moveLastSyncTo("2026-10-08");
+  await (
+    await sync({ killCounts: { zulrah: 9 } })
+  ).background;
+  expect(await getHistory()).toEqual([
+    {
+      month: "2026-10-01",
+      days: [7, 7, 8],
+      metrics: [ATTACK, ZULRAH, ZULRAH],
+      totals: [1_000_000, 5, 9],
+    },
+  ]);
+});
+
+test("editing a profile doesn't move its last day", async () => {
+  await (
+    await sync({ killCounts: { zulrah: 5 } })
+  ).background;
+  await moveLastSyncTo("2026-10-07");
+  await client.exec("UPDATE accounts SET updated_at = now()");
+  await (
+    await sync({ killCounts: { zulrah: 6 } })
+  ).background;
+
+  expect(await getHistory()).toMatchObject([{ days: [7, 7] }]);
+});
+
+test("a sync survives losing its history", async () => {
+  await (
+    await sync(PLUGIN_KCS)
+  ).background;
+  await moveLastSyncTo("2026-10-07");
+  await client.exec("ALTER TABLE player_history RENAME TO gone");
+  try {
+    const { status, background } = await sync({
+      ...PLUGIN_KCS,
+      skills: { Attack: 1_500_000 },
+    });
+    await background;
+    expect(status).toBe(200);
+  } finally {
+    await client.exec("ALTER TABLE gone RENAME TO player_history");
+  }
+  const { rows } = await client.query("SELECT xp FROM skills");
+  expect(rows).toEqual([{ xp: 1_500_000 }]);
+});
+
+const getNameChanges = async (id: string) =>
+  (
+    await client.query<{ change: string }>(
+      `SELECT old_name || ' > ' || new_name AS change FROM name_changes
+        WHERE account_id = $1 ORDER BY changed_at`,
+      [id],
+    )
+  ).rows.map((row) => row.change);
+
+const syncAs = async (username: string, id = ME) => {
+  const { status, background } = await sync({ ...PLUGIN_KCS, id, username });
+  await background;
+  return status;
+};
+
+test("remembers a new name once", async () => {
+  for (const name of ["Me", "me", "Newer", "Newer", "Me"]) await syncAs(name);
+  expect(await getNameChanges(ME)).toEqual(["me > Newer", "Newer > Me"]);
+});
+
+test("a sync that was overtaken doesn't repeat the new name", async () => {
+  await syncAs("Me");
+  await Promise.all([syncAs("Newer"), syncAs("Newer")]);
+  expect(await getNameChanges(ME)).toEqual(["Me > Newer"]);
+});
+
+test("remembers the new name of a profile from before we kept track", async () => {
+  await syncAs("Me");
+  await client.exec("UPDATE accounts SET reported_name = NULL");
+  await syncAs("Newer");
+  expect(await getNameChanges(ME)).toEqual(["Me > Newer"]);
+
+  // Their last name was one someone else still had.
+  await client.exec(
+    "UPDATE accounts SET reported_name = NULL, pending_username = 'Wanted'",
+  );
+  await syncAs("Newest");
+  expect(await getNameChanges(ME)).toEqual(["Me > Newer", "Wanted > Newest"]);
+});
+
+test("doesn't take a placeholder for a name", async () => {
+  await syncAs("Me");
+  await client.exec(
+    `UPDATE accounts SET reported_name = NULL, username = '${placeholderUsername()}'`,
+  );
+  await syncAs("Back Again");
+  expect(await getNameChanges(ME)).toEqual([]);
+});
+
+test("remembers a name someone else still has, and the next one of who lost it", async () => {
+  fetchMock.mockRejectedValue(new Error("down"));
+  await syncAs("Wanted", HOLDER);
+  for (const name of ["Me", "Wanted", "Wanted"]) await syncAs(name);
+  expect((await names(ME))!.pending_username).toBe("Wanted");
+  expect(await getNameChanges(ME)).toEqual(["Me > Wanted"]);
+
+  // Too long ago now to still be theirs.
+  await client.exec(
+    `UPDATE accounts SET updated_at = now() - interval '60 days' WHERE id = '${HOLDER}'`,
+  );
+  await syncAs("Wanted");
+  expect((await names(ME))!.username).toBe("Wanted");
+  expect((await names(HOLDER))!.username).not.toBe("Wanted");
+
+  await syncAs("Back Again", HOLDER);
+  expect(await getNameChanges(ME)).toEqual(["Me > Wanted"]);
+  expect(await getNameChanges(HOLDER)).toEqual(["Wanted > Back Again"]);
+});
+
+test("a sync that fails doesn't lose the new name", async () => {
+  fetchMock.mockRejectedValue(new Error("down"));
+  await syncAs("Wanted", HOLDER);
+  await syncAs("Me");
+  await client.exec(`
+    UPDATE accounts SET updated_at = now() - interval '60 days' WHERE id = '${HOLDER}';
+    ALTER TABLE accounts ADD CONSTRAINT broken CHECK (group_name <> 'broken');
+  `);
+  try {
+    const { status } = await sync({ username: "Wanted", groupName: "broken" });
+    expect(status).toBe(500);
+  } finally {
+    await client.exec("ALTER TABLE accounts DROP CONSTRAINT broken");
+  }
+  // The name moved before it failed.
+  expect((await names(ME))!.username).toBe("Wanted");
+  expect(await getNameChanges(ME)).toEqual([]);
+
+  await syncAs("Wanted");
+  expect(await getNameChanges(ME)).toEqual(["Me > Wanted"]);
 });
