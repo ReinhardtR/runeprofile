@@ -6,6 +6,8 @@ import {
   type Pet,
   QUESTS,
   SPECIAL_VALUABLE_DROPS,
+  TRACKED_VARBITS,
+  TRACKED_VARPS,
   ValuableDropThreshold,
 } from "@runeprofile/runescape";
 
@@ -17,6 +19,7 @@ export type ManifestValuableDrop = {
 export type Manifest = {
   version: number;
   pages: Record<string, string[]>;
+  /** Only for plugin versions from before `trackedVarps`. */
   combatAchievementVarps: number[];
   /**
    * Quest ids to poll for state. These are the ids the game's own
@@ -35,6 +38,12 @@ export type Manifest = {
   collectionLogItemIds: number[];
   /** Pets, for the plugin to tell which one dropped when the game does not. */
   pets: Pet[];
+  /**
+   * Client varps and varbits to send the raw value of on every sync. What they
+   * mean is up to us, so more can be tracked without a plugin release.
+   */
+  trackedVarps: number[];
+  trackedVarbits: number[];
 };
 
 export function getManifest(): Manifest {
@@ -51,7 +60,8 @@ export function getManifest(): Manifest {
     // Bumped to 3 when quest ids were added.
     // Bumped to 4 when collection log item ids were added.
     // Bumped to 5 when pets were added.
-    version: 5,
+    // Bumped to 6 when tracked varps and varbits were added.
+    version: 6,
     pages,
     combatAchievementVarps: [...COMBAT_ACHIEVEMENT_VARPS],
     questIds: QUESTS.map((quest) => quest.id),
@@ -62,5 +72,7 @@ export function getManifest(): Manifest {
     })),
     collectionLogItemIds: COLLECTION_LOG_ITEM_IDS,
     pets: PETS,
+    trackedVarps: TRACKED_VARPS,
+    trackedVarbits: TRACKED_VARBITS,
   };
 }

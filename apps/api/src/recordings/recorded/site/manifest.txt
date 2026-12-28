@@ -153,6 +153,8 @@ vary: Origin
     {"itemId": 28281, "value": 5000000}
     … 8 more <337 characters, 55a0d8b680ec>
   ]
+  "trackedVarbits": [6291, 6292, … 49 more <258 characters, 41c117e17713>]
+  "trackedVarps": [3116, 3117, … 23 more <126 characters, c83111f483fb>]
   "valuableDropThreshold": 1000000
-  "version": 5
+  "version": 6
 }

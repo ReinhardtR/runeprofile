@@ -172,6 +172,17 @@ describe("KC milestones", () => {
     ]);
   });
 
+  test("counts the plugin reads itself don't make a 1 a first kill", async () => {
+    // Without Chat Commands, only rifts are known
+    await sync({ "guardians of the rift": 413 });
+    expect(
+      await sync({ "guardians of the rift": 413, "tzkal-zuk": 1, zulrah: 900 }),
+    ).toEqual([]);
+    expect(await sync({ "sol heredit": 1 })).toEqual([
+      milestone("Sol Heredit", 1),
+    ]);
+  });
+
   test("a count of 1 from a computer that is behind is no first kill", async () => {
     await sync({ zulrah: 500 });
     expect(await sync({ zulrah: 80, "sol heredit": 1 })).toEqual([]);
@@ -327,10 +338,18 @@ describe("resolveNonHiscoreKillCounts", () => {
           "hallowed sepulchre": 310,
           // On the hiscores, so the website reads it there.
           zulrah: 50,
+          "guardians of the rift": 413,
+          // Read from the client by the plugin.
+          "gnome restaurant hard deliveries": 32,
           "some made up boss": 4,
         },
       }),
     ).toEqual([
+      {
+        page: "Gnome Restaurant",
+        label: "Gnome restaurant hard deliveries",
+        count: 32,
+      },
       {
         page: "Hallowed Sepulchre",
         label: "Grand Hallowed Coffins opened",

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Database, bossRecords } from "@runeprofile/db";
 import {
   BossKillCounts,
+  CLIENT_KILL_COUNT_KEYS,
   COLLECTION_LOG_TABS,
   CollectionLogPage,
   KcMilestoneEvent,
@@ -69,6 +70,23 @@ export type BossRecords = {
 // More at once is a player catching up (counts from another computer, say),
 // not someone passing them just now.
 const MAX_MILESTONES_AT_ONCE = 5;
+
+/**
+ * Whether Chat Commands reports kill counts. The few the plugin reads from the
+ * client itself say nothing about the other bosses, so they don't count.
+ */
+export const hasChatCommandsKillCounts = (
+  killCounts: Record<string, number> = {},
+) =>
+  Object.keys(
+    getBossKillCounts(
+      Object.fromEntries(
+        Object.entries(killCounts).filter(
+          ([key]) => !CLIENT_KILL_COUNT_KEYS.has(key),
+        ),
+      ),
+    ),
+  ).length > 0;
 
 /**
  * Raises the highest known counts to the reported ones, and gives an event
@@ -153,7 +171,7 @@ export async function recordBossRecords(
     const { highest, events } = raiseHighestKillCounts(
       previous,
       reported,
-      Object.keys(known).length > 0 && !isBehind,
+      hasChatCommandsKillCounts(row.killCounts) && !isBehind,
     );
 
     await tx

@@ -21,7 +21,34 @@ vary: Origin
       "path": ["username"]
       "received": "undefined"
     }
-    … 5 more <826 characters, 576d3905b7c8>
+    {
+      "code": "invalid_type"
+      "expected": "number"
+      "message": "Required"
+      "path": ["accountType"]
+      "received": "undefined"
+    }
+    {
+      "code": "invalid_type"
+      "expected": "object"
+      "message": "Expected object, received array"
+      "path": ["items"]
+      "received": "array"
+    }
+    {
+      "code": "invalid_type"
+      "expected": "object"
+      "message": "Required"
+      "path": ["quests"]
+      "received": "undefined"
+    }
+    {
+      "code": "invalid_type"
+      "expected": "object"
+      "message": "Required"
+      "path": ["skills"]
+      "received": "undefined"
+    }
   ]
   "name": "ZodError"
 }

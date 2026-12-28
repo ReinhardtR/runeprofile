@@ -7,6 +7,7 @@ import {
   AccountTypes,
   ActivityEvent,
   ValuableDropEventSchema,
+  readClientVariables,
   resolveAccountType,
 } from "@runeprofile/runescape";
 
@@ -77,6 +78,16 @@ const searchRateLimiter = rateLimiter<{ Bindings: Env }>({
   message: { code: "RateLimitExceeded", message: "Too many requests" },
   statusCode: 429,
 });
+
+// Raw values of the varps and varbits the manifest lists, by id.
+const variablesSchema = z.record(
+  z.string(),
+  z.number().int().min(-2_147_483_648).max(2_147_483_647),
+);
+const clientVariablesSchema = {
+  varps: variablesSchema.optional(),
+  varbits: variablesSchema.optional(),
+};
 
 export const profilesRouter = newRouter()
   .get(
@@ -286,13 +297,18 @@ export const profilesRouter = newRouter()
         eventSource: z.string().optional(),
         groupName: z.string().optional(),
         gimGroupSize: z.number().int().optional(),
-        achievementDiaryTiers: z.array(
-          z.object({
-            areaId: z.number(),
-            tierIndex: z.number(),
-            completedCount: z.number(),
-          }),
-        ),
+        ...clientVariablesSchema,
+        // Plugin versions that send client variables leave out the diary tiers
+        // and combat achievement varps, which are read from those instead.
+        achievementDiaryTiers: z
+          .array(
+            z.object({
+              areaId: z.number(),
+              tierIndex: z.number(),
+              completedCount: z.number(),
+            }),
+          )
+          .default([]),
         combatAchievementTiers: z
           .record(z.coerce.number(), z.number())
           .optional(),
@@ -311,10 +327,20 @@ export const profilesRouter = newRouter()
       const db = drizzle(c.env.HYPERDRIVE);
       const bucket = c.env.BUCKET;
       const kv = c.env.KV;
-      const { hardcoreMain, killCounts, personalBests, ...input } =
+      const { hardcoreMain, personalBests, varps, varbits, ...input } =
         c.req.valid("json");
+      const variables = readClientVariables({ varps, varbits });
+      const killCounts = { ...input.killCounts, ...variables.killCounts };
       const data = {
         ...input,
+        achievementDiaryTiers:
+          variables.achievementDiaryTiers.length > 0
+            ? variables.achievementDiaryTiers
+            : input.achievementDiaryTiers,
+        combatAchievementVarps: {
+          ...input.combatAchievementVarps,
+          ...variables.combatAchievementVarps,
+        },
         accountType: resolveAccountType(input.accountType, hardcoreMain),
       };
 
@@ -534,11 +560,16 @@ export const profilesRouter = newRouter()
     "/boss-records",
     validator(
       "json",
-      z.object({ id: accountIdSchema, ...bossRecordsInputSchema }),
+      z.object({
+        id: accountIdSchema,
+        ...clientVariablesSchema,
+        ...bossRecordsInputSchema,
+      }),
     ),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
-      const { id, killCounts, personalBests } = c.req.valid("json");
+      const { id, killCounts, personalBests, varps, varbits } =
+        c.req.valid("json");
 
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, id),
@@ -556,7 +587,10 @@ export const profilesRouter = newRouter()
 
       await finishLastDay(db, id, getTotalsDay(account), getToday());
       const milestones = await recordBossRecords(db, id, {
-        killCounts,
+        killCounts: {
+          ...killCounts,
+          ...readClientVariables({ varps, varbits }).killCounts,
+        },
         personalBests,
       });
       if (milestones.length > 0) {

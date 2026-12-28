@@ -86,6 +86,15 @@ test("only for players without kill counts from the plugin", async () => {
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 
+test("also when the plugin only sent counts it reads from the client", async () => {
+  await client.exec(
+    `INSERT INTO boss_records VALUES ('${ID}', '{"guardians of the rift": 413}', '{}')`,
+  );
+  answer(5);
+  await check({ "guardians of the rift": 413, "tormented demon": 2073 });
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
 test("not when the plugin reported some before", async () => {
   await client.exec(
     `INSERT INTO boss_records VALUES ('${ID}', '{"zulrah": 5}', '{}')`,

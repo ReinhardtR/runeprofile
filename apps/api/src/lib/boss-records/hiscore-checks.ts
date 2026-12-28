@@ -3,13 +3,13 @@ import {
   HISCORE_LEADERBOARDS,
   HiscoreData,
   KcMilestoneEvent,
-  getBossKillCounts,
   getHiscoreBossKillCounts,
   getHiscoreLeaderboardForAccountType,
 } from "@runeprofile/runescape";
 
 import {
   getBossRecords,
+  hasChatCommandsKillCounts,
   recordHiscoreKillCounts,
 } from "~/lib/boss-records/boss-records";
 import { fetchJson } from "~/lib/fetch-json";
@@ -37,9 +37,9 @@ export async function checkHiscoreKillCounts(
     killCounts: Record<string, number> | undefined;
   },
 ): Promise<KcMilestoneEvent[]> {
-  if (hasKillCounts(player.killCounts)) return [];
+  if (hasChatCommandsKillCounts(player.killCounts)) return [];
   const stored = await getBossRecords(db, player.id);
-  if (hasKillCounts(stored?.killCounts)) return [];
+  if (hasChatCommandsKillCounts(stored?.killCounts)) return [];
 
   const cooldownKey = `hiscore-check:${player.id}`;
   if (await kv.get(cooldownKey)) return [];
@@ -78,6 +78,3 @@ export async function checkHiscoreKillCounts(
     getHiscoreBossKillCounts(hiscores),
   );
 }
-
-const hasKillCounts = (killCounts: Record<string, number> | undefined) =>
-  Object.keys(getBossKillCounts(killCounts ?? {})).length > 0;

@@ -59,14 +59,17 @@ const KC_MILESTONE_GROUPS: Record<string, KcMilestoneGroup> = {
 /**
  * Chat Commands keys of everything with KC milestones, by hiscore name (the
  * name used in activities). Taken from the collection log's kill count lines,
- * so a boss added there gets milestones too.
+ * so a boss added there gets milestones too. Clue scrolls are no kills.
  */
 export const KC_MILESTONE_BOSSES: ReadonlyMap<string, readonly string[]> =
   new Map([
     ...COLLECTION_LOG_TABS.flatMap((tab) => tab.pages)
       .flatMap((page) => page.counters ?? [])
       .flatMap((counter): Array<[string, string[]]> =>
-        counter.type === "kc" && counter.hiscore && counter.keys
+        counter.type === "kc" &&
+        counter.hiscore &&
+        !counter.hiscore.startsWith("Clue Scrolls") &&
+        counter.keys
           ? [[counter.hiscore, counter.keys]]
           : [],
       ),

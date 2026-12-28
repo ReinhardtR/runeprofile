@@ -113,6 +113,43 @@ test("a sync logs the KC milestones it passed", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+const stored = async () => {
+  const [diaries, varps, records] = await Promise.all([
+    client.query(
+      "SELECT area_id, tier, completed_count FROM achievement_diary_tiers",
+    ),
+    client.query("SELECT varps FROM combat_achievement_varps"),
+    client.query("SELECT kill_counts FROM boss_records"),
+  ]);
+  return [diaries.rows, varps.rows, records.rows];
+};
+
+test("client variables are stored the same as the fields they replace", async () => {
+  const old = await sync({
+    achievementDiaryTiers: [{ areaId: 0, tierIndex: 1, completedCount: 19 }],
+    combatAchievementVarps: { 3116: -5 },
+    killCounts: { zulrah: 10, "tormented demon": 2073 },
+  });
+  await old.background;
+  const expected = await stored();
+  expect(expected).toEqual([
+    [{ area_id: 0, tier: 1, completed_count: 19 }],
+    [{ varps: { 3116: -5 } }],
+    [{ kill_counts: { zulrah: 10, "tormented demon": 2073 } }],
+  ]);
+
+  await client.exec("TRUNCATE accounts CASCADE");
+  const { status, background } = await sync({
+    achievementDiaryTiers: undefined,
+    killCounts: { zulrah: 10 },
+    varps: { 3116: -5, 4240: 2073 },
+    varbits: { 6288: 19 },
+  });
+  await background;
+  expect(status).toBe(200);
+  expect(await stored()).toEqual(expected);
+});
+
 test("a sync without kill counts asks the hiscores, without waiting", async () => {
   let answer!: (response: Response) => void;
   fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
