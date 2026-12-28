@@ -187,6 +187,21 @@ export const questsRelations = relations(quests, ({ one }) => ({
   }),
 }));
 
+/**
+ * A player's quests in one row, by quest id. In neither list means not started.
+ * Takes over from `quests`, which has a row per quest: both are written until
+ * every player is copied and nothing reads the old one.
+ */
+export const playerQuests = t.pgTable("player_quests", {
+  accountId: t
+    .text()
+    .notNull()
+    .primaryKey()
+    .references(account, { onDelete: "cascade" }),
+  started: t.integer().array().notNull(),
+  finished: t.integer().array().notNull(),
+});
+
 export const skills = t.pgTable(
   "skills",
   {

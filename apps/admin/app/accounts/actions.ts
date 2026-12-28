@@ -17,6 +17,7 @@ import {
   combatAchievementVarps,
   items,
   lower,
+  playerQuests,
   quests,
   skills,
   supporters,
@@ -47,6 +48,7 @@ export async function deleteAccount(id: string) {
     db.delete(bossRecords).where(eq(bossRecords.accountId, id)),
     db.delete(items).where(eq(items.accountId, id)),
     db.delete(quests).where(eq(quests.accountId, id)),
+    db.delete(playerQuests).where(eq(playerQuests.accountId, id)),
     db.delete(skills).where(eq(skills.accountId, id)),
     db.delete(activities).where(eq(activities.accountId, id)),
   ]);

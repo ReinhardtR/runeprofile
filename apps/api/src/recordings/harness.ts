@@ -476,7 +476,7 @@ export async function start() {
   });
   // Found by themselves, so a new table is recorded too.
   const found = await client.query<{ name: string; key: string[] }>(`
-    select c.relname as name, array_agg(a.attname::text) as key
+    select c.relname as name, array_agg(a.attname::text order by a.attnum) as key
     from pg_index i
     join pg_class c on c.oid = i.indrelid
     join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey)
