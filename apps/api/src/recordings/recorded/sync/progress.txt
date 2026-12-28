@@ -29,12 +29,13 @@ vary: Origin
 + clan_activities 00000905-0000-4000-8000-000000000000 {"activity_type": "quest_completed", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
 + clan_activities 00000906-0000-4000-8000-000000000000 {"activity_type": "pet_obtained", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
 + clan_activities 00000907-0000-4000-8000-000000000000 {"activity_type": "kc_milestone", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
-~ combat_achievement_tiers 1 <id of alice> completed_count: 2 -> 3
+~ combat_achievement_tiers <id of alice> 1 completed_count: 2 -> 3
 ~ combat_achievement_varps <id of alice> varps: {"3116": 3} -> {"3116": 7}
-~ items 12921 <id of alice> quantity: 1 -> 2
-+ items 20997 <id of alice> {"created_at": "2026-01-15T12:00:00", "quantity": 1}
-~ quests 10 <id of alice> state: 1 -> 2
-~ skills Slayer <id of alice> xp: 5000000 -> 5500000
+~ items <id of alice> 12921 quantity: 1 -> 2
++ items <id of alice> 20997 {"created_at": "2026-01-15T12:00:00", "quantity": 1}
++ player_quests <id of alice> {"finished": [10], "started": []}
+~ quests <id of alice> 10 state: 1 -> 2
+~ skills <id of alice> Slayer xp: 5000000 -> 5500000
 
 kv put diff:<id of alice> for 86400s {
   "achievementDiaryTiers": [

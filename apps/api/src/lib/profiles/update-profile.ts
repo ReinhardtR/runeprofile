@@ -20,6 +20,7 @@ import { checkDuplicatePetEvents } from "~/lib/activity-log/check-activity-event
 import { recordNameChange } from "~/lib/history/name-changes";
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
+import { savePlayerQuests } from "~/lib/profiles/player-quests";
 
 export async function updateProfile(
   db: Database,
@@ -261,6 +262,7 @@ export async function updateProfile(
             set: buildConflictUpdateColumns(quests, ["state"]),
           }),
       ),
+      savePlayerQuests(tx, accountId, updates.quests),
       withValues(skillsValues, (values) =>
         tx
           .insert(skills)

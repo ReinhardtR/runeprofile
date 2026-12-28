@@ -16,16 +16,16 @@ vary: Origin
 - clan_activities 00000002-0000-4000-8000-000000000000
 - clan_activities 00000005-0000-4000-8000-000000000000
 - clan_pages <id of alice>
-- combat_achievement_tiers 1 <id of alice>
+- combat_achievement_tiers <id of alice> 1
 - combat_achievement_varps <id of alice>
-- items 12921 <id of alice>
-- items 12922 <id of alice>
+- items <id of alice> 12921
+- items <id of alice> 12922
 - profile_tokens <token 1>
 - profile_tokens <token 2>
-- quests 10 <id of alice>
-- quests 6 <id of alice>
-- skills Attack <id of alice>
-- skills Slayer <id of alice>
+- quests <id of alice> 10
+- quests <id of alice> 6
+- skills <id of alice> Attack
+- skills <id of alice> Slayer
 - supporters <id of alice>
 
 bucket delete alice
