@@ -248,6 +248,21 @@ export const skillsRelations = relations(skills, ({ one }) => ({
   }),
 }));
 
+/**
+ * A player's XP in one row. A skill's place in the list is its number in
+ * `SKILL_METRICS` (@runeprofile/runescape), and -1 means there is no XP known.
+ * Takes over from `skills`, which has a row per skill: both are written until
+ * every player is copied and nothing reads the old one.
+ */
+export const playerSkills = t.pgTable("player_skills", {
+  accountId: t
+    .text()
+    .notNull()
+    .primaryKey()
+    .references(account, { onDelete: "cascade" }),
+  xp: t.integer().array().notNull(),
+});
+
 export const activities = t.pgTable(
   "activities",
   {
