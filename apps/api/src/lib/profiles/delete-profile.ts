@@ -11,6 +11,7 @@ import {
   items,
   playerDiaries,
   playerQuests,
+  playerSkills,
   quests,
   skills,
 } from "@runeprofile/db";
@@ -53,6 +54,7 @@ export async function deleteProfile(
     db.delete(quests).where(eq(quests.accountId, id)),
     db.delete(playerQuests).where(eq(playerQuests.accountId, id)),
     db.delete(skills).where(eq(skills.accountId, id)),
+    db.delete(playerSkills).where(eq(playerSkills.accountId, id)),
     db.delete(activities).where(eq(activities.accountId, id)),
   ]);
 

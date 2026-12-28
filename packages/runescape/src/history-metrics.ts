@@ -1,9 +1,10 @@
 /**
- * The numbers that stand for skills and bosses in the `player_history` table.
+ * The numbers that stand for skills and bosses in the `player_history` table,
+ * and the place of a skill in `player_skills`.
  * The database is full of them, so never change or reuse one. Something new gets
  * the next free number in its list; until then its history isn't recorded.
  */
-const SKILL_METRICS: Record<string, number> = {
+export const SKILL_METRICS: Record<string, number> = {
   Attack: 1,
   Hitpoints: 2,
   Mining: 3,

@@ -218,6 +218,13 @@
       "when": 1798432065903,
       "tag": "0030_player_diaries",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798441142216,
+      "tag": "0031_player_skills",
+      "breakpoints": true
     }
   ]
 }

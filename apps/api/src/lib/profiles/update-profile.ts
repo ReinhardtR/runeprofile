@@ -22,6 +22,7 @@ import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
 import { savePlayerDiaries } from "~/lib/profiles/player-diaries";
 import { savePlayerQuests } from "~/lib/profiles/player-quests";
+import { savePlayerSkills } from "~/lib/profiles/player-skills";
 
 export async function updateProfile(
   db: Database,
@@ -274,6 +275,7 @@ export async function updateProfile(
             set: buildConflictUpdateColumns(skills, ["xp"]),
           }),
       ),
+      savePlayerSkills(tx, accountId, updates.skills),
     ]);
 
     // A duplicate pet's count is only known once its increase is applied. A

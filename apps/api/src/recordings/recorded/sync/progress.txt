@@ -37,6 +37,7 @@ vary: Origin
 ~ player_diaries <id of alice> counts: [10, 3] -> [10, 3, 10, 4]
 ~ player_quests <id of alice> started: [10] -> []
 ~ player_quests <id of alice> finished: [6] -> [6, 10]
++ player_skills <id of alice> {"xp": [-1, -1, … 18 more <66 characters, cfd1b2ef0fc3>]}
 ~ quests <id of alice> 10 state: 1 -> 2
 ~ skills <id of alice> Slayer xp: 5000000 -> 5500000
 
