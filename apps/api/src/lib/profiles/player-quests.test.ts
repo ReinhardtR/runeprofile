@@ -6,7 +6,10 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import * as schema from "@runeprofile/db";
 import { Database } from "@runeprofile/db";
 
-import { savePlayerQuests } from "~/lib/profiles/player-quests";
+import {
+  getPlayerQuests,
+  savePlayerQuests,
+} from "~/lib/profiles/player-quests";
 
 const client = new PGlite();
 const pglite = pgliteDrizzle(client, { schema, casing: "snake_case" });
@@ -78,6 +81,20 @@ test("a force resync can put a quest back to not started", async () => {
     { id: 10, state: 0 },
   ]);
   expect(await stored()).toEqual({ started: [], finished: [] });
+});
+
+test("reads them back by quest id, and nothing for a player without any", async () => {
+  expect(await getPlayerQuests(db, ID)).toEqual([]);
+  await save(ID, [
+    { id: 17, state: 2 },
+    { id: 10, state: 1 },
+    { id: 6, state: 2 },
+  ]);
+  expect(await getPlayerQuests(db, ID)).toEqual([
+    { id: 6, state: 2 },
+    { id: 10, state: 1 },
+    { id: 17, state: 2 },
+  ]);
 });
 
 test("only touches this player, and writes nothing without changes", async () => {

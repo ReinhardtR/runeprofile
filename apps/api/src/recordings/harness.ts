@@ -367,6 +367,9 @@ async function seed() {
     { accountId: ID.alice, id: 6, state: 2 },
     { accountId: ID.alice, id: 10, state: 1 },
   ]);
+  await db
+    .insert(schema.playerQuests)
+    .values({ accountId: ID.alice, started: [10], finished: [6] });
   await db.insert(schema.achievementDiaryTiers).values([
     { accountId: ID.alice, areaId: 0, tier: 0, completedCount: 10 },
     { accountId: ID.alice, areaId: 0, tier: 1, completedCount: 3 },
