@@ -197,6 +197,13 @@
       "when": 1798288659371,
       "tag": "0027_patreon_two_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798425348631,
+      "tag": "0028_player_history",
+      "breakpoints": true
     }
   ]
 }

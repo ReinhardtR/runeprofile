@@ -19,6 +19,9 @@ export const accounts = t.pgTable(
     id: t.text().notNull().primaryKey(),
     username: t.text().notNull(),
     pendingUsername: t.text(),
+    // The name in the game at the last sync, also while someone else still has
+    // it here. Null until the first sync since we keep track of it.
+    reportedName: t.text(),
     accountType: t.integer().notNull(),
     banned: t.boolean().notNull().default(false),
     clanName: t.text(),
@@ -31,6 +34,9 @@ export const accounts = t.pgTable(
     gimGroupSize: t.smallint(),
     defaultClogPage: t.text(),
     forceResync: t.boolean().notNull().default(false),
+    // The day the stored XP and kill counts are from. `updatedAt` can't tell:
+    // it also changes when someone edits their profile. Null like above.
+    totalsDay: t.date({ mode: "string" }),
     updatedAt,
     createdAt,
   }),
@@ -414,6 +420,39 @@ export const profileTokens = t.pgTable(
     t.index("profile_tokens_account_id_index").on(table.accountId),
     t.index("profile_tokens_expires_at_index").on(table.expiresAt),
   ],
+);
+
+/**
+ * How a player's XP and kill counts changed over time. One row per month, with
+ * only what changed: the i-th day, metric and total belong together. Day 0 is
+ * everything that was known when the month began, so any date needs just the
+ * last row up to it. Written once a day at most: see `finishLastDay` in the API.
+ */
+export const playerHistory = t.pgTable(
+  "player_history",
+  {
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    /** The first day of it. */
+    month: t.date({ mode: "string" }).notNull(),
+    days: t.smallint().array().notNull(),
+    /** See `getMetricTotals` in @runeprofile/runescape. */
+    metrics: t.smallint().array().notNull(),
+    totals: t.integer().array().notNull(),
+  },
+  (table) => [t.primaryKey({ columns: [table.accountId, table.month] })],
+);
+
+/** When a player got another name in the game: see `recordNameChange`. */
+export const nameChanges = t.pgTable(
+  "name_changes",
+  {
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    oldName: t.text().notNull(),
+    newName: t.text().notNull(),
+    /** When we noticed, so the first sync after it. */
+    changedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [t.primaryKey({ columns: [table.accountId, table.changedAt] })],
 );
 
 // API key management
