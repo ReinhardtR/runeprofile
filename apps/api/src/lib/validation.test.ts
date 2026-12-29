@@ -4,20 +4,20 @@ import { describe, expect, test } from "vitest";
 import { accountIdSchema, usernameSchema } from "~/lib/validation";
 
 // The same as AccountHash in the plugin.
-const accountId = (accountNumber: string) =>
-  createHash("sha1").update(accountNumber).digest("base64");
+const pluginHash = (value: string) =>
+  createHash("sha1").update(value).digest("base64");
 
 describe("accountIdSchema", () => {
   test("rejects account number 0, which private servers give every player", () => {
-    expect(accountIdSchema.safeParse(accountId("0")).success).toBe(false);
-    expect(accountIdSchema.safeParse(` ${accountId("0")} `).success).toBe(
+    expect(accountIdSchema.safeParse(pluginHash("0")).success).toBe(false);
+    expect(accountIdSchema.safeParse(` ${pluginHash("0")} `).success).toBe(
       false,
     );
   });
 
   test("accepts any other account", () => {
-    for (const number of ["1", "-2", "8123456789012345678"]) {
-      expect(accountIdSchema.parse(accountId(number))).toBe(accountId(number));
+    for (const value of ["1", "-2", "8123456789012345678"]) {
+      expect(accountIdSchema.parse(pluginHash(value))).toBe(pluginHash(value));
     }
   });
 });
