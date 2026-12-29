@@ -66,7 +66,8 @@ so an Access misconfiguration still hits auth.
     worker's `AdminRpc` entrypoint (`apps/api/src/internal/admin/rpc.ts`),
     which can post to Discord as the production bot. Only call it from
     guarded server actions. On the API side, never expose `AdminRpc`'s
-    methods through a fetch route, and keep its inputs to IDs: content and
+    methods through a fetch route, and keep its inputs to IDs (and why someone
+    is banned, which only the admin sees): content and
     target channels must come from the database (a channel must watch the
     player or their clan). Workers Builds deploys both workers on push to
     `main` in no set order, so a new `AdminRpc` method can be missing for

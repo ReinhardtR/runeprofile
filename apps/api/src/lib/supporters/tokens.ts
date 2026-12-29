@@ -2,6 +2,7 @@ import { and, eq, gt, lte, sql } from "drizzle-orm";
 
 import { Database, accounts, profileTokens } from "@runeprofile/db";
 
+import { assertNotBanned } from "~/lib/bans/bans";
 import {
   RuneProfileAccountNotFoundError,
   RuneProfileLoginLinkExpiredError,
@@ -32,6 +33,7 @@ export async function createLoginLink(db: Database, accountId: string) {
     columns: { id: true },
   });
   if (!account) throw RuneProfileAccountNotFoundError;
+  await assertNotBanned(db, accountId);
 
   const token = createToken();
   const tokenHash = await hashToken(token);

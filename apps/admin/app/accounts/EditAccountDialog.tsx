@@ -1,9 +1,7 @@
 "use client";
 
 import { updateAccount } from "@/app/accounts/actions";
-import { placeholderUsername } from "@runeprofile/runescape";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogClose,
@@ -20,10 +18,11 @@ import { Edit } from "lucide-react";
 import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 
+import { placeholderUsername } from "@runeprofile/runescape";
+
 interface Account {
   id: string;
   username: string;
-  banned: boolean;
   clanName: string | null;
   clanRank: number | null;
   clanIcon: number | null;
@@ -38,7 +37,6 @@ export function EditAccountDialog({ account }: { account: Account }) {
 
   // Form state
   const [username, setUsername] = useState(account.username);
-  const [banned, setBanned] = useState(account.banned);
   const [clanName, setClanName] = useState(account.clanName || "");
   const [clanRank, setClanRank] = useState(account.clanRank?.toString() || "");
   const [clanIcon, setClanIcon] = useState(account.clanIcon?.toString() || "");
@@ -50,7 +48,6 @@ export function EditAccountDialog({ account }: { account: Account }) {
     setError("");
     // Reset form state
     setUsername(account.username);
-    setBanned(account.banned);
     setClanName(account.clanName || "");
     setClanRank(account.clanRank?.toString() || "");
     setClanIcon(account.clanIcon?.toString() || "");
@@ -75,10 +72,6 @@ export function EditAccountDialog({ account }: { account: Account }) {
       // Only include changed fields
       if (username.trim() !== account.username) {
         updates.username = username.trim();
-      }
-
-      if (banned !== account.banned) {
-        updates.banned = banned;
       }
 
       const newClanName = clanName.trim() || null;
@@ -241,22 +234,6 @@ export function EditAccountDialog({ account }: { account: Account }) {
                 onChange={(e) => setGroupName(e.target.value)}
                 disabled={isLoading}
               />
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <h4 className="text-sm font-medium">Account Status</h4>
-
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="banned"
-                checked={banned}
-                onCheckedChange={(checked) => setBanned(!!checked)}
-                disabled={isLoading}
-              />
-              <Label htmlFor="banned" className="text-sm">
-                Account is banned
-              </Label>
             </div>
           </div>
 

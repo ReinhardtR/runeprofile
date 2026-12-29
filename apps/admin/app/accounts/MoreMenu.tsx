@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Activity,
+  Ban,
   LoaderCircle,
   MoreHorizontal,
   Package,
@@ -21,19 +22,23 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { BanDialog } from "./BanDialog";
 import { DeleteDialog } from "./DeleteDialog";
 
 export function MoreMenu({
   id,
   username,
   forceResync,
+  isBanned,
   searchQuery,
 }: {
   id: string;
   username: string;
   forceResync: boolean;
+  isBanned: boolean;
   searchQuery?: string;
 }) {
+  const [isBanOpen, setIsBanOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isResyncQueued, setIsResyncQueued] = useState(forceResync);
   const [isSaving, setIsSaving] = useState(false);
@@ -88,6 +93,15 @@ export function MoreMenu({
             {isResyncQueued ? "Cancel resync" : "Queue a full resync"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
+          {!isBanned && (
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => setIsBanOpen(true)}
+            >
+              <Ban />
+              Ban
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setIsDeleteOpen(true)}
@@ -103,6 +117,9 @@ export function MoreMenu({
         isResyncQueued && (
           <span className="text-xs text-muted-foreground">Resync queued</span>
         )
+      )}
+      {isBanOpen && (
+        <BanDialog id={id} username={username} open setOpen={setIsBanOpen} />
       )}
       <DeleteDialog
         id={id}

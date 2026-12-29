@@ -12,6 +12,7 @@ import { eq, like, sql } from "drizzle-orm";
 import {
   achievementDiaryTiers,
   activities,
+  bans,
   bossRecords,
   combatAchievementTiers,
   combatAchievementVarps,
@@ -88,7 +89,6 @@ export async function updateAccount(
     clanIcon?: number | null;
     clanTitle?: string | null;
     groupName?: string | null;
-    banned?: boolean;
   },
 ) {
   await requireAdmin();
@@ -164,7 +164,7 @@ export async function searchAccounts(q: string) {
   const selectFields = {
     id: accounts.id,
     username: accounts.username,
-    banned: accounts.banned,
+    bannedName: bans.username,
     clanName: accounts.clanName,
     clanRank: accounts.clanRank,
     clanIcon: accounts.clanIcon,
@@ -188,6 +188,7 @@ export async function searchAccounts(q: string) {
       .from(accounts)
       .leftJoin(holder, holderJoin)
       .leftJoin(supporters, eq(supporters.accountId, accounts.id))
+      .leftJoin(bans, eq(bans.accountId, accounts.id))
       .where(eq(accounts.id, raw))
       .limit(1);
   }
@@ -199,6 +200,7 @@ export async function searchAccounts(q: string) {
       .from(accounts)
       .leftJoin(holder, holderJoin)
       .leftJoin(supporters, eq(supporters.accountId, accounts.id))
+      .leftJoin(bans, eq(bans.accountId, accounts.id))
       .where(like(accounts.id, `${raw}%`))
       .limit(25);
   }
@@ -206,21 +208,27 @@ export async function searchAccounts(q: string) {
   // Otherwise treat as username substring search (case-insensitive).
   // Order by: exact match first, then prefix matches, then substring matches.
   const term = raw.toLowerCase();
-  return db
-    .select(selectFields)
-    .from(accounts)
-    .leftJoin(holder, holderJoin)
-    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
-    .where(sql`lower(${accounts.username}) like ${`%${term}%`}`)
-    .orderBy(
-      sql`CASE
-        WHEN lower(${accounts.username}) = ${term} THEN 0
-        WHEN lower(${accounts.username}) LIKE ${`${term}%`} THEN 1
+  return (
+    db
+      .select(selectFields)
+      .from(accounts)
+      .leftJoin(holder, holderJoin)
+      .leftJoin(supporters, eq(supporters.accountId, accounts.id))
+      .leftJoin(bans, eq(bans.accountId, accounts.id))
+      // A ban takes the name off the profile.
+      .where(
+        sql`(lower(${accounts.username}) like ${`%${term}%`} or lower(${bans.username}) like ${`%${term}%`})`,
+      )
+      .orderBy(
+        sql`CASE
+        WHEN lower(coalesce(${bans.username}, ${accounts.username})) = ${term} THEN 0
+        WHEN lower(coalesce(${bans.username}, ${accounts.username})) LIKE ${`${term}%`} THEN 1
         ELSE 2
       END`,
-      accounts.username,
-    )
-    .limit(25);
+        accounts.username,
+      )
+      .limit(25)
+  );
 }
 
 export async function toggleForceResync(id: string) {

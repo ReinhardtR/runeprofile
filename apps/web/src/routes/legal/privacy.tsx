@@ -271,6 +271,13 @@ const SECTIONS: LegalSection[] = [
           alongside the profile and is removed when the profile is deleted.
         </li>
         <li>
+          <b className="text-secondary-foreground">Banned accounts</b> - a code
+          that stands for the account, the last known name and the reason are
+          kept while the ban lasts, also when the profile is deleted. A new
+          profile that is refused because its data can't be from the real game
+          is remembered the same way.
+        </li>
+        <li>
           <b className="text-secondary-foreground">
             Discord watches and settings
           </b>{" "}

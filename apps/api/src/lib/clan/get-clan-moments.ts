@@ -175,7 +175,7 @@ async function getMembers(db: Database, clan: string) {
     })
     .from(accounts)
     .leftJoin(supporters, eq(supporters.accountId, accounts.id))
-    .where(and(eq(lower(accounts.clanName), clan), eq(accounts.banned, false)));
+    .where(eq(lower(accounts.clanName), clan));
 
   return new Map(
     rows.map((row): [string, Winner] => [

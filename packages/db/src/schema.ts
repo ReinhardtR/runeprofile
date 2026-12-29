@@ -4,9 +4,11 @@ import * as t from "drizzle-orm/pg-core";
 import {
   ActivityEvent,
   ActivityEventTypeValue,
+  BanReason,
   ClanLinks,
   ClanPageStatus,
   Cosmetics,
+  FakeSign,
   StoredDiscordChannelSettings,
   SupportTier,
 } from "@runeprofile/runescape";
@@ -23,6 +25,7 @@ export const accounts = t.pgTable(
     // it here. Null until the first sync since we keep track of it.
     reportedName: t.text(),
     accountType: t.integer().notNull(),
+    // Unused, `bans` took over. Can be dropped.
     banned: t.boolean().notNull().default(false),
     clanName: t.text(),
     clanRank: t.integer(),
@@ -581,6 +584,39 @@ export const clanReports = t.pgTable(
   },
   (table) => [t.primaryKey({ columns: [table.accountId, table.clanName] })],
 );
+
+/**
+ * Accounts we refuse. No foreign key: a ban has to outlive the profile, or
+ * deleting the profile would lift it.
+ */
+export const bans = t.pgTable("bans", {
+  accountId: t.text().notNull().primaryKey(),
+  /** The name when we banned them. A profile that is kept loses it. */
+  username: t.text().notNull(),
+  reason: t.text().$type<BanReason>().notNull(),
+  note: t.text(),
+  isAutomatic: t.boolean().notNull().default(false),
+  createdAt,
+});
+
+/**
+ * New profiles we didn't save because the data can't be from the real game. The
+ * first good sync removes the row. If none comes, it turns into a ban.
+ */
+export const refusedProfiles = t.pgTable("refused_profiles", {
+  accountId: t.text().notNull().primaryKey(),
+  username: t.text().notNull(),
+  /** Null when we didn't refuse them, but lifted their ban. */
+  sign: t.text().$type<FakeSign>(),
+  /** If the hiscores knew the name at any of the refused syncs. */
+  isOnHiscores: t.boolean().notNull().default(false),
+  /** On how many days we refused a sync. */
+  days: t.integer().notNull().default(1),
+  /** Set by an admin who saw that the player is real. */
+  isAllowed: t.boolean().notNull().default(false),
+  firstRefusedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+  lastRefusedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+});
 
 // API key management
 export const apiKeys = t.pgTable(

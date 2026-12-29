@@ -237,7 +237,11 @@ export async function getProfileUpdates(
           columns: STORED_ACCOUNT_COLUMNS,
         })) ?? null;
 
-      if (account?.updatedAt !== diffProfile.updatedAt) {
+      // The name can change without a sync, by a ban for example.
+      if (
+        account?.updatedAt !== diffProfile.updatedAt ||
+        account.username !== diffProfile.username
+      ) {
         // Cache is inconsistent with DB — discard and fetch fresh
         console.log({
           event: "diff_cache_invalid",

@@ -14,6 +14,7 @@ import {
 } from "@runeprofile/runescape";
 
 import { getDropItemName } from "~/lib/activity-log/drop-item-name";
+import { isNotBanned } from "~/lib/bans/bans";
 import {
   CursorPaginationParams,
   encodeCursor,
@@ -37,6 +38,7 @@ export async function getClanActivities(
 
   const conditions: SQL[] = [
     eq(clanActivities.clanName, clanName.toLowerCase()),
+    isNotBanned,
   ];
 
   if (filters?.activityTypes && filters.activityTypes.length > 0) {
