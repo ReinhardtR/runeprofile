@@ -8,7 +8,16 @@ import {
   COLLECTION_LOG_TABS,
 } from "@runeprofile/runescape";
 
-export const accountIdSchema = z.string().trim().length(28);
+// What the plugin makes of account number 0 (SHA-1, base64). Private servers give
+// every player that number, so they would all share one profile, which then takes
+// the name of whoever synced last.
+export const ACCOUNT_ZERO_ID = "tlifxqsNyCzxIJnRwtQKuZToQQw=";
+
+export const accountIdSchema = z
+  .string()
+  .trim()
+  .length(28)
+  .refine((id) => id !== ACCOUNT_ZERO_ID, "Private servers are not supported");
 
 // Some clients report the local player's name with chat markup, e.g. an
 // account icon: "<img=22>Name". RSNs can't contain "<" or ">", so strip tags.
