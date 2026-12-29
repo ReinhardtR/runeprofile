@@ -150,9 +150,8 @@ export async function updateProfile(
           ...(updates.gimGroupSize !== undefined && {
             gimGroupSize: updates.gimGroupSize,
           }),
-          // Keep the flag armed until items have been force resynced, which
-          // requires a full clog payload — partial autosyncs must not eat it.
-          forceResync: updates.forceResync && !updates.itemsForceResynced,
+          ...(updates.forceResync && { forceResync: false }),
+          ...(updates.itemsForceResynced && { forceResyncItems: false }),
           totalsDay: updates.today,
           updatedAt: sql`now()`,
         })

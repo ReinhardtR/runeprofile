@@ -33,7 +33,11 @@ export const accounts = t.pgTable(
     // Null until a plugin version that reports it updates the profile.
     gimGroupSize: t.smallint(),
     defaultClogPage: t.text(),
+    // Makes the next sync replace what's stored, also with lower numbers, without
+    // logging activities. Items have their own switch: only a complete
+    // collection log can replace those, which can take many syncs to arrive.
     forceResync: t.boolean().notNull().default(false),
+    forceResyncItems: t.boolean().notNull().default(false),
     // The day the stored XP and kill counts are from. `updatedAt` can't tell:
     // it also changes when someone edits their profile. Null like above.
     totalsDay: t.date({ mode: "string" }),

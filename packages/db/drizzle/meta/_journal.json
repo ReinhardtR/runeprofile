@@ -239,6 +239,13 @@
       "when": 1798456925090,
       "tag": "0033_clan_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798534530060,
+      "tag": "0034_force_resync_items",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,10 @@ import path from "node:path";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import * as schema from "@runeprofile/db";
-import { placeholderUsername } from "@runeprofile/runescape";
+import {
+  COLLECTION_LOG_ITEM_IDS,
+  placeholderUsername,
+} from "@runeprofile/runescape";
 
 import { profilesRouter } from "~/internal/routes/profiles";
 
@@ -121,6 +124,60 @@ test("a sync with more XP than the game allows is refused", async () => {
   const maxed = await sync({ skills: { Attack: 200_000_000 } });
   await maxed.background;
   expect(maxed.status).toBe(200);
+});
+
+test("a force resync only hides what the next sync corrects", async () => {
+  const items = (ids: number[]) => Object.fromEntries(ids.map((id) => [id, 1]));
+  const log = COLLECTION_LOG_ITEM_IDS.slice(0, 40);
+  const wrong = COLLECTION_LOG_ITEM_IDS[50]!;
+  const activities = async () =>
+    (
+      await client.query<{ data: object }>("SELECT data FROM activities")
+    ).rows.map((row) => row.data);
+  const resync = async () =>
+    (
+      await client.query(
+        "SELECT force_resync, force_resync_items FROM accounts",
+      )
+    ).rows[0];
+
+  await sync({
+    skills: { Attack: 13_034_431, Magic: 1_000 },
+    items: items([...log.slice(0, 30), wrong]),
+  });
+  await client.exec(
+    "UPDATE accounts SET force_resync = true, force_resync_items = true",
+  );
+
+  // Lower Attack, and Magic passes level 50 while we weren't looking.
+  await sync({ skills: { Attack: 1_000, Magic: 110_000 } });
+  expect(
+    (await client.query("SELECT name, xp FROM skills ORDER BY name")).rows,
+  ).toEqual([
+    { name: "Attack", xp: 1_000 },
+    { name: "Magic", xp: 110_000 },
+  ]);
+  expect(await activities()).toEqual([]);
+  expect(await resync()).toEqual({
+    force_resync: false,
+    force_resync_items: true,
+  });
+
+  // From here on it's real progress again, also before the items came in.
+  await sync({ skills: { Attack: 1_000, Magic: 280_000 } });
+  const magic = { name: "Magic", level: 60 };
+  expect(await activities()).toEqual([magic]);
+
+  // The complete log takes out the wrong item. The ones it adds can be old.
+  await sync({ skills: { Attack: 15_000 }, items: items(log) });
+  const attack = { name: "Attack", level: 30 };
+  expect(await activities()).toEqual([magic, attack]);
+  const { rows } = await client.query<{ id: number }>("SELECT id FROM items");
+  expect(rows.map((row) => row.id).sort()).toEqual([...log].sort());
+  expect(await resync()).toEqual({
+    force_resync: false,
+    force_resync_items: false,
+  });
 });
 
 const stored = async () => {

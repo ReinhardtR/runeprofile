@@ -35,6 +35,7 @@ beforeEach(async () => {
       group_name text,
       gim_group_size smallint,
       force_resync boolean DEFAULT false NOT NULL,
+      force_resync_items boolean DEFAULT false NOT NULL,
       totals_day date,
       updated_at timestamp DEFAULT now() NOT NULL
     );

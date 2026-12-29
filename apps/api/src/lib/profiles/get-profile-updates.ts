@@ -61,8 +61,8 @@ export type ProfileUpdates = {
   id: string;
   currentProfile: DiffProfile | null;
   forceResync: boolean;
-  // True when force resync was applied to items (requires a full clog payload).
-  // The forceResync flag is only consumed once this happens.
+  // True when the stored items are replaced, which can be in a later sync than
+  // the rest: it waits for a full clog payload.
   itemsForceResynced: boolean;
   // True when the payload's item quantities may lower stored counts: a full
   // clog transmit or a force resync. Otherwise the write only raises counts.
@@ -159,6 +159,7 @@ const STORED_ACCOUNT_COLUMNS = {
   updatedAt: true,
   totalsDay: true,
   forceResync: true,
+  forceResyncItems: true,
   gimGroupSize: true,
 } as const;
 
@@ -273,12 +274,14 @@ export async function getProfileUpdates(
   // Items can only be force resynced against a full clog payload — deleting
   // stored items missing from a partial autosync batch would wipe the log.
   const fullItemPayload = isFullItemPayload(input.items);
-  const itemsForceResynced = forceResync && fullItemPayload;
+  const itemsForceResynced =
+    (account?.forceResyncItems ?? false) && fullItemPayload;
 
-  if (forceResync) {
+  if (forceResync || itemsForceResynced) {
     console.log({
       event: "force_resync",
       account_id: input.id,
+      profile_force_resynced: forceResync,
       items_force_resynced: itemsForceResynced,
     });
   }
