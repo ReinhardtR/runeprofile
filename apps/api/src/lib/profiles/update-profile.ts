@@ -11,6 +11,7 @@ import {
   increasePlayerItems,
   items,
   quests,
+  refusedProfiles,
   removePlayerItems,
   savePlayerItems,
   skills,
@@ -121,6 +122,10 @@ export async function updateProfile(
         pendingUsername: updates.pendingUsername,
         accountType: updates.accountType,
       });
+      // Here, so that being let in lasts until there is a profile.
+      await tx
+        .delete(refusedProfiles)
+        .where(eq(refusedProfiles.accountId, accountId));
     }
     if (updates.lastReportedName !== null) {
       await recordNameChange(tx, accountId, {

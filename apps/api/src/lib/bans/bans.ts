@@ -86,7 +86,13 @@ export async function banAccount(
       .values({ accountId, username, reason, note, isAutomatic })
       .onConflictDoUpdate({
         target: bans.accountId,
-        set: { username, reason, note, isAutomatic },
+        set: {
+          // Banned again while hidden, only the first ban knew the name.
+          ...(!isPlaceholderUsername(username) && { username }),
+          reason,
+          note,
+          isAutomatic,
+        },
       });
     await tx
       .delete(refusedProfiles)
@@ -111,7 +117,17 @@ export async function banAccount(
         .where(eq(profileTokens.accountId, accountId));
       // Last, and before the commit: if this fails, nothing happened yet and
       // they can be banned again. Later on, the name can be someone else's.
-      await renamePlayerModels(env.BUCKET, account.username, hiddenUsername);
+      try {
+        await renamePlayerModels(env.BUCKET, account.username, hiddenUsername);
+      } catch (error) {
+        // One of the two files can have moved.
+        await renamePlayerModels(
+          env.BUCKET,
+          hiddenUsername,
+          account.username,
+        ).catch(() => {});
+        throw error;
+      }
     }
     return { shownName: account?.username ?? null, name: username };
   });

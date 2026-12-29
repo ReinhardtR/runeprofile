@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { eq } from "drizzle-orm";
+import { DrizzleQueryError, eq } from "drizzle-orm";
 import { drizzle as pgliteDrizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, test } from "vitest";
 
@@ -634,6 +634,16 @@ describe("isUsernameUniqueViolation", () => {
         code: "23505",
         constraint_name: "accounts_username_unique_index",
       }),
+    ).toBe(true);
+  });
+
+  test("looks inside the error Drizzle makes of it", () => {
+    const cause = Object.assign(new Error("duplicate key"), {
+      code: "23505",
+      constraint_name: "accounts_username_unique_index",
+    });
+    expect(
+      isUsernameUniqueViolation(new DrizzleQueryError("insert", [], cause)),
     ).toBe(true);
   });
 

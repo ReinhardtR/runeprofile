@@ -105,20 +105,16 @@ export async function refuseFakeProfile(
     .select()
     .from(refusedProfiles)
     .where(eq(refusedProfiles.accountId, id));
-  const forget = async () => {
-    if (!before) return;
-    await db.delete(refusedProfiles).where(eq(refusedProfiles.accountId, id));
-  };
-  if (before?.isAllowed) return forget();
+  if (before?.isAllowed) return;
 
   const sign = getFakeSign(profile);
-  if (!sign) return forget();
+  if (!sign) return;
 
   const hiscores = await fetchHiscores(username, profile.accountType);
   const isBackedUp = hiscores.found.some(
     (data) => compareWithHiscores(data, profile.skills, {})?.claimantMatches,
   );
-  if (isBackedUp) return forget();
+  if (isBackedUp) return;
   if (!hiscores.isComplete) throw RuneProfileUnverifiedError;
 
   const isOnHiscores = hiscores.found.length > 0;

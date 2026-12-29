@@ -253,6 +253,8 @@ describe("a banned account", () => {
 
   test("can be banned again without losing its real name", async () => {
     await sync();
+    // Last synced before we kept the reported name.
+    await db.update(accounts).set({ reportedName: null });
     await ban();
     await ban();
     expect((await db.select().from(bans))[0]!.username).toBe("Me");
@@ -298,11 +300,12 @@ describe("a banned account", () => {
 
   test("is not half banned when moving its model fails", async () => {
     await sync();
-    files.set("me", "model");
+    files.set("me", "model").set("me-pet", "pet");
     const put = vi.spyOn(env.BUCKET, "put").mockRejectedValueOnce("down");
     await expect(ban(true)).rejects.toBe("down");
     expect(await isBanned()).toBe(false);
     expect(await getAccount()).toMatchObject({ username: "Me" });
+    expect([...files.keys()].sort()).toEqual(["me", "me-pet"]);
 
     await ban(true);
     expect(await getAccount()).toBeUndefined();
@@ -438,6 +441,13 @@ describe("a new profile that looks fake", () => {
   test("is saved once an admin allows it", async () => {
     await sync(fake);
     await db.update(refusedProfiles).set({ isAllowed: true });
+    // Something else going wrong doesn't use it up.
+    const failing = vi
+      .spyOn(db, "transaction")
+      .mockRejectedValueOnce(new Error("down"));
+    expect(await sync(fake)).toBe("UnexpectedError");
+    failing.mockRestore();
+    expect(await getRefused()).toMatchObject({ isAllowed: true });
     expect(await sync(fake)).toBe(200);
     expect(await getRefused()).toBeUndefined();
     expect(await sync(fake)).toBe(200);
