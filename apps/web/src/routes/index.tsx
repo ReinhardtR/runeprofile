@@ -4,11 +4,7 @@ import { useSetAtom } from "jotai";
 import { Bot, Search } from "lucide-react";
 import React from "react";
 
-import {
-  COLLECTION_LOG_TABS,
-  FRONTPAGE_EVENT,
-  isFrontpageEventLive,
-} from "@runeprofile/runescape";
+import { FRONTPAGE_EVENT, isFrontpageEventLive } from "@runeprofile/runescape";
 
 import { Profile } from "~/core/api";
 import AchievementDiariesIcon from "~/core/assets/icons/achievement-diaries.png";
@@ -20,14 +16,18 @@ import SkillsIcon from "~/core/assets/icons/skills.png";
 import HeroImage from "~/core/assets/misc/hero-image.png";
 import RuneLiteLogo from "~/core/assets/misc/runelite-logo.png";
 import PgnProfileSnapshot from "~/core/assets/pgn-profile-snapshot.json";
+import { PATREON_LINK } from "~/core/constants";
+import { ClanExample } from "~/features/clan";
 import {
   EventHero,
   eventLeaderboardsQueryOptions,
   metricsQueryOptions,
 } from "~/features/frontpage-event";
+import { ProfileView } from "~/features/profile/components";
+import { ProfileSearch } from "~/features/profile/search";
 import { isSearchDialogOpenAtom } from "~/features/search";
 import { Footer } from "~/layouts";
-import { ProfileContent, ProfileSearch, SidePanel } from "~/routes/$username";
+import { PatreonIcon } from "~/shared/components/icons";
 import { Button } from "~/shared/components/ui/button";
 import { Separator } from "~/shared/components/ui/separator";
 import { cn, numberWithDelimiter } from "~/shared/utils";
@@ -66,6 +66,7 @@ function RouteComponent() {
         </div>
 
         <ProfileExample ref={profilePreviewRef} />
+        <ClanExample className="pb-40 pt-16" />
       </div>
       <Footer />
     </>
@@ -79,11 +80,13 @@ function ProfileExample({
   const profile = {
     ...PgnProfileSnapshot,
     nameContested: false,
+  perks: null,
+    nonHiscoreKillCounts: [],
+    personalBests: [],
+    personalBestTables: [],
   } as Profile;
 
   const [search, setSearch] = React.useState<ProfileSearch>({});
-
-  const page = search.page || COLLECTION_LOG_TABS[0].pages[0].name;
 
   const updateSearch = React.useCallback((updates: Partial<ProfileSearch>) => {
     setSearch((prev) => ({ ...prev, ...updates }));
@@ -92,20 +95,15 @@ function ProfileExample({
   return (
     <div
       className={cn(
-        "flex flex-row items-stretch min-h-screen relative overflow-x-hidden",
+        "flex flex-row items-stretch min-h-screen relative overflow-x-clip",
         className,
       )}
       {...props}
     >
-      <ProfileContent
+      <ProfileView
         profile={profile}
-        page={page}
         search={search}
         updateSearch={updateSearch}
-      />
-      <SidePanel
-        username={profile.username}
-        accountTypeId={profile.accountType.id}
       />
     </div>
   );
@@ -180,6 +178,15 @@ function DefaultHero({
           <Bot className="h-5 w-5" />
           <span>Discord Bot</span>
         </Link>
+        <a
+          href={PATREON_LINK}
+          target="_blank"
+          rel="noreferrer"
+          className="flex h-12 transform items-center justify-center space-x-2 rounded-full border border-secondary-foreground bg-black/75 px-4 py-1.5 font-medium shadow transition-all hover:scale-110"
+        >
+          <PatreonIcon className="h-5 w-5" />
+          <span>Patreon</span>
+        </a>
       </div>
 
       <div className="absolute inset-0 z-20 bg-primary/90">

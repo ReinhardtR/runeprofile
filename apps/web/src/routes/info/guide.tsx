@@ -8,7 +8,7 @@ import ProfileExampleImage from "~/core/assets/guide/profile-example.png";
 import ProfileTabImage from "~/core/assets/guide/profile-tab.png";
 import UpdateModelImage from "~/core/assets/guide/update-model.png";
 import UpdateProfileImage from "~/core/assets/guide/update-profile.png";
-import { DISCORD_INVITE_INK } from "~/core/constants";
+import { DISCORD_INVITE_INK, PATREON_LINK } from "~/core/constants";
 import {
   type FaqItem,
   GuideCallout,
@@ -175,7 +175,7 @@ const SECTIONS: Section[] = [
       <>
         <GuideParagraph>
           Open the panel from the RuneProfile icon in the RuneLite sidebar. It
-          has two tabs: <b>Profile</b> and <b>Drops</b>.
+          has three tabs: <b>Profile</b>, <b>Drops</b> and <b>Search</b>.
         </GuideParagraph>
         <GuideSubheading>Profile tab</GuideSubheading>
         <GuideParagraph>
@@ -190,6 +190,22 @@ const SECTIONS: Section[] = [
           </li>
           <li>
             <b>Open Profile</b> - opens your profile in your browser.
+          </li>
+          <li>
+            <b>Customize Profile</b> - opens the page to change how your profile
+            looks (see{" "}
+            <GuideLink href="#customize-profile">
+              Customizing Your Profile
+            </GuideLink>
+            ).
+          </li>
+          <li>
+            <b>Customize Clan</b> - opens the page to change how your
+            clan&apos;s page looks (see{" "}
+            <GuideLink href="#customize-clan">
+              Customizing Your Clan&apos;s Page
+            </GuideLink>
+            ). Only shows if you may change it.
           </li>
           <li>
             <b>Delete Profile</b> - permanently removes your RuneProfile.
@@ -312,6 +328,87 @@ const SECTIONS: Section[] = [
           src={ProfileExampleImage}
           alt="An example RuneProfile profile page"
         />
+      </>
+    ),
+  },
+  {
+    id: "customize-profile",
+    title: "Customizing Your Profile",
+    content: (
+      <>
+        <GuideParagraph>
+          Supporters on <GuideLink href={PATREON_LINK}>Patreon</GuideLink> can
+          give their profile a backdrop, a name effect and a panel theme, and
+          get a badge next to their name. Anyone can{" "}
+          <GuideLink to="/customize">try the looks out</GuideLink> first.
+        </GuideParagraph>
+        <GuideSteps>
+          <li>
+            Log in to the game, and open the RuneProfile panel&apos;s{" "}
+            <b>Profile</b> tab.
+          </li>
+          <li>
+            Click <b>Customize Profile</b>. Your browser opens, logged in to
+            your profile.
+          </li>
+          <li>
+            Click <b>Connect Patreon</b>. You only do this once per account.
+          </li>
+          <li>
+            Pick a look and click <b>Save look</b>.
+          </li>
+        </GuideSteps>
+        <GuideSubheading>Using it on a second account</GuideSubheading>
+        <GuideParagraph>
+          One membership covers two of your accounts, each with its own look.
+          Follow the same steps while logged in to the other account, and
+          connect the same Patreon. If you connect a third one, you choose which
+          account it replaces.
+        </GuideParagraph>
+        <GuideCallout variant="note">
+          The button opens a personal link that works once and only for a few
+          minutes. Don&apos;t share it. If it has expired, click the button
+          again.
+        </GuideCallout>
+      </>
+    ),
+  },
+  {
+    id: "customize-clan",
+    title: "Customizing Your Clan's Page",
+    content: (
+      <>
+        <GuideParagraph>
+          With the Clan Supporter tier on{" "}
+          <GuideLink href={PATREON_LINK}>Patreon</GuideLink>, the owner of a
+          clan can add a logo, a banner and links to its page. Anyone can{" "}
+          <GuideLink to="/customize/clan">try it out</GuideLink> first.
+        </GuideParagraph>
+        <GuideSteps>
+          <li>
+            Log in to the game as the clan&apos;s owner, and open the
+            RuneProfile panel&apos;s <b>Profile</b> tab.
+          </li>
+          <li>
+            Click <b>Customize Clan</b>.
+          </li>
+          <li>
+            Connect your Patreon, if you haven&apos;t on this account yet.
+          </li>
+          <li>
+            Add your pictures and links, and click <b>Send in for approval</b>.
+          </li>
+        </GuideSteps>
+        <GuideParagraph>
+          We check each clan once before its page shows. After that, changes
+          show right away. One membership covers one clan page.
+        </GuideParagraph>
+        <GuideCallout variant="tip" title="Don't see the button?">
+          It only shows for the clan&apos;s owner. If you just became the owner,
+          update your profile, then log out and in again. If you look after the
+          page for your clan without owning it, ask us for permission on{" "}
+          <GuideLink href={DISCORD_INVITE_INK}>Discord</GuideLink>.
+        </GuideCallout>
       </>
     ),
   },

@@ -1,6 +1,6 @@
 import { SQL, and, asc, count, desc, eq, gt, lt, or, sql } from "drizzle-orm";
 
-import { Database, accounts, lower } from "@runeprofile/db";
+import { Database, accounts, lower, supporters } from "@runeprofile/db";
 import { AccountTypes } from "@runeprofile/runescape";
 
 import {
@@ -8,6 +8,31 @@ import {
   encodeCursor,
   getCursorPaginationValues,
 } from "~/lib/helpers";
+import { getModelPerks, supportSelection } from "~/lib/supporters/supporters";
+
+const memberColumns = {
+  accountType: accounts.accountType,
+  username: accounts.username,
+  clanName: accounts.clanName,
+  clanRank: accounts.clanRank,
+  clanIcon: accounts.clanIcon,
+  clanTitle: accounts.clanTitle,
+};
+type MemberRow = Pick<
+  typeof accounts.$inferSelect,
+  keyof typeof memberColumns
+> & { support: Parameters<typeof getModelPerks>[0] };
+
+/** Everyone in the clan, highest rank first. The biggest have a few hundred. */
+export async function getAllClanMembers(db: Database, clanName: string) {
+  const rows = await db
+    .select({ ...memberColumns, support: supportSelection })
+    .from(accounts)
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
+    .where(eq(lower(accounts.clanName), clanName.toLowerCase()))
+    .orderBy(desc(accounts.clanRank), asc(lower(accounts.username)));
+  return formatMembers(rows);
+}
 
 export async function getClanMembersWithPagination(
   db: Database,
@@ -55,15 +80,9 @@ export async function getClanMembersWithPagination(
 
   // Build the query with appropriate ordering
   const membersQuery = db
-    .select({
-      accountType: accounts.accountType,
-      username: accounts.username,
-      clanName: accounts.clanName,
-      clanRank: accounts.clanRank,
-      clanIcon: accounts.clanIcon,
-      clanTitle: accounts.clanTitle,
-    })
+    .select({ ...memberColumns, support: supportSelection })
     .from(accounts)
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
     .where(whereCondition)
     .orderBy(
       direction === "prev" ? asc(accounts.clanRank) : desc(accounts.clanRank),
@@ -87,15 +106,15 @@ export async function getClanMembersWithPagination(
 
   let filteredMembers = fetchedMembers;
 
-  // If going backwards, reverse the results to maintain original order
-  if (direction === "prev") {
-    filteredMembers = filteredMembers.reverse();
-  }
-
   // Determine if there are more results in the current query direction
   const hasMoreInDirection = filteredMembers.length > limit;
   if (hasMoreInDirection) {
     filteredMembers = filteredMembers.slice(0, limit);
+  }
+
+  // If going backwards, reverse the results to maintain original order
+  if (direction === "prev") {
+    filteredMembers = filteredMembers.reverse();
   }
 
   // Determine cursors
@@ -123,7 +142,20 @@ export async function getClanMembersWithPagination(
         })
       : null;
 
-  const formattedMembers = filteredMembers
+  const formattedMembers = formatMembers(filteredMembers);
+
+  return {
+    total: totalMembers[0]?.count || 0,
+    members: formattedMembers,
+    nextCursor,
+    prevCursor,
+    hasMore,
+    hasPrev,
+  };
+}
+
+function formatMembers(rows: MemberRow[]) {
+  return rows
     .filter(
       (member) =>
         !!member.clanName &&
@@ -139,6 +171,7 @@ export async function getClanMembersWithPagination(
       return {
         username: member.username,
         accountType,
+        perks: getModelPerks(member.support),
         clan: {
           name: member.clanName!,
           rank: member.clanRank!,
@@ -147,13 +180,4 @@ export async function getClanMembersWithPagination(
         },
       };
     });
-
-  return {
-    total: totalMembers[0]?.count || 0,
-    members: formattedMembers,
-    nextCursor,
-    prevCursor,
-    hasMore,
-    hasPrev,
-  };
 }

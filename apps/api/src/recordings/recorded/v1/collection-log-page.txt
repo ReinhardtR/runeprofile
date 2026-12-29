@@ -1,0 +1,24 @@
+GET /v1/accounts/alice/collection-log/bosses/zulrah
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "counters": [
+    {"label": "Zulrah kills", "type": "kc", "value": 499}
+    {"label": "Personal Best", "type": "pb", "value": 55.2}
+  ]
+  "items": [
+    {"id": 12921, "name": "Pet Snakeling", "quantity": 1}
+    {"id": 13200, "name": "Tanzanite mutagen", "quantity": 0}
+    … 8 more <499 characters, 8a42f79b9aff>
+  ]
+  "name": "Zulrah"
+  "obtained": 2
+  "total": 10
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

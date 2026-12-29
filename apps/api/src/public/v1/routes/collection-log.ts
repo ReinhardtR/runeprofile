@@ -1,17 +1,16 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { accounts, items, lower } from "@runeprofile/db";
+import { accounts, lower } from "@runeprofile/db";
 import { drizzle } from "@runeprofile/db";
-import {
-  COLLECTION_LOG_ITEMS,
-  COLLECTION_LOG_ITEM_IDS,
-  COLLECTION_LOG_TABS,
-} from "@runeprofile/runescape";
+import { COLLECTION_LOG_TABS } from "@runeprofile/runescape";
 
+import { getBossRecords } from "~/lib/boss-records/boss-records";
+import { getItemQuantities } from "~/lib/profiles/player-items";
 import { STATUS } from "~/lib/status";
 
 import { createV1App } from "../app";
+import { collectionLogFormatter } from "../format-collection-log";
 import {
   CollectionLogPageResponseSchema,
   CollectionLogResponseSchema,
@@ -76,42 +75,15 @@ export const collectionLogRouter = createV1App().openapi(
     const { username } = c.req.valid("param");
     const db = drizzle(c.env.HYPERDRIVE);
 
-    const itemMap = await fetchAccountItems(db, username);
-    if (!itemMap) {
+    const log = await fetchCollectionLog(db, username);
+    if (!log) {
       return c.json(
         { error: "Account not found", code: "NOT_FOUND" },
         STATUS.NOT_FOUND,
       );
     }
 
-    // Top-level counts use the flat unique item list (items can appear on multiple pages)
-    const totalItems = COLLECTION_LOG_ITEM_IDS.length;
-    const totalObtained = COLLECTION_LOG_ITEM_IDS.filter(
-      (id) => (itemMap.get(id) ?? 0) > 0,
-    ).length;
-
-    const tabs = COLLECTION_LOG_TABS.map((tab) => {
-      const pages = tab.pages.map((page) => buildPage(page, itemMap));
-      const tabObtained = pages.reduce((sum, p) => sum + p.obtained, 0);
-      const tabTotal = pages.reduce((sum, p) => sum + p.total, 0);
-
-      return {
-        name: tab.name,
-        obtained: tabObtained,
-        total: tabTotal,
-        pages,
-      };
-    });
-
-    return c.json(
-      {
-        obtained: totalObtained,
-        total: totalItems,
-        tabs,
-      },
-      STATUS.OK,
-      CACHE_HEADER,
-    );
+    return c.json(log.formatAll(), STATUS.OK, CACHE_HEADER);
   },
 );
 
@@ -175,32 +147,9 @@ const getCollectionLogPageRoute = createRoute({
   },
 });
 
-function buildPage(
-  page: { name: string; items: number[] },
-  itemMap: Map<number, number>,
-) {
-  let pageObtained = 0;
-  const pageItems = page.items.map((itemId) => {
-    const quantity = itemMap.get(itemId) ?? 0;
-    if (quantity > 0) pageObtained++;
-    return {
-      id: itemId,
-      name: COLLECTION_LOG_ITEMS[itemId] ?? "Unknown",
-      quantity,
-    };
-  });
-  return {
-    name: page.name,
-    obtained: pageObtained,
-    total: page.items.length,
-    items: pageItems,
-  };
-}
-
-async function fetchAccountItems(
+async function fetchCollectionLog(
   db: ReturnType<typeof drizzle>,
   username: string,
-  itemIds?: number[],
 ) {
   const account = await db.query.accounts.findFirst({
     where: eq(lower(accounts.username), username.toLowerCase()),
@@ -208,16 +157,11 @@ async function fetchAccountItems(
   });
   if (!account) return null;
 
-  const where =
-    itemIds && itemIds.length > 0
-      ? and(eq(items.accountId, account.id), inArray(items.id, itemIds))
-      : eq(items.accountId, account.id);
-
-  const itemRows = await db.query.items.findMany({
-    where,
-    columns: { id: true, quantity: true },
-  });
-  return new Map(itemRows.map((i) => [i.id, i.quantity]));
+  const [itemRows, records] = await Promise.all([
+    getItemQuantities(db, account.id),
+    getBossRecords(db, account.id),
+  ]);
+  return collectionLogFormatter(itemRows, records);
 }
 
 export const collectionLogTabRouter = createV1App().openapi(
@@ -236,29 +180,15 @@ export const collectionLogTabRouter = createV1App().openapi(
       );
     }
 
-    const tabItemIds = tab.pages.flatMap((p) => p.items);
-    const itemMap = await fetchAccountItems(db, username, tabItemIds);
-    if (!itemMap) {
+    const log = await fetchCollectionLog(db, username);
+    if (!log) {
       return c.json(
         { error: "Account not found", code: "NOT_FOUND" },
         STATUS.NOT_FOUND,
       );
     }
 
-    const pages = tab.pages.map((page) => buildPage(page, itemMap));
-    const tabObtained = pages.reduce((sum, p) => sum + p.obtained, 0);
-    const tabTotal = pages.reduce((sum, p) => sum + p.total, 0);
-
-    return c.json(
-      {
-        name: tab.name,
-        obtained: tabObtained,
-        total: tabTotal,
-        pages,
-      },
-      STATUS.OK,
-      CACHE_HEADER,
-    );
+    return c.json(log.formatTab(tab), STATUS.OK, CACHE_HEADER);
   },
 );
 
@@ -288,14 +218,14 @@ export const collectionLogPageRouter = createV1App().openapi(
       );
     }
 
-    const itemMap = await fetchAccountItems(db, username, page.items);
-    if (!itemMap) {
+    const log = await fetchCollectionLog(db, username);
+    if (!log) {
       return c.json(
         { error: "Account not found", code: "NOT_FOUND" },
         STATUS.NOT_FOUND,
       );
     }
 
-    return c.json(buildPage(page, itemMap), STATUS.OK, CACHE_HEADER);
+    return c.json(log.formatPage(page), STATUS.OK, CACHE_HEADER);
   },
 );

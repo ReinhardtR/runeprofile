@@ -7,6 +7,7 @@
     "dev:admin": "turbo run dev --filter=admin",
     "dev:setup": "turbo run dev:setup --ui=stream",
     "typecheck": "turbo run typecheck",
+    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test:run",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "clean:modules": "rm -rf node_modules && pnpm -r exec rm -rf node_modules",
     "clean:wrangler": "pnpm -r exec rm -rf .wrangler",
@@ -16,6 +17,8 @@
     "script:update-clog-caps": "pnpm --filter ts-scripts run update-clog-caps",
     "script:check-ca": "pnpm --filter ts-scripts run check-ca",
     "script:update-ca": "pnpm --filter ts-scripts run update-ca",
+    "script:check-drop-rates": "pnpm --filter ts-scripts run check-drop-rates",
+    "script:update-drop-rates": "pnpm --filter ts-scripts run update-drop-rates",
     "script:check-quests": "pnpm --filter ts-scripts run check-quests",
     "script:check-loot-sources": "pnpm --filter ts-scripts run check-loot-sources",
     "script:update-loot-sources": "pnpm --filter ts-scripts run update-loot-sources",
@@ -23,7 +26,8 @@
     "script:sync-item-icons": "pnpm --filter ts-scripts run sync-item-icons",
     "script:check-cache": "pnpm --filter ts-scripts run check-cache",
     "script:check-data-cache": "pnpm --filter ts-scripts run check-data-cache",
-    "script:update-sprite-icons": "pnpm --filter ts-scripts run update-sprite-icons"
+    "script:update-sprite-icons": "pnpm --filter ts-scripts run update-sprite-icons",
+    "script:draw-panel-themes": "pnpm --filter ts-scripts run draw-panel-themes"
   },
   "packageManager": "pnpm@9.0.0",
   "engines": {

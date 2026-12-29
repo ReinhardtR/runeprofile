@@ -1,0 +1,43 @@
+GET /v1/accounts/alice
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+  "achievementDiaries": [
+    {"area": "Ardougne", "areaId": 1, "completed": 0, "total": 42}
+    {"area": "Desert", "areaId": 5, "completed": 0, "total": 39}
+    … 10 more <702 characters, aa2190aa4f18>
+  ]
+  "clan": {"icon": 1, "name": "The Pax", "rank": 126, "title": "Owner"}
+  "collectionLog": {"obtained": 2, "total": 1738}
+  "combatAchievementPoints": 4
+  "combatAchievementTierReached": null
+  "combatAchievements": [
+    {"completed": 1, "id": 1, "name": "Easy", "total": 41}
+    {"completed": 0, "id": 2, "name": "Medium", "total": 64}
+    {"completed": 1, "id": 3, "name": "Hard", "total": 89}
+    {"completed": 0, "id": 4, "name": "Elite", "total": 165}
+    {"completed": 0, "id": 5, "name": "Master", "total": 164}
+    {"completed": 0, "id": 6, "name": "Grandmaster", "total": 109}
+  ]
+  "createdAt": "2025-10-07 12:00:00"
+  "groupName": "The Duo"
+  "quests": {
+    "completed": 1
+    "earnedPoints": 1
+    "notStarted": 209
+    "started": 1
+    "total": 211
+    "totalPoints": 357
+  }
+  "skills": {"totalLevel": 188, "totalXp": 18034431}
+  "updatedAt": "2026-01-15 00:00:00"
+  "username": "Alice"
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

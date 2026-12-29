@@ -102,6 +102,7 @@ beforeEach(async () => {
       id text PRIMARY KEY NOT NULL,
       username text NOT NULL,
       pending_username text,
+      reported_name text,
       account_type integer NOT NULL DEFAULT 0,
       banned boolean NOT NULL DEFAULT false,
       clan_name text,
@@ -112,6 +113,8 @@ beforeEach(async () => {
       gim_group_size smallint,
       default_clog_page text,
       force_resync boolean NOT NULL DEFAULT false,
+      force_resync_items boolean NOT NULL DEFAULT false,
+      totals_day date,
       updated_at timestamp NOT NULL DEFAULT now(),
       created_at timestamp NOT NULL DEFAULT now()
     );

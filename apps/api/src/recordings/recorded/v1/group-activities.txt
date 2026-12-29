@@ -1,0 +1,61 @@
+GET /v1/groups/the%20duo/activities
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "activities": [
+    {
+      "account": {
+        "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+        "username": "Alice"
+      }
+      "createdAt": "2026-01-14 12:00:00"
+      "data": {"level": 99, "name": "Attack"}
+      "type": "level_up"
+    }
+    {
+      "account": {"accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}, "username": "Bob"}
+      "createdAt": "2026-01-13 12:00:00"
+      "data": {"itemId": 20997, "value": 1500000000}
+      "enriched": {"itemName": "Twisted bow"}
+      "type": "valuable_drop"
+    }
+    {
+      "account": {"accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}, "username": "Bob"}
+      "createdAt": "2026-01-13 12:00:00"
+      "data": {"itemId": 20997}
+      "enriched": {"itemName": "Twisted bow"}
+      "type": "new_item_obtained"
+    }
+    {
+      "account": {
+        "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+        "username": "Alice"
+      }
+      "createdAt": "2026-01-12 12:00:00"
+      "data": {"count": 1, "itemId": 12921}
+      "enriched": {"itemName": "Pet Snakeling"}
+      "type": "pet_obtained"
+    }
+    {
+      "account": {
+        "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+        "username": "Alice"
+      }
+      "createdAt": "2026-01-12 12:00:00"
+      "data": {"itemId": 12921}
+      "enriched": {"itemName": "Pet Snakeling"}
+      "type": "new_item_obtained"
+    }
+  ]
+  "hasMore": false
+  "hasPrev": false
+  "nextCursor": null
+  "prevCursor": null
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

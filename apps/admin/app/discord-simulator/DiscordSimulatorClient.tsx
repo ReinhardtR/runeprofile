@@ -77,8 +77,12 @@ function getActivityLabel(activity: { type: string; data: unknown }): string {
       return getItemName(data.itemId as number);
     case "valuable_drop":
       return `${getItemName(data.itemId as number)} (${numberWithDelimiter(data.value as number)} gp)`;
+    case "pet_obtained":
+      return `${getItemName(data.itemId as number)} (pet x${data.count})`;
     case "xp_milestone":
       return `${numberWithAbbreviation(data.xp as number)} XP in ${data.name}`;
+    case "kc_milestone":
+      return `${numberWithDelimiter(data.kc as number)} KC at ${data.boss}`;
     case "quest_completed": {
       const quest = getQuestById(data.questId as number);
       return quest?.name ?? "Unknown Quest";
@@ -117,7 +121,14 @@ const PRESET_ACTIVITIES: { label: string; activity: ActivityEvent }[] = [
   },
   {
     label: "XP Milestone · 50M Slayer",
-    activity: { type: "xp_milestone", data: { name: "Slayer", xp: 50_000_000 } },
+    activity: {
+      type: "xp_milestone",
+      data: { name: "Slayer", xp: 50_000_000 },
+    },
+  },
+  {
+    label: "KC Milestone · 1,000 Zulrah",
+    activity: { type: "kc_milestone", data: { boss: "Zulrah", kc: 1_000 } },
   },
   {
     label: "Collection Log · Twisted bow",
@@ -129,6 +140,14 @@ const PRESET_ACTIVITIES: { label: string; activity: ActivityEvent }[] = [
       type: "valuable_drop",
       data: { itemId: 20997, value: 1_450_000_000 },
     },
+  },
+  {
+    label: "Pet · First Beaver",
+    activity: { type: "pet_obtained", data: { itemId: 13322, count: 1 } },
+  },
+  {
+    label: "Pet · Duplicate Beaver",
+    activity: { type: "pet_obtained", data: { itemId: 13322, count: 2 } },
   },
   {
     label: "Quest · Desert Treasure II",
@@ -290,7 +309,13 @@ export function DiscordSimulatorClient({
         );
       }
     });
-  }, [selectedAccount, selectedActivityIds, accountActivities, channelId, format]);
+  }, [
+    selectedAccount,
+    selectedActivityIds,
+    accountActivities,
+    channelId,
+    format,
+  ]);
 
   const handleSendManual = useCallback(
     async (activityData: ActivityEvent) => {
@@ -365,8 +390,8 @@ export function DiscordSimulatorClient({
               className="max-w-md font-mono"
             />
             <p className="text-xs text-muted-foreground">
-              Right-click a channel in Discord → Copy Channel ID. Overrides
-              the default from your environment.
+              Right-click a channel in Discord → Copy Channel ID. Overrides the
+              default from your environment.
             </p>
           </div>
           <div className="space-y-2">

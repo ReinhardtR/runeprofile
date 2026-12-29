@@ -1,0 +1,77 @@
+GET /profiles/alice
+200
+cache-control: public, max-age=0, s-maxage=60
+content-type: application/json
+vary: Origin
+
+{
+  "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+  "achievementDiaryTiers": [
+    {
+      "area": "Karamja"
+      "areaId": 0
+      "completedCount": 10
+      "tasksCount": 10
+      "tierIndex": 0
+      "tierName": "Easy"
+    }
+    {
+      "area": "Karamja"
+      "areaId": 0
+      "completedCount": 3
+      "tasksCount": 19
+      "tierIndex": 1
+      "tierName": "Medium"
+    }
+  ]
+  "clan": {"icon": 1, "name": "The Pax", "rank": 126, "title": "Owner"}
+  "combatAchievementTierReached": null
+  "combatAchievementTiers": [
+    {"completedCount": 1, "id": 1, "name": "Easy", "tasksCount": 41}
+    {"completedCount": 0, "id": 2, "name": "Medium", "tasksCount": 64}
+    {"completedCount": 1, "id": 3, "name": "Hard", "tasksCount": 89}
+    {"completedCount": 0, "id": 4, "name": "Elite", "tasksCount": 165}
+    {"completedCount": 0, "id": 5, "name": "Master", "tasksCount": 164}
+    {"completedCount": 0, "id": 6, "name": "Grandmaster", "tasksCount": 109}
+  ]
+  "combatAchievementVarps": {"3116": 3}
+  "createdAt": "2025-10-07 12:00:00"
+  "defaultClogPage": "Zulrah"
+  "gimGroupSize": 2
+  "groupName": "The Duo"
+  "items": [
+    {"createdAt": "2026-01-12T12:00:00", "id": 12921, "name": "Pet Snakeling", "quantity": 1}
+    {"createdAt": "2025-12-26T12:00:00", "id": 12922, "name": "Tanzanite fang", "quantity": 2}
+  ]
+  "nameContested": false
+  "nonHiscoreKillCounts": [{"count": 12, "label": "Rumours Completed", "page": "Hunter Guild"}]
+  "perks": {"backdrop": "arcane-circle", "badge": "supporter", "nameEffect": "ember"}
+  "personalBestTables": [{"columns": [""], "page": "The Nightmare", "rows": [{"label": "3 players", "seconds": [900]}]}]
+  "personalBests": [
+    {"extra": false, "label": "Personal Best", "page": "The Nightmare", "seconds": 900}
+    {"extra": false, "label": "Personal Best", "page": "Zulrah", "seconds": 55.2}
+  ]
+  "quests": [
+    {"id": 6, "name": "Below Ice Mountain", "points": 1, "state": 2, "type": 0}
+    {"id": 10, "name": "Black Knights' Fortress", "points": 3, "state": 1, "type": 0}
+  ]
+  "recentActivities": [
+    {
+      "createdAt": "2026-01-14 12:00:00"
+      "data": {"level": 99, "name": "Attack"}
+      "type": "level_up"
+    }
+    {
+      "createdAt": "2026-01-12 12:00:00"
+      "data": {"count": 1, "itemId": 12921}
+      "type": "pet_obtained"
+    }
+  ]
+  "recentItems": [{"createdAt": "2026-01-12 12:00:00", "data": {"itemId": 12921}, "type": "new_item_obtained"}]
+  "skills": [{"name": "Attack", "xp": 13034431}, {"name": "Slayer", "xp": 5000000}]
+  "totalCombatAchievementPoints": 4
+  "updatedAt": "2026-01-15 00:00:00"
+  "username": "Alice"
+}
+
+edge cache put profile

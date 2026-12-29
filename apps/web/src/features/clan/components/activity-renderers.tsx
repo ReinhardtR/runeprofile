@@ -8,20 +8,24 @@ import {
   getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
-  getQuestById,
+  getKcBossName,
 } from "@runeprofile/runescape";
 
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
 import ClanRankIcons from "~/core/assets/clan-rank-icons.json";
 import CombatAchievementTierIcons from "~/core/assets/combat-achievement-tier-icons.json";
+import HiscoreIcons from "~/core/assets/hiscore-icons.json";
 import AchievementDiaryIcon from "~/core/assets/icons/achievement-diaries.png";
 import QuestIcon from "~/core/assets/icons/quest.png";
 import MiscIcons from "~/core/assets/misc-icons.json";
 import QuestionMarkImage from "~/core/assets/misc/question-mark.png";
 import SkillIconsLarge from "~/core/assets/skill-icons-large.json";
 import { ClanActivityEvent } from "~/features/clan";
-import { ItemIcon } from "~/shared/components/item-icon";
+import { Badge, StyledName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
+import { ItemIcon } from "~/shared/components/item-icon";
+import { QuestLink } from "~/shared/components/quest-link";
+import { WikiLink } from "~/shared/components/wiki-link";
 import {
   cn,
   formatRelativeTime,
@@ -96,8 +100,12 @@ export function ActivityAccount({
         />
       )}
       <span className="font-bold text-lg font-runescape solid-text-shadow">
-        {account.username}
+        <StyledName
+          username={account.username}
+          effect={account.perks?.nameEffect}
+        />
       </span>
+      {account.perks && <Badge badge={account.perks.badge} size={14} />}
     </div>
   );
 }
@@ -127,9 +135,7 @@ export const ActivityRenderMap = {
             showClanRank={options?.showClanRank}
           />
           <span>obtained</span>
-          <span className="text-secondary-foreground">
-            {itemName ?? "Unknown Item"}
-          </span>
+          <WikiLink name={itemName} />
         </ActivityContent>
       </>
     );
@@ -201,6 +207,38 @@ export const ActivityRenderMap = {
             })}
           >
             {numberWithAbbreviation(event.data.xp)} XP in {event.data.name}
+          </span>
+        </ActivityContent>
+      </>
+    );
+  },
+  [ActivityEventType.KC_MILESTONE]: (
+    event: Extract<
+      ClanActivityEvent,
+      { type: typeof ActivityEventType.KC_MILESTONE }
+    >,
+    options?: ActivityRenderOptions,
+  ) => {
+    const { boss, kc } = event.data;
+    const bossName = getKcBossName(boss);
+    return (
+      <>
+        <ActivityIcon>
+          <GameIcon
+            src={HiscoreIcons[boss as keyof typeof HiscoreIcons]}
+            alt={bossName}
+            size={26}
+            className="drop-shadow-solid-sm"
+          />
+        </ActivityIcon>
+        <ActivityContent createdAt={event.createdAt}>
+          <ActivityAccount
+            account={event.account}
+            showClanRank={options?.showClanRank}
+          />
+          <span>{kc === 1 ? "got their" : "reached"}</span>
+          <span className="text-secondary-foreground">
+            {kc === 1 ? "first" : numberWithDelimiter(kc)} KC at {bossName}
           </span>
         </ActivityContent>
       </>
@@ -327,7 +365,6 @@ export const ActivityRenderMap = {
     >,
     options?: ActivityRenderOptions,
   ) => {
-    const quest = getQuestById(event.data.questId);
     return (
       <>
         <ActivityIcon>
@@ -343,9 +380,7 @@ export const ActivityRenderMap = {
             showClanRank={options?.showClanRank}
           />
           <span>completed</span>
-          <span className="text-secondary-foreground">
-            {quest?.name ?? "Unknown"}
-          </span>
+          <QuestLink questId={event.data.questId} />
         </ActivityContent>
       </>
     );
@@ -376,6 +411,41 @@ export const ActivityRenderMap = {
       </>
     );
   },
+  [ActivityEventType.PET_OBTAINED]: (
+    event: Extract<
+      ClanActivityEvent,
+      { type: typeof ActivityEventType.PET_OBTAINED }
+    >,
+    options?: ActivityRenderOptions,
+  ) => {
+    const { itemId, count } = event.data;
+    const itemName = COLLECTION_LOG_ITEMS[itemId] ?? "Unknown";
+    return (
+      <>
+        <ActivityIcon>
+          <ItemIcon
+            id={itemId}
+            alt={itemName}
+            size={36}
+            className="z-10 drop-shadow-2xl mx-auto"
+          />
+        </ActivityIcon>
+        <ActivityContent createdAt={event.createdAt}>
+          <ActivityAccount
+            account={event.account}
+            showClanRank={options?.showClanRank}
+          />
+          <span>
+            {count > 1 ? "received a duplicate pet" : "received a new pet"}
+          </span>
+          <WikiLink name={itemName} />
+          {count > 1 && (
+            <span className="text-secondary-foreground">(x{count})</span>
+          )}
+        </ActivityContent>
+      </>
+    );
+  },
   [ActivityEventType.VALUABLE_DROP]: (
     event: Extract<
       ClanActivityEvent,
@@ -388,7 +458,7 @@ export const ActivityRenderMap = {
         <ActivityIcon>
           <ItemIcon
             id={event.data.itemId}
-            alt="Valuable drop"
+            alt={event.itemName ?? "Valuable drop"}
             size={36}
             className="z-10 drop-shadow-2xl mx-auto"
           />
@@ -398,7 +468,13 @@ export const ActivityRenderMap = {
             account={event.account}
             showClanRank={options?.showClanRank}
           />
-          <span>received a valuable drop worth</span>
+          <span>received</span>
+          {event.itemName ? (
+            <WikiLink name={event.itemName} />
+          ) : (
+            <span>a valuable drop</span>
+          )}
+          <span>worth</span>
           <span className="text-secondary-foreground">
             {numberWithDelimiter(event.data.value)} gp
           </span>

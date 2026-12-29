@@ -1,0 +1,138 @@
+import { and, desc, eq, sql } from "drizzle-orm";
+
+import { Database, accounts, playerHistory } from "@runeprofile/db";
+import {
+  MetricTotals,
+  getBossKillCounts,
+  getMetricTotals,
+} from "@runeprofile/runescape";
+
+import { listSkills } from "~/lib/profiles/player-skills";
+
+export const getToday = () => new Date().toISOString().slice(0, 10);
+
+/** The day a player's stored XP and kill counts are from. */
+export const getTotalsDay = (account: {
+  totalsDay: string | null;
+  updatedAt: string;
+}) => account.totalsDay ?? account.updatedAt.slice(0, 10);
+
+/**
+ * Puts what a player had at the end of their last day into their history. Call
+ * it before storing new XP or kill counts; only the first time each day does
+ * something.
+ *
+ * Never fails: missing a day in the history is better than losing a sync.
+ */
+export async function finishLastDay(
+  db: Database,
+  accountId: string,
+  /** As far as the caller knows. Null for a new profile. */
+  totalsDay: string | null,
+  today: string,
+) {
+  if (totalsDay === null || totalsDay >= today) return;
+  try {
+    // All in one query, with the day again: a sync could just have stored
+    // today's numbers.
+    const account = await db.query.accounts.findFirst({
+      where: eq(accounts.id, accountId),
+      columns: { totalsDay: true, updatedAt: true },
+      with: {
+        playerSkills: { columns: { xp: true } },
+        bossRecords: { columns: { killCounts: true, highestKillCounts: true } },
+      },
+    });
+    if (!account) return;
+    const day = getTotalsDay(account);
+    if (day >= today) return;
+
+    const { playerSkills, bossRecords } = account;
+    const totals = getMetricTotals({
+      skills: listSkills(playerSkills),
+      killCounts:
+        bossRecords?.highestKillCounts ??
+        getBossKillCounts(bossRecords?.killCounts ?? {}),
+    });
+    await db.transaction(async (tx) => {
+      await recordHistory(tx, accountId, { day, totals });
+      await tx
+        .update(accounts)
+        // This is no sync, so it must not look like one.
+        .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
+        .where(eq(accounts.id, accountId));
+    });
+  } catch (error) {
+    console.error("Failed to record history:", error);
+  }
+}
+
+type Changes = Pick<
+  typeof playerHistory.$inferSelect,
+  "days" | "metrics" | "totals"
+>;
+
+/** What was known at the end of a month: the last total of each metric. */
+export const getKnownTotals = ({ metrics, totals }: Changes): MetricTotals =>
+  new Map(metrics.map((metric, i) => [metric, totals[i]!]));
+
+const append = (changes: Changes, day: number, totals: MetricTotals) => ({
+  days: [...changes.days, ...Array<number>(totals.size).fill(day)],
+  metrics: [...changes.metrics, ...totals.keys()],
+  totals: [...changes.totals, ...totals.values()],
+});
+
+const NOTHING: Changes = { days: [], metrics: [], totals: [] };
+
+/**
+ * Adds what changed on a day that is over. A day that is already in there, or
+ * is before the last one, changes nothing. So never add numbers from elsewhere
+ * directly: that would lose the day `finishLastDay` still has to add.
+ */
+export async function recordHistory(
+  tx: Pick<Database, "select" | "insert" | "update">,
+  accountId: string,
+  { day, totals }: { day: string; totals: MetricTotals },
+) {
+  const month = `${day.slice(0, 7)}-01`;
+  const dayOfMonth = Number(day.slice(8));
+
+  // Locked, so a second sync waits, and then sees that the day is in there.
+  const [last] = await tx
+    .select()
+    .from(playerHistory)
+    .where(eq(playerHistory.accountId, accountId))
+    .orderBy(desc(playerHistory.month))
+    .limit(1)
+    .for("update");
+  if (last && last.month > month) return;
+  const isSameMonth = last?.month === month;
+  if (isSameMonth && last.days.at(-1)! >= dayOfMonth) return;
+
+  const known: MetricTotals = last ? getKnownTotals(last) : new Map();
+  const changed: MetricTotals = new Map(
+    [...totals].filter(([metric, total]) => known.get(metric) !== total),
+  );
+  if (changed.size === 0) return;
+
+  if (isSameMonth) {
+    await tx
+      .update(playerHistory)
+      .set(append(last, dayOfMonth, changed))
+      .where(
+        and(
+          eq(playerHistory.accountId, accountId),
+          eq(playerHistory.month, month),
+        ),
+      );
+  } else {
+    await tx
+      .insert(playerHistory)
+      .values({
+        accountId,
+        month,
+        ...append(append(NOTHING, 0, known), dayOfMonth, changed),
+      })
+      .onConflictDoNothing();
+  }
+}

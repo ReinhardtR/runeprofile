@@ -13,9 +13,11 @@ import {
 import { drizzle } from "@runeprofile/db";
 import {
   type ActivityEventTypeValue,
+  type ActivityFormat,
   type ActivityThresholdConfig,
   type ChannelActivityFilters,
-  PASS_EVERYTHING_CHANNEL_SETTINGS,
+  DEFAULT_CHANNEL_SETTINGS,
+  PASS_EVERYTHING_FILTERS,
   getActivityThresholdConfig,
   parseThresholdInput,
 } from "@runeprofile/runescape";
@@ -40,8 +42,8 @@ import {
   applyThreshold,
   getActivityTypeLabel,
   getChannelSettings,
+  hasDefaultFilters,
   removeFilter,
-  resetChannelSettings,
   saveChannelSettings,
 } from "~/internal/discord/watch/filter";
 import {
@@ -138,6 +140,18 @@ export const command_watch = factory.autocomplete(
           "Remove all activity filters from this channel",
         ),
       ),
+
+      new SubCommand(
+        "format",
+        "Choose how activities look in this channel",
+      ).options(
+        new Option("format", "Image cards, or smaller embeds with just text and an icon")
+          .choices(
+            { name: "Image cards (default)", value: "cards" },
+            { name: "Embeds", value: "embeds" },
+          )
+          .required(),
+      ),
     ),
   async (c) => {
     const db = drizzle(c.env.HYPERDRIVE);
@@ -233,7 +247,7 @@ export const command_watch = factory.autocomplete(
                 c.sub.command === "allow" ? "allowlist" : "blocklist";
               const current = await getChannelSettings({ db, channelId });
               const { settings, notice } = applyListFilter(
-                current.settings,
+                current,
                 activityType,
                 mode,
               );
@@ -266,7 +280,7 @@ export const command_watch = factory.autocomplete(
 
               const current = await getChannelSettings({ db, channelId });
               const { settings } = applyThreshold(
-                current.settings,
+                current,
                 activityType,
                 value,
               );
@@ -280,7 +294,7 @@ export const command_watch = factory.autocomplete(
               const kind = (c.var.filter ?? "all") as RemoveFilterKind;
               const current = await getChannelSettings({ db, channelId });
               const { settings, removed, notice } = removeFilter(
-                current.settings,
+                current,
                 activityType,
                 kind,
               );
@@ -301,27 +315,30 @@ export const command_watch = factory.autocomplete(
               return c.res(notice ? `${reply}\n\n${notice}` : reply);
             }
             case "list": {
-              const { settings, isDefault } = await getChannelSettings({
-                db,
-                channelId,
-              });
-              const prefix = isDefault
+              const settings = await getChannelSettings({ db, channelId });
+              const prefix = hasDefaultFilters(settings)
                 ? "This channel uses the default filters.\n\n"
                 : "";
               return c.res(prefix + formatFilters(settings.filters));
             }
             case "reset": {
-              await resetChannelSettings({ db, channelId });
-              const { settings } = await getChannelSettings({ db, channelId });
-              return c.res(
-                `Reset to the default filters.\n\n${formatFilters(settings.filters)}`,
-              );
-            }
-            case "clear": {
+              const settings = await getChannelSettings({ db, channelId });
+              const { filters } = DEFAULT_CHANNEL_SETTINGS;
               await saveChannelSettings({
                 db,
                 channelId,
-                settings: structuredClone(PASS_EVERYTHING_CHANNEL_SETTINGS),
+                settings: { ...settings, filters },
+              });
+              return c.res(
+                `Reset to the default filters.\n\n${formatFilters(filters)}`,
+              );
+            }
+            case "clear": {
+              const settings = await getChannelSettings({ db, channelId });
+              await saveChannelSettings({
+                db,
+                channelId,
+                settings: { ...settings, filters: PASS_EVERYTHING_FILTERS },
               });
               return c.res(
                 "Cleared all activity filters. All activity types will be sent.",
@@ -329,6 +346,26 @@ export const command_watch = factory.autocomplete(
             }
             default: {
               return c.res("Unknown filter subcommand");
+            }
+          }
+        }
+        // Commands outside a group.
+        case "": {
+          switch (c.sub.command) {
+            case "format": {
+              const format = c.var.format as ActivityFormat;
+              const settings = await getChannelSettings({ db, channelId });
+              await saveChannelSettings({
+                db,
+                channelId,
+                settings: { ...settings, format },
+              });
+              return c.res(
+                `Activities in this channel are now sent as ${format === "cards" ? "image cards" : "embeds"}.`,
+              );
+            }
+            default: {
+              return c.res("Unknown subcommand");
             }
           }
         }

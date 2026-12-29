@@ -11,6 +11,8 @@ export const ActivityEventType = {
   MAXED: "maxed",
   XP_MILESTONE: "xp_milestone",
   VALUABLE_DROP: "valuable_drop",
+  PET_OBTAINED: "pet_obtained",
+  KC_MILESTONE: "kc_milestone",
 } as const;
 
 export type ActivityEventTypeValue =
@@ -114,6 +116,29 @@ export const ValuableDropEventSchema = z.object({
 });
 export type ValuableDropEvent = z.infer<typeof ValuableDropEventSchema>;
 
+/**
+ * A pet drop, first or duplicate. A first pet is also a new collection log
+ * item, so it comes with a `new_item_obtained` event for the same item.
+ */
+export const PetObtainedEventSchema = z.object({
+  type: z.literal(ActivityEventType.PET_OBTAINED),
+  data: z.object({
+    itemId: z.number(),
+    /** 1 for a first pet, or how many a duplicate brings the player to. */
+    count: z.number().int().min(1),
+  }),
+});
+export type PetObtainedEvent = z.infer<typeof PetObtainedEventSchema>;
+export const KcMilestoneEventSchema = z.object({
+  type: z.literal(ActivityEventType.KC_MILESTONE),
+  data: z.object({
+    /** The boss or activity's name on the hiscores. */
+    boss: z.string(),
+    kc: z.number(),
+  }),
+});
+export type KcMilestoneEvent = z.infer<typeof KcMilestoneEventSchema>;
+
 export const ActivityEventSchema = z.discriminatedUnion("type", [
   LevelUpEventSchema,
   NewItemObtainedEventSchema,
@@ -125,6 +150,8 @@ export const ActivityEventSchema = z.discriminatedUnion("type", [
   MaxedEventSchema,
   XpMilestoneEventSchema,
   ValuableDropEventSchema,
+  PetObtainedEventSchema,
+  KcMilestoneEventSchema,
 ]);
 
 export type ActivityEvent = z.infer<typeof ActivityEventSchema>;

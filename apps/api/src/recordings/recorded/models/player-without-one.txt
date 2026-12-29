@@ -1,0 +1,6 @@
+GET /profiles/models/bob
+404
+content-type: application/json
+vary: Origin
+
+{"code": "FileNotFound", "message": "File not found."}

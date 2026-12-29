@@ -1,12 +1,8 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearch,
-} from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { ActivityRenderMap } from "~/features/clan/components/activity-renderers";
+import { ActivityRow } from "~/features/clan/components/activity-row";
 import { groupActivitiesQueryOptions } from "~/features/group/queries";
 import { BasicPagination } from "~/shared/components/BasicPagination";
 
@@ -36,17 +32,10 @@ export function GroupActivitiesList() {
         if (!render) return null;
 
         return (
-          <Link
-            key={event.id}
-            to="/$username"
-            params={{ username: event.account.username }}
-            className="pt-3 overflow-hidden flex flex-row relative group"
-          >
-            <div className="bg-card border rounded-md min-h-16 lg:h-16 px-4 py-2 lg:py-0 flex flex-row items-center gap-x-2 flex-1 group-hover:border-primary">
-              {/* Groups aren't clans — clan rank icons are irrelevant here. */}
-              {render(event as any, { showClanRank: false })}
-            </div>
-          </Link>
+          <ActivityRow key={event.id} username={event.account.username}>
+            {/* Groups aren't clans — clan rank icons are irrelevant here. */}
+            {render(event as any, { showClanRank: false })}
+          </ActivityRow>
         );
       })}
 

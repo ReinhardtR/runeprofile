@@ -1,0 +1,35 @@
+GET /v1/accounts/alice/achievement-diaries
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "data": [
+    {
+      "area": "Ardougne"
+      "areaId": 1
+      "tiers": [
+        {"completed": 0, "tier": "Easy", "total": 10}
+        {"completed": 0, "tier": "Medium", "total": 12}
+        {"completed": 0, "tier": "Hard", "total": 12}
+        {"completed": 0, "tier": "Elite", "total": 8}
+      ]
+    }
+    {
+      "area": "Desert"
+      "areaId": 5
+      "tiers": [
+        {"completed": 0, "tier": "Easy", "total": 11}
+        {"completed": 0, "tier": "Medium", "total": 12}
+        {"completed": 0, "tier": "Hard", "total": 10}
+        {"completed": 0, "tier": "Elite", "total": 6}
+      ]
+    }
+    … 10 more <2512 characters, 8cf7fa424ad4>
+  ]
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

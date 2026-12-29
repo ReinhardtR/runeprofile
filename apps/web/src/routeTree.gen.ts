@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as UsernameRouteImport } from './routes/$username'
+import { Route as CustomizeRouteImport } from './routes/customize'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ClanNameRouteImport } from './routes/clan/$name'
+import { Route as CustomizeClanRouteImport } from './routes/customize_.clan'
 import { Route as GroupNameRouteImport } from './routes/group/$name'
 import { Route as InfoAliasRouteImport } from './routes/info/alias'
 import { Route as InfoDiscordBotRouteImport } from './routes/info/discord-bot'
@@ -31,6 +33,11 @@ const UsernameRoute = UsernameRouteImport.update({
   path: '/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CustomizeRoute = CustomizeRouteImport.update({
+  id: '/customize',
+  path: '/customize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
@@ -39,6 +46,11 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
 const ClanNameRoute = ClanNameRouteImport.update({
   id: '/clan/$name',
   path: '/clan/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomizeClanRoute = CustomizeClanRouteImport.update({
+  id: '/customize_/clan',
+  path: '/customize/clan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GroupNameRoute = GroupNameRouteImport.update({
@@ -80,8 +92,10 @@ const OgUsernameRoute = OgUsernameRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
+  '/customize': typeof CustomizeRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
+  '/customize/clan': typeof CustomizeClanRoute
   '/group/$name': typeof GroupNameRoute
   '/info/alias': typeof InfoAliasRoute
   '/info/discord-bot': typeof InfoDiscordBotRoute
@@ -93,8 +107,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
+  '/customize': typeof CustomizeRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
+  '/customize/clan': typeof CustomizeClanRoute
   '/group/$name': typeof GroupNameRoute
   '/info/alias': typeof InfoAliasRoute
   '/info/discord-bot': typeof InfoDiscordBotRoute
@@ -107,8 +123,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
+  '/customize': typeof CustomizeRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
+  '/customize_/clan': typeof CustomizeClanRoute
   '/group/$name': typeof GroupNameRoute
   '/info/alias': typeof InfoAliasRoute
   '/info/discord-bot': typeof InfoDiscordBotRoute
@@ -122,8 +140,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$username'
+    | '/customize'
     | '/api/$'
     | '/clan/$name'
+    | '/customize/clan'
     | '/group/$name'
     | '/info/alias'
     | '/info/discord-bot'
@@ -135,8 +155,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$username'
+    | '/customize'
     | '/api/$'
     | '/clan/$name'
+    | '/customize/clan'
     | '/group/$name'
     | '/info/alias'
     | '/info/discord-bot'
@@ -148,8 +170,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$username'
+    | '/customize'
     | '/api/$'
     | '/clan/$name'
+    | '/customize_/clan'
     | '/group/$name'
     | '/info/alias'
     | '/info/discord-bot'
@@ -162,8 +186,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   UsernameRoute: typeof UsernameRoute
+  CustomizeRoute: typeof CustomizeRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ClanNameRoute: typeof ClanNameRoute
+  CustomizeClanRoute: typeof CustomizeClanRoute
   GroupNameRoute: typeof GroupNameRoute
   InfoAliasRoute: typeof InfoAliasRoute
   InfoDiscordBotRoute: typeof InfoDiscordBotRoute
@@ -189,6 +215,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/customize': {
+      id: '/customize'
+      path: '/customize'
+      fullPath: '/customize'
+      preLoaderRoute: typeof CustomizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/$': {
       id: '/api/$'
       path: '/api/$'
@@ -201,6 +234,13 @@ declare module '@tanstack/react-router' {
       path: '/clan/$name'
       fullPath: '/clan/$name'
       preLoaderRoute: typeof ClanNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customize_/clan': {
+      id: '/customize_/clan'
+      path: '/customize/clan'
+      fullPath: '/customize/clan'
+      preLoaderRoute: typeof CustomizeClanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/group/$name': {
@@ -258,8 +298,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   UsernameRoute: UsernameRoute,
+  CustomizeRoute: CustomizeRoute,
   ApiSplatRoute: ApiSplatRoute,
   ClanNameRoute: ClanNameRoute,
+  CustomizeClanRoute: CustomizeClanRoute,
   GroupNameRoute: GroupNameRoute,
   InfoAliasRoute: InfoAliasRoute,
   InfoDiscordBotRoute: InfoDiscordBotRoute,

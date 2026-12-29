@@ -1,0 +1,6 @@
+POST /simulate/discord
+403
+content-type: application/json
+vary: Origin
+
+{"code": "Forbidden", "message": "Simulate endpoint is disabled in production."}

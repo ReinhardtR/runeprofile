@@ -1,0 +1,10 @@
+CREATE TABLE "hiscore_checks" (
+	"account_id" text PRIMARY KEY NOT NULL,
+	"next_check_at" timestamp,
+	"failed_attempts" smallint DEFAULT 0 NOT NULL,
+	"last_finished_at" timestamp
+);
+--> statement-breakpoint
+ALTER TABLE "boss_records" ADD COLUMN "highest_kill_counts" jsonb;--> statement-breakpoint
+ALTER TABLE "hiscore_checks" ADD CONSTRAINT "hiscore_checks_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "hiscore_checks_next_check_at_index" ON "hiscore_checks" USING btree ("next_check_at") WHERE "hiscore_checks"."next_check_at" is not null;

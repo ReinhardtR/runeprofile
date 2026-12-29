@@ -2,8 +2,9 @@ import { SQL, and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { Database, activities } from "@runeprofile/db";
-import { ActivityEventTypeSchema } from "@runeprofile/runescape";
+import { ActivityEvent, ActivityEventTypeSchema } from "@runeprofile/runescape";
 
+import { getDropItemName } from "~/lib/activity-log/drop-item-name";
 import { RuneProfileInvalidCursorError } from "~/lib/errors";
 import { decodeCursor, encodeCursor } from "~/lib/helpers";
 
@@ -61,7 +62,10 @@ export async function getActivities(
       : null;
 
   return {
-    activities: rows,
+    activities: rows.map((row) => ({
+      ...row,
+      itemName: getDropItemName(row as ActivityEvent),
+    })),
     nextCursor,
     hasMore,
   };

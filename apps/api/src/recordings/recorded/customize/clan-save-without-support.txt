@@ -1,0 +1,9 @@
+POST /customize/clan
+403
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{"code": "ClanSupportRequired", "message": "Only clan supporters can change their clan's page."}
+
+rate limit customize for 192.0.2.1

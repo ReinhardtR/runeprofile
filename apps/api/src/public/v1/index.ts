@@ -11,34 +11,46 @@ import { apiKeyMiddleware } from "./middleware/api-key";
 import { v1RateLimiter } from "./middleware/rate-limit";
 import { accountsRouter, fullProfileRouter } from "./routes/accounts";
 import { activitiesRouter } from "./routes/activities";
+import { bossRecordsRouter } from "./routes/boss-records";
 import { clansRouter } from "./routes/clans";
 import {
   collectionLogPageRouter,
   collectionLogRouter,
   collectionLogTabRouter,
 } from "./routes/collection-log";
+import { dropRatesRouter } from "./routes/drop-rates";
+import { groupsRouter } from "./routes/groups";
+import { modelsRouter } from "./routes/models";
 
 const v1 = createV1App();
 
 // --- Middleware ---
-v1.use("*", cors({ origin: "*" }));
+v1.use("*", cors({ origin: "*", exposeHeaders: ["ETag"] }));
 v1.use("*", apiKeyMiddleware);
 v1.use("/accounts/*", v1RateLimiter);
 v1.use("/clans/*", v1RateLimiter);
+v1.use("/groups/*", v1RateLimiter);
+v1.use("/drop-rates/*", v1RateLimiter);
 // Edge cache for GET responses. The routes already send
 // `Cache-Control: public, max-age=60` (CACHE_HEADER), but without this
 // middleware nothing was cached server-side — every request hit Postgres.
 v1.get("/accounts/*", edgeCache({ cacheName: "v1-api" }));
 v1.get("/clans/*", edgeCache({ cacheName: "v1-api" }));
+v1.get("/groups/*", edgeCache({ cacheName: "v1-api" }));
+v1.get("/drop-rates/*", edgeCache({ cacheName: "v1-api" }));
 
 // --- Mount routes ---
 v1.route("/", accountsRouter);
 v1.route("/", collectionLogRouter);
 v1.route("/", collectionLogTabRouter);
 v1.route("/", collectionLogPageRouter);
+v1.route("/", bossRecordsRouter);
 v1.route("/", activitiesRouter);
+v1.route("/", modelsRouter);
 v1.route("/", fullProfileRouter);
 v1.route("/", clansRouter);
+v1.route("/", groupsRouter);
+v1.route("/", dropRatesRouter);
 
 // --- OpenAPI spec ---
 v1.doc("/openapi.json", {
@@ -46,7 +58,7 @@ v1.doc("/openapi.json", {
   info: {
     title: "RuneProfile Public API",
     version: "1.0.0",
-    description: `Public API for accessing Old School RuneScape player data tracked by RuneProfile. Provides granular, read-only endpoints for account stats, collection logs, quests, achievements, and activity feeds.
+    description: `Public API for accessing Old School RuneScape player data tracked by RuneProfile. Provides granular, read-only endpoints for account stats, collection logs, quests, achievements, personal bests, 3D models, activity feeds, clans and groups.
 
 ## Rate Limiting
 
@@ -60,7 +72,11 @@ All API routes are rate-limited. The limits depend on whether you provide an API
 
 When the limit is exceeded, the API returns a \`429 Too Many Requests\` response.
 
-All responses are cached for 1 minute, so repeated requests for the same resource will return identical data. There is no benefit to polling more frequently than once per minute.
+Responses are cached for at least 1 minute, so repeated requests for the same resource will return identical data. There is no benefit to polling more frequently than once per minute.
+
+## Times
+
+All times are in UTC. Times in responses have no timezone marker, like \`2026-12-27 16:33:30.796169\`, so tell your date library that they are UTC. In JavaScript: \`new Date(time.replace(" ", "T") + "Z")\`.
 
 ## Authentication
 

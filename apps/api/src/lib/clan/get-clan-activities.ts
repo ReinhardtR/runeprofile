@@ -5,6 +5,7 @@ import {
   accounts,
   activities,
   clanActivities,
+  supporters,
 } from "@runeprofile/db";
 import {
   AccountTypes,
@@ -12,11 +13,13 @@ import {
   ActivityEventTypeValue,
 } from "@runeprofile/runescape";
 
+import { getDropItemName } from "~/lib/activity-log/drop-item-name";
 import {
   CursorPaginationParams,
   encodeCursor,
   getCursorPaginationValues,
 } from "~/lib/helpers";
+import { getNamePerks, supportSelection } from "~/lib/supporters/supporters";
 
 export type ClanActivitiesFilters = CursorPaginationParams & {
   activityTypes?: ActivityEventTypeValue[];
@@ -74,10 +77,12 @@ export async function getClanActivities(
       accountType: accounts.accountType,
       clanRank: accounts.clanRank,
       clanIcon: accounts.clanIcon,
+      support: supportSelection,
     })
     .from(clanActivities)
     .innerJoin(activities, eq(clanActivities.activityId, activities.id))
     .innerJoin(accounts, eq(activities.accountId, accounts.id))
+    .leftJoin(supporters, eq(supporters.accountId, accounts.id))
     .where(whereCondition)
     .orderBy(
       direction === "prev"
@@ -91,15 +96,15 @@ export async function getClanActivities(
 
   let activitiesList = await query;
 
-  // If going backwards, reverse the results to maintain desc order
-  if (direction === "prev") {
-    activitiesList = activitiesList.reverse();
-  }
-
   // Determine if there are more results in the current query direction
   const hasMoreInDirection = activitiesList.length > limit;
   if (hasMoreInDirection) {
     activitiesList = activitiesList.slice(0, limit);
+  }
+
+  // If going backwards, reverse the results to maintain desc order
+  if (direction === "prev") {
+    activitiesList = activitiesList.reverse();
   }
 
   // Determine cursors
@@ -144,11 +149,13 @@ export async function getClanActivities(
       id: activity.id,
       createdAt: activity.createdAt,
       ...activityData,
+      itemName: getDropItemName(activityData),
       account: {
         username: activity.username,
         accountType,
         clanRank: activity.clanRank,
         clanIcon: activity.clanIcon,
+        perks: getNamePerks(activity.support),
       },
     };
   });

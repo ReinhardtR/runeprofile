@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { Client } from "@runeprofile/api/client";
 import {
   type ActivityEventTypeValue,
+  type ClanLinks,
+  type Cosmetics,
   HiscoreLeaderboardKey,
 } from "@runeprofile/runescape";
 
@@ -35,6 +37,15 @@ const apiFetch: typeof fetch = async (input, init) => {
 
 // @ts-expect-error
 const api: Client = hc(import.meta.env.VITE_API_URL, { fetch: apiFetch });
+
+// Logging in works with a cookie, so these always go through our own origin.
+// In dev, Vite passes /local-api on to the API on this machine.
+const CUSTOMIZE_API_URL = import.meta.env.DEV
+  ? "/local-api"
+  : import.meta.env.VITE_API_URL;
+const customizeApi = (
+  hc(CUSTOMIZE_API_URL, { fetch: apiFetch }) as unknown as Client
+).customize;
 
 export type Profile = Awaited<ReturnType<typeof getProfile>>;
 
@@ -112,6 +123,16 @@ export async function getClanMembers(params: {
   return await getResponseData(response);
 }
 
+export async function getAllClanMembers(params: { name: string }) {
+  const response = await api.clans[":name"].members.$get({ param: params });
+  return await getResponseData(response);
+}
+
+export async function getClanMoments(params: { name: string }) {
+  const response = await api.clans[":name"].moments.$get({ param: params });
+  return await getResponseData(response);
+}
+
 export async function getClanActivities(params: {
   name: string;
   cursor?: string;
@@ -149,6 +170,11 @@ export async function getProfileActivities(params: {
       activityTypes: params.activityTypes?.join(","),
     },
   });
+  return await getResponseData(response);
+}
+
+export async function getExampleClan() {
+  const response = await api.metrics["example-clan"].$get();
   return await getResponseData(response);
 }
 
@@ -204,6 +230,97 @@ export async function getBatchHiscores(params: {
   });
   return await getResponseData(response);
 }
+
+export type Customization = Awaited<ReturnType<typeof getCustomization>>;
+
+export async function getCustomization() {
+  return await getResponseData(await customizeApi.session.$get());
+}
+
+/** Trades the one-time link from the plugin for a login. */
+export async function startCustomizing(params: { token: string }) {
+  const response = await customizeApi.session.$post({ json: params });
+  return await getResponseData(response);
+}
+
+export async function stopCustomizing() {
+  return await getResponseData(await customizeApi.logout.$post());
+}
+
+/* Changes name the profile on screen: another tab may have logged in to a
+ * different one since, and the server refuses those. */
+
+export async function saveLook(params: { username: string; look: Cosmetics }) {
+  return await getResponseData(await customizeApi.look.$post({ json: params }));
+}
+
+/** Returns Patreon's page to continue on. */
+export async function startPatreonConnect(params: { username: string }) {
+  const response = await customizeApi.patreon.start.$post({ json: params });
+  return await getResponseData(response);
+}
+
+export async function finishPatreonConnect(params: {
+  code: string;
+  state: string;
+}) {
+  const response = await customizeApi.patreon.finish.$post({ json: params });
+  return await getResponseData(response);
+}
+
+/** Connects the Patreon that was just approved, in place of another profile. */
+export async function replacePatreonProfile(params: {
+  username: string;
+  replace: string;
+}) {
+  const response = await customizeApi.patreon.replace.$post({ json: params });
+  return await getResponseData(response);
+}
+
+export async function disconnectPatreon(params: { username: string }) {
+  const response = await customizeApi.patreon.disconnect.$post({
+    json: params,
+  });
+  return await getResponseData(response);
+}
+
+export type ClanCustomization = Awaited<
+  ReturnType<typeof getClanCustomization>
+>;
+
+export async function getClanCustomization() {
+  return await getResponseData(await customizeApi.clan.$get());
+}
+
+/** A picture left out stays as it is, null takes it off. */
+export async function saveClanPage({
+  logo,
+  banner,
+  links,
+  username,
+  move,
+}: {
+  username: string;
+  /** Stops the clan page of the other profile on the same Patreon. */
+  move: boolean;
+  links: ClanLinks;
+  logo?: File | null;
+  banner?: File | null;
+}) {
+  const response = await customizeApi.clan.$post({
+    form: {
+      username,
+      links: JSON.stringify(links),
+      ...(logo !== undefined && { logo: logo ?? "" }),
+      ...(banner !== undefined && { banner: banner ?? "" }),
+      ...(move && { move: "true" as const }),
+    },
+  });
+  return await getResponseData(response);
+}
+
+export const clanImageUrl = (fileName: string, options?: { own?: boolean }) =>
+  `${options?.own ? CUSTOMIZE_API_URL : import.meta.env.VITE_API_URL}/clan-images/${fileName}`;
 
 export class RuneProfileApiError extends Error {
   code: string;

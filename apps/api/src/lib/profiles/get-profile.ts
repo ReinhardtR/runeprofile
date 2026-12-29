@@ -19,8 +19,19 @@ import {
   toCombatAchievementAccount,
 } from "@runeprofile/runescape";
 
+import { getDropItemName } from "~/lib/activity-log/drop-item-name";
+import {
+  resolveNonHiscoreKillCounts,
+  resolvePersonalBestTables,
+  resolvePersonalBests,
+} from "~/lib/boss-records/boss-records";
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { MIN_HOLDER_IDLE_DAYS } from "~/lib/profiles/name-ownership";
+import { listDiaryTiers } from "~/lib/profiles/player-diaries";
+import { itemColumns, listItems } from "~/lib/profiles/player-items";
+import { listQuests } from "~/lib/profiles/player-quests";
+import { listSkills } from "~/lib/profiles/player-skills";
+import { getPerks, supportColumns } from "~/lib/supporters/supporters";
 
 export type Profile = Awaited<ReturnType<typeof getProfile>>;
 
@@ -36,13 +47,7 @@ async function getProfile(db: Database, condition: SQL) {
   const profile = await db.query.accounts.findFirst({
     where: condition,
     with: {
-      achievementDiaryTiers: {
-        columns: {
-          areaId: true,
-          tier: true,
-          completedCount: true,
-        },
-      },
+      playerDiaries: { columns: { tiers: true, counts: true } },
       combatAchievementTiers: {
         columns: {
           id: true,
@@ -54,25 +59,16 @@ async function getProfile(db: Database, condition: SQL) {
           varps: true,
         },
       },
-      items: {
+      bossRecords: {
         columns: {
-          id: true,
-          quantity: true,
-          createdAt: true,
+          killCounts: true,
+          personalBests: true,
         },
       },
-      quests: {
-        columns: {
-          id: true,
-          state: true,
-        },
-      },
-      skills: {
-        columns: {
-          name: true,
-          xp: true,
-        },
-      },
+      playerItems: { columns: itemColumns },
+      playerQuests: { columns: { started: true, finished: true } },
+      playerSkills: { columns: { xp: true } },
+      supporter: { columns: supportColumns },
     },
   });
 
@@ -128,7 +124,7 @@ async function getProfile(db: Database, condition: SQL) {
     AccountTypes.find((type) => type.id === profile.accountType) ||
     AccountTypes[0];
 
-  const skills = profile.skills.map((profileSkill) => {
+  const skills = listSkills(profile.playerSkills).map((profileSkill) => {
     const skillName = SKILLS.find(
       (skillName) => skillName === profileSkill.name,
     );
@@ -138,7 +134,7 @@ async function getProfile(db: Database, condition: SQL) {
     };
   });
 
-  const achievementDiaryTiers = profile.achievementDiaryTiers.map(
+  const achievementDiaryTiers = listDiaryTiers(profile.playerDiaries).map(
     (profileTier) => {
       const area = ACHIEVEMENT_DIARIES.find(
         (tier) => profileTier.areaId === tier.id,
@@ -209,7 +205,7 @@ async function getProfile(db: Database, condition: SQL) {
     );
   }
 
-  const quests = profile.quests.map((profileQuest) => {
+  const quests = listQuests(profile.playerQuests).map((profileQuest) => {
     const quest = QUESTS.find((quest) => quest.id === profileQuest.id);
     return {
       id: profileQuest.id,
@@ -220,7 +216,8 @@ async function getProfile(db: Database, condition: SQL) {
     };
   });
 
-  const items = profile.items.map((profileItem) => {
+  const storedItems = await listItems(db, profile.id, profile.playerItems);
+  const items = storedItems.map((profileItem) => {
     const itemName = COLLECTION_LOG_ITEMS[profileItem.id];
     return {
       id: profileItem.id,
@@ -253,6 +250,7 @@ async function getProfile(db: Database, condition: SQL) {
     groupName: profile.groupName,
     gimGroupSize: profile.gimGroupSize,
     defaultClogPage: profile.defaultClogPage,
+    perks: getPerks(profile.supporter),
 
     recentItems: recentItems as Array<
       Extract<
@@ -260,16 +258,22 @@ async function getProfile(db: Database, condition: SQL) {
         { type: typeof ActivityEventType.NEW_ITEM_OBTAINED }
       > & { createdAt: string }
     >,
-    recentActivities: recentActivities as Array<
+    recentActivities: recentActivities.map((activity) => ({
+      ...activity,
+      itemName: getDropItemName(activity as ActivityEvent),
+    })) as Array<
       Exclude<
         ActivityEvent,
         { type: typeof ActivityEventType.NEW_ITEM_OBTAINED }
-      > & { createdAt: string }
+      > & { createdAt: string; itemName?: string }
     >,
 
     skills,
     quests,
     items,
+    nonHiscoreKillCounts: resolveNonHiscoreKillCounts(profile.bossRecords),
+    personalBests: resolvePersonalBests(profile.bossRecords),
+    personalBestTables: resolvePersonalBestTables(profile.bossRecords),
     achievementDiaryTiers,
     combatAchievementTiers,
     combatAchievementVarps: varpData,

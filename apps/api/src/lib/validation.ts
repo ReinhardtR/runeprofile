@@ -1,6 +1,6 @@
 import { zValidator as zv } from "@hono/zod-validator";
 import { ValidationTargets } from "hono/types";
-import { ZodSchema, z } from "zod";
+import { ZodError, ZodSchema, z } from "zod";
 
 import {
   AccountTypes,
@@ -8,7 +8,16 @@ import {
   COLLECTION_LOG_TABS,
 } from "@runeprofile/runescape";
 
-export const accountIdSchema = z.string().trim().length(28);
+// What the plugin makes of account number 0 (SHA-1, base64). Private servers give
+// every player that number, so they would all share one profile, which then takes
+// the name of whoever synced last.
+export const ACCOUNT_ZERO_ID = "tlifxqsNyCzxIJnRwtQKuZToQQw=";
+
+export const accountIdSchema = z
+  .string()
+  .trim()
+  .length(28)
+  .refine((id) => id !== ACCOUNT_ZERO_ID, "Private servers are not supported");
 
 // Some clients report the local player's name with chat markup, e.g. an
 // account icon: "<img=22>Name". RSNs can't contain "<" or ">", so strip tags.
@@ -101,8 +110,8 @@ function valueAtPath(data: unknown, path: (string | number)[]): unknown {
 // like username (hidden characters, markup) without logging bulk data.
 const MAX_LOGGED_STRING_LENGTH = 64;
 
-// Account ids must never be exposed, logs included.
-const UNLOGGED_FIELDS = new Set(["id", "accountId"]);
+// Account ids must never be exposed, logs included. The rest are credentials.
+const UNLOGGED_FIELDS = new Set(["id", "accountId", "token", "code", "state"]);
 
 function describeRejectedValue(path: (string | number)[], data: unknown) {
   const field = path[path.length - 1];
@@ -129,18 +138,20 @@ export const validator = <
 ) =>
   zv(target, schema, (result, c) => {
     if (!result.success) {
+      // A bad list has an issue for every item, many times the size of the body.
+      const issues = result.error.issues.slice(0, 10);
       // Log the issues, not the payload — a failed profile sync body can be
       // 100KB+ of collection log data.
       console.log({
         event: "validation_failed",
         target,
-        issues: result.error.issues.slice(0, 10).map((issue) => ({
+        issues: issues.map((issue) => ({
           path: issue.path.join("."),
           code: issue.code,
           message: issue.message,
           ...describeRejectedValue(issue.path, result.data),
         })),
       });
-      return c.json(result.error, 400);
+      return c.json(new ZodError(issues), 400);
     }
   });

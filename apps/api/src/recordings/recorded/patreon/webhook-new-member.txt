@@ -1,0 +1,19 @@
+POST /patreon/webhook
+200
+content-type: application/json
+vary: Origin
+
+{"message": "Received"}
+
+POST https://discord.com/api/webhooks/owner {
+  "allowed_mentions": {"parse": []}
+  "embeds": [
+    {
+      "fields": [
+        {"inline": true, "name": "Name", "value": "Pat Reon"}
+        {"inline": true, "name": "Tier", "value": "Supporter"}
+      ]
+      "title": "New Patreon member"
+    }
+  ]
+}

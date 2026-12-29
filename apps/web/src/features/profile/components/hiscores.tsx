@@ -1,4 +1,5 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import React from "react";
 
 import {
   HiscoreLeaderboardKey,
@@ -199,43 +200,40 @@ function SkillTile({
   const icon = hiscoreIcon(name);
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div className="bg-card hover:border-primary flex h-full w-full items-center justify-between gap-x-1 rounded-md border px-2 py-1 transition-colors">
-          {icon ? (
-            <GameIcon
-              src={icon}
-              alt={name}
-              size={22}
-              className="shrink-0 drop-shadow-solid-sm"
-            />
-          ) : (
-            <img
-              src={QuestionMarkImage}
-              alt={name}
-              className="size-5 shrink-0 object-contain"
-            />
-          )}
-          <p
-            className={cn(
-              "select-none text-sm font-semibold tabular-nums leading-none text-secondary-foreground",
-              {
-                "text-osrs-green": level === MAX_SKILL_LEVEL,
-                "shimmer-text": xp >= MAX_SKILL_XP,
-              },
-            )}
-          >
-            {level}
-          </p>
-        </div>
-      </TooltipTrigger>
-      <TooltipContent className="pointer-events-none flex w-[220px] flex-col p-2.5">
-        <TooltipRow label={name} value={`Lvl ${level}`} />
-        <Separator className="my-1" />
-        <TooltipRow label="Rank" value={formatRank(rank)} />
-        <TooltipRow label="XP" value={numberWithDelimiter(xp)} />
-      </TooltipContent>
-    </Tooltip>
+    <Tile
+      className="justify-between gap-x-1 px-2 py-1"
+      details={
+        <>
+          <TooltipRow label={name} value={`Lvl ${level}`} />
+          <Separator className="my-1" />
+          <TooltipRow label="Rank" value={formatRank(rank)} />
+          <TooltipRow label="XP" value={numberWithDelimiter(xp)} />
+        </>
+      }
+    >
+      {icon ? (
+        <GameIcon
+          src={icon}
+          alt={name}
+          size={22}
+          className="shrink-0 drop-shadow-solid-sm"
+        />
+      ) : (
+        <img
+          src={QuestionMarkImage}
+          alt={name}
+          className="size-5 shrink-0 object-contain"
+        />
+      )}
+      <span
+        className={cn("text-secondary-foreground", {
+          "text-osrs-green": level === MAX_SKILL_LEVEL,
+          "shimmer-text": xp >= MAX_SKILL_XP,
+        })}
+      >
+        {level}
+      </span>
+    </Tile>
   );
 }
 
@@ -257,35 +255,34 @@ function ActivityTile({
   const scoreLabel = score > 0 ? String(numberWithAbbreviation(score)) : "--";
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div className="bg-card hover:border-primary flex h-full w-full items-center justify-between gap-x-1 rounded-md border px-2 py-1 transition-colors">
-          <GameIcon
-            src={icon}
-            alt={name}
-            size={22}
-            className="shrink-0 drop-shadow-solid-sm"
+    <Tile
+      className="justify-between gap-x-1 px-2 py-1"
+      details={
+        <>
+          <span className="text-sm font-semibold text-foreground">{name}</span>
+          <Separator className="my-1" />
+          <TooltipRow label="Rank" value={formatRank(rank)} />
+          <TooltipRow
+            label="Score"
+            value={score > 0 ? numberWithDelimiter(score) : "--"}
           />
-          <p
-            className={cn(
-              "select-none text-sm font-semibold tabular-nums leading-none",
-              score > 0 ? "text-secondary-foreground" : "text-muted-foreground",
-            )}
-          >
-            {scoreLabel}
-          </p>
-        </div>
-      </TooltipTrigger>
-      <TooltipContent className="pointer-events-none flex w-[220px] flex-col p-2.5">
-        <span className="text-sm font-semibold text-foreground">{name}</span>
-        <Separator className="my-1" />
-        <TooltipRow label="Rank" value={formatRank(rank)} />
-        <TooltipRow
-          label="Score"
-          value={score > 0 ? numberWithDelimiter(score) : "--"}
-        />
-      </TooltipContent>
-    </Tooltip>
+        </>
+      }
+    >
+      <GameIcon
+        src={icon}
+        alt={name}
+        size={22}
+        className="shrink-0 drop-shadow-solid-sm"
+      />
+      <span
+        className={
+          score > 0 ? "text-secondary-foreground" : "text-muted-foreground"
+        }
+      >
+        {scoreLabel}
+      </span>
+    </Tile>
   );
 }
 
@@ -305,29 +302,63 @@ function SummaryTile({
   extra?: React.ReactNode;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div className="bg-card hover:border-primary flex w-full items-center justify-center gap-x-2 rounded-md border py-2 transition-colors">
-          <GameIcon
-            src={icon}
-            alt={label}
-            size={20}
-            isBase64={isBase64}
-            className="drop-shadow-solid-sm"
-          />
-          <p
-            className={cn(
-              "text-sm font-semibold tabular-nums text-secondary-foreground",
-              { "text-osrs-green": isMax },
-            )}
-          >
-            {value}
-          </p>
-        </div>
+    <Tile
+      className="justify-center gap-x-2 py-1.5"
+      details={
+        <>
+          <TooltipRow label={label} value={value} />
+          {extra}
+        </>
+      }
+    >
+      <GameIcon
+        src={icon}
+        alt={label}
+        size={20}
+        isBase64={isBase64}
+        className="drop-shadow-solid-sm"
+      />
+      <span
+        className={cn("text-secondary-foreground", {
+          "text-osrs-green": isMax,
+        })}
+      >
+        {value}
+      </span>
+    </Tile>
+  );
+}
+
+/** Shows its details on hover and focus, and on tap where there is no hover. */
+function Tile({
+  details,
+  className,
+  children,
+}: {
+  details: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  return (
+    <Tooltip open={isOpen} onOpenChange={setIsOpen}>
+      <TooltipTrigger
+        type="button"
+        onClick={(event) => {
+          // Clicking a trigger closes its tooltip by default.
+          event.preventDefault();
+          setIsOpen(true);
+        }}
+        className={cn(
+          "flex w-full select-none items-center rounded-md border bg-card font-runescape text-xl leading-none transition-colors solid-text-shadow hover:border-primary",
+          className,
+        )}
+      >
+        {children}
       </TooltipTrigger>
       <TooltipContent className="pointer-events-none flex w-[220px] flex-col p-2.5">
-        <TooltipRow label={label} value={value} />
-        {extra}
+        {details}
       </TooltipContent>
     </Tooltip>
   );

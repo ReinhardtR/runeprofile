@@ -6,16 +6,22 @@ import {
   COLLECTION_LOG_ITEM_IDS,
   COMBAT_ACHIEVEMENT_TIERS,
   QUESTS,
+  QuestState,
   SKILLS,
   getCollectionLogQuantityCap,
   isGroupIronman,
 } from "@runeprofile/runescape";
 
+import { getToday, getTotalsDay } from "~/lib/history/player-history";
 import {
   DiffProfile,
   getDiffProfileFromCache,
   setDiffProfileCache,
 } from "~/lib/profiles/diff-cache";
+import { listDiaryTiers } from "~/lib/profiles/player-diaries";
+import { itemColumns, listItems } from "~/lib/profiles/player-items";
+import { listQuests } from "~/lib/profiles/player-quests";
+import { listSkills } from "~/lib/profiles/player-skills";
 
 export type UpdateProfileInput = {
   id: string;
@@ -55,14 +61,21 @@ export type ProfileUpdates = {
   id: string;
   currentProfile: DiffProfile | null;
   forceResync: boolean;
-  // True when force resync was applied to items (requires a full clog payload).
-  // The forceResync flag is only consumed once this happens.
+  // True when the stored items are replaced, which can be in a later sync than
+  // the rest: it waits for a full clog payload.
   itemsForceResynced: boolean;
   // True when the payload's item quantities may lower stored counts: a full
   // clog transmit or a force resync. Otherwise the write only raises counts.
   itemsMayLower: boolean;
   username: string;
   pendingUsername: string | null;
+  // The name in the game now, and at the last sync. Null for a new profile.
+  reportedName: string;
+  lastReportedName: string | null;
+  // The day the stored XP and kill counts are from. Null for a new profile.
+  totalsDay: string | null;
+  // Decided once, or a sync around midnight could skip closing a day.
+  today: string;
   accountType: number;
   clan?: {
     name: string;
@@ -139,57 +152,63 @@ export function isFullItemPayload(items: UpdateProfileInput["items"]): boolean {
   return count >= MINIMUM_FULL_UPDATE_ITEMS;
 }
 
+const STORED_ACCOUNT_COLUMNS = {
+  username: true,
+  pendingUsername: true,
+  reportedName: true,
+  updatedAt: true,
+  totalsDay: true,
+  forceResync: true,
+  forceResyncItems: true,
+  gimGroupSize: true,
+} as const;
+
+type StoredAccount = Pick<
+  typeof accounts.$inferSelect,
+  keyof typeof STORED_ACCOUNT_COLUMNS
+>;
+
 async function getProfileForDiff(
   db: Database,
   id: string,
-): Promise<{
-  diffProfile: DiffProfile;
-  forceResync: boolean;
-  gimGroupSize: number | null;
-} | null> {
+): Promise<{ diffProfile: DiffProfile; account: StoredAccount } | null> {
   const result = await db.query.accounts.findFirst({
     where: (fields, { eq }) => eq(fields.id, id),
-    columns: {
-      username: true,
-      updatedAt: true,
-      forceResync: true,
-      gimGroupSize: true,
-    },
+    columns: STORED_ACCOUNT_COLUMNS,
     with: {
-      achievementDiaryTiers: {
-        columns: { areaId: true, tier: true, completedCount: true },
-      },
+      playerDiaries: { columns: { tiers: true, counts: true } },
       combatAchievementTiers: {
         columns: { id: true, completedCount: true },
       },
       combatAchievementVarps: {
         columns: { varps: true },
       },
-      items: { columns: { id: true, quantity: true } },
-      quests: { columns: { id: true, state: true } },
-      skills: { columns: { name: true, xp: true } },
+      playerItems: { columns: itemColumns },
+      playerQuests: { columns: { started: true, finished: true } },
+      playerSkills: { columns: { xp: true } },
     },
   });
 
   if (!result) return null;
 
+  const items = await listItems(db, id, result.playerItems);
+
   return {
     diffProfile: {
       username: result.username,
       updatedAt: result.updatedAt,
-      achievementDiaryTiers: result.achievementDiaryTiers.map((t) => ({
+      achievementDiaryTiers: listDiaryTiers(result.playerDiaries).map((t) => ({
         areaId: t.areaId,
         tierIndex: t.tier,
         completedCount: t.completedCount,
       })),
       combatAchievementTiers: result.combatAchievementTiers,
       combatAchievementVarps: result.combatAchievementVarps?.varps ?? null,
-      items: result.items,
-      quests: result.quests,
-      skills: result.skills,
+      items: items.map(({ id, quantity }) => ({ id, quantity })),
+      quests: listQuests(result.playerQuests),
+      skills: listSkills(result.playerSkills),
     },
-    forceResync: result.forceResync,
-    gimGroupSize: result.gimGroupSize,
+    account: result,
   };
 }
 
@@ -200,8 +219,7 @@ export async function getProfileUpdates(
 ): Promise<ProfileUpdates> {
   // Try KV cache first, fall back to lightweight DB query
   let diffProfile: DiffProfile | null = null;
-  let forceResync = false;
-  let storedGimGroupSize: number | null = null;
+  let account: StoredAccount | null = null;
 
   try {
     diffProfile = await getDiffProfileFromCache(kv, input.id);
@@ -213,26 +231,18 @@ export async function getProfileUpdates(
   if (diffProfile) {
     // Validate cache against DB timestamp and check forceResync flag
     try {
-      const row = await db
-        .select({
-          updatedAt: accounts.updatedAt,
-          forceResync: accounts.forceResync,
-          gimGroupSize: accounts.gimGroupSize,
-        })
-        .from(accounts)
-        .where(eq(accounts.id, input.id))
-        .limit(1);
+      account =
+        (await db.query.accounts.findFirst({
+          where: eq(accounts.id, input.id),
+          columns: STORED_ACCOUNT_COLUMNS,
+        })) ?? null;
 
-      const dbRow = row[0];
-      forceResync = dbRow?.forceResync ?? false;
-      storedGimGroupSize = dbRow?.gimGroupSize ?? null;
-
-      if (!dbRow?.updatedAt || dbRow.updatedAt !== diffProfile.updatedAt) {
+      if (account?.updatedAt !== diffProfile.updatedAt) {
         // Cache is inconsistent with DB — discard and fetch fresh
         console.log({
           event: "diff_cache_invalid",
           account_id: input.id,
-          db_updated_at: dbRow?.updatedAt ?? null,
+          db_updated_at: account?.updatedAt ?? null,
           cache_updated_at: diffProfile.updatedAt,
         });
         diffProfile = null;
@@ -248,8 +258,7 @@ export async function getProfileUpdates(
 
     if (result) {
       diffProfile = result.diffProfile;
-      forceResync = result.forceResync;
-      storedGimGroupSize = result.gimGroupSize;
+      account = result.account;
 
       try {
         await setDiffProfileCache(kv, input.id, diffProfile);
@@ -260,15 +269,19 @@ export async function getProfileUpdates(
     }
   }
 
+  const forceResync = account?.forceResync ?? false;
+
   // Items can only be force resynced against a full clog payload — deleting
   // stored items missing from a partial autosync batch would wipe the log.
   const fullItemPayload = isFullItemPayload(input.items);
-  const itemsForceResynced = forceResync && fullItemPayload;
+  const itemsForceResynced =
+    (account?.forceResyncItems ?? false) && fullItemPayload;
 
-  if (forceResync) {
+  if (forceResync || itemsForceResynced) {
     console.log({
       event: "force_resync",
       account_id: input.id,
+      profile_force_resynced: forceResync,
       items_force_resynced: itemsForceResynced,
     });
   }
@@ -280,11 +293,19 @@ export async function getProfileUpdates(
     itemsMayLower: itemsForceResynced || fullItemPayload,
     username: input.username,
     pendingUsername: null,
+    reportedName: input.username,
+    lastReportedName:
+      account?.reportedName ??
+      account?.pendingUsername ??
+      account?.username ??
+      null,
+    totalsDay: account && getTotalsDay(account),
+    today: getToday(),
     accountType: input.accountType,
     clan: input.clan,
     groupName: input.groupName,
     gimGroupSize: normalizeGimGroupSize(input.accountType, input.gimGroupSize),
-    storedGimGroupSize,
+    storedGimGroupSize: account?.gimGroupSize ?? null,
     achievementDiaryTiers: getAchievementDiaryTierUpdates({
       newData: input.achievementDiaryTiers,
       oldData: diffProfile?.achievementDiaryTiers || [],
@@ -562,6 +583,8 @@ export function getItemDeltaUpdates({
 // completing the quest again.
 export const RENAMED_QUEST_IDS = new Map<number, number>([[17229, 21]]);
 
+const QUEST_STATES = new Set<number>(Object.values(QuestState));
+
 export function getQuestUpdates({
   newData,
   oldData,
@@ -579,7 +602,7 @@ export function getQuestUpdates({
     const newState =
       newData[quest.id] ??
       (previousId !== undefined ? newData[previousId] : undefined);
-    if (newState === undefined) {
+    if (newState === undefined || !QUEST_STATES.has(newState)) {
       continue;
     }
 

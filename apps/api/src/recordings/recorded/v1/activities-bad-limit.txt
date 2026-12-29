@@ -1,0 +1,25 @@
+GET /v1/accounts/alice/activities?limit=1000
+400
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+content-type: application/json
+
+{
+  "error": {
+    "issues": [
+      {
+        "code": "too_big"
+        "exact": false
+        "inclusive": true
+        "maximum": 50
+        "message": "Number must be less than or equal to 50"
+        "path": ["limit"]
+        "type": "number"
+      }
+    ]
+    "name": "ZodError"
+  }
+  "success": false
+}
+
+rate limit v1 for 192.0.2.1

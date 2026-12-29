@@ -24,6 +24,19 @@ const CombatAchievementTierCompletedData = z.object({
   tierId: z.number().openapi({ description: "Combat achievement tier ID" }),
 });
 
+const CombatAchievementTierReachedData = z.object({
+  tierId: z.number().openapi({
+    description:
+      "Combat achievement tier ID whose points threshold the player reached",
+  }),
+});
+
+const CombatAchievementTaskCompletedData = z.object({
+  taskIndex: z.number().openapi({
+    description: "Task index, as in the combat achievement tasks endpoint",
+  }),
+});
+
 const QuestCompletedData = z.object({
   questId: z.number().openapi({ description: "Quest ID" }),
 });
@@ -38,6 +51,21 @@ const XpMilestoneData = z.object({
 const ValuableDropData = z.object({
   itemId: z.number().openapi({ description: "Item ID" }),
   value: z.number().openapi({ description: "Estimated value in gold pieces" }),
+});
+
+const PetObtainedData = z.object({
+  itemId: z.number().openapi({ description: "Collection log item ID" }),
+  count: z.number().openapi({
+    description:
+      "1 for a first pet, which also has a new_item_obtained activity. For a duplicate, how many of the pet the player has now obtained",
+  }),
+});
+
+const KcMilestoneData = z.object({
+  boss: z
+    .string()
+    .openapi({ description: "Boss or activity name on the hiscores" }),
+  kc: z.number().openapi({ description: "Kill count milestone reached" }),
 });
 
 // --- Activity variant factories ---
@@ -112,6 +140,16 @@ const CombatTierCompletedActivity = activityVariant(
   CombatAchievementTierCompletedData,
   "CombatTierCompletedActivity",
 );
+const CombatTierReachedActivity = activityVariant(
+  "combat_achievement_tier_reached",
+  CombatAchievementTierReachedData,
+  "CombatTierReachedActivity",
+);
+const CombatTaskCompletedActivity = activityVariant(
+  "combat_achievement_task_completed",
+  CombatAchievementTaskCompletedData,
+  "CombatTaskCompletedActivity",
+);
 const QuestCompletedActivity = activityVariant(
   "quest_completed",
   QuestCompletedData,
@@ -127,6 +165,18 @@ const ValuableDropActivity = activityVariant(
   "valuable_drop",
   ValuableDropData,
   "ValuableDropActivity",
+);
+
+const PetObtainedActivity = activityVariant(
+  "pet_obtained",
+  PetObtainedData,
+  "PetObtainedActivity",
+);
+
+const KcMilestoneActivity = activityVariant(
+  "kc_milestone",
+  KcMilestoneData,
+  "KcMilestoneActivity",
 );
 
 // --- Clan activity variants ---
@@ -151,6 +201,16 @@ const CombatTierCompletedClanActivity = clanActivityVariant(
   CombatAchievementTierCompletedData,
   "CombatTierCompletedClanActivity",
 );
+const CombatTierReachedClanActivity = clanActivityVariant(
+  "combat_achievement_tier_reached",
+  CombatAchievementTierReachedData,
+  "CombatTierReachedClanActivity",
+);
+const CombatTaskCompletedClanActivity = clanActivityVariant(
+  "combat_achievement_task_completed",
+  CombatAchievementTaskCompletedData,
+  "CombatTaskCompletedClanActivity",
+);
 const QuestCompletedClanActivity = clanActivityVariant(
   "quest_completed",
   QuestCompletedData,
@@ -172,6 +232,18 @@ const ValuableDropClanActivity = clanActivityVariant(
   "ValuableDropClanActivity",
 );
 
+const PetObtainedClanActivity = clanActivityVariant(
+  "pet_obtained",
+  PetObtainedData,
+  "PetObtainedClanActivity",
+);
+
+const KcMilestoneClanActivity = clanActivityVariant(
+  "kc_milestone",
+  KcMilestoneData,
+  "KcMilestoneClanActivity",
+);
+
 // --- Discriminated unions ---
 
 export const ActivityDataSchema = z.discriminatedUnion("type", [
@@ -179,10 +251,14 @@ export const ActivityDataSchema = z.discriminatedUnion("type", [
   NewItemObtainedActivity,
   DiaryTierCompletedActivity,
   CombatTierCompletedActivity,
+  CombatTierReachedActivity,
+  CombatTaskCompletedActivity,
   QuestCompletedActivity,
   MaxedActivity,
   XpMilestoneActivity,
   ValuableDropActivity,
+  PetObtainedActivity,
+  KcMilestoneActivity,
 ]);
 
 export type Activity = z.infer<typeof ActivityDataSchema>;
@@ -192,10 +268,14 @@ export const ClanActivitySchema = z.discriminatedUnion("type", [
   NewItemObtainedClanActivity,
   DiaryTierCompletedClanActivity,
   CombatTierCompletedClanActivity,
+  CombatTierReachedClanActivity,
+  CombatTaskCompletedClanActivity,
   QuestCompletedClanActivity,
   MaxedClanActivity,
   XpMilestoneClanActivity,
   ValuableDropClanActivity,
+  PetObtainedClanActivity,
+  KcMilestoneClanActivity,
 ]);
 
 export type ClanActivity = z.infer<typeof ClanActivitySchema>;
@@ -237,3 +317,9 @@ export const ClanActivitiesResponseSchema = z
       .openapi({ description: "Whether results exist before this page" }),
   })
   .openapi("ClanActivitiesResponse");
+
+// A group's activities name their player, just like a clan's.
+export type GroupActivity = ClanActivity;
+
+export const GroupActivitiesResponseSchema =
+  ClanActivitiesResponseSchema.openapi("GroupActivitiesResponse");

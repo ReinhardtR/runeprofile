@@ -5,7 +5,10 @@ import { z } from "zod";
 import { accounts, drizzle, lower } from "@runeprofile/db";
 import {
   AccountTypes,
+  ActivityEvent,
+  MAX_SKILL_XP,
   ValuableDropEventSchema,
+  readClientVariables,
   resolveAccountType,
 } from "@runeprofile/runescape";
 
@@ -17,8 +20,11 @@ import { deleteActivity } from "~/lib/activity-log/delete-activity";
 import { getActivities } from "~/lib/activity-log/get-activities";
 import {
   bossRecordsInputSchema,
-  upsertBossRecords,
+  recordBossRecords,
 } from "~/lib/boss-records/boss-records";
+import { checkHiscoreKillCounts } from "~/lib/boss-records/hiscore-checks";
+import { canEditClanPage } from "~/lib/clan/clan-page";
+import { recordClanReport } from "~/lib/clan/clan-reports";
 import { getCollectionLogPage } from "~/lib/collection-log/get-collection-log-page";
 import {
   RuneProfileAccountNotFoundError,
@@ -26,6 +32,11 @@ import {
   RuneProfileFileNotFoundError,
 } from "~/lib/errors";
 import { newRouter } from "~/lib/helpers";
+import {
+  finishLastDay,
+  getToday,
+  getTotalsDay,
+} from "~/lib/history/player-history";
 import {
   detectItemDiscrepancies,
   storeItemDiscrepancy,
@@ -44,6 +55,7 @@ import {
   cascadeFreedName,
   isUsernameUniqueViolation,
   resolveUsername,
+  settleNameClaim,
 } from "~/lib/profiles/resolve-username";
 import { searchProfiles } from "~/lib/profiles/search-profiles";
 import { setDefaultClogPage } from "~/lib/profiles/set-default-clog-page";
@@ -68,6 +80,16 @@ const searchRateLimiter = rateLimiter<{ Bindings: Env }>({
   message: { code: "RateLimitExceeded", message: "Too many requests" },
   statusCode: 429,
 });
+
+// Raw values of the varps and varbits the manifest lists, by id.
+const variablesSchema = z.record(
+  z.string(),
+  z.number().int().min(-2_147_483_648).max(2_147_483_647),
+);
+const clientVariablesSchema = {
+  varps: variablesSchema.optional(),
+  varbits: variablesSchema.optional(),
+};
 
 export const profilesRouter = newRouter()
   .get(
@@ -108,9 +130,11 @@ export const profilesRouter = newRouter()
           username: true,
           accountType: true,
           clanName: true,
+          clanRank: true,
           createdAt: true,
           updatedAt: true,
         },
+        with: { supporter: { columns: { isClanEditor: true } } },
       });
 
       if (!account) {
@@ -122,6 +146,8 @@ export const profilesRouter = newRouter()
           username: account.username,
           accountType: AccountTypes[account.accountType]?.name ?? "Normal",
           clanName: account.clanName,
+          // Decides if the plugin shows its button for it.
+          canCustomizeClan: canEditClanPage(account),
           createdAt: account.createdAt,
           updatedAt: account.updatedAt,
         },
@@ -268,18 +294,26 @@ export const profilesRouter = newRouter()
             rank: z.number(),
             icon: z.number(),
             title: z.string(),
+            // From plugin versions that report them. Never worth failing a sync.
+            joinedOn: z.string().date().optional().catch(undefined),
+            owner: z.string().trim().min(1).max(20).optional().catch(undefined),
           })
           .optional(),
         eventSource: z.string().optional(),
         groupName: z.string().optional(),
         gimGroupSize: z.number().int().optional(),
-        achievementDiaryTiers: z.array(
-          z.object({
-            areaId: z.number(),
-            tierIndex: z.number(),
-            completedCount: z.number(),
-          }),
-        ),
+        ...clientVariablesSchema,
+        // Plugin versions that send client variables leave out the diary tiers
+        // and combat achievement varps, which are read from those instead.
+        achievementDiaryTiers: z
+          .array(
+            z.object({
+              areaId: z.number(),
+              tierIndex: z.number(),
+              completedCount: z.number(),
+            }),
+          )
+          .default([]),
         combatAchievementTiers: z
           .record(z.coerce.number(), z.number())
           .optional(),
@@ -289,7 +323,8 @@ export const profilesRouter = newRouter()
         items: z.record(z.coerce.number(), z.number()),
         itemDeltas: z.record(z.coerce.number(), z.number()).optional(),
         quests: z.record(z.coerce.number(), z.number()),
-        skills: z.record(z.string(), z.number()),
+        // The game stops counting at the maximum, private servers don't.
+        skills: z.record(z.string(), z.number().max(MAX_SKILL_XP)),
         // From RuneLite's Chat Commands plugin, on plugin versions that send it.
         ...bossRecordsInputSchema,
       }),
@@ -298,10 +333,20 @@ export const profilesRouter = newRouter()
       const db = drizzle(c.env.HYPERDRIVE);
       const bucket = c.env.BUCKET;
       const kv = c.env.KV;
-      const { hardcoreMain, killCounts, personalBests, ...input } =
+      const { hardcoreMain, personalBests, varps, varbits, ...input } =
         c.req.valid("json");
+      const variables = readClientVariables({ varps, varbits });
+      const killCounts = { ...input.killCounts, ...variables.killCounts };
       const data = {
         ...input,
+        achievementDiaryTiers:
+          variables.achievementDiaryTiers.length > 0
+            ? variables.achievementDiaryTiers
+            : input.achievementDiaryTiers,
+        combatAchievementVarps: {
+          ...input.combatAchievementVarps,
+          ...variables.combatAchievementVarps,
+        },
         accountType: resolveAccountType(input.accountType, hardcoreMain),
       };
 
@@ -314,44 +359,29 @@ export const profilesRouter = newRouter()
 
       const runUpdate = async () => {
         const profileUpdates = await getProfileUpdates(db, kv, data);
+        await finishLastDay(
+          db,
+          data.id,
+          profileUpdates.totalsDay,
+          profileUpdates.today,
+        );
         const resolution = await resolveUsername(db, bucket, kv, {
           id: data.id,
           reportedUsername: data.username,
           currentUsername: profileUpdates.currentProfile?.username ?? null,
-          provesOwnership: async (holder) => {
-            const verdict = await verifyNameOwnership(db, kv, {
-              name: data.username,
-              claimant: {
-                id: data.id,
-                accountType: data.accountType,
-                skills: data.skills,
-              },
-              holder,
-            }).catch((error) => {
-              // Never fail a sync over this; the claim just stays parked.
-              console.error("Failed to verify name ownership:", error);
-              return { proven: false, reason: "error" } as const;
-            });
-            logFields(c, {
-              name_check: verdict.proven ? verdict.evidence : verdict.reason,
-            });
-            return verdict.proven;
-          },
         });
         const updates = {
           ...profileUpdates,
           username: resolution.username,
           pendingUsername: resolution.pendingUsername,
         };
-        const activities = updates.forceResync
-          ? []
-          : checkActivityEvents(updates);
-        const { updatedAt, appliedItemDeltas } = await updateProfile(
-          db,
-          bucket,
-          updates,
-          activities,
-        );
+        const { updatedAt, appliedItemDeltas, activities } =
+          await updateProfile(
+            db,
+            bucket,
+            updates,
+            updates.forceResync ? [] : checkActivityEvents(updates),
+          );
         return {
           updates,
           resolution,
@@ -373,8 +403,13 @@ export const profilesRouter = newRouter()
           await deleteDiffProfileCache(kv, data.id);
           result = await runUpdate();
         }
-        const { updates, resolution, activities, updatedAt, appliedItemDeltas } =
-          result;
+        const {
+          updates,
+          resolution,
+          activities,
+          updatedAt,
+          appliedItemDeltas,
+        } = result;
 
         // A delta only applies to an item already known to be obtained, so a
         // shortfall means the loot feed saw a tracked item the collection log
@@ -394,9 +429,22 @@ export const profilesRouter = newRouter()
 
         // Outside the profile transaction: losing these must never fail a sync.
         try {
-          await upsertBossRecords(db, data.id, { killCounts, personalBests });
+          const milestones = await recordBossRecords(
+            db,
+            data.id,
+            { killCounts, personalBests },
+            { forceResync: updates.forceResync },
+          );
+          activities.push(...milestones);
         } catch (err) {
           console.error("Failed to store boss records:", err);
+        }
+        if (data.clan) {
+          c.executionCtx.waitUntil(
+            recordClanReport(db, data.id, data.clan).catch((err) => {
+              console.error("Failed to store the clan report:", err);
+            }),
+          );
         }
         logFields(c, {
           username: updates.username,
@@ -415,21 +463,57 @@ export const profilesRouter = newRouter()
         }
 
         // Update diff cache after successful write
-        c.executionCtx.waitUntil(
-          setDiffProfileCache(
-            kv,
-            data.id,
-            buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
-              ...updates,
-              combatAchievementVarps: updates.combatAchievementVarps.newVarps,
-              // Delta rows carry their post-update quantity, which the cache
-              // needs to stay consistent with the database
-              items: [...updates.items, ...appliedItemDeltas],
-            }),
-          ).catch((err) => {
-            console.error("Failed to update diff cache:", err);
+        const cacheUpdated = setDiffProfileCache(
+          kv,
+          data.id,
+          buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
+            ...updates,
+            combatAchievementVarps: updates.combatAchievementVarps.newVarps,
+            // Delta rows carry their post-update quantity, which the cache
+            // needs to stay consistent with the database
+            items: [...updates.items, ...appliedItemDeltas],
           }),
-        );
+        ).catch((err) => {
+          console.error("Failed to update diff cache:", err);
+        });
+        c.executionCtx.waitUntil(cacheUpdated);
+
+        // Asks the hiscores and Wise Old Man who owns a contested name. Only
+        // after the update, which must never wait on either site; and after
+        // the cache write, which would otherwise bring the old name back.
+        if (updates.pendingUsername) {
+          const claim = {
+            id: data.id,
+            username: updates.username,
+            pendingUsername: updates.pendingUsername,
+          };
+          c.executionCtx.waitUntil(
+            cacheUpdated
+              .then(() =>
+                settleNameClaim(db, bucket, kv, claim, async (holder) => {
+                  const verdict = await verifyNameOwnership(db, kv, {
+                    name: claim.pendingUsername,
+                    claimant: {
+                      id: data.id,
+                      accountType: data.accountType,
+                      skills: data.skills,
+                    },
+                    holder,
+                  });
+                  console.log({
+                    event: "name_check",
+                    account_id: data.id,
+                    result: verdict.proven ? verdict.evidence : verdict.reason,
+                  });
+                  return verdict.proven;
+                }),
+              )
+              .catch((err) => {
+                // The claim just stays parked.
+                console.error("Failed to settle name claim:", err);
+              }),
+          );
+        }
 
         // Detect and store item discrepancies (runs in background)
         const discrepancy = detectItemDiscrepancies(
@@ -444,19 +528,35 @@ export const profilesRouter = newRouter()
           );
         }
 
-        if (activities.length > 0) {
+        const post = async (events: ActivityEvent[]) => {
+          if (events.length === 0) return;
+          await sendActivityMessages({
+            db,
+            discordToken: c.env.DISCORD_TOKEN,
+            discordApplicationId: c.env.DISCORD_APPLICATION_ID,
+            activities: events,
+            accountId: data.id,
+            rsn: updates.username,
+            accountType: AccountTypes[data.accountType],
+            clanName: data.clan?.name ?? null,
+            bucket: c.env.BUCKET,
+            kv: c.env.KV,
+          });
+        };
+        const posted = post(activities);
+        c.executionCtx.waitUntil(posted);
+
+        if (!updates.forceResync) {
           c.executionCtx.waitUntil(
-            sendActivityMessages({
-              db,
-              discordToken: c.env.DISCORD_TOKEN,
-              discordApplicationId: c.env.DISCORD_APPLICATION_ID,
-              activities,
-              accountId: data.id,
-              rsn: updates.username,
-              accountType: AccountTypes[data.accountType],
-              clanName: data.clan?.name ?? null,
-              bucket: c.env.BUCKET,
-            }),
+            checkHiscoreKillCounts(db, kv, { ...data, killCounts })
+              .then(async (milestones) => {
+                // One at a time: drawing cards side by side runs out of memory.
+                await posted.catch(() => {});
+                await post(milestones);
+              })
+              .catch((err) => {
+                console.error("Failed to check the hiscores:", err);
+              }),
           );
         }
       } catch (error) {
@@ -473,21 +573,55 @@ export const profilesRouter = newRouter()
     "/boss-records",
     validator(
       "json",
-      z.object({ id: accountIdSchema, ...bossRecordsInputSchema }),
+      z.object({
+        id: accountIdSchema,
+        ...clientVariablesSchema,
+        ...bossRecordsInputSchema,
+      }),
     ),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
-      const { id, killCounts, personalBests } = c.req.valid("json");
+      const { id, killCounts, personalBests, varps, varbits } =
+        c.req.valid("json");
 
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, id),
-        columns: { id: true },
+        columns: {
+          username: true,
+          accountType: true,
+          clanName: true,
+          totalsDay: true,
+          updatedAt: true,
+        },
       });
       if (!account) {
         throw RuneProfileAccountNotFoundError;
       }
 
-      await upsertBossRecords(db, id, { killCounts, personalBests });
+      await finishLastDay(db, id, getTotalsDay(account), getToday());
+      const milestones = await recordBossRecords(db, id, {
+        killCounts: {
+          ...killCounts,
+          ...readClientVariables({ varps, varbits }).killCounts,
+        },
+        personalBests,
+      });
+      if (milestones.length > 0) {
+        c.executionCtx.waitUntil(
+          sendActivityMessages({
+            db,
+            discordToken: c.env.DISCORD_TOKEN,
+            discordApplicationId: c.env.DISCORD_APPLICATION_ID,
+            activities: milestones,
+            accountId: id,
+            rsn: account.username,
+            accountType: AccountTypes[account.accountType],
+            clanName: account.clanName,
+            bucket: c.env.BUCKET,
+            kv: c.env.KV,
+          }),
+        );
+      }
 
       return c.json({ message: "Boss records updated" }, STATUS.OK);
     },
@@ -557,6 +691,7 @@ export const profilesRouter = newRouter()
             accountType: AccountTypes[account.accountType],
             clanName: account.clanName,
             bucket: c.env.BUCKET,
+            kv: c.env.KV,
           });
         })(),
       );

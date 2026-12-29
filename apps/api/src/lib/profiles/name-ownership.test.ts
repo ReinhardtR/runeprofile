@@ -4,6 +4,7 @@ import { Database } from "@runeprofile/db";
 import {
   HARDCORE_MAIN_ACCOUNT_TYPE_ID,
   HiscoreData,
+  SKILLS,
 } from "@runeprofile/runescape";
 
 import {
@@ -104,12 +105,10 @@ describe("verifyNameOwnership", () => {
       get: async () => (options.checkedRecently ? "x" : null),
       put,
     } as unknown as KVNamespace;
-    const rows = Object.entries(options.holder ?? BEHIND).map(([name, xp]) => ({
-      name,
-      xp,
-    }));
+    const holder: Record<string, number> = options.holder ?? BEHIND;
+    const xp = SKILLS.map((name) => holder[name] ?? -1);
     const db = {
-      select: () => ({ from: () => ({ where: async () => rows }) }),
+      query: { playerSkills: { findFirst: async () => ({ xp }) } },
     } as unknown as Database;
 
     return verifyNameOwnership(db, kv, {

@@ -1,0 +1,6 @@
+GET /clan-images/20000000-0000-4000-8000-000000000001.png
+404
+access-control-allow-origin: *
+content-type: application/json
+
+{"code": "FileNotFound", "message": "File not found."}

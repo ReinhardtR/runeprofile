@@ -8,11 +8,11 @@ import {
   GuideList,
   GuideParagraph,
   GuideTable,
-  type LegalSection,
   LegalPage,
+  type LegalSection,
 } from "~/features/info";
 
-const LAST_UPDATED = "2 August 2026";
+const LAST_UPDATED = "28 December 2026";
 
 export const Route = createFileRoute("/legal/privacy")({
   component: RouteComponent,
@@ -68,14 +68,30 @@ const SECTIONS: LegalSection[] = [
             your RuneScape username and account type (main, ironman, hardcore,
             and so on);
           </li>
-          <li>your clan name, rank, title and icon, and your group name;</li>
-          <li>skill experience, quest progress and achievement diary progress;</li>
+          <li>
+            your clan name, rank, title and icon, the day you joined the clan,
+            the name of its owner, and your group name;
+          </li>
+          <li>
+            skill experience, quest progress and achievement diary progress;
+          </li>
           <li>combat achievement progress;</li>
           <li>collection log items and their quantities;</li>
-          <li>valuable drops you record through the plugin; and</li>
+          <li>
+            boss kill counts and personal bests stored by RuneLite&apos;s Chat
+            Commands plugin;
+          </li>
+          <li>valuable drops you record through the plugin;</li>
+          <li>
+            how your skill experience and boss kill counts changed from day to
+            day, and the names your account had since we started keeping track;
+            and
+          </li>
           <li>
             an activity history derived from the changes between updates (level
-            ups, new collection log items, completed quests and so on).
+            ups, new collection log items, kill count milestones, completed
+            quests and so on). If the plugin has no kill counts to send, they
+            are looked up on the official hiscores.
           </li>
         </GuideList>
         <GuideCallout variant="warning" title="This data is public">
@@ -169,7 +185,9 @@ const SECTIONS: LegalSection[] = [
           RuneProfile does not use advertising, third-party analytics, tracking
           pixels or tracking cookies. The website stores one thing in your
           browser's local storage - which site-wide notices you have dismissed -
-          which never leaves your device.
+          which never leaves your device. If you log in to change how your
+          profile looks, a cookie keeps you logged in for 7 days, and the look
+          you are trying out is kept in that browser tab.
         </GuideParagraph>
       </>
     ),
@@ -184,7 +202,9 @@ const SECTIONS: LegalSection[] = [
           <li>display profiles, clans and groups on the website;</li>
           <li>serve the public API;</li>
           <li>generate activity messages for the Discord bot;</li>
-          <li>build hiscores and similar aggregate views of public data; and</li>
+          <li>
+            build hiscores and similar aggregate views of public data; and
+          </li>
           <li>keep the service secure, available and free of abuse.</li>
         </GuideList>
         <GuideParagraph>
@@ -221,9 +241,11 @@ const SECTIONS: LegalSection[] = [
             .
           </li>
           <li>
-            <b className="text-secondary-foreground">Ko-fi</b> - voluntary
-            donations. Payments go to Ko-fi directly; RuneProfile never sees
-            your payment details.
+            <b className="text-secondary-foreground">Patreon</b> - memberships.
+            Payments go to Patreon directly; RuneProfile never sees your payment
+            details. If you connect your Patreon to a profile, RuneProfile
+            stores your Patreon user id and membership tier with it, and nothing
+            else from your Patreon account. Disconnecting removes both.
           </li>
         </GuideList>
         <GuideParagraph>
@@ -239,17 +261,21 @@ const SECTIONS: LegalSection[] = [
     content: (
       <GuideList>
         <li>
-          <b className="text-secondary-foreground">Profile data</b> is kept until
-          the profile is deleted. Each update overwrites the previous state.
+          <b className="text-secondary-foreground">Profile data</b> is kept
+          until the profile is deleted. Each update overwrites the previous
+          state, except for the history of your experience, kill counts and
+          names.
         </li>
         <li>
           <b className="text-secondary-foreground">Activity history</b> is kept
           alongside the profile and is removed when the profile is deleted.
         </li>
         <li>
-          <b className="text-secondary-foreground">Discord watches and
-          settings</b> are kept until the watch is removed, the channel is
-          deleted, or the bot is removed from the server.
+          <b className="text-secondary-foreground">
+            Discord watches and settings
+          </b>{" "}
+          are kept until the watch is removed, the channel is deleted, or the
+          bot is removed from the server.
         </li>
         <li>
           <b className="text-secondary-foreground">Request logs</b> are kept
@@ -272,7 +298,7 @@ const SECTIONS: LegalSection[] = [
             <b className="text-secondary-foreground">Delete your profile</b> -
             use the <b className="text-secondary-foreground">Delete Profile</b>{" "}
             button in the plugin's Profile tab. This permanently removes your
-            profile and its activity history. Once deleted, the Discord bot has
+            profile and all of its history. Once deleted, the Discord bot has
             nothing left to report about you.
           </li>
           <li>

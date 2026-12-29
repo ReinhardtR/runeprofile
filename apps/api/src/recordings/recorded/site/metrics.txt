@@ -1,0 +1,9 @@
+GET /metrics
+200
+cache-control: public, max-age=3600, stale-while-revalidate=300
+content-type: application/json
+vary: Origin
+
+{"totalAccounts": 4, "totalActivities": 5}
+
+edge cache put metrics-v2

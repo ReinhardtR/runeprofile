@@ -4,7 +4,11 @@ import * as t from "drizzle-orm/pg-core";
 import {
   ActivityEvent,
   ActivityEventTypeValue,
-  DiscordChannelSettings,
+  ClanLinks,
+  ClanPageStatus,
+  Cosmetics,
+  StoredDiscordChannelSettings,
+  SupportTier,
 } from "@runeprofile/runescape";
 
 import { createdAt, lower, updatedAt } from "./helpers";
@@ -15,6 +19,9 @@ export const accounts = t.pgTable(
     id: t.text().notNull().primaryKey(),
     username: t.text().notNull(),
     pendingUsername: t.text(),
+    // The name in the game at the last sync, also while someone else still has
+    // it here. Null until the first sync since we keep track of it.
+    reportedName: t.text(),
     accountType: t.integer().notNull(),
     banned: t.boolean().notNull().default(false),
     clanName: t.text(),
@@ -26,7 +33,14 @@ export const accounts = t.pgTable(
     // Null until a plugin version that reports it updates the profile.
     gimGroupSize: t.smallint(),
     defaultClogPage: t.text(),
+    // Makes the next sync replace what's stored, also with lower numbers, without
+    // logging activities. Items have their own switch: only a complete
+    // collection log can replace those, which can take many syncs to arrive.
     forceResync: t.boolean().notNull().default(false),
+    forceResyncItems: t.boolean().notNull().default(false),
+    // The day the stored XP and kill counts are from. `updatedAt` can't tell:
+    // it also changes when someone edits their profile. Null like above.
+    totalsDay: t.date({ mode: "string" }),
     updatedAt,
     createdAt,
   }),
@@ -50,13 +64,19 @@ export const accounts = t.pgTable(
 );
 export const accountsRelations = relations(accounts, ({ many, one }) => ({
   achievementDiaryTiers: many(achievementDiaryTiers),
+  playerDiaries: one(playerDiaries),
   combatAchievementTiers: many(combatAchievementTiers),
   combatAchievementVarps: one(combatAchievementVarps),
   bossRecords: one(bossRecords),
   items: many(items),
+  playerItems: one(playerItems),
   quests: many(quests),
+  playerQuests: one(playerQuests),
   skills: many(skills),
+  playerSkills: one(playerSkills),
   activities: many(activities),
+  supporter: one(supporters),
+  clanPage: one(clanPages),
 }));
 
 const account = () => accounts.id;
@@ -82,6 +102,28 @@ export const achievementDiariesRelations = relations(
     }),
   }),
 );
+
+/**
+ * A player's achievement diaries in one row: `counts[i]` tasks are done of
+ * `tiers[i]`, which is the area id * 10 + the tier. Not listed means none done.
+ * Took over from `achievement_diary_tiers`, which has a row per tier. That one is
+ * still written, so we can go back, but nothing reads it.
+ */
+export const playerDiaries = t.pgTable("player_diaries", {
+  accountId: t
+    .text()
+    .notNull()
+    .primaryKey()
+    .references(account, { onDelete: "cascade" }),
+  tiers: t.integer().array().notNull(),
+  counts: t.integer().array().notNull(),
+});
+export const playerDiariesRelations = relations(playerDiaries, ({ one }) => ({
+  account: one(accounts, {
+    fields: [playerDiaries.accountId],
+    references: [accounts.id],
+  }),
+}));
 
 export const combatAchievementTiers = t.pgTable(
   "combat_achievement_tiers",
@@ -124,6 +166,10 @@ export const bossRecords = t.pgTable("boss_records", {
   accountId: t.text().notNull().primaryKey().references(account),
   killCounts: t.jsonb().notNull().$type<Record<string, number>>(),
   personalBests: t.jsonb().notNull().$type<Record<string, number>>(),
+  // Highest kill count seen per boss from any source, by hiscore name. KC
+  // milestones are judged against it: `killCounts` can go down when a second
+  // computer with older counts syncs. Null until the first check.
+  highestKillCounts: t.jsonb().$type<Record<string, number>>(),
   updatedAt,
 });
 export const bossRecordsRelations = relations(bossRecords, ({ one }) => ({
@@ -155,6 +201,39 @@ export const itemsRelations = relations(items, ({ one }) => ({
   }),
 }));
 
+/**
+ * A player's collection log in one row, as three lists by item id: the i-th id,
+ * quantity and first logged date belong together. Took over from `items`, which
+ * has a row per item. That one is still written, so we can go back, and read for
+ * players without a row here and by the admin app. Only write it with the
+ * functions in `player-items.ts`.
+ */
+export const playerItems = t.pgTable(
+  "player_items",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    ids: t.integer().array().notNull(),
+    quantities: t.integer().array().notNull(),
+    loggedAt: t.timestamp({ mode: "string" }).array().notNull(),
+  },
+  (table) => [
+    t.check(
+      "player_items_same_length",
+      sql`cardinality(${table.ids}) = cardinality(${table.quantities}) and cardinality(${table.ids}) = cardinality(${table.loggedAt})`,
+    ),
+  ],
+);
+export const playerItemsRelations = relations(playerItems, ({ one }) => ({
+  account: one(accounts, {
+    fields: [playerItems.accountId],
+    references: [accounts.id],
+  }),
+}));
+
 export const quests = t.pgTable(
   "quests",
   {
@@ -171,6 +250,27 @@ export const questsRelations = relations(quests, ({ one }) => ({
   }),
 }));
 
+/**
+ * A player's quests in one row, by quest id. In neither list means not started.
+ * Took over from `quests`, which has a row per quest. That one is still written,
+ * so we can go back, but nothing reads it.
+ */
+export const playerQuests = t.pgTable("player_quests", {
+  accountId: t
+    .text()
+    .notNull()
+    .primaryKey()
+    .references(account, { onDelete: "cascade" }),
+  started: t.integer().array().notNull(),
+  finished: t.integer().array().notNull(),
+});
+export const playerQuestsRelations = relations(playerQuests, ({ one }) => ({
+  account: one(accounts, {
+    fields: [playerQuests.accountId],
+    references: [accounts.id],
+  }),
+}));
+
 export const skills = t.pgTable(
   "skills",
   {
@@ -183,6 +283,27 @@ export const skills = t.pgTable(
 export const skillsRelations = relations(skills, ({ one }) => ({
   account: one(accounts, {
     fields: [skills.accountId],
+    references: [accounts.id],
+  }),
+}));
+
+/**
+ * A player's XP in one row. A skill's place in the list is its number in
+ * `SKILL_METRICS` (@runeprofile/runescape), and -1 means there is no XP known.
+ * Took over from `skills`, which has a row per skill. That one is still written,
+ * so we can go back, but nothing reads it.
+ */
+export const playerSkills = t.pgTable("player_skills", {
+  accountId: t
+    .text()
+    .notNull()
+    .primaryKey()
+    .references(account, { onDelete: "cascade" }),
+  xp: t.integer().array().notNull(),
+});
+export const playerSkillsRelations = relations(playerSkills, ({ one }) => ({
+  account: one(accounts, {
+    fields: [playerSkills.accountId],
     references: [accounts.id],
   }),
 }));
@@ -298,10 +419,168 @@ export const discordChannelSettings = t.pgTable("discord_channel_settings", {
   channelId: t.text().notNull().primaryKey(),
   // Full per-channel settings document, validated against
   // DiscordChannelSettingsSchema (@runeprofile/runescape) on read/write.
-  settings: t.jsonb().notNull().$type<DiscordChannelSettings>(),
+  settings: t.jsonb().notNull().$type<StoredDiscordChannelSettings>(),
   updatedAt,
   createdAt,
 });
+
+/**
+ * Players who support RuneProfile, or did. Support is active while there is a
+ * Patreon tier, and forever for early supporters. The look stays saved when it
+ * ends, so it comes back if they return.
+ */
+export const supporters = t.pgTable(
+  "supporters",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    cosmetics: t.jsonb().notNull().default({}).$type<Cosmetics>(),
+    // Donated on Ko-fi before Patreon. Granted by hand in the admin app.
+    isEarlySupporter: t.boolean().notNull().default(false),
+    patreonUserId: t.text(),
+    // Null when the connected Patreon has no active paid membership.
+    patreonTier: t.text().$type<SupportTier>(),
+    // A Patreon covers two profiles but only one clan page. True on the profile
+    // whose clan page that is.
+    hasPatreonClanPage: t.boolean().notNull().default(false),
+    // Clan perks without a Patreon. Granted by hand in the admin app.
+    hasFreeClanPerks: t.boolean().notNull().default(false),
+    // May change the page of the clan they are in without being its owner. Also
+    // granted in the admin app, and doesn't include the perks themselves.
+    isClanEditor: t.boolean().notNull().default(false),
+    updatedAt,
+    createdAt,
+  },
+  (table) => [
+    t.index("supporters_patreon_user_id_index").on(table.patreonUserId),
+    t
+      .uniqueIndex("supporters_patreon_clan_page_unique_index")
+      .on(table.patreonUserId)
+      .where(sql`${table.hasPatreonClanPage}`),
+  ],
+);
+export const supportersRelations = relations(supporters, ({ one }) => ({
+  account: one(accounts, {
+    fields: [supporters.accountId],
+    references: [accounts.id],
+  }),
+}));
+
+/**
+ * What a clan's owner or editor put on their clan's page. It only shows once an admin
+ * approved it, and only while the account may still edit that clan's page and has
+ * clan perks: see `getClanPage` in the API.
+ */
+export const clanPages = t.pgTable(
+  "clan_pages",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    clanName: t.text().notNull(),
+    // Approval is for the clan, so later changes don't need it again. Blocked
+    // means an admin turned it down or took it off, and the owner can't edit.
+    status: t.text().notNull().default("pending").$type<ClanPageStatus>(),
+    // File names in the bucket, under clan-images/.
+    logo: t.text(),
+    banner: t.text(),
+    links: t.jsonb().notNull().default({}).$type<ClanLinks>(),
+    updatedAt,
+    createdAt,
+  },
+  (table) => [
+    // A clan has one page, also when a former owner's profile is out of date.
+    t
+      .uniqueIndex("clan_pages_approved_clan_name_unique_index")
+      .on(lower(table.clanName))
+      .where(sql`${table.status} = 'approved'`),
+  ],
+);
+export const clanPagesRelations = relations(clanPages, ({ one }) => ({
+  account: one(accounts, {
+    fields: [clanPages.accountId],
+    references: [accounts.id],
+  }),
+}));
+
+/**
+ * Access to one profile's settings on the website: one-time links the plugin
+ * asks for, and the browser sessions they turn into. Only hashes are stored.
+ */
+export const profileTokens = t.pgTable(
+  "profile_tokens",
+  {
+    tokenHash: t.text().notNull().primaryKey(),
+    kind: t.text().notNull().$type<"link" | "session">(),
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    expiresAt: t.timestamp({ mode: "string" }).notNull(),
+    createdAt,
+  },
+  (table) => [
+    t.index("profile_tokens_account_id_index").on(table.accountId),
+    t.index("profile_tokens_expires_at_index").on(table.expiresAt),
+  ],
+);
+
+/**
+ * How a player's XP and kill counts changed over time. One row per month, with
+ * only what changed: the i-th day, metric and total belong together. Day 0 is
+ * everything that was known when the month began, so any date needs just the
+ * last row up to it. Written once a day at most: see `finishLastDay` in the API.
+ * A player's last day isn't in here until the next one begins: `player_skills`
+ * and `boss_records` have it, and `accounts.totalsDay` says which day it is.
+ */
+export const playerHistory = t.pgTable(
+  "player_history",
+  {
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    /** The first day of it. */
+    month: t.date({ mode: "string" }).notNull(),
+    days: t.smallint().array().notNull(),
+    /** See `getMetricTotals` in @runeprofile/runescape. */
+    metrics: t.smallint().array().notNull(),
+    totals: t.integer().array().notNull(),
+  },
+  (table) => [t.primaryKey({ columns: [table.accountId, table.month] })],
+);
+
+/** When a player got another name in the game: see `recordNameChange`. */
+export const nameChanges = t.pgTable(
+  "name_changes",
+  {
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    oldName: t.text().notNull(),
+    newName: t.text().notNull(),
+    /** When we noticed, so the first sync after it. */
+    changedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [t.primaryKey({ columns: [table.accountId, table.changedAt] })],
+);
+
+/**
+ * What the game told each player about their clan, one row per clan name they
+ * reported. The day they joined should stay the same when a clan is renamed, so
+ * several members with the same day under two names point to a rename. One member
+ * isn't enough: they can leave a clan and join another on the same day.
+ */
+export const clanReports = t.pgTable(
+  "clan_reports",
+  {
+    accountId: t.text().notNull().references(account, { onDelete: "cascade" }),
+    clanName: t.text().notNull(),
+    joinedOn: t.date({ mode: "string" }),
+    ownerName: t.text(),
+    firstReportedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+    /** At most a day behind the last sync, so not every sync writes here. */
+    reportedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+  },
+  (table) => [t.primaryKey({ columns: [table.accountId, table.clanName] })],
+);
 
 // API key management
 export const apiKeys = t.pgTable(

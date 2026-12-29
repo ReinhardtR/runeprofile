@@ -20,9 +20,11 @@ import {
   CombatAchievementTaskCompletedEventSchema,
   CombatAchievementTierCompletedEventSchema,
   CombatAchievementTierReachedEventSchema,
+  KcMilestoneEventSchema,
   LevelUpEventSchema,
   MaxedEventSchema,
   NewItemObtainedEventSchema,
+  PetObtainedEventSchema,
   QuestCompletedEventSchema,
   ValuableDropEventSchema,
   XpMilestoneEventSchema,
@@ -43,6 +45,8 @@ const ActivitySchemas = {
   [ActivityEventType.MAXED]: MaxedEventSchema,
   [ActivityEventType.XP_MILESTONE]: XpMilestoneEventSchema,
   [ActivityEventType.VALUABLE_DROP]: ValuableDropEventSchema,
+  [ActivityEventType.PET_OBTAINED]: PetObtainedEventSchema,
+  [ActivityEventType.KC_MILESTONE]: KcMilestoneEventSchema,
 } as const;
 
 interface DynamicActivityFormProps {

@@ -8,16 +8,25 @@ import {
   clanActivities,
   combatAchievementTiers,
   combatAchievementVarps,
+  increasePlayerItems,
   items,
   quests,
+  removePlayerItems,
+  savePlayerItems,
   skills,
+  startSavingItems,
   withValues,
 } from "@runeprofile/db";
 import { buildConflictUpdateColumns } from "@runeprofile/db";
 import { ActivityEvent } from "@runeprofile/runescape";
 
+import { checkDuplicatePetEvents } from "~/lib/activity-log/check-activity-events";
+import { recordNameChange } from "~/lib/history/name-changes";
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
+import { savePlayerDiaries } from "~/lib/profiles/player-diaries";
+import { savePlayerQuests } from "~/lib/profiles/player-quests";
+import { savePlayerSkills } from "~/lib/profiles/player-skills";
 
 export async function updateProfile(
   db: Database,
@@ -28,6 +37,8 @@ export async function updateProfile(
   updatedAt: string;
   /** Resulting quantities of the items a delta was applied to. */
   appliedItemDeltas: Array<{ id: number; quantity: number }>;
+  /** Everything recorded: the given events plus any duplicate pets. */
+  activities: ActivityEvent[];
 }> {
   const accountId = updates.id;
 
@@ -86,7 +97,7 @@ export async function updateProfile(
     }
   }
 
-  const appliedItemDeltas: Array<{ id: number; quantity: number }> = [];
+  let appliedItemDeltas: Array<{ id: number; quantity: number }> = [];
 
   const questsValues: Array<InferInsertModel<typeof quests>> =
     updates.quests.map((quest) => ({
@@ -102,37 +113,32 @@ export async function updateProfile(
       xp: skill.xp,
     }));
 
-  const activitiesValues: Array<InferInsertModel<typeof activities>> =
-    activityEvents.map((activity) => ({
-      id: crypto.randomUUID(),
-      accountId,
-      type: activity.type,
-      data: activity.data,
-    }));
-
   // The plugin reports "no clan" as an empty-string clan name — normalize to
   // null so '' never reaches the database (empty-string clan names previously
   // accumulated in accounts and bloated the clan_activities indexes).
   const clanName = updates.clan?.name || null;
 
-  const clanActivitiesValues: Array<InferInsertModel<typeof clanActivities>> =
-    clanName
-      ? activitiesValues.map((activity) => ({
-          activityId: activity.id,
-          clanName: clanName.toLowerCase(),
-          activityType: activity.type,
-        }))
-      : [];
-
   let resultUpdatedAt: string | undefined;
+  let recordedActivities = activityEvents;
 
   await db.transaction(async (tx) => {
+    if (updates.lastReportedName !== null) {
+      await recordNameChange(tx, accountId, {
+        last: updates.lastReportedName,
+        reported: updates.reportedName,
+      });
+    }
+    if (updates.items.length > 0 || updates.itemDeltas.length > 0) {
+      await startSavingItems(tx, accountId);
+    }
+
     await Promise.all([
       tx
         .update(accounts)
         .set({
           username: updates.username,
           pendingUsername: updates.pendingUsername,
+          reportedName: updates.reportedName,
           accountType: updates.accountType,
           ...(updates.clan !== undefined && {
             clanName,
@@ -144,9 +150,9 @@ export async function updateProfile(
           ...(updates.gimGroupSize !== undefined && {
             gimGroupSize: updates.gimGroupSize,
           }),
-          // Keep the flag armed until items have been force resynced, which
-          // requires a full clog payload — partial autosyncs must not eat it.
-          forceResync: updates.forceResync && !updates.itemsForceResynced,
+          ...(updates.forceResync && { forceResync: false }),
+          ...(updates.itemsForceResynced && { forceResyncItems: false }),
+          totalsDay: updates.today,
           updatedAt: sql`now()`,
         })
         .where(eq(accounts.id, accountId))
@@ -169,6 +175,7 @@ export async function updateProfile(
             ]),
           }),
       ),
+      savePlayerDiaries(tx, accountId, updates.achievementDiaryTiers),
       withValues(combatAchievementTiersValues, (values) =>
         tx
           .insert(combatAchievementTiers)
@@ -249,12 +256,15 @@ export async function updateProfile(
               inArray(items.id, ids),
               gt(items.quantity, 0),
             ),
-          )
-          .returning({ id: items.id, quantity: items.quantity })
-          .then((rows) => {
-            appliedItemDeltas.push(...rows);
-          }),
+          ),
       ),
+      savePlayerItems(tx, accountId, itemsValues, {
+        mayLower: updates.itemsMayLower,
+      }),
+      removePlayerItems(tx, accountId, deletedItemIds),
+      increasePlayerItems(tx, accountId, updates.itemDeltas).then((rows) => {
+        appliedItemDeltas = rows;
+      }),
       withValues(questsValues, (values) =>
         tx
           .insert(quests)
@@ -264,6 +274,7 @@ export async function updateProfile(
             set: buildConflictUpdateColumns(quests, ["state"]),
           }),
       ),
+      savePlayerQuests(tx, accountId, updates.quests),
       withValues(skillsValues, (values) =>
         tx
           .insert(skills)
@@ -273,13 +284,38 @@ export async function updateProfile(
             set: buildConflictUpdateColumns(skills, ["xp"]),
           }),
       ),
-      withValues(activitiesValues, (values) =>
-        tx.insert(activities).values(values),
-      ),
-      withValues(clanActivitiesValues, (values) =>
-        tx.insert(clanActivities).values(values),
-      ),
+      savePlayerSkills(tx, accountId, updates.skills),
     ]);
+
+    // A duplicate pet's count is only known once its increase is applied. A
+    // force resync only silences diffs against stored data; this is a live drop.
+    recordedActivities = [
+      ...activityEvents,
+      ...checkDuplicatePetEvents(appliedItemDeltas),
+    ];
+
+    const activitiesValues: Array<InferInsertModel<typeof activities>> =
+      recordedActivities.map((activity) => ({
+        id: crypto.randomUUID(),
+        accountId,
+        type: activity.type,
+        data: activity.data,
+      }));
+    const clanActivitiesValues: Array<InferInsertModel<typeof clanActivities>> =
+      clanName
+        ? activitiesValues.map((activity) => ({
+            activityId: activity.id,
+            clanName: clanName.toLowerCase(),
+            activityType: activity.type,
+          }))
+        : [];
+
+    await withValues(activitiesValues, (values) =>
+      tx.insert(activities).values(values),
+    );
+    await withValues(clanActivitiesValues, (values) =>
+      tx.insert(clanActivities).values(values),
+    );
   });
 
   // Rename player models if username changed
@@ -301,6 +337,7 @@ export async function updateProfile(
   return {
     updatedAt: resultUpdatedAt ?? new Date().toISOString(),
     appliedItemDeltas,
+    activities: recordedActivities,
   };
 }
 

@@ -13,11 +13,10 @@ import {
   renderAvatarDataUri,
 } from "~/internal/discord/cards/activity-cards";
 import { isProdDiscordBot } from "~/internal/discord/constants";
-import { createDiscordApi } from "~/internal/discord/factory";
 import { createActivityEmbed } from "~/internal/discord/messages/activity-embeds";
 import {
   MAX_CARDS_PER_MESSAGE,
-  postCardsMessage,
+  postEmbedsMessage,
 } from "~/internal/discord/messages/send-cards";
 import { newRouter } from "~/lib/helpers";
 import { STATUS } from "~/lib/status";
@@ -33,6 +32,7 @@ const simulateBodySchema = z.object({
     .min(0)
     .max(AccountTypes.length - 1)
     .optional(),
+  badge: z.enum(["supporter", "early-supporter"]).optional(),
   format: z.enum(["embeds", "cards"]).default("embeds"),
 });
 
@@ -49,7 +49,7 @@ export const simulateRouter = newRouter()
       );
     }
 
-    const { channelId, activities, rsn, accountType, format } =
+    const { channelId, activities, rsn, accountType, badge, format } =
       c.req.valid("json");
 
     const acct: AccountType | undefined =
@@ -66,6 +66,7 @@ export const simulateRouter = newRouter()
             activity,
             rsn,
             accountType: acct,
+            badge,
             avatarDataUri,
           }),
           alt: activityAltText(activity, rsn),
@@ -74,10 +75,10 @@ export const simulateRouter = newRouter()
 
       for (let i = 0; i < cards.length; i += MAX_CARDS_PER_MESSAGE) {
         const batch = cards.slice(i, i + MAX_CARDS_PER_MESSAGE);
-        await postCardsMessage({
+        await postEmbedsMessage({
           token: c.env.DISCORD_TOKEN,
           channelId,
-          cards: batch,
+          embeds: batch,
         });
       }
 
@@ -105,8 +106,6 @@ export const simulateRouter = newRouter()
       );
     }
 
-    const discordApi = createDiscordApi(c.env.DISCORD_TOKEN);
-
     // Discord allows max 10 embeds per message
     const batches: Embed[][] = [];
     for (let i = 0; i < embeds.length; i += 10) {
@@ -114,7 +113,9 @@ export const simulateRouter = newRouter()
     }
 
     for (const batch of batches) {
-      await discordApi("POST", "/channels/{channel.id}/messages", [channelId], {
+      await postEmbedsMessage({
+        token: c.env.DISCORD_TOKEN,
+        channelId,
         embeds: batch,
       });
     }
@@ -136,7 +137,7 @@ export const simulateRouter = newRouter()
         );
       }
 
-      const { activities, rsn, accountType } = c.req.valid("json");
+      const { activities, rsn, accountType, badge } = c.req.valid("json");
       const acct: AccountType | undefined =
         accountType != null ? AccountTypes[accountType] : undefined;
 
@@ -145,6 +146,7 @@ export const simulateRouter = newRouter()
         activity: activities[0]!,
         rsn,
         accountType: acct,
+        badge,
         avatarDataUri,
       });
 

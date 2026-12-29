@@ -9,10 +9,15 @@ import {
   combatAchievementTiers,
   combatAchievementVarps,
   items,
+  playerDiaries,
+  playerItems,
+  playerQuests,
+  playerSkills,
   quests,
   skills,
 } from "@runeprofile/db";
 
+import { deleteClanImages } from "~/lib/clan/clan-images";
 import { RuneProfileAccountNotFoundError } from "~/lib/errors";
 import { deletePlayerModels } from "~/lib/models/manage-models";
 
@@ -26,6 +31,7 @@ export async function deleteProfile(
     columns: {
       username: true,
     },
+    with: { clanPage: { columns: { logo: true, banner: true } } },
   });
 
   if (!account) {
@@ -37,6 +43,7 @@ export async function deleteProfile(
     db
       .delete(achievementDiaryTiers)
       .where(eq(achievementDiaryTiers.accountId, id)),
+    db.delete(playerDiaries).where(eq(playerDiaries.accountId, id)),
     db
       .delete(combatAchievementTiers)
       .where(eq(combatAchievementTiers.accountId, id)),
@@ -45,8 +52,11 @@ export async function deleteProfile(
       .where(eq(combatAchievementVarps.accountId, id)),
     db.delete(bossRecords).where(eq(bossRecords.accountId, id)),
     db.delete(items).where(eq(items.accountId, id)),
+    db.delete(playerItems).where(eq(playerItems.accountId, id)),
     db.delete(quests).where(eq(quests.accountId, id)),
+    db.delete(playerQuests).where(eq(playerQuests.accountId, id)),
     db.delete(skills).where(eq(skills.accountId, id)),
+    db.delete(playerSkills).where(eq(playerSkills.accountId, id)),
     db.delete(activities).where(eq(activities.accountId, id)),
   ]);
 
@@ -58,6 +68,9 @@ export async function deleteProfile(
   } catch (error) {
     console.error("Failed to delete player models:", error);
   }
+  if (account.clanPage) {
+    await deleteClanImages(bucket, Object.values(account.clanPage));
+  }
 
-  return account;
+  return { username: account.username };
 }

@@ -1,10 +1,11 @@
 import { PGlite } from "@electric-sql/pglite";
+import { SQL, sql } from "drizzle-orm";
 import { drizzle as pgliteDrizzle } from "drizzle-orm/pglite";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { Database } from "@runeprofile/db";
-
-import { FrontpageEvent } from "@runeprofile/runescape";
+import { FRONTPAGE_EVENT, FrontpageEvent } from "@runeprofile/runescape";
 
 import { getEventLeaderboards } from "~/lib/metrics/get-event-leaderboards";
 
@@ -25,7 +26,6 @@ function event(
     clogItemIds,
     purpleItemIds,
     launchesAt: null,
-    trailerUrl: null,
   };
 }
 
@@ -52,7 +52,9 @@ async function seedAccount(
   );
   for (const item of owned) {
     await client.query(
-      "INSERT INTO items (account_id, id, quantity, created_at) VALUES ($1, $2, $3, $4)",
+      `INSERT INTO player_items VALUES ($1, array[$2::int], array[$3::int], array[$4::timestamp])
+       ON CONFLICT (account_id) DO UPDATE SET ids = player_items.ids || excluded.ids,
+         quantities = player_items.quantities || excluded.quantities, logged_at = player_items.logged_at || excluded.logged_at`,
       [id, item.id, item.quantity, item.createdAt ?? new Date().toISOString()],
     );
   }
@@ -60,7 +62,8 @@ async function seedAccount(
 
 beforeEach(async () => {
   await client.exec(`
-    DROP TABLE IF EXISTS items;
+    DROP TABLE IF EXISTS player_items;
+    DROP TABLE IF EXISTS supporters;
     DROP TABLE IF EXISTS accounts;
     CREATE TABLE accounts (
       id text PRIMARY KEY NOT NULL,
@@ -68,12 +71,17 @@ beforeEach(async () => {
       account_type integer NOT NULL DEFAULT 0,
       banned boolean NOT NULL DEFAULT false
     );
-    CREATE TABLE items (
-      account_id text NOT NULL REFERENCES accounts(id),
-      id integer NOT NULL,
-      quantity integer NOT NULL,
-      created_at timestamp NOT NULL DEFAULT now(),
-      PRIMARY KEY (account_id, id)
+    CREATE TABLE supporters (
+      account_id text PRIMARY KEY NOT NULL,
+      cosmetics jsonb NOT NULL DEFAULT '{}',
+      is_early_supporter boolean NOT NULL DEFAULT false,
+      patreon_tier text
+    );
+    CREATE TABLE player_items (
+      account_id text PRIMARY KEY NOT NULL REFERENCES accounts(id),
+      ids integer[] NOT NULL,
+      quantities integer[] NOT NULL,
+      logged_at timestamp[] NOT NULL
     );
   `);
 });
@@ -180,4 +188,34 @@ describe("getEventLeaderboards", () => {
     expect(clog[0]!.items.map((i) => i.id)).toEqual([200, 100, 101]);
     expect(purples[1]!.items.map((i) => i.id)).toEqual([100, 101]);
   });
+
+  test.skipIf(!FRONTPAGE_EVENT)(
+    "uses the index that is written down with the current event",
+    async () => {
+      const [index] = readFileSync(
+        "../../packages/runescape/src/frontpage-event.ts",
+        "utf8",
+      ).match(/create index concurrently .*;/)!;
+      await client.exec(index);
+      // Too few players here for Postgres to prefer an index.
+      await client.exec("set enable_seqscan = off");
+
+      let plan = "";
+      const explain = async (query: SQL) => {
+        const { rows } = (await db.execute(
+          sql`explain ${query}`,
+        )) as unknown as { rows: object[] };
+        plan = JSON.stringify(rows);
+        return [];
+      };
+      await getEventLeaderboards(
+        { execute: explain } as unknown as Database,
+        FRONTPAGE_EVENT!,
+      );
+      await client.exec("reset enable_seqscan");
+
+      const name = index.split(" ")[3]!;
+      expect(plan).toContain(name);
+    },
+  );
 });

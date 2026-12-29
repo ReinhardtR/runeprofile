@@ -12,12 +12,15 @@
     "update-ca": "tsx check-combat-achievements.ts --write",
     "check-loot-sources": "tsx check-loot-sources.ts",
     "update-loot-sources": "tsx check-loot-sources.ts --write",
+    "check-drop-rates": "tsx check-drop-rates.ts",
+    "update-drop-rates": "tsx check-drop-rates.ts --write",
     "check-quests": "tsx check-quests.ts",
     "update-quests": "tsx check-quests.ts --write",
     "sync-item-icons": "tsx sync-item-icons.ts",
     "check-cache": "tsx check-cache-version.ts",
     "check-data-cache": "tsx check-data-cache.ts",
-    "update-sprite-icons": "tsx update-sprite-icons.ts"
+    "update-sprite-icons": "tsx update-sprite-icons.ts",
+    "draw-panel-themes": "tsx draw-panel-themes.ts"
   },
   "devDependencies": {
     "@abextm/cache2": "^0.1.11",

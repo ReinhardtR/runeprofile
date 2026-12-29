@@ -4,6 +4,7 @@ import { Database, lower } from "@runeprofile/db";
 import { AccountTypes } from "@runeprofile/runescape";
 
 import { escapeLikePattern } from "~/lib/helpers";
+import { getNamePerks, supportColumns } from "~/lib/supporters/supporters";
 
 export async function searchProfiles(db: Database, query: string) {
   const term = query.trim().toLowerCase();
@@ -11,6 +12,7 @@ export async function searchProfiles(db: Database, query: string) {
 
   const profiles = await db.query.accounts.findMany({
     columns: { username: true, accountType: true },
+    with: { supporter: { columns: supportColumns } },
     where: (accounts, { like }) =>
       like(lower(accounts.username), `${escapeLikePattern(term)}%`),
     // `~<~` is text_pattern_ops' less-than; only an ORDER BY in that operator
@@ -24,5 +26,6 @@ export async function searchProfiles(db: Database, query: string) {
     accountType:
       AccountTypes.find((type) => type.id === profile.accountType) ||
       AccountTypes[0],
+    perks: getNamePerks(profile.supporter),
   }));
 }

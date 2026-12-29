@@ -3,10 +3,12 @@ import { eq, sql } from "drizzle-orm";
 import { Database, discordChannelSettings } from "@runeprofile/db";
 import {
   type ActivityEvent,
+  ActivityEventType,
   type ActivityEventTypeValue,
   type ChannelActivityFilters,
   DEFAULT_CHANNEL_SETTINGS,
   type DiscordChannelSettings,
+  type StoredDiscordChannelSettings,
   getActivityThresholdConfig,
   getActivityTypeLabel,
   parseDiscordChannelSettings,
@@ -20,23 +22,20 @@ export { getActivityTypeLabel };
 
 /**
  * Loads a channel's settings document. A missing or invalid row yields the
- * default settings (`isDefault: true`), so callers can mutate a copy and save
- * it back without special-casing new channels.
+ * default settings, so callers can change a copy and save it back without
+ * special-casing new channels.
  */
 export async function getChannelSettings(params: {
   db: Database;
   channelId: string;
-}): Promise<{ settings: DiscordChannelSettings; isDefault: boolean }> {
+}): Promise<DiscordChannelSettings> {
   const { db, channelId } = params;
 
   const row = await db.query.discordChannelSettings.findFirst({
     where: eq(discordChannelSettings.channelId, channelId),
   });
   if (!row) {
-    return {
-      settings: structuredClone(DEFAULT_CHANNEL_SETTINGS),
-      isDefault: true,
-    };
+    return structuredClone(DEFAULT_CHANNEL_SETTINGS);
   }
 
   const parsed = parseDiscordChannelSettings(row.settings);
@@ -44,15 +43,16 @@ export async function getChannelSettings(params: {
     console.error(
       `Invalid channel settings for ${channelId}, falling back to defaults`,
     );
-    return {
-      settings: structuredClone(DEFAULT_CHANNEL_SETTINGS),
-      isDefault: true,
-    };
+    return structuredClone(DEFAULT_CHANNEL_SETTINGS);
   }
 
-  return { settings: parsed, isDefault: false };
+  return parsed;
 }
 
+/**
+ * Saves a channel's settings, leaving out what is at its default. A channel
+ * with nothing left to store has no row.
+ */
 export async function saveChannelSettings(params: {
   db: Database;
   channelId: string;
@@ -60,25 +60,39 @@ export async function saveChannelSettings(params: {
 }) {
   const { db, channelId, settings } = params;
 
+  const stored: StoredDiscordChannelSettings = { version: 2 };
+  if (!hasDefaultFilters(settings)) stored.filters = settings.filters;
+  if (settings.format !== DEFAULT_CHANNEL_SETTINGS.format) {
+    stored.format = settings.format;
+  }
+
+  if (!stored.filters && !stored.format) {
+    await db
+      .delete(discordChannelSettings)
+      .where(eq(discordChannelSettings.channelId, channelId));
+    return;
+  }
+
   await db
     .insert(discordChannelSettings)
-    .values({ channelId, settings })
+    .values({ channelId, settings: stored })
     .onConflictDoUpdate({
       target: discordChannelSettings.channelId,
-      set: { settings, updatedAt: sql`now()` },
+      set: { settings: stored, updatedAt: sql`now()` },
     });
 }
 
-/** Deletes the settings row — the channel falls back to the defaults. */
-export async function resetChannelSettings(params: {
-  db: Database;
-  channelId: string;
-}) {
-  const { db, channelId } = params;
-
-  await db
-    .delete(discordChannelSettings)
-    .where(eq(discordChannelSettings.channelId, channelId));
+export function hasDefaultFilters(settings: DiscordChannelSettings): boolean {
+  const { mode, types, thresholds } = settings.filters;
+  const defaults = DEFAULT_CHANNEL_SETTINGS.filters;
+  const entries = Object.entries(thresholds);
+  return (
+    mode === defaults.mode &&
+    types.length === defaults.types.length &&
+    types.every((type) => defaults.types.includes(type)) &&
+    entries.length === Object.keys(defaults.thresholds).length &&
+    entries.every(([type, value]) => defaults.thresholds[type] === value)
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -189,6 +203,8 @@ export function removeFilter(
  *   are dropped.
  * - Thresholds: an activity is dropped when its extracted value is below the
  *   configured minimum for its type.
+ * - A first pet is both a pet and a new collection log item. A channel that
+ *   would get both only gets the pet.
  */
 export function filterActivities(
   activities: ActivityEvent[],
@@ -196,7 +212,7 @@ export function filterActivities(
 ): ActivityEvent[] {
   const types = new Set(filters.types);
 
-  return activities.filter((activity) => {
+  const allowed = activities.filter((activity) => {
     const type = activity.type;
 
     if (filters.mode === "allowlist" ? !types.has(type) : types.has(type)) {
@@ -211,4 +227,17 @@ export function filterActivities(
 
     return true;
   });
+
+  const petItemIds = new Set(
+    allowed.flatMap((activity) =>
+      activity.type === ActivityEventType.PET_OBTAINED
+        ? [activity.data.itemId]
+        : [],
+    ),
+  );
+  return allowed.filter(
+    (activity) =>
+      activity.type !== ActivityEventType.NEW_ITEM_OBTAINED ||
+      !petItemIds.has(activity.data.itemId),
+  );
 }

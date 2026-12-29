@@ -1,0 +1,19 @@
+POST /hiscores/batch
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "too_small"
+      "exact": false
+      "inclusive": true
+      "message": "Array must contain at least 1 element(s)"
+      "minimum": 1
+      "path": ["usernames"]
+      "type": "array"
+    }
+  ]
+  "name": "ZodError"
+}

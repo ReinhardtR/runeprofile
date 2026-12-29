@@ -5,6 +5,7 @@ import { COLLECTION_LOG_ITEMS, FrontpageEvent } from "@runeprofile/runescape";
 
 import { EventLeaderboardEntry } from "~/core/api";
 import AccountTypeIcons from "~/core/assets/account-type-icons.json";
+import { Badge, StyledName } from "~/features/supporter";
 import { GameIcon } from "~/shared/components/icons";
 import { ItemIcon } from "~/shared/components/item-icon";
 import {
@@ -58,8 +59,12 @@ export function Username({
           className,
         )}
       >
-        {entry.username}
+        <StyledName
+          username={entry.username}
+          effect={entry.perks?.nameEffect}
+        />
       </span>
+      {entry.perks && <Badge badge={entry.perks.badge} size={14} />}
     </span>
   );
 }

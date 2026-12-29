@@ -1,0 +1,56 @@
+POST /profiles
+200
+content-type: application/json
+vary: Origin
+
+{"created": false, "message": "Profile updated"}
+
+~ accounts <id of carol> totals_day: null -> "2026-01-15"
+~ accounts <id of carol> updated_at: "2026-01-13T12:00:00" -> "2026-01-15T12:00:00"
+~ accounts <id of carol> reported_name: null -> "Carol"
++ activities 00000901-0000-4000-8000-000000000000 {"account_id": "<id of carol>", "created_at": "2026-01-15T12:00:00", "data": {"boss": "Zulrah", "kc": 500}, "type": "kc_milestone"}
+~ boss_records <id of carol> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
+~ boss_records <id of carol> highest_kill_counts: {"Zulrah": 490} -> {"Zulrah": 510}
++ player_history <id of carol> 2026-01-01 {"days": [13, 13], "metrics": [1, 173], "totals": [1000000, 490]}
+
+kv put diff:<id of carol> for 86400s {
+  "achievementDiaryTiers": []
+  "combatAchievementTiers": []
+  "combatAchievementVarps": null
+  "items": []
+  "quests": []
+  "skills": [{"name": "Attack", "xp": 1000000}]
+  "updatedAt": "2026-01-13 12:00:00"
+  "username": "Carol"
+}
+kv put diff:<id of carol> for 86400s {
+  "achievementDiaryTiers": []
+  "combatAchievementTiers": []
+  "combatAchievementVarps": null
+  "items": []
+  "quests": []
+  "skills": [{"name": "Attack", "xp": 1000000}]
+  "updatedAt": "2026-01-15 12:00:00"
+  "username": "Carol"
+}
+kv put discord-refusals:closed-channel for 604800s {"posts": {"since": 1768478400000, "triedAt": 1768478400000}}
+logged error {"event":"discord_activity_message_failed","channel_id":"closed-channel","rsn":"Carol","error_name":"DiscordMessageError","discord_status":403,"discord_code":50001,"discord_body":"{\"code\":50001,\"message\":\"No access\"}"}
+
+GET https://services.runescape.com/m=hiscore_oldschool/index_lite.json?player=Carol
+POST https://discord.com/api/v10/channels/closed-channel/messages (Bot discord-token) payload_json {
+  "attachments": [{"description": "Carol hit a KC milestone", "filename": "activity-0.png", "id": 0}]
+  "embeds": [{"color": 855308, "image": {"url": "attachment://activity-0.png"}}]
+}
+files[0] image/png <4773 bytes, 2b6af7af8e74>
+POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
+  "embeds": [
+    {
+      "color": 3003583
+      "description": "Reached **500 KC** at **Zulrah**"
+      "footer": {"text": "KC Milestone"}
+      "thumbnail": {"url": "https://cdn.runeprofile.com/item/12921.png"}
+      "title": "Carol"
+      "url": "https://runeprofile.com/Carol?page=zulrah"
+    }
+  ]
+}

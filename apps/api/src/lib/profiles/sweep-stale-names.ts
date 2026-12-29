@@ -15,12 +15,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { Database, accounts, lower } from "@runeprofile/db";
 import { STALE_HOLDER_DAYS } from "@runeprofile/runescape";
 
-import { renamePlayerModels } from "~/lib/models/manage-models";
-import { deleteDiffProfileCache } from "~/lib/profiles/diff-cache";
-import {
-  cascadeFreedName,
-  resolveUsername,
-} from "~/lib/profiles/resolve-username";
+import { settleNameClaim } from "~/lib/profiles/resolve-username";
 
 // Each grant is a transaction plus R2 moves and KV deletes; keep one run well
 // inside Worker limits. Anything left over is picked up by the next run.
@@ -83,48 +78,21 @@ export async function sweepStalePendingNames(
   for (const claim of claims) {
     const wanted = claim.pendingUsername!;
     try {
-      const resolution = await resolveUsername(db, bucket, kv, {
+      const granted = await settleNameClaim(db, bucket, kv, {
         id: claim.id,
-        reportedUsername: wanted,
-        currentUsername: claim.username,
+        username: claim.username,
+        pendingUsername: wanted,
       });
-
-      if (resolution.pendingUsername !== null) {
+      if (!granted) {
         // Holder came back to life (or a chain we cannot settle); leave it.
         result.skipped++;
         continue;
       }
 
-      // resolveUsername leaves the claimant's own row to the caller (it may
-      // already carry the new name from an in-transaction move); apply the
-      // resolution the way the profile update does, minus activity bookkeeping.
-      await db
-        .update(accounts)
-        .set({ username: resolution.username, pendingUsername: null })
-        .where(eq(accounts.id, claim.id));
-
-      await Promise.all([
-        deleteDiffProfileCache(kv, claim.id).catch((error) => {
-          console.error(`Failed to delete diff cache for ${claim.id}:`, error);
-        }),
-        renamePlayerModels(bucket, claim.username, resolution.username).catch(
-          (error) => {
-            console.error(
-              `Failed to rename player models for ${claim.id}:`,
-              error,
-            );
-          },
-        ),
-      ]);
-
-      if (resolution.freedName) {
-        await cascadeFreedName(db, bucket, kv, resolution.freedName);
-      }
-
       result.granted.push({
         accountId: claim.id,
         from: claim.username,
-        to: resolution.username,
+        to: wanted,
       });
     } catch (error) {
       result.failed++;

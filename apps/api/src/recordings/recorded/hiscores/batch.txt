@@ -1,0 +1,15 @@
+POST /hiscores/batch
+200
+content-type: application/json
+vary: Origin
+
+{
+  "Alice": {
+    "activities": [{"id": 1, "name": "Zulrah", "rank": 9, "score": 510}]
+    "skills": [{"id": 1, "level": 73, "name": "Attack", "rank": 9, "xp": 1000000}]
+  }
+  "Nobody": null
+}
+
+GET https://services.runescape.com/m=hiscore_oldschool/index_lite.json?player=Alice
+GET https://services.runescape.com/m=hiscore_oldschool/index_lite.json?player=Nobody

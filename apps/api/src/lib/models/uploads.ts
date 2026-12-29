@@ -6,6 +6,8 @@ import { z } from "zod";
  * 128x128 - so this is roughly 4x a pessimistic future model.
  */
 export const MAX_MODEL_BYTES = 512 * 1024;
+/** The player, their pet, and some room for the form around them. */
+export const MAX_MODELS_BYTES = 2 * MAX_MODEL_BYTES + 16 * 1024;
 
 /** The formats a plugin may upload, by file extension. */
 export const MODEL_EXTENSIONS = [".glb", ".ply"] as const;

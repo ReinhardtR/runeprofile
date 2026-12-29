@@ -1,0 +1,8 @@
+GET /hiscores/ironman/Broken
+500
+content-type: application/json
+vary: Origin
+
+{"code": "HiscoresError", "message": "Failed to fetch hiscores."}
+
+GET https://services.runescape.com/m=hiscore_oldschool_ironman/index_lite.json?player=Broken

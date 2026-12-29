@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import type { Context } from "hono";
 import { z } from "zod";
 
 import { accounts, drizzle } from "@runeprofile/db";
@@ -13,14 +12,13 @@ import { newRouter } from "~/lib/helpers";
 import { edgeCache, logFields } from "~/lib/logging";
 import { createPetModelKey, createPlayerModelKey } from "~/lib/models/keys";
 import { uploadPlayerModels } from "~/lib/models/manage-models";
+import { serveModel } from "~/lib/models/serve-model";
 import { modelContentType, modelFileSchema } from "~/lib/models/uploads";
 import { purgeOgImage } from "~/lib/og-cache";
-import { STATUS } from "~/lib/status";
 import { accountIdSchema, usernameSchema, validator } from "~/lib/validation";
 
-/** Statuses that carry no body, so they are not in {@link STATUS}. */
+/** Carries no body, so it is not in STATUS. */
 const NO_CONTENT = 204;
-const NOT_MODIFIED = 304;
 
 const CACHE_SECONDS = 60;
 
@@ -104,52 +102,24 @@ export const modelsRouter = newRouter()
     "/:username",
     usernameParam,
     edgeCache({ cacheName: "profile-model", cacheControl: CACHE_CONTROL }),
-    async (c) =>
-      serveModel(c, createPlayerModelKey(c.req.valid("param").username), {
-        onMissing: "error",
-      }),
+    async (c) => {
+      const key = createPlayerModelKey(c.req.valid("param").username);
+      const model = await serveModel(c, key, CACHE_CONTROL);
+      if (!model) throw RuneProfileFileNotFoundError;
+      return model;
+    },
   )
   .get(
     "/:username/pet",
     usernameParam,
     edgeCache({ cacheName: "profile-pet-model", cacheControl: CACHE_CONTROL }),
-    async (c) =>
-      serveModel(c, createPetModelKey(c.req.valid("param").username), {
-        onMissing: "empty",
-      }),
+    async (c) => {
+      const key = createPetModelKey(c.req.valid("param").username);
+      // A character with no pet out is normal, and a 404 per profile view would
+      // look like a fault.
+      return (
+        (await serveModel(c, key, CACHE_CONTROL)) ??
+        c.body(null, NO_CONTENT, { "Cache-Control": CACHE_CONTROL })
+      );
+    },
   );
-
-async function serveModel(
-  c: Context<{ Bindings: Env }>,
-  key: string,
-  { onMissing }: { onMissing: "error" | "empty" },
-) {
-  // Passing the request's validators to R2 answers an unchanged model without
-  // reading its body.
-  const object = await c.env.BUCKET.get(key, { onlyIf: c.req.raw.headers });
-
-  if (!object) {
-    // A character with no pet out is normal, and a 404 per profile view would
-    // look like a fault.
-    if (onMissing === "error") {
-      throw RuneProfileFileNotFoundError;
-    }
-    return c.body(null, NO_CONTENT, { "Cache-Control": CACHE_CONTROL });
-  }
-
-  const headers = {
-    "Cache-Control": CACHE_CONTROL,
-    ETag: object.httpEtag,
-    // Recorded at upload. Readers still sniff the leading bytes, because objects
-    // stored before it was recorded have none.
-    "Content-Type":
-      object.httpMetadata?.contentType ?? "application/octet-stream",
-  };
-
-  // R2 returns metadata without a body when the validators matched.
-  if (!("body" in object)) {
-    return c.body(null, NOT_MODIFIED, headers);
-  }
-
-  return c.body(object.body, STATUS.OK, headers);
-}
