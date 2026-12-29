@@ -273,7 +273,7 @@ const SECTIONS: Section[] = [
         <GuideList>
           <li>
             <b>New items</b> - your profile updates the moment the game adds an
-            item to your Collection Log. No game settings needed.
+            item to your Collection Log.
           </li>
           <li>
             <b>Duplicates</b> - when you loot more of an item you already have,
