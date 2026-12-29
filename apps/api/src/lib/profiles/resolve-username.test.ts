@@ -113,6 +113,7 @@ beforeEach(async () => {
       gim_group_size smallint,
       default_clog_page text,
       force_resync boolean NOT NULL DEFAULT false,
+      force_resync_items boolean NOT NULL DEFAULT false,
       totals_day date,
       updated_at timestamp NOT NULL DEFAULT now(),
       created_at timestamp NOT NULL DEFAULT now()

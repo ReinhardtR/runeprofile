@@ -57,10 +57,10 @@ export function getCombatAchievementAccountForUpdate(
 export function checkActivityEvents(updates: ProfileUpdates) {
   if (!updates.currentProfile) return [];
 
-  const newItemEvents = checkNewItemObtainedEvents(
-    updates.currentProfile.items,
-    updates.items,
-  );
+  // Replacing the items also adds old ones that were missing.
+  const newItemEvents = updates.itemsForceResynced
+    ? []
+    : checkNewItemObtainedEvents(updates.currentProfile.items, updates.items);
 
   const events: Array<ActivityEvent> = [
     ...checkLevelUpEvents(updates.skills),

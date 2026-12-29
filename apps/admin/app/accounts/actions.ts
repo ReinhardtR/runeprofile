@@ -170,7 +170,7 @@ export async function searchAccounts(q: string) {
     clanIcon: accounts.clanIcon,
     clanTitle: accounts.clanTitle,
     groupName: accounts.groupName,
-    forceResync: accounts.forceResync,
+    forceResync: sql<boolean>`(${accounts.forceResync} or ${accounts.forceResyncItems})`,
     isEarlySupporter: sql<boolean>`coalesce(${supporters.isEarlySupporter}, false)`,
     hasFreeClanPerks: sql<boolean>`coalesce(${supporters.hasFreeClanPerks}, false)`,
     isClanEditor: sql<boolean>`coalesce(${supporters.isClanEditor}, false)`,
@@ -228,16 +228,16 @@ export async function toggleForceResync(id: string) {
 
   const account = await db.query.accounts.findFirst({
     where: eq(accounts.id, id),
-    columns: { id: true, forceResync: true },
+    columns: { id: true, forceResync: true, forceResyncItems: true },
   });
   if (!account) {
     throw new Error("Account not found");
   }
 
-  const newValue = !account.forceResync;
+  const newValue = !(account.forceResync || account.forceResyncItems);
   await db
     .update(accounts)
-    .set({ forceResync: newValue })
+    .set({ forceResync: newValue, forceResyncItems: newValue })
     .where(eq(accounts.id, id));
 
   await invalidateDiffCache(id);
