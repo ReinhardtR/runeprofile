@@ -113,6 +113,16 @@ test("a sync logs the KC milestones it passed", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+test("a sync with more XP than the game allows is refused", async () => {
+  const tooMuch = await sync({ skills: { Attack: 200_000_001 } });
+  expect(tooMuch.status).toBe(400);
+  expect(await names(ME)).toBeUndefined();
+
+  const maxed = await sync({ skills: { Attack: 200_000_000 } });
+  await maxed.background;
+  expect(maxed.status).toBe(200);
+});
+
 const stored = async () => {
   const [diaries, varps, records] = await Promise.all([
     client.query(

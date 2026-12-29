@@ -6,6 +6,7 @@ import { accounts, drizzle, lower } from "@runeprofile/db";
 import {
   AccountTypes,
   ActivityEvent,
+  MAX_SKILL_XP,
   ValuableDropEventSchema,
   readClientVariables,
   resolveAccountType,
@@ -322,7 +323,8 @@ export const profilesRouter = newRouter()
         items: z.record(z.coerce.number(), z.number()),
         itemDeltas: z.record(z.coerce.number(), z.number()).optional(),
         quests: z.record(z.coerce.number(), z.number()),
-        skills: z.record(z.string(), z.number()),
+        // The game stops counting at the maximum, private servers don't.
+        skills: z.record(z.string(), z.number().max(MAX_SKILL_XP)),
         // From RuneLite's Chat Commands plugin, on plugin versions that send it.
         ...bossRecordsInputSchema,
       }),
