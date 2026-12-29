@@ -28,6 +28,24 @@ export const RuneProfileAccountNotFoundError = new RuneProfileError(
   "Account not found.",
 );
 
+export const RuneProfileBannedError = new RuneProfileError(
+  STATUS.FORBIDDEN,
+  "Banned",
+  "This account is banned from RuneProfile. Think it's a mistake? Ask in our Discord.",
+);
+
+export const RuneProfileNotRealGameError = new RuneProfileError(
+  STATUS.FORBIDDEN,
+  "NotRealGame",
+  "This looks like an account from a private server or a special world, which RuneProfile doesn't support. Think it's a mistake? Ask in our Discord.",
+);
+
+export const RuneProfileUnverifiedError = new RuneProfileError(
+  STATUS.INTERNAL_SERVER_ERROR,
+  "Unverified",
+  "We couldn't check this account with the hiscores. Please try again later.",
+);
+
 export const RuneProfileActivityNotFoundError = new RuneProfileError(
   STATUS.NOT_FOUND,
   "ActivityNotFound",

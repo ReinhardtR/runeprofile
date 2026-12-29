@@ -104,7 +104,6 @@ beforeEach(async () => {
       pending_username text,
       reported_name text,
       account_type integer NOT NULL DEFAULT 0,
-      banned boolean NOT NULL DEFAULT false,
       clan_name text,
       clan_rank integer,
       clan_icon integer,

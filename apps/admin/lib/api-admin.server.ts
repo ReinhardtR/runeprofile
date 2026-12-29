@@ -1,5 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
+import type { BanReason } from "@runeprofile/runescape";
+
 /**
  * Client for the API worker's AdminRpc entrypoint, reached over the
  * API_ADMIN service binding (see wrangler.jsonc). The types mirror
@@ -32,6 +34,12 @@ type AdminRpc = {
     channelId: string;
     ignoreFilters: boolean;
   }): Promise<ResendResult>;
+  banAccount(params: {
+    accountId: string;
+    reason: BanReason;
+    note: string | null;
+    deletesProfile: boolean;
+  }): Promise<void>;
 };
 
 export function apiAdmin(): AdminRpc {

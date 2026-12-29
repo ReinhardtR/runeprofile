@@ -21,6 +21,8 @@ const TWISTED_BOW = 20997;
 
 beforeEach(async () => {
   await client.exec(`
+    DROP TABLE IF EXISTS bans;
+    CREATE TABLE bans (account_id text PRIMARY KEY NOT NULL);
     DROP TABLE IF EXISTS clan_activities, activities, items, player_items, accounts;
     CREATE TABLE accounts (
       id text PRIMARY KEY NOT NULL,
@@ -128,4 +130,12 @@ describe("duplicate pets", () => {
     const { activities } = await sync([{ id: HERON, delta: 1, cap: 1000 }]);
     expect(activities.map((activity) => activity.type)).toEqual(["level_up"]);
   });
+});
+
+test("a ban during the sync stops it, and nothing is saved", async () => {
+  await client.query("INSERT INTO bans VALUES ($1)", [ID]);
+  await expect(sync([])).rejects.toThrow("banned");
+  const { rows } = await client.query("SELECT clan_name FROM accounts");
+  expect(rows).toEqual([{ clan_name: null }]);
+  expect((await client.query("SELECT 1 FROM activities")).rows).toEqual([]);
 });

@@ -246,6 +246,20 @@
       "when": 1798534530060,
       "tag": "0034_force_resync_items",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798542264262,
+      "tag": "0035_bans",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798542264887,
+      "tag": "0036_drop_banned",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { accounts, drizzle } from "@runeprofile/db";
 
+import { assertNotBanned } from "~/lib/bans/bans";
 import {
   RuneProfileAccountNotFoundError,
   RuneProfileFailedToUploadFileError,
@@ -67,6 +68,7 @@ export const modelsRouter = newRouter()
         pet_model_bytes: petModel?.size ?? null,
       });
 
+      await assertNotBanned(db, accountId);
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, accountId),
         columns: { username: true },

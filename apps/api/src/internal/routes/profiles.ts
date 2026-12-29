@@ -18,6 +18,8 @@ import { addActivities } from "~/lib/activity-log/add-activities";
 import { checkActivityEvents } from "~/lib/activity-log/check-activity-events";
 import { deleteActivity } from "~/lib/activity-log/delete-activity";
 import { getActivities } from "~/lib/activity-log/get-activities";
+import { assertNotBanned } from "~/lib/bans/bans";
+import { refuseFakeProfile } from "~/lib/bans/fake-profiles";
 import {
   bossRecordsInputSchema,
   recordBossRecords,
@@ -137,6 +139,8 @@ export const profilesRouter = newRouter()
         with: { supporter: { columns: { isClanEditor: true } } },
       });
 
+      // Also without a profile, or the plugin would offer to make one.
+      await assertNotBanned(db, id);
       if (!account) {
         throw RuneProfileAccountNotFoundError;
       }
@@ -358,7 +362,15 @@ export const profilesRouter = newRouter()
       let created = false;
 
       const runUpdate = async () => {
-        const profileUpdates = await getProfileUpdates(db, kv, data);
+        const [profileUpdates] = await Promise.all([
+          getProfileUpdates(db, kv, data),
+          assertNotBanned(db, data.id),
+        ]);
+        if (!profileUpdates.currentProfile) {
+          await refuseFakeProfile(c.env, db, data, (work) =>
+            c.executionCtx.waitUntil(work),
+          );
+        }
         await finishLastDay(
           db,
           data.id,
@@ -584,6 +596,7 @@ export const profilesRouter = newRouter()
       const { id, killCounts, personalBests, varps, varbits } =
         c.req.valid("json");
 
+      await assertNotBanned(db, id);
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, id),
         columns: {
@@ -639,6 +652,7 @@ export const profilesRouter = newRouter()
       const db = drizzle(c.env.HYPERDRIVE);
       const { id, page } = c.req.valid("json");
 
+      await assertNotBanned(db, id);
       await setDefaultClogPage(db, {
         id,
         page,
@@ -662,6 +676,7 @@ export const profilesRouter = newRouter()
       const db = drizzle(c.env.HYPERDRIVE);
       const { id, activities } = c.req.valid("json");
 
+      await assertNotBanned(db, id);
       await addActivities(db, {
         accountId: id,
         activities,

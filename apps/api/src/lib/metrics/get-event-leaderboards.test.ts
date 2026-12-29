@@ -47,9 +47,12 @@ async function seedAccount(
 ) {
   const id = username.padStart(28, "0");
   await client.query(
-    "INSERT INTO accounts (id, username, account_type, banned) VALUES ($1, $2, 1, $3)",
-    [id, username, opts.banned ?? false],
+    "INSERT INTO accounts (id, username, account_type) VALUES ($1, $2, 1)",
+    [id, username],
   );
+  if (opts.banned) {
+    await client.query("INSERT INTO bans VALUES ($1)", [id]);
+  }
   for (const item of owned) {
     await client.query(
       `INSERT INTO player_items VALUES ($1, array[$2::int], array[$3::int], array[$4::timestamp])
@@ -62,14 +65,15 @@ async function seedAccount(
 
 beforeEach(async () => {
   await client.exec(`
+    DROP TABLE IF EXISTS bans;
+    CREATE TABLE bans (account_id text PRIMARY KEY NOT NULL);
     DROP TABLE IF EXISTS player_items;
     DROP TABLE IF EXISTS supporters;
     DROP TABLE IF EXISTS accounts;
     CREATE TABLE accounts (
       id text PRIMARY KEY NOT NULL,
       username text NOT NULL,
-      account_type integer NOT NULL DEFAULT 0,
-      banned boolean NOT NULL DEFAULT false
+      account_type integer NOT NULL DEFAULT 0
     );
     CREATE TABLE supporters (
       account_id text PRIMARY KEY NOT NULL,

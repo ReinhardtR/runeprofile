@@ -58,7 +58,6 @@ export async function getClanPage(db: Database, clanName: string) {
           eq(accounts.clanRank, CLAN_OWNER_RANK),
           eq(supporters.isClanEditor, true),
         ),
-        eq(accounts.banned, false),
         or(
           and(
             eq(supporters.patreonTier, "clan"),

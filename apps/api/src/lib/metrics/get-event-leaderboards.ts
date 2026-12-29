@@ -99,7 +99,7 @@ export async function getEventLeaderboards(
       from per_account p
       join accounts a on a.id = p.account_id
       left join supporters s on s.account_id = p.account_id
-      where p.obtained > 0 and a.banned = false
+      where p.obtained > 0 and not exists (select 1 from bans b where b.account_id = a.id)
       order by p.obtained desc, p.clog_last asc, a.username asc
       limit ${LEADERBOARD_SIZE}
     )
@@ -110,7 +110,7 @@ export async function getEventLeaderboards(
       from per_account p
       join accounts a on a.id = p.account_id
       left join supporters s on s.account_id = p.account_id
-      where p.quantity > 0 and a.banned = false
+      where p.quantity > 0 and not exists (select 1 from bans b where b.account_id = a.id)
       order by p.quantity desc, p.purple_last asc, a.username asc
       limit ${LEADERBOARD_SIZE}
     )

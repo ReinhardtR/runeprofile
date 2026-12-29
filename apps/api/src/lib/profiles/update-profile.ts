@@ -21,6 +21,7 @@ import { buildConflictUpdateColumns } from "@runeprofile/db";
 import { ActivityEvent } from "@runeprofile/runescape";
 
 import { checkDuplicatePetEvents } from "~/lib/activity-log/check-activity-events";
+import { assertNotBanned } from "~/lib/bans/bans";
 import { recordNameChange } from "~/lib/history/name-changes";
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
@@ -160,6 +161,9 @@ export async function updateProfile(
         .then((rows) => {
           resultUpdatedAt = rows[0]?.updatedAt;
         }),
+      // Again, behind the row lock of that update: they can be banned while
+      // this sync runs.
+      assertNotBanned(tx, accountId),
       withValues(achievementDiaryTiersValues, (values) =>
         tx
           .insert(achievementDiaryTiers)

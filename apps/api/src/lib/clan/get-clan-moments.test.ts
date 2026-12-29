@@ -93,7 +93,6 @@ beforeEach(async () => {
       member("a", "Alice", 1),
       member("b", "bob", 5),
       { ...member("c", "Left", 9), clanName: "Other" },
-      { ...member("d", "Banned", 0), banned: true },
     ]);
 });
 
@@ -133,10 +132,9 @@ test("one player can win several, and only this week counts", async () => {
   expect(list[4]).toMatchObject({ value: 1, itemIds: [BEAVER] });
 });
 
-test("members who left or are banned can't win", async () => {
+test("members who left can't win", async () => {
   await addEvent("a", drop(100));
   await addEvent("c", drop(900));
-  await addEvent("d", drop(800));
   expect((await moments()).summary[0]).toBe("biggest_drop: Alice");
 });
 
@@ -222,6 +220,6 @@ test("a quiet clan has no moments", async () => {
 
 test("lists all members, highest rank first", async () => {
   const members = await getAllClanMembers(db, "the pax");
-  expect(members.map((m) => m.username)).toEqual(["bob", "Alice", "Banned"]);
+  expect(members.map((m) => m.username)).toEqual(["bob", "Alice"]);
   expect(JSON.stringify(members)).not.toContain(id("a"));
 });
