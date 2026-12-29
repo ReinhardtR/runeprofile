@@ -22,6 +22,7 @@ import {
   clanReports,
   clanStaff,
   clans,
+  discordWatches,
   getClaimEvidence,
   lockClan,
   nameChanges,
@@ -170,6 +171,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await db.delete(accounts);
   await db.delete(clans);
+  await db.delete(discordWatches);
 });
 
 describe("claiming a clan", () => {
@@ -649,6 +651,33 @@ describe("renaming a clan", () => {
     });
     expect(await db.query.clanNameChanges.findMany()).toMatchObject([
       { clanId: before!.id, oldName: "The Pax", newName: "The Pox" },
+    ]);
+  });
+
+  test("keeps the Discord channels that follow it", async () => {
+    const watch = (channelId: string, targetId: string, player = false) => ({
+      id: `${channelId} ${targetId}`,
+      channelId,
+      targetType: player ? ("player" as const) : ("clan" as const),
+      targetId,
+    });
+    await db.insert(discordWatches).values([
+      watch("one", "the pax"),
+      // From before we stored them in lower case.
+      watch("two", "The Pax"),
+      watch("both", "the pax"),
+      watch("both", "the pox"),
+      watch("other", "someone else"),
+      watch("player", "the pax", true),
+    ]);
+    for (const name of everyone) await sync(name, "The Pox");
+    const watches = await db.query.discordWatches.findMany();
+    expect(watches.map((w) => `${w.channelId}: ${w.targetId}`).sort()).toEqual([
+      "both: the pox",
+      "one: the pox",
+      "other: someone else",
+      "player: the pax",
+      "two: the pox",
     ]);
   });
 

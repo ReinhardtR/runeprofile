@@ -13,6 +13,7 @@ import {
   clanReports,
   clanStaff,
   clans,
+  discordWatches,
   nameChanges,
 } from "./schema";
 
@@ -199,6 +200,7 @@ export async function giveClan(tx: Executor, clan: Clan, accountId: string) {
       oldName: renamed.name,
       newName: clan.name,
     });
+    await moveWatches(tx, renamed.name, clan.name);
     return;
   }
 
@@ -217,6 +219,21 @@ export async function giveClan(tx: Executor, clan: Clan, accountId: string) {
     );
   // Owners don't need it, and shouldn't keep it when they hand the clan over.
   await tx.delete(clanStaff).where(eq(clanStaff.accountId, accountId));
+}
+
+/** Discord channels that follow a clan do so by name, so they need the new one. */
+async function moveWatches(tx: Executor, oldName: string, newName: string) {
+  const isOld = and(
+    eq(discordWatches.targetType, "clan"),
+    eq(lower(discordWatches.targetId), oldName.toLowerCase()),
+  );
+  // A channel can already follow the new name.
+  await tx.execute(sql`
+    insert into discord_watches (id, channel_id, target_type, target_id)
+    select gen_random_uuid(), channel_id, 'clan', ${newName.toLowerCase()}
+    from discord_watches where ${isOld}
+    on conflict do nothing`);
+  await tx.delete(discordWatches).where(isOld);
 }
 
 /** Whether a clan has anything we would lose with it. */
