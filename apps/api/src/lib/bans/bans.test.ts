@@ -35,6 +35,10 @@ import { assertNotBanned, banAccount } from "~/lib/bans/bans";
 import { getFakeSign } from "~/lib/bans/fake-profiles";
 import { getClanActivities } from "~/lib/clan/get-clan-activities";
 import { errorHandler, newRouter } from "~/lib/helpers";
+import * as profileUpdates from "~/lib/profiles/get-profile-updates";
+import { searchProfiles } from "~/lib/profiles/search-profiles";
+
+const { getProfileUpdates } = profileUpdates;
 
 const mocks = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock("@runeprofile/db", async (original) => ({
@@ -104,7 +108,12 @@ const app = newRouter()
 const ME = "a".repeat(28);
 const OTHER = "b".repeat(28);
 
-async function send(method: string, path: string, body?: object | FormData) {
+async function send(
+  method: string,
+  path: string,
+  body?: object | FormData,
+  on = env,
+) {
   const background: Promise<unknown>[] = [];
   const isForm = body instanceof FormData;
   const response = await app.request(
@@ -116,7 +125,7 @@ async function send(method: string, path: string, body?: object | FormData) {
         ...(!isForm && { headers: { "content-type": "application/json" } }),
       }),
     },
-    env,
+    on,
     {
       waitUntil: (work: Promise<unknown>) => background.push(work),
       passThroughOnException: () => {},
@@ -127,18 +136,23 @@ async function send(method: string, path: string, body?: object | FormData) {
   return code ?? response.status;
 }
 
-const sync = (data: object = {}, id = ME) =>
-  send("POST", "/profiles", {
-    id,
-    username: "Me",
-    accountType: 0,
-    clan: { name: "The Pax", rank: 1, icon: 1, title: "" },
-    groupName: "Group",
-    items: {},
-    quests: {},
-    skills: { Attack: 1_000_000 },
-    ...data,
-  });
+const sync = (data: object = {}, id = ME, on = env) =>
+  send(
+    "POST",
+    "/profiles",
+    {
+      id,
+      username: "Me",
+      accountType: 0,
+      clan: { name: "The Pax", rank: 1, icon: 1, title: "" },
+      groupName: "Group",
+      items: {},
+      quests: {},
+      skills: { Attack: 1_000_000 },
+      ...data,
+    },
+    on,
+  );
 
 const getAccount = async (id = ME) =>
   (await db.select().from(accounts).where(eq(accounts.id, id)))[0];
@@ -242,6 +256,72 @@ describe("a banned account", () => {
     await ban();
     await ban();
     expect((await db.select().from(bans))[0]!.username).toBe("Me");
+  });
+
+  test("is known by its real name, also when it was waiting for it", async () => {
+    await sync();
+    await sync({}, OTHER);
+    await ban(false, OTHER);
+    expect((await db.select().from(bans))[0]!.username).toBe("Me");
+    expect(await getAccount()).toMatchObject({ username: "Me" });
+  });
+
+  test("can't be found by the name it has while hidden", async () => {
+    await sync();
+    expect(await searchProfiles(db, "me")).toHaveLength(1);
+    await ban();
+    expect(await searchProfiles(db, "me")).toEqual([]);
+    expect(await searchProfiles(db, "archive")).toEqual([]);
+  });
+
+  test("keeps its model for when it is back, even right after", async () => {
+    const kv = new Map<string, string>();
+    const kvEnv = {
+      ...env,
+      KV: {
+        ...env.KV,
+        get: async (key: string) =>
+          kv.has(key) ? JSON.parse(kv.get(key)!) : null,
+        put: async (key: string, value: string) => void kv.set(key, value),
+      },
+    } as unknown as Env;
+    await sync({}, ME, kvEnv);
+    files.set("me", "model");
+    // KV can serve the old copy for a minute after we delete it.
+    await ban();
+    expect(files.has("me")).toBe(false);
+    await unban();
+    await sync({}, ME, kvEnv);
+    expect((await getAccount())!.username).toBe("Me");
+    expect(files.get("me")).toBe("model");
+  });
+
+  test("is not half banned when moving its model fails", async () => {
+    await sync();
+    files.set("me", "model");
+    const put = vi.spyOn(env.BUCKET, "put").mockRejectedValueOnce("down");
+    await expect(ban(true)).rejects.toBe("down");
+    expect(await isBanned()).toBe(false);
+    expect(await getAccount()).toMatchObject({ username: "Me" });
+
+    await ban(true);
+    expect(await getAccount()).toBeUndefined();
+    expect([...files.keys()]).toEqual([]);
+    put.mockRestore();
+  });
+
+  test("gets no profile from a first sync that was already running", async () => {
+    const banned = vi.spyOn(profileUpdates, "getProfileUpdates");
+    banned.mockImplementationOnce(async (...args) => {
+      const updates = await getProfileUpdates(...args);
+      await db
+        .insert(bans)
+        .values({ accountId: ME, username: "Me", reason: "other" });
+      return updates;
+    });
+    expect(await sync()).toBe("Banned");
+    expect(await getAccount()).toBeUndefined();
+    banned.mockRestore();
   });
 
   test("is only one account", async () => {
@@ -358,6 +438,8 @@ describe("a new profile that looks fake", () => {
   test("is saved once an admin allows it", async () => {
     await sync(fake);
     await db.update(refusedProfiles).set({ isAllowed: true });
+    expect(await sync(fake)).toBe(200);
+    expect(await getRefused()).toBeUndefined();
     expect(await sync(fake)).toBe(200);
   });
 });

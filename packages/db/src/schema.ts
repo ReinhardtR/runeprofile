@@ -25,6 +25,8 @@ export const accounts = t.pgTable(
     // it here. Null until the first sync since we keep track of it.
     reportedName: t.text(),
     accountType: t.integer().notNull(),
+    // Unused, `bans` took over. Can be dropped.
+    banned: t.boolean().notNull().default(false),
     clanName: t.text(),
     clanRank: t.integer(),
     clanIcon: t.integer(),
@@ -604,9 +606,10 @@ export const bans = t.pgTable("bans", {
 export const refusedProfiles = t.pgTable("refused_profiles", {
   accountId: t.text().notNull().primaryKey(),
   username: t.text().notNull(),
-  sign: t.text().$type<FakeSign>().notNull(),
+  /** Null when we didn't refuse them, but lifted their ban. */
+  sign: t.text().$type<FakeSign>(),
   /** If the hiscores knew the name at any of the refused syncs. */
-  isOnHiscores: t.boolean().notNull(),
+  isOnHiscores: t.boolean().notNull().default(false),
   /** On how many days we refused a sync. */
   days: t.integer().notNull().default(1),
   /** Set by an admin who saw that the player is real. */

@@ -221,8 +221,8 @@ export async function searchAccounts(q: string) {
       )
       .orderBy(
         sql`CASE
-        WHEN lower(${accounts.username}) = ${term} THEN 0
-        WHEN lower(${accounts.username}) LIKE ${`${term}%`} THEN 1
+        WHEN lower(coalesce(${bans.username}, ${accounts.username})) = ${term} THEN 0
+        WHEN lower(coalesce(${bans.username}, ${accounts.username})) LIKE ${`${term}%`} THEN 1
         ELSE 2
       END`,
         accounts.username,

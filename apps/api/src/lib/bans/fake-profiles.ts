@@ -105,11 +105,11 @@ export async function refuseFakeProfile(
     .select()
     .from(refusedProfiles)
     .where(eq(refusedProfiles.accountId, id));
-  if (before?.isAllowed) return;
   const forget = async () => {
     if (!before) return;
     await db.delete(refusedProfiles).where(eq(refusedProfiles.accountId, id));
   };
+  if (before?.isAllowed) return forget();
 
   const sign = getFakeSign(profile);
   if (!sign) return forget();

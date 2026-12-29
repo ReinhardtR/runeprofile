@@ -10,8 +10,8 @@ CREATE TABLE "bans" (
 CREATE TABLE "refused_profiles" (
 	"account_id" text PRIMARY KEY NOT NULL,
 	"username" text NOT NULL,
-	"sign" text NOT NULL,
-	"is_on_hiscores" boolean NOT NULL,
+	"sign" text,
+	"is_on_hiscores" boolean DEFAULT false NOT NULL,
 	"days" integer DEFAULT 1 NOT NULL,
 	"is_allowed" boolean DEFAULT false NOT NULL,
 	"first_refused_at" timestamp DEFAULT now() NOT NULL,

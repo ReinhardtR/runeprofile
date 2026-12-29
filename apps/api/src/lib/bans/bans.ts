@@ -22,8 +22,11 @@ import { deleteProfile } from "~/lib/profiles/delete-profile";
 import { deleteDiffProfileCache } from "~/lib/profiles/diff-cache";
 import { cascadeFreedName } from "~/lib/profiles/resolve-username";
 
-/** For queries on `accounts` that a banned player's data must stay out of. */
-export const isNotBanned = sql`not exists (select 1 from ${bans} where ${bans.accountId} = ${accounts.id})`;
+/**
+ * For queries on `accounts` that a banned player's data must stay out of. Plain
+ * text, because `db.query` points every column in it at the table it reads.
+ */
+export const isNotBanned = sql`not exists (select 1 from bans where bans.account_id = accounts.id)`;
 
 export async function assertNotBanned(
   db: Pick<Database, "select">,
@@ -59,15 +62,23 @@ export async function banAccount(
   const { accountId, reason, note = null, isAutomatic = false } = ban;
   const hiddenUsername = placeholderUsername();
 
-  const { username, hadProfile } = await db.transaction(async (tx) => {
+  const { shownName, name } = await db.transaction(async (tx) => {
     // Waits for a running sync, which would bring the name back otherwise. A
     // sync that starts later sees the ban.
     const [account] = await tx
-      .select({ username: accounts.username })
+      .select({
+        username: accounts.username,
+        pendingUsername: accounts.pendingUsername,
+        reportedName: accounts.reportedName,
+      })
       .from(accounts)
       .where(eq(accounts.id, accountId))
       .for("update");
-    const username = account?.username ?? ban.username;
+    // Someone who waits for their name, or is hidden already, has a made-up one.
+    const username =
+      account && isPlaceholderUsername(account.username)
+        ? (account.pendingUsername ?? account.reportedName ?? account.username)
+        : (account?.username ?? ban.username);
     if (!username) throw RuneProfileAccountNotFoundError;
 
     await tx
@@ -75,13 +86,7 @@ export async function banAccount(
       .values({ accountId, username, reason, note, isAutomatic })
       .onConflictDoUpdate({
         target: bans.accountId,
-        set: {
-          reason,
-          note,
-          isAutomatic,
-          // Not the name we gave it at the first ban.
-          ...(!isPlaceholderUsername(username) && { username }),
-        },
+        set: { username, reason, note, isAutomatic },
       });
     await tx
       .delete(refusedProfiles)
@@ -104,19 +109,21 @@ export async function banAccount(
       await tx
         .delete(profileTokens)
         .where(eq(profileTokens.accountId, accountId));
+      // Last, and before the commit: if this fails, nothing happened yet and
+      // they can be banned again. Later on, the name can be someone else's.
+      await renamePlayerModels(env.BUCKET, account.username, hiddenUsername);
     }
-    return { username, hadProfile: !!account };
+    return { shownName: account?.username ?? null, name: username };
   });
 
-  if (hadProfile) {
-    await Promise.all([
-      deleteDiffProfileCache(env.KV, accountId),
-      renamePlayerModels(env.BUCKET, username, hiddenUsername),
-    ]);
-    if (ban.deletesProfile) await deleteProfile(db, env.BUCKET, accountId);
-    if (!isPlaceholderUsername(username)) {
-      await cascadeFreedName(db, env.BUCKET, env.KV, username);
+  if (shownName !== null) {
+    await deleteDiffProfileCache(env.KV, accountId).catch((error) => {
+      console.error("Failed to delete diff cache:", error);
+    });
+    if (!isPlaceholderUsername(shownName)) {
+      await cascadeFreedName(db, env.BUCKET, env.KV, shownName);
     }
+    if (ban.deletesProfile) await deleteProfile(db, env.BUCKET, accountId);
   }
 
   console.log({
@@ -124,7 +131,7 @@ export async function banAccount(
     account_id: accountId,
     reason,
     automatic: isAutomatic,
-    profile_deleted: hadProfile && ban.deletesProfile,
+    profile_deleted: shownName !== null && ban.deletesProfile,
   });
-  return { username };
+  return { username: shownName ?? name };
 }

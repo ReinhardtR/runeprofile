@@ -3,6 +3,7 @@ import { and, isNotNull, like } from "drizzle-orm";
 
 import { Database, accounts, lower } from "@runeprofile/db";
 
+import { isNotBanned } from "~/lib/bans/bans";
 import { escapeLikePattern } from "~/lib/helpers";
 
 export async function getRsnAutocomplete(
@@ -14,10 +15,13 @@ export async function getRsnAutocomplete(
 
   const players = await db.query.accounts.findMany({
     columns: { username: true, accountType: true },
-    where: (accounts, { like }) =>
-      like(
-        lower(accounts.username),
-        `${escapeLikePattern(query.toLowerCase())}%`,
+    where: (accounts, { and, like }) =>
+      and(
+        like(
+          lower(accounts.username),
+          `${escapeLikePattern(query.toLowerCase())}%`,
+        ),
+        isNotBanned,
       ),
     orderBy: (accounts, { asc }) => [asc(lower(accounts.username))],
     limit: 10,

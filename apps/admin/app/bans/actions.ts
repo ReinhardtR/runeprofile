@@ -63,11 +63,31 @@ export async function banAccount(params: {
   return {};
 }
 
-/** A hidden profile gets its name and clan back at the next sync. */
+/**
+ * A hidden profile gets its name and clan back at the next sync. Without one,
+ * that sync makes a new profile, also when the data still looks fake.
+ */
 export async function unbanAccount(accountId: string) {
   await requireAdmin();
 
-  await db.delete(bans).where(eq(bans.accountId, accountId));
+  await db.transaction(async (tx) => {
+    const [ban] = await tx
+      .delete(bans)
+      .where(eq(bans.accountId, accountId))
+      .returning({ username: bans.username });
+    const account = await tx.query.accounts.findFirst({
+      where: eq(accounts.id, accountId),
+      columns: { id: true },
+    });
+    if (!ban || account) return;
+    await tx
+      .insert(refusedProfiles)
+      .values({ accountId, username: ban.username, days: 0, isAllowed: true })
+      .onConflictDoUpdate({
+        target: refusedProfiles.accountId,
+        set: { isAllowed: true },
+      });
+  });
   revalidatePath("/bans");
   revalidatePath("/accounts");
 }

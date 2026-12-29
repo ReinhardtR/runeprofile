@@ -118,12 +118,9 @@ export function MoreMenu({
           <span className="text-xs text-muted-foreground">Resync queued</span>
         )
       )}
-      <BanDialog
-        id={id}
-        username={username}
-        open={isBanOpen}
-        setOpen={setIsBanOpen}
-      />
+      {isBanOpen && (
+        <BanDialog id={id} username={username} open setOpen={setIsBanOpen} />
+      )}
       <DeleteDialog
         id={id}
         username={username}

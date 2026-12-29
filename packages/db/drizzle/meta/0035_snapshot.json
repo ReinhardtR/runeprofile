@@ -1,5 +1,5 @@
 {
-  "id": "76d2fd8e-6a63-4458-ab39-b94e313c6ec9",
+  "id": "fed6eff4-83b7-4bb7-844f-8acdaee78457",
   "prevId": "0579b971-07cc-4ad9-929a-20ac8ebef2e3",
   "version": "7",
   "dialect": "postgresql",
@@ -1756,13 +1756,14 @@
           "name": "sign",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "is_on_hiscores": {
           "name": "is_on_hiscores",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": false
         },
         "days": {
           "name": "days",

@@ -43,15 +43,6 @@ export async function updateProfile(
 }> {
   const accountId = updates.id;
 
-  if (!updates.currentProfile) {
-    await db.insert(accounts).values({
-      id: updates.id,
-      username: updates.username,
-      pendingUsername: updates.pendingUsername,
-      accountType: updates.accountType,
-    });
-  }
-
   const achievementDiaryTiersValues: Array<
     InferInsertModel<typeof achievementDiaryTiers>
   > = updates.achievementDiaryTiers.map((diary) => ({
@@ -123,6 +114,14 @@ export async function updateProfile(
   let recordedActivities = activityEvents;
 
   await db.transaction(async (tx) => {
+    if (!updates.currentProfile) {
+      await tx.insert(accounts).values({
+        id: updates.id,
+        username: updates.username,
+        pendingUsername: updates.pendingUsername,
+        accountType: updates.accountType,
+      });
+    }
     if (updates.lastReportedName !== null) {
       await recordNameChange(tx, accountId, {
         last: updates.lastReportedName,

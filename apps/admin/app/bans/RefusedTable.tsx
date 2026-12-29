@@ -43,26 +43,32 @@ export function RefusedTable({ rows }: { rows: RefusedRow[] }) {
               </div>
             </TableCell>
             <TableCell className="whitespace-normal">
-              {FAKE_SIGNS[row.sign]}
+              {row.sign ? FAKE_SIGNS[row.sign] : "Unbanned by you"}
             </TableCell>
             <TableCell>
-              <a
-                href={`${HISCORES_URL}${encodeURIComponent(row.username)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline decoration-dotted underline-offset-2"
-              >
-                {row.isOnHiscores ? "Known, with other XP" : "Unknown name"}
-              </a>
+              {row.days > 0 && (
+                <a
+                  href={`${HISCORES_URL}${encodeURIComponent(row.username)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-dotted underline-offset-2"
+                >
+                  {row.isOnHiscores ? "Known, with other XP" : "Unknown name"}
+                </a>
+              )}
             </TableCell>
             <TableCell>
-              On {row.days} {row.days === 1 ? "day" : "days"}
-              <p
-                className="text-xs text-muted-foreground"
-                suppressHydrationWarning
-              >
-                Last {new Date(`${row.lastRefusedAt}Z`).toLocaleString()}
-              </p>
+              {row.days > 0 && (
+                <>
+                  On {row.days} {row.days === 1 ? "day" : "days"}
+                  <p
+                    className="text-xs text-muted-foreground"
+                    suppressHydrationWarning
+                  >
+                    Last {new Date(`${row.lastRefusedAt}Z`).toLocaleString()}
+                  </p>
+                </>
+              )}
             </TableCell>
             <TableCell>
               <RefusedActions row={row} />
