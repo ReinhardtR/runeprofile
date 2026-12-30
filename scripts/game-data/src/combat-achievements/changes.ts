@@ -1,7 +1,7 @@
 import type { CombatAchievementTask } from "@runeprofile/runescape/combat-achievements";
 
 import { difference, isSameList } from "../platform/diff.ts";
-import type { CachedAchievements, CachedTask } from "./cachedAchievements.ts";
+import type { CachedAchievements, CachedTask } from "./cached-achievements.ts";
 
 const FIELDS = [
   "tierId",

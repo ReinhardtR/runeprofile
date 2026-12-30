@@ -21,13 +21,13 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
 - Services: one `class Clans extends Context.Service<Clans, {...}>()("runeprofile/Clans")`
   with a `static readonly layer`, as in Effect's own docs. No `export * as X` self-exports.
 - Data: `Schema.Struct` plus a same-name `interface`. A row schema has only the columns the
-  query selects, and lives in the `*Sql.ts` file. The service imports it from there, never
+  query selects, and lives in the `*-sql.ts` file. The service imports it from there, never
   the other way around.
-- SQL: raw `sql` through `SqlSchema`, only in `*Sql.ts` files. Never `sql<Type>`, because
+- SQL: raw `sql` through `SqlSchema`, only in `*-sql.ts` files. Never `sql<Type>`, because
   nothing checks that type. Transactions belong to the service.
 - Every query ends in `flow(SqlSchema.findAll({...}), Effect.orDie)`: no caller can do anything
   about a database that is down or a row that isn't what we expect.
-- A `*Sql.ts` file exports `make`, an effect that gives the queries of one area. It isn't a
+- A `*-sql.ts` file exports `make`, an effect that gives the queries of one area. It isn't a
   service: nothing swaps it, tests run on a real Postgres.
 - `account.id` never leaves the API: select it only when the service needs it.
 - Service methods: `Effect.fn("Clans.rename")`. Use `Effect.fnUntraced` in loops and other
@@ -35,17 +35,17 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
 - Expected failures are `Schema.TaggedError`. A broken database is a defect, not a typed error.
 - On Workers a database connection belongs to one request. Never keep it in a global layer.
   Services are built once. What belongs to one request (connection, log, background work) is a
-  `Context.Reference` that `App.ts` fills in.
+  `Context.Reference` that `app.ts` fills in.
 - Work after the answer goes through `Background.run`. It never joins the transaction that
   starts it. When it needs what the transaction saves: `sql.afterCommit(background.run(...))`.
 - What KV has that we can find out again is read with `orMiss`, and saved in the background.
 - Anything that can hang has a time limit. Requests, background work and connecting have one
-  already (`Failures.ts`, `Background.ts`, `RequestDatabase.ts`, `Kv.ts`), calls to others need
+  already (`failures.ts`, `background.ts`, `request-database.ts`, `kv.ts`), calls to others need
   their own.
 - A transaction doesn't start another one, and an answer isn't streamed from the database: the
   connection closes when the background work is done.
 - Log with `Effect.logError("What failed", cause)`, never `Console`. Only the line per request
-  (`RequestLog.ts`) has its own shape.
+  (`request-log.ts`) has its own shape.
 - What goes in and has to come out the same gets a property test: `it.prop(name, [Schema], ...)`.
 - Look here before writing or installing: retries and polling `Schedule`, a service that is down
   `persistence/CircuitBreaker`, secrets `Config.Redacted`, body size `HttpIncomingMessage.MaxBodySize`,

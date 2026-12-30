@@ -3,14 +3,14 @@ import type {
   ItemDropRates,
 } from "@runeprofile/runescape/drop-luck";
 
-import type { WikiDrop } from "./Wiki.ts";
 import {
   IGNORED_VARIANTS,
   RATE_ONLY_ITEMS,
   RATE_ONLY_KILL_COUNTS,
   SINGLE_ROLL_ITEMS,
   SOURCE_RULES,
-} from "./dropSources.ts";
+} from "./drop-sources.ts";
+import type { WikiDrop } from "./wiki.ts";
 
 /** Sources shown per item. Ones with a kill count are always kept. */
 const MAX_SOURCES = 4;

@@ -5,29 +5,33 @@ Use this when defining service tags, module surfaces, layer implementations, run
 ## Module Surface
 
 ```ts
-import { Context, Effect, Layer, Schema } from "effect"
-import * as ClansSql from "./ClansSql.ts"
+import { Context, Effect, Layer, Schema } from "effect";
+
+import * as ClansSql from "./clans-sql.ts";
 
 export class ClanNotFound extends Schema.TaggedError<ClanNotFound>()(
   "ClanNotFound",
   { name: Schema.String },
 ) {}
 
-export class Clans extends Context.Service<Clans, {
-  readonly get: (name: string) => Effect.Effect<Clan, ClanNotFound>
-}>()("runeprofile/Clans") {
+export class Clans extends Context.Service<
+  Clans,
+  {
+    readonly get: (name: string) => Effect.Effect<Clan, ClanNotFound>;
+  }
+>()("runeprofile/Clans") {
   static readonly layer = Layer.effect(
     Clans,
     Effect.gen(function* () {
-      const queries = yield* ClansSql.make
+      const queries = yield* ClansSql.make;
 
       const get = Effect.fn("Clans.get")(function* (name: string) {
         // ...
-      })
+      });
 
-      return Clans.of({ get })
+      return Clans.of({ get });
     }),
-  )
+  );
 }
 ```
 
@@ -42,9 +46,9 @@ export class Clans extends Context.Service<Clans, {
 Choose the layer constructor that matches the thing produced.
 
 ```ts
-Layer.succeed(Service, impl)       // already-built service
-Layer.sync(Service, () => impl)    // lazy synchronous service
-Layer.effect(Service, makeEffect)  // effectful service acquisition
+Layer.succeed(Service, impl); // already-built service
+Layer.sync(Service, () => impl); // lazy synchronous service
+Layer.effect(Service, makeEffect); // effectful service acquisition
 ```
 
 Guidance:
@@ -62,14 +66,14 @@ A layer that starts a stream, listener, worker, subscription, or forever loop mu
 ```ts
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
-    const events = yield* Events
+    const events = yield* Events;
 
     yield* events.stream.pipe(
       Stream.runForEach(handleEvent),
       Effect.forkScoped,
-    )
+    );
   }),
-)
+);
 ```
 
 Guidance:
@@ -94,13 +98,11 @@ Use extra `Effect.fn(...)` arguments for wrappers that apply to the whole functi
 ```ts
 const readAttachment = Effect.fn("Attachment.read")(
   function* (ref: AttachmentRef) {
-    return yield* api.read(ref)
+    return yield* api.read(ref);
   },
   (effect, ref) =>
-    effect.pipe(
-      attachmentError("Attachment.read", { attachmentId: ref.id }),
-    ),
-)
+    effect.pipe(attachmentError("Attachment.read", { attachmentId: ref.id })),
+);
 ```
 
 Good whole-function transforms:

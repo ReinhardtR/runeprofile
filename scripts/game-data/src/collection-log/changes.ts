@@ -4,7 +4,7 @@ import type {
 } from "@runeprofile/runescape/collection-log";
 
 import { difference, isSameList } from "../platform/diff.ts";
-import type { CachedTab } from "./cachedLog.ts";
+import type { CachedTab } from "./cached-log.ts";
 
 export interface PageChange {
   readonly tab: string;

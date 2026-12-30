@@ -3,16 +3,16 @@ import { Array, DateTime, Duration, Order } from "effect";
 import type {
   LoggedItems,
   Progress,
-} from "@runeprofile/contract/site/Profiles";
-import { dropNameOf } from "@runeprofile/domain/ActivityNames";
+} from "@runeprofile/contract/site/profiles";
+import { dropNameOf } from "@runeprofile/domain/activity-names";
 import {
   gainsOf,
   storedTotalsOf,
   toDayNumber,
-} from "@runeprofile/domain/Gains";
-import { itemsOf } from "@runeprofile/domain/PlayerState";
+} from "@runeprofile/domain/gains";
+import { itemsOf } from "@runeprofile/domain/player-state";
 
-import type { ProgressRow } from "./ProfilesSql.ts";
+import type { ProgressRow } from "./profiles-sql.ts";
 
 /** A log this empty may never have been opened. */
 const NEAR_EMPTY_LOG = 10;

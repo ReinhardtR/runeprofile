@@ -1,7 +1,7 @@
 import { Effect, Predicate, Schema } from "effect";
 
-import type { Answer } from "./Side.ts";
-import { Twin } from "./Twin.ts";
+import type { Answer } from "./side.ts";
+import { Twin } from "./twin.ts";
 
 const Cursor = Schema.NullOr(Schema.String);
 

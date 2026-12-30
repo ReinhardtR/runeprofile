@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { Area } from "../Area.ts";
-import * as Player from "../Player.ts";
-import { DEFAULTS, PATREON, patron } from "../Sites.ts";
-import { Twin } from "../Twin.ts";
+import type { Area } from "../area.ts";
+import * as Player from "../player.ts";
+import { DEFAULTS, PATREON, patron } from "../sites.ts";
+import { Twin } from "../twin.ts";
 
 const DAILY = { cron: "15 4 * * *" };
 const HOURLY = { cron: "0 * * * *" };

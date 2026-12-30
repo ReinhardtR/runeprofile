@@ -1,4 +1,4 @@
-import type { Bindings, Note, Outcome, Step } from "../Step.ts";
+import type { Bindings, Note, Outcome, Step } from "../step.ts";
 
 /**
  * Runs in Cloudflare's runtime, around the bundle of an API. It gives that code

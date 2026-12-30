@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 
 import { insert } from "@runeprofile/database/testing";
-import { AccountId } from "@runeprofile/domain/Account";
+import { AccountId } from "@runeprofile/domain/account";
 
 export const accountIdOf = (username: string) =>
   AccountId.make(username.toLowerCase().padEnd(28, "0"));

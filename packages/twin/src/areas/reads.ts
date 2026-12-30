@@ -2,10 +2,10 @@ import { Effect, Record, Schema } from "effect";
 import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 import { createHash } from "node:crypto";
 
-import type { Area } from "../Area.ts";
-import * as Player from "../Player.ts";
-import type { Request } from "../Side.ts";
-import { Twin } from "../Twin.ts";
+import type { Area } from "../area.ts";
+import * as Player from "../player.ts";
+import type { Request } from "../side.ts";
+import { Twin } from "../twin.ts";
 import { walk } from "../walk.ts";
 
 const Someone = Schema.Struct({ id: Schema.String, username: Schema.String });

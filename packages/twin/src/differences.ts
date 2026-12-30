@@ -1,8 +1,8 @@
 import { Array, Predicate, Record } from "effect";
 
-import type { Change } from "./Copies.ts";
-import type { Answer, Happened } from "./Side.ts";
-import { hashOf, read } from "./Sites.ts";
+import type { Change } from "./copies.ts";
+import type { Answer, Happened } from "./side.ts";
+import { hashOf, read } from "./sites.ts";
 
 /** The runtime sets these, not our code. */
 const IGNORED_HEADERS = new Set([

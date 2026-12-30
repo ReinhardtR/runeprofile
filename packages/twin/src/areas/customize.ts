@@ -2,11 +2,11 @@ import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { FormData } from "miniflare";
 
-import type { Area } from "../Area.ts";
-import * as Player from "../Player.ts";
-import type { Answer, Request } from "../Side.ts";
-import { PATREON, patron } from "../Sites.ts";
-import { Twin } from "../Twin.ts";
+import type { Area } from "../area.ts";
+import * as Player from "../player.ts";
+import type { Answer, Request } from "../side.ts";
+import { PATREON, patron } from "../sites.ts";
+import { Twin } from "../twin.ts";
 
 const { post } = Player;
 const PATRON = "twin-patron";

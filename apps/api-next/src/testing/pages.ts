@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 
-import type { Page } from "../paging/Page.ts";
+import type { Page } from "../paging/page.ts";
 
 /** Reads page after page in both directions, two at a time. */
 export const readBothWays = Effect.fnUntraced(function* <A, E, R>(

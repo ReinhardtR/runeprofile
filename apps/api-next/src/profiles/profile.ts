@@ -1,19 +1,19 @@
-import type { Profile } from "@runeprofile/contract/site/Profiles";
-import { Activity } from "@runeprofile/domain/Activity";
-import { dropNameOf } from "@runeprofile/domain/ActivityNames";
+import type { Profile } from "@runeprofile/contract/site/profiles";
+import { Activity } from "@runeprofile/domain/activity";
+import { dropNameOf } from "@runeprofile/domain/activity-names";
 import {
   nonHiscoreKillCountsOf,
   personalBestTablesOf,
   personalBestsOf,
-} from "@runeprofile/domain/BossRecords";
-import { combatAchievementsOf } from "@runeprofile/domain/CombatAchievements";
-import { itemNameOf } from "@runeprofile/domain/ItemNames";
+} from "@runeprofile/domain/boss-records";
+import { combatAchievementsOf } from "@runeprofile/domain/combat-achievements";
+import { itemNameOf } from "@runeprofile/domain/item-names";
 import {
   diaryTiersOf,
   itemsOf,
   questsOf,
   skillsOf,
-} from "@runeprofile/domain/PlayerState";
+} from "@runeprofile/domain/player-state";
 import {
   ACHIEVEMENT_DIARY_TIER_NAMES,
   getAchievementDiaryById,
@@ -25,7 +25,7 @@ import {
 } from "@runeprofile/runescape/combat-achievements";
 import { getQuestById } from "@runeprofile/runescape/quests";
 
-import type { PlayerRow, ProfileRow } from "./ProfilesSql.ts";
+import type { PlayerRow, ProfileRow } from "./profiles-sql.ts";
 
 const UNKNOWN = "Unknown";
 

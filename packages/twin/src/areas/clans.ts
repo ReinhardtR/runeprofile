@@ -1,8 +1,8 @@
 import { Array, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import type { Area } from "../Area.ts";
-import { Twin } from "../Twin.ts";
+import type { Area } from "../area.ts";
+import { Twin } from "../twin.ts";
 import { walk } from "../walk.ts";
 
 const visitClan = Effect.fnUntraced(function* (clan: string) {

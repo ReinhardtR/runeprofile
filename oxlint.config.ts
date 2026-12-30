@@ -4,7 +4,7 @@ import { defineConfig } from "oxlint";
 /** Only in the files that connect our code to a runtime. */
 const EDGES = [
   "apps/*/src/main.ts",
-  "apps/*/src/App.ts",
+  "apps/*/src/app.ts",
   "apps/*/src/client.ts",
   "packages/twin/src/worker/**",
   "**/*.test.ts",

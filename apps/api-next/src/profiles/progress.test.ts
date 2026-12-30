@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { toDayNumber } from "@runeprofile/domain/Gains";
+import { toDayNumber } from "@runeprofile/domain/gains";
 
 import { groupLoggedItems } from "./progress.ts";
 
