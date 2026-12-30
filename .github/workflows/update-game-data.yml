@@ -123,7 +123,8 @@ jobs:
           for f in \
             /tmp/clog-changes-summary.txt \
             /tmp/ca-changes-summary.txt \
-            /tmp/quests-changes-summary.txt; do
+            /tmp/quests-changes-summary.txt \
+            /tmp/loot-sources-changes-summary.txt; do
             if [ -f "$f" ]; then
               cat "$f" >> "$body_file"
               echo "" >> "$body_file"

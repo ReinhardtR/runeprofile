@@ -40,8 +40,7 @@ This project is a monorepo managed using Turborepo.
 - `apps/admin`: Internal admin app (`admin.runeprofile.com`).
 - `packages/runescape`: Shared package for RuneScape related data and utilities.
 - `packages/db`: Database schema and client.
-- `scripts/ts-scripts`: Data-sync scripts that read the OSRS cache (collection log, combat achievements, quests, icons).
-- `scripts/item-icons`: Java CLI that renders item and sprite icons from the OSRS cache.
+- `scripts/game-data`: Reads the OSRS cache and updates our game data and icons (collection log, combat achievements, quests, drop rates).
 
 ## Development
 

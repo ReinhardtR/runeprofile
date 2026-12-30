@@ -258,8 +258,8 @@ Loot Tracker plugin. `config.trackValuableDrops()` stays.
   dropped: the API rules below are the control, and the API deploys first.
 - Deltas respect per-item caps. Script 4100's third argument turned out to be
   the page index, and nothing in the cache or the log's scripts holds a cap, so
-  `scripts/ts-scripts/update-clog-quantity-caps.ts` measures them from a
-  read-only sample of stored profiles (`pnpm script:update-clog-caps`). It writes
+  `scripts/game-data` measures them from a
+  read-only sample of stored profiles (`pnpm --filter @runeprofile/game-data update-clog-caps`). It writes
   `packages/runescape/src/collection-log-quantity-caps.ts`:
   - every item stops at 250 by default, which the wiki and the data agree on;
   - items at least two accounts hold more than 250 of go up to 65,535, the

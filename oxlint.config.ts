@@ -22,8 +22,6 @@ export default defineConfig({
     "packages/runescape/**",
     "packages/image-renderer/**",
     "packages/model-renderer/**",
-    "scripts/ts-scripts/**",
-    "scripts/item-icons/**",
   ],
   options: { typeAware: true },
   rules: {
