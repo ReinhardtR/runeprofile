@@ -133,10 +133,8 @@ const copyTriangle = (
 };
 
 /** Models whose textures are listed per face. */
-const readTexturedModel = (bytes: Uint8Array, hasBones: boolean): Model => {
-  const footer = new Reader(
-    bytes.subarray(bytes.length - (hasBones ? 26 : 23)),
-  );
+const readTexturedModel = (bytes: Uint8Array): Model => {
+  const footer = new Reader(bytes.subarray(-26));
   const vertexCount = footer.u16();
   const faceCount = footer.u16();
   const anchorCount = footer.u8();
@@ -145,18 +143,13 @@ const readTexturedModel = (bytes: Uint8Array, hasBones: boolean): Model => {
   const hasTransparencies = footer.u8() === 1;
   const hasFaceGroups = footer.u8() === 1;
   const hasTextures = footer.u8() === 1;
-  const hasVertexGroups = footer.u8() === 1;
-  if (hasBones) footer.u8();
+  footer.u16();
   const xLength = footer.u16();
   const yLength = footer.u16();
   const zLength = footer.u16();
   const cornersLength = footer.u16();
   const anchorIndexesLength = footer.u16();
-  const vertexGroupsLength = hasBones
-    ? footer.u16()
-    : hasVertexGroups
-      ? vertexCount
-      : 0;
+  const vertexGroupsLength = footer.u16();
 
   const next = splitParts(bytes);
   const anchorKinds = next(anchorCount).array(anchorCount);
@@ -220,11 +213,9 @@ const readTexturedModel = (bytes: Uint8Array, hasBones: boolean): Model => {
 const FLAT_FLAG = 1;
 const TEXTURE_FLAG = 2;
 
-/** Older models, that keep a face's texture where its color would be. */
-const readPlainModel = (bytes: Uint8Array, hasBones: boolean): Model => {
-  const footer = new Reader(
-    bytes.subarray(bytes.length - (hasBones ? 23 : 18)),
-  );
+/** Models that keep a face's texture where its color would be. */
+const readPlainModel = (bytes: Uint8Array): Model => {
+  const footer = new Reader(bytes.subarray(-23));
   const vertexCount = footer.u16();
   const faceCount = footer.u16();
   const anchorCount = footer.u8();
@@ -232,17 +223,12 @@ const readPlainModel = (bytes: Uint8Array, hasBones: boolean): Model => {
   const priority = footer.u8();
   const hasTransparencies = footer.u8() === 1;
   const hasFaceGroups = footer.u8() === 1;
-  const hasVertexGroups = footer.u8() === 1;
-  if (hasBones) footer.u8();
+  footer.u16();
   const xLength = footer.u16();
   const yLength = footer.u16();
   const zLength = footer.u16();
   const cornersLength = footer.u16();
-  const vertexGroupsLength = hasBones
-    ? footer.u16()
-    : hasVertexGroups
-      ? vertexCount
-      : 0;
+  const vertexGroupsLength = footer.u16();
 
   const next = splitParts(bytes);
   const moves = next(vertexCount);
@@ -302,10 +288,8 @@ const readPlainModel = (bytes: Uint8Array, hasBones: boolean): Model => {
 };
 
 export const readModel = (bytes: Uint8Array): Model => {
-  if (bytes.at(-2) === 0xff) {
-    if (bytes.at(-1) === 0xfd) return readTexturedModel(bytes, true);
-    if (bytes.at(-1) === 0xfe) return readPlainModel(bytes, true);
-    if (bytes.at(-1) === 0xff) return readTexturedModel(bytes, false);
-  }
-  return readPlainModel(bytes, false);
+  const format = bytes.at(-2) === 0xff ? bytes.at(-1) : undefined;
+  if (format === 0xfd) return readTexturedModel(bytes);
+  if (format === 0xfe) return readPlainModel(bytes);
+  throw new RangeError("a model in a format the game no longer uses");
 };
