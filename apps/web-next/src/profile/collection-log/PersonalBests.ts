@@ -85,7 +85,7 @@ export const ExtraPersonalBests = <M>(
                 .popup(h.div)
                 .class(
                   popupBox,
-                  "p-2 font-runescape text-xl leading-none text-osrs-orange solid-text-shadow",
+                  "w-max p-2 font-runescape text-xl leading-none text-osrs-orange solid-text-shadow",
                 )
                 .children(
                   PersonalBests(h, personalBests),

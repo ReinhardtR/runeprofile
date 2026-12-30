@@ -135,8 +135,8 @@ export const Profile = Schema.Struct({
   combatAchievementVarps: Schema.NullOr(
     Schema.Record(Schema.String, Schema.Finite),
   ),
-  totalCombatAchievementPoints: Schema.Finite,
-  combatAchievementTierReached: Schema.Finite,
+  /** Null until the player has updated with a plugin that tracks tasks. */
+  totalCombatAchievementPoints: Schema.NullOr(Schema.Finite),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });

@@ -77,7 +77,11 @@ export class Api extends Context.Service<
       );
       const ok = http.pipe(HttpClient.filterStatusOk);
 
-      const unavailable = Effect.mapError(() => new ApiUnavailable());
+      const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.tapError((error) => Effect.logError("API failed", error)),
+          Effect.mapError(() => new ApiUnavailable()),
+        );
 
       const profile = Effect.fn("Api.profile")(function* (username: string) {
         const response = yield* http

@@ -7,7 +7,7 @@ import { PanelFrame } from "./PanelFrame.ts";
 
 /**
  * The framed stone window every in-game interface sits in. The caller chains
- * its size and content onto it.
+ * its content onto it, and other sizes for wider screens.
  */
 export const Panel = <M, C extends View.Children<M> = []>(
   h: Html.H<M>,
@@ -20,7 +20,9 @@ export const Panel = <M, C extends View.Children<M> = []>(
   },
 ) =>
   h.section
-    .class("osrs-panel relative max-w-full p-2 shadow-md solid-text-shadow")
+    .class(
+      "osrs-panel relative h-[353px] w-[260px] max-w-full p-2 shadow-md solid-text-shadow",
+    )
     .attr("data-panel-theme", options.theme)
     .children(
       options.theme &&

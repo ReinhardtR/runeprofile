@@ -69,66 +69,62 @@ export const StatsPanel = Html.component({
           },
           view: (tabs) =>
             tabs.root(h.div).children(
-              Panel(h, { name: "stats", theme: profile.perks?.panelTheme })
-                .class("h-[353px] w-[260px]")
-                .children(
-                  tabs
-                    .list(h.div)
-                    .class(
-                      "absolute inset-x-0 -top-4 z-30 flex justify-center gap-x-4",
-                    )
-                    .children(
-                      TABS.map(({ value, label, icon, size }) =>
-                        tips
-                          .trigger(
-                            tabs.tab({
-                              element: h.button
-                                .key(value)
-                                .id(h.id("tab", value)),
-                              value,
-                            }),
-                          )
-                          .attr("aria-label", label)
-                          .class(
-                            "flex size-8 cursor-pointer items-center justify-center brightness-50 drop-shadow-solid outline-none hover:brightness-100 focus-visible:brightness-100 data-active:brightness-100",
-                          )
-                          .children(
-                            h.img.attrs({ src: icon, alt: "" }).class(size),
-                          ),
-                      ),
-                    ),
-                  tabs
-                    .panel({ element: h.div, value: tab })
-                    ?.class("h-full")
-                    .children(
-                      tab === "skills"
-                        ? Skills(h, { props: { skills: profile.skills } })
-                        : tab === "quests"
-                          ? QuestList(h, profile.quests)
-                          : tab === "diaries"
-                            ? AchievementDiaries(
-                                h,
-                                profile.achievementDiaryTiers,
-                              )
-                            : CombatAchievementTiers(h, {
-                                profile,
-                                selectedId: caTier,
-                                onSelect: (tierId) =>
-                                  StatsPanelEvents.PickedCaTier({ tierId }),
-                              }),
-                    ),
-                  tips
-                    .positioner(h.div)
-                    .children(
+              Panel(h, {
+                name: "stats",
+                theme: profile.perks?.panelTheme,
+              }).children(
+                tabs
+                  .list(h.div)
+                  .class(
+                    "absolute inset-x-0 -top-4 z-30 flex justify-center gap-x-4",
+                  )
+                  .children(
+                    TABS.map(({ value, label, icon, size }) =>
                       tips
-                        .popup(h.div)
+                        .trigger(
+                          tabs.tab({
+                            element: h.button.key(value).id(h.id("tab", value)),
+                            value,
+                          }),
+                        )
+                        .attr("aria-label", label)
+                        .class(
+                          "flex size-8 cursor-pointer items-center justify-center brightness-50 drop-shadow-solid outline-none hover:brightness-100 focus-visible:brightness-100 data-active:brightness-100",
+                        )
                         .children(
-                          TABS.find(
-                            ({ value }) => h.id("tab", value) === tips.shownId,
-                          )?.label,
+                          h.img.attrs({ src: icon, alt: "" }).class(size),
                         ),
                     ),
-                ),
+                  ),
+                tabs
+                  .panel({ element: h.div, value: tab })
+                  ?.class("h-full")
+                  .children(
+                    tab === "skills"
+                      ? Skills(h, { props: { skills: profile.skills } })
+                      : tab === "quests"
+                        ? QuestList(h, profile.quests)
+                        : tab === "diaries"
+                          ? AchievementDiaries(h, profile.achievementDiaryTiers)
+                          : CombatAchievementTiers(h, {
+                              profile,
+                              selectedId: caTier,
+                              onSelect: (tierId) =>
+                                StatsPanelEvents.PickedCaTier({ tierId }),
+                            }),
+                  ),
+                tips
+                  .positioner(h.div)
+                  .children(
+                    tips
+                      .popup(h.div)
+                      .children(
+                        TABS.find(
+                          ({ value }) => h.id("tab", value) === tips.shownId,
+                        )?.label,
+                      ),
+                  ),
+              ),
             ),
         }),
     });

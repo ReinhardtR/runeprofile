@@ -148,7 +148,7 @@ export const CharacterCard = Html.component({
     const { profile } = h.props;
     const animationLabel = isAnimating ? "Pause animation" : "Play animation";
     return Panel(h, { name: "character", theme: profile.perks?.panelTheme })
-      .class("flex h-[353px] w-[260px] flex-col")
+      .class("flex flex-col")
       .children(
         // A faint vignette, so the player doesn't stand on a flat fill.
         h.div.class(

@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html";
 import { Popover, PopoverProps } from "effect/ui/kit";
 
 export const popupBox =
-  "popup rounded-md border bg-popover text-popover-foreground shadow-md outline-none";
+  "popup rounded-md border bg-popover shadow-md outline-none";
 
 const PopupMessage = UiSchema.TaggedEnum({
   Requested: { isOpen: Schema.Boolean },

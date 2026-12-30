@@ -43,7 +43,7 @@ const MissingTasks = <M>(h: Html.H<M>) =>
     );
 
 const PointsBar = <M>(h: Html.H<M>, profile: Profile) => {
-  const points = profile.totalCombatAchievementPoints;
+  const points = profile.totalCombatAchievementPoints ?? 0;
   const thresholds = getCombatAchievementTierThresholds(caAccount(profile));
   const next = thresholds.find((threshold) => threshold.points > points);
   return ProgressBar(h, {

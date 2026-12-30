@@ -41,7 +41,7 @@ const CaCount = <M>(h: Html.H<M>, profile: Profile) => {
   const { completedCount, tasks } = caProgress(profile);
   const progress = { obtained: completedCount, total: tasks.length };
   const tierId = getCombatAchievementTierReached(
-    profile.totalCombatAchievementPoints,
+    profile.totalCombatAchievementPoints ?? 0,
     caAccount(profile),
   );
   return PanelCount(h, {
