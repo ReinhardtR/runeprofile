@@ -21,7 +21,7 @@ export const JOBS: Jobs = {
   "0 * * * *": [
     {
       what: "Counting the event's leaderboards",
-      run: Effect.flatMap(EventLeaderboards, ({ count }) => count),
+      run: Effect.flatMap(EventLeaderboards, (boards) => boards.count),
     },
   ],
   "* * * * *": [],
