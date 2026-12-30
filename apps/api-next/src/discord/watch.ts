@@ -126,10 +126,8 @@ export const make = Effect.gen(function* () {
   });
 
   const readSettings = Effect.fnUntraced(function* (channel: string) {
-    const row = yield* queries.findSettings(channel);
-    return Option.isSome(row)
-      ? yield* settingsOf(row.value.settings)
-      : DEFAULT_CHANNEL_SETTINGS;
+    const row = Option.getOrUndefined(yield* queries.findSettings(channel));
+    return yield* settingsOf(row?.settings);
   });
 
   const save = (channel: string, settings: DiscordChannelSettings) => {

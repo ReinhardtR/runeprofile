@@ -11,10 +11,7 @@ import {
 
 import type { AccountId, AccountType } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
-import {
-  DEFAULT_CHANNEL_SETTINGS,
-  type DiscordChannelSettings,
-} from "@runeprofile/runescape/activity-filters";
+import type { DiscordChannelSettings } from "@runeprofile/runescape/activity-filters";
 
 import { orUndefined } from "../platform/or-undefined.ts";
 import { Cards } from "./cards.ts";
@@ -250,10 +247,7 @@ export class ActivityMessages extends Context.Service<
           watchers,
           ({ channel, settings }) =>
             Effect.gen(function* () {
-              const { filters, format } =
-                settings === null
-                  ? DEFAULT_CHANNEL_SETTINGS
-                  : yield* settingsOf(settings);
+              const { filters, format } = yield* settingsOf(settings);
               const wanted = filterActivities(activities, filters);
               return yield* postTo(
                 channel,

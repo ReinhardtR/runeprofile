@@ -1,4 +1,4 @@
-import { Effect, Equal, Record } from "effect";
+import { Effect, Equal, Predicate, Record } from "effect";
 
 import type { Activity, ActivityType } from "@runeprofile/domain/activity";
 import {
@@ -10,8 +10,9 @@ import {
   parseDiscordChannelSettings,
 } from "@runeprofile/runescape/activity-filters";
 
-/** Settings that we can't read count as none. */
+/** The defaults for a channel without settings, or with ones we can't read. */
 export const settingsOf = Effect.fnUntraced(function* (stored: unknown) {
+  if (Predicate.isNullish(stored)) return DEFAULT_CHANNEL_SETTINGS;
   const settings = parseDiscordChannelSettings(stored);
   if (settings) return settings;
   yield* Effect.logError("A channel has settings we don't know", stored);
