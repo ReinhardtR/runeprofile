@@ -11,6 +11,8 @@ import {
 /** How long a check may take before someone else gets to try. */
 const CLAIM_MINUTES = 15;
 
+const DAY_MINUTES = 24 * 60;
+
 /** The numbers have to be this old before a check makes sense. */
 const MIN_AGE = sql`interval '1 day'`;
 
@@ -46,7 +48,13 @@ export const requestCheck = (db: Database, username: string) =>
     where lower(username) = ${username.toLowerCase()}
       and updated_at < now() - ${MIN_AGE}
       and coalesce(totals_day, updated_at::date) < current_date
-    on conflict (account_id) do update set next_check_at = now()
+    on conflict (account_id) do update set
+      next_check_at = now(),
+      -- They synced since, so they get all their tries again.
+      misses = case
+        when ${hiscoreChecks.checkedAt} > (
+          select updated_at from ${accounts} where id = ${hiscoreChecks.accountId}
+        ) then ${hiscoreChecks.misses} else 0 end
     where (${hiscoreChecks.nextCheckAt} is null
         or ${hiscoreChecks.nextCheckAt} > now() + interval '1 hour')
       and (${hiscoreChecks.checkedAt} is null
@@ -99,6 +107,8 @@ export type CheckOutcome =
   /** No use to try again until something changes. */
   | { type: "give_up"; misses?: number }
   | { type: "checked"; hasGained: boolean }
+  /** Two players say the name is theirs, so there is no telling who it is. */
+  | { type: "contested" }
   /** The plugin was first, so there was nothing to ask. */
   | { type: "synced" };
 
@@ -108,7 +118,7 @@ export async function planNextCheck(
     id: string;
     updatedAt: string;
     gainedAt: string | null;
-    waitDays: number | null;
+    confirmedAt: string | null;
   },
   outcome: CheckOutcome,
 ) {
@@ -134,25 +144,32 @@ export async function planNextCheck(
       misses: outcome.misses ?? 0,
     });
   }
-  if (outcome.type === "synced") {
-    return save({ nextCheckAt: inMinutes(WEEKLY * 24 * 60), waitDays: WEEKLY });
+  if (outcome.type === "contested") {
+    return save({
+      nextCheckAt: inMinutes(WEEKLY * DAY_MINUTES),
+      checkedAt: toTimestamp(now),
+    });
   }
-  const lastSeenAt = new Date(
-    Math.max(
-      fromTimestamp(player.updatedAt),
-      player.gainedAt ? fromTimestamp(player.gainedAt) : 0,
-    ),
-  );
+  if (outcome.type === "synced") {
+    return save({ nextCheckAt: inMinutes(WEEKLY * DAY_MINUTES), misses: 0 });
+  }
+  const syncedAt = fromTimestamp(player.updatedAt);
+  const toTime = (timestamp: string | null) =>
+    timestamp ? fromTimestamp(timestamp) : 0;
+  const confirmedAt = toTime(player.confirmedAt);
   const waitDays = getWaitDays(
-    { lastSeenAt, waitDays: player.waitDays },
+    {
+      lastSeenAt: Math.max(syncedAt, toTime(player.gainedAt)),
+      knownAt: Math.max(syncedAt, confirmedAt),
+      isChecked: confirmedAt > syncedAt,
+    },
     outcome.hasGained,
     now,
   );
   return save({
-    nextCheckAt: waitDays === null ? null : inMinutes(waitDays * 24 * 60),
+    nextCheckAt: waitDays === null ? null : inMinutes(waitDays * DAY_MINUTES),
     checkedAt: toTimestamp(now),
     confirmedAt: toTimestamp(now),
-    waitDays,
     misses: 0,
     ...(outcome.hasGained && { gainedAt: toTimestamp(now) }),
   });

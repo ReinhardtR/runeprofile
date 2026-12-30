@@ -88,17 +88,26 @@ describe("judgeHiscores", () => {
 
 describe("getWaitDays", () => {
   const now = new Date("2026-12-30T12:00:00Z");
-  const wait = (daysAway: number, waitDays: number | null, gained = false) =>
+  const ago = (days: number) => now.getTime() - days * 86_400_000;
+  const wait = (daysAway: number, checked: number | null, gained = false) =>
     getWaitDays(
-      { lastSeenAt: new Date(now.getTime() - daysAway * 86_400_000), waitDays },
+      {
+        lastSeenAt: ago(daysAway),
+        knownAt: ago(checked ?? daysAway),
+        isChecked: checked !== null,
+      },
       gained,
       now,
     );
 
-  test("weekly, and longer each time nothing happened", () => {
+  test("weekly, and longer the longer nothing happens", () => {
     expect(wait(10, null)).toBe(7);
     expect(wait(17, 7)).toBe(14);
-    expect(wait(29, 28)).toBe(30);
+    expect(wait(29, 14)).toBe(28);
+    expect(wait(30, 20)).toBe(30);
+  });
+  test("more checks in a week don't make it longer", () => {
+    expect(wait(10, 1)).toBe(7);
   });
   test("monthly after a month, and never after three", () => {
     expect(wait(40, null)).toBe(30);

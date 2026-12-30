@@ -1,5 +1,5 @@
 {
-  "id": "aacc0bec-c8a6-49ba-8d5e-dfad723d6a15",
+  "id": "f956f96d-bd65-45f9-87e5-7c9ceb713256",
   "prevId": "fed6eff4-83b7-4bb7-844f-8acdaee78457",
   "version": "7",
   "dialect": "postgresql",
@@ -1239,12 +1239,6 @@
         "gained_at": {
           "name": "gained_at",
           "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "wait_days": {
-          "name": "wait_days",
-          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },

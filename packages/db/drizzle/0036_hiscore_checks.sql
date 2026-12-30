@@ -4,7 +4,6 @@ CREATE TABLE "hiscore_checks" (
 	"checked_at" timestamp,
 	"confirmed_at" timestamp,
 	"gained_at" timestamp,
-	"wait_days" smallint,
 	"misses" smallint DEFAULT 0 NOT NULL,
 	"raised_from" date,
 	"activity_ids" text[] DEFAULT '{}' NOT NULL

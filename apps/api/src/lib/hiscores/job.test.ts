@@ -19,7 +19,7 @@ import {
   requestHiscoreCheck,
   runHiscoreChecks,
 } from "~/lib/hiscores/job";
-import { settleRaised } from "~/lib/hiscores/store";
+import { getSyncedSkills, settleRaised } from "~/lib/hiscores/store";
 import { recordHistory } from "~/lib/history/player-history";
 import * as profileUpdates from "~/lib/profiles/get-profile-updates";
 import { savePlayerSkills } from "~/lib/profiles/player-skills";
@@ -209,7 +209,7 @@ describe("a check", () => {
       // It's not a sync.
       updatedAt,
       bossRecords: { highestKillCounts: { Zulrah: 40 }, killCounts: {} },
-      check: { raisedFrom: day(3), waitDays: 7, misses: 0 },
+      check: { raisedFrom: day(3), misses: 0 },
     });
     expect(daysUntil(player.check!.nextCheckAt)).toBe(7);
     const [history] = await db
@@ -229,6 +229,29 @@ describe("a check", () => {
     expect(posted).toHaveBeenCalledWith(
       expect.objectContaining({ rsn: "a", activities: [event] }),
     );
+  });
+
+  test("logs what happened between two weekly checks", async () => {
+    await addPlayer("a", 40, { Attack: 13_000_000 });
+    await db.insert(hiscoreChecks).values({
+      accountId: "a",
+      nextCheckAt: "2020-01-01",
+      // Its turn comes just after a week.
+      confirmedAt: sql`now() - interval '7 days 3 minutes'` as never,
+    });
+    await run({ a: { Attack: 13_034_431 } });
+    expect((await getPlayer("a")).events).toHaveLength(1);
+  });
+
+  test("keeps quiet when the account changed, but not by a sync", async () => {
+    // Like a name that was granted by us.
+    await addPlayer("a", 2, { Attack: 13_000_000 }, { totalsDay: day(25) });
+    await makeDue("a");
+    await run({ a: { Attack: 13_034_431 } });
+    expect(await getPlayer("a")).toMatchObject({
+      attack: 13_034_431,
+      events: [],
+    });
   });
 
   test("keeps quiet about old progress, but stores it", async () => {
@@ -272,7 +295,7 @@ describe("a check", () => {
     const { check, ...player } = await getPlayer("a");
     expect(player.totalsDay).toBe(day(0));
     expect(check).toMatchObject({
-      ...{ raisedFrom: null, gainedAt: null, waitDays: 7 },
+      ...{ raisedFrom: null, gainedAt: null },
       confirmedAt: expect.any(String),
     });
     // The next day.
@@ -318,6 +341,10 @@ describe("a check", () => {
       null,
       7,
     ]);
+    // Opening that profile doesn't make it sooner.
+    cache.set("hiscore-checks-per-minute", "60");
+    await requestHiscoreCheck(db, env.KV, "claimed");
+    expect(await getWait("claimed")).toBe(7);
   });
 
   test("one player who breaks it doesn't stop the others", async () => {
@@ -339,10 +366,10 @@ describe("a check", () => {
   test("a sync since then makes the next one a week later", async () => {
     await addPlayer("a", 0.5);
     await makeDue("a");
-    await db.update(hiscoreChecks).set({ waitDays: 14 });
+    await db.update(hiscoreChecks).set({ misses: 5 });
     await run({});
     const { check } = await getPlayer("a");
-    expect(check).toMatchObject({ waitDays: 7, checkedAt: null });
+    expect(check).toMatchObject({ misses: 0, checkedAt: null });
     expect(daysUntil(check!.nextCheckAt)).toBe(7);
   });
 
@@ -577,6 +604,12 @@ describe("the queue", () => {
     await requestHiscoreCheck(db, env.KV, "OLD");
     await requestHiscoreCheck(db, env.KV, "fresh");
     expect(await getQueue()).toEqual(["old"]);
+    // They synced after they were given up on.
+    await db
+      .update(hiscoreChecks)
+      .set({ nextCheckAt: null, misses: 5, checkedAt: "2020-01-01" });
+    await requestHiscoreCheck(db, env.KV, "old");
+    expect((await getPlayer("old")).check!.misses).toBe(0);
     await db
       .update(hiscoreChecks)
       .set({ nextCheckAt: null, checkedAt: sql`now()` as unknown as string });
@@ -625,6 +658,13 @@ describe("the next sync", () => {
 
   test("says nothing when the game is still loading", async () => {
     expect(await settle({ Attack: 0, Mining: 0 })).toBe(false);
+  });
+
+  test("until then, a name is judged by what they synced", async () => {
+    expect(await getSyncedSkills(db, "a")).toEqual([
+      { name: "Attack", xp: 1_000 },
+      { name: "Mining", xp: 2_000 },
+    ]);
   });
 
   test("agrees, so everything stays", async () => {

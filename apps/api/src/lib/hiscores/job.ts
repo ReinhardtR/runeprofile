@@ -20,7 +20,7 @@ import {
   planNextCheck,
   requestCheck,
 } from "~/lib/hiscores/queue";
-import { WEEKLY, getMissRetryMinutes } from "~/lib/hiscores/schedule";
+import { getMissRetryMinutes } from "~/lib/hiscores/schedule";
 import { raiseToHiscores } from "~/lib/hiscores/store";
 import { getToday, getTotalsDay } from "~/lib/history/player-history";
 import { listSkills } from "~/lib/profiles/player-skills";
@@ -186,7 +186,7 @@ const checkPlayer = Effect.fnUntraced(function* (
     return "no_name" as const;
   }
   if (player.isNameContested) {
-    yield* plan({ type: "retry", afterMinutes: WEEKLY * DAY_MINUTES });
+    yield* plan({ type: "contested" });
     return "name_contested" as const;
   }
   // The hiscores are behind until a player logs out.
@@ -312,7 +312,6 @@ async function getPlayer(db: Database, id: string) {
         columns: {
           confirmedAt: true,
           gainedAt: true,
-          waitDays: true,
           misses: true,
         },
       },
@@ -330,18 +329,23 @@ async function getPlayer(db: Database, id: string) {
       ),
       columns: { id: true },
     })) !== undefined;
+  const confirmedAt = hiscoreCheck?.confirmedAt ?? null;
   return {
     ...account,
     id,
     totalsDay: getTotalsDay(account),
     skills: listSkills(playerSkills),
     knownAt: Math.max(
-      fromTimestamp(account.updatedAt),
-      hiscoreCheck?.confirmedAt ? fromTimestamp(hiscoreCheck.confirmedAt) : 0,
+      // An admin can change it too, but not the day the numbers are from.
+      Math.min(
+        fromTimestamp(account.updatedAt),
+        Date.parse(getTotalsDay(account)) + 24 * HOUR_MS,
+      ),
+      confirmedAt ? fromTimestamp(confirmedAt) : 0,
     ),
     isNameContested,
+    confirmedAt,
     gainedAt: hiscoreCheck?.gainedAt ?? null,
-    waitDays: hiscoreCheck?.waitDays ?? null,
     misses: hiscoreCheck?.misses ?? 0,
   };
 }

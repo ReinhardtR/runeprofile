@@ -24,6 +24,7 @@ import {
 } from "~/lib/activity-log/check-activity-events";
 import { recordHiscoreKillCounts } from "~/lib/boss-records/boss-records";
 import type { Judgement } from "~/lib/hiscores/judge";
+import { WEEKLY } from "~/lib/hiscores/schedule";
 import {
   closeLastDay,
   getKnownTotals,
@@ -31,12 +32,17 @@ import {
   lockAccount,
 } from "~/lib/history/player-history";
 import { deleteDiffProfileCache } from "~/lib/profiles/diff-cache";
-import { listSkills, savePlayerSkills } from "~/lib/profiles/player-skills";
+import {
+  getPlayerSkills,
+  listSkills,
+  savePlayerSkills,
+} from "~/lib/profiles/player-skills";
 
 const DAY_MS = 86_400_000;
 
 // Older progress still counts, but it's no news: see `raiseToHiscores`.
-const MAX_NEWS_AGE_DAYS = 7;
+// A week, and time for the weekly check to have its turn.
+const MAX_NEWS_AGE_DAYS = WEEKLY + 1;
 
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Theirs = Extract<Judgement, { result: "theirs" }>;
@@ -169,6 +175,57 @@ export async function assertNotRaised(
   if (check?.raisedFrom) throw new RaisedMeanwhileError();
 }
 
+type History = Pick<
+  typeof playerHistory.$inferSelect,
+  "month" | "days" | "metrics" | "totals"
+>;
+
+/** The last month a player has history of, up to and including a day. */
+async function getHistoryUntil(
+  db: Pick<Database, "select">,
+  accountId: string,
+  day: string,
+): Promise<History | null> {
+  const month = `${day.slice(0, 7)}-01`;
+  const [last] = await db
+    .select()
+    .from(playerHistory)
+    .where(
+      and(
+        eq(playerHistory.accountId, accountId),
+        sql`${playerHistory.month} <= ${month}`,
+      ),
+    )
+    .orderBy(sql`${playerHistory.month} desc`)
+    .limit(1);
+  if (!last) return null;
+  const isKept = (_: number, i: number) =>
+    last.month < month || last.days[i]! <= Number(day.slice(8));
+  return {
+    month: last.month,
+    days: last.days.filter(isKept),
+    metrics: last.metrics.filter(isKept),
+    totals: last.totals.filter(isKept),
+  };
+}
+
+const getSkillsOf = (history: History) =>
+  [...getKnownTotals(history)].flatMap(([metric, xp]) =>
+    isBossMetric(metric) ? [] : [{ name: METRIC_NAMES.get(metric)!, xp }],
+  );
+
+/** The XP the plugin sent itself, without what the hiscores made of it since. */
+export async function getSyncedSkills(db: Database, accountId: string) {
+  const check = await db.query.hiscoreChecks.findFirst({
+    where: eq(hiscoreChecks.accountId, accountId),
+    columns: { raisedFrom: true },
+  });
+  const history = check?.raisedFrom
+    ? await getHistoryUntil(db, accountId, check.raisedFrom)
+    : null;
+  return history ? getSkillsOf(history) : getPlayerSkills(db, accountId);
+}
+
 /**
  * A sync has the real numbers. When those are lower than what the hiscores made
  * of them, that was someone else who took over the name, and everything since
@@ -210,18 +267,7 @@ export async function settleRaised(
     if (activityIds.length > 0)
       await tx.delete(activities).where(inArray(activities.id, activityIds));
 
-    const month = `${raisedFrom.slice(0, 7)}-01`;
-    const [last] = await tx
-      .select()
-      .from(playerHistory)
-      .where(
-        and(
-          eq(playerHistory.accountId, accountId),
-          sql`${playerHistory.month} <= ${month}`,
-        ),
-      )
-      .orderBy(sql`${playerHistory.month} desc`)
-      .limit(1);
+    const last = await getHistoryUntil(tx, accountId, raisedFrom);
     // Nothing to go back to, so leave it to a force resync.
     if (!last) {
       await tx
@@ -231,13 +277,6 @@ export async function settleRaised(
       return true;
     }
 
-    const isKept = (day: number) =>
-      last.month < month || day <= Number(raisedFrom.slice(8));
-    const kept = {
-      days: last.days.filter(isKept),
-      metrics: last.metrics.filter((_, i) => isKept(last.days[i]!)),
-      totals: last.totals.filter((_, i) => isKept(last.days[i]!)),
-    };
     await tx
       .delete(playerHistory)
       .where(
@@ -248,7 +287,7 @@ export async function settleRaised(
       );
     await tx
       .update(playerHistory)
-      .set(kept)
+      .set({ days: last.days, metrics: last.metrics, totals: last.totals })
       .where(
         and(
           eq(playerHistory.accountId, accountId),
@@ -256,27 +295,16 @@ export async function settleRaised(
         ),
       );
 
-    const totals = [...getKnownTotals(kept)].map(([metric, total]) => ({
-      metric,
-      name: METRIC_NAMES.get(metric)!,
-      total,
-    }));
     await tx.delete(playerSkills).where(eq(playerSkills.accountId, accountId));
-    await savePlayerSkills(
-      tx,
-      accountId,
-      totals.flatMap(({ metric, name, total }) =>
-        isBossMetric(metric) ? [] : [{ name, xp: total }],
-      ),
-    );
+    await savePlayerSkills(tx, accountId, getSkillsOf(last));
     const records = await tx.query.bossRecords.findFirst({
       where: eq(bossRecords.accountId, accountId),
       columns: { killCounts: true },
     });
     if (records) {
       const killCounts = Object.fromEntries(
-        totals.flatMap(({ metric, name, total }) =>
-          isBossMetric(metric) ? [[name, total]] : [],
+        [...getKnownTotals(last)].flatMap(([metric, total]) =>
+          isBossMetric(metric) ? [[METRIC_NAMES.get(metric)!, total]] : [],
         ),
       );
       // Their plugin can have told us about more since.

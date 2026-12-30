@@ -573,8 +573,6 @@ export const hiscoreChecks = t.pgTable(
     confirmedAt: t.timestamp({ mode: "string" }),
     /** The last time they had gained something. */
     gainedAt: t.timestamp({ mode: "string" }),
-    /** How long the last wait between two checks was. */
-    waitDays: t.smallint(),
     /** How often in a row they weren't on the hiscores. */
     misses: t.smallint().notNull().default(0),
     /**
