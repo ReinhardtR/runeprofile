@@ -35,11 +35,8 @@ export const PluginHttp = HttpApiBuilder.group(
       }),
 
       bossRecords: Effect.fnUntraced(function* ({ payload }) {
-        const { id, killCounts, personalBests, varps, varbits } = payload;
-        const variables = readClientVariables({
-          ...(varps && { varps }),
-          ...(varbits && { varbits }),
-        });
+        const { id, killCounts, personalBests } = payload;
+        const variables = readClientVariables(payload);
         yield* bossRecords.report(id, {
           killCounts: { ...killCounts, ...variables.killCounts },
           personalBests,
