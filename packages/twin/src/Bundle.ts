@@ -116,11 +116,19 @@ export const make = Effect.fn("Bundle.make")(function* (directory: string) {
     limits: config.ratelimits.map(({ name }) => name),
   };
   const bench = yield* fs.readFileString(here("./worker/bench.ts"));
+  // An app can take its bindings from here before any request comes in.
+  const workers = `
+    import { env as real } from "cloudflare:workers";
+    import { watchEnv } from "./bench.js";
+    export * from "cloudflare:workers";
+    export const env = watchEnv(real, ${JSON.stringify(bindings)});
+  `;
   const entry = `
     import { wrap } from "./bench.js";
+    import { env } from "./workers.js";
     import worker from "./${main}";
     export * from "./${main}";
-    export default wrap(worker, ${JSON.stringify(bindings)});
+    export default wrap(worker, env);
   `;
   const esModule = (path: string, contents: string) => ({
     type: "ESModule" as const,
@@ -133,7 +141,11 @@ export const make = Effect.fn("Bundle.make")(function* (directory: string) {
       modules: [
         esModule("entry.js", entry),
         esModule("bench.js", stripTypeScriptTypes(bench)),
-        esModule(main, code),
+        esModule("workers.js", workers),
+        esModule(
+          main,
+          code.replaceAll(/(["'])cloudflare:workers\1/g, '"./workers.js"'),
+        ),
         ...wasm,
       ],
       compatibilityDate: config.compatibility_date,

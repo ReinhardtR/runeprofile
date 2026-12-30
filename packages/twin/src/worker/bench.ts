@@ -1,5 +1,3 @@
-import { withEnv } from "cloudflare:workers";
-
 import type { Bindings, Note, Outcome, Step } from "../Step.ts";
 
 /**
@@ -169,7 +167,7 @@ caches.open = (name) => openCache(`${name} ${caching}`);
 
 /* ---------- a step ---------- */
 
-const watchEnv = (env: object, bindings: Bindings) => {
+export const watchEnv = (env: object, bindings: Bindings) => {
   const watched: Record<string, unknown> = { ...env };
   const replace = <T>(
     names: ReadonlyArray<string>,
@@ -187,17 +185,16 @@ const tooLong = async () => {
   throw new Error(`Still busy after ${TIME_LIMIT / 1000} seconds`);
 };
 
-export const wrap = (worker: ExportedHandler, bindings: Bindings) => ({
+export const wrap = (worker: ExportedHandler, watched: object) => ({
   fetch: async (
     request: Request<unknown, IncomingRequestCfProperties>,
-    env: object,
+    _env: object,
     ctx: ExecutionContext,
   ) => {
     const step: Step = JSON.parse(request.headers.get("x-twin-step") ?? "");
     if (step.now !== null) now = step.now;
     ids = Math.max(ids, step.ids);
     caching = step.caching;
-    const watched = watchEnv(env, bindings);
 
     const background: Array<Promise<unknown>> = [];
     const context = watch("ctx", ctx, [], {
@@ -237,14 +234,12 @@ export const wrap = (worker: ExportedHandler, bindings: Bindings) => ({
     const start = performance.now();
     try {
       let response: Response | undefined;
-      await withEnv(watched, async () => {
-        try {
-          response = await Promise.race([answer(), tooLong()]);
-        } catch (error) {
-          noteError("Not caught:", error);
-          response = new Response("The worker threw", { status: 500 });
-        }
-      });
+      try {
+        response = await Promise.race([answer(), tooLong()]);
+      } catch (error) {
+        noteError("Not caught:", error);
+        response = new Response("The worker threw", { status: 500 });
+      }
       const body = await response?.arrayBuffer();
       // The clock only moves when there was something to wait for.
       await scheduler.wait(0);

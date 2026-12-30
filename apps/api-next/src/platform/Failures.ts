@@ -1,5 +1,12 @@
-import { Cause, Effect, Schema, SchemaIssue, type Types } from "effect";
-import type { HttpServerResponse } from "effect/http";
+import {
+  Cause,
+  Effect,
+  Predicate,
+  Schema,
+  SchemaIssue,
+  type Types,
+} from "effect";
+import { HttpServerRequest, type HttpServerResponse } from "effect/http";
 import { type HttpApiEndpoint, HttpApiError } from "effect/http-api";
 
 import { RequestLog } from "./RequestLog.ts";
@@ -47,6 +54,20 @@ const loggable = ({ path, message }: Issue) => {
     : { path: field, message };
 };
 
+/** The path, with the name of a parameter where someone's secret was. */
+const loggablePath = (url: string, route: string) => {
+  const parts = route.split("/");
+  return new URL(url).pathname
+    .split("/")
+    .map((value, i) => {
+      const part = parts[i] ?? "";
+      return part.startsWith(":") && SECRET_FIELDS.has(part.slice(1))
+        ? part
+        : value;
+    })
+    .join("/");
+};
+
 /** An answer that doesn't fit its schema is our own mistake. */
 const isInvalidAnswer = ({ kind }: HttpApiError.HttpApiSchemaError) =>
   kind === "Body" || kind === "ResponseHeaders";
@@ -73,7 +94,11 @@ export const answerFailures =
   ) =>
     Effect.gen(function* () {
       const log = yield* RequestLog;
-      yield* log.add({ route: endpoint.path });
+      const { originalUrl } = yield* HttpServerRequest.HttpServerRequest;
+      yield* log.add({
+        route: endpoint.path,
+        path: loggablePath(originalUrl, endpoint.path),
+      });
       return yield* answer.pipe(
         Effect.timeoutOrElse({
           duration: TIME_LIMIT,
@@ -93,9 +118,8 @@ export const answerFailures =
             return yield* Effect.fail(answers.invalid({ name, issues }));
           }),
         ),
-        Effect.catchDefect((defect) =>
+        Effect.catchCauseIf(Predicate.not(Cause.hasFails), (cause) =>
           Effect.gen(function* () {
-            const cause = Cause.die(defect);
             yield* Effect.logError("Answering failed", cause);
             yield* log.add({ error_message: Cause.pretty(cause) });
             return yield* Effect.fail(answers.unexpected());

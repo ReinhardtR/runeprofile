@@ -19,6 +19,11 @@ class Api extends HttpApi.make("test")
         success: Schema.Struct({ xp: Schema.Finite }),
       }),
       HttpApiEndpoint.get("hang", "/hang", { success: Schema.String }),
+      HttpApiEndpoint.get("stop", "/stop", { success: Schema.String }),
+      HttpApiEndpoint.get("account", "/accounts/:id/items/:item", {
+        params: { id: Schema.String, item: Schema.String },
+        success: Schema.String,
+      }),
     ),
   )
   .middleware(Site.Failures) {}
@@ -28,7 +33,9 @@ const Routes = HttpApiBuilder.layer(Api).pipe(
     HttpApiBuilder.group(Api, "players", (handlers) =>
       handlers
         .handle("get", () => Effect.succeed({ xp: Number.NaN }))
-        .handle("hang", () => Effect.never),
+        .handle("hang", () => Effect.never)
+        .handle("stop", () => Effect.interrupt)
+        .handle("account", ({ params }) => Effect.succeed(params.item)),
     ),
   ),
   Layer.provide([Site.Failures.layer, HttpServer.layerServices]),
@@ -73,5 +80,20 @@ it.effect("an answer that never comes is an error after a while", () =>
     const { answer, logged } = yield* Fiber.join(sent);
     assert.deepStrictEqual(answer, failed);
     assert.include(JSON.stringify(logged), "No answer in 30 seconds");
+  }),
+);
+
+it.effect("work that was stopped is an error like any other", () =>
+  Effect.gen(function* () {
+    const { answer } = yield* send("/stop");
+    assert.deepStrictEqual(answer, failed);
+  }),
+);
+
+it.effect("what someone logs in with isn't in the log", () =>
+  Effect.gen(function* () {
+    const { answer, logged } = yield* send("/accounts/a-secret/items/42");
+    assert.strictEqual(answer.body, "42");
+    assert.propertyVal(logged, "path", "/accounts/:id/items/42");
   }),
 );

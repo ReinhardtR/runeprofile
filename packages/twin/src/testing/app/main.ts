@@ -1,3 +1,4 @@
+import { env as imported } from "cloudflare:workers";
 import { Effect, Redacted, identity } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient, type SqlError } from "effect/sql";
@@ -12,6 +13,9 @@ interface Env {
   readonly KV: KVNamespace;
   readonly LIMIT: RateLimit;
 }
+
+/** Taken when the app starts, as our real one does. */
+const { LIMIT } = imported as Env;
 
 const inDatabase = (
   env: Env,
@@ -48,7 +52,7 @@ const purge = () =>
 
 const addPlayer = async (name: string, env: Env, ctx: ExecutionContext) => {
   const is = (planted: string) => env.PLANTED === planted;
-  await env.LIMIT.limit({ key: is("another limit") ? "all" : name });
+  await LIMIT.limit({ key: is("another limit") ? "all" : name });
 
   // Whoever makes the ids first gets other ones, and that's fine.
   const make = () => crypto.randomUUID();

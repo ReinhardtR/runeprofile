@@ -41,9 +41,37 @@ export const forRequest = (
     ),
   );
 
+/**
+ * Nothing from outside can stop the end of a transaction, so without a limit a
+ * server that goes silent there keeps the request forever.
+ */
+const giveUpInTime = <A>(control: Effect.Effect<A, SqlError.SqlError>) =>
+  control.pipe(
+    Effect.interruptible,
+    Effect.timeoutOrElse({
+      duration: "5 seconds",
+      orElse: () =>
+        Effect.fail(
+          new SqlError.SqlError({
+            reason: new SqlError.StatementTimeoutError({
+              message: "The transaction didn't end in time",
+              operation: "transaction",
+              cause: undefined,
+            }),
+          }),
+        ),
+    }),
+  );
+
+const rollback = (connection: SqlConnection.Connection) =>
+  connection
+    .executeUnprepared("ROLLBACK", [], undefined)
+    .pipe(giveUpInTime, Effect.ignore);
+
 /** Postgres rolls back when a query in the transaction failed. */
 const commit = (connection: SqlConnection.Connection) =>
   connection.executeRaw("COMMIT", []).pipe(
+    giveUpInTime,
     Effect.filterOrFail(
       (result) =>
         !Predicate.hasProperty(result, "command") ||
@@ -87,10 +115,8 @@ export const layer = Layer.effect(
     commit,
     // Fails only when the connection is gone, and Postgres has rolled back then.
     // The error to see is the one that got us here.
-    rollback: (connection) =>
-      Effect.ignore(connection.executeUnprepared("ROLLBACK", [], undefined)),
+    rollback,
     releaseSavepoint: (name) => `RELEASE SAVEPOINT ${name}`,
-    onCommitFailure: (connection) =>
-      Effect.ignore(connection.executeUnprepared("ROLLBACK", [], undefined)),
+    onCommitFailure: rollback,
   }),
 ).pipe(Layer.provide(Reactivity.layer));

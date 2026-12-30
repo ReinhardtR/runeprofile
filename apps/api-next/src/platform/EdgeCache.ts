@@ -40,6 +40,7 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
             Effect.flatMap((cache) =>
               Effect.tryPromise(() => cache.match(url)),
             ),
+            Effect.timeout("2 seconds"),
             Effect.catch((error) =>
               Effect.logError(
                 "Reading the edge cache failed",

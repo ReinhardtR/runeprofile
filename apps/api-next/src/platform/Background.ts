@@ -10,7 +10,7 @@ export interface Background {
     what: string,
     work: Effect.Effect<unknown, E>,
   ) => Effect.Effect<void>;
-  /** Waits for all of it. */
+  /** Waits for all of it, for as long as we can after an answer. */
   readonly done: Effect.Effect<void>;
 }
 
@@ -25,8 +25,11 @@ export const Background = Context.Reference<Background>(
   },
 );
 
-/** Cloudflare stops everything 30 seconds after the answer, without a word. */
-const TIME_LIMIT = "25 seconds";
+/**
+ * Cloudflare stops everything 30 seconds after the answer, without a word.
+ * Stopping a query that hangs takes 5 of them.
+ */
+const TIME_LIMIT = "20 seconds";
 
 /** The work runs in the context that this is made in. */
 export const make: Effect.Effect<Background, never, Scope.Scope> = Effect.gen(
@@ -38,7 +41,9 @@ export const make: Effect.Effect<Background, never, Scope.Scope> = Effect.gen(
         Effect.sync(() => {
           fork(
             work.pipe(
-              Effect.timeout(TIME_LIMIT),
+              Effect.onInterrupt(() =>
+                Effect.logError(`${what} took too long`),
+              ),
               Effect.catchCause((cause) =>
                 Effect.logError(`${what} failed`, cause),
               ),
@@ -46,7 +51,12 @@ export const make: Effect.Effect<Background, never, Scope.Scope> = Effect.gen(
             ),
           );
         }),
-      done: FiberSet.awaitEmpty(running),
+      done: FiberSet.awaitEmpty(running).pipe(
+        Effect.timeoutOrElse({
+          duration: TIME_LIMIT,
+          orElse: () => FiberSet.clear(running),
+        }),
+      ),
     };
     return background;
   },

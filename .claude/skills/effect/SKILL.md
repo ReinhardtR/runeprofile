@@ -40,7 +40,10 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
   starts it. When it needs what the transaction saves: `sql.afterCommit(background.run(...))`.
 - What KV has that we can find out again is read with `orMiss`, and saved in the background.
 - Anything that can hang has a time limit. Requests, background work and connecting have one
-  already (`Failures.ts`, `Background.ts`, `RequestDatabase.ts`), calls to others need their own.
+  already (`Failures.ts`, `Background.ts`, `RequestDatabase.ts`, `Kv.ts`), calls to others need
+  their own.
+- A transaction doesn't start another one, and an answer isn't streamed from the database: the
+  connection closes when the background work is done.
 - Log with `Effect.logError("What failed", cause)`, never `Console`. Only the line per request
   (`RequestLog.ts`) has its own shape.
 - What goes in and has to come out the same gets a property test: `it.prop(name, [Schema], ...)`.

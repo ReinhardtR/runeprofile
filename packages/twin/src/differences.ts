@@ -87,14 +87,14 @@ const compare = (
   path: string,
   ids: NewIds,
 ): ReadonlyArray<string> => {
+  // Written in another way now. Following them shows if they mean the same.
+  if (path.endsWith("Cursor") && before !== null && after !== null) return [];
   if (typeof before === "string" && typeof after === "string") {
     return ids.areSame(before, after)
       ? []
       : [`${path}: ${show(before)} -> ${show(after)}`];
   }
   if (Object.is(before, after)) return [];
-  // Written in another way now. Following them shows if they mean the same.
-  if (path.endsWith("Cursor") && before !== null && after !== null) return [];
   if (Array.isArray(before) && Array.isArray(after)) {
     const shared = Math.min(before.length, after.length);
     const rest = before.length > shared ? before[shared] : after[shared];

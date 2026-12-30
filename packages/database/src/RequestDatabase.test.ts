@@ -114,6 +114,52 @@ layer(Layer.mergeAll(RequestDatabase.layer, Layer.effect(Url, Postgres.url)))(
       15_000,
     );
 
+    it.effect.each([
+      { how: "saving", outcome: Effect.void, tag: "SqlError" },
+      {
+        how: "undoing",
+        outcome: Effect.fail({ _tag: "NotFound" }),
+        tag: "NotFound",
+      },
+    ])(
+      "stops $how a transaction when the server goes silent",
+      ({ outcome, tag }) =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const { url, stall } = yield* stallable(yield* Url);
+          const error = yield* inRequest(
+            sql.withTransaction(
+              sql`select 1`.pipe(
+                Effect.andThen(stall),
+                Effect.andThen(outcome),
+              ),
+            ),
+          ).pipe(Effect.provideService(Url, url), Effect.flip);
+          assert.strictEqual(error._tag, tag);
+        }).pipe(TestClock.withLive),
+      25_000,
+    );
+
+    it.effect("undoes a transaction that runs out of time", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const [row] = yield* inRequest(
+          Effect.gen(function* () {
+            yield* sql`
+              insert into api_keys (id, key_hash, name)
+              values ('late', 'late', 'Test')
+            `.pipe(
+              Effect.andThen(sql`select pg_sleep(5)`),
+              sql.withTransaction,
+              Effect.timeoutOption("200 millis"),
+            );
+            return yield* sql`select id from api_keys where id = 'late'`;
+          }),
+        );
+        assert.isUndefined(row);
+      }).pipe(TestClock.withLive),
+    );
+
     it.effect(
       "gives up on transactions that wait for each other's connection",
       () =>

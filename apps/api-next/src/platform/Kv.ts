@@ -20,6 +20,9 @@ export const orMiss = Effect.catch((error: KvError) =>
   ),
 );
 
+/** Takes a few milliseconds. Without the value, the database has the answer. */
+const READ_LIMIT = "2 seconds";
+
 interface PutOptions {
   readonly expiresIn: Duration.Input;
 }
@@ -50,7 +53,12 @@ export class Kv extends Context.Service<
         const text = yield* Effect.tryPromise({
           try: () => kv.get(key),
           catch: (cause) => new KvError({ key, cause }),
-        });
+        }).pipe(
+          Effect.timeout(READ_LIMIT),
+          Effect.catchTag("TimeoutError", (cause) =>
+            Effect.fail(new KvError({ key, cause })),
+          ),
+        );
         return Option.flatMap(
           Option.fromNullOr(text),
           Schema.decodeUnknownOption(Schema.fromJsonString(schema)),

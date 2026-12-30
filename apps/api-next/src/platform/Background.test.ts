@@ -54,15 +54,23 @@ layer(Postgres.layer)("Background", (it) => {
     }),
   );
 
-  it.effect("stops work that takes too long, and says so", () =>
+  it.effect("stops all that is left in time, and says what", () =>
     Effect.gen(function* () {
+      const waitLonger = Effect.flatMap(Background, ({ run }) =>
+        run("Waiting longer", Effect.never),
+      );
       const request = yield* asRequest(
-        Effect.flatMap(Background, ({ run }) => run("Waiting", Effect.never)),
+        Effect.flatMap(Background, ({ run }) =>
+          run(
+            "Waiting",
+            Effect.andThen(Effect.sleep("15 seconds"), waitLonger),
+          ),
+        ),
       ).pipe(Effect.forkChild);
-      yield* TestClock.adjust("25 seconds");
+      yield* TestClock.adjust("20 seconds");
       yield* Fiber.join(request);
       const [line] = yield* TestConsole.errorLines;
-      assert.propertyVal(line, "message", "Waiting failed");
+      assert.propertyVal(line, "message", "Waiting longer took too long");
     }),
   );
 });
