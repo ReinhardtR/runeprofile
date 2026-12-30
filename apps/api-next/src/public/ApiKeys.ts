@@ -1,15 +1,10 @@
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 import { Digest } from "effect/crypto";
 
+import { Background } from "../platform/Background.ts";
 import { Kv } from "../platform/Kv.ts";
 import * as ApiKeysSql from "./ApiKeysSql.ts";
-
-export const ApiKey = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  tier: Schema.String,
-});
-export interface ApiKey extends Schema.Schema.Type<typeof ApiKey> {}
+import { ApiKey } from "./ApiKeysSql.ts";
 
 /** We only save the hash of a key. */
 export class ApiKeys extends Context.Service<
@@ -36,14 +31,16 @@ export class ApiKeys extends Context.Service<
 
         const found = yield* findActive(hash);
         if (Option.isSome(found)) {
-          yield* kv.put(cacheKey, ApiKey, found.value, {
-            expiresIn: "5 minutes",
-          });
+          const background = yield* Background;
+          yield* background.run(
+            "Caching an API key",
+            kv.put(cacheKey, ApiKey, found.value, { expiresIn: "5 minutes" }),
+          );
         }
         return found;
-      });
+      }, Effect.orDie);
 
-      return ApiKeys.of({ find: (key) => Effect.orDie(find(key)) });
+      return ApiKeys.of({ find });
     }),
   );
 }

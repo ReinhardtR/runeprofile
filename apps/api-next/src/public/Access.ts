@@ -4,7 +4,8 @@ import { HttpApiMiddleware, HttpApiSecurity, OpenApi } from "effect/http-api";
 
 import { RateLimiters } from "../platform/RateLimiters.ts";
 import { RequestLog } from "../platform/RequestLog.ts";
-import { type ApiKey, ApiKeys } from "./ApiKeys.ts";
+import { ApiKeys } from "./ApiKeys.ts";
+import type { ApiKey } from "./ApiKeysSql.ts";
 import { RateLimitExceeded, Unauthorized, withCode } from "./Errors.ts";
 
 /** None for a request without a key. */

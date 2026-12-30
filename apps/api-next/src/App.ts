@@ -1,4 +1,12 @@
-import { Context, Effect, Exit, Layer, Redacted, Scheduler, Scope } from "effect";
+import {
+  Context,
+  Effect,
+  Exit,
+  Layer,
+  Redacted,
+  Scheduler,
+  Scope,
+} from "effect";
 import { Digest } from "effect/crypto";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -15,7 +23,6 @@ import { Bucket } from "./platform/Bucket.ts";
 import { Cors } from "./platform/Cors.ts";
 import { Caches, EdgeCache } from "./platform/EdgeCache.ts";
 import { Kv } from "./platform/Kv.ts";
-import * as Microtasks from "./platform/Microtasks.ts";
 import { RateLimiters } from "./platform/RateLimiters.ts";
 import * as RequestLog from "./platform/RequestLog.ts";
 import { UnknownRoutes } from "./platform/UnknownRoutes.ts";
@@ -59,12 +66,20 @@ const platform = (env: Env) =>
     Digest.layerWebCrypto,
   );
 
+/**
+ * Continues fibers in microtasks. The default uses timers, which belong to one
+ * request in a Worker and cost it about a millisecond each.
+ */
+const scheduler = new Scheduler.MixedScheduler("sync");
+
 /** All of this is made once. Only what `serve` makes is new for a request. */
 const app = (env: Env) =>
   Layer.mergeAll(SiteRoutes, PublicRoutes, DocsPage, Cors, UnknownRoutes).pipe(
     Layer.provide(Services),
     Layer.provide(platform(env)),
     Layer.provide(HttpServer.layerServices),
+    // Requests keep it too.
+    Layer.provideMerge(Layer.succeed(Scheduler.Scheduler, scheduler)),
   );
 
 type IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
@@ -74,14 +89,15 @@ export const make = (env: Env) => {
   const { handler } = HttpRouter.toWebHandler(app(env), {
     disableLogger: true,
   });
-  const databaseUrl = Redacted.make(env.HYPERDRIVE.connectionString);
-
   const serve = Effect.fnUntraced(function* (request: IncomingRequest) {
     const scope = yield* Scope.make();
     const log = yield* RequestLog.make(request);
     const background = yield* Scope.provide(Background.make, scope);
     const database = yield* Scope.provide(
-      RequestDatabase.forRequest(databaseUrl),
+      // Only a request can read this one.
+      RequestDatabase.forRequest(
+        Redacted.make(env.HYPERDRIVE.connectionString),
+      ),
       scope,
     );
 
@@ -91,7 +107,6 @@ export const make = (env: Env) => {
         database.pipe(
           Context.add(RequestLog.RequestLog, log),
           Context.add(Background.Background, background),
-          Context.add(Scheduler.Scheduler, Microtasks.scheduler),
         ),
       ),
     );
@@ -105,11 +120,10 @@ export const make = (env: Env) => {
 
   return {
     fetch: async (request: IncomingRequest, work: Work) => {
-      const { response, rest } = await Effect.runPromise(
-        serve(request),
-        Microtasks,
-      );
-      work.waitUntil(Effect.runPromise(rest, Microtasks));
+      const { response, rest } = await Effect.runPromise(serve(request), {
+        scheduler,
+      });
+      work.waitUntil(Effect.runPromise(rest, { scheduler }));
       return response;
     },
   };

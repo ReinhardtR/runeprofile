@@ -1,20 +1,13 @@
-import { Effect } from "effect";
-import { HttpRouter, HttpServerError, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 
-const isUnknownRoute = (error: unknown) =>
-  HttpServerError.isHttpServerError(error) &&
-  error.reason._tag === "RouteNotFound";
+const notFound = HttpServerResponse.text("404 Not Found", { status: 404 });
 
-/** Without this, a path that doesn't exist gets an empty answer. */
-export const UnknownRoutes = HttpRouter.middleware(
-  (answer) =>
-    // oxlint-disable-next-line effecttsgo/catch-conditional-refail-to-catch-if -- the router hides the type of its errors, so there is nothing to narrow
-    Effect.catch(answer, (error) =>
-      isUnknownRoute(error)
-        ? Effect.succeed(
-            HttpServerResponse.text("404 Not Found", { status: 404 }),
-          )
-        : Effect.fail(error),
-    ),
-  { global: true },
+/**
+ * Without this, a path that doesn't exist gets an empty answer. HEAD isn't here:
+ * it would win from the GET of a path that does exist.
+ */
+export const UnknownRoutes = HttpRouter.addAll(
+  (["GET", "POST", "PUT", "PATCH", "DELETE"] as const).map((method) =>
+    HttpRouter.route(method, "/*", notFound),
+  ),
 );

@@ -12,12 +12,13 @@ import {
 import { NamePerks } from "@runeprofile/domain/Perks";
 
 import { CachePolicy } from "../CachePolicy.ts";
-import { ActivityTypes, pageFields, pageQuery } from "../Paging.ts";
+import { ActivityTypes, isStorable, pageFields, pageQuery } from "../Paging.ts";
 import { InvalidCursor, withCode } from "./Errors.ts";
 
 export const ClanName = Schema.Trim.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(12),
+  isStorable,
 );
 
 const params = { name: ClanName };

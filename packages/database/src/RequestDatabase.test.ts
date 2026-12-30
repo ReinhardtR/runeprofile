@@ -78,6 +78,21 @@ layer(Layer.mergeAll(RequestDatabase.layer, Layer.effect(Url, Postgres.url)))(
       }),
     );
 
+    it.effect("still says what went wrong when the connection is gone", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const loseConnection = Effect.ignore(
+          sql`select pg_terminate_backend(pg_backend_pid())`,
+        );
+        const error = yield* inRequest(
+          sql.withTransaction(
+            Effect.andThen(loseConnection, Effect.fail("not found")),
+          ),
+        ).pipe(Effect.flip);
+        assert.strictEqual(error, "not found");
+      }),
+    );
+
     it.effect("doesn't work outside a request", () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;

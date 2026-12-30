@@ -119,7 +119,7 @@ Guidance:
 - Prefer a principled split over forcing one representation everywhere: Data internally, Schema at boundaries.
 - Use `Schema.tag(...)` when an external contract has a custom discriminator field such as `type` or `kind`; combine those structs with `Schema.toTaggedUnion("type")` when union helpers are needed.
 - If the encoded contract omits the discriminant, use `Schema.tagDefaultOmit(...)` deliberately.
-- Avoid `Schema.Class` and `Schema.TaggedClass` for plain data. Database rows use `Model.Class`.
+- Avoid `Schema.Class` and `Schema.TaggedClass` for plain data.
 
 ## Errors
 

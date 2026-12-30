@@ -4,6 +4,8 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { CachePolicy } from "@runeprofile/contract/CachePolicy";
 import {
   ActivityTypes,
+  Time,
+  isStorable,
   pageFields,
   pageQuery,
 } from "@runeprofile/contract/Paging";
@@ -18,6 +20,7 @@ const params = {
   name: Schema.String.check(
     Schema.isMinLength(1),
     Schema.isMaxLength(100),
+    isStorable,
   ).annotate({ description: "The clan name", examples: ["The Pax"] }),
 };
 
@@ -149,8 +152,8 @@ export class PublicClansGroup extends HttpApiGroup.make("clans")
       query: {
         ...pageQuery(activitiesLimit),
         activityTypes: Schema.optionalKey(ActivityTypes),
-        from: Schema.optionalKey(Schema.DateTimeUtcFromString),
-        to: Schema.optionalKey(Schema.DateTimeUtcFromString),
+        from: Schema.optionalKey(Time),
+        to: Schema.optionalKey(Time),
       },
       success: Schema.Struct({
         activities: Schema.Array(MemberActivity),

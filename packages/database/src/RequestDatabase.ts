@@ -72,6 +72,11 @@ export const layer = Layer.effect(
     spanAttributes: [["db.system.name", "postgresql"]],
     prepareTransactionControls: true,
     commit,
+    // Fails only when the connection is gone, and Postgres has rolled back then.
+    // The error to see is the one that got us here.
+    rollback: (connection) =>
+      Effect.ignore(connection.executeUnprepared("ROLLBACK", [], undefined)),
+    releaseSavepoint: (name) => `RELEASE SAVEPOINT ${name}`,
     onCommitFailure: (connection) =>
       Effect.ignore(connection.executeUnprepared("ROLLBACK", [], undefined)),
   }),

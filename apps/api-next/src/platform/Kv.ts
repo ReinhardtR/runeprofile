@@ -5,8 +5,6 @@ export class KvError extends Schema.TaggedError<KvError>()("KvError", {
   cause: Schema.Defect(),
 }) {}
 
-type JsonCodec<A, I> = Schema.Codec<A, I>;
-
 interface PutOptions {
   readonly expiresIn: Duration.Input;
 }
@@ -18,11 +16,11 @@ export class Kv extends Context.Service<
     /** None too when what is saved has another shape, from an older version. */
     readonly get: <A, I>(
       key: string,
-      schema: JsonCodec<A, I>,
+      schema: Schema.Codec<A, I>,
     ) => Effect.Effect<Option.Option<A>, KvError>;
     readonly put: <A, I>(
       key: string,
-      schema: JsonCodec<A, I>,
+      schema: Schema.Codec<A, I>,
       value: A,
       options: PutOptions,
     ) => Effect.Effect<void, KvError>;
@@ -32,7 +30,7 @@ export class Kv extends Context.Service<
     Layer.succeed(Kv, {
       get: Effect.fn("Kv.get")(function* <A, I>(
         key: string,
-        schema: JsonCodec<A, I>,
+        schema: Schema.Codec<A, I>,
       ) {
         const text = yield* Effect.tryPromise({
           try: () => kv.get(key),
@@ -45,7 +43,7 @@ export class Kv extends Context.Service<
       }),
       put: Effect.fn("Kv.put")(function* <A, I>(
         key: string,
-        schema: JsonCodec<A, I>,
+        schema: Schema.Codec<A, I>,
         value: A,
         options: PutOptions,
       ) {

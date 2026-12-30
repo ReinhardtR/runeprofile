@@ -1,4 +1,4 @@
-import { Effect, Schema, SchemaGetter } from "effect";
+import { DateTime, Effect, Schema, SchemaGetter } from "effect";
 
 import { ActivityType } from "@runeprofile/domain/Activity";
 
@@ -34,6 +34,17 @@ export const pageFields = (of: string) => ({
     description: `Whether ${of} exist before this page`,
   }),
 });
+
+/** Postgres can't have a zero byte in a text. */
+export const isStorable = Schema.isPattern(/^[^\0]*$/);
+
+/** Postgres reads a year of four digits, and there is no year 0. */
+export const Time = Schema.DateTimeUtcFromString.check(
+  Schema.makeFilter((time) => {
+    const year = DateTime.toPartsUtc(time).year;
+    return (year >= 1 && year <= 9999) || "Expected a year from 1 to 9999";
+  }),
+);
 
 const isActivityType = Schema.is(ActivityType);
 

@@ -70,6 +70,19 @@ describe("when we fail", () => {
   });
 });
 
+describe("what Postgres can't read", () => {
+  for (const path of [
+    "/clans/%00",
+    "/v1/clans/%00",
+    "/v1/clans/x/activities?from=0000-01-01",
+    "/v1/clans/x/activities?to=%2B012000-01-01T00:00:00Z",
+  ]) {
+    it(`is refused: ${path}`, async () => {
+      assert.strictEqual((await send(path)).status, 400);
+    });
+  }
+});
+
 describe("the log", () => {
   it("has what is wrong with a request, but no secrets", async () => {
     const { lines } = await send("/clans/nobody?limit=1000");

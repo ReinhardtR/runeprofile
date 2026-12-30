@@ -54,12 +54,9 @@ const loggable = ({ path, message }: Issue) => {
     : { path: field, message };
 };
 
-const isInvalidRequest = (
-  error: unknown,
-): error is HttpApiError.HttpApiSchemaError =>
-  HttpApiError.HttpApiSchemaError.is(error) &&
-  error.kind !== "Body" &&
-  error.kind !== "ResponseHeaders";
+/** An answer that doesn't fit its schema is our own mistake. */
+const isInvalidAnswer = ({ kind }: HttpApiError.HttpApiSchemaError) =>
+  kind === "Body" || kind === "ResponseHeaders";
 
 /**
  * For the outermost middleware of an API. Answers a request that is invalid, or
@@ -84,7 +81,10 @@ export const answerFailures =
       return yield* answer.pipe(
         Effect.catch((error) =>
           Effect.gen(function* () {
-            if (!isInvalidRequest(error)) return yield* Effect.fail(error);
+            if (!HttpApiError.HttpApiSchemaError.is(error)) {
+              return yield* Effect.fail(error);
+            }
+            if (isInvalidAnswer(error)) return yield* Effect.die(error.cause);
             const { name, issues } = issuesOf(error);
             yield* log.add({
               invalid: error.kind,

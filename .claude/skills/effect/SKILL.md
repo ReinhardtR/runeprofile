@@ -20,15 +20,20 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
 
 - Services: one `class Clans extends Context.Service<Clans, {...}>()("runeprofile/Clans")`
   with a `static readonly layer`, as in Effect's own docs. No `export * as X` self-exports.
-- Database rows: `Model.Class` from `effect/schema`. `account.id` is `Model.FieldOnly` for
-  the database variants, so no JSON variant can contain it.
-- Other data: `Schema.Struct` plus a same-name `interface`.
+- Data: `Schema.Struct` plus a same-name `interface`. A row schema has only the columns the
+  query selects, and lives in the `*Sql.ts` file. The service imports it from there, never
+  the other way around.
 - SQL: raw `sql` through `SqlSchema`, only in `*Sql.ts` files. Never `sql<Type>`, because
   nothing checks that type. Transactions belong to the service.
+- A `*Sql.ts` file exports `make`, an effect that gives the queries of one area. It isn't a
+  service: nothing swaps it, tests run on a real Postgres.
+- `account.id` never leaves the API: select it only when the service needs it.
 - Service methods: `Effect.fn("Clans.rename")`. Use `Effect.fnUntraced` in loops and other
   hot paths. Pure rules stay plain functions.
 - Expected failures are `Schema.TaggedError`. A broken database is a defect, not a typed error.
 - On Workers a database connection belongs to one request. Never keep it in a global layer.
+  Services are built once. What belongs to one request (connection, log, background work) is a
+  `Context.Reference` that `App.ts` fills in.
 - `Effect.runPromise` only in worker entries and UI hosts.
 
 Check these before guessing:
@@ -108,7 +113,7 @@ If a task spans several branches, read all matching files before editing.
 ## Do Nots
 
 - Do not use `as any`, non-null assertions, or unchecked casts to silence Effect typing problems.
-- Do not use `Schema.Class` or `Schema.TaggedClass` for plain data. Database rows use `Model.Class`.
+- Do not use `Schema.Class` or `Schema.TaggedClass` for plain data.
 - Do not hand-roll `_tag` error classes when `Schema.TaggedError` fits.
 - Do not use cause-level recovery when typed-error recovery is enough.
 - Do not use `Layer.mergeAll(...)` or `provideMerge(...)` as blind make-it-compile tools.

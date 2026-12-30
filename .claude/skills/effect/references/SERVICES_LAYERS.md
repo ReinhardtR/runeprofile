@@ -6,7 +6,7 @@ Use this when defining service tags, module surfaces, layer implementations, run
 
 ```ts
 import { Context, Effect, Layer, Schema } from "effect"
-import { ClansSql } from "./ClansSql.ts"
+import * as ClansSql from "./ClansSql.ts"
 
 export class ClanNotFound extends Schema.TaggedError<ClanNotFound>()(
   "ClanNotFound",
@@ -19,7 +19,7 @@ export class Clans extends Context.Service<Clans, {
   static readonly layer = Layer.effect(
     Clans,
     Effect.gen(function* () {
-      const clansSql = yield* ClansSql
+      const queries = yield* ClansSql.make
 
       const get = Effect.fn("Clans.get")(function* (name: string) {
         // ...
@@ -32,8 +32,9 @@ export class Clans extends Context.Service<Clans, {
 ```
 
 - One service per file, named after the file.
-- Keep row schemas, queries and helpers unexported.
-- Import from the file that owns a thing. No barrel files.
+- `Effect.orDie` for a whole method goes last in `Effect.fn(name)(body, Effect.orDie)`.
+- Export only what another file uses.
+- Import from the file that owns a thing. No barrel files, except the entry of a package.
 - Shared contract and domain packages contain no layers, so the browser never bundles them.
 
 ## Layer Constructors

@@ -150,9 +150,9 @@ export class ClanMoments extends Context.Service<
         }
         yield* log.add({ cache_status: "miss" });
         return yield* refresh(clan, now);
-      });
+      }, Effect.orDie);
 
-      return ClanMoments.of({ get: (clan) => Effect.orDie(get(clan)) });
+      return ClanMoments.of({ get });
     }),
   );
 }

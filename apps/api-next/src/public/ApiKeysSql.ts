@@ -3,7 +3,12 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { orDie } from "@runeprofile/database";
 
-import { ApiKey } from "./ApiKeys.ts";
+export const ApiKey = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  tier: Schema.String,
+});
+export interface ApiKey extends Schema.Schema.Type<typeof ApiKey> {}
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;

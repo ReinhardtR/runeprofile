@@ -43,11 +43,11 @@ export class Clans extends Context.Service<
 
       const members = Effect.fn("Clans.members")(
         (clan: string, page: PageQuery) =>
-          readPage({
+          readPage(page, {
             schema: MemberCursor,
             query: (request) => queries.findMembers({ clan, ...request }),
             cursorOf: ({ username, clan: { rank } }) => ({ rank, username }),
-          })(page),
+          }),
       );
 
       const countMembers = Effect.fn("Clans.countMembers")(function* (
@@ -63,7 +63,7 @@ export class Clans extends Context.Service<
 
       const activities = Effect.fn("Clans.activities")(
         (clan: string, query: ActivitiesQuery) =>
-          readPage({
+          readPage(query, {
             schema: ActivityCursor,
             query: (request) =>
               queries.findActivities({
@@ -74,7 +74,7 @@ export class Clans extends Context.Service<
                 ...request,
               }),
             cursorOf: ({ id, addedAt }) => ({ id, at: addedAt }),
-          })(query),
+          }),
       );
 
       return Clans.of({

@@ -28,45 +28,43 @@ export interface Page<A> {
  * Reads one page of a list. `query` gets a limit that is one higher, which tells
  * if there is more, and gives the rows nearest to the cursor first.
  */
-export const readPage = <Cursor, A, R>(options: {
-  readonly schema: Schema.Codec<Cursor, string>;
-  readonly query: (
-    request: PageRequest<Cursor>,
-  ) => Effect.Effect<ReadonlyArray<A>, never, R>;
-  readonly cursorOf: (row: A) => Cursor;
-}) => {
-  const decode = Schema.decodeEffect(options.schema);
-  const encode = Schema.encodeEffect(options.schema);
+export const readPage = Effect.fnUntraced(function* <Cursor, A, R>(
+  { cursor: text = "", direction, limit }: PageQuery,
+  options: {
+    readonly schema: Schema.Codec<Cursor, string>;
+    readonly query: (
+      request: PageRequest<Cursor>,
+    ) => Effect.Effect<ReadonlyArray<A>, never, R>;
+    readonly cursorOf: (row: A) => Cursor;
+  },
+) {
+  const cursor =
+    text === ""
+      ? null
+      : yield* Schema.decodeEffect(options.schema)(text).pipe(
+          Effect.mapError(() => new InvalidCursor()),
+        );
 
-  return Effect.fnUntraced(function* ({
-    cursor: text = "",
-    direction,
-    limit,
-  }: PageQuery) {
-    const cursor =
-      text === ""
-        ? null
-        : yield* decode(text).pipe(Effect.mapError(() => new InvalidCursor()));
+  const found = yield* options.query({ cursor, direction, limit: limit + 1 });
+  const nearest = Array.take(found, limit);
+  const rows = direction === "next" ? nearest : Array.reverse(nearest);
 
-    const found = yield* options.query({ cursor, direction, limit: limit + 1 });
-    const nearest = Array.take(found, limit);
-    const rows = direction === "next" ? nearest : Array.reverse(nearest);
+  const isFull = found.length > limit;
+  const hasMore = direction === "next" ? isFull : cursor !== null;
+  const hasPrev = direction === "next" ? cursor !== null : isFull;
 
-    const isFull = found.length > limit;
-    const hasMore = direction === "next" ? isFull : cursor !== null;
-    const hasPrev = direction === "next" ? cursor !== null : isFull;
+  const cursorAt = (row: A | undefined) =>
+    row === undefined
+      ? Effect.succeed(null)
+      : Schema.encodeEffect(options.schema)(options.cursorOf(row)).pipe(
+          Effect.orDie,
+        );
 
-    const cursorAt = (row: A | undefined) =>
-      row === undefined
-        ? Effect.succeed(null)
-        : encode(options.cursorOf(row)).pipe(Effect.orDie);
-
-    return {
-      rows,
-      nextCursor: hasMore ? yield* cursorAt(rows.at(-1)) : null,
-      prevCursor: hasPrev ? yield* cursorAt(rows[0]) : null,
-      hasMore,
-      hasPrev,
-    } satisfies Page<A>;
-  });
-};
+  return {
+    rows,
+    nextCursor: hasMore ? yield* cursorAt(rows.at(-1)) : null,
+    prevCursor: hasPrev ? yield* cursorAt(rows[0]) : null,
+    hasMore,
+    hasPrev,
+  } satisfies Page<A>;
+});
