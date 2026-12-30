@@ -49,8 +49,9 @@ export const makeHide = Effect.gen(function* () {
     (name) => -name.length,
     Order.Number,
   );
+  // In a URL, a name can also come right after something like `%20`.
   const known = new globalThis.RegExp(
-    `(?<![\\p{L}\\d])(${names.map(RegExp.escape).join("|")})(?![\\p{L}\\d])`,
+    `(?:(?<=%[\\da-f]{2})|(?<![\\p{L}\\d]))(${names.map(RegExp.escape).join("|")})(?![\\p{L}\\d])`,
     "giu",
   );
   return (text: string) =>
