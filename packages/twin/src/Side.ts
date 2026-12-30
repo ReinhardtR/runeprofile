@@ -49,7 +49,7 @@ export interface Side {
   readonly sites: Sites.Sites;
   readonly play: (
     plays: ReadonlyArray<Play>,
-    step: Omit<Step, "cron">,
+    step: Omit<Step, "cron" | "isHead">,
     /** All at once: the first is still busy with this player when the next comes. */
     togetherFor: string | undefined,
   ) => Effect.Effect<Happened>;
@@ -128,16 +128,17 @@ export const make = Effect.fn("Side.make")(function* (
 
   const send = Effect.fnUntraced(function* (
     play: Play,
-    step: Omit<Step, "cron">,
+    step: Omit<Step, "cron" | "isHead">,
   ) {
     const isCron = "cron" in play;
     if (isCron && !bundle.crons.includes(play.cron)) {
       return yield* Effect.die(`There is no cron trigger "${play.cron}"`);
     }
-    const told: Step = { ...step, cron: isCron ? play.cron : null };
+    const isHead = !isCron && play.method === "HEAD";
+    const told: Step = { ...step, cron: isCron ? play.cron : null, isHead };
     const response = yield* Effect.promise(() =>
       miniflare.dispatchFetch(ORIGIN + (isCron ? "/" : play.path), {
-        method: isCron ? "GET" : play.method,
+        method: isCron || isHead ? "GET" : play.method,
         headers: {
           ...(isCron ? {} : play.headers),
           "x-twin-step": JSON.stringify(told),
@@ -152,7 +153,7 @@ export const make = Effect.fn("Side.make")(function* (
 
   const sendTogether = (
     plays: ReadonlyArray<Play>,
-    step: Omit<Step, "cron">,
+    step: Omit<Step, "cron" | "isHead">,
     accountId: string,
   ) =>
     copy.hold(accountId, (release) =>

@@ -225,7 +225,7 @@ export const wrap = (worker: ExportedHandler, watched: object) => ({
       headers.delete("x-twin-step");
       const incoming = new Request<unknown, IncomingRequestCfProperties>(
         request,
-        { headers },
+        { headers, method: step.isHead ? "HEAD" : request.method },
       );
       return worker.fetch?.(incoming, watched, context);
     };

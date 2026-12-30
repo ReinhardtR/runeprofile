@@ -10,6 +10,8 @@ export interface Step {
   readonly caching: string;
   /** To run a cron trigger instead of the request. */
   readonly cron: string | null;
+  /** Sent as GET, as an answer to HEAD can't carry what we want to know. */
+  readonly isHead: boolean;
 }
 
 /** The names of what an API gets from Cloudflare, by what we write down of it. */
