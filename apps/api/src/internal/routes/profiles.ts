@@ -34,6 +34,8 @@ import {
   RuneProfileFileNotFoundError,
 } from "~/lib/errors";
 import { newRouter } from "~/lib/helpers";
+import { requestHiscoreCheck } from "~/lib/hiscores/job";
+import { settleRaised } from "~/lib/hiscores/store";
 import { getProgress } from "~/lib/history/get-progress";
 import {
   finishLastDay,
@@ -219,6 +221,7 @@ export const profilesRouter = newRouter()
       logFields(c, { username });
 
       const profile = await getProfileByUsername(db, username);
+      c.executionCtx.waitUntil(requestHiscoreCheck(db, c.env.KV, username));
 
       return c.json(profile, STATUS.OK);
     },
@@ -235,7 +238,10 @@ export const profilesRouter = newRouter()
       const { username } = c.req.valid("param");
       logFields(c, { username });
 
-      return c.json(await getProgress(db, username), STATUS.OK);
+      const progress = await getProgress(db, username);
+      c.executionCtx.waitUntil(requestHiscoreCheck(db, c.env.KV, username));
+
+      return c.json(progress, STATUS.OK);
     },
   )
   .get(
@@ -377,10 +383,23 @@ export const profilesRouter = newRouter()
       let created = false;
 
       const runUpdate = async () => {
-        const [profileUpdates] = await Promise.all([
+        const [firstUpdates] = await Promise.all([
           getProfileUpdates(db, kv, data),
           assertNotBanned(db, data.id),
         ]);
+        let profileUpdates = firstUpdates;
+        if (
+          profileUpdates.raisedFrom !== null &&
+          (await settleRaised(
+            db,
+            kv,
+            data.id,
+            profileUpdates.raisedFrom,
+            data.skills,
+          ))
+        ) {
+          profileUpdates = await getProfileUpdates(db, kv, data);
+        }
         if (!profileUpdates.currentProfile) {
           await refuseFakeProfile(c.env, db, data, (work) =>
             c.executionCtx.waitUntil(work),

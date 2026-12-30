@@ -1,0 +1,291 @@
+import { eq } from "drizzle-orm";
+import { Cause, Data, Effect, Ref } from "effect";
+
+import { Database, accounts, lower } from "@runeprofile/db";
+import {
+  AccountTypes,
+  ActivityEvent,
+  getHiscoreLeaderboardForAccountType,
+  isPlaceholderUsername,
+} from "@runeprofile/runescape";
+
+import { sendActivityMessages } from "~/internal/discord/messages/send";
+import { Hiscores } from "~/lib/hiscores/hiscores";
+import { judgeHiscores } from "~/lib/hiscores/judge";
+import {
+  CheckOutcome,
+  claimChecks,
+  fromTimestamp,
+  planChecks,
+  planNextCheck,
+  requestCheck,
+} from "~/lib/hiscores/queue";
+import { getMissRetryMinutes } from "~/lib/hiscores/schedule";
+import { raiseToHiscores } from "~/lib/hiscores/store";
+import { getToday, getTotalsDay } from "~/lib/history/player-history";
+import { listSkills } from "~/lib/profiles/player-skills";
+
+/**
+ * How many players to look up each minute. The job is off without it. In KV, so
+ * it can be changed or stopped without a deploy:
+ * `wrangler kv key put --binding KV hiscore-checks-per-minute 60`
+ */
+const SPEED_KEY = "hiscore-checks-per-minute";
+const MAX_PER_MINUTE = 240;
+
+const PAUSE_KEY = "hiscore-checks-paused";
+const MAX_PAUSE_MINUTES = 60;
+/** This many without an answer in a row, and the job pauses. */
+const MAX_DOWN_IN_A_ROW = 5;
+
+const DOWN_RETRY_MINUTES = 30;
+const HOUR_MS = 3_600_000;
+
+type JobEnv = Pick<
+  Env,
+  "KV" | "BUCKET" | "DISCORD_TOKEN" | "DISCORD_APPLICATION_ID"
+>;
+
+async function getSpeed(kv: KVNamespace) {
+  const speed = Number(await kv.get(SPEED_KEY, { cacheTtl: 60 }));
+  return Number.isInteger(speed) && speed > 0
+    ? Math.min(speed, MAX_PER_MINUTE)
+    : 0;
+}
+
+/** For a profile someone opened. Never fails, it's only a nice to have. */
+export async function requestHiscoreCheck(
+  db: Database,
+  kv: KVNamespace,
+  username: string,
+) {
+  try {
+    if ((await getSpeed(kv)) > 0) await requestCheck(db, username);
+  } catch (error) {
+    console.error("Failed to request a hiscore check:", error);
+  }
+}
+
+/** Once a day. */
+export async function planHiscoreChecks(db: Database, kv: KVNamespace) {
+  if ((await getSpeed(kv)) > 0) await planChecks(db);
+}
+
+/** Each minute. */
+export async function runHiscoreChecks(db: Database, env: JobEnv) {
+  const speed = await getSpeed(env.KV);
+  if (speed === 0) return;
+  const pause = await env.KV.get<Pause>(PAUSE_KEY, "json");
+  if (pause && pause.until > Date.now()) return;
+
+  const summary = await Effect.runPromise(
+    checkPlayers(db, env, speed).pipe(Effect.provide(Hiscores.layer)),
+  );
+  if (summary.isDown) {
+    const minutes = Math.min((pause?.minutes ?? 1) * 2, MAX_PAUSE_MINUTES);
+    await env.KV.put(
+      PAUSE_KEY,
+      JSON.stringify({ until: Date.now() + minutes * 60_000, minutes }),
+    );
+  } else if (pause) {
+    await env.KV.delete(PAUSE_KEY);
+  }
+  console.log({ event: "hiscore_checks", ...summary });
+}
+
+type Pause = { until: number; minutes: number };
+
+class StoreFailed extends Data.TaggedError("StoreFailed")<{
+  cause: unknown;
+}> {}
+
+/** A promise that can fail, of the database for example. */
+const attempt = <A>(run: () => Promise<A>) =>
+  Effect.tryPromise({ try: run, catch: (cause) => new StoreFailed({ cause }) });
+
+export const checkPlayers = Effect.fnUntraced(function* (
+  db: Database,
+  env: JobEnv,
+  perMinute: number,
+) {
+  const ids = yield* attempt(() => claimChecks(db, perMinute));
+  const downInARow = yield* Ref.make(0);
+  // One after the other starts, without waiting for the one before it. All
+  // within the minute, or it would run into the next run.
+  const spacing = 55_000 / perMinute;
+
+  const results = yield* Effect.forEach(
+    ids,
+    (id, i) =>
+      checkPlayer(db, env, id, downInARow).pipe(
+        // Also bugs, or one player would stop the others. The claim runs out,
+        // so they get another try.
+        Effect.catchCause((cause) => {
+          console.error(
+            "Failed to check a player on the hiscores:",
+            Cause.squash(cause),
+          );
+          return Effect.succeed("failed" as const);
+        }),
+        Effect.delay(i * spacing),
+      ),
+    { concurrency: "unbounded" },
+  );
+
+  const counts: Record<string, number> = {};
+  for (const result of results) counts[result] = (counts[result] ?? 0) + 1;
+  return {
+    ...counts,
+    isDown: (yield* Ref.get(downInARow)) >= MAX_DOWN_IN_A_ROW,
+  };
+});
+
+const checkPlayer = Effect.fnUntraced(function* (
+  db: Database,
+  env: JobEnv,
+  id: string,
+  downInARow: Ref.Ref<number>,
+) {
+  const player = yield* attempt(() => getPlayer(db, id));
+  if (!player) return "gone" as const;
+  const plan = (outcome: CheckOutcome) =>
+    attempt(() => planNextCheck(db, player, outcome));
+
+  if (!player.hasOwnName) {
+    yield* plan({ type: "give_up" });
+    return "no_name" as const;
+  }
+  // The hiscores are behind until a player logs out.
+  if (
+    player.totalsDay >= getToday() ||
+    Date.now() - fromTimestamp(player.updatedAt) < 24 * HOUR_MS
+  ) {
+    yield* plan({ type: "checked", hasGained: false });
+    return "synced" as const;
+  }
+  if ((yield* Ref.get(downInARow)) >= MAX_DOWN_IN_A_ROW) {
+    yield* plan({ type: "retry", afterMinutes: 1 });
+    return "skipped" as const;
+  }
+
+  const hiscores = yield* Hiscores;
+  return yield* hiscores
+    .lookUp(
+      player.username,
+      getHiscoreLeaderboardForAccountType(player.accountType),
+    )
+    .pipe(
+      Effect.tap(() => Ref.set(downInARow, 0)),
+      Effect.flatMap((answer) =>
+        Effect.gen(function* () {
+          const judgement = judgeHiscores(
+            answer,
+            player.skills,
+            (Date.now() - Date.parse(player.totalsDay)) / HOUR_MS,
+          );
+          if (judgement.result !== "theirs") {
+            yield* plan({ type: "give_up" });
+            return judgement.result;
+          }
+          const { hasGained, activities } = yield* attempt(() =>
+            raiseToHiscores(db, env.KV, player, judgement),
+          );
+          yield* plan({ type: "checked", hasGained });
+          yield* post(db, env, player, activities);
+          return hasGained ? ("gained" as const) : ("same" as const);
+        }),
+      ),
+      Effect.catchTags({
+        HiscoresDown: () =>
+          Effect.gen(function* () {
+            yield* Ref.update(downInARow, (n) => n + 1);
+            yield* plan({ type: "retry", afterMinutes: DOWN_RETRY_MINUTES });
+            return "down" as const;
+          }),
+        NotOnHiscores: () =>
+          Effect.gen(function* () {
+            yield* Ref.set(downInARow, 0);
+            const misses = player.misses + 1;
+            const afterMinutes = getMissRetryMinutes(misses);
+            yield* plan(
+              afterMinutes === null
+                ? { type: "give_up" }
+                : { type: "retry", afterMinutes, misses },
+            );
+            return "not_found" as const;
+          }),
+      }),
+    );
+});
+
+/** The numbers are stored by now, so this may fail. */
+const post = (
+  db: Database,
+  env: JobEnv,
+  player: NonNullable<Awaited<ReturnType<typeof getPlayer>>>,
+  activities: ActivityEvent[],
+) =>
+  activities.length === 0
+    ? Effect.void
+    : attempt(() =>
+        sendActivityMessages({
+          db,
+          discordToken: env.DISCORD_TOKEN,
+          discordApplicationId: env.DISCORD_APPLICATION_ID,
+          activities,
+          accountId: player.id,
+          rsn: player.username,
+          accountType: AccountTypes[player.accountType],
+          clanName: player.clanName,
+          bucket: env.BUCKET,
+          kv: env.KV,
+        }),
+      ).pipe(
+        Effect.catchTag("StoreFailed", ({ cause }) => {
+          console.error("Failed to post activities:", cause);
+          return Effect.void;
+        }),
+      );
+
+async function getPlayer(db: Database, id: string) {
+  const player = await db.query.accounts.findFirst({
+    where: eq(accounts.id, id),
+    columns: {
+      username: true,
+      pendingUsername: true,
+      accountType: true,
+      clanName: true,
+      totalsDay: true,
+      updatedAt: true,
+    },
+    with: {
+      playerSkills: { columns: { xp: true } },
+      hiscoreCheck: {
+        columns: { gainedAt: true, waitDays: true, misses: true },
+      },
+    },
+  });
+  if (!player) return null;
+  const { playerSkills, hiscoreCheck, ...account } = player;
+  // Someone else says the name is theirs now, or this player has another one.
+  const isContested =
+    account.pendingUsername !== null ||
+    (await db.query.accounts.findFirst({
+      where: eq(
+        lower(accounts.pendingUsername),
+        account.username.toLowerCase(),
+      ),
+      columns: { id: true },
+    })) !== undefined;
+  return {
+    ...account,
+    id,
+    totalsDay: getTotalsDay(account),
+    skills: listSkills(playerSkills),
+    // Banned players have a made-up one.
+    hasOwnName: !isContested && !isPlaceholderUsername(account.username),
+    gainedAt: hiscoreCheck?.gainedAt ?? null,
+    waitDays: hiscoreCheck?.waitDays ?? null,
+    misses: hiscoreCheck?.misses ?? 0,
+  };
+}

@@ -194,14 +194,15 @@ export async function recordBossRecords(
 }
 
 /**
- * Logs the KC milestones passed according to the hiscores, for players whose
- * plugin reports no kill counts.
+ * Raises the highest known counts to those on the hiscores, and logs the KC
+ * milestones that passed.
  */
 export async function recordHiscoreKillCounts(
   db: Database,
   accountId: string,
   reported: BossKillCounts,
-): Promise<KcMilestoneEvent[]> {
+  options: { logMilestones: boolean } = { logMilestones: true },
+): Promise<{ hasRaised: boolean; events: KcMilestoneEvent[] }> {
   return db.transaction(async (tx) => {
     const row = await lockBossRecords(tx, accountId);
     const previous = row.highestKillCounts ?? getBossKillCounts(row.killCounts);
@@ -211,17 +212,18 @@ export async function recordHiscoreKillCounts(
       reported,
       false,
     );
-    if (isSubset(highest, previous)) return [];
+    if (isSubset(highest, previous)) return { hasRaised: false, events: [] };
 
     await tx
       .update(bossRecords)
       .set({ highestKillCounts: highest })
       .where(eq(bossRecords.accountId, accountId));
 
+    if (!options.logMilestones) return { hasRaised: true, events: [] };
     if (events.length > 0) {
       await addActivities(tx, { accountId, activities: events });
     }
-    return events;
+    return { hasRaised: true, events };
   });
 }
 

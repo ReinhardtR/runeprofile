@@ -251,8 +251,8 @@ describe("KC milestones", () => {
   });
 
   test("hiscores and plugin counts share one history", async () => {
-    const hiscores = (counts: Record<string, number>) =>
-      recordHiscoreKillCounts(db, ID, counts);
+    const hiscores = async (counts: Record<string, number>) =>
+      (await recordHiscoreKillCounts(db, ID, counts)).events;
     expect(await hiscores({ Zulrah: 450, "TzKal-Zuk": 1 })).toEqual([]);
     expect(await hiscores({ Zulrah: 510 })).toEqual([milestone("Zulrah", 500)]);
     // A bad reading, then the right one again

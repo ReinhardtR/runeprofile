@@ -1,0 +1,32 @@
+const DAY_MS = 86_400_000;
+
+const WEEKLY = 7;
+const MONTHLY = 30;
+/** Players we haven't seen for longer are only checked when someone looks. */
+export const FORGOTTEN_AFTER_DAYS = 90;
+
+/** The hiscores say so too when they have a bad moment, so ask a few times. */
+const MISS_RETRY_MINUTES = [1, 2, 4, 8];
+
+export type CheckState = {
+  /** Their last sync, or the last time the hiscores showed a gain. */
+  lastSeenAt: Date;
+  waitDays: number | null;
+};
+
+/** How many days until the next check. Null is never, by itself. */
+export function getWaitDays(
+  { lastSeenAt, waitDays }: CheckState,
+  hasGained: boolean,
+  now: Date,
+): number | null {
+  if (hasGained) return WEEKLY;
+  const daysAway = (now.getTime() - lastSeenAt.getTime()) / DAY_MS;
+  if (daysAway > FORGOTTEN_AFTER_DAYS) return null;
+  if (daysAway > MONTHLY) return MONTHLY;
+  return Math.min(waitDays === null ? WEEKLY : waitDays * 2, MONTHLY);
+}
+
+/** How long until a player who wasn't found gets another try, if any. */
+export const getMissRetryMinutes = (misses: number): number | null =>
+  MISS_RETRY_MINUTES[misses - 1] ?? null;

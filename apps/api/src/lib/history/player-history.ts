@@ -67,27 +67,36 @@ export async function finishLastDay(
 ) {
   if (totalsDay === null || totalsDay >= today) return;
   try {
-    // All in one query, with the day again: a sync could just have stored
-    // today's numbers.
-    const account = await db.query.accounts.findFirst({
-      where: eq(accounts.id, accountId),
-      ...storedTotalsQuery,
-    });
-    if (!account) return;
-    const { day, totals } = getStoredTotals(account);
-    if (day >= today) return;
-
-    await db.transaction(async (tx) => {
-      await recordHistory(tx, accountId, { day, totals });
-      await tx
-        .update(accounts)
-        // This is no sync, so it must not look like one.
-        .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
-        .where(eq(accounts.id, accountId));
-    });
+    await closeLastDay(db, accountId, today);
   } catch (error) {
     console.error("Failed to record history:", error);
   }
+}
+
+/** The same, for when the numbers after it aren't worth losing a day over. */
+export async function closeLastDay(
+  db: Database,
+  accountId: string,
+  today: string,
+) {
+  // All in one query, with the day again: a sync could just have stored
+  // today's numbers.
+  const account = await db.query.accounts.findFirst({
+    where: eq(accounts.id, accountId),
+    ...storedTotalsQuery,
+  });
+  if (!account) return;
+  const { day, totals } = getStoredTotals(account);
+  if (day >= today) return;
+
+  await db.transaction(async (tx) => {
+    await recordHistory(tx, accountId, { day, totals });
+    await tx
+      .update(accounts)
+      // This is no sync, so it must not look like one.
+      .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
+      .where(eq(accounts.id, accountId));
+  });
 }
 
 type Changes = Pick<

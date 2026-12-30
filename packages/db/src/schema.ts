@@ -77,6 +77,7 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
   playerQuests: one(playerQuests),
   skills: many(skills),
   playerSkills: one(playerSkills),
+  hiscoreCheck: one(hiscoreChecks),
   activities: many(activities),
   supporter: one(supporters),
   clanPage: one(clanPages),
@@ -551,6 +552,48 @@ export const playerHistory = t.pgTable(
   },
   (table) => [t.primaryKey({ columns: [table.accountId, table.month] })],
 );
+
+/**
+ * When to look a player up on the hiscores: see `lib/hiscores` in the API. Only
+ * players who need it have a row, the plugin takes care of the others.
+ */
+export const hiscoreChecks = t.pgTable(
+  "hiscore_checks",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    /** Null is not until they sync, or someone opens their profile. */
+    nextCheckAt: t.timestamp({ mode: "string" }),
+    /** The last time the hiscores had an answer, also when it was no use. */
+    checkedAt: t.timestamp({ mode: "string" }),
+    /** The last time they had gained something. */
+    gainedAt: t.timestamp({ mode: "string" }),
+    /** How long the last wait between two checks was. */
+    waitDays: t.smallint(),
+    /** How often in a row they weren't on the hiscores. */
+    misses: t.smallint().notNull().default(0),
+    /**
+     * The day of the last numbers from the plugin itself, when the hiscores
+     * raised them since. Null when they are all from the plugin.
+     */
+    raisedFrom: t.date({ mode: "string" }),
+  },
+  (table) => [
+    t
+      .index("hiscore_checks_next_check_at_index")
+      .on(table.nextCheckAt)
+      .where(sql`${table.nextCheckAt} is not null`),
+  ],
+);
+export const hiscoreChecksRelations = relations(hiscoreChecks, ({ one }) => ({
+  account: one(accounts, {
+    fields: [hiscoreChecks.accountId],
+    references: [accounts.id],
+  }),
+}));
 
 /** When a player got another name in the game: see `recordNameChange`. */
 export const nameChanges = t.pgTable(
