@@ -4,5 +4,6 @@
     "lib": ["ES2024"],
     "types": ["@cloudflare/workers-types", "node"]
   },
-  "include": ["."]
+  "include": ["."],
+  "exclude": ["apps"]
 }

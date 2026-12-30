@@ -51,13 +51,12 @@ const makePairs = Effect.fnUntraced(function* (
   if (one === undefined || other === undefined) {
     return yield* Effect.die("A side is `old`, `new`, or both are a URL");
   }
+  const bundle = (side: string, { app }: { readonly app: string }) =>
+    Bundle.make(Bundle.directoryOf(app), Bundle.startOf(side));
   const bundles = yield* Effect.all(
     {
-      before: Bundle.make(Bundle.directoryOf(one.app)),
-      after:
-        one === other
-          ? Effect.succeed(null)
-          : Bundle.make(Bundle.directoryOf(other.app)),
+      before: bundle(before, one),
+      after: one === other ? Effect.succeed(null) : bundle(after, other),
     },
     { concurrency: 2 },
   );

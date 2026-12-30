@@ -1,0 +1,5 @@
+{
+  "extends": "../../../../../apps/api/tsconfig.json",
+  "compilerOptions": { "noEmit": true, "types": ["node"] },
+  "include": ["old.ts", "../../../../../apps/api/worker-configuration.d.ts"]
+}

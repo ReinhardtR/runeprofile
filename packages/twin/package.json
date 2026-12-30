@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc && tsc -p src/worker/tsconfig.json && tsc -p src/testing/app/tsconfig.json",
+    "typecheck": "tsc && tsc -p src/worker/tsconfig.json && tsc -p src/testing/app/tsconfig.json && tsc -p src/worker/apps/tsconfig.old.json && tsc -p src/worker/apps/tsconfig.new.json",
     "test": "vitest run",
     "database": "node src/database.ts",
     "twin": "node --no-warnings src/main.ts"
@@ -13,6 +13,8 @@
     "@effect/platform-node": "catalog:",
     "@effect/sql-pg": "catalog:",
     "@runeprofile/database": "workspace:*",
+    "@runeprofile/db": "workspace:*",
+    "@runeprofile/domain": "workspace:*",
     "@runeprofile/runescape": "workspace:*",
     "effect": "catalog:",
     "embedded-postgres": "18.7.0-beta.19",

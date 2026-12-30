@@ -1,9 +1,11 @@
-import { Effect } from "effect";
+import { Array, Effect } from "effect";
+import { SqlClient } from "effect/sql";
 
 import type { Area } from "../area.ts";
 import * as Player from "../player.ts";
 import { signLikeDiscord } from "../secrets.ts";
 import type { Request } from "../side.ts";
+import type { Stand } from "../sites.ts";
 import { Twin } from "../twin.ts";
 
 const CHANNEL = "twin-channel";
@@ -75,73 +77,359 @@ const watch = Effect.fnUntraced(function* (
   );
 });
 
-/** Someone a channel can start to hear about, and what they do next. */
-const findSomeone = Effect.gen(function* () {
-  const player = yield* Player.findWatched;
-  const sync = Player.syncOf(player);
-  return { player, sync, progress: Player.withProgress(sync) };
+type Activity = { readonly type: string; readonly data: object };
+
+/** Not a path of the API: see `worker/apps`. The syncs that lead to this are apart. */
+const tell = Effect.fnUntraced(function* (
+  what: string,
+  player: Pick<Player.Player, "id" | "username" | "accountType" | "clanName">,
+  activities: ReadonlyArray<Activity>,
+  calls = 0,
+) {
+  const twin = yield* Twin;
+  const { id, username, accountType, clanName } = player;
+  yield* twin.send(
+    `news: ${what}`,
+    Player.post("/news", {
+      accountId: id,
+      username,
+      accountType,
+      clanName,
+      activities,
+    }),
+    { calls },
+  );
 });
 
+const drop = (value = 1_500_000_000, itemId = 20997): Activity => ({
+  type: "valuable_drop",
+  data: { itemId, value },
+});
+const level = (level: number, name = "Attack"): Activity => ({
+  type: "level_up",
+  data: { name, level },
+});
+const levels = (count: number) => Array.makeBy(count, (i) => level(99 - i));
+
+/** Of every kind, the first and the last, and one that doesn't exist. */
+const EVERYTHING: ReadonlyArray<Activity> = [
+  ...["Attack", "Sailing", "Runecraft", "Nonsense"].map((name) =>
+    level(99, name),
+  ),
+  ...[4151, 13322, 25985, 999_999].flatMap((itemId) => [
+    { type: "new_item_obtained", data: { itemId } },
+    { type: "pet_obtained", data: { itemId, count: 1 } },
+    { type: "pet_obtained", data: { itemId, count: 12 } },
+    drop(1_000_000 + itemId, itemId),
+  ]),
+  ...[0, 3, 11, 99].flatMap((areaId) =>
+    [0, 3].map((tier) => ({
+      type: "achievement_diary_tier_completed",
+      data: { areaId, tier },
+    })),
+  ),
+  ...[1, 6, 99].flatMap((tierId) => [
+    { type: "combat_achievement_tier_completed", data: { tierId } },
+    { type: "combat_achievement_tier_reached", data: { tierId } },
+  ]),
+  ...[0, 15, 99_999].map((taskIndex) => ({
+    type: "combat_achievement_task_completed",
+    data: { taskIndex },
+  })),
+  ...[17, 32, 99_999].map((questId) => ({
+    type: "quest_completed",
+    data: { questId },
+  })),
+  ...["Attack", "Overall", "Slayer"].flatMap((name) =>
+    [25_000_000, 200_000_000, 4_600_000_000].map((xp) => ({
+      type: "xp_milestone",
+      data: { name, xp },
+    })),
+  ),
+  ...["zulrah", "vorkath", "chambers of xeric", "nonsense"].map((boss) => ({
+    type: "kc_milestone",
+    data: { boss, kc: 1500 },
+  })),
+  { type: "maxed", data: {} },
+];
+
 const players = Effect.gen(function* () {
-  const twin = yield* Twin;
-  const { player, sync, progress } = yield* findSomeone;
+  const player = yield* Player.findQuiet;
   const rsn = player.username;
   yield* watch("player", "list");
+  yield* tell("nobody listens", player, levels(1));
   yield* watch("player", "add", { rsn: rsn.toUpperCase() });
   yield* watch("player", "add", { rsn });
   yield* watch("player", "add", { rsn: "Nobody Here" });
+  yield* watch("player", "remove", { rsn: "Nobody Here" });
   yield* watch("player", "list");
-  yield* twin.send("sync, nothing new", Player.send(sync));
-  yield* twin.send("sync, progress", Player.send(progress));
+  yield* tell("nothing", player, []);
+  yield* tell("a level", player, levels(1), 1);
   yield* watch("player", "remove", { rsn });
   yield* watch("player", "remove", { rsn });
   yield* watch("player", "list");
+  yield* tell("nobody listens", player, levels(1));
 });
 
 const clans = Effect.gen(function* () {
-  const twin = yield* Twin;
-  const { player, sync, progress } = yield* findSomeone;
+  const player = yield* Player.findWatched;
   const clan = player.clanName ?? "";
+  yield* watch("clan", "list");
+  yield* tell("who listened already", player, levels(1));
   yield* watch("clan", "add", { clan });
   yield* watch("clan", "add", { clan: clan.toUpperCase() });
+  yield* watch("clan", "add", { clan: "Nobody Here" });
   yield* watch("clan", "list");
-  yield* watch(null, "format", { format: "embeds" });
-  yield* twin.send("sync, nothing new", Player.send(sync));
-  yield* twin.send("sync, progress as embeds", Player.send(progress));
+  yield* tell("one more channel", player, levels(1), 2);
+  yield* tell("another clan", { ...player, clanName: "Someone" }, levels(1));
+  yield* tell("no clan", { ...player, clanName: null }, levels(1));
   yield* watch("clan", "remove", { clan });
   yield* watch("clan", "list");
+  yield* tell("one channel less", player, levels(1));
+});
+
+/** A player that only the channel of `watch` hears about. */
+const findOurs = Effect.gen(function* () {
+  const player = yield* Player.findQuiet;
+  yield* watch("player", "add", { rsn: player.username });
+  return player;
 });
 
 const filters = Effect.gen(function* () {
-  const twin = yield* Twin;
-  const { player, sync, progress } = yield* findSomeone;
-  yield* watch("player", "add", { rsn: player.username });
+  const player = yield* findOurs;
+  const threshold = (activity: string, value: string) =>
+    watch("filter", "threshold", { activity, value });
+  // Many cards take longer than we wait here, where the clock stands still.
+  yield* watch(null, "format", { format: "embeds" });
   yield* watch("filter", "list");
+  yield* tell("the default filters", player, EVERYTHING, 1);
   yield* watch("filter", "block", { activity: "level_up" });
-  yield* watch("filter", "threshold", {
+  yield* watch("filter", "block", { activity: "level_up" });
+  yield* threshold("valuable_drop", "2m");
+  yield* threshold("valuable_drop", "nonsense");
+  yield* threshold("valuable_drop", "5000b");
+  yield* threshold("maxed", "1");
+  yield* threshold("quest_completed", "grandmaster");
+  yield* threshold("level_up", "0");
+  yield* watch("filter", "list");
+  yield* tell("only levels", player, levels(3));
+  yield* tell("too cheap", player, [drop(1_999_999)]);
+  yield* tell("just enough", player, [drop(2_000_000)], 1);
+  yield* tell("everything", player, EVERYTHING, 1);
+  yield* watch("filter", "allow", { activity: "maxed" });
+  yield* watch("filter", "allow", { activity: "pet_obtained" });
+  yield* watch("filter", "list");
+  yield* tell("what is allowed", player, EVERYTHING, 1);
+  yield* watch("filter", "remove", { activity: "maxed", filter: "threshold" });
+  yield* watch("filter", "remove", { activity: "maxed", filter: "list" });
+  yield* watch("filter", "remove", { activity: "pet_obtained" });
+  yield* watch("filter", "remove", {
     activity: "valuable_drop",
-    value: "2m",
-  });
-  yield* watch("filter", "threshold", {
-    activity: "valuable_drop",
-    value: "nonsense",
+    filter: "threshold",
   });
   yield* watch("filter", "list");
-  yield* twin.send("sync, nothing new", Player.send(sync));
-  yield* twin.send("sync, progress", Player.send(progress));
-  const drop = (value: number) =>
-    Player.post("/profiles/activities", {
-      id: player.id,
-      activities: [{ type: "valuable_drop", data: { itemId: 4151, value } }],
-    });
-  yield* twin.send("drop, too small", drop(1_999_999));
-  yield* twin.send("drop", drop(2_000_000));
-  yield* watch("filter", "allow", { activity: "maxed" });
-  yield* watch("filter", "remove", { activity: "maxed" });
   yield* watch("filter", "clear");
+  yield* watch("filter", "list");
+  const pet = { itemId: 13322 };
+  yield* tell(
+    "a pet, and as an item",
+    player,
+    [
+      { type: "new_item_obtained", data: pet },
+      { type: "pet_obtained", data: { ...pet, count: 1 } },
+    ],
+    1,
+  );
   yield* watch("filter", "reset");
+  yield* watch(null, "format", { format: "cards" });
+});
+
+const everyThreshold = Effect.gen(function* () {
+  const types = Array.dedupe(EVERYTHING.map(({ type }) => type));
+  for (const activity of types) {
+    for (const value of ["1", "50", "easy", "100m"]) {
+      yield* watch("filter", "threshold", { activity, value });
+    }
+  }
   yield* watch("filter", "list");
 });
+
+/** With everything on: each kind of activity, in both formats. */
+const everyActivity = Effect.gen(function* () {
+  const player = yield* findOurs;
+  yield* watch("filter", "clear");
+  for (const some of Array.chunksOf(EVERYTHING, 10)) {
+    yield* tell("cards", player, some, 1);
+  }
+  yield* watch(null, "format", { format: "embeds" });
+  yield* tell("embeds", player, EVERYTHING.slice(0, 45), 5);
+  yield* tell("embeds", player, EVERYTHING.slice(45), 1);
+});
+
+const everyPlayer = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const player = yield* findOurs;
+  for (const accountType of Array.range(0, 7)) {
+    yield* tell("account type", { ...player, accountType }, [drop()], 1);
+  }
+  const supporters = yield* Player.find(
+    sql`exists (
+      select 1 from supporters s where s.account_id = a.id
+        and (s.is_early_supporter or s.patreon_tier is not null)
+    )`,
+    3,
+  );
+  for (const supporter of supporters) {
+    yield* watch("player", "add", { rsn: supporter.username });
+    yield* tell("a supporter", supporter, [drop()], 1);
+  }
+});
+
+const manyAtOnce = Effect.gen(function* () {
+  const player = yield* findOurs;
+  yield* tell("ten", player, levels(10), 1);
+  yield* tell("eleven", player, levels(11), 2);
+  yield* tell("as many as we post", player, levels(50), 5);
+  yield* tell("too many", player, levels(51));
+  yield* tell("too many small ones", player, [
+    ...Array.makeBy(60, () => level(10)),
+    drop(),
+  ]);
+});
+
+/** What real channels chose, for players and clans they really watch. */
+const realChannels = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const watched = yield* Player.find(
+    sql`exists (
+      select 1 from discord_watches w
+      join discord_channel_settings using (channel_id)
+      where w.target_id = a.id or w.target_id = lower(a.clan_name)
+    )`,
+    15,
+  );
+  for (const [i, player] of watched.entries()) {
+    const some = EVERYTHING.filter((_, j) => j % 15 === i);
+    yield* tell("real channels", player, [...some, drop()]);
+  }
+});
+
+/** A model like the plugin made them before: a colored pyramid. */
+const makeModel = (height: number) => {
+  const header = [
+    "ply",
+    "format binary_little_endian 1.0",
+    "element vertex 4",
+    "element face 4",
+    "end_header\n",
+  ].join("\n");
+  const corners = [
+    [-60, 0, -60],
+    [60, 0, -60],
+    [0, 0, 60],
+    [0, height, 0],
+  ];
+  const body = Buffer.alloc(4 * 9 + 4 * 7);
+  corners.forEach((corner, i) => {
+    corner.forEach((n, axis) => body.writeInt16LE(n, i * 9 + axis * 2));
+    body.fill(Buffer.from([60 * i, 200, 255 - 60 * i]), i * 9 + 6, i * 9 + 9);
+  });
+  const faces = [
+    [0, 1, 2],
+    [0, 1, 3],
+    [1, 2, 3],
+    [2, 0, 3],
+  ];
+  faces.forEach((face, i) => {
+    body.writeUInt8(3, 36 + i * 7);
+    face.forEach((n, j) => body.writeInt16LE(n, 37 + i * 7 + j * 2));
+  });
+  return Buffer.concat([Buffer.from(header), body]);
+};
+
+const models = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const player = yield* findOurs;
+  const put = (model: Uint8Array) =>
+    twin.putFile(player.username.toLowerCase(), model, "model/ply");
+  yield* put(makeModel(200));
+  yield* tell("their own model", player, levels(2), 1);
+  yield* put(makeModel(500));
+  yield* tell("another model", player, levels(2), 1);
+  yield* put(Buffer.from("not a model"));
+  yield* tell("a broken model", player, levels(2), 1);
+});
+
+const inTrouble = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const player = yield* findOurs;
+  const ok = { body: { id: "1" } };
+  const refuse = (status: number, body: unknown) =>
+    twin.change({ discord: () => ({ status, body }) });
+
+  yield* refuse(400, { code: 50035, message: "Invalid Form Body" });
+  yield* tell("invalid", player, levels(12), 2);
+  yield* refuse(413, "<html>Too large</html>");
+  yield* tell("too large", player, levels(2), 2);
+  yield* refuse(401, { code: 0, message: "401: Unauthorized" });
+  yield* tell("another token", player, levels(12), 1);
+  yield* refuse(502, "x".repeat(2000));
+  yield* tell("down", player, levels(12), 1);
+
+  const limitOnce = (headers: { readonly [name: string]: string }) =>
+    twin.change({
+      discord: ({ times }) =>
+        times % 2 === 1
+          ? { status: 429, headers, body: { retry_after: 1 } }
+          : ok,
+    });
+  yield* limitOnce({ "retry-after": "1" });
+  yield* tell("too often", player, levels(12), 4);
+  yield* limitOnce({ "retry-after": "0.3" });
+  yield* tell("too often, a moment", player, levels(2), 2);
+  yield* limitOnce({});
+  yield* tell("too often, who knows how long", player, levels(2), 2);
+  yield* limitOnce({ "retry-after": "11" });
+  yield* tell("too often, for long", player, levels(12), 1);
+  yield* twin.change({
+    discord: () => ({ status: 429, headers: { "retry-after": "0.2" } }),
+  });
+  yield* tell("too often, again and again", player, levels(12), 2);
+  yield* twin.change({ discord: () => ({ ...ok, after: "400 millis" }) });
+  yield* tell("slow", player, levels(12), 2);
+});
+
+/** Refuses what it is, for more than a day, and then takes it again. */
+const refusedFor = (what: string, stand: Stand) =>
+  Effect.gen(function* () {
+    const twin = yield* Twin;
+    const player = yield* findOurs;
+    yield* twin.change({ discord: stand });
+    yield* tell(what, player, levels(12), 1);
+    yield* twin.later("10 hours");
+    yield* tell(`${what}, later`, player, levels(1), 1);
+    yield* twin.later("15 hours");
+    yield* tell(`${what}, after a day`, player, levels(1), 1);
+    yield* tell(`${what}, given up`, player, levels(1));
+    yield* twin.later("59 minutes");
+    yield* tell(`${what}, given up`, player, levels(1));
+    yield* twin.later("2 minutes");
+    yield* tell(`${what}, once an hour`, player, levels(1), 1);
+    yield* twin.change({ discord: () => ({ body: { id: "1" } }) });
+    yield* tell(`${what}, given up`, player, levels(1));
+    yield* twin.later("1 hour");
+    yield* tell(`${what}, not anymore`, player, levels(12), 2);
+    yield* tell(`${what}, not anymore`, player, levels(1), 1);
+  });
+
+const refusing =
+  (code: number, status = 403): Stand =>
+  () => ({ status, body: { code, message: "No" } });
+
+const refusingImages: Stand = (question) =>
+  globalThis.Array.isArray(question.body)
+    ? refusing(50013)(question)
+    : { body: { id: "1" } };
 
 const autocomplete = Effect.gen(function* () {
   const twin = yield* Twin;
@@ -159,15 +447,22 @@ const autocomplete = Effect.gen(function* () {
     yield* complete("player", "add", [{ name: "rsn", value, focused: true }]);
     yield* complete("clan", "add", [{ name: "clan", value, focused: true }]);
   }
-  yield* complete("filter", "threshold", [
-    { name: "activity", value: "valuable_drop" },
-    { name: "value", value: "5", focused: true },
-  ]);
+  for (const activity of ["valuable_drop", "quest_completed", "maxed"]) {
+    for (const value of ["", "5", "5m", "grand", "nonsense"]) {
+      yield* complete("filter", "threshold", [
+        { name: "activity", value: activity },
+        { name: "value", value, focused: true },
+      ]);
+    }
+  }
 });
 
 const notFromDiscord = Effect.gen(function* () {
   const twin = yield* Twin;
   yield* twin.send("ping", yield* signed({ type: 1 }));
+  yield* twin.send("of a new type", yield* signed({ type: 6 }), {
+    status: 400,
+  });
   const request = yield* signed({ type: 1 });
   yield* twin.send(
     "changed on the way",
@@ -177,12 +472,54 @@ const notFromDiscord = Effect.gen(function* () {
   yield* twin.send("unsigned", Player.post("/discord", { type: 1 }), {
     status: 401,
   });
+  yield* twin.get("someone who comes to look", "/discord");
+  const large = " ".repeat(128 * 1024);
+  yield* twin.send(
+    "too large",
+    { method: "POST", path: "/discord", body: large },
+    { status: 401 },
+  );
+  yield* twin.send(
+    "too large",
+    { method: "POST", path: "/discord", body: `${large} ` },
+    { status: 413 },
+  );
+  // Only for the bot we develop with, and this is the other one.
+  const simulated = { rsn: "Example", activities: [drop()] };
+  yield* twin.send(
+    "simulate",
+    Player.post("/simulate/discord", { ...simulated, channelId: CHANNEL }),
+    { status: 403 },
+  );
+  yield* twin.send(
+    "preview a card",
+    Player.post("/simulate/discord/card-preview", simulated),
+    { status: 403 },
+  );
+});
+
+const unknownCommands = Effect.gen(function* () {
+  yield* watch("nonsense", "add");
+  yield* watch("player", "nonsense");
+  yield* watch(null, "nonsense");
 });
 
 export const discord: Area = {
   "watching players": players,
   "watching clans": clans,
   filters: filters,
+  "every threshold": everyThreshold,
+  "every activity": everyActivity,
+  "all kinds of players": everyPlayer,
+  "many at once": manyAtOnce,
+  "real channels": realChannels,
+  models: models,
+  "Discord in trouble": inTrouble,
+  "a bot that was removed": refusedFor("removed", refusing(50001)),
+  "a channel that is gone": refusedFor("gone", refusing(10003, 404)),
+  "a bot that may not post": refusedFor("may not post", refusing(50013)),
+  "a channel without images": refusedFor("no images", refusingImages),
   autocomplete: autocomplete,
   "not from Discord": notFromDiscord,
+  "unknown commands": unknownCommands,
 };

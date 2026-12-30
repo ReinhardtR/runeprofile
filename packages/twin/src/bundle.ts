@@ -65,8 +65,14 @@ const UNKNOWN =
 /** Where an app of ours is. */
 export const directoryOf = (app: string) => here(`../../../apps/${app}`);
 
+/** Where our own way into an app is, with more to ask of it than it has. */
+export const startOf = (name: string) => here(`./worker/apps/${name}.ts`);
+
 /** A worker, built by its own wrangler and with its own bindings. */
-export const make = Effect.fn("Bundle.make")(function* (directory: string) {
+export const make = Effect.fn("Bundle.make")(function* (
+  directory: string,
+  start?: string,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -74,7 +80,9 @@ export const make = Effect.fn("Bundle.make")(function* (directory: string) {
 
   const build = ChildProcess.make(
     "pnpm",
-    ["exec", "wrangler", "deploy", "--dry-run", "--outdir", output],
+    ["exec", "wrangler", "deploy", "--dry-run", "--outdir", output].concat(
+      start ?? [],
+    ),
     {
       cwd: directory,
       env: { WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" },
