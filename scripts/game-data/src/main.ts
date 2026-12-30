@@ -13,6 +13,7 @@ import {
   recordDiskStore,
   recordMirror,
 } from "./cache/newCaches.ts";
+import { checkCaps } from "./collection-log/checkCaps.ts";
 import { checkLog } from "./collection-log/checkLog.ts";
 import { checkAchievements } from "./combat-achievements/checkAchievements.ts";
 import { Wiki } from "./drop-rates/Wiki.ts";
@@ -20,6 +21,7 @@ import { checkDropRates } from "./drop-rates/checkDropRates.ts";
 import { syncItemIcons } from "./icons/syncItemIcons.ts";
 import { updateSpriteIcons } from "./icons/updateSpriteIcons.ts";
 import { checkLootSources } from "./loot-sources/checkLootSources.ts";
+import { drawPanelThemes } from "./panel-themes/drawPanelThemes.ts";
 import { Bucket } from "./platform/Bucket.ts";
 import { Checkout } from "./platform/Checkout.ts";
 import { checkQuests } from "./quests/checkQuests.ts";
@@ -40,6 +42,13 @@ const checkClog = Command.make("check-clog", { write }, ({ write }) =>
 ).pipe(
   Command.withDescription("Compare the collection log with the game"),
   Command.provide(fromGameCache),
+);
+
+const checkClogCaps = Command.make("check-clog-caps", { write }, ({ write }) =>
+  checkCaps(write),
+).pipe(
+  Command.withDescription("Find out how far the game counts each log item"),
+  Command.provide(Checkout.layer),
 );
 
 const checkCa = Command.make("check-ca", { write }, ({ write }) =>
@@ -170,10 +179,16 @@ const syncItems = Command.make(
   ),
 );
 
+const drawThemes = Command.make("draw-panel-themes", {}, drawPanelThemes).pipe(
+  Command.withDescription("Draw the panel themes of supporters"),
+  Command.provide(Checkout.layer),
+);
+
 Command.make("game-data").pipe(
   Command.withDescription("Keeps our game data and icons up to date"),
   Command.withSubcommands([
     checkClog,
+    checkClogCaps,
     checkCa,
     checkQuestList,
     checkSources,
@@ -182,6 +197,7 @@ Command.make("game-data").pipe(
     checkDataCache,
     updateSprites,
     syncItems,
+    drawThemes,
   ]),
   Command.run({ version: "0.0.0" }),
   Effect.provide(Layer.provideMerge(FetchHttpClient.layer, NodeServices.layer)),
