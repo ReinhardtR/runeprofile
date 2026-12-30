@@ -1,5 +1,4 @@
-import { Context, Effect, Layer, Option, Schema } from "effect";
-import type { TimeoutError } from "effect/Cause";
+import { Context, Effect, Layer, Option, Schedule, Schema } from "effect";
 import {
   HttpClient,
   type HttpClientError,
@@ -37,8 +36,7 @@ export class DiscordRefusal extends Schema.TaggedError<DiscordRefusal>()(
   }
 }
 
-export type NotPosted =
-  DiscordRefusal | HttpClientError.HttpClientError | TimeoutError;
+export type NotPosted = DiscordRefusal | HttpClientError.HttpClientError;
 
 const Refused = Schema.fromJsonString(Schema.Struct({ code: Schema.Finite }));
 
@@ -89,14 +87,6 @@ const bodyOf = (contents: Contents) => {
   return HttpClientRequest.bodyFormData(form);
 };
 
-/** Longer than that and there is no time left to post after it. */
-const MAX_WAIT_SECONDS = 10;
-
-const waitOf = ({ headers }: HttpClientResponse.HttpClientResponse) =>
-  Number(headers["retry-after"] ?? 1);
-
-const TIME_LIMIT = "10 seconds";
-
 export class DiscordMessages extends Context.Service<
   DiscordMessages,
   {
@@ -111,35 +101,37 @@ export class DiscordMessages extends Context.Service<
     DiscordMessages,
     Effect.gen(function* () {
       const { token } = yield* DiscordBot;
-      const http = yield* DiscordClient.make(token);
+      const http = (yield* DiscordClient.make(token)).pipe(
+        // Also when it went well, or the connection stays open.
+        HttpClient.tap(({ text }) => Effect.ignore(text)),
+        HttpClient.timeout("10 seconds"),
+        // Many messages after each other can go over a short limit. When it is a
+        // long one, there is no time left to post after it.
+        HttpClient.retryTransient({
+          retryOn: "response-only",
+          times: 1,
+          schedule: Schedule.spaced("1 second").pipe(
+            Schedule.setInputType<HttpClientResponse.HttpClientResponse>(),
+            Schedule.while(({ input }) => input.status === 429),
+            Schedule.while(HttpClient.retryAfterAtMost("10 seconds")),
+          ),
+        }),
+      );
 
-      const post = Effect.fn("DiscordMessages.post")(function* (
-        channel: string,
-        contents: Contents,
-      ) {
-        const request = HttpClientRequest.post(
-          `/channels/${channel}/messages`,
-        ).pipe(bodyOf(contents));
-        const send = Effect.gen(function* () {
-          const response = yield* http.execute(request);
-          // Also when it went well, or the connection stays open.
-          const body = yield* Effect.orElseSucceed(response.text, () => "");
-          return { response, body };
-        }).pipe(
-          Effect.timeout(TIME_LIMIT),
-          // Would send the ids of our own logs along.
-          Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-        );
-        const first = yield* send;
-        const wait = waitOf(first.response);
-        // Many messages after each other can go over a short limit.
-        const { response, body } =
-          first.response.status === 429 && wait <= MAX_WAIT_SECONDS
-            ? yield* Effect.andThen(Effect.sleep(`${wait} seconds`), send)
-            : first;
-        if (response.status >= 300)
-          return yield* refusalOf(response.status, body);
-      });
+      const post = Effect.fn("DiscordMessages.post")(
+        function* (channel: string, contents: Contents) {
+          const { status, text } = yield* http.execute(
+            HttpClientRequest.post(`/channels/${channel}/messages`).pipe(
+              bodyOf(contents),
+            ),
+          );
+          if (status < 300) return;
+          const body = yield* Effect.orElseSucceed(text, () => "");
+          return yield* refusalOf(status, body);
+        },
+        // Would send the ids of our own logs along.
+        Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+      );
 
       return DiscordMessages.of({ post });
     }),

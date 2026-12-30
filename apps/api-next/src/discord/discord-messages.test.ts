@@ -181,6 +181,8 @@ it.effect("a Discord that never answers is given up on", () =>
     const { post } = yield* setUp();
     const posting = yield* Effect.forkChild(Effect.flip(post));
     yield* TestClock.adjust("10 seconds");
-    assert.strictEqual((yield* Fiber.join(posting))._tag, "TimeoutError");
+    const error = yield* Fiber.join(posting);
+    assert(error._tag === "HttpClientError");
+    assert.strictEqual(error.reason._tag, "TransportError");
   }),
 );
