@@ -114,7 +114,7 @@ export const Footer = <M>(h: Html.H<M>) =>
               })
               .class(
                 buttonClass({ variant: "link", size: "none" }),
-                "group h-auto text-muted-foreground hover:text-secondary-foreground",
+                "group h-auto text-primary-foreground/80 hover:text-secondary-foreground",
               )
               .children(
                 h.p.children(
