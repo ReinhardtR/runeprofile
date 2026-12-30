@@ -1,0 +1,162 @@
+import { Effect, Schema, flow } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+
+import { Timestamp } from "@runeprofile/database";
+import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
+import { BossProgress } from "@runeprofile/domain/boss-progress";
+
+export const Player = Schema.Struct({
+  username: Schema.String,
+  accountType: StoredAccountType,
+  clanName: Schema.NullOr(Schema.String),
+});
+export type Player = typeof Player.Type;
+
+const LockedRow = Schema.Struct({
+  ...Player.fields,
+  pendingUsername: Schema.NullOr(Schema.String),
+  /** Their name in the game, since we keep track of it. */
+  reportedName: Schema.NullOr(Schema.String),
+  gimGroupSize: Schema.NullOr(Schema.Finite),
+  forceResync: Schema.Boolean,
+  forceResyncItems: Schema.Boolean,
+  /** The day their XP and kill counts are from. */
+  totalsDay: Schema.String,
+  updatedAt: Timestamp.Timestamp,
+});
+export type LockedRow = typeof LockedRow.Type;
+
+export const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  const isBanned = (id: string) =>
+    sql`exists (select from bans where account_id = ${id}) as is_banned`;
+
+  const find = flow(
+    SqlSchema.findOne({
+      Request: AccountId,
+      Result: Schema.Struct({
+        isBanned: Schema.Boolean,
+        player: Schema.NullOr(Player),
+      }),
+      execute: (id) => sql`
+        select ${isBanned(id)}, (
+          select json_build_object(
+            'username', username, 'accountType', account_type, 'clanName', clan_name
+          )
+          from accounts where id = ${id}
+        ) as player
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** For a transaction. Others that change this player wait for the end of it. */
+  const lock = flow(
+    SqlSchema.findOneOption({
+      Request: AccountId,
+      Result: LockedRow,
+      execute: (id) => sql`
+        select
+          username,
+          account_type,
+          clan_name,
+          pending_username,
+          reported_name,
+          gim_group_size,
+          force_resync,
+          force_resync_items,
+          coalesce(totals_day, updated_at::date)::text as totals_day,
+          updated_at
+        from accounts where id = ${id}
+        for no key update
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** Not part of `lock`: a query that waits doesn't see what it waited for. */
+  const findStanding = flow(
+    SqlSchema.findOne({
+      Request: AccountId,
+      Result: Schema.Struct({
+        isBanned: Schema.Boolean,
+        bosses: Schema.NullOr(BossProgress),
+      }),
+      execute: (id) => sql`
+        select ${isBanned(id)}, (
+          select json_build_object(
+            'killCounts', kill_counts,
+            'personalBests', personal_bests,
+            'highestKillCounts', highest_kill_counts
+          )
+          from boss_records where account_id = ${id}
+        ) as bosses
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const findXp = flow(
+    SqlSchema.findOneOption({
+      Request: AccountId,
+      Result: Schema.Struct({ xp: Schema.Array(Schema.Finite) }),
+      execute: (id) =>
+        sql`select xp from player_skills where account_id = ${id}`,
+    }),
+    Effect.orDie,
+  );
+
+  const setDefaultClogPage = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({ id: AccountId, page: Schema.String }),
+      execute: ({ id, page }) => sql`
+        update accounts set default_clog_page = ${page}, updated_at = now()
+        where id = ${id}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** What doesn't go away with the account by itself. */
+  const removeProgress = Effect.fnUntraced(function* (id: AccountId) {
+    yield* sql.batch([
+      sql`delete from activities where account_id = ${id}`,
+      sql`delete from boss_records where account_id = ${id}`,
+      sql`delete from combat_achievement_tiers where account_id = ${id}`,
+      sql`delete from combat_achievement_varps where account_id = ${id}`,
+    ]);
+  }, Effect.orDie);
+
+  const findClanImages = flow(
+    SqlSchema.findOneOption({
+      Request: AccountId,
+      Result: Schema.Struct({
+        logo: Schema.NullOr(Schema.String),
+        banner: Schema.NullOr(Schema.String),
+      }),
+      execute: (id) =>
+        sql`select logo, banner from clan_pages where account_id = ${id}`,
+    }),
+    Effect.orDie,
+  );
+
+  const remove = flow(
+    SqlSchema.void({
+      Request: AccountId,
+      execute: (id) => sql`delete from accounts where id = ${id}`,
+    }),
+    Effect.orDie,
+  );
+
+  return {
+    find,
+    lock,
+    findStanding,
+    findXp,
+    setDefaultClogPage,
+    findClanImages,
+    removeProgress,
+    remove,
+  };
+});

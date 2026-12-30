@@ -1,4 +1,5 @@
 import {
+  ConfigProvider,
   Context,
   Effect,
   Exit,
@@ -11,34 +12,38 @@ import {
 import { Digest } from "effect/crypto";
 import { FindMyWay, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
+import type { SqlClient } from "effect/sql";
 
 import { RequestDatabase } from "@runeprofile/database";
 
 import { ClanImagesHttp } from "./clans/clan-images-http.ts";
-import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClansHttp } from "./clans/clans-http.ts";
-import { Clans } from "./clans/clans.ts";
 import { PublicClansHttp } from "./clans/public-clans-http.ts";
+import { ActivityMessages } from "./discord/activity-messages.ts";
 import { JOBS, type Jobs } from "./jobs.ts";
+import { ModelUploadHttp } from "./models/model-upload-http.ts";
 import * as Background from "./platform/background.ts";
+import { BodyLimit } from "./platform/body-limit.ts";
 import { Bucket } from "./platform/bucket.ts";
 import { Cors } from "./platform/cors.ts";
 import { Caches, EdgeCache } from "./platform/edge-cache.ts";
 import { Kv } from "./platform/kv.ts";
 import * as Logs from "./platform/logs.ts";
+import { httpClientLayer } from "./platform/other-sites.ts";
 import { RateLimiters } from "./platform/rate-limiters.ts";
 import * as RequestLog from "./platform/request-log.ts";
 import { UnknownRoutes } from "./platform/unknown-routes.ts";
+import { PluginHttp } from "./plugin/plugin-http.ts";
 import * as PublicAccess from "./public/access.ts";
-import { ApiKeys } from "./public/api-keys.ts";
 import { DocsPage } from "./public/docs-page.ts";
 import * as PublicErrors from "./public/errors.ts";
 import { PublicApi } from "./public/public-api.ts";
+import { Services } from "./services.ts";
 import * as Site from "./site/api.ts";
 
 const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
-  Layer.provide([ClansHttp, ClanImagesHttp]),
-  Layer.provide([EdgeCache.layer, Site.Failures.layer]),
+  Layer.provide([ClansHttp, ClanImagesHttp, PluginHttp, ModelUploadHttp]),
+  Layer.provide([EdgeCache.layer, BodyLimit.layer, Site.Failures.layer]),
 );
 
 const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
@@ -53,7 +58,12 @@ const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
   ]),
 );
 
-const Services = Layer.mergeAll(Clans.layer, ClanMoments.layer, ApiKeys.layer);
+const AllServices = Services.pipe(
+  Layer.provideMerge(ActivityMessages.layer),
+  Layer.provide(httpClientLayer),
+);
+
+type AppServices = Layer.Success<typeof AllServices> | SqlClient.SqlClient;
 
 const platform = (env: Env) =>
   Layer.mergeAll(
@@ -67,6 +77,7 @@ const platform = (env: Env) =>
     }),
     Layer.succeed(Caches, caches),
     Digest.layerWebCrypto,
+    ConfigProvider.layer(ConfigProvider.fromUnknown(env)),
   );
 
 /**
@@ -79,8 +90,8 @@ type IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
 type Work = Pick<ExecutionContext, "waitUntil">;
 
 /** The layers are made once. Only what `begin` makes is new each time. */
-export const make = (env: Env, jobs: Jobs = JOBS) => {
-  const services = Services.pipe(
+export const make = (env: Env, jobs: Jobs<AppServices> = JOBS) => {
+  const services = AllServices.pipe(
     Layer.provideMerge(platform(env)),
     // Requests keep it too.
     Layer.provideMerge(Layer.succeed(Scheduler.Scheduler, scheduler)),

@@ -1,4 +1,4 @@
-import { ID, sha } from "./seed.ts";
+import { ID, NOW, sha } from "./seed.ts";
 
 const MAX_LINE = 100;
 /** Longer lists and texts are cut off, with a hash that notices any change. */
@@ -71,12 +71,16 @@ export const describeAnswer = (headers: Headers, bytes: Uint8Array) => {
     : summary(bytes);
 };
 
-export const describeError = (error: unknown) =>
-  error instanceof Error
-    ? String(error).split("\n")[0]
-    : typeof error === "string"
-      ? error.split("\n")[0]
-      : JSON.stringify(error);
+/** A line of the logger, or an error itself. */
+export const describeError = (error: unknown) => {
+  const [line = ""] = (
+    error instanceof Error || typeof error === "string"
+      ? String(error)
+      : JSON.stringify(error)
+  ).split("\n");
+  const { message, cause } = line.startsWith("{") ? JSON.parse(line) : {};
+  return [message ?? line, cause].filter(Boolean).join(": ");
+};
 
 type Rows = ReadonlyMap<string, Readonly<Record<string, unknown>>>;
 
@@ -95,6 +99,12 @@ export const describeChanges = (before: Rows, after: Rows) => {
   });
 };
 
+const TODAY = new Date().toISOString().slice(0, 10);
+
+/** The clock of the database is the only one that isn't ours. */
+const TIMES = /\b(\d{4}-\d\d-\d\d)([T ])\d\d:\d\d:\d\d(\.\d+)?\b/g;
+const [DAY, TIME] = NOW.toISOString().slice(0, 19).split("T");
+
 /** Hides what is random or secret, and says whose account an id is. */
 export const tidy = (text: string) => {
   const seen: Array<string> = [];
@@ -102,6 +112,9 @@ export const tidy = (text: string) => {
     .reduce(
       (text, [player, id]) => text.replaceAll(id, `<id of ${player}>`),
       text,
+    )
+    .replace(TIMES, (time, day: string, separator: string) =>
+      day < TODAY ? time : `${DAY}${separator}${TIME}`,
     )
     .replace(/\b[0-9a-f]{64}\b/g, (value) => {
       if (!seen.includes(value)) seen.push(value);

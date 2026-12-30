@@ -1,0 +1,110 @@
+import { Array, Context, Effect, Layer, Option, Predicate } from "effect";
+import { SqlClient } from "effect/sql";
+
+import { AccountNotFound, Banned } from "@runeprofile/contract/site/errors";
+import type { AccountId } from "@runeprofile/domain/account";
+import type { BossProgress } from "@runeprofile/domain/boss-progress";
+
+import { ModelFiles } from "../models/model-files.ts";
+import * as Background from "../platform/background.ts";
+import { Bucket } from "../platform/bucket.ts";
+import { Kv } from "../platform/kv.ts";
+import { progressKey } from "../syncs/progress-cache.ts";
+import * as PlayersSql from "./players-sql.ts";
+
+export interface LockedPlayer extends PlayersSql.LockedRow {
+  readonly bosses: BossProgress | null;
+}
+
+/** Whoever the plugin says something about. */
+export class Players extends Context.Service<
+  Players,
+  {
+    readonly get: (
+      id: AccountId,
+    ) => Effect.Effect<PlayersSql.Player, Banned | AccountNotFound>;
+    /**
+     * For a transaction that changes a player: until it is over, no other one
+     * can. So whatever is decided after this isn't decided twice.
+     */
+    readonly lock: (
+      id: AccountId,
+    ) => Effect.Effect<Option.Option<LockedPlayer>, Banned>;
+    readonly setDefaultClogPage: (
+      id: AccountId,
+      page: string,
+    ) => Effect.Effect<void, Banned>;
+    /** Everything we have of them. */
+    readonly remove: (id: AccountId) => Effect.Effect<void, AccountNotFound>;
+  }
+>()("runeprofile/Players") {
+  static readonly layer = Layer.effect(
+    Players,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const queries = yield* PlayersSql.make;
+      const modelFiles = yield* ModelFiles;
+      const bucket = yield* Bucket;
+      const kv = yield* Kv;
+
+      const get = Effect.fn("Players.get")(function* (id: AccountId) {
+        const { isBanned, player } = yield* queries.find(id);
+        if (isBanned) return yield* new Banned();
+        return player ?? (yield* new AccountNotFound());
+      });
+
+      const lock = Effect.fn("Players.lock")(function* (id: AccountId) {
+        const account = yield* queries.lock(id);
+        // Whoever bans them has to wait for the lock too.
+        const { isBanned, bosses } = yield* queries.findStanding(id);
+        if (isBanned) return yield* new Banned();
+        return Option.map(account, (row) => ({ ...row, bosses }));
+      });
+
+      const setDefaultClogPage = Effect.fn("Players.setDefaultClogPage")(
+        function* (id: AccountId, page: string) {
+          const { isBanned } = yield* queries.find(id);
+          if (isBanned) return yield* new Banned();
+          yield* queries.setDefaultClogPage({ id, page });
+        },
+      );
+
+      const remove = Effect.fn("Players.remove")(function* (id: AccountId) {
+        const background = yield* Background.Background;
+        const { username, images } = yield* Effect.gen(function* () {
+          const account = yield* queries.lock(id);
+          if (Option.isNone(account)) return yield* new AccountNotFound();
+          const page = yield* queries.findClanImages(id);
+          yield* queries.removeProgress(id);
+          yield* queries.remove(id);
+          return {
+            username: account.value.username,
+            images: Option.match(page, {
+              onNone: () => [],
+              onSome: ({ logo, banner }) => [logo, banner],
+            }).filter(Predicate.isNotNull),
+          };
+        }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
+
+        yield* Effect.catch(modelFiles.remove(username), (error) =>
+          Effect.logError("Removing models failed", error),
+        );
+        if (Array.isArrayNonEmpty(images)) {
+          yield* bucket
+            .remove(Array.map(images, (name) => `clan-images/${name}`))
+            .pipe(
+              Effect.catch((error) =>
+                Effect.logError("Removing clan images failed", error),
+              ),
+            );
+        }
+        yield* background.run(
+          "Forgetting progress",
+          kv.remove(progressKey(id)),
+        );
+      });
+
+      return Players.of({ get, lock, setDefaultClogPage, remove });
+    }),
+  );
+}

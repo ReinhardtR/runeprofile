@@ -37,6 +37,27 @@ export const memoryKv = ({ isFull = false, isDown = false } = {}) => {
       if (isFull) throw new Error("limit reached");
       saved.set(key, value);
     },
+    delete: async (key: string) => void saved.delete(key),
   };
   return { saved, namespace: namespace as unknown as KVNamespace };
+};
+
+/** R2, with the texts that are in it. */
+export const memoryBucket = (
+  isBroken: (key: string) => boolean = () => false,
+) => {
+  const files = new Map<string, string>();
+  const bucket = {
+    get: async (key: string) => {
+      if (isBroken(key)) throw new Error("R2 is down");
+      const text = files.get(key);
+      if (text === undefined) return null;
+      return { arrayBuffer: async () => new TextEncoder().encode(text).buffer };
+    },
+    put: async (key: string, bytes: ArrayBuffer | Uint8Array) =>
+      void files.set(key, new TextDecoder().decode(bytes)),
+    delete: async (keys: string | ReadonlyArray<string>) =>
+      [keys].flat().forEach((key) => files.delete(key)),
+  };
+  return { files, bucket: bucket as unknown as R2Bucket };
 };

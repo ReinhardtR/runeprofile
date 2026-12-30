@@ -38,6 +38,24 @@ export const get = (
   headers,
 });
 
+export const del = (path: string): Call => ({ method: "DELETE", path });
+
+export const post = (path: string, body: unknown): Call => ({
+  method: "POST",
+  path,
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const postForm = (
+  path: string,
+  fields: Readonly<Record<string, string | File>>,
+): Call => {
+  const body = new FormData();
+  for (const [name, value] of Object.entries(fields)) body.set(name, value);
+  return { method: "POST", path, body };
+};
+
 const LINE = "-".repeat(80);
 
 /**

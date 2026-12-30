@@ -4,8 +4,15 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { expect } from "vitest";
 
-import { Recorder, type Step, get } from "./testing/recorder.ts";
-import { BANNER, LOGO } from "./testing/seed.ts";
+import {
+  Recorder,
+  type Step,
+  del,
+  get,
+  post,
+  postForm,
+} from "./testing/recorder.ts";
+import { BANNER, ID, LOGO, uuid } from "./testing/seed.ts";
 import { hitRateLimit } from "./testing/world.ts";
 
 /**
@@ -26,7 +33,159 @@ const preflight = (path: string, headers: Record<string, string>) => ({
 
 const v1 = (path: string) => [get(`/v1${path}`)];
 
+const news = {
+  achievementDiaryTiers: [],
+  items: {},
+  quests: {},
+  skills: { Attack: 1_000_000 },
+};
+const carol = { ...news, id: ID.carol, username: "Carol", accountType: 0 };
+/** So nothing is looked up on the hiscores. */
+const withKills = { killCounts: { zulrah: 5 } };
+const drop = {
+  type: "valuable_drop",
+  data: { itemId: 20997, value: 1_400_000_000 },
+};
+const file = (name: string, text = "glTF-new") => new File([text], name);
+
 const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
+  "sync/new player": [
+    post("/profiles", {
+      ...news,
+      ...withKills,
+      id: ID.erin,
+      username: "<img=22>Erin",
+      accountType: 0,
+      items: { 12921: 1 },
+      clan: { name: "The Pax", rank: 10, icon: 1, title: "Member" },
+      eventSource: "manual",
+    }),
+  ],
+  "sync/progress": [
+    post("/profiles", {
+      id: ID.alice,
+      username: "Alice",
+      accountType: 4,
+      clan: { name: "The Pax", rank: 126, icon: 1, title: "Owner" },
+      groupName: "The Duo",
+      gimGroupSize: 3,
+      achievementDiaryTiers: [
+        { areaId: 1, tierIndex: 0, completedCount: 10 },
+        { areaId: 1, tierIndex: 1, completedCount: 4 },
+      ],
+      combatAchievementTiers: { 1: 3 },
+      combatAchievementVarps: { 3116: 7 },
+      items: { 12922: 2, 20997: 1 },
+      itemDeltas: { 12921: 1, 12936: 1 },
+      quests: { 6: 2, 10: 2 },
+      skills: { Attack: 13_034_431, Slayer: 5_500_000 },
+      killCounts: { zulrah: 500 },
+      personalBests: { zulrah: 54 },
+    }),
+  ],
+  "sync/kill counts from the hiscores": [post("/profiles", carol)],
+  "sync/name of someone who stopped playing": [
+    post("/profiles", { ...carol, ...withKills, username: "Dan" }),
+  ],
+  "sync/name of an active player": [
+    post("/profiles", { ...carol, ...withKills, username: "Alice" }),
+  ],
+  "sync/new name": [
+    post("/profiles", {
+      ...news,
+      ...withKills,
+      id: ID.dan,
+      username: "Danny",
+      accountType: 0,
+    }),
+  ],
+  "sync/what the game says about the clan": [
+    post("/profiles", {
+      ...carol,
+      ...withKills,
+      clan: {
+        name: "The Pax",
+        rank: 10,
+        icon: -1,
+        title: "Member",
+        joinedOn: "2024-03-09",
+        owner: "Alice",
+      },
+    }),
+  ],
+  "sync/unusable clan details": [
+    post("/profiles", {
+      ...carol,
+      ...withKills,
+      clan: {
+        name: "The Pax",
+        rank: 10,
+        icon: 1,
+        title: "Member",
+        joinedOn: "yesterday",
+        owner: null,
+      },
+    }),
+  ],
+  "sync/invalid": [post("/profiles", { id: "short", items: [] })],
+  "sync/not json": [{ ...post("/profiles", {}), body: "{" }],
+  "plugin/boss records": [
+    post("/profiles/boss-records", {
+      id: ID.alice,
+      killCounts: { zulrah: 500, vorkath: 3 },
+      personalBests: { zulrah: 50.4, broken: -1 },
+    }),
+  ],
+  "plugin/boss records unknown account": [
+    post("/profiles/boss-records", { id: ID.erin, killCounts: {} }),
+  ],
+  "plugin/default clog page": [
+    post("/profiles/set-default-clog-page", { id: ID.bob, page: "Vorkath" }),
+  ],
+  "plugin/default clog page unknown account": [
+    post("/profiles/set-default-clog-page", { id: ID.erin, page: "Vorkath" }),
+  ],
+  "plugin/default clog page invalid": [
+    post("/profiles/set-default-clog-page", { id: ID.bob }),
+  ],
+  "plugin/valuable drop": [
+    post("/profiles/activities", { id: ID.alice, activities: [drop] }),
+  ],
+  "plugin/valuable drop unknown account": [
+    post("/profiles/activities", { id: ID.erin, activities: [drop] }),
+  ],
+  "plugin/valuable drop other type": [
+    post("/profiles/activities", {
+      id: ID.alice,
+      activities: [{ type: "maxed", data: {} }],
+    }),
+  ],
+  "plugin/delete activity": [
+    del(`/profiles/accounts/${ID.alice}/activities/${uuid(1)}`),
+  ],
+  "plugin/delete activity of another player": [
+    del(`/profiles/accounts/${ID.bob}/activities/${uuid(1)}`),
+  ],
+  "plugin/delete profile": [del(`/profiles/${ID.alice}`)],
+  "plugin/delete profile unknown": [del(`/profiles/${ID.erin}`)],
+
+  "models/upload": [
+    postForm("/profiles/models", {
+      accountId: ID.alice,
+      model: file("player.glb"),
+      petModel: file("pet.ply", "ply"),
+    }),
+  ],
+  "models/upload without a pet": [
+    postForm("/profiles/models", { accountId: ID.alice, model: file("p.glb") }),
+  ],
+  "models/upload wrong file": [
+    postForm("/profiles/models", { accountId: ID.alice, model: file("p.exe") }),
+  ],
+  "models/upload unknown account": [
+    postForm("/profiles/models", { accountId: ID.erin, model: file("p.glb") }),
+  ],
+
   "clans/clan": [
     get("/clans/the%20pax?limit=1"),
     ({ nextCursor }) =>

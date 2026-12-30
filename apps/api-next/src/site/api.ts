@@ -5,6 +5,8 @@ import { withCode } from "@runeprofile/contract/site/errors";
 import { SiteApi } from "@runeprofile/contract/site/site-api";
 
 import { ClanImagesGroup } from "../clans/clan-images-api.ts";
+import { ModelUploadGroup } from "../models/model-upload-api.ts";
+import { BodyLimit } from "../platform/body-limit.ts";
 import { EdgeCache } from "../platform/edge-cache.ts";
 import { Issues, answerFailures } from "../platform/failures.ts";
 
@@ -36,6 +38,7 @@ export class Failures extends HttpApiMiddleware.Service<Failures>()(
 }
 
 /** A request goes through the middleware from the last to the first. */
-export class Api extends SiteApi.add(ClanImagesGroup)
+export class Api extends SiteApi.add(ClanImagesGroup, ModelUploadGroup)
   .middleware(EdgeCache)
+  .middleware(BodyLimit)
   .middleware(Failures) {}
