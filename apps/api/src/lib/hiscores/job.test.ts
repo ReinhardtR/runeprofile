@@ -164,7 +164,8 @@ const run = async (
       }),
     ),
   );
-  return { asked, ...summary };
+  const { results, ...rest } = summary;
+  return { asked, ...results, ...rest };
 };
 
 const getPlayer = async (id: string) => {

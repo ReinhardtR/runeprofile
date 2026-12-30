@@ -94,12 +94,13 @@ export async function runHiscoreChecks(db: Database, env: JobEnv) {
   } else if (pause && summary.hasAnswered) {
     await env.KV.delete(PAUSE_KEY);
   }
-  console.log({ event: "hiscore_checks", ...summary });
+  const { results, isDown } = summary;
+  console.log({ event: "hiscore_checks", ...results, isDown });
 }
 
 type Pause = { until: number; minutes: number };
 
-class StoreFailed extends Data.TaggedError("StoreFailed")<{
+export class StoreFailed extends Data.TaggedError("StoreFailed")<{
   cause: unknown;
 }> {}
 
@@ -107,50 +108,59 @@ class StoreFailed extends Data.TaggedError("StoreFailed")<{
 const attempt = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new StoreFailed({ cause }) });
 
-export const checkPlayers = Effect.fnUntraced(function* (
+type Summary = {
+  isDown: boolean;
+  hasAnswered: boolean;
+  /** How many players had each result. */
+  results: Record<string, number>;
+};
+
+export const checkPlayers: (
   db: Database,
   env: JobEnv,
   perMinute: number,
-) {
-  const ids = yield* attempt(() => claimChecks(db, perMinute));
-  const run: Run = {
-    downInARow: yield* Ref.make(0),
-    hasAnswered: yield* Ref.make(false),
-    // Drawing cards side by side runs out of memory.
-    posting: yield* Semaphore.make(1),
-  };
-  // One after the other starts, without waiting for the one before it. All
-  // within the minute, or it would run into the next run.
-  const spacing = 55_000 / perMinute;
+) => Effect.Effect<Summary, StoreFailed, Hiscores> = Effect.fnUntraced(
+  function* (db: Database, env: JobEnv, perMinute: number) {
+    const ids = yield* attempt(() => claimChecks(db, perMinute));
+    const run: Run = {
+      downInARow: yield* Ref.make(0),
+      hasAnswered: yield* Ref.make(false),
+      // Drawing cards side by side runs out of memory.
+      posting: yield* Semaphore.make(1),
+    };
+    // One after the other starts, without waiting for the one before it. All
+    // within the minute, or it would run into the next run.
+    const spacing = 55_000 / perMinute;
 
-  const results = yield* Effect.forEach(
-    ids,
-    (id, i) =>
-      checkPlayer(db, env, id, run).pipe(
-        // Also bugs, or one player would stop the others. The claim runs out,
-        // so they get another try.
-        Effect.catchCause((cause) => {
-          console.error(
-            "Failed to check a player on the hiscores:",
-            Cause.squash(cause),
-          );
-          return Effect.succeed("failed" as const);
-        }),
-        Effect.delay(i * spacing),
-      ),
-    { concurrency: "unbounded" },
-  );
+    const results = yield* Effect.forEach(
+      ids,
+      (id, i) =>
+        checkPlayer(db, env, id, run).pipe(
+          // Also bugs, or one player would stop the others. The claim runs out,
+          // so they get another try.
+          Effect.catchCause((cause) => {
+            console.error(
+              "Failed to check a player on the hiscores:",
+              Cause.squash(cause),
+            );
+            return Effect.succeed("failed" as const);
+          }),
+          Effect.delay(i * spacing),
+        ),
+      { concurrency: "unbounded" },
+    );
 
-  const counts: Record<string, number> = {};
-  for (const result of results) counts[result] = (counts[result] ?? 0) + 1;
-  const down = yield* Ref.get(run.downInARow);
-  const hasAnswered = yield* Ref.get(run.hasAnswered);
-  return {
-    ...counts,
-    hasAnswered,
-    isDown: down >= MAX_DOWN_IN_A_ROW || (down > 0 && !hasAnswered),
-  };
-});
+    const counts: Record<string, number> = {};
+    for (const result of results) counts[result] = (counts[result] ?? 0) + 1;
+    const down = yield* Ref.get(run.downInARow);
+    const hasAnswered = yield* Ref.get(run.hasAnswered);
+    return {
+      results: counts,
+      hasAnswered,
+      isDown: down >= MAX_DOWN_IN_A_ROW || (down > 0 && !hasAnswered),
+    };
+  },
+);
 
 /** What the checks of one minute share. */
 type Run = {
