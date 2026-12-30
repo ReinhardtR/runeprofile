@@ -5,6 +5,12 @@ import { inject } from "vitest";
 import * as Database from "../Database.ts";
 import { TEMPLATE, urlOf } from "./urls.ts";
 
+declare module "vitest" {
+  export interface ProvidedContext {
+    readonly postgresUrl: string;
+  }
+}
+
 // Timeouts run on Effect's clock, which a test can move.
 const clientLayer = (url: string) =>
   Database.layer(Redacted.make(url), {

@@ -1,0 +1,78 @@
+import * as PgClient from "@effect/sql-pg/PgClient";
+import {
+  Context,
+  Effect,
+  Layer,
+  Predicate,
+  type Redacted,
+  Scope,
+  String,
+} from "effect";
+import { Reactivity } from "effect/reactivity";
+import { SqlClient, type SqlConnection, SqlError, Statement } from "effect/sql";
+
+import { options } from "./Database.ts";
+
+const CurrentClient = Context.Reference<
+  Effect.Effect<SqlClient.SqlClient, SqlError.SqlError>
+>("runeprofile/CurrentClient", {
+  defaultValue: () => Effect.die("There is no request to connect for"),
+});
+
+/**
+ * For the context of a request. Connects when its first query runs, and
+ * disconnects when the scope closes.
+ */
+export const forRequest = (
+  url: Redacted.Redacted,
+): Effect.Effect<Context.Context<never>, never, Scope.Scope> =>
+  Effect.flatMap(Effect.scope, (scope) =>
+    PgClient.make({ ...options, maxConnections: 5, url }).pipe(
+      Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make),
+      Scope.provide(scope),
+      Effect.cached,
+      Effect.map((client) => Context.make(CurrentClient, client)),
+    ),
+  );
+
+/** Postgres rolls back when a query in the transaction failed. */
+const commit = (connection: SqlConnection.Connection) =>
+  connection.executeRaw("COMMIT", []).pipe(
+    Effect.filterOrFail(
+      (result) =>
+        !Predicate.hasProperty(result, "command") ||
+        result.command !== "ROLLBACK",
+      () =>
+        new SqlError.SqlError({
+          reason: new SqlError.UnknownError({
+            message: "The transaction was rolled back",
+            operation: "commit",
+            cause: undefined,
+          }),
+        }),
+    ),
+    Effect.asVoid,
+  );
+
+/**
+ * On Workers a connection can't outlive the request that opened it, while our
+ * services are made once. So this client exists without a connection, and every
+ * query takes one from the request it runs in.
+ */
+export const layer = Layer.effect(
+  SqlClient.SqlClient,
+  SqlClient.make({
+    driver: "pg",
+    acquirer: Effect.flatMap(CurrentClient, (connect) =>
+      Effect.flatMap(connect, (client) => client.reserve),
+    ),
+    compiler: PgClient.makeCompiler(String.camelToSnake, false),
+    transformRows: Statement.defaultTransforms(String.snakeToCamel, false)
+      .array,
+    spanAttributes: [["db.system.name", "postgresql"]],
+    prepareTransactionControls: true,
+    commit,
+    onCommitFailure: (connection) =>
+      Effect.ignore(connection.executeUnprepared("ROLLBACK", [], undefined)),
+  }),
+).pipe(Layer.provide(Reactivity.layer));

@@ -2,7 +2,7 @@ import { assert, layer } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Timestamp } from "./Timestamp.ts";
+import { Timestamp, fromEpochMicros, toEpochMicros } from "./Timestamp.ts";
 import * as Postgres from "./testing/Postgres.ts";
 
 const Row = Schema.Struct({
@@ -36,6 +36,7 @@ layer(Postgres.layer)("Timestamp", (it) => {
       for (const { value, text, list } of rows) {
         assert.strictEqual<string>(value, text);
         assert.deepStrictEqual<ReadonlyArray<string>>(list, [text, text]);
+        assert.strictEqual(fromEpochMicros(toEpochMicros(value)), value);
       }
     }),
   );

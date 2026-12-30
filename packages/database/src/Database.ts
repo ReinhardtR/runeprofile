@@ -3,7 +3,7 @@ import { type Redacted, String } from "effect";
 
 import { types } from "./Timestamp.ts";
 
-const options = {
+export const options = {
   types,
   transformQueryNames: String.camelToSnake,
   transformResultNames: String.snakeToCamel,
@@ -11,7 +11,7 @@ const options = {
   transformJson: false,
 } satisfies PgClient.PgPoolConfig;
 
-/** On Workers a connection belongs to one request, so build this for each. */
+/** For a script or a test. On Workers there is `RequestDatabase`. */
 export const layer = (
   url: Redacted.Redacted,
   pool: PgClient.PgPoolConfig = {},

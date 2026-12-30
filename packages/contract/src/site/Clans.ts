@@ -11,7 +11,7 @@ import {
 } from "@runeprofile/domain/Clan";
 import { NamePerks } from "@runeprofile/domain/Perks";
 
-import { CachePolicy } from "../EdgeCache.ts";
+import { CachePolicy } from "../CachePolicy.ts";
 import { ActivityTypes, pageFields, pageQuery } from "../Paging.ts";
 import { InvalidCursor, withCode } from "./Errors.ts";
 

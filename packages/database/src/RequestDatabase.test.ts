@@ -1,0 +1,89 @@
+import { assert, layer } from "@effect/vitest";
+import { Context, Effect, Exit, Layer, Redacted } from "effect";
+import { SqlClient } from "effect/sql";
+
+import * as RequestDatabase from "./RequestDatabase.ts";
+import * as Postgres from "./testing/Postgres.ts";
+
+class Url extends Context.Service<Url, string>()("test/Url") {}
+
+/** Runs like a handler does: the client is older than the request. */
+const inRequest = <A, E, R>(handle: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const context = yield* RequestDatabase.forRequest(
+      Redacted.make(yield* Url),
+    );
+    return yield* Effect.provide(handle, context);
+  }).pipe(Effect.scoped);
+
+layer(Layer.mergeAll(RequestDatabase.layer, Layer.effect(Url, Postgres.url)))(
+  "RequestDatabase",
+  (it) => {
+    it.effect("connects for the request that runs the query", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const processId = sql`select pg_backend_pid() as process_id`;
+
+        const [first] = yield* inRequest(processId);
+        const [second] = yield* inRequest(processId);
+
+        assert.property(first, "processId");
+        assert.notDeepEqual(first, second);
+      }),
+    );
+
+    it.effect("runs the queries of a request at the same time", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const slow = sql<{ processId: number }>`
+        select pg_backend_pid() as process_id from pg_sleep(0.05)
+      `;
+        const rows = yield* inRequest(
+          Effect.all([slow, slow, slow], { concurrency: "unbounded" }),
+        );
+        const processes = rows.flat().map(({ processId }) => processId);
+        assert.strictEqual(new Set(processes).size, 3);
+      }),
+    );
+
+    it.effect("keeps a transaction together, or undoes all of it", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const saveKey = (id: string) => sql`
+        insert into api_keys (id, key_hash, name) values (${id}, ${id}, 'Test')
+      `;
+        const saved = Effect.map(
+          sql<{ id: string }>`select id from api_keys order by id`,
+          (rows) => rows.map(({ id }) => id),
+        );
+
+        yield* inRequest(
+          sql.withTransaction(Effect.andThen(saveKey("one"), saveKey("two"))),
+        );
+        yield* inRequest(
+          sql.withTransaction(
+            Effect.andThen(saveKey("three"), Effect.fail("no")),
+          ),
+        ).pipe(Effect.exit);
+
+        // Postgres turns this commit into a rollback without an error.
+        const swallowed = yield* inRequest(
+          sql.withTransaction(
+            Effect.andThen(saveKey("four"), Effect.ignore(saveKey("one"))),
+          ),
+        ).pipe(Effect.exit);
+
+        assert.isTrue(Exit.isFailure(swallowed));
+        assert.deepStrictEqual(yield* inRequest(saved), ["one", "two"]);
+      }),
+    );
+
+    it.effect("doesn't work outside a request", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const exit = yield* Effect.exit(sql`select 1`);
+        assert.isTrue(Exit.hasDies(exit));
+      }),
+    );
+  },
+);

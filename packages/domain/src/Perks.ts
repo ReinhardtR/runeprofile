@@ -1,4 +1,4 @@
-import { Effect, Schema, Struct } from "effect";
+import { Effect, Schema, SchemaGetter, Struct } from "effect";
 
 import {
   BACKDROPS,
@@ -52,11 +52,13 @@ export const Perks = Schema.Struct({
 });
 export interface Perks extends Schema.Schema.Type<typeof Perks> {}
 
-export interface Support {
-  readonly cosmetics: Cosmetics;
-  readonly isEarlySupporter: boolean;
-  readonly patreonTier: SupportTier | null;
-}
+/** As saved. Someone who stopped supporting keeps their row. */
+export const Support = Schema.Struct({
+  cosmetics: StoredCosmetics,
+  isEarlySupporter: Schema.Boolean,
+  patreonTier: Schema.NullOr(SupportTier),
+});
+export interface Support extends Schema.Schema.Type<typeof Support> {}
 
 const badgeOf = (support: Support): Badge | null => {
   if (support.isEarlySupporter) return "early-supporter";
@@ -68,3 +70,11 @@ export const perksOf = (support: Support | null): Perks | null => {
   const badge = support && badgeOf(support);
   return badge && Struct.assign(support.cosmetics, { badge });
 };
+
+/** Straight from the `Support` of a player, for a query. */
+export const PerksOfSupport = Schema.NullOr(Support).pipe(
+  Schema.decodeTo(Schema.NullOr(Perks), {
+    decode: SchemaGetter.transform(perksOf),
+    encode: SchemaGetter.forbidden(() => "Perks can't be saved"),
+  }),
+);

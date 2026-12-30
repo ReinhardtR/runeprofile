@@ -11,27 +11,41 @@ export type Timestamp = typeof Timestamp.Type;
 export const toDateTime = (timestamp: Timestamp): DateTime.Utc =>
   DateTime.makeUnsafe(`${timestamp.replace(" ", "T")}Z`);
 
-const POSTGRES_EPOCH = Date.UTC(2000, 0, 1);
+const MICROS = 1_000_000;
 
-const format = (micros: number): string => {
-  const rest = ((micros % 1_000_000) + 1_000_000) % 1_000_000;
+/** Since 1970, like everything in Effect and JavaScript that counts time. */
+export const fromEpochMicros = (micros: number): Timestamp => {
+  const rest = ((micros % MICROS) + MICROS) % MICROS;
   const seconds = DateTime.formatIso(
-    DateTime.makeUnsafe(POSTGRES_EPOCH + (micros - rest) / 1000),
+    DateTime.makeUnsafe((micros - rest) / 1000),
   )
     .slice(0, 19)
     .replace("T", " ");
-  if (rest === 0) return seconds;
-  return `${seconds}.${String(rest).padStart(6, "0").replace(/0+$/, "")}`;
+  if (rest === 0) return Timestamp.make(seconds);
+  const fraction = String(rest).padStart(6, "0").replace(/0+$/, "");
+  return Timestamp.make(`${seconds}.${fraction}`);
 };
+
+export const toEpochMicros = (timestamp: Timestamp): number => {
+  const [seconds = "", fraction = ""] = timestamp.split(".");
+  return (
+    toDateTime(Timestamp.make(seconds)).epochMilliseconds * 1000 +
+    Number(fraction.padEnd(6, "0"))
+  );
+};
+
+/** Postgres counts from 2000. */
+const POSTGRES_EPOCH = Date.UTC(2000, 0, 1) * 1000;
 
 const codec: PgTypes.Codec<string> = {
   decode: (bytes) =>
     bytes.byteLength === 8
       ? Result.succeed(
-          format(
-            Number(
-              new DataView(bytes.buffer, bytes.byteOffset, 8).getBigInt64(0),
-            ),
+          fromEpochMicros(
+            POSTGRES_EPOCH +
+              Number(
+                new DataView(bytes.buffer, bytes.byteOffset, 8).getBigInt64(0),
+              ),
           ),
         )
       : Result.fail(

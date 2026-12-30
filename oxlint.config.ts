@@ -4,6 +4,7 @@ import { defineConfig } from "oxlint";
 /** Only in the files that connect our code to a runtime. */
 const EDGES = [
   "apps/*/src/main.ts",
+  "apps/*/src/App.ts",
   "apps/*/src/client.ts",
   "**/*.test.ts",
   "**/testing/**",
@@ -25,7 +26,7 @@ export default defineConfig({
   ],
   options: { typeAware: true },
   rules: {
-    "eslint/no-unused-vars": "error",
+    "eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
     "eslint/no-warning-comments": "error",
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
@@ -64,6 +65,14 @@ export default defineConfig({
         "effecttsgo/global-console-in-effect": "off",
         "effecttsgo/process-env": "off",
         "effecttsgo/process-env-in-effect": "off",
+      },
+    },
+    {
+      files: ["**/*.test.ts", "**/testing/**"],
+      rules: {
+        "typescript/consistent-type-assertions": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/sql-tagged-row-type-to-sql-schema": "off",
       },
     },
   ],

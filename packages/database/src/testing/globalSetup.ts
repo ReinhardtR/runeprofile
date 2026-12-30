@@ -11,12 +11,6 @@ import * as Database from "../Database.ts";
 import * as Migrations from "../Migrations.ts";
 import { TEMPLATE, urlOf } from "./urls.ts";
 
-declare module "vitest" {
-  export interface ProvidedContext {
-    readonly postgresUrl: string;
-  }
-}
-
 const freePort = Effect.callback<number>((resume) => {
   const server = createServer();
   server.listen(0, () => {
