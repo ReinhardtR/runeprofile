@@ -1,6 +1,6 @@
 const DAY_MS = 86_400_000;
 
-const WEEKLY = 7;
+export const WEEKLY = 7;
 const MONTHLY = 30;
 /** Players we haven't seen for longer are only checked when someone looks. */
 export const FORGOTTEN_AFTER_DAYS = 90;

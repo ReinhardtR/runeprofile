@@ -390,13 +390,7 @@ export const profilesRouter = newRouter()
         let profileUpdates = firstUpdates;
         if (
           profileUpdates.raisedFrom !== null &&
-          (await settleRaised(
-            db,
-            kv,
-            data.id,
-            profileUpdates.raisedFrom,
-            data.skills,
-          ))
+          (await settleRaised(db, data.id, data.skills))
         ) {
           profileUpdates = await getProfileUpdates(db, kv, data);
         }

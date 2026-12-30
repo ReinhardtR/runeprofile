@@ -246,10 +246,12 @@ export async function getProfileUpdates(
           with: STORED_ACCOUNT_RELATIONS,
         })) ?? null;
 
-      // The name can change without a sync, by a ban for example.
+      // The name can change without a sync, by a ban for example. So can XP, by
+      // the hiscores.
       if (
         account?.updatedAt !== diffProfile.updatedAt ||
-        account.username !== diffProfile.username
+        account.username !== diffProfile.username ||
+        account.hiscoreCheck?.raisedFrom
       ) {
         // Cache is inconsistent with DB — discard and fetch fresh
         console.log({
@@ -273,11 +275,17 @@ export async function getProfileUpdates(
       diffProfile = result.diffProfile;
       account = result.account;
 
-      try {
-        await setDiffProfileCache(kv, input.id, diffProfile);
-      } catch {
-        // Non-critical: cache will be populated after successful update
-        console.log({ event: "diff_cache_write_failed", account_id: input.id });
+      // Raised numbers can still turn out to be someone else's.
+      if (!account.hiscoreCheck?.raisedFrom) {
+        try {
+          await setDiffProfileCache(kv, input.id, diffProfile);
+        } catch {
+          // Non-critical: cache will be populated after successful update
+          console.log({
+            event: "diff_cache_write_failed",
+            account_id: input.id,
+          });
+        }
       }
     }
   }

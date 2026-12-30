@@ -9,6 +9,8 @@ import {
 
 import { listSkills } from "~/lib/profiles/player-skills";
 
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
 export const getToday = () => new Date().toISOString().slice(0, 10);
 
 /** The day a player's stored XP and kill counts are from. */
@@ -67,21 +69,24 @@ export async function finishLastDay(
 ) {
   if (totalsDay === null || totalsDay >= today) return;
   try {
-    await closeLastDay(db, accountId, today);
+    await db.transaction((tx) => closeLastDay(tx, accountId, today));
   } catch (error) {
     console.error("Failed to record history:", error);
   }
 }
 
-/** The same, for when the numbers after it aren't worth losing a day over. */
+/**
+ * The same, for in a transaction with the new numbers. The player stays locked
+ * until it ends, so no sync comes in between.
+ */
 export async function closeLastDay(
-  db: Database,
+  tx: Transaction,
   accountId: string,
   today: string,
 ) {
-  // All in one query, with the day again: a sync could just have stored
-  // today's numbers.
-  const account = await db.query.accounts.findFirst({
+  await lockAccount(tx, accountId);
+  // With the day again: a sync could just have stored today's numbers.
+  const account = await tx.query.accounts.findFirst({
     where: eq(accounts.id, accountId),
     ...storedTotalsQuery,
   });
@@ -89,15 +94,22 @@ export async function closeLastDay(
   const { day, totals } = getStoredTotals(account);
   if (day >= today) return;
 
-  await db.transaction(async (tx) => {
-    await recordHistory(tx, accountId, { day, totals });
-    await tx
-      .update(accounts)
-      // This is no sync, so it must not look like one.
-      .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
-      .where(eq(accounts.id, accountId));
-  });
+  await recordHistory(tx, accountId, { day, totals });
+  await tx
+    .update(accounts)
+    // This is no sync, so it must not look like one.
+    .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
+    .where(eq(accounts.id, accountId));
 }
+
+/** Syncs change this row first, so they wait, or this waits for them. */
+export const lockAccount = (tx: Transaction, accountId: string) =>
+  tx
+    .select({ updatedAt: accounts.updatedAt })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    // The same lock as a change, which doesn't stop new activities.
+    .for("no key update");
 
 type Changes = Pick<
   typeof playerHistory.$inferSelect,

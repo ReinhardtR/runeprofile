@@ -39,8 +39,10 @@ describe("judgeHiscores", () => {
       ),
     ).toEqual({
       result: "theirs",
-      skills: [{ name: "Attack", xp: 500, oldXp: 400 }],
-      newSkills: [{ name: "Sailing", xp: 80, oldXp: 0 }],
+      skills: [
+        { name: "Attack", xp: 500 },
+        { name: "Sailing", xp: 80 },
+      ],
       killCounts: { Zulrah: 50 },
     });
   });
@@ -62,6 +64,14 @@ describe("judgeHiscores", () => {
     expect(judge(40_000_000, 24)).toBe("theirs");
     expect(judge(60_000_000, 24)).toBe("too_much_xp");
     expect(judge(60_000_000, 24 * 30)).toBe("theirs");
+    // Also in skills they didn't have.
+    expect(
+      judgeHiscores(
+        answer({ Attack: 1, Mining: 30_000_000, Cooking: 30_000_000 }),
+        stored({ Attack: 1 }),
+        24,
+      ).result,
+    ).toBe("too_much_xp");
   });
 });
 

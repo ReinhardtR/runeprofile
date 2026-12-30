@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { Cause, Data, Effect, Ref } from "effect";
+import { Cause, Data, Effect, Ref, Semaphore } from "effect";
 
 import { Database, accounts, lower } from "@runeprofile/db";
 import {
@@ -35,7 +35,10 @@ const MAX_PER_MINUTE = 240;
 
 const PAUSE_KEY = "hiscore-checks-paused";
 const MAX_PAUSE_MINUTES = 60;
-/** This many without an answer in a row, and the job pauses. */
+/**
+ * This many without an answer in a row, and the job pauses. Also when there
+ * were fewer, but nothing else.
+ */
 const MAX_DOWN_IN_A_ROW = 5;
 
 const DOWN_RETRY_MINUTES = 30;
@@ -87,7 +90,7 @@ export async function runHiscoreChecks(db: Database, env: JobEnv) {
       PAUSE_KEY,
       JSON.stringify({ until: Date.now() + minutes * 60_000, minutes }),
     );
-  } else if (pause) {
+  } else if (pause && summary.hasAnswered) {
     await env.KV.delete(PAUSE_KEY);
   }
   console.log({ event: "hiscore_checks", ...summary });
@@ -109,7 +112,12 @@ export const checkPlayers = Effect.fnUntraced(function* (
   perMinute: number,
 ) {
   const ids = yield* attempt(() => claimChecks(db, perMinute));
-  const downInARow = yield* Ref.make(0);
+  const run: Run = {
+    downInARow: yield* Ref.make(0),
+    hasAnswered: yield* Ref.make(false),
+    // Drawing cards side by side runs out of memory.
+    posting: yield* Semaphore.make(1),
+  };
   // One after the other starts, without waiting for the one before it. All
   // within the minute, or it would run into the next run.
   const spacing = 55_000 / perMinute;
@@ -117,7 +125,7 @@ export const checkPlayers = Effect.fnUntraced(function* (
   const results = yield* Effect.forEach(
     ids,
     (id, i) =>
-      checkPlayer(db, env, id, downInARow).pipe(
+      checkPlayer(db, env, id, run).pipe(
         // Also bugs, or one player would stop the others. The claim runs out,
         // so they get another try.
         Effect.catchCause((cause) => {
@@ -134,17 +142,27 @@ export const checkPlayers = Effect.fnUntraced(function* (
 
   const counts: Record<string, number> = {};
   for (const result of results) counts[result] = (counts[result] ?? 0) + 1;
+  const down = yield* Ref.get(run.downInARow);
+  const hasAnswered = yield* Ref.get(run.hasAnswered);
   return {
     ...counts,
-    isDown: (yield* Ref.get(downInARow)) >= MAX_DOWN_IN_A_ROW,
+    hasAnswered,
+    isDown: down >= MAX_DOWN_IN_A_ROW || (down > 0 && !hasAnswered),
   };
 });
+
+/** What the checks of one minute share. */
+type Run = {
+  downInARow: Ref.Ref<number>;
+  hasAnswered: Ref.Ref<boolean>;
+  posting: Semaphore.Semaphore;
+};
 
 const checkPlayer = Effect.fnUntraced(function* (
   db: Database,
   env: JobEnv,
   id: string,
-  downInARow: Ref.Ref<number>,
+  run: Run,
 ) {
   const player = yield* attempt(() => getPlayer(db, id));
   if (!player) return "gone" as const;
@@ -160,14 +178,18 @@ const checkPlayer = Effect.fnUntraced(function* (
     player.totalsDay >= getToday() ||
     Date.now() - fromTimestamp(player.updatedAt) < 24 * HOUR_MS
   ) {
-    yield* plan({ type: "checked", hasGained: false });
+    yield* plan({ type: "synced" });
     return "synced" as const;
   }
-  if ((yield* Ref.get(downInARow)) >= MAX_DOWN_IN_A_ROW) {
+  if ((yield* Ref.get(run.downInARow)) >= MAX_DOWN_IN_A_ROW) {
     yield* plan({ type: "retry", afterMinutes: 1 });
     return "skipped" as const;
   }
 
+  const answered = Effect.andThen(
+    Ref.set(run.downInARow, 0),
+    Ref.set(run.hasAnswered, true),
+  );
   const hiscores = yield* Hiscores;
   return yield* hiscores
     .lookUp(
@@ -175,7 +197,7 @@ const checkPlayer = Effect.fnUntraced(function* (
       getHiscoreLeaderboardForAccountType(player.accountType),
     )
     .pipe(
-      Effect.tap(() => Ref.set(downInARow, 0)),
+      Effect.tap(() => answered),
       Effect.flatMap((answer) =>
         Effect.gen(function* () {
           const judgement = judgeHiscores(
@@ -191,20 +213,20 @@ const checkPlayer = Effect.fnUntraced(function* (
             raiseToHiscores(db, env.KV, player, judgement),
           );
           yield* plan({ type: "checked", hasGained });
-          yield* post(db, env, player, activities);
+          yield* run.posting.withPermit(post(db, env, player, activities));
           return hasGained ? ("gained" as const) : ("same" as const);
         }),
       ),
       Effect.catchTags({
         HiscoresDown: () =>
           Effect.gen(function* () {
-            yield* Ref.update(downInARow, (n) => n + 1);
+            yield* Ref.update(run.downInARow, (n) => n + 1);
             yield* plan({ type: "retry", afterMinutes: DOWN_RETRY_MINUTES });
             return "down" as const;
           }),
         NotOnHiscores: () =>
           Effect.gen(function* () {
-            yield* Ref.set(downInARow, 0);
+            yield* answered;
             const misses = player.misses + 1;
             const afterMinutes = getMissRetryMinutes(misses);
             yield* plan(

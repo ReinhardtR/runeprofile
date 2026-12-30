@@ -50,14 +50,16 @@ const env = {
   } as unknown as KVNamespace,
 } as Env;
 
-beforeAll(() =>
-  migrate(pglite, {
+beforeAll(async () => {
+  // Like the real one. This one takes over the computer's.
+  await client.exec("set time zone 'UTC'");
+  await migrate(pglite, {
     migrationsFolder: path.resolve(
       __dirname,
       "../../../../../packages/db/drizzle",
     ),
-  }),
-);
+  });
+});
 beforeEach(async () => {
   cache.clear();
   posted.mockClear();
@@ -259,6 +261,73 @@ describe("a check", () => {
     expect(await run({})).toMatchObject({ asked: [], synced: 1 });
   });
 
+  test("a sync since then makes the next one a week later", async () => {
+    await addPlayer("a", 0.5);
+    await makeDue("a");
+    await db.update(hiscoreChecks).set({ waitDays: 14 });
+    await run({});
+    const { check } = await getPlayer("a");
+    expect(check).toMatchObject({ waitDays: 7, checkedAt: null });
+    expect(daysUntil(check!.nextCheckAt)).toBe(7);
+  });
+
+  test("the first kill counts we see are stored, but no gain", async () => {
+    await addPlayer("a", 200);
+    await makeDue("a");
+    expect(await run({ a: {} }, { Zulrah: 900 })).toMatchObject({ same: 1 });
+    expect(await getPlayer("a")).toMatchObject({
+      bossRecords: { highestKillCounts: { Zulrah: 900 } },
+      check: { nextCheckAt: null, gainedAt: null, raisedFrom: day(200) },
+    });
+  });
+
+  test("a check that fails halfway changes nothing", async () => {
+    await addPlayer("a", 3, { Attack: 13_000_000 });
+    await makeDue("a");
+    const level99 = { Attack: 13_034_431 };
+    // The level is logged after the XP is stored.
+    await db.execute(sql`alter table activities rename to activities_off`);
+    try {
+      expect(await run({ a: level99 })).toMatchObject({ failed: 1 });
+    } finally {
+      await db.execute(sql`alter table activities_off rename to activities`);
+    }
+    expect(await getPlayer("a")).toMatchObject({
+      attack: 13_000_000,
+      totalsDay: day(3),
+    });
+    await makeDue("a");
+    expect(await run({ a: level99 })).toMatchObject({ gained: 1 });
+    expect((await getPlayer("a")).events).toHaveLength(1);
+  });
+
+  test("posts for one player at a time", async () => {
+    let posting = 0;
+    let most = 0;
+    posted.mockImplementation(async () => {
+      most = Math.max(most, ++posting);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      posting--;
+    });
+    for (const id of ["a", "b", "c"])
+      await addPlayer(id, 3, { Attack: 13_000_000 });
+    await makeDue("a", "b", "c");
+    const level99 = { Attack: 13_034_431 };
+    await run({ a: level99, b: level99, c: level99 });
+    posted.mockImplementation(async () => {});
+    expect(posted).toHaveBeenCalledTimes(3);
+    expect(most).toBe(1);
+  });
+
+  test("pauses too when the only few there were got no answer", async () => {
+    for (const id of ["a", "b"]) await addPlayer(id, 9);
+    await makeDue("a", "b");
+    expect(await run({ a: "down", b: "down" })).toMatchObject({ isDown: true });
+    await makeDue("a", "b");
+    expect(await run({ a: "down", b: {} })).toMatchObject({ isDown: false });
+    expect(await run({})).toMatchObject({ isDown: false, hasAnswered: false });
+  });
+
   test("doesn't believe right away that a player is gone", async () => {
     await addPlayer("a", 9);
     for (let i = 1; i <= 4; i++) {
@@ -376,7 +445,26 @@ describe("the next sync", () => {
     );
   });
   const settle = (synced: Record<string, number>) =>
-    settleRaised(db, env.KV, "a", day(9), synced);
+    settleRaised(db, "a", synced);
+
+  test("has no XP at all in a skill they got", async () => {
+    // Mining and Attack went up since, but they never cooked.
+    const synced = { Attack: 9_100, Mining: 2_500, Cooking: 0 };
+    expect(await settle(synced)).toBe(true);
+    expect((await getPlayer("a")).attack).toBe(1_000);
+  });
+
+  test("knows when another sync settled it", async () => {
+    expect(await settle({ Attack: 1_200, Mining: 2_000 })).toBe(true);
+    // Nothing is taken back twice, but the stored numbers did change.
+    await savePlayerSkills(db as never, "a", [{ name: "Attack", xp: 1_200 }]);
+    expect(await settle({ Attack: 1_100, Mining: 2_000 })).toBe(true);
+    expect((await getPlayer("a")).attack).toBe(1_200);
+  });
+
+  test("says nothing when the game is still loading", async () => {
+    expect(await settle({ Attack: 0, Mining: 0 })).toBe(false);
+  });
 
   test("agrees, so everything stays", async () => {
     expect(await settle({ Attack: 9_100, Mining: 2_000, Cooking: 500 })).toBe(
@@ -389,6 +477,18 @@ describe("the next sync", () => {
   });
 
   test("has less, so it was someone else and their numbers go", async () => {
+    const log = (type: "level_up" | "pet_obtained", daysAgo: number) =>
+      ({
+        ...{ id: `${type}${daysAgo}`, accountId: "a", type, data: {} },
+        createdAt: `${day(daysAgo)} 12:00:00`,
+      }) as unknown as typeof activities.$inferInsert;
+    await db
+      .insert(activities)
+      .values([
+        log("level_up", 20),
+        log("level_up", 2),
+        log("pet_obtained", 2),
+      ]);
     // The day with their numbers is over too.
     await recordHistory(db, "a", {
       day: day(0),
@@ -407,6 +507,11 @@ describe("the next sync", () => {
       bossRecords: { highestKillCounts: { Zulrah: 10 } },
       check: { raisedFrom: null },
     });
+    // What the hiscores logged goes too, and nothing else.
+    expect(player.events.map((event) => event.type).sort()).toEqual([
+      "level_up",
+      "pet_obtained",
+    ]);
     const months = await db
       .select()
       .from(playerHistory)

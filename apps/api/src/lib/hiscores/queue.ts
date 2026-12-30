@@ -2,7 +2,11 @@ import { eq, sql } from "drizzle-orm";
 
 import { Database, accounts, hiscoreChecks, supporters } from "@runeprofile/db";
 
-import { FORGOTTEN_AFTER_DAYS, getWaitDays } from "~/lib/hiscores/schedule";
+import {
+  FORGOTTEN_AFTER_DAYS,
+  WEEKLY,
+  getWaitDays,
+} from "~/lib/hiscores/schedule";
 
 /** How long a check may take before someone else gets to try. */
 const CLAIM_MINUTES = 15;
@@ -93,7 +97,9 @@ export type CheckOutcome =
   | { type: "retry"; afterMinutes: number; misses?: number }
   /** No use to try again until something changes. */
   | { type: "give_up" }
-  | { type: "checked"; hasGained: boolean };
+  | { type: "checked"; hasGained: boolean }
+  /** The plugin was first, so there was nothing to ask. */
+  | { type: "synced" };
 
 export async function planNextCheck(
   db: Database,
@@ -122,6 +128,9 @@ export async function planNextCheck(
   }
   if (outcome.type === "give_up") {
     return save({ nextCheckAt: null, checkedAt: toTimestamp(now), misses: 0 });
+  }
+  if (outcome.type === "synced") {
+    return save({ nextCheckAt: inMinutes(WEEKLY * 24 * 60), waitDays: WEEKLY });
   }
   const lastSeenAt = new Date(
     Math.max(

@@ -198,11 +198,16 @@ export async function recordBossRecords(
  * milestones that passed.
  */
 export async function recordHiscoreKillCounts(
-  db: Database,
+  db: Pick<Database, "transaction">,
   accountId: string,
   reported: BossKillCounts,
   options: { logMilestones: boolean } = { logMilestones: true },
-): Promise<{ hasRaised: boolean; events: KcMilestoneEvent[] }> {
+): Promise<{
+  hasRaised: boolean;
+  /** Without the bosses we knew no count of. */
+  hasGained: boolean;
+  events: KcMilestoneEvent[];
+}> {
   return db.transaction(async (tx) => {
     const row = await lockBossRecords(tx, accountId);
     const previous = row.highestKillCounts ?? getBossKillCounts(row.killCounts);
@@ -212,18 +217,23 @@ export async function recordHiscoreKillCounts(
       reported,
       false,
     );
-    if (isSubset(highest, previous)) return { hasRaised: false, events: [] };
+    if (isSubset(highest, previous))
+      return { hasRaised: false, hasGained: false, events: [] };
+    const hasGained = Object.entries(previous).some(
+      ([boss, kc]) => highest[boss]! > kc,
+    );
 
     await tx
       .update(bossRecords)
       .set({ highestKillCounts: highest })
       .where(eq(bossRecords.accountId, accountId));
 
-    if (!options.logMilestones) return { hasRaised: true, events: [] };
+    if (!options.logMilestones)
+      return { hasRaised: true, hasGained, events: [] };
     if (events.length > 0) {
       await addActivities(tx, { accountId, activities: events });
     }
-    return { hasRaised: true, events };
+    return { hasRaised: true, hasGained, events };
   });
 }
 
