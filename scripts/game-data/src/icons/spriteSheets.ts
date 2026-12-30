@@ -3,7 +3,7 @@ import { Base64 } from "effect/encoding";
 
 import { GameCache } from "../cache/GameCache.ts";
 import { SourceError } from "../platform/SourceError.ts";
-import { HISCORE_SPRITES } from "./hiscoreSprites.ts";
+import { readHiscoreSprites } from "./hiscoreSprites.ts";
 import { encodePng } from "./png.ts";
 
 /** Base64 PNGs by name. */
@@ -30,7 +30,10 @@ const drawSheet = Effect.fn("drawSheet")(function* (
   return sheet;
 });
 
-export const drawHiscoreIcons = drawSheet("", HISCORE_SPRITES);
+export const drawHiscoreIcons = Effect.flatMap(
+  readHiscoreSprites(),
+  (sprites) => drawSheet("", sprites),
+);
 
 export const drawClanRankIcons = Effect.gen(function* () {
   const graphics = yield* (yield* GameCache).enum(CLAN_RANK_GRAPHIC);
