@@ -53,7 +53,10 @@ const setUp = Effect.gen(function* () {
       queries.saveItems({ accountId, items: toChanges(changed) }),
     combat: (changed: Changed, accountId: AccountId = ME) =>
       Effect.forEach(changed, ([id, completedCount]) =>
-        queries.saveCombatTiers([{ accountId, id, completedCount }]),
+        queries.saveCombatTiers({
+          accountId,
+          tiers: [{ id, to: completedCount }],
+        }),
       ),
     row,
   };

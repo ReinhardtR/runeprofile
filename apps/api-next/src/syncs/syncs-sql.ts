@@ -331,15 +331,17 @@ export const make = Effect.gen(function* () {
 
   const saveCombatTiers = flow(
     SqlSchema.void({
-      Request: Schema.NonEmptyArray(
-        Schema.Struct({
-          accountId: AccountId,
-          id: Schema.Int,
-          completedCount: Schema.Int,
-        }),
-      ),
-      execute: (tiers) => sql`
-        insert into combat_achievement_tiers ${sql.insert(tiers)}
+      Request: Schema.Struct({
+        accountId: AccountId,
+        tiers: Schema.Array(Schema.Struct({ id: Schema.Int, to: Schema.Int })),
+      }),
+      execute: ({ accountId, tiers }) => sql`
+        insert into combat_achievement_tiers (account_id, id, completed_count)
+        select ${accountId}, id, completed_count
+        from unnest(
+          ${tiers.map(({ id }) => id)}::int[],
+          ${tiers.map(({ to }) => to)}::int[]
+        ) as changed(id, completed_count)
         on conflict (account_id, id) do update set
           completed_count = excluded.completed_count
       `,

@@ -1,5 +1,4 @@
 import {
-  Array,
   type Cause,
   Context,
   DateTime,
@@ -131,36 +130,30 @@ export class Syncs extends Context.Service<
           combatTiers,
           combatVarps,
         }: Changes,
-      ) => {
-        const combatRows = combatTiers.map(({ id, to }) => ({
-          accountId,
-          id,
-          completedCount: to,
-        }));
-        return Effect.all(
+      ) =>
+        Effect.all(
           [
-            ...(skills.length > 0
-              ? [queries.saveSkills({ accountId, skills })]
-              : []),
-            ...(quests.length > 0
-              ? [queries.saveQuests({ accountId, quests })]
-              : []),
-            ...(diaryTiers.length > 0
-              ? [queries.saveDiaries({ accountId, tiers: diaryTiers })]
-              : []),
-            ...(items.length > 0
-              ? [queries.saveItems({ accountId, items })]
-              : []),
-            ...(Array.isArrayNonEmpty(combatRows)
-              ? [queries.saveCombatTiers(combatRows)]
-              : []),
-            ...(combatVarps
-              ? [queries.saveCombatVarps({ accountId, varps: combatVarps })]
-              : []),
+            skills.length > 0
+              ? queries.saveSkills({ accountId, skills })
+              : Effect.void,
+            quests.length > 0
+              ? queries.saveQuests({ accountId, quests })
+              : Effect.void,
+            diaryTiers.length > 0
+              ? queries.saveDiaries({ accountId, tiers: diaryTiers })
+              : Effect.void,
+            items.length > 0
+              ? queries.saveItems({ accountId, items })
+              : Effect.void,
+            combatTiers.length > 0
+              ? queries.saveCombatTiers({ accountId, tiers: combatTiers })
+              : Effect.void,
+            combatVarps
+              ? queries.saveCombatVarps({ accountId, varps: combatVarps })
+              : Effect.void,
           ],
           { concurrency: "unbounded", discard: true },
         );
-      };
 
       const saveReport = Effect.fnUntraced(function* (
         report: PlayerReport,
