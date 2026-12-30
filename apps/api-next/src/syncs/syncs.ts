@@ -326,10 +326,10 @@ export class Syncs extends Context.Service<
 
         yield* names.finish(resolution.moves);
         if (!isNew) {
-          yield* Effect.catch(
-            modelFiles.rename(formerName, username),
-            (error) => Effect.logError("Renaming models failed", error),
-          );
+          yield* Effect.ignore(modelFiles.rename(formerName, username), {
+            log: "Error",
+            message: "Renaming models failed",
+          });
         }
 
         const background = yield* Background;
@@ -352,11 +352,11 @@ export class Syncs extends Context.Service<
         yield* background.run(
           "Saving progress for the next sync",
           Effect.gen(function* () {
-            yield* Effect.catch(
+            yield* Effect.ignore(
               kv.put(progressKey(id), CachedProgress, progress, {
                 expiresIn: "1 day",
               }),
-              (error) => Effect.logError("Saving progress failed", error),
+              { log: "Error", message: "Saving progress failed" },
             );
             // After it, as it forgets that progress when they get the name.
             if (pendingUsername !== null && holder !== null) {

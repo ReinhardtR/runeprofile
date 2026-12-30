@@ -191,12 +191,14 @@ export class Names extends Context.Service<
               [
                 // Otherwise their next sync thinks that they have the old
                 // name, and takes the files of who has it now.
-                Effect.catchCause(kv.remove(progressKey(id)), (cause) =>
-                  Effect.logError("Forgetting progress failed", cause),
-                ),
-                Effect.catchCause(modelFiles.rename(from, to), (cause) =>
-                  Effect.logError("Renaming models failed", cause),
-                ),
+                Effect.ignoreCause(kv.remove(progressKey(id)), {
+                  log: "Error",
+                  message: "Forgetting progress failed",
+                }),
+                Effect.ignoreCause(modelFiles.rename(from, to), {
+                  log: "Error",
+                  message: "Renaming models failed",
+                }),
               ],
               { concurrency: "unbounded" },
             ),
@@ -216,9 +218,10 @@ export class Names extends Context.Service<
           }
         },
         // Someone can take the name first. The others keep waiting.
-        Effect.catchCause((cause) =>
-          Effect.logError("Giving a name to who waits for it failed", cause),
-        ),
+        Effect.ignoreCause({
+          log: "Error",
+          message: "Giving a name to who waits for it failed",
+        }),
       );
 
       /** As if they synced again. Says if they got the name. */

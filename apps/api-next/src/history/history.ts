@@ -62,9 +62,7 @@ export class History extends Context.Service<
         },
         // Only this is undone when it fails: a day is not worth a sync.
         sql.withTransaction,
-        Effect.catchCause((cause) =>
-          Effect.logError("Closing a day failed", cause),
-        ),
+        Effect.ignoreCause({ log: "Error", message: "Closing a day failed" }),
       );
 
       return History.of({

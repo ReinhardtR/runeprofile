@@ -97,16 +97,18 @@ export class Players extends Context.Service<
           };
         }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
 
-        yield* Effect.catch(modelFiles.remove(username), (error) =>
-          Effect.logError("Removing models failed", error),
-        );
+        yield* Effect.ignore(modelFiles.remove(username), {
+          log: "Error",
+          message: "Removing models failed",
+        });
         if (Array.isArrayNonEmpty(images)) {
           yield* bucket
             .remove(Array.map(images, (name) => `clan-images/${name}`))
             .pipe(
-              Effect.catch((error) =>
-                Effect.logError("Removing clan images failed", error),
-              ),
+              Effect.ignore({
+                log: "Error",
+                message: "Removing clan images failed",
+              }),
             );
         }
         yield* background.run(
