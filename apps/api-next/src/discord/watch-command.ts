@@ -24,11 +24,6 @@ interface Option {
   }>;
 }
 
-const text = (option: Option) => ({
-  type: STRING,
-  ...option,
-});
-
 const command = (
   name: string,
   description: string,
@@ -37,7 +32,9 @@ const command = (
   type: SUB_COMMAND,
   name,
   description,
-  ...(options && { options: options.map(text) }),
+  ...(options && {
+    options: options.map((option) => ({ type: STRING, ...option })),
+  }),
 });
 
 const group = (

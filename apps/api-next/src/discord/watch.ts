@@ -1,4 +1,4 @@
-import { Array, Effect, Option, Record, Schema, flow } from "effect";
+import { Effect, Option, Record, Schema, flow } from "effect";
 
 import { ActivityType } from "@runeprofile/domain/activity";
 import {
@@ -278,11 +278,6 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  const named = Array.map((name: string): Suggestion => ({
-    name,
-    value: name,
-  }));
-
   const suggestValues = (type: unknown, typed: string) => {
     const config = isActivityType(type)
       ? getActivityThresholdConfig(type)
@@ -303,11 +298,10 @@ export const make = Effect.gen(function* () {
   ) {
     if (option === "value") return suggestValues(options["activity"], typed);
     if (typed === "") return undefined;
-    return named(
-      yield* option === "rsn"
-        ? queries.suggestPlayers(typed)
-        : queries.suggestClans(typed),
-    );
+    const names = yield* option === "rsn"
+      ? queries.suggestPlayers(typed)
+      : queries.suggestClans(typed);
+    return names.map((name): Suggestion => ({ name, value: name }));
   }, orUndefined("Suggesting"));
 
   return { run, suggest };
