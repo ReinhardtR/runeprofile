@@ -865,6 +865,43 @@ importers:
         specifier: 18.7.0-beta.19
         version: 18.7.0-beta.19
 
+  scripts/game-data:
+    dependencies:
+      '@abextm/cache2':
+        specifier: ^0.1.11
+        version: 0.1.11
+      '@distilled.cloud/s3':
+        specifier: 1.0.0-rc.25
+        version: 1.0.0-rc.25(effect@4.2.3)
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.3(effect@4.2.3)(redis@6.4.0)
+      '@runeprofile/runescape':
+        specifier: workspace:*
+        version: link:../../packages/runescape
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.3
+      pako:
+        specifier: 2.2.0
+        version: 2.2.0
+      sharp:
+        specifier: ^0.35.3
+        version: 0.35.5(@types/node@24.19.5)
+      ts-morph:
+        specifier: ^27.0.2
+        version: 27.0.2
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
+      '@types/pako':
+        specifier: ^2.0.4
+        version: 2.0.4
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.1.7(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.36.0)(tsx@4.23.1)(yaml@2.9.1))
+
   scripts/ts-scripts:
     devDependencies:
       '@abextm/cache2':
@@ -1367,6 +1404,26 @@ packages:
 
   '@date-fns/tz@1.5.0':
     resolution: {integrity: sha512-lwYN/vDPeNRULcepoE/LO2Pgx+7/RV+S9ARfbc9lr2DtGkOD7pAiruHvbR1RX3Qyf6ja47EWJDMsNK5vK08DJg==}
+
+  '@distilled.cloud/aws4signer@1.0.0-rc.25':
+    resolution: {integrity: sha512-lUDF9uuZKbmCP0KiXn0RAzl5QWcXvA09HNw8pvhR5K7dNoMwR9LnaFdDU7eJzZ6Iejfn+POSkmO/R23Gb5LIvA==}
+    peerDependencies:
+      effect: ~4.2.0
+
+  '@distilled.cloud/core@1.0.0-rc.25':
+    resolution: {integrity: sha512-fL5ZYtoMivN2BXeRSJrlNVuMfksqO/35t+r1JC0Fki4p2Csf4nChI72Dz8SFrSAk9qtAb3ceCGJvW5PE4uS40w==}
+    peerDependencies:
+      effect: ~4.2.0
+
+  '@distilled.cloud/s3@1.0.0-rc.25':
+    resolution: {integrity: sha512-GgAxbksVvzBajIMq9FPqIkEGrzzO56i0I2WLZx5jnR5z6MNfuc5lVVz0pwQnHg+NXayM7VNfFGf+kNdHeEX5Ag==}
+    peerDependencies:
+      effect: ~4.2.0
+
+  '@distilled.cloud/upload@1.0.0-rc.25':
+    resolution: {integrity: sha512-Sl7zwjd0bAoP7G8mjYIqeYpofreY2J61+e3KhGxbshGLaOvVYbUjJbhGtv9RCRIu8e1XErPUDdkJeJCAVND2GQ==}
+    peerDependencies:
+      effect: ~4.2.0
 
   '@dotenvx/dotenvx@2.38.2':
     resolution: {integrity: sha512-+tjy8o//H+ZkRfRWLh08UkLHCw/e74uIV27QOZ3RxKwXvGrxjEcQMfUvQJzkvK/qNTk/OsE1MlGiDB6iL+1X0g==}
@@ -4504,6 +4561,9 @@ packages:
   '@types/offscreencanvas@2019.7.3':
     resolution: {integrity: sha512-ieXiYmgSRXUDeOntE1InxjWyvEelZGP63M+cGuquuRLuIKKT1osnkXjxev9B7d1nXSug5vpunx+gNlbVxMlC9A==}
 
+  '@types/pako@2.0.4':
+    resolution: {integrity: sha512-VWDCbrLeVXJM9fihYodcLiIv0ku+AlOa/TQ1SvYOaBuyrSKgEcro95LJyIsJ4vSo6BXIxOKxiJAat04CmST9Fw==}
+
   '@types/react-dom@19.2.3':
     resolution: {integrity: sha512-jp2L/eY6fn+KgVVQAOqYItbF0VY/YApe5Mz2F0aykSO8gx31bYCZyvSeYxCHKvzHG5eZjc+zyaS5BrBWya2+kQ==}
     peerDependencies:
@@ -6789,6 +6849,9 @@ packages:
   pako@1.0.11:
     resolution: {integrity: sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==}
 
+  pako@2.2.0:
+    resolution: {integrity: sha512-zJq6RP/5q+TO2OpFV3FHzlPnFjmkb7Nc99a5SNjJE+uu/PkpChs+NIZSSzbBoD+6kjiISXjfYdwj1ZRQ81dz/w==}
+
   parent-module@1.0.1:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
     engines: {node: '>=6'}
@@ -8928,6 +8991,26 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.9
 
   '@date-fns/tz@1.5.0': {}
+
+  '@distilled.cloud/aws4signer@1.0.0-rc.25(effect@4.2.3)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.25(effect@4.2.3)
+      effect: 4.2.3
+
+  '@distilled.cloud/core@1.0.0-rc.25(effect@4.2.3)':
+    dependencies:
+      effect: 4.2.3
+
+  '@distilled.cloud/s3@1.0.0-rc.25(effect@4.2.3)':
+    dependencies:
+      '@distilled.cloud/aws4signer': 1.0.0-rc.25(effect@4.2.3)
+      '@distilled.cloud/core': 1.0.0-rc.25(effect@4.2.3)
+      '@distilled.cloud/upload': 1.0.0-rc.25(effect@4.2.3)
+      effect: 4.2.3
+
+  '@distilled.cloud/upload@1.0.0-rc.25(effect@4.2.3)':
+    dependencies:
+      effect: 4.2.3
 
   '@dotenvx/dotenvx@2.38.2':
     dependencies:
@@ -12046,6 +12129,8 @@ snapshots:
 
   '@types/offscreencanvas@2019.7.3': {}
 
+  '@types/pako@2.0.4': {}
+
   '@types/react-dom@19.2.3(@types/react@19.2.17)':
     dependencies:
       '@types/react': 19.2.17
@@ -14445,6 +14530,8 @@ snapshots:
 
   pako@1.0.11: {}
 
+  pako@2.2.0: {}
+
   parent-module@1.0.1:
     dependencies:
       callsites: 3.1.0
@@ -15407,7 +15494,7 @@ snapshots:
 
   tsx@4.23.1:
     dependencies:
-      esbuild: 0.28.1
+      esbuild: 0.28.2
     optionalDependencies:
       fsevents: 2.3.3
 

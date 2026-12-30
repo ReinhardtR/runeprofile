@@ -27,7 +27,10 @@ export const mix = (a: Rgb, b: Rgb, amount: number): Rgb => [
 
 /** Random numbers that come out the same for the same seed. */
 export class Dice {
-  constructor(private state: number) {}
+  private state: number;
+  constructor(seed: number) {
+    this.state = seed;
+  }
   next() {
     this.state = (this.state + 0x6d2b79f5) | 0;
     let t = Math.imul(this.state ^ (this.state >>> 15), 1 | this.state);
@@ -70,6 +73,9 @@ export type Side = {
  * worked out from those heights, which is what gives the frames their depth.
  */
 export class Relief {
+  readonly width: number;
+  readonly height: number;
+  readonly dice: Dice;
   readonly sides: Side[];
   /** From the top left, clockwise. */
   readonly corners: (Spot & { sx: number; sy: number })[];
@@ -79,11 +85,10 @@ export class Relief {
   private readonly colors: Float32Array;
   private readonly isFlat: Uint8Array;
 
-  constructor(
-    readonly width: number,
-    readonly height: number,
-    readonly dice: Dice,
-  ) {
+  constructor(width: number, height: number, dice: Dice) {
+    this.width = width;
+    this.height = height;
+    this.dice = dice;
     const count = width * height;
     this.z = new Float32Array(count).fill(-1);
     this.normals = new Float32Array(count * 3);

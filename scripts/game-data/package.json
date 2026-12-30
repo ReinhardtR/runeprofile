@@ -1,0 +1,42 @@
+{
+  "name": "@runeprofile/game-data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "check-clog": "node src/main.ts check-clog",
+    "update-clog": "node src/main.ts check-clog --write",
+    "check-clog-caps": "node src/main.ts check-clog-caps",
+    "update-clog-caps": "node src/main.ts check-clog-caps --write",
+    "check-ca": "node src/main.ts check-ca",
+    "update-ca": "node src/main.ts check-ca --write",
+    "check-loot-sources": "node src/main.ts check-loot-sources",
+    "update-loot-sources": "node src/main.ts check-loot-sources --write",
+    "check-drop-rates": "node src/main.ts check-drop-rates",
+    "update-drop-rates": "node src/main.ts check-drop-rates --write",
+    "check-quests": "node src/main.ts check-quests",
+    "update-quests": "node src/main.ts check-quests --write",
+    "check-cache": "node src/main.ts check-cache",
+    "check-data-cache": "node src/main.ts check-data-cache",
+    "sync-item-icons": "node src/main.ts sync-item-icons",
+    "update-sprite-icons": "node src/main.ts update-sprite-icons",
+    "draw-panel-themes": "node src/main.ts draw-panel-themes"
+  },
+  "dependencies": {
+    "@abextm/cache2": "^0.1.11",
+    "@distilled.cloud/s3": "1.0.0-rc.25",
+    "@effect/platform-node": "catalog:",
+    "@runeprofile/runescape": "workspace:*",
+    "effect": "catalog:",
+    "pako": "2.2.0",
+    "sharp": "^0.35.3",
+    "ts-morph": "^27.0.2"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/pako": "^2.0.4",
+    "vitest": "catalog:"
+  }
+}

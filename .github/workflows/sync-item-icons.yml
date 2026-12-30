@@ -35,15 +35,6 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # The icon renderer (scripts/item-icons) is a Java project on Gradle
-      # 6.6.1, which supports at most Java 15.
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 11
-          cache: gradle
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -52,4 +43,4 @@ jobs:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: pnpm script:sync-item-icons ${{ inputs.force && '--force' || '' }}
+        run: pnpm --filter @runeprofile/game-data sync-item-icons ${{ inputs.force && '--force' || '' }}
