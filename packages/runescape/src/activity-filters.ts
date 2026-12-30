@@ -55,7 +55,7 @@ export type ActivityFilterMeta = {
 };
 
 /** Formats a large number into an abbreviated string, e.g. `50_000_000` -> "50M". */
-function abbreviate(value: number): string {
+export function abbreviate(value: number): string {
   if (value >= 1_000_000_000)
     return `${Number((value / 1_000_000_000).toFixed(1))}B`;
   if (value >= 1_000_000) return `${Number((value / 1_000_000).toFixed(1))}M`;

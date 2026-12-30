@@ -3,6 +3,7 @@ import {
   getAchievementDiaryAreaName,
   getAchievementDiaryTierName,
 } from "@runeprofile/runescape/achievement-diaries";
+import { abbreviate } from "@runeprofile/runescape/activity-filters";
 import {
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
@@ -14,7 +15,7 @@ import {
 } from "@runeprofile/runescape/quests";
 
 import { itemIconOf, itemNameOf } from "../activity-links.ts";
-import { abbreviated, withCommas } from "../numbers.ts";
+import { withCommas } from "../numbers.ts";
 import assets from "./card-assets.json";
 import hiscoreIcons from "./hiscore-icons.json";
 
@@ -154,7 +155,7 @@ export const contentOf: (activity: Activity) => CardContent = Activity.match({
     icon: skillIconOf(name),
     title: name,
     subtitle: `${withCommas(xp)} XP`,
-    value: abbreviated(xp),
+    value: abbreviate(xp),
   }),
   kc_milestone: ({ data: { boss, kc } }) => {
     // "Theatre of Blood: Hard Mode" doesn't fit next to the number.
@@ -167,7 +168,7 @@ export const contentOf: (activity: Activity) => CardContent = Activity.match({
       icon: pngIn(hiscoreIcons, boss) ?? logo,
       title,
       subtitle: mode ? `${isFirst ? "First " : ""}${mode} KC` : kills,
-      value: kc >= 10_000 ? abbreviated(kc) : withCommas(kc),
+      value: kc >= 10_000 ? abbreviate(kc) : withCommas(kc),
     };
   },
   quest_completed: ({ data: { questId } }) => {

@@ -4,6 +4,7 @@ import {
   getAchievementDiaryAreaName,
   getAchievementDiaryTierName,
 } from "@runeprofile/runescape/achievement-diaries";
+import { abbreviate } from "@runeprofile/runescape/activity-filters";
 import {
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
@@ -18,7 +19,7 @@ import {
   linkTo,
 } from "./activity-links.ts";
 import { isPublicBot } from "./discord-bot.ts";
-import { abbreviated, withCommas } from "./numbers.ts";
+import { withCommas } from "./numbers.ts";
 
 /** Emojis belong to a bot, so each has its own. By account type. */
 const EMOJIS: { readonly [accountType: number]: string } = {
@@ -91,7 +92,7 @@ const contentOf = Activity.match({
     color: GREEN,
   }),
   xp_milestone: ({ data: { name, xp } }) => ({
-    description: `Reached **${abbreviated(xp)} XP** in **${name}**`,
+    description: `Reached **${abbreviate(xp)} XP** in **${name}**`,
     icon: skillIconOf(name),
     footer: "XP Milestone",
     color: 0x3498db,
