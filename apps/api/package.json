@@ -34,7 +34,7 @@
     "discord-api-types": "^0.38.28",
     "discord-hono": "^0.20.1",
     "drizzle-orm": "^0.45.2",
-    "effect": "4.2.3",
+    "effect": "catalog:",
     "hono": "^4.12.31",
     "hono-rate-limiter": "^0.5.3",
     "zod": "^3.24.2"
@@ -45,6 +45,7 @@
     "@vitest/ui": "3.2.7",
     "drizzle-kit": "^0.31.8",
     "tsx": "^4.20.6",
+    "typescript": "5.9.3",
     "vitest": "^3.2.7",
     "wrangler": "^4.59.2"
   }
