@@ -16,6 +16,7 @@ import {
   type DiscordChannelSettings,
 } from "@runeprofile/runescape/activity-filters";
 
+import { orUndefined } from "../platform/or-undefined.ts";
 import { Cards } from "./cards.ts";
 import { filterActivities, settingsOf } from "./channel-settings.ts";
 import { DiscordBot } from "./discord-bot.ts";
@@ -99,18 +100,10 @@ export class ActivityMessages extends Context.Service<
       const cards = yield* Cards;
       const refusalsOf = yield* Refusals.make;
 
-      const badgeOf = Effect.fnUntraced(
-        function* (accountId: AccountId) {
-          const account = yield* queries.findPerks(accountId);
-          return Option.getOrUndefined(account)?.perks?.badge;
-        },
-        Effect.catchDefect((defect) =>
-          Effect.as(
-            Effect.logError("Finding a badge failed", defect),
-            undefined,
-          ),
-        ),
-      );
+      const badgeOf = Effect.fnUntraced(function* (accountId: AccountId) {
+        const account = yield* queries.findPerks(accountId);
+        return Option.getOrUndefined(account)?.perks?.badge;
+      }, orUndefined("Finding a badge"));
 
       /**
        * Gives the card of an activity, drawn when the first channel asks for
@@ -141,12 +134,7 @@ export class ActivityMessages extends Context.Service<
               activity,
             });
           },
-          Effect.catchDefect((defect) =>
-            Effect.as(
-              Effect.logError("Drawing a card failed", defect),
-              undefined,
-            ),
-          ),
+          orUndefined("Drawing a card"),
           oneAtATime.withPermits(1),
         );
         const drawings = yield* Effect.forEach(news.activities, (activity) =>

@@ -1,6 +1,7 @@
 import { Context, Effect, Layer, Option } from "effect";
 
 import { Bucket } from "../platform/bucket.ts";
+import { orUndefined } from "../platform/or-undefined.ts";
 import type { CardOf } from "./cards/card-layout.ts";
 import { DEFAULT_MODEL, drawCard, drawPortrait } from "./cards/draw.ts";
 import type { Card } from "./discord-messages.ts";
@@ -20,22 +21,14 @@ export class Cards extends Context.Service<
     Effect.gen(function* () {
       const bucket = yield* Bucket;
 
-      const modelOf = Effect.fnUntraced(
-        function* (username: string) {
-          const file = yield* bucket.get(username.toLowerCase());
-          return Option.isNone(file)
-            ? undefined
-            : new Uint8Array(
-                yield* Effect.promise(() => file.value.arrayBuffer()),
-              );
-        },
-        Effect.catchDefect((defect) =>
-          Effect.as(
-            Effect.logError("Reading a player's model failed", defect),
-            undefined,
-          ),
-        ),
-      );
+      const modelOf = Effect.fnUntraced(function* (username: string) {
+        const file = yield* bucket.get(username.toLowerCase());
+        return Option.isNone(file)
+          ? undefined
+          : new Uint8Array(
+              yield* Effect.promise(() => file.value.arrayBuffer()),
+            );
+      }, orUndefined("Reading a player's model"));
 
       const portraitOf = Effect.fn("Cards.portraitOf")(function* (
         username: string,

@@ -10,6 +10,7 @@ import {
   getActivityTypeLabel,
 } from "@runeprofile/runescape/activity-filters";
 
+import { orUndefined } from "../platform/or-undefined.ts";
 import {
   hasDefaultFilters,
   listType,
@@ -297,20 +298,19 @@ export const make = Effect.gen(function* () {
   };
 
   /** While they type. Nothing when there is nothing to search for yet. */
-  const suggest = Effect.fn("Watch.suggest")(
-    function* (option: string, typed: string, options: SubCommand["options"]) {
-      if (option === "value") return suggestValues(options["activity"], typed);
-      if (typed === "") return undefined;
-      return named(
-        yield* option === "rsn"
-          ? queries.suggestPlayers(typed)
-          : queries.suggestClans(typed),
-      );
-    },
-    Effect.catchDefect((defect) =>
-      Effect.as(Effect.logError("Suggesting failed", defect), undefined),
-    ),
-  );
+  const suggest = Effect.fn("Watch.suggest")(function* (
+    option: string,
+    typed: string,
+    options: SubCommand["options"],
+  ) {
+    if (option === "value") return suggestValues(options["activity"], typed);
+    if (typed === "") return undefined;
+    return named(
+      yield* option === "rsn"
+        ? queries.suggestPlayers(typed)
+        : queries.suggestClans(typed),
+    );
+  }, orUndefined("Suggesting"));
 
   return { run, suggest };
 });
