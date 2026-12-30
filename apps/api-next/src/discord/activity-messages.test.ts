@@ -137,7 +137,7 @@ const watch = (channelId: string, targetType: string, targetId: string) => ({
 });
 const watchClan = insert(
   "discord_watches",
-  watch("clan-channel", "clan", "the pax"),
+  watch("clan-channel", "clan", "The Pax"),
 );
 
 describe("a channel hears", () => {
@@ -281,14 +281,25 @@ describe("cards", () => {
   );
 
   it.effect("aren't drawn for a channel that wants embeds", () =>
-    run(({ send, looks, drawn }) =>
+    run(({ send, posted, drawn }) =>
       Effect.gen(function* () {
         yield* insert("discord_channel_settings", {
           channelId: "player-channel",
           settings: { version: 2, format: "embeds" },
         });
         yield* send(levelUps(2));
-        assert.deepStrictEqual(looks(), [["embed", "embed"]]);
+        // Discord shows embeds with the same link as one.
+        assert.deepStrictEqual(
+          posted.map(({ contents }) =>
+            contents.map((content) => "url" in content && content.url),
+          ),
+          [
+            [
+              "https://runeprofile.com/Alice?tab=skills",
+              "https://runeprofile.com/Alice?tab=skills&n=1",
+            ],
+          ],
+        );
         assert.lengthOf(drawn, 0);
       }),
     ),

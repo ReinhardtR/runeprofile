@@ -76,6 +76,7 @@ it.effect("cards go along as files, each in an embed of its own", () =>
       "https://discord.com/api/v10/channels/a-channel/messages",
     );
     assert.strictEqual(request.headers["authorization"], "Bot a-token");
+    assert.doesNotHaveAnyKeys(request.headers, ["b3", "traceparent"]);
     assert(request.body._tag === "FormData");
     const { formData } = request.body;
     assert.deepStrictEqual(JSON.parse(formData.get("payload_json") as string), {
@@ -141,13 +142,16 @@ describe("when we post too often", () => {
 
   it.effect("we wait for as long as Discord says, and try again", () =>
     Effect.gen(function* () {
-      const { post, requests } = yield* setUp(limited(3), ok());
+      const answers = [limited(3), ok()];
+      const { post, requests } = yield* setUp(...answers);
       const posting = yield* Effect.forkChild(post);
       yield* TestClock.adjust("2 seconds");
       assert.lengthOf(requests, 1);
       yield* TestClock.adjust("1 second");
       yield* Fiber.join(posting);
       assert.lengthOf(requests, 2);
+      // Otherwise their connections stay open.
+      assert.isTrue(answers.every(({ bodyUsed }) => bodyUsed));
     }),
   );
 
