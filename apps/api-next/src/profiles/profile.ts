@@ -33,7 +33,10 @@ const UNKNOWN = "Unknown";
 export const combatAccountOf = ({
   accountType,
   gimGroupSize,
-}: Pick<PlayerRow, "accountType" | "gimGroupSize">): CombatAchievementAccount => ({
+}: Pick<
+  PlayerRow,
+  "accountType" | "gimGroupSize"
+>): CombatAchievementAccount => ({
   accountTypeId: accountType.id,
   gimGroupSize,
 });

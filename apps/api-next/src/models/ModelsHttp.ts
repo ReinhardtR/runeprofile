@@ -13,15 +13,18 @@ export const ModelsHttp = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const models = yield* Models;
     return handlers.handleAll({
-      player: Effect.fnUntraced(function* ({ params: { username } }) {
-        const model = yield* models.servePlayer(username);
+      player: Effect.fnUntraced(function* ({ params, request }) {
+        const model = yield* models.servePlayer(
+          params.username,
+          request.headers,
+        );
         return Option.isSome(model) ? model.value : yield* new FileNotFound();
       }),
 
       // Most players have no pet with them, so that is no error.
-      pet: ({ params: { username } }) =>
+      pet: ({ params, request }) =>
         Effect.map(
-          models.servePet(username),
+          models.servePet(params.username, request.headers),
           Option.getOrElse(() => HttpServerResponse.empty({ status: 204 })),
         ),
     });

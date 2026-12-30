@@ -1,0 +1,17 @@
+GET /v1/accounts/alice/personal-bests
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "data": [
+    {"extra": false, "label": "Personal Best", "page": "The Nightmare", "seconds": 900}
+    {"extra": false, "label": "Personal Best", "page": "Zulrah", "seconds": 55.2}
+  ]
+  "tables": [{"columns": [""], "page": "The Nightmare", "rows": [{"label": "3 players", "seconds": [900]}]}]
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

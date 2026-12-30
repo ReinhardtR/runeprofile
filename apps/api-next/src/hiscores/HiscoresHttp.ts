@@ -22,24 +22,26 @@ export const HiscoresHttp = HttpApiBuilder.group(
     const client = yield* HttpClient.HttpClient;
 
     /** As they come. What we don't know in there goes to the website too. */
-    const read = Effect.fn("Hiscores.read")(function* (
-      leaderboard: Leaderboard,
-      username: string,
-    ) {
-      const { url } = HISCORE_LEADERBOARDS[leaderboard];
-      const response = yield* client
-        .get(`${url}?player=${encodeURIComponent(username)}`)
-        .pipe(Effect.orDie);
-      if (response.status < 200 || response.status >= 300) {
-        return yield* new HiscoresError();
-      }
-      return yield* Effect.orDie(response.json);
-    }, Effect.provideService(HttpClient.TracerPropagationEnabled, false));
+    const read = Effect.fn("Hiscores.read")(
+      function* (leaderboard: Leaderboard, username: string) {
+        const { url } = HISCORE_LEADERBOARDS[leaderboard];
+        const response = yield* client
+          .get(`${url}?player=${encodeURIComponent(username)}`)
+          .pipe(Effect.orDie);
+        if (response.status < 200 || response.status >= 300) {
+          return yield* new HiscoresError();
+        }
+        return yield* Effect.orDie(response.json);
+      },
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+    );
 
     return handlers.handleAll({
       get: Effect.fnUntraced(function* ({ params: { leaderboard, username } }) {
         yield* log({ username, leaderboard });
-        return HttpServerResponse.jsonUnsafe(yield* read(leaderboard, username));
+        return HttpServerResponse.jsonUnsafe(
+          yield* read(leaderboard, username),
+        );
       }),
 
       batch: Effect.fnUntraced(function* ({

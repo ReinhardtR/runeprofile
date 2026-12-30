@@ -23,11 +23,16 @@ export interface Call {
   readonly body?: string | FormData;
 }
 
+/** Runs the jobs of a cron. */
+export interface Cron {
+  readonly cron: string;
+}
+
 /** The JSON of the answer before it. */
 type Previous = { readonly [field: string]: unknown };
 
 /** A request, or something that has to happen first. */
-export type Step = Call | ((previous: Previous) => Call | void);
+export type Step = Call | Cron | ((previous: Previous) => Call | void);
 
 export const get = (
   path: string,
@@ -163,6 +168,18 @@ const make = Effect.fnUntraced(function* (url: string) {
     };
   });
 
+  const runCron = Effect.fnUntraced(function* ({ cron }: Cron) {
+    const before = yield* readDatabase;
+    yield* Effect.promise(() => app.scheduled({ cron }));
+    return [
+      `CRON ${cron}`,
+      describeChanges(before, yield* readDatabase).join("\n"),
+      World.takeNotes(),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  });
+
   const play = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
     yield* startOver;
     const texts: Array<string> = [];
@@ -170,6 +187,10 @@ const make = Effect.fnUntraced(function* (url: string) {
     for (const step of steps) {
       const call = typeof step === "function" ? step(previous) : step;
       if (!call) continue;
+      if ("cron" in call) {
+        texts.push(yield* runCron(call));
+        continue;
+      }
       const answer = yield* send(call);
       previous = answer.previous;
       texts.push(answer.text);

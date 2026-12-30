@@ -1,7 +1,10 @@
 import { HttpApi, OpenApi } from "effect/http-api";
 
 import { PublicClansGroup } from "../clans/PublicClansApi.ts";
+import { PublicDropRatesGroup } from "../drop-rates/PublicDropRatesApi.ts";
+import { PublicGroupsGroup } from "../groups/PublicGroupsApi.ts";
 import { EdgeCache } from "../platform/EdgeCache.ts";
+import { PublicAccountsGroup } from "../profiles/PublicAccountsApi.ts";
 import { ApiKeyAuth, RateLimits } from "./Access.ts";
 import { publicDocs } from "./Documentation.ts";
 import { Failures } from "./Errors.ts";
@@ -47,7 +50,12 @@ Join the [RuneProfile Discord](https://discord.com/invite/6XgBcePAfj) for API su
  * middleware from the last to the first.
  */
 export class PublicApi extends HttpApi.make("public")
-  .add(PublicClansGroup)
+  .add(
+    PublicAccountsGroup,
+    PublicClansGroup,
+    PublicGroupsGroup,
+    PublicDropRatesGroup,
+  )
   .prefix("/v1")
   .middleware(EdgeCache)
   .middleware(RateLimits)

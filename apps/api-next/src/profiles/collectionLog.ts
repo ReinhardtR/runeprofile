@@ -81,10 +81,7 @@ export const findNamed = <A extends { readonly name: string }>(
   all: ReadonlyArray<A>,
   name: string,
 ) =>
-  Array.findFirst(
-    all,
-    (one) => one.name.toLowerCase() === name.toLowerCase(),
-  );
+  Array.findFirst(all, (one) => one.name.toLowerCase() === name.toLowerCase());
 
 /** Someone's log, and each part of it. */
 export const readLog = ({ items, records }: SavedLog) => {

@@ -1,0 +1,12 @@
+GET /v1/accounts/alice/model
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: model/gltf-binary
+etag: "255924ffa333"
+
+<13 bytes, 255924ffa333>
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

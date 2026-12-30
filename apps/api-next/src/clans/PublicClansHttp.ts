@@ -1,18 +1,16 @@
-import { Effect, Record } from "effect";
+import { Effect } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { namesOf } from "@runeprofile/domain/ActivityNames";
 import { ClanMoment } from "@runeprofile/domain/Clan";
 import { itemNameOf } from "@runeprofile/domain/ItemNames";
 
-import { BadRequest, NotFound } from "../public/Errors.ts";
+import { toMemberActivities } from "../activities/PublicActivities.ts";
+import { invalidCursor, notFound } from "../public/Errors.ts";
 import { PublicApi } from "../public/PublicApi.ts";
 import { ClanMoments } from "./ClanMoments.ts";
-import { Clans, type FeedItem } from "./Clans.ts";
-import type { ClanHighlight, MemberActivity } from "./PublicClansApi.ts";
-
-const invalidCursor = () => new BadRequest({ error: "Invalid cursor" });
+import { Clans } from "./Clans.ts";
+import type { ClanHighlight } from "./PublicClansApi.ts";
 
 const collectionLogItem = (id: number) => ({
   id,
@@ -54,15 +52,6 @@ const toHighlight: (moment: ClanMoment) => ClanHighlight = ClanMoment.match({
   }),
 });
 
-const toActivity = ({ activity, ...row }: FeedItem): MemberActivity => {
-  const enriched = namesOf(activity);
-  return {
-    ...row,
-    ...activity,
-    ...(Record.isEmptyRecord(enriched) ? {} : { enriched }),
-  };
-};
-
 export const PublicClansHttp = HttpApiBuilder.group(
   PublicApi,
   "clans",
@@ -73,7 +62,7 @@ export const PublicClansHttp = HttpApiBuilder.group(
     /** Fails without members. */
     const countMembers = Effect.fnUntraced(function* (clan: string) {
       const total = yield* clans.countMembers(clan);
-      if (total === 0) return yield* new NotFound({ error: "Clan not found" });
+      if (total === 0) return yield* notFound("Clan")();
       return total;
     });
 
@@ -113,10 +102,12 @@ export const PublicClansHttp = HttpApiBuilder.group(
 
       activities: Effect.fnUntraced(function* ({ params: { name }, query }) {
         yield* countMembers(name);
-        const { rows, ...cursors } = yield* clans
-          .activities(name, query)
-          .pipe(Effect.mapError(invalidCursor));
-        return { activities: rows.map(toActivity), ...cursors };
+        return yield* clans.activities(name, query).pipe(
+          Effect.mapBoth({
+            onFailure: invalidCursor,
+            onSuccess: toMemberActivities,
+          }),
+        );
       }),
     });
   }),

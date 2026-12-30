@@ -1,0 +1,10 @@
+GET /profiles/models/Alice
+200
+cache-control: public, max-age=0, s-maxage=60
+content-type: model/gltf-binary
+etag: "255924ffa333"
+vary: Origin
+
+<13 bytes, 255924ffa333>
+
+edge cache put profile-model

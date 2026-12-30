@@ -1,0 +1,10 @@
+GET /profiles/models/alice/pet
+200
+cache-control: public, max-age=0, s-maxage=60
+content-type: model/gltf-binary
+etag: "5b094df2f2c4"
+vary: Origin
+
+<15 bytes, 5b094df2f2c4>
+
+edge cache put profile-pet-model

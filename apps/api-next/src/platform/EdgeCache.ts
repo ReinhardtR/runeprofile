@@ -42,7 +42,8 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
             yield* HttpServerRequest.HttpServerRequest;
           if (method !== "GET") return yield* answer;
           const { cache: name } = policy;
-          if (name === null) return yield* Effect.map(answer, withControl(policy.control));
+          if (name === null)
+            return yield* Effect.map(answer, withControl(policy.control));
           const open = Effect.tryPromise(() => caches.open(name));
 
           const cached = yield* open.pipe(

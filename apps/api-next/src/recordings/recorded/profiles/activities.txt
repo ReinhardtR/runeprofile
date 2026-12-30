@@ -1,0 +1,43 @@
+GET /profiles/alice/activities?limit=2
+200
+content-type: application/json
+vary: Origin
+
+{
+  "activities": [
+    {
+      "createdAt": "2026-01-14 12:00:00"
+      "data": {"level": 99, "name": "Attack"}
+      "id": "00000005-0000-4000-8000-000000000000"
+      "type": "level_up"
+    }
+    {
+      "createdAt": "2026-01-12 12:00:00"
+      "data": {"count": 1, "itemId": 12921}
+      "id": "00000002-0000-4000-8000-000000000000"
+      "type": "pet_obtained"
+    }
+  ]
+  "hasMore": true
+  "nextCursor": "eyJhdCI6MTc2ODIxOTIwMDAwMDAwMCwiaWQiOiIwMDAwMDAwMi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ"
+}
+
+--------------------------------------------------------------------------------
+
+GET /profiles/alice/activities?limit=2&cursor=eyJhdCI6MTc2ODIxOTIwMDAwMDAwMCwiaWQiOiIwMDAwMDAwMi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ
+200
+content-type: application/json
+vary: Origin
+
+{
+  "activities": [
+    {
+      "createdAt": "2026-01-12 12:00:00"
+      "data": {"itemId": 12921}
+      "id": "00000001-0000-4000-8000-000000000000"
+      "type": "new_item_obtained"
+    }
+  ]
+  "hasMore": false
+  "nextCursor": null
+}

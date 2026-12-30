@@ -1,0 +1,15 @@
+GET /profiles/alice/activities?limit=abc
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "custom"
+      "message": "Expected a string representing a finite number"
+      "path": ["limit"]
+    }
+  ]
+  "name": "ZodError"
+}

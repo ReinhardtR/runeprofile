@@ -28,9 +28,7 @@ type Row<Part extends keyof ProfilesSql.PlayerRow> = Pick<
 >;
 
 const orNotFound =
-  <A>(
-    find: (username: string) => Effect.Effect<Option.Option<A>>,
-  ): Read<A> =>
+  <A>(find: (username: string) => Effect.Effect<Option.Option<A>>): Read<A> =>
   (username) =>
     Effect.flatMap(
       find(username),
@@ -95,8 +93,12 @@ export class Profiles extends Context.Service<
       const collectionLogPage = Effect.fn("Profiles.collectionLogPage")(
         function* (username: string, name: string) {
           const page = CollectionLog.findPage(name);
-          if (Option.isNone(page)) return yield* new CollectionLogPageNotFound();
-          return CollectionLog.pageOf(page.value, yield* collectionLog(username));
+          if (Option.isNone(page))
+            return yield* new CollectionLogPageNotFound();
+          return CollectionLog.pageOf(
+            page.value,
+            yield* collectionLog(username),
+          );
         },
       );
 

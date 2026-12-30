@@ -27,8 +27,10 @@ import { ClanMoments } from "./clans/ClanMoments.ts";
 import { Clans } from "./clans/Clans.ts";
 import { ClansHttp } from "./clans/ClansHttp.ts";
 import { PublicClansHttp } from "./clans/PublicClansHttp.ts";
+import { PublicDropRatesHttp } from "./drop-rates/PublicDropRatesHttp.ts";
 import { Groups } from "./groups/Groups.ts";
 import { GroupsHttp } from "./groups/GroupsHttp.ts";
+import { PublicGroupsHttp } from "./groups/PublicGroupsHttp.ts";
 import { HiscoresHttp } from "./hiscores/HiscoresHttp.ts";
 import { ManifestHttp } from "./manifest/ManifestHttp.ts";
 import { EventLeaderboards } from "./metrics/EventLeaderboards.ts";
@@ -46,6 +48,7 @@ import * as RequestLog from "./platform/RequestLog.ts";
 import { UnknownRoutes } from "./platform/UnknownRoutes.ts";
 import { Profiles } from "./profiles/Profiles.ts";
 import { ProfilesHttp } from "./profiles/ProfilesHttp.ts";
+import { PublicAccountsHttp } from "./profiles/PublicAccountsHttp.ts";
 import * as PublicAccess from "./public/Access.ts";
 import { ApiKeys } from "./public/ApiKeys.ts";
 import { DocsPage } from "./public/DocsPage.ts";
@@ -64,17 +67,18 @@ const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
     ManifestHttp,
     MetricsHttp,
   ]),
-  Layer.provide([
-    EdgeCache.layer,
-    Site.SearchLimit.layer,
-    Site.Failures.layer,
-  ]),
+  Layer.provide([EdgeCache.layer, Site.SearchLimit.layer, Site.Failures.layer]),
 );
 
 const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
   openapiPath: "/v1/openapi.json",
 }).pipe(
-  Layer.provide(PublicClansHttp),
+  Layer.provide([
+    PublicAccountsHttp,
+    PublicClansHttp,
+    PublicGroupsHttp,
+    PublicDropRatesHttp,
+  ]),
   Layer.provide([
     EdgeCache.layer,
     PublicAccess.RateLimits.layer,

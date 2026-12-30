@@ -1,0 +1,9 @@
+GET /v1/groups/nobody
+404
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+content-type: application/json
+
+{"code": "NOT_FOUND", "error": "Group not found"}
+
+rate limit v1 for 192.0.2.1

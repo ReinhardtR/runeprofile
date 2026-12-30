@@ -19,9 +19,17 @@ const file = (text: string, type: string): File => ({
   type,
 });
 
+const MODEL = file("glTF of Alice", "model/gltf-binary");
+const PET_MODEL = file("glTF of her pet", "model/gltf-binary");
+
+const etagOf = (bytes: Uint8Array) => `"${sha(bytes).slice(0, 12)}"`;
+export const MODEL_ETAG = etagOf(MODEL.bytes);
+
 const newWorld = () => ({
   kv: new Map<string, string>(),
   bucket: new Map([
+    ["alice", MODEL],
+    ["alice-pet", PET_MODEL],
     [`clan-images/${LOGO}`, file("logo", "image/png")],
     [`clan-images/${BANNER}`, file("banner", "image/jpeg")],
   ]),
@@ -72,17 +80,15 @@ const KV = {
   },
 };
 
-const etagOf = (bytes: Uint8Array) => `"${sha(bytes).slice(0, 12)}"`;
-
 const BUCKET = {
-  get: async (key: string) => {
+  get: async (key: string, options?: { readonly onlyIf?: Headers }) => {
     const file = world.bucket.get(key);
     if (!file) return null;
-    return {
-      httpEtag: etagOf(file.bytes),
-      httpMetadata: { contentType: file.type },
-      body: new Response(file.bytes).body,
-    };
+    const httpEtag = etagOf(file.bytes);
+    const meta = { httpEtag, httpMetadata: { contentType: file.type } };
+    return options?.onlyIf?.get("if-none-match") === httpEtag
+      ? meta
+      : { ...meta, body: new Response(file.bytes).body };
   },
   put: async (
     key: string,
@@ -103,12 +109,33 @@ const limiter = (name: string) => ({
   },
 });
 
+const HISCORES = {
+  skills: [{ id: 1, name: "Attack", rank: 9, level: 73, xp: 1_000_000 }],
+  activities: [{ id: 1, name: "Zulrah", rank: 9, score: 510 }],
+};
+
+const answerFrom = ({ hostname, searchParams }: URL) => {
+  if (!hostname.endsWith("runescape.com")) return null;
+  const player = searchParams.get("player");
+  if (player === "Nobody") return new Response("", { status: 404 });
+  if (player === "Broken") return new Response("", { status: 503 });
+  return Response.json(HISCORES);
+};
+
+const callElsewhere = async (url: URL, { method }: RequestInit) => {
+  note(`${method} ${url.href}`);
+  const answer = answerFrom(url);
+  if (!answer) throw new Error(`Unexpected call to ${url.href}`);
+  return answer;
+};
+
 /** Only what our code uses of it. */
 export const envOf = (databaseUrl: string) =>
   ({
     HYPERDRIVE: { connectionString: databaseUrl },
     KV,
     BUCKET,
+    SEARCH_RATE_LIMIT: limiter("search"),
     V1_RATE_LIMIT: limiter("v1"),
     V1_RATE_LIMIT_KEYED: limiter("v1 keyed"),
     V1_RATE_LIMIT_PARTNER: limiter("v1 partner"),
@@ -116,6 +143,7 @@ export const envOf = (databaseUrl: string) =>
 
 export const standIn = () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  vi.stubGlobal("fetch", callElsewhere);
   vi.stubGlobal("caches", {
     open: async (name: string) => ({
       match: async (url: string) => world.edge.get(`${name} ${url}`)?.clone(),

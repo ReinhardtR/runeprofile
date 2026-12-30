@@ -65,7 +65,10 @@ export const ProfilesHttp = HttpApiBuilder.group(
           .pipe(Effect.catchTag("AccountNotFound", () => syncFirst()));
       }),
 
-      activities: Effect.fnUntraced(function* ({ params: { username }, query }) {
+      activities: Effect.fnUntraced(function* ({
+        params: { username },
+        query,
+      }) {
         yield* log({ username });
         return toActivities(
           yield* activities.ofPlayer(username, { ...query, ...NEWEST_FIRST }),
@@ -77,7 +80,10 @@ export const ProfilesHttp = HttpApiBuilder.group(
         return yield* profiles.account(id);
       }),
 
-      accountActivities: Effect.fnUntraced(function* ({ params: { id }, query }) {
+      accountActivities: Effect.fnUntraced(function* ({
+        params: { id },
+        query,
+      }) {
         yield* log({ account_id: id });
         return toActivities(
           yield* activities.ofAccount(id, { ...query, ...NEWEST_FIRST }),

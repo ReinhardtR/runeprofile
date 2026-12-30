@@ -48,7 +48,7 @@ export class SearchLimit extends HttpApiMiddleware.Service<SearchLimit>()(
     Effect.gen(function* () {
       const limiters = yield* RateLimiters;
       return SearchLimit.of((answer, { group, endpoint }) =>
-        group.identifier === "profiles" && endpoint.name === "search"
+        group.identifier === "profiles" && endpoint.identifier === "search"
           ? Effect.gen(function* () {
               const request = yield* HttpServerRequest.HttpServerRequest;
               return (yield* limiters.allows("search", addressOf(request)))

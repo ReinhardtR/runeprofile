@@ -1,4 +1,4 @@
-import { Effect, Option, Schema, Tuple } from "effect";
+import { Effect, Schema, Tuple } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 import { AccountType } from "@runeprofile/domain/Account";
@@ -64,7 +64,7 @@ const FIRST_PAGE = 1;
 const PageNumber = Schema.Int.check(
   Schema.isBetween({ minimum: FIRST_PAGE, maximum: 1000 }),
 ).pipe(
-  Schema.catchDecoding(() => Effect.succeed(Option.some(FIRST_PAGE))),
+  Schema.catchDecoding(() => Effect.succeedSome(FIRST_PAGE)),
   Schema.withDecodingDefaultTypeKey(Effect.succeed(FIRST_PAGE)),
 );
 

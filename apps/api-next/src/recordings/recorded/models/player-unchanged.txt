@@ -1,0 +1,6 @@
+GET /profiles/models/alice?again
+304
+cache-control: public, max-age=0, s-maxage=60
+content-type: model/gltf-binary
+etag: "255924ffa333"
+vary: Origin

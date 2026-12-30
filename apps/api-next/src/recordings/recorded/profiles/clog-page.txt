@@ -1,0 +1,21 @@
+GET /profiles/alice/collection-log/zulrah
+200
+cache-control: public, max-age=0, s-maxage=10
+content-type: application/json
+vary: Origin
+
+{
+  "counters": [
+    {"label": "Zulrah kills", "shortLabel": "KC", "type": "kc", "value": 499}
+    {"label": "Personal Best", "shortLabel": "PB", "type": "pb", "value": 55.2}
+  ]
+  "items": [
+    {"id": 12921, "quantity": 1}
+    {"id": 13200, "quantity": 0}
+    … 8 more <260 characters, 9d309c87204e>
+  ]
+  "logCounters": [{"label": "Zulrah kills", "shortLabel": "KC", "type": "kc", "value": 499}]
+  "name": "Zulrah"
+}
+
+edge cache put clog-page

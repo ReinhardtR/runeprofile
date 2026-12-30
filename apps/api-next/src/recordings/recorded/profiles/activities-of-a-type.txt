@@ -1,0 +1,17 @@
+GET /profiles/alice/activities?activityTypes=level_up,nonsense
+200
+content-type: application/json
+vary: Origin
+
+{
+  "activities": [
+    {
+      "createdAt": "2026-01-14 12:00:00"
+      "data": {"level": 99, "name": "Attack"}
+      "id": "00000005-0000-4000-8000-000000000000"
+      "type": "level_up"
+    }
+  ]
+  "hasMore": false
+  "nextCursor": null
+}

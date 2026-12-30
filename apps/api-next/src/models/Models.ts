@@ -1,15 +1,12 @@
 import { Context, Effect, Layer, Option } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { type Headers, HttpServerResponse } from "effect/http";
 
 import { Bucket } from "../platform/Bucket.ts";
 
 type Serve = (
   username: string,
-) => Effect.Effect<
-  Option.Option<HttpServerResponse.HttpServerResponse>,
-  never,
-  HttpServerRequest.HttpServerRequest
->;
+  headers: Headers.Headers,
+) => Effect.Effect<Option.Option<HttpServerResponse.HttpServerResponse>>;
 
 /** The 3D models that players upload. */
 export class Models extends Context.Service<
@@ -25,9 +22,11 @@ export class Models extends Context.Service<
     Effect.gen(function* () {
       const bucket = yield* Bucket;
 
-      const serve = Effect.fn("Models.serve")(function* (key: string) {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const found = yield* bucket.getIfChanged(key, request.headers);
+      const serve = Effect.fn("Models.serve")(function* (
+        key: string,
+        asked: Headers.Headers,
+      ) {
+        const found = yield* bucket.getIfChanged(key, asked);
         return Option.map(found, (model) => {
           const headers = {
             etag: model.httpEtag,
@@ -42,8 +41,10 @@ export class Models extends Context.Service<
       });
 
       return Models.of({
-        servePlayer: (username) => serve(username.toLowerCase()),
-        servePet: (username) => serve(`${username.toLowerCase()}-pet`),
+        servePlayer: (username, headers) =>
+          serve(username.toLowerCase(), headers),
+        servePet: (username, headers) =>
+          serve(`${username.toLowerCase()}-pet`, headers),
       });
     }),
   );

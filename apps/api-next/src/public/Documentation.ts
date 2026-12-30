@@ -1,7 +1,9 @@
-import { Predicate, Record } from "effect";
+import { Predicate, Record, Schema } from "effect";
 import { OpenApi } from "effect/http-api";
 
 import { ActivityType } from "@runeprofile/domain/Activity";
+
+export const Timestamp = Schema.String.annotate({ format: "date-time" });
 
 /**
  * A query holds only text, so that is what Effect documents. These say what the
@@ -89,5 +91,11 @@ const allowMoreFields = (value: unknown): unknown => {
 export const publicDocs = OpenApi.annotations({
   servers: [{ url: "https://api.runeprofile.com", description: "Production" }],
   override: { security: [{}, { apiKey: [] }] },
-  transform: (spec) => Record.map(spec, allowMoreFields),
+  transform: ({ info, ...spec }) => ({
+    ...Record.map(spec, allowMoreFields),
+    info: {
+      ...info,
+      contact: { name: "RuneProfile", url: "https://runeprofile.com" },
+    },
+  }),
 });

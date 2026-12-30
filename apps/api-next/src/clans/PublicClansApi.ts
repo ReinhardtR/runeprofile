@@ -1,19 +1,22 @@
-import { Schema, Tuple } from "effect";
+import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 
 import { CachePolicy } from "@runeprofile/contract/CachePolicy";
 import {
-  ActivityTypes,
-  Time,
   isStorable,
   pageFields,
   pageQuery,
 } from "@runeprofile/contract/Paging";
 import { AccountType } from "@runeprofile/domain/Account";
-import { Activity } from "@runeprofile/domain/Activity";
 import { ClanLinks } from "@runeprofile/domain/Clan";
 
-import { activityFilters, page, parameters } from "../public/Documentation.ts";
+import {
+  MemberActivity,
+  activitiesOf,
+  activitiesParameters,
+  activitiesQuery,
+} from "../activities/PublicActivities.ts";
+import { page, parameters } from "../public/Documentation.ts";
 import { BadRequest, NotFound, withCode } from "../public/Errors.ts";
 
 const params = {
@@ -108,29 +111,7 @@ export const ClanHighlight = Schema.Union([
   .pipe(Schema.toTaggedUnion("kind"));
 export type ClanHighlight = typeof ClanHighlight.Type;
 
-/** An activity in a feed of more than one player. */
-export const MemberActivity = Activity.mapMembers(
-  Tuple.map(
-    Schema.fieldsAssign({
-      enriched: Schema.optional(
-        Schema.Record(Schema.String, Schema.String),
-      ).annotate({
-        description:
-          "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
-        examples: [{ itemName: "Twisted bow" }],
-      }),
-      createdAt: Schema.String.annotate({ format: "date-time" }),
-      account: Schema.Struct({
-        username: Schema.String,
-        accountType: AccountType,
-      }),
-    }),
-  ),
-);
-export type MemberActivity = typeof MemberActivity.Type;
-
 const membersLimit = { of: "members", max: 100, default: 50 };
-const activitiesLimit = { of: "activities", max: 50, default: 20 };
 
 export class PublicClansGroup extends HttpApiGroup.make("clans")
   .add(
@@ -149,16 +130,10 @@ export class PublicClansGroup extends HttpApiGroup.make("clans")
       .annotateMerge(parameters(page(membersLimit))),
     HttpApiEndpoint.get("activities", "/clans/:name/activities", {
       params,
-      query: {
-        ...pageQuery(activitiesLimit),
-        activityTypes: Schema.optionalKey(ActivityTypes),
-        from: Schema.optionalKey(Time),
-        to: Schema.optionalKey(Time),
-      },
-      success: Schema.Struct({
-        activities: Schema.Array(MemberActivity),
-        ...pageFields("activities"),
-      }).annotate({ identifier: "ClanActivitiesResponse" }),
+      query: activitiesQuery,
+      success: activitiesOf(MemberActivity).annotate({
+        identifier: "ClanActivitiesResponse",
+      }),
       error: errors,
     })
       .annotateMerge(
@@ -167,9 +142,7 @@ export class PublicClansGroup extends HttpApiGroup.make("clans")
           description: "Returns a paginated feed of recent clan activities.",
         }),
       )
-      .annotateMerge(
-        parameters({ ...page(activitiesLimit), ...activityFilters }),
-      ),
+      .annotateMerge(activitiesParameters),
     HttpApiEndpoint.get("highlights", "/clans/:name/highlights", {
       params,
       success: Schema.Struct({ data: Schema.Array(ClanHighlight) }).annotate({
