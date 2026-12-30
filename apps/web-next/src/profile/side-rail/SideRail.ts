@@ -43,7 +43,7 @@ const Message = UiSchema.TaggedEnum({
   PressedSearch: {},
 });
 
-const BUTTON = `${buttonClass({ size: "none" })} relative size-14 shrink-0`;
+const BUTTON = `${buttonClass({ variant: "none", size: "none" })} relative size-14 shrink-0`;
 const PLAIN = "bg-accent hover:bg-secondary";
 
 const Cover = <M>(h: Html.H<M>, icon: ReturnType<typeof CloseIcon<M>>) =>
@@ -184,7 +184,7 @@ export const SideRail = Html.component({
                 .class(
                   "bg-primary hover:bg-secondary hover:text-secondary-foreground",
                 )
-                .children(DiscordIcon(h).class("size-12")),
+                .children(DiscordIcon(h).class("size-6")),
               Link("patreon", { href: PATREON_URL, ...newTab })
                 .class("bg-secondary hover:bg-secondary/80")
                 .children(PatreonIcon(h).class("size-6")),

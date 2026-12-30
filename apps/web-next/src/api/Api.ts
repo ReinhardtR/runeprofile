@@ -1,3 +1,4 @@
+import defaultModelUrl from "#assets/default-player-model.glb?url";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -44,6 +45,8 @@ export class Api extends Context.Service<
     readonly petModel: (
       username: string,
     ) => Effect.Effect<Option.Option<ArrayBuffer>, ApiUnavailable>;
+    /** For players whose own model isn't there. */
+    readonly defaultModel: Effect.Effect<ArrayBuffer, ApiUnavailable>;
     readonly hiscores: (options: {
       readonly username: string;
       readonly leaderboard: string;
@@ -113,6 +116,13 @@ export class Api extends Context.Service<
         model(`/profiles/models/${path(username)}/pet`),
       );
 
+      const defaultModel = cdn.get(defaultModelUrl).pipe(
+        Effect.flatMap(HttpClientResponse.filterStatusOk),
+        Effect.flatMap((response) => response.arrayBuffer),
+        unavailable,
+        Effect.withSpan("Api.defaultModel"),
+      );
+
       const hiscores = Effect.fn("Api.hiscores")(function* (options: {
         readonly username: string;
         readonly leaderboard: string;
@@ -163,6 +173,7 @@ export class Api extends Context.Service<
         profile,
         playerModel,
         petModel,
+        defaultModel,
         hiscores,
         activities,
         search,

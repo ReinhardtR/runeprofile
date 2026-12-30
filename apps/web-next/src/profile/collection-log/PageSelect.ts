@@ -70,13 +70,15 @@ export const PageSelect = Html.component({
               ChevronDownIcon(h).class("ml-1 size-6"),
             ),
           popover
-            .positioner(h.div)
+            .portal(h.div)
             ?.class("popup-layer")
             .children(
-              popover
-                .popup(h.div)
-                .class(popupBox, "w-(--anchor-width) overflow-hidden")
-                .children(PageSearch(h, { query, items: h.props.items })),
+              popover.positioner(h.div).children(
+                popover
+                  .popup(h.div)
+                  .class(popupBox, "w-(--anchor-width) overflow-hidden")
+                  .children(PageSearch(h, { query, items: h.props.items })),
+              ),
             ),
         ),
     }),

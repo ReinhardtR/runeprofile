@@ -31,8 +31,9 @@ export const Popup = Html.component({
         RequestedClose: () => PopupMessage.Requested({ isOpen: false }),
         Settled: () => undefined,
       },
-      parts: ({ trigger, positioner, popup }) => ({
+      parts: ({ trigger, portal, positioner, popup }) => ({
         trigger,
+        portal,
         positioner,
         popup,
       }),

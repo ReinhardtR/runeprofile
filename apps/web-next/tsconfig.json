@@ -5,7 +5,8 @@
     "moduleResolution": "bundler",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "resolveJsonModule": true,
-    // @runeprofile/runescape is checked along, and isn't written for these yet.
+    // The shared packages are checked along, and aren't written for these yet.
+    "erasableSyntaxOnly": false,
     "verbatimModuleSyntax": false,
     "exactOptionalPropertyTypes": false,
     "types": ["vite/client", "effect/ui/html/HtmlServerViteDocument"]

@@ -108,4 +108,4 @@ export const queries = Layer.mergeAll(
   ListActivities.layer,
   SearchPlayers.layer,
   GetItemAtlas.layer,
-).pipe(Layer.provide(Api.layer));
+).pipe(Layer.provideMerge(Api.layer));

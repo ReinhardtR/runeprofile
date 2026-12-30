@@ -1,6 +1,7 @@
 import type { PanelTheme } from "@runeprofile/runescape";
 
-import { Dice, OUTSET, Relief } from "./relief.ts";
+import { Dice } from "../dice.ts";
+import { OUTSET, Relief } from "./relief.ts";
 import { PANEL_FRAMES } from "./themes.ts";
 
 /** Drawn at three times its size, so it's sharp on every screen. */

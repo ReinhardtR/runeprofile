@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Popover } from "effect/ui/kit";
 
 import { SUPPORTER_BADGES, type SupporterBadge } from "@runeprofile/runescape";
 
@@ -9,6 +8,7 @@ import { Profile } from "../../api/Profile.ts";
 import { DetailList } from "../../components/DetailList.ts";
 import { GameIcon } from "../../components/GameIcon.ts";
 import { Panel } from "../../components/Panel.ts";
+import { Popup, popupBox } from "../../components/Popup.ts";
 import { Tips } from "../../components/Tips.ts";
 import { InfoIcon, PauseIcon, PlayIcon } from "../../components/icons.ts";
 import { accountTypeIcon, clanRankIcon } from "../../components/sprites.ts";
@@ -16,6 +16,7 @@ import { formatDate, formatRelativeTime } from "../../format/dates.ts";
 import { SaveFlag, savedFlag } from "../../settings/flags.ts";
 import { BadgeImage, badgeSpace } from "../../supporter/BadgeImage.ts";
 import { StyledName } from "../../supporter/StyledName.ts";
+import { PlayerScene } from "./scene/PlayerScene.ts";
 
 const ANIMATION = "character-animation";
 
@@ -30,7 +31,6 @@ const OVERLAY =
 const Message = UiSchema.TaggedEnum({
   LoadedAnimation: { isAnimating: Schema.Boolean },
   ClickedAnimation: {},
-  RequestedDates: { isOpen: Schema.Boolean },
 });
 
 const Name = <M>(h: Html.H<M>, { username, accountType, perks }: Profile) =>
@@ -126,11 +126,10 @@ export const CharacterCard = Html.component({
   props: Schema.Struct({ profile: Profile }),
   model: Schema.Struct({
     isAnimating: Schema.Boolean,
-    isShowingDates: Schema.Boolean,
   }),
   message: Message,
 }).make({
-  init: () => ({ isAnimating: true, isShowingDates: false }),
+  init: () => ({ isAnimating: true }),
   update: {
     LoadedAnimation: ($, { isAnimating }) => $.evolve({ isAnimating }),
     ClickedAnimation: ($) => {
@@ -139,14 +138,13 @@ export const CharacterCard = Html.component({
         SaveFlag.make({ flag: ANIMATION, isOn: isAnimating }),
       );
     },
-    RequestedDates: ($, { isOpen }) => $.evolve({ isShowingDates: isOpen }),
   },
   subscriptions: () => [
     savedFlag(ANIMATION, (isAnimating) =>
       Message.LoadedAnimation({ isAnimating }),
     ),
   ],
-  view: (h, { isAnimating, isShowingDates }) => {
+  view: (h, { isAnimating }) => {
     const { profile } = h.props;
     const animationLabel = isAnimating ? "Pause animation" : "Play animation";
     return Panel(h, { name: "character", theme: profile.perks?.panelTheme })
@@ -157,9 +155,15 @@ export const CharacterCard = Html.component({
           "absolute inset-[7px] bg-[radial-gradient(ellipse_72%_66%_at_50%_52%,rgb(255_255_255/0.0175),transparent_45%,rgb(0_0_0/0.25))]",
         ),
         Name(h, profile),
-        h.div
-          .class("relative min-h-0 flex-1")
-          .children(h.div.class("profile-unscaled absolute inset-0")),
+        h.div.class("relative min-h-0 flex-1").children(
+          h.div.class("profile-unscaled absolute inset-0").children(
+            PlayerScene(h, {
+              username: profile.username,
+              backdrop: profile.perks?.backdrop,
+              isAnimating,
+            }),
+          ),
+        ),
         h.div
           .class("absolute bottom-4 left-4 z-20 flex flex-col gap-y-1")
           .children(
@@ -183,13 +187,8 @@ export const CharacterCard = Html.component({
                     .children(tips.popup(h.div).children(animationLabel)),
                 ),
             }),
-            Popover(h, {
-              props: { open: isShowingDates, side: "top", sideOffset: 4 },
-              onEmit: {
-                RequestedOpen: () => Message.RequestedDates({ isOpen: true }),
-                RequestedClose: () => Message.RequestedDates({ isOpen: false }),
-                Settled: () => undefined,
-              },
+            Popup(h, {
+              props: { side: "top" },
               view: (popover) =>
                 h.div.class("contents").children(
                   popover
@@ -198,26 +197,26 @@ export const CharacterCard = Html.component({
                     .class(OVERLAY, "cursor-pointer p-1")
                     .children(InfoIcon(h).class("size-4")),
                   popover
-                    .positioner(h.div)
+                    .portal(h.div)
                     ?.class("popup-layer")
                     .children(
-                      popover
-                        .popup(h.div)
-                        .class(
-                          "popup w-[260px] rounded-md border bg-popover px-2.5 py-1.5 text-popover-foreground shadow-md outline-none",
-                        )
-                        .children(
-                          DetailList(h, [
-                            {
-                              label: "Created",
-                              value: formatDate(profile.createdAt),
-                            },
-                            {
-                              label: "Updated",
-                              value: formatRelativeTime(profile.updatedAt),
-                            },
-                          ]),
-                        ),
+                      popover.positioner(h.div).children(
+                        popover
+                          .popup(h.div)
+                          .class(popupBox, "w-[260px] px-2.5 py-1.5")
+                          .children(
+                            DetailList(h, [
+                              {
+                                label: "Created",
+                                value: formatDate(profile.createdAt),
+                              },
+                              {
+                                label: "Updated",
+                                value: formatRelativeTime(profile.updatedAt),
+                              },
+                            ]),
+                          ),
+                      ),
                     ),
                 ),
             }),

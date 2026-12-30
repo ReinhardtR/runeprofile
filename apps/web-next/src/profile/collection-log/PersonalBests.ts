@@ -77,19 +77,21 @@ export const ExtraPersonalBests = <M>(
           )
           .children(TimerIcon(h).class("size-4"), "PBs"),
         popup
-          .positioner(h.div)
+          .portal(h.div)
           ?.class("popup-layer")
           .children(
-            popup
-              .popup(h.div)
-              .class(
-                popupBox,
-                "p-2 font-runescape text-xl leading-none text-osrs-orange solid-text-shadow",
-              )
-              .children(
-                PersonalBests(h, personalBests),
-                table && Table(h, table),
-              ),
+            popup.positioner(h.div).children(
+              popup
+                .popup(h.div)
+                .class(
+                  popupBox,
+                  "p-2 font-runescape text-xl leading-none text-osrs-orange solid-text-shadow",
+                )
+                .children(
+                  PersonalBests(h, personalBests),
+                  table && Table(h, table),
+                ),
+            ),
           ),
       ),
   });
