@@ -8,7 +8,7 @@ const EDGES = [
   "apps/*/src/client.ts",
   "**/*.test.ts",
   "**/testing/**",
-  "**/scripts/**",
+  "{apps,packages}/*/scripts/**",
 ];
 
 export default defineConfig({
@@ -22,7 +22,8 @@ export default defineConfig({
     "packages/runescape/**",
     "packages/image-renderer/**",
     "packages/model-renderer/**",
-    "scripts/**",
+    "scripts/ts-scripts/**",
+    "scripts/item-icons/**",
   ],
   options: { typeAware: true },
   rules: {
