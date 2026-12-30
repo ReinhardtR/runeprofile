@@ -34,7 +34,7 @@ const REAL_ITEMS: ReadonlyMap<number, number> = new Map([
   [29992, 29990], // Alchemist's amulet
   [30805, 30803], // Dossier
 ]);
-const OUR_ITEMS: ReadonlyMap<number, number> = new Map(
+export const OUR_ITEMS: ReadonlyMap<number, number> = new Map(
   [...REAL_ITEMS].map(([ours, real]) => [real, ours]),
 );
 
