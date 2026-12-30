@@ -31,8 +31,9 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
         return Effect.gen(function* () {
           const background = yield* Background;
           const log = yield* RequestLog;
-          const { originalUrl: url } =
+          const { method, originalUrl: url } =
             yield* HttpServerRequest.HttpServerRequest;
+          if (method !== "GET") return yield* answer;
           const open = Effect.tryPromise(() => caches.open(policy.cache));
 
           const cached = yield* open.pipe(
@@ -55,7 +56,7 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
                   status: 304,
                   headers: cached.headers,
                 })
-              : HttpServerResponse.fromWeb(cached);
+              : HttpServerResponse.fromWeb(cached, { raw: true });
           }
 
           yield* log.add({ cache_status: "miss" });

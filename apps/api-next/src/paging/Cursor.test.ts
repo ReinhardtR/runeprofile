@@ -5,51 +5,47 @@ import { Timestamp } from "@runeprofile/database";
 
 import { ActivityCursor, MemberCursor } from "./Cursor.ts";
 
-describe("MemberCursor", () => {
-  const codec = Schema.toCodecJson(MemberCursor);
+const id = "00000004-0000-4000-8000-0000000000ff";
+const madeUp = (place: unknown) =>
+  Schema.encodeSync(Schema.StringFromBase64Url)(JSON.stringify(place));
 
+describe("MemberCursor", () => {
   it.each([
-    ["r-3i_u-A%20b%5Fc-%C3%A9", { rank: 126, username: "A b_c-é" }],
-    ["r--1_u-zezima", { rank: -1, username: "zezima" }],
-  ])("%s", (text, cursor) => {
-    assert.strictEqual(Schema.encodeSync(codec)(cursor), text);
-    assert.deepStrictEqual(Schema.decodeSync(codec)(text), cursor);
+    { rank: 126, username: "A b_c-é" },
+    { rank: -1, username: "Example" },
+  ])("%j", (place) => {
+    const text = Schema.encodeSync(MemberCursor)(place);
+    assert.match(text, /^[\w-]+$/);
+    assert.deepStrictEqual(Schema.decodeSync(MemberCursor)(text), place);
   });
 
-  it.each(["", "r-3i", "u-Alice", "r-3i_u-", "r-!_u-Alice", "r-3i_u-%E0"])(
-    "refuses %j",
-    (text) => {
-      const exit = Schema.decodeExit(codec)(text);
-      assert.isTrue(Exit.isFailure(exit));
-    },
-  );
+  it.each([
+    "nope",
+    madeUp({ rank: 1 }),
+    madeUp({ rank: 1, username: "" }),
+    madeUp({ rank: 1, username: "\0" }),
+    madeUp({ rank: 2 ** 31, username: "Example" }),
+  ])("refuses %j", (text) => {
+    assert.isTrue(Exit.isFailure(Schema.decodeExit(MemberCursor)(text)));
+  });
 });
 
 describe("ActivityCursor", () => {
-  const codec = Schema.toCodecJson(ActivityCursor);
-
-  it.each([
-    [
-      "t-heuc2icf9c_i-000006e9qgIBwlETwRC52V",
-      "2026-01-14 12:00:00.123456",
-      "00000004-0000-4000-8000-0000000000ff",
-    ],
-    [
-      "t-heuc2ibx5s_i-7n42DGM5PW9UTFKxP3NWYh",
-      "2026-01-14 12:00:00.1",
-      "ffffffff-ffff-4fff-bfff-ffffffffffff",
-    ],
-  ])("%s", (text, time, id) => {
-    const cursor = { at: Timestamp.Timestamp.make(time), id };
-    assert.strictEqual(Schema.encodeSync(codec)(cursor), text);
-    assert.deepStrictEqual(Schema.decodeSync(codec)(text), cursor);
-  });
-
-  it.each(["t-heuc2icf9c", "t-heuc2icf9c_i-short", "i-000006e9qgIBwlETwRC52V"])(
-    "refuses %j",
-    (text) => {
-      const exit = Schema.decodeExit(codec)(text);
-      assert.isTrue(Exit.isFailure(exit));
+  it.each(["2026-01-14 12:00:00.123456", "2026-01-14 12:00:00.1"])(
+    "keeps the microseconds of %s",
+    (time) => {
+      const place = { at: Timestamp.Timestamp.make(time), id };
+      const text = Schema.encodeSync(ActivityCursor)(place);
+      assert.deepStrictEqual(Schema.decodeSync(ActivityCursor)(text), place);
     },
   );
+
+  it.each([
+    madeUp({ at: "2026-02-31", id }),
+    madeUp({ at: -1, id }),
+    madeUp({ at: 1e300, id }),
+    madeUp({ at: 1, id: "short" }),
+  ])("refuses %j", (text) => {
+    assert.isTrue(Exit.isFailure(Schema.decodeExit(ActivityCursor)(text)));
+  });
 });

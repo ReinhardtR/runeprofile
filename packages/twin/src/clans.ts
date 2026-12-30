@@ -1,12 +1,18 @@
 import { Effect, Predicate, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Twin } from "./Twin.ts";
+import { type Sides, Twin } from "./Twin.ts";
+import type { Answer } from "./differences.ts";
 
 const Cursors = Schema.Struct({
   nextCursor: Schema.NullOr(Schema.String),
   prevCursor: Schema.NullOr(Schema.String),
 });
+
+const cursorOf = ({ body }: Answer, direction: "next" | "prev") =>
+  Predicate.isReadonlyObject(body) && "nextCursor" in body
+    ? Schema.decodeUnknownSync(Cursors)(body)[`${direction}Cursor`]
+    : null;
 
 /** Some pages forwards, and then back to the first. */
 const walk = Effect.fnUntraced(function* (
@@ -15,27 +21,27 @@ const walk = Effect.fnUntraced(function* (
   pages: number,
 ) {
   const twin = yield* Twin;
-  const read = (cursor: string | null, direction: "next" | "prev") =>
-    twin
-      .get(
-        kind,
-        cursor === null
-          ? path
-          : `${path}&direction=${direction}&cursor=${encodeURIComponent(cursor)}`,
-      )
-      .pipe(
-        Effect.map(({ body }) =>
-          Predicate.isReadonlyObject(body) && "nextCursor" in body
-            ? Schema.decodeUnknownSync(Cursors)(body)
-            : { nextCursor: null, prevCursor: null },
-        ),
-      );
+  const turn = (from: Sides<Answer>, direction: "next" | "prev") => {
+    const before = cursorOf(from.before, direction);
+    const after = cursorOf(from.after, direction);
+    const to = (cursor: string) =>
+      `${path}&direction=${direction}&cursor=${encodeURIComponent(cursor)}`;
+    return before === null || after === null
+      ? Effect.succeed(null)
+      : twin.get(kind, { before: to(before), after: to(after) });
+  };
 
-  let page = yield* read(null, "next");
-  for (let i = 1; i < pages && page.nextCursor !== null; i++) {
-    page = yield* read(page.nextCursor, "next");
+  let page = yield* twin.get(kind, path);
+  for (let i = 1; i < pages; i++) {
+    const next = yield* turn(page, "next");
+    if (next === null) break;
+    page = next;
   }
-  while (page.prevCursor !== null) page = yield* read(page.prevCursor, "prev");
+  for (;;) {
+    const previous = yield* turn(page, "prev");
+    if (previous === null) break;
+    page = previous;
+  }
 });
 
 const visitClan = Effect.fnUntraced(function* (clan: string) {

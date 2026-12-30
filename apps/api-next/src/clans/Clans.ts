@@ -2,12 +2,19 @@ import { Context, type DateTime, Effect, Layer, Option } from "effect";
 
 import type { Member } from "@runeprofile/contract/site/Clans";
 import type { InvalidCursor } from "@runeprofile/contract/site/Errors";
-import type { ActivityType } from "@runeprofile/domain/Activity";
+import type { Activity, ActivityType } from "@runeprofile/domain/Activity";
 import type { ClanPage } from "@runeprofile/domain/Clan";
 
 import { ActivityCursor, MemberCursor } from "../paging/Cursor.ts";
 import { type Page, type PageQuery, readPage } from "../paging/Page.ts";
 import * as ClansSql from "./ClansSql.ts";
+
+export interface FeedItem extends ClansSql.FeedRow {
+  readonly activity: Activity;
+}
+
+const isKnown = (row: ClansSql.FeedRow): row is FeedItem =>
+  row.activity !== null;
 
 interface ActivitiesQuery extends PageQuery {
   /** Nothing for all of them. */
@@ -33,7 +40,7 @@ export class Clans extends Context.Service<
     readonly activities: (
       clan: string,
       query: ActivitiesQuery,
-    ) => Effect.Effect<Page<ClansSql.FeedRow>, InvalidCursor>;
+    ) => Effect.Effect<Page<FeedItem>, InvalidCursor>;
   }
 >()("runeprofile/Clans") {
   static readonly layer = Layer.effect(
@@ -74,7 +81,12 @@ export class Clans extends Context.Service<
                 ...request,
               }),
             cursorOf: ({ id, addedAt }) => ({ id, at: addedAt }),
-          }),
+          }).pipe(
+            Effect.map((page) => ({
+              ...page,
+              rows: page.rows.filter(isKnown),
+            })),
+          ),
       );
 
       return Clans.of({

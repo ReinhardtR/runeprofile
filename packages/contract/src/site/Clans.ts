@@ -44,7 +44,7 @@ export const ClanActivity = Activity.mapMembers(
       id: Schema.String,
       createdAt: Schema.String,
       /** Of a valuable drop. The list of names is too big for the browser. */
-      itemName: Schema.optional(Schema.String),
+      itemName: Schema.optionalKey(Schema.String),
       account: Schema.Struct({
         username: Schema.String,
         accountType: AccountType,

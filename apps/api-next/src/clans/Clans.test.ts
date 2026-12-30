@@ -268,4 +268,27 @@ describe("activities", () => {
       assert.deepStrictEqual(yield* read({ from: day2, to: day2 }), [uuid(2)]);
     }).pipe(onOwnDatabase),
   );
+
+  it.effect("skip one we don't know, without losing the next page", () =>
+    Effect.gen(function* () {
+      yield* insertMember("Alice");
+      yield* Effect.forEach(
+        [
+          { ...levelUp, id: uuid(5), by: "Alice", at },
+          { type: "new_type", data: {}, id: uuid(4), by: "Alice", at },
+          { ...drop, data: { value: null }, id: uuid(3), by: "Alice", at },
+          { ...levelUp, id: uuid(2), by: "Alice", at },
+          { ...levelUp, id: uuid(1), by: "Alice", at },
+        ],
+        insertActivity,
+      );
+      const clans = yield* Clans;
+
+      const { there } = yield* readBothWays(
+        (page) => clans.activities("The Pax", page),
+        ({ id }) => id,
+      );
+      assert.deepStrictEqual(there, [[uuid(5)], [uuid(2)], [uuid(1)]]);
+    }).pipe(onOwnDatabase),
+  );
 });

@@ -9,8 +9,7 @@ import { itemNameOf } from "@runeprofile/domain/ItemNames";
 import { BadRequest, NotFound } from "../public/Errors.ts";
 import { PublicApi } from "../public/PublicApi.ts";
 import { ClanMoments } from "./ClanMoments.ts";
-import { Clans } from "./Clans.ts";
-import type { FeedRow } from "./ClansSql.ts";
+import { Clans, type FeedItem } from "./Clans.ts";
 import type { ClanHighlight, MemberActivity } from "./PublicClansApi.ts";
 
 const invalidCursor = () => new BadRequest({ error: "Invalid cursor" });
@@ -55,9 +54,13 @@ const toHighlight: (moment: ClanMoment) => ClanHighlight = ClanMoment.match({
   }),
 });
 
-const toActivity = (activity: FeedRow): MemberActivity => {
+const toActivity = ({ activity, ...row }: FeedItem): MemberActivity => {
   const enriched = namesOf(activity);
-  return Record.isEmptyRecord(enriched) ? activity : { ...activity, enriched };
+  return {
+    ...row,
+    ...activity,
+    ...(Record.isEmptyRecord(enriched) ? {} : { enriched }),
+  };
 };
 
 export const PublicClansHttp = HttpApiBuilder.group(

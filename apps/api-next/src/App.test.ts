@@ -83,6 +83,30 @@ describe("what Postgres can't read", () => {
   }
 });
 
+describe("a path that isn't exactly ours", () => {
+  for (const path of [
+    "/v1/docs/",
+    "/v1//docs",
+    "/V1/docs",
+    "/v1/docs;x",
+    "/clans/a/nope",
+  ]) {
+    it(`doesn't exist: ${path}`, async () => {
+      assert.strictEqual((await send(path)).status, 404);
+    });
+  }
+
+  it("can be encoded", async () => {
+    assert.strictEqual((await send("/v1/%64ocs")).status, 200);
+  });
+
+  it("can have a name that is too long", async () => {
+    const { status, body } = await send(`/clans/${"a".repeat(5000)}`);
+    assert.strictEqual(status, 400);
+    assert.deepInclude(body, { name: "ZodError" });
+  });
+});
+
 describe("the log", () => {
   it("has what is wrong with a request, but no secrets", async () => {
     const { lines } = await send("/clans/nobody?limit=1000");

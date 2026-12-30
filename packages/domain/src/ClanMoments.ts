@@ -6,7 +6,7 @@ import { isPet } from "@runeprofile/runescape/pets";
 import { AccountId } from "./Account.ts";
 import { Activity } from "./Activity.ts";
 import type { ClanMember, ClanMoment } from "./Clan.ts";
-import { droppedItemNameOf, itemNameOf } from "./ItemNames.ts";
+import { droppedItemNameOf, itemNameOf, named } from "./ItemNames.ts";
 
 const event = <Fields extends Schema.Struct.Fields>(
   activity: Schema.Struct<Fields>,
@@ -88,7 +88,7 @@ export const pickClanMoments = (
         member,
         value,
         itemId,
-        itemName: droppedItemNameOf(itemId),
+        ...named(droppedItemNameOf(itemId)),
       }),
     ),
     ...won(
@@ -104,7 +104,7 @@ export const pickClanMoments = (
         member,
         value: Math.round(rarityOf(itemId)),
         itemId,
-        itemName: itemNameOf(itemId),
+        ...named(itemNameOf(itemId)),
       }),
     ),
     ...won(
@@ -116,7 +116,7 @@ export const pickClanMoments = (
             Array.sortWith(events, (event) => event.data.value, highestFirst),
             ({ data }) => ({
               itemId: data.itemId,
-              itemName: droppedItemNameOf(data.itemId),
+              ...named(droppedItemNameOf(data.itemId)),
               value: data.value,
             }),
           ),
@@ -138,7 +138,7 @@ export const pickClanMoments = (
         kind: "new_pet",
         member,
         itemId,
-        itemName: itemNameOf(itemId),
+        ...named(itemNameOf(itemId)),
       }),
     ),
     ...won(

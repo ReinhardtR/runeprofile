@@ -8,7 +8,7 @@ import {
   Scope,
 } from "effect";
 import { Digest } from "effect/crypto";
-import { HttpRouter, HttpServer } from "effect/http";
+import { FindMyWay, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { RequestDatabase } from "@runeprofile/database";
@@ -88,6 +88,12 @@ type Work = Pick<ExecutionContext, "waitUntil">;
 export const make = (env: Env) => {
   const { handler } = HttpRouter.toWebHandler(app(env), {
     disableLogger: true,
+    // Otherwise "/clans/a;b" and "/CLANS/a" are the clan "a" too.
+    routerConfig: {
+      ...FindMyWay.strictConfig,
+      decodeStaticPath: true,
+      maxParamLength: 10_000,
+    },
   });
   const serve = Effect.fnUntraced(function* (request: IncomingRequest) {
     const scope = yield* Scope.make();

@@ -1,9 +1,9 @@
-import { Effect, Schema, Tuple } from "effect";
+import { Array, Effect, Predicate, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Direction } from "@runeprofile/contract/Paging";
 import { Member } from "@runeprofile/contract/site/Clans";
-import { Timestamp, orDie } from "@runeprofile/database";
+import { Timestamp, nullIfInvalid, orDie } from "@runeprofile/database";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/Account";
 import { Activity, ActivityType } from "@runeprofile/domain/Activity";
 import { CLAN_OWNER_RANK, ClanPage, ClanRank } from "@runeprofile/domain/Clan";
@@ -22,22 +22,19 @@ const player = {
 
 const MemberRow = Schema.Struct({ ...player, clan: Member.fields.clan });
 
-const FeedRow = Activity.mapMembers(
-  Tuple.map(
-    Schema.fieldsAssign({
-      id: Schema.String,
-      createdAt: Timestamp.Timestamp,
-      /** When it came into this feed. The feed is sorted by it. */
-      addedAt: Timestamp.Timestamp,
-      account: Schema.Struct({
-        ...player,
-        clanRank: Schema.NullOr(Schema.Finite),
-        clanIcon: Schema.NullOr(Schema.Finite),
-      }),
-    }),
-  ),
-);
-export type FeedRow = typeof FeedRow.Type;
+const FeedRow = Schema.Struct({
+  id: Schema.String,
+  createdAt: Timestamp.Timestamp,
+  /** When it came into this feed. The feed is sorted by it. */
+  addedAt: Timestamp.Timestamp,
+  activity: nullIfInvalid(Activity),
+  account: Schema.Struct({
+    ...player,
+    clanRank: Schema.NullOr(Schema.Finite),
+    clanIcon: Schema.NullOr(Schema.Finite),
+  }),
+});
+export interface FeedRow extends Schema.Schema.Type<typeof FeedRow> {}
 
 const MOMENT_TYPES = MomentEvent.discriminants;
 
@@ -163,9 +160,8 @@ export const make = Effect.gen(function* () {
         return sql`
           select
             activities.id,
-            activities.type,
-            activities.data,
             activities.created_at,
+            json_build_object('type', type, 'data', data) as activity,
             clan_activities.created_at as added_at,
             json_build_object(
               'username', username,
@@ -186,14 +182,15 @@ export const make = Effect.gen(function* () {
   );
 
   /** Newest first. */
-  const findMomentEvents = orDie(
-    SqlSchema.findAll({
-      Request: Schema.Struct({
-        clan: Schema.String,
-        since: Schema.DateTimeUtcFromString,
-      }),
-      Result: MomentEvent,
-      execute: ({ clan, since }) => sql`
+  const findMomentEvents = flow(
+    orDie(
+      SqlSchema.findAll({
+        Request: Schema.Struct({
+          clan: Schema.String,
+          since: Schema.DateTimeUtcFromString,
+        }),
+        Result: nullIfInvalid(MomentEvent),
+        execute: ({ clan, since }) => sql`
         select
           activities.id,
           account_id,
@@ -207,7 +204,9 @@ export const make = Effect.gen(function* () {
           and clan_activities.created_at >= ${since}::timestamp
         order by clan_activities.created_at desc, activity_id desc
       `,
-    }),
+      }),
+    ),
+    Effect.map(Array.filter(Predicate.isNotNull)),
   );
 
   const findMembersById = orDie(

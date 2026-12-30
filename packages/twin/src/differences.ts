@@ -28,6 +28,8 @@ const compare = (
   path: string,
 ): ReadonlyArray<string> => {
   if (Object.is(before, after)) return [];
+  // Written in another way now. Following them shows if they mean the same.
+  if (path.endsWith("Cursor") && before !== null && after !== null) return [];
   if (Array.isArray(before) && Array.isArray(after)) {
     return before.length === after.length
       ? before.flatMap((item, i) => compare(item, after[i], `${path}[]`))

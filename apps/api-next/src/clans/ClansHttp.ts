@@ -2,21 +2,24 @@ import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import type { ClanActivity } from "@runeprofile/contract/site/Clans";
-import { droppedItemNameOf } from "@runeprofile/domain/ItemNames";
+import { droppedItemNameOf, named } from "@runeprofile/domain/ItemNames";
 
 import { RequestLog } from "../platform/RequestLog.ts";
 import { Api } from "../site/Api.ts";
 import { ClanMoments } from "./ClanMoments.ts";
-import { Clans } from "./Clans.ts";
-import type { FeedRow } from "./ClansSql.ts";
+import { Clans, type FeedItem } from "./Clans.ts";
 
 const logClan = (clan: string) =>
   Effect.flatMap(RequestLog, (log) => log.add({ clan_name: clan }));
 
-const toActivity = ({ addedAt, ...activity }: FeedRow): ClanActivity =>
+const toActivity = ({ addedAt, activity, ...row }: FeedItem): ClanActivity =>
   activity.type === "valuable_drop"
-    ? { ...activity, itemName: droppedItemNameOf(activity.data.itemId) }
-    : activity;
+    ? {
+        ...row,
+        ...activity,
+        ...named(droppedItemNameOf(activity.data.itemId)),
+      }
+    : { ...row, ...activity };
 
 export const ClansHttp = HttpApiBuilder.group(
   Api,

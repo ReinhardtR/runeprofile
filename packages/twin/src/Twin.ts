@@ -13,12 +13,23 @@ export interface Visit {
   readonly after: number;
 }
 
+export interface Sides<A> {
+  readonly before: A;
+  readonly after: A;
+}
+
 /** The API of today and the new one, each on its own copy of the same data. */
 export class Twin extends Context.Service<
   Twin,
   {
-    /** Asks both, notes what is different, and gives today's answer. */
-    readonly get: (kind: string, path: string) => Effect.Effect<Answer>;
+    /**
+     * Asks both and notes what is different. A path with a cursor isn't the same
+     * for both, as each has its own.
+     */
+    readonly get: (
+      kind: string,
+      path: string | Sides<string>,
+    ) => Effect.Effect<Sides<Answer>>;
     readonly visits: ReadonlyArray<Visit>;
   }
 >()("runeprofile/Twin") {
@@ -53,21 +64,23 @@ export class Twin extends Context.Service<
 
         const get = Effect.fn("Twin.get")(function* (
           kind: string,
-          path: string,
+          path: string | Sides<string>,
         ) {
+          const paths =
+            typeof path === "string" ? { before: path, after: path } : path;
           // Everyone is someone else, so nobody runs into a rate limit.
           const n = yield* Ref.updateAndGet(visitors, (n) => n + 1);
           const visitor = `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
-          const before = yield* ask(urls.before + path, visitor);
-          const after = yield* ask(urls.after + path, visitor);
+          const before = yield* ask(urls.before + paths.before, visitor);
+          const after = yield* ask(urls.after + paths.after, visitor);
           visits.push({
             kind,
-            path,
+            path: paths.before,
             different: differences(before.answer, after.answer),
             before: before.time,
             after: after.time,
           });
-          return before.answer;
+          return { before: before.answer, after: after.answer };
         });
 
         return Twin.of({

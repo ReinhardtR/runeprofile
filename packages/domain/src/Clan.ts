@@ -37,8 +37,8 @@ export const ClanPage = Schema.Struct({
 });
 export interface ClanPage extends Schema.Schema.Type<typeof ClanPage> {}
 
-// JSON leaves out a name we don't know.
-const itemName = Schema.optional(Schema.String);
+/** Left out when we don't know it. */
+const itemName = Schema.optionalKey(Schema.String);
 
 /** A standout of the week. The item is the one to show. */
 export const ClanMoment = Schema.Union([
