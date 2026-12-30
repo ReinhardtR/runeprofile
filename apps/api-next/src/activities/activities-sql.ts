@@ -1,14 +1,13 @@
 import { Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Direction } from "@runeprofile/contract/paging";
 import { Timestamp, nullIfInvalid } from "@runeprofile/database";
 import { StoredAccountType } from "@runeprofile/domain/account";
-import { Activity, ActivityType } from "@runeprofile/domain/activity";
+import { Activity } from "@runeprofile/domain/activity";
 import { PerksOfSupport } from "@runeprofile/domain/perks";
 
-import { ActivityCursor } from "../paging/cursor.ts";
 import { support } from "../supporters/supporters-sql.ts";
+import { FeedRequest } from "./feed.ts";
 
 /** Whose activities. Capitals don't matter in a name. */
 export const Players = Schema.TaggedUnion({
@@ -46,14 +45,8 @@ export const make = Effect.gen(function* () {
   const find = flow(
     SqlSchema.findAll({
       Request: Schema.Struct({
+        ...FeedRequest.fields,
         players: Players,
-        /** None for all of them. */
-        types: Schema.Array(ActivityType),
-        from: Schema.NullOr(Schema.DateTimeUtcFromString),
-        to: Schema.NullOr(Schema.DateTimeUtcFromString),
-        cursor: Schema.NullOr(Schema.toType(ActivityCursor)),
-        direction: Direction,
-        limit: Schema.Int,
         offset: Schema.Int,
       }),
       Result: FeedRow,

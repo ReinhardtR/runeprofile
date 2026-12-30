@@ -5,13 +5,14 @@ import { Direction } from "@runeprofile/contract/paging";
 import { Member } from "@runeprofile/contract/site/clans";
 import { Timestamp, nullIfInvalid } from "@runeprofile/database";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
-import { Activity, ActivityType } from "@runeprofile/domain/activity";
+import { Activity } from "@runeprofile/domain/activity";
 import { CLAN_OWNER_RANK, ClanPage, ClanRank } from "@runeprofile/domain/clan";
 import { MomentEvent } from "@runeprofile/domain/clan-moments";
 import { PerksOfSupport } from "@runeprofile/domain/perks";
 
+import { FeedRequest } from "../activities/feed.ts";
 import { isNotBanned } from "../bans/bans-sql.ts";
-import { ActivityCursor, MemberCursor } from "../paging/cursor.ts";
+import { MemberCursor } from "../paging/cursor.ts";
 import { support } from "../supporters/supporters-sql.ts";
 
 const player = {
@@ -136,14 +137,8 @@ export const make = Effect.gen(function* () {
   const findActivities = flow(
     SqlSchema.findAll({
       Request: Schema.Struct({
+        ...FeedRequest.fields,
         clan: Schema.String,
-        /** None for all of them. */
-        types: Schema.Array(ActivityType),
-        from: Schema.NullOr(Schema.DateTimeUtcFromString),
-        to: Schema.NullOr(Schema.DateTimeUtcFromString),
-        cursor: Schema.NullOr(Schema.toType(ActivityCursor)),
-        direction: Direction,
-        limit: Schema.Int,
       }),
       Result: FeedRow,
       execute: ({ clan, types, from, to, cursor, direction, limit }) => {
