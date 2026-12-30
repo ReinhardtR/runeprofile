@@ -61,13 +61,13 @@ const COMBAT_ACHIEVEMENT_TIER_POINTS: Record<number, number> = {
 // unknown (profiles last updated by older plugin versions).
 export type CombatAchievementAccount = {
   accountTypeId: number;
-  gimGroupSize?: number | null;
+  gimGroupSize?: number | null | undefined;
 };
 
 // Builds the account from an accounts row (or anything shaped like one).
 export function toCombatAchievementAccount(account: {
   accountType: number;
-  gimGroupSize?: number | null;
+  gimGroupSize?: number | null | undefined;
 }): CombatAchievementAccount {
   return {
     accountTypeId: account.accountType,

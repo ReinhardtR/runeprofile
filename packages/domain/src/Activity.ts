@@ -1,30 +1,60 @@
 import { Schema } from "effect";
 
-import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
-import { TRACKED_ITEM_NAMES } from "@runeprofile/runescape/loot-sources";
-
 const variant = <const Type extends string, Data extends Schema.Struct.Fields>(
   type: Type,
   data: Data,
 ) => Schema.Struct({ type: Schema.tag(type), data: Schema.Struct(data) });
 
+const number = (description: string) => Schema.Finite.annotate({ description });
+const string = (description: string) => Schema.String.annotate({ description });
+
+/** The descriptions end up in the docs of the public API. */
 export const Activity = Schema.Union([
-  variant("level_up", { name: Schema.String, level: Schema.Finite }),
-  variant("new_item_obtained", { itemId: Schema.Finite }),
-  variant("achievement_diary_tier_completed", {
-    areaId: Schema.Finite,
-    tier: Schema.Finite,
+  variant("level_up", {
+    name: string("Skill name"),
+    level: number("New level reached"),
   }),
-  variant("combat_achievement_tier_completed", { tierId: Schema.Finite }),
-  variant("combat_achievement_tier_reached", { tierId: Schema.Finite }),
-  variant("combat_achievement_task_completed", { taskIndex: Schema.Finite }),
-  variant("quest_completed", { questId: Schema.Finite }),
-  variant("maxed", {}),
-  variant("xp_milestone", { name: Schema.String, xp: Schema.Finite }),
-  variant("valuable_drop", { itemId: Schema.Finite, value: Schema.Finite }),
-  // 1 for a first pet, or how many a duplicate brings the player to.
-  variant("pet_obtained", { itemId: Schema.Finite, count: Schema.Finite }),
-  variant("kc_milestone", { boss: Schema.String, kc: Schema.Finite }),
+  variant("new_item_obtained", { itemId: number("Collection log item ID") }),
+  variant("achievement_diary_tier_completed", {
+    areaId: number("Achievement diary area ID"),
+    tier: number("Diary tier index (0=Easy, 1=Medium, 2=Hard, 3=Elite)"),
+  }),
+  variant("combat_achievement_tier_completed", {
+    tierId: number("Combat achievement tier ID"),
+  }),
+  variant("combat_achievement_tier_reached", {
+    tierId: number(
+      "Combat achievement tier ID whose points threshold the player reached",
+    ),
+  }),
+  variant("combat_achievement_task_completed", {
+    taskIndex: number(
+      "Task index, as in the combat achievement tasks endpoint",
+    ),
+  }),
+  variant("quest_completed", { questId: number("Quest ID") }),
+  Schema.Struct({
+    type: Schema.tag("maxed"),
+    data: Schema.Record(Schema.String, Schema.Never),
+  }),
+  variant("xp_milestone", {
+    name: string("Skill name"),
+    xp: number("XP milestone reached"),
+  }),
+  variant("valuable_drop", {
+    itemId: number("Item ID"),
+    value: number("Estimated value in gold pieces"),
+  }),
+  variant("pet_obtained", {
+    itemId: number("Collection log item ID"),
+    count: number(
+      "1 for a first pet, which also has a new_item_obtained activity. For a duplicate, how many of the pet the player has now obtained",
+    ),
+  }),
+  variant("kc_milestone", {
+    boss: string("Boss or activity name on the hiscores"),
+    kc: number("Kill count milestone reached"),
+  }),
 ]).pipe(Schema.toTaggedUnion("type"));
 export type Activity = typeof Activity.Type;
 export type ActivityOf<Type extends ActivityType> = Extract<
@@ -34,10 +64,3 @@ export type ActivityOf<Type extends ActivityType> = Extract<
 
 export const ActivityType = Schema.Literals(Activity.discriminants);
 export type ActivityType = Activity["type"];
-
-export const itemNameOf = (itemId: number): string | undefined =>
-  COLLECTION_LOG_ITEMS[itemId];
-
-/** Any priced item can drop, so this list is much longer than the log's. */
-export const droppedItemNameOf = (itemId: number): string | undefined =>
-  TRACKED_ITEM_NAMES[itemId] ?? itemNameOf(itemId);

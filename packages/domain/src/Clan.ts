@@ -36,3 +36,57 @@ export const ClanPage = Schema.Struct({
   links: ClanLinks,
 });
 export interface ClanPage extends Schema.Schema.Type<typeof ClanPage> {}
+
+// JSON leaves out a name we don't know.
+const itemName = Schema.optional(Schema.String);
+
+/** A standout of the week. The item is the one to show. */
+export const ClanMoment = Schema.Union([
+  Schema.Struct({
+    kind: Schema.tag("biggest_drop"),
+    member: ClanMember,
+    /** In gp. */
+    value: Schema.Finite,
+    itemId: Schema.Finite,
+    itemName,
+  }),
+  Schema.Struct({
+    kind: Schema.tag("rarest_drop"),
+    member: ClanMember,
+    /** The x in a chance of 1/x. */
+    value: Schema.Finite,
+    itemId: Schema.Finite,
+    itemName,
+  }),
+  Schema.Struct({
+    kind: Schema.tag("most_money"),
+    member: ClanMember,
+    /** Of all their drops, in gp. */
+    value: Schema.Finite,
+    dropCount: Schema.Finite,
+    /** Highest value first. */
+    drops: Schema.Array(
+      Schema.Struct({
+        itemId: Schema.Finite,
+        itemName,
+        value: Schema.Finite,
+      }),
+    ),
+    itemId: Schema.Finite,
+  }),
+  Schema.Struct({
+    kind: Schema.tag("new_pet"),
+    member: ClanMember,
+    itemId: Schema.Finite,
+    itemName,
+  }),
+  Schema.Struct({
+    kind: Schema.tag("most_log_slots"),
+    member: ClanMember,
+    value: Schema.Finite,
+    itemId: Schema.Finite,
+    /** Rarest first. */
+    itemIds: Schema.Array(Schema.Finite),
+  }),
+]).pipe(Schema.toTaggedUnion("kind"));
+export type ClanMoment = typeof ClanMoment.Type;

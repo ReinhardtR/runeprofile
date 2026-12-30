@@ -52,6 +52,8 @@ export default defineConfig({
     "effecttsgo/unstable-api-usage": "off",
     "effecttsgo/experimental-api-usage": "off",
     "effecttsgo/run-effect-inside-effect": "error",
+    // Their tags already tell our classes apart.
+    "effecttsgo/schema-class-missing-brand": "off",
   },
   overrides: [
     {
