@@ -91,7 +91,7 @@ const run = <A, E>(
         }),
       ]),
     );
-    const { post } = yield* Effect.provide(ActivityMessages, layer);
+    const activityMessages = yield* Effect.provide(ActivityMessages, layer);
 
     yield* insertMember("Alice");
     yield* insert("discord_watches", [
@@ -109,7 +109,7 @@ const run = <A, E>(
         ) =>
           Effect.asVoid(
             asRequest(
-              post({
+              activityMessages.post({
                 accountId: accountIdOf("Alice"),
                 username: "Alice",
                 accountType: accountTypeOf(1),
