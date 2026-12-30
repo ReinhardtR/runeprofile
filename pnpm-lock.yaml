@@ -779,6 +779,21 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@24.19.5)(@vitest/ui@3.2.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.36.0)(yaml@2.9.1)
 
+  packages/twin:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.3(effect@4.2.3)(redis@6.4.0)
+      '@runeprofile/database':
+        specifier: workspace:*
+        version: link:../database
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.3
+      embedded-postgres:
+        specifier: 18.7.0-beta.19
+        version: 18.7.0-beta.19
+
   scripts/ts-scripts:
     devDependencies:
       '@abextm/cache2':

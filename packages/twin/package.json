@@ -1,0 +1,16 @@
+{
+  "name": "@runeprofile/twin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "database": "node src/database.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@runeprofile/database": "workspace:*",
+    "effect": "catalog:",
+    "embedded-postgres": "18.7.0-beta.19"
+  }
+}
