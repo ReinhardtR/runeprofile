@@ -214,7 +214,6 @@ export const make = Effect.gen(function* () {
           updated_at <= ${idleSince}::timestamp and exists (
             select from accounts claimant
             where lower(claimant.pending_username) = lower(accounts.username)
-              and claimant.id <> accounts.id
               and claimant.updated_at > accounts.updated_at
           ) as name_contested,
           ${recent(sql`type = 'new_item_obtained'`, sql`id`)} as recent_items,

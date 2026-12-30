@@ -1,4 +1,4 @@
-import { Effect, Schema, flow } from "effect";
+import { Array, Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { StoredAccountType } from "@runeprofile/domain/account";
@@ -69,7 +69,7 @@ export const make = Effect.gen(function* () {
         // In the query itself, and in this order, or Postgres can't tell that
         // the event's index is about the same items.
         const all = sql.literal(
-          `'${arrayOf([...new Set([...clogItemIds, ...purpleItemIds])])}'::int[]`,
+          `'${arrayOf(Array.union(clogItemIds, purpleItemIds))}'::int[]`,
         );
         const columns = sql`
           username, account_type, ${support(sql)} as perks, obtained, quantity, items
