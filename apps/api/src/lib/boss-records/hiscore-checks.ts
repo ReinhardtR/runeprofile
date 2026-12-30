@@ -72,9 +72,10 @@ export async function checkHiscoreKillCounts(
     return [];
   }
   log("checked");
-  return recordHiscoreKillCounts(
+  const { events } = await recordHiscoreKillCounts(
     db,
     player.id,
     getHiscoreBossKillCounts(hiscores),
   );
+  return events;
 }

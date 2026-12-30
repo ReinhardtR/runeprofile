@@ -253,6 +253,13 @@
       "when": 1798542946463,
       "tag": "0035_bans",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798625572568,
+      "tag": "0036_hiscore_checks",
+      "breakpoints": true
     }
   ]
 }

@@ -74,6 +74,9 @@ export type ProfileUpdates = {
   lastReportedName: string | null;
   // The day the stored XP and kill counts are from. Null for a new profile.
   totalsDay: string | null;
+  // The day of the last numbers from the plugin, when the hiscores raised them
+  // since. See `settleRaised`.
+  raisedFrom: string | null;
   // Decided once, or a sync around midnight could skip closing a day.
   today: string;
   accountType: number;
@@ -163,10 +166,14 @@ const STORED_ACCOUNT_COLUMNS = {
   gimGroupSize: true,
 } as const;
 
+const STORED_ACCOUNT_RELATIONS = {
+  hiscoreCheck: { columns: { raisedFrom: true } },
+} as const;
+
 type StoredAccount = Pick<
   typeof accounts.$inferSelect,
   keyof typeof STORED_ACCOUNT_COLUMNS
->;
+> & { hiscoreCheck: { raisedFrom: string | null } | null };
 
 async function getProfileForDiff(
   db: Database,
@@ -176,6 +183,7 @@ async function getProfileForDiff(
     where: (fields, { eq }) => eq(fields.id, id),
     columns: STORED_ACCOUNT_COLUMNS,
     with: {
+      ...STORED_ACCOUNT_RELATIONS,
       playerDiaries: { columns: { tiers: true, counts: true } },
       combatAchievementTiers: {
         columns: { id: true, completedCount: true },
@@ -235,12 +243,15 @@ export async function getProfileUpdates(
         (await db.query.accounts.findFirst({
           where: eq(accounts.id, input.id),
           columns: STORED_ACCOUNT_COLUMNS,
+          with: STORED_ACCOUNT_RELATIONS,
         })) ?? null;
 
-      // The name can change without a sync, by a ban for example.
+      // The name can change without a sync, by a ban for example. So can XP, by
+      // the hiscores.
       if (
         account?.updatedAt !== diffProfile.updatedAt ||
-        account.username !== diffProfile.username
+        account.username !== diffProfile.username ||
+        account.hiscoreCheck?.raisedFrom
       ) {
         // Cache is inconsistent with DB — discard and fetch fresh
         console.log({
@@ -264,11 +275,17 @@ export async function getProfileUpdates(
       diffProfile = result.diffProfile;
       account = result.account;
 
-      try {
-        await setDiffProfileCache(kv, input.id, diffProfile);
-      } catch {
-        // Non-critical: cache will be populated after successful update
-        console.log({ event: "diff_cache_write_failed", account_id: input.id });
+      // Raised numbers can still turn out to be someone else's.
+      if (!account.hiscoreCheck?.raisedFrom) {
+        try {
+          await setDiffProfileCache(kv, input.id, diffProfile);
+        } catch {
+          // Non-critical: cache will be populated after successful update
+          console.log({
+            event: "diff_cache_write_failed",
+            account_id: input.id,
+          });
+        }
       }
     }
   }
@@ -304,6 +321,7 @@ export async function getProfileUpdates(
       account?.username ??
       null,
     totalsDay: account && getTotalsDay(account),
+    raisedFrom: account?.hiscoreCheck?.raisedFrom ?? null,
     today: getToday(),
     accountType: input.accountType,
     clan: input.clan,

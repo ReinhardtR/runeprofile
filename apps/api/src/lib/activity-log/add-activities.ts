@@ -9,13 +9,14 @@ import {
 } from "@runeprofile/db";
 import { ActivityEvent } from "@runeprofile/runescape";
 
+/** Gives their ids. */
 export async function addActivities(
   db: Pick<Database, "transaction">,
   input: {
     accountId: string;
     activities: Array<ActivityEvent>;
   },
-) {
+): Promise<string[]> {
   const activitiesValues: Array<InferInsertModel<typeof activities>> =
     input.activities.map((activity) => ({
       id: crypto.randomUUID(),
@@ -46,4 +47,5 @@ export async function addActivities(
       tx.insert(clanActivities).values(v),
     );
   });
+  return activitiesValues.map(({ id }) => id);
 }

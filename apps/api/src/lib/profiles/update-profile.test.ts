@@ -23,6 +23,8 @@ beforeEach(async () => {
   await client.exec(`
     DROP TABLE IF EXISTS bans;
     CREATE TABLE bans (account_id text PRIMARY KEY NOT NULL);
+    DROP TABLE IF EXISTS hiscore_checks;
+    CREATE TABLE hiscore_checks (account_id text PRIMARY KEY NOT NULL, raised_from date);
     DROP TABLE IF EXISTS clan_activities, activities, items, player_items, accounts;
     CREATE TABLE accounts (
       id text PRIMARY KEY NOT NULL,
@@ -84,6 +86,7 @@ const sync = (itemDeltas: ProfileUpdates["itemDeltas"]) =>
       reportedName: "pgn",
       lastReportedName: "pgn",
       totalsDay: null,
+      raisedFrom: null,
       today: "2026-12-28",
       accountType: 0,
       clan: { name: "The Pax", rank: 1, icon: 1, title: "" },
