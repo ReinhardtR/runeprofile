@@ -3,6 +3,7 @@ import {
   Effect,
   Exit,
   Layer,
+  ManagedRuntime,
   Redacted,
   Scheduler,
   Scope,
@@ -13,6 +14,7 @@ import { HttpApiBuilder } from "effect/http-api";
 
 import { RequestDatabase } from "@runeprofile/database";
 
+import { JOBS, type Jobs } from "./Jobs.ts";
 import { ClanImagesHttp } from "./clans/ClanImagesHttp.ts";
 import { ClanMoments } from "./clans/ClanMoments.ts";
 import { Clans } from "./clans/Clans.ts";
@@ -73,21 +75,27 @@ const platform = (env: Env) =>
  */
 const scheduler = new Scheduler.MixedScheduler("sync");
 
-/** All of this is made once. Only what `serve` makes is new for a request. */
-const app = (env: Env) =>
-  Layer.mergeAll(SiteRoutes, PublicRoutes, DocsPage, Cors, UnknownRoutes).pipe(
-    Layer.provide(Services),
-    Layer.provide(platform(env)),
-    Layer.provide(HttpServer.layerServices),
-    // Requests keep it too.
-    Layer.provideMerge(Layer.succeed(Scheduler.Scheduler, scheduler)),
-  );
-
 type IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
 type Work = Pick<ExecutionContext, "waitUntil">;
 
-export const make = (env: Env) => {
-  const { handler } = HttpRouter.toWebHandler(app(env), {
+/** The layers are made once. Only what `begin` makes is new each time. */
+export const make = (env: Env, jobs: Jobs = JOBS) => {
+  const services = Services.pipe(
+    Layer.provideMerge(platform(env)),
+    // Requests keep it too.
+    Layer.provideMerge(Layer.succeed(Scheduler.Scheduler, scheduler)),
+  );
+  const app = Layer.mergeAll(
+    SiteRoutes,
+    PublicRoutes,
+    DocsPage,
+    Cors,
+    UnknownRoutes,
+  ).pipe(Layer.provide(HttpServer.layerServices), Layer.provideMerge(services));
+
+  const runtime = ManagedRuntime.make(services);
+  const { handler } = HttpRouter.toWebHandler(app, {
+    memoMap: runtime.memoMap,
     disableLogger: true,
     // Otherwise "/clans/a;b" and "/CLANS/a" are the clan "a" too.
     routerConfig: {
@@ -96,34 +104,48 @@ export const make = (env: Env) => {
       maxParamLength: 10_000,
     },
   });
-  const serve = Effect.fnUntraced(function* (request: IncomingRequest) {
+
+  /** What one request, or one run of a cron, has for itself. */
+  const begin = Effect.fnUntraced(function* (own: Context.Context<never>) {
     const scope = yield* Scope.make();
-    const log = yield* RequestLog.make(request);
     const database = yield* Scope.provide(
-      // Only a request can read this one.
+      // Only this one can read it.
       RequestDatabase.forRequest(
         Redacted.make(env.HYPERDRIVE.connectionString),
       ),
       scope,
     );
-    const context = database.pipe(
-      Context.merge(Logs.forRequest(request)),
-      Context.add(RequestLog.RequestLog, log),
-    );
+    const context = Context.merge(database, own);
     const background = yield* Background.make.pipe(
       Scope.provide(scope),
       Effect.provide(context),
     );
-
-    const response = yield* Effect.promise(() =>
-      handler(request, Context.add(context, Background.Background, background)),
-    );
-
-    yield* log.write(response.status);
     return {
-      response,
-      rest: Effect.andThen(background.done, Scope.close(scope, Exit.void)),
+      context: Context.add(context, Background.Background, background),
+      end: Effect.andThen(background.done, Scope.close(scope, Exit.void)),
     };
+  });
+
+  const serve = Effect.fnUntraced(function* (request: IncomingRequest) {
+    const log = yield* RequestLog.make(request);
+    const { context, end } = yield* begin(
+      Context.add(Logs.forRequest(request), RequestLog.RequestLog, log),
+    );
+    const response = yield* Effect.promise(() => handler(request, context));
+    yield* log.write(response.status);
+    return { response, end };
+  });
+
+  const runJobs = Effect.fnUntraced(function* (cron: string) {
+    const { context, end } = yield* begin(Logs.forCron(cron));
+    yield* Effect.forEach(
+      jobs[cron] ?? [{ what: "A cron without jobs", run: Effect.die(cron) }],
+      ({ what, run }) =>
+        Effect.catchCause(run, (cause) =>
+          Effect.logError(`${what} failed`, cause),
+        ),
+      { concurrency: "unbounded", discard: true },
+    ).pipe(Effect.ensuring(end), Effect.provide(context));
   });
 
   return {
@@ -131,9 +153,11 @@ export const make = (env: Env) => {
       const served = Effect.runPromise(serve(request), { scheduler });
       // From the start, or Cloudflare stops halfway when the visitor leaves.
       work.waitUntil(
-        served.then(({ rest }) => Effect.runPromise(rest, { scheduler })),
+        served.then(({ end }) => Effect.runPromise(end, { scheduler })),
       );
       return (await served).response;
     },
+    scheduled: ({ cron }: Pick<ScheduledController, "cron">) =>
+      runtime.runPromise(runJobs(cron), { scheduler }),
   };
 };

@@ -3,19 +3,18 @@ import { DateTime } from "effect";
 import {
   METRIC_NAMES,
   type MetricTotals,
-  SKILL_METRICS,
   getMetricTotals,
   isBossMetric,
 } from "@runeprofile/runescape/history-metrics";
 import { getBossKillCounts } from "@runeprofile/runescape/kc-milestones";
+
+import { skillsOf } from "./PlayerState.ts";
 
 const DAY = 86_400_000;
 
 /** Days since 1970, in UTC. Takes a date, or a timestamp from the database. */
 export const toDayNumber = (date: string) =>
   DateTime.makeUnsafe(`${date.slice(0, 10)}T00:00:00Z`).epochMilliseconds / DAY;
-
-const UNKNOWN_XP = -1;
 
 /** The XP and kill counts a player has now, and the day those are from. */
 export const storedTotalsOf = (player: {
@@ -30,12 +29,7 @@ export const storedTotalsOf = (player: {
 }): StoredTotals => ({
   day: player.totalsDay ?? player.updatedAt.slice(0, 10),
   totals: getMetricTotals({
-    skills: Object.entries(SKILL_METRICS)
-      .map(([name, number]) => ({
-        name,
-        xp: player.xp?.[number - 1] ?? UNKNOWN_XP,
-      }))
-      .filter(({ xp }) => xp !== UNKNOWN_XP),
+    skills: skillsOf(player.xp),
     killCounts:
       player.highestKillCounts ?? getBossKillCounts(player.killCounts ?? {}),
   }),

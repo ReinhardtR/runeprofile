@@ -1,6 +1,9 @@
+import { Effect } from "effect";
 import { afterAll, assert, beforeAll, describe, it, vi } from "vitest";
 
 import * as App from "./App.ts";
+import type { Jobs } from "./Jobs.ts";
+import { Background } from "./platform/Background.ts";
 import { ID } from "./recordings/testing/seed.ts";
 import { envOf, standIn } from "./recordings/testing/world.ts";
 
@@ -143,5 +146,42 @@ describe("the log", () => {
     const { lines } = await send("/v1/docs");
     assert.deepInclude(lines[0], { status: 200, sample_rate: 0.05 });
     random.mockRestore();
+  });
+});
+
+describe("a cron", () => {
+  const run = async (cron: string, jobs: Jobs) => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    error.mockClear();
+    await App.make(envOf(NO_DATABASE), jobs).scheduled({ cron });
+    return error.mock.calls.map(([line]) => line);
+  };
+
+  it("runs all of its jobs, and waits for what they start", async () => {
+    const done: Array<string> = [];
+    const errors = await run("0 * * * *", {
+      "0 * * * *": [
+        { what: "The first", run: Effect.die("broken") },
+        {
+          what: "The second",
+          run: Effect.flatMap(Background, ({ run }) =>
+            run(
+              "Telling",
+              Effect.sync(() => done.push("told")).pipe(
+                Effect.delay("10 millis"),
+              ),
+            ),
+          ),
+        },
+      ],
+    });
+    assert.deepStrictEqual(done, ["told"]);
+    assert.lengthOf(errors, 1);
+    assert.include(errors[0].message, "The first failed");
+    assert.nestedPropertyVal(errors[0], "annotations.cron", "0 * * * *");
+  });
+
+  it("without jobs is logged", async () => {
+    assert.lengthOf(await run("1 1 1 1 1", {}), 1);
   });
 });

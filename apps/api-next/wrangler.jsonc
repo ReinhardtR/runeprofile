@@ -11,6 +11,10 @@
   "placement": {
     "region": "aws:us-east-1"
   },
+  // What each of them starts is in src/Jobs.ts.
+  "triggers": {
+    "crons": ["15 4 * * *", "0 * * * *", "* * * * *"]
+  },
   "routes": [
     {
       "pattern": "api.runeprofile.com",
