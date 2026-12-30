@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit, Layer } from "effect";
+import { Effect, Exit, Fiber, Layer } from "effect";
+import { TestClock } from "effect/testing";
 import { vi } from "vitest";
 
 import { accountTypeOf } from "@runeprofile/domain/account";
@@ -12,6 +13,32 @@ import { DEFAULT_MODEL } from "./cards/draw.ts";
 vi.mock("@runeprofile/image-renderer", () => ({
   renderPng: async (html: string) => new TextEncoder().encode(html),
 }));
+
+/** A small file with a model in it that never ends. */
+const glbOf = (model: object) => {
+  const json = JSON.stringify(model);
+  const text = new TextEncoder().encode(json.padEnd(json.length + 3));
+  const length = text.length - (text.length % 4);
+  const header = Uint32Array.of(0x46546c67, 2, 20 + length, length, 0x4e4f534a);
+  return Uint8Array.of(
+    ...new Uint8Array(header.buffer),
+    ...text.subarray(0, length),
+  );
+};
+/** Each part has the next one twice, which makes a billion. */
+const NESTED = glbOf({
+  scenes: [{ nodes: [0] }],
+  nodes: Array.from({ length: 30 }, (_, i) => ({ children: [i + 1, i + 1] })),
+});
+const HUGE = glbOf({
+  scenes: [{ nodes: [0] }],
+  nodes: [{ mesh: 0 }],
+  meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+  accessors: [{ componentType: 5126, count: 1e9, type: "VEC3" }],
+});
+const HUGE_PLY = new TextEncoder().encode(
+  "ply\nformat binary_little_endian 1.0\nelement vertex 400000000\nelement face 1\nend_header\n",
+);
 
 const run = <A, E>(
   test: Effect.Effect<A, E, Cards>,
@@ -51,10 +78,30 @@ describe("the portrait", () => {
     }),
   );
 
-  it.effect("isn't there for a model that is broken", () =>
+  it.effect("is of someone else when theirs takes too long to read", () =>
     Effect.gen(function* () {
-      const nonsense = async () => fileOf(Uint8Array.of(1, 2, 3));
-      const exit = yield* Effect.exit(run(portraitOf("Alice"), nonsense));
+      const portrait = yield* Effect.forkChild(
+        run(portraitOf("Alice"), async () => ({
+          arrayBuffer: () => Promise.race([]),
+        })),
+      );
+      yield* TestClock.adjust("3 seconds");
+      assert.strictEqual(
+        yield* Fiber.join(portrait),
+        yield* run(portraitOf("Alice")),
+      );
+    }),
+  );
+
+  it.effect.each([
+    ["is broken", Uint8Array.of(1, 2, 3)],
+    ["repeats itself without end", NESTED],
+    ["has more numbers than the file has room for", HUGE],
+    ["is an old one that says it is huge", HUGE_PLY],
+  ] as const)("isn't there for a model that %s", ([, model]) =>
+    Effect.gen(function* () {
+      const get = async () => fileOf(new Uint8Array(model));
+      const exit = yield* Effect.exit(run(portraitOf("Alice"), get));
       assert.isTrue(Exit.isFailure(exit));
     }),
   );

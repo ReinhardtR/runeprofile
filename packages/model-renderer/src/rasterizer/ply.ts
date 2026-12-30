@@ -7,16 +7,15 @@ export type ParsedModel = {
   indices: Uint32Array;
 };
 
+const BYTES_PER_VERTEX = 9;
+
 /**
  * Parses the PLY files produced by the RuneProfile plugin:
  * binary little-endian, vertices as int16 x/y/z + uint8 r/g/b,
  * faces as a uint8 count followed by int16 indices.
  */
 export function parsePly(data: ArrayBuffer | Uint8Array): ParsedModel {
-  const bytes =
-    data instanceof Uint8Array
-      ? data
-      : new Uint8Array(data);
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
 
   const headerText = new TextDecoder("latin1").decode(
     bytes.subarray(0, Math.min(bytes.length, 2048)),
@@ -38,6 +37,10 @@ export function parsePly(data: ArrayBuffer | Uint8Array): ParsedModel {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let offset = headerText.indexOf("\n", headerEnd) + 1;
 
+  if (vertexCount * BYTES_PER_VERTEX + faceCount > bytes.length - offset) {
+    throw new Error("Invalid PLY: more vertices or faces than the file has");
+  }
+
   const positions = new Int16Array(vertexCount * 3);
   const colors = new Uint8Array(vertexCount * 3);
   for (let i = 0; i < vertexCount; i++) {
@@ -47,7 +50,7 @@ export function parsePly(data: ArrayBuffer | Uint8Array): ParsedModel {
     colors[i * 3] = bytes[offset + 6]!;
     colors[i * 3 + 1] = bytes[offset + 7]!;
     colors[i * 3 + 2] = bytes[offset + 8]!;
-    offset += 9;
+    offset += BYTES_PER_VERTEX;
   }
 
   // Faces are mostly triangles; triangulate anything larger as a fan.

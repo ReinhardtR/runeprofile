@@ -102,9 +102,11 @@ export class DiscordMessages extends Context.Service<
     Effect.gen(function* () {
       const { token } = yield* DiscordBot;
       const http = (yield* DiscordClient.make(token)).pipe(
-        // Also when it went well, or the connection stays open.
-        HttpClient.tap(({ text }) => Effect.ignore(text)),
         HttpClient.timeout("10 seconds"),
+        // Also when it went well, or the connection stays open.
+        HttpClient.tap(({ text }) =>
+          Effect.ignore(Effect.timeout(text, "2 seconds")),
+        ),
         // Many messages after each other can go over a short limit. When it is a
         // long one, there is no time left to post after it.
         HttpClient.retryTransient({

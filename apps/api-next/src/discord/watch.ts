@@ -1,4 +1,5 @@
 import { Effect, Option, Record, Schema, flow } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { ActivityType } from "@runeprofile/domain/activity";
 import {
@@ -110,6 +111,7 @@ const REMOVED = {
 };
 
 export const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
   const queries = yield* DiscordSql.make;
 
   const accountIdOf = Effect.fnUntraced(function* (username: string) {
@@ -137,13 +139,35 @@ export const make = Effect.gen(function* () {
       : queries.removeSettings(channel);
   };
 
+  /** One after the other, or two commands at once undo each other. */
+  const changeSettings = Effect.fnUntraced(
+    function* (
+      channel: string,
+      decide: (before: DiscordChannelSettings) => {
+        /** Without them, everything stays. */
+        readonly settings?: DiscordChannelSettings;
+        readonly reply: string;
+      },
+    ) {
+      yield* queries.lockSettings(channel);
+      const { settings, reply } = decide(yield* readSettings(channel));
+      if (settings) yield* save(channel, settings);
+      return reply;
+    },
+    sql.withTransaction,
+    Effect.orDie,
+  );
+
   const list = (mode: ChannelActivityFilters["mode"], reply: string) =>
     Effect.fnUntraced(function* ({ channel, options }: SubCommand) {
       const { activity } = yield* activityOf(options);
-      const before = yield* readSettings(channel);
-      const { settings, notice } = listType(before, activity, mode);
-      yield* save(channel, settings);
-      return withNotice(`${reply}: ${labelOf(activity)}`, notice);
+      return yield* changeSettings(channel, (before) => {
+        const { settings, notice } = listType(before, activity, mode);
+        return {
+          settings,
+          reply: withNotice(`${reply}: ${labelOf(activity)}`, notice),
+        };
+      });
     });
 
   const commands: {
@@ -209,22 +233,26 @@ export const make = Effect.gen(function* () {
         if (threshold < min || threshold > max) {
           return `Threshold for ${label} must be between ${format(min)} and ${format(max)}.`;
         }
-        const before = yield* readSettings(channel);
-        yield* save(channel, setThreshold(before, activity, threshold));
-        return `Set ${label} threshold to **${format(threshold)}** — only activities at or above this will be sent.`;
+        return yield* changeSettings(channel, (before) => ({
+          settings: setThreshold(before, activity, threshold),
+          reply: `Set ${label} threshold to **${format(threshold)}** — only activities at or above this will be sent.`,
+        }));
       }),
       remove: Effect.fnUntraced(function* ({ channel, options }) {
         const { activity, filter = "all" } = yield* filterOf(options);
-        const before = yield* readSettings(channel);
-        const change = removeFilter(before, activity, filter);
-        if (!change) {
-          return `No matching filter found for: ${labelOf(activity)}`;
-        }
-        yield* save(channel, change.settings);
-        return withNotice(
-          `Removed ${REMOVED[filter]} for: ${labelOf(activity)}`,
-          change.notice,
-        );
+        const label = labelOf(activity);
+        return yield* changeSettings(channel, (before) => {
+          const change = removeFilter(before, activity, filter);
+          return change
+            ? {
+                settings: change.settings,
+                reply: withNotice(
+                  `Removed ${REMOVED[filter]} for: ${label}`,
+                  change.notice,
+                ),
+              }
+            : { reply: `No matching filter found for: ${label}` };
+        });
       }),
       list: Effect.fnUntraced(function* ({ channel }) {
         const settings = yield* readSettings(channel);
@@ -235,21 +263,27 @@ export const make = Effect.gen(function* () {
       }),
       reset: Effect.fnUntraced(function* ({ channel }) {
         const { filters } = DEFAULT_CHANNEL_SETTINGS;
-        yield* save(channel, { ...(yield* readSettings(channel)), filters });
-        return `Reset to the default filters.\n\n${describe(filters)}`;
+        return yield* changeSettings(channel, (before) => ({
+          settings: { ...before, filters },
+          reply: `Reset to the default filters.\n\n${describe(filters)}`,
+        }));
       }),
       clear: Effect.fnUntraced(function* ({ channel }) {
-        const filters = PASS_EVERYTHING_FILTERS;
-        yield* save(channel, { ...(yield* readSettings(channel)), filters });
-        return "Cleared all activity filters. All activity types will be sent.";
+        return yield* changeSettings(channel, (before) => ({
+          settings: { ...before, filters: PASS_EVERYTHING_FILTERS },
+          reply:
+            "Cleared all activity filters. All activity types will be sent.",
+        }));
       }),
     },
     "": {
       format: Effect.fnUntraced(function* ({ channel, options }) {
         const { format } = yield* formatOf(options);
-        yield* save(channel, { ...(yield* readSettings(channel)), format });
         const looks = format === "cards" ? "image cards" : "embeds";
-        return `Activities in this channel are now sent as ${looks}.`;
+        return yield* changeSettings(channel, (before) => ({
+          settings: { ...before, format },
+          reply: `Activities in this channel are now sent as ${looks}.`,
+        }));
       }),
     },
   };

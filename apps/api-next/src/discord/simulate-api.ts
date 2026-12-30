@@ -33,7 +33,7 @@ export class SimulateGroup extends HttpApiGroup.make("simulate").add(
   HttpApiEndpoint.post("post", "/simulate/discord", {
     payload: Schema.Struct({
       ...Simulated.fields,
-      channelId: Schema.NonEmptyString,
+      channelId: Schema.String.check(Schema.isPattern(/^\d+$/)),
       format: Schema.optionalKey(Schema.Literals(["embeds", "cards"])),
     }),
     success: Schema.Struct({ sent: Schema.Finite }),

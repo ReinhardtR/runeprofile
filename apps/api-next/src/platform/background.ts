@@ -29,7 +29,7 @@ export const Background = Context.Reference<Background>(
  * Cloudflare stops everything 30 seconds after the answer, without a word.
  * Stopping a query that hangs takes 5 of them.
  */
-const TIME_LIMIT = "20 seconds";
+const TIME_LIMIT = "24 seconds";
 
 /** The work runs in the context that this is made in. */
 export const make: Effect.Effect<Background, never, Scope.Scope> = Effect.gen(

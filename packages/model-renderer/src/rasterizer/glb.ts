@@ -1,4 +1,5 @@
 import { GAME_UNITS_PER_GLTF_UNIT, GLB_MAGIC } from "../format";
+import { Budget, MAX_NUMBERS, MAX_PARTS } from "./limits";
 import type { ParsedModel } from "./ply";
 
 /**
@@ -117,6 +118,8 @@ const COMPONENTS_PER_TYPE: Record<string, number> = {
 class GltfReader {
   readonly json: GltfDocument;
   readonly bin: Uint8Array | null;
+  readonly parts = new Budget("parts", MAX_PARTS);
+  readonly numbers = new Budget("numbers", MAX_NUMBERS);
 
   constructor(json: GltfDocument, bin: Uint8Array | null) {
     this.json = json;
@@ -131,6 +134,7 @@ class GltfReader {
     const accessor = this.json.accessors?.[index];
     if (!accessor) throw new Error(`Invalid GLB: missing accessor ${index}`);
     const components = COMPONENTS_PER_TYPE[accessor.type] ?? 1;
+    this.numbers.spend(accessor.count * components);
     const values = new Float32Array(accessor.count * components);
 
     const bufferView =
@@ -211,6 +215,7 @@ function visitNode(
 ): void {
   const node = doc.json.nodes?.[nodeIndex];
   if (!node) return;
+  doc.parts.spend(1);
 
   const world = multiply(parent, nodeMatrix(node));
 
@@ -219,6 +224,7 @@ function visitNode(
     for (const primitive of mesh?.primitives ?? []) {
       // Only triangles (the default mode) — the exporter emits nothing else.
       if (primitive.mode != null && primitive.mode !== 4) continue;
+      doc.parts.spend(1);
       appendPrimitive(doc, primitive, world, positions, colors, indices);
     }
   }

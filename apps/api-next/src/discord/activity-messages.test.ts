@@ -194,6 +194,21 @@ describe("a channel hears", () => {
   );
 });
 
+it.effect("one channel that breaks leaves the others alone", () =>
+  run((world) =>
+    Effect.gen(function* () {
+      yield* watchClan;
+      world.answer = (channel) =>
+        channel === "player-channel" ? Effect.die("A bug") : Effect.yieldNow;
+      yield* world.send(levelUps(12));
+      assert.lengthOf(
+        world.posted.filter(({ channel }) => channel === "clan-channel"),
+        2,
+      );
+    }),
+  ),
+);
+
 describe("cards", () => {
   it.effect("are drawn once for all channels, ten in a message", () =>
     run(({ send, posted, drawn }) =>
@@ -273,8 +288,8 @@ describe("cards", () => {
         world.draw = () => TestClock.adjust("1 second");
         yield* world.send(levelUps(50));
         assert.deepStrictEqual(world.looks().flat(), [
-          ...Array<string>(15).fill("card"),
-          ...Array<string>(35).fill("embed"),
+          ...Array<string>(10).fill("card"),
+          ...Array<string>(40).fill("embed"),
         ]);
       }),
     ),

@@ -21,14 +21,19 @@ export class Cards extends Context.Service<
     Effect.gen(function* () {
       const bucket = yield* Bucket;
 
-      const modelOf = Effect.fnUntraced(function* (username: string) {
-        const file = yield* bucket.get(username.toLowerCase());
-        return Option.isNone(file)
-          ? undefined
-          : new Uint8Array(
-              yield* Effect.promise(() => file.value.arrayBuffer()),
-            );
-      }, orUndefined("Reading a player's model"));
+      const modelOf = Effect.fnUntraced(
+        function* (username: string) {
+          const file = yield* bucket.get(username.toLowerCase());
+          return Option.isNone(file)
+            ? undefined
+            : new Uint8Array(
+                yield* Effect.promise(() => file.value.arrayBuffer()),
+              );
+        },
+        Effect.timeout("3 seconds"),
+        Effect.orDie,
+        orUndefined("Reading a player's model"),
+      );
 
       const portraitOf = Effect.fn("Cards.portraitOf")(function* (
         username: string,

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { type Duration, Effect, Fiber, Layer, Redacted } from "effect";
+import { type Duration, Effect, Fiber, Layer, Option, Redacted } from "effect";
 import {
+  FetchHttpClient,
   HttpClient,
   type HttpClientRequest,
   HttpClientResponse,
@@ -28,9 +29,12 @@ const HELLO: Embed = {
 /** Posts to a Discord that gives these answers, one after the other. */
 const setUp = Effect.fnUntraced(function* (...answers: Array<Response>) {
   const requests: Array<HttpClientRequest.HttpClientRequest> = [];
+  const inits: Array<RequestInit> = [];
   const client = HttpClient.make((request) =>
     Effect.gen(function* () {
       requests.push(request);
+      const init = yield* Effect.serviceOption(FetchHttpClient.RequestInit);
+      inits.push(Option.getOrThrow(init));
       const answer = answers.shift();
       return answer === undefined
         ? yield* Effect.never
@@ -51,7 +55,7 @@ const setUp = Effect.fnUntraced(function* (...answers: Array<Response>) {
     ),
   );
   const post = discord.post("a-channel", [HELLO]);
-  return { discord, post, requests };
+  return { discord, post, requests, inits };
 });
 
 const ok = () => Response.json({ id: "1" });
@@ -179,6 +183,23 @@ describe("when we post too often", () => {
     }),
   );
 });
+
+it.effect("our token doesn't go along with a redirect", () =>
+  Effect.gen(function* () {
+    const { post, inits } = yield* setUp(ok());
+    yield* post;
+    assert.deepStrictEqual(inits, [{ redirect: "manual" }]);
+  }),
+);
+
+it.effect("a message is sent, also when the answer never ends", () =>
+  Effect.gen(function* () {
+    const { post } = yield* setUp(new Response(new ReadableStream()));
+    const posting = yield* Effect.forkChild(post);
+    yield* TestClock.adjust("2 seconds");
+    yield* Fiber.join(posting);
+  }),
+);
 
 it.effect("a Discord that never answers is given up on", () =>
   Effect.gen(function* () {

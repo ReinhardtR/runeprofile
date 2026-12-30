@@ -144,6 +144,22 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /**
+   * For a transaction: others wait until the end of it. Not a lock on the row,
+   * as a channel without settings has none.
+   */
+  const lockSettings = flow(
+    SqlSchema.void({
+      Request: Channel,
+      execute: (channel) => sql`
+        select pg_advisory_xact_lock(
+          hashtextextended('discord_channel_settings ' || ${channel}, 0)
+        )
+      `,
+    }),
+    Effect.orDie,
+  );
+
   const saveSettings = flow(
     SqlSchema.void({
       Request: Schema.Struct({
@@ -214,6 +230,7 @@ export const make = Effect.gen(function* () {
     findWatchedPlayers,
     findWatchedClans,
     findSettings,
+    lockSettings,
     saveSettings,
     removeSettings,
     findWatchers,

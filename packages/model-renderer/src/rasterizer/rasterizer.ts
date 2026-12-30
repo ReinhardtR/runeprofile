@@ -1,3 +1,4 @@
+import { Budget, MAX_CELLS, MAX_OVERDRAW } from "./limits";
 import type { ParsedModel } from "./ply";
 
 export type ModelInstance = {
@@ -207,6 +208,7 @@ export function renderScene(
 
   const rgba = new Uint8ClampedArray(width * height * 4);
   const zbuf = new Float32Array(width * height).fill(-Infinity);
+  const pixels = new Budget("large faces", width * height * MAX_OVERDRAW);
 
   for (const { pts, model } of transformed) {
     const { colors, indices } = model;
@@ -232,6 +234,8 @@ export function renderScene(
       const maxPx = Math.min(width - 1, Math.ceil(Math.max(ax, bx, cx)));
       const minPy = Math.max(0, Math.floor(Math.min(ay, by, cy)));
       const maxPy = Math.min(height - 1, Math.ceil(Math.max(ay, by, cy)));
+      if (minPx > maxPx || minPy > maxPy) continue;
+      pixels.spend((maxPx - minPx + 1) * (maxPy - minPy + 1));
 
       for (let py = minPy; py <= maxPy; py++) {
         for (let px = minPx; px <= maxPx; px++) {
@@ -250,9 +254,7 @@ export function renderScene(
           zbuf[idx] = z;
 
           rgba[idx * 4] =
-            l0 * colors[ia * 3]! +
-            l1 * colors[ib * 3]! +
-            l2 * colors[ic * 3]!;
+            l0 * colors[ia * 3]! + l1 * colors[ib * 3]! + l2 * colors[ic * 3]!;
           rgba[idx * 4 + 1] =
             l0 * colors[ia * 3 + 1]! +
             l1 * colors[ib * 3 + 1]! +
@@ -403,7 +405,9 @@ export function estimateBody(
 
   const cols = Math.ceil((maxX - minX) / CELL) + 1;
   const rows = Math.ceil((maxY - minY) / CELL) + 1;
+  if (cols * rows > MAX_CELLS) return bounds();
   const grid = new Uint8Array(cols * rows);
+  const cells = new Budget("wide faces", MAX_CELLS * MAX_OVERDRAW);
   for (let t = 0; t < indices.length; t += 3) {
     const ia = indices[t]!;
     const ib = indices[t + 1]!;
@@ -420,6 +424,7 @@ export function estimateBody(
     const x1 = Math.min(cols - 1, Math.ceil(Math.max(ax, bx, cx)));
     const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy)));
     const y1 = Math.min(rows - 1, Math.ceil(Math.max(ay, by, cy)));
+    cells.spend(Math.max(0, x1 - x0 + 1) * Math.max(0, y1 - y0 + 1));
     for (let py = y0; py <= y1; py++) {
       for (let px = x0; px <= x1; px++) {
         const x = px + 0.5;

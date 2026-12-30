@@ -128,6 +128,23 @@ it.effect("watching clans starts and stops, in upper and lower case", () =>
 );
 
 describe("the format", () => {
+  it.effect("keeps every change of commands at the same moment", () =>
+    Effect.gen(function* () {
+      const { say, settings } = yield* setUp;
+      const activities = ["maxed", "level_up", "quest_completed"];
+      yield* Effect.forEach(
+        activities,
+        (activity) => say("filter block", { activity }),
+        { concurrency: "unbounded" },
+      );
+      const list = yield* say("filter list");
+      for (const label of ["Maxed", "Level", "Quest"]) {
+        assert.include(list, label);
+      }
+      assert.isDefined(yield* settings);
+    }).pipe(onOwnDatabase),
+  );
+
   it.effect("changes without the filters", () =>
     Effect.gen(function* () {
       const { say, settings } = yield* setUp;

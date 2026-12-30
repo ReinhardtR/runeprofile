@@ -67,7 +67,7 @@ layer(Postgres.layer)("Background", (it) => {
           ),
         ),
       ).pipe(Effect.forkChild);
-      yield* TestClock.adjust("20 seconds");
+      yield* TestClock.adjust("24 seconds");
       yield* Fiber.join(request);
       const [line] = yield* TestConsole.errorLines;
       assert.propertyVal(line, "message", "Waiting longer took too long");

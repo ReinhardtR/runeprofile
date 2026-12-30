@@ -42,7 +42,7 @@ interface ChannelResult {
   /** We didn't try, because the channel keeps refusing us. */
   readonly isPaused: boolean;
   /** Why Discord didn't take all of it. */
-  readonly error: NotPosted | null;
+  readonly error: unknown;
 }
 
 const NOTHING_POSTED: ChannelResult = {
@@ -59,7 +59,7 @@ const NOTHING_POSTED: ChannelResult = {
 const MAX_ACTIVITIES = 50;
 
 /** What isn't drawn by then goes out as an embed, while there is time to. */
-const TIME_FOR_CARDS = Duration.toMillis("15 seconds");
+const TIME_FOR_CARDS = Duration.toMillis("10 seconds");
 
 /** Discord's own codes. */
 const UNKNOWN_CHANNEL = 10003;
@@ -255,7 +255,16 @@ export class ActivityMessages extends Context.Service<
                 format,
                 cardOf,
               );
-            }).pipe(Effect.annotateLogs({ channel })),
+            }).pipe(
+              // The other channels go on.
+              Effect.catchDefect((error) =>
+                Effect.as(
+                  Effect.logError("Posting to a channel broke", error),
+                  { ...NOTHING_POSTED, error },
+                ),
+              ),
+              Effect.annotateLogs({ channel }),
+            ),
           { concurrency: "unbounded" },
         );
         yield* Effect.logInfo("Told Discord what a player did").pipe(
