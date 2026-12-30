@@ -20,7 +20,7 @@ import {
   planNextCheck,
   requestCheck,
 } from "~/lib/hiscores/queue";
-import { getMissRetryMinutes } from "~/lib/hiscores/schedule";
+import { WEEKLY, getMissRetryMinutes } from "~/lib/hiscores/schedule";
 import { raiseToHiscores } from "~/lib/hiscores/store";
 import { getToday, getTotalsDay } from "~/lib/history/player-history";
 import { listSkills } from "~/lib/profiles/player-skills";
@@ -43,6 +43,7 @@ const MAX_DOWN_IN_A_ROW = 5;
 
 const DOWN_RETRY_MINUTES = 30;
 const HOUR_MS = 3_600_000;
+const DAY_MINUTES = 24 * 60;
 
 type JobEnv = Pick<
   Env,
@@ -169,17 +170,26 @@ const checkPlayer = Effect.fnUntraced(function* (
   const plan = (outcome: CheckOutcome) =>
     attempt(() => planNextCheck(db, player, outcome));
 
-  if (!player.hasOwnName) {
+  // Banned players have a made-up one.
+  if (isPlaceholderUsername(player.username)) {
     yield* plan({ type: "give_up" });
     return "no_name" as const;
   }
+  if (player.isNameContested) {
+    yield* plan({ type: "retry", afterMinutes: WEEKLY * DAY_MINUTES });
+    return "name_contested" as const;
+  }
   // The hiscores are behind until a player logs out.
-  if (
-    player.totalsDay >= getToday() ||
-    Date.now() - fromTimestamp(player.updatedAt) < 24 * HOUR_MS
-  ) {
+  if (Date.now() - fromTimestamp(player.updatedAt) < 24 * HOUR_MS) {
     yield* plan({ type: "synced" });
     return "synced" as const;
+  }
+  // The plugin sent kill counts today. A day has to be from one of the two, or
+  // `settleRaised` couldn't go back to it.
+  if (player.totalsDay >= getToday()) {
+    const afterMinutes = (Date.now() / 60_000) % DAY_MINUTES;
+    yield* plan({ type: "retry", afterMinutes: DAY_MINUTES - afterMinutes });
+    return "not_today" as const;
   }
   if ((yield* Ref.get(run.downInARow)) >= MAX_DOWN_IN_A_ROW) {
     yield* plan({ type: "retry", afterMinutes: 1 });
@@ -203,15 +213,20 @@ const checkPlayer = Effect.fnUntraced(function* (
           const judgement = judgeHiscores(
             answer,
             player.skills,
-            (Date.now() - Date.parse(player.totalsDay)) / HOUR_MS,
+            (Date.now() - player.knownAt) / HOUR_MS,
           );
           if (judgement.result !== "theirs") {
             yield* plan({ type: "give_up" });
             return judgement.result;
           }
-          const { hasGained, activities } = yield* attempt(() =>
+          const raised = yield* attempt(() =>
             raiseToHiscores(db, env.KV, player, judgement),
           );
+          if (!raised) {
+            yield* plan({ type: "synced" });
+            return "synced" as const;
+          }
+          const { hasGained, activities } = raised;
           yield* plan({ type: "checked", hasGained });
           yield* run.posting.withPermit(post(db, env, player, activities));
           return hasGained ? ("gained" as const) : ("same" as const);
@@ -231,7 +246,8 @@ const checkPlayer = Effect.fnUntraced(function* (
             const afterMinutes = getMissRetryMinutes(misses);
             yield* plan(
               afterMinutes === null
-                ? { type: "give_up" }
+                ? // Kept, so the next time is one try and not five.
+                  { type: "give_up", misses }
                 : { type: "retry", afterMinutes, misses },
             );
             return "not_found" as const;
@@ -283,14 +299,19 @@ async function getPlayer(db: Database, id: string) {
     with: {
       playerSkills: { columns: { xp: true } },
       hiscoreCheck: {
-        columns: { gainedAt: true, waitDays: true, misses: true },
+        columns: {
+          confirmedAt: true,
+          gainedAt: true,
+          waitDays: true,
+          misses: true,
+        },
       },
     },
   });
   if (!player) return null;
   const { playerSkills, hiscoreCheck, ...account } = player;
   // Someone else says the name is theirs now, or this player has another one.
-  const isContested =
+  const isNameContested =
     account.pendingUsername !== null ||
     (await db.query.accounts.findFirst({
       where: eq(
@@ -304,8 +325,11 @@ async function getPlayer(db: Database, id: string) {
     id,
     totalsDay: getTotalsDay(account),
     skills: listSkills(playerSkills),
-    // Banned players have a made-up one.
-    hasOwnName: !isContested && !isPlaceholderUsername(account.username),
+    knownAt: Math.max(
+      fromTimestamp(account.updatedAt),
+      hiscoreCheck?.confirmedAt ? fromTimestamp(hiscoreCheck.confirmedAt) : 0,
+    ),
+    isNameContested,
     gainedAt: hiscoreCheck?.gainedAt ?? null,
     waitDays: hiscoreCheck?.waitDays ?? null,
     misses: hiscoreCheck?.misses ?? 0,

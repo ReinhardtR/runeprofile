@@ -194,8 +194,8 @@ export async function recordBossRecords(
 }
 
 /**
- * Raises the highest known counts to those on the hiscores, and logs the KC
- * milestones that passed.
+ * Raises the highest known counts to those on the hiscores, and gives the KC
+ * milestones that passed. Those are logged too, unless the caller does it.
  */
 export async function recordHiscoreKillCounts(
   db: Pick<Database, "transaction">,
@@ -228,9 +228,7 @@ export async function recordHiscoreKillCounts(
       .set({ highestKillCounts: highest })
       .where(eq(bossRecords.accountId, accountId));
 
-    if (!options.logMilestones)
-      return { hasRaised: true, hasGained, events: [] };
-    if (events.length > 0) {
+    if (options.logMilestones && events.length > 0) {
       await addActivities(tx, { accountId, activities: events });
     }
     return { hasRaised: true, hasGained, events };

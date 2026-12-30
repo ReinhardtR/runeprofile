@@ -1,5 +1,5 @@
 {
-  "id": "2eed6f86-6b35-424b-a9c9-d97c0e9b862b",
+  "id": "aacc0bec-c8a6-49ba-8d5e-dfad723d6a15",
   "prevId": "fed6eff4-83b7-4bb7-844f-8acdaee78457",
   "version": "7",
   "dialect": "postgresql",
@@ -1230,6 +1230,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "gained_at": {
           "name": "gained_at",
           "type": "timestamp",
@@ -1254,6 +1260,13 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
+        },
+        "activity_ids": {
+          "name": "activity_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         }
       },
       "indexes": {

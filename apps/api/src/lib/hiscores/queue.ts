@@ -96,7 +96,7 @@ export type CheckOutcome =
   /** The hiscores had nothing to say, so soon again. */
   | { type: "retry"; afterMinutes: number; misses?: number }
   /** No use to try again until something changes. */
-  | { type: "give_up" }
+  | { type: "give_up"; misses?: number }
   | { type: "checked"; hasGained: boolean }
   /** The plugin was first, so there was nothing to ask. */
   | { type: "synced" };
@@ -127,7 +127,11 @@ export async function planNextCheck(
     });
   }
   if (outcome.type === "give_up") {
-    return save({ nextCheckAt: null, checkedAt: toTimestamp(now), misses: 0 });
+    return save({
+      nextCheckAt: null,
+      checkedAt: toTimestamp(now),
+      misses: outcome.misses ?? 0,
+    });
   }
   if (outcome.type === "synced") {
     return save({ nextCheckAt: inMinutes(WEEKLY * 24 * 60), waitDays: WEEKLY });
@@ -146,6 +150,7 @@ export async function planNextCheck(
   return save({
     nextCheckAt: waitDays === null ? null : inMinutes(waitDays * 24 * 60),
     checkedAt: toTimestamp(now),
+    confirmedAt: toTimestamp(now),
     waitDays,
     misses: 0,
     ...(outcome.hasGained && { gainedAt: toTimestamp(now) }),

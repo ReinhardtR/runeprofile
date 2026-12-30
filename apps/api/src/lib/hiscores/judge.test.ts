@@ -57,6 +57,17 @@ describe("judgeHiscores", () => {
     ).toEqual({ result: "less_xp" });
   });
 
+  test("no rank in a skill they have a lot of XP in is someone else too", () => {
+    const judge = (Mining: number) =>
+      judgeHiscores(
+        answer({ Attack: 14_000_000 }),
+        stored({ Attack: 13_000_000, Mining }),
+        24,
+      ).result;
+    expect(judge(5_000_000)).toBe("less_xp");
+    expect(judge(800)).toBe("theirs");
+  });
+
   test("more XP than anyone gets in that time isn't theirs either", () => {
     const judge = (xp: number, hours: number) =>
       judgeHiscores(answer({ Attack: xp }), stored({ Attack: 1 }), hours)

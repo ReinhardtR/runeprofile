@@ -10,6 +10,8 @@ import * as schema from "@runeprofile/db";
 import { Database } from "@runeprofile/db";
 import { SKILLS, placeholderUsername } from "@runeprofile/runescape";
 
+import { profilesRouter } from "~/internal/routes/profiles";
+import { addActivities } from "~/lib/activity-log/add-activities";
 import { Hiscores, HiscoresDown, NotOnHiscores } from "~/lib/hiscores/hiscores";
 import {
   checkPlayers,
@@ -21,6 +23,10 @@ import { settleRaised } from "~/lib/hiscores/store";
 import { recordHistory } from "~/lib/history/player-history";
 import { savePlayerSkills } from "~/lib/profiles/player-skills";
 
+vi.mock("@runeprofile/db", async (original) => ({
+  ...(await original<object>()),
+  drizzle: () => db,
+}));
 const posted = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("~/internal/discord/messages/send", () => ({
   sendActivityMessages: posted,
@@ -39,15 +45,21 @@ const pglite = pgliteDrizzle(client, { schema, casing: "snake_case" });
 const db = pglite as unknown as Database;
 
 const cache = new Map<string, string>();
+let onCached = async () => {};
 const env = {
   KV: {
     get: async (key: string, type?: unknown) => {
       const value = cache.get(key) ?? null;
       return value && type === "json" ? JSON.parse(value) : value;
     },
-    put: async (key: string, value: string) => void cache.set(key, value),
+    put: async (key: string, value: string) => {
+      cache.set(key, value);
+      await onCached();
+    },
     delete: async (key: string) => void cache.delete(key),
   } as unknown as KVNamespace,
+  // No player models.
+  BUCKET: { get: async () => null, delete: async () => {} } as unknown,
 } as Env;
 
 beforeAll(async () => {
@@ -99,8 +111,34 @@ const makeDue = (...ids: string[]) =>
       set: { nextCheckAt: "2020-01-01" },
     });
 
+/** A real one, by the plugin. */
+const sync = async (
+  id: string,
+  xp: Record<string, number>,
+  username = "Player",
+) => {
+  const response = await profilesRouter.request(
+    "/",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        ...{ id, username, accountType: 0, items: {}, quests: {} },
+        skills: xp,
+      }),
+    },
+    env,
+    { waitUntil: () => {}, passThroughOnException: () => {}, props: {} },
+  );
+  expect(response.status).toBe(200);
+};
+
 type Answer = Record<string, number> | "down" | "missing" | "broken";
-const run = async (answers: Record<string, Answer>, kc = {}) => {
+const run = async (
+  answers: Record<string, Answer>,
+  kc = {},
+  onLookUp = async () => {},
+) => {
   const asked: string[] = [];
   const summary = await Effect.runPromise(
     checkPlayers(db, env, 240).pipe(
@@ -111,7 +149,7 @@ const run = async (answers: Record<string, Answer>, kc = {}) => {
           if (xp === "down") return Effect.fail(new HiscoresDown());
           if (xp === "broken") return Effect.die(new Error("A bug"));
           if (xp === "missing") return Effect.fail(new NotOnHiscores());
-          return Effect.succeed({
+          return Effect.as(Effect.promise(onLookUp), {
             skills: SKILLS.map((name, id) => ({
               ...{ id, name, rank: 1, level: 1 },
               xp: xp[name] ?? -1,
@@ -208,14 +246,41 @@ describe("a check", () => {
     expect(posted).not.toHaveBeenCalled();
   });
 
+  test("keeps quiet too when only kill counts came in since", async () => {
+    await addPlayer("a", 30, { Attack: 13_000_000 }, { totalsDay: day(1) });
+    await makeDue("a");
+    expect(await run({ a: { Attack: 13_034_431 } })).toMatchObject({
+      gained: 1,
+    });
+    expect((await getPlayer("a")).events).toEqual([]);
+  });
+
+  test("waits a day when kill counts came in today", async () => {
+    await addPlayer("a", 3, { Attack: 100 }, { totalsDay: day(0) });
+    await makeDue("a");
+    expect(await run({})).toMatchObject({ asked: [], not_today: 1 });
+    const { nextCheckAt } = (await getPlayer("a")).check!;
+    expect(nextCheckAt!.slice(0, 10)).toBe(day(-1));
+  });
+
   test("numbers that stayed the same count as recent from then on", async () => {
     await addPlayer("a", 9, { Attack: 13_000_000 });
     await makeDue("a");
     await run({ a: { Attack: 13_000_000 } });
-    expect(await getPlayer("a")).toMatchObject({
-      totalsDay: day(0),
-      check: { raisedFrom: null, gainedAt: null, waitDays: 7 },
+    const { check, ...player } = await getPlayer("a");
+    expect(player.totalsDay).toBe(day(0));
+    expect(check).toMatchObject({
+      ...{ raisedFrom: null, gainedAt: null, waitDays: 7 },
+      confirmedAt: expect.any(String),
     });
+    // The next day.
+    await db.update(accounts).set({
+      totalsDay: day(1),
+      updatedAt: sql`${accounts.updatedAt}` as unknown as string,
+    });
+    await makeDue("a");
+    await run({ a: { Attack: 13_034_431 } });
+    expect((await getPlayer("a")).events).toHaveLength(1);
   });
 
   test("stores nothing of someone else", async () => {
@@ -234,15 +299,23 @@ describe("a check", () => {
     expect(summary).toMatchObject({
       less_xp: 1,
       too_much_xp: 1,
-      no_name: 3,
+      no_name: 1,
+      name_contested: 2,
     });
     for (const id of ["less", "more", "claimed"]) {
       expect(await getPlayer(id)).toMatchObject({
         attack: 1_000,
         totalsDay: day(30),
-        check: { nextCheckAt: null, raisedFrom: null },
+        check: { raisedFrom: null, confirmedAt: null },
       });
     }
+    const getWait = async (id: string) =>
+      daysUntil((await getPlayer(id)).check!.nextCheckAt);
+    // A name can be theirs again without a sync.
+    expect([await getWait("less"), await getWait("claimed")]).toEqual([
+      null,
+      7,
+    ]);
   });
 
   test("one player who breaks it doesn't stop the others", async () => {
@@ -340,8 +413,12 @@ describe("a check", () => {
     await run({});
     expect((await getPlayer("a")).check).toMatchObject({
       nextCheckAt: null,
-      misses: 0,
+      misses: 5,
     });
+    // Asked again, by someone who opens the profile: one try is enough now.
+    await makeDue("a");
+    await run({});
+    expect((await getPlayer("a")).check!.nextCheckAt).toBeNull();
   });
 
   test("stops asking when the hiscores are down, and then pauses", async () => {
@@ -353,6 +430,55 @@ describe("a check", () => {
     );
     expect(summary).toMatchObject({ down: 5, skipped: 2, isDown: true });
     expect((await getPlayer("a")).attack).toBe(1_000);
+  });
+});
+
+describe("a sync at the same time", () => {
+  beforeEach(async () => {
+    await addPlayer(ID, 3, { Attack: 13_000_000 }, { username: "Player" });
+    await makeDue(ID);
+  });
+  const ID = "a".repeat(28);
+  const XP_99 = { Attack: 13_034_431 };
+
+  test("as another player, during the lookup", async () => {
+    const during = () => sync(ID, { Attack: 13_000_100 }, "New name");
+    expect(await run({ Player: XP_99 }, {}, during)).toMatchObject({
+      synced: 1,
+    });
+    expect(await getPlayer(ID)).toMatchObject({
+      attack: 13_000_100,
+      events: [],
+      check: { raisedFrom: null },
+    });
+    expect(posted).not.toHaveBeenCalled();
+  });
+
+  test("that started before the check gives no level twice", async () => {
+    // Right after the sync read what to compare with.
+    onCached = async () => {
+      onCached = async () => {};
+      expect(await run({ Player: XP_99 })).toMatchObject({ gained: 1 });
+    };
+    await sync(ID, { Attack: 13_034_500 });
+    expect(await getPlayer(ID)).toMatchObject({
+      attack: 13_034_500,
+      events: [{ type: "level_up" }],
+      check: { raisedFrom: null, activityIds: [] },
+    });
+    expect((await getPlayer(ID)).events).toHaveLength(1);
+    expect(posted).toHaveBeenCalledOnce();
+  });
+
+  test("while the game loads doesn't hide that it was someone else", async () => {
+    await run({ Player: { Attack: 20_000_000 } });
+    await sync(ID, { Attack: 0 });
+    expect(await getPlayer(ID)).toMatchObject({ attack: 20_000_000 });
+    await sync(ID, { Attack: 13_000_100 });
+    expect(await getPlayer(ID)).toMatchObject({
+      attack: 13_000_100,
+      events: [],
+    });
   });
 });
 
@@ -429,6 +555,11 @@ describe("the queue", () => {
   });
 });
 
+const level = (level: number) => ({
+  type: "level_up" as const,
+  data: { name: "Attack", level },
+});
+
 describe("the next sync", () => {
   beforeEach(async () => {
     await addPlayer("a", 9);
@@ -477,18 +608,14 @@ describe("the next sync", () => {
   });
 
   test("has less, so it was someone else and their numbers go", async () => {
-    const log = (type: "level_up" | "pet_obtained", daysAgo: number) =>
-      ({
-        ...{ id: `${type}${daysAgo}`, accountId: "a", type, data: {} },
-        createdAt: `${day(daysAgo)} 12:00:00`,
-      }) as unknown as typeof activities.$inferInsert;
-    await db
-      .insert(activities)
-      .values([
-        log("level_up", 20),
-        log("level_up", 2),
-        log("pet_obtained", 2),
-      ]);
+    // From before, or by the player in the meantime.
+    await addActivities(db, { accountId: "a", activities: [level(50)] });
+    const activityIds = await addActivities(db, {
+      ...{ accountId: "a", activities: [level(99)] },
+    });
+    await db.update(hiscoreChecks).set({ activityIds });
+    // They got one more kill, and told us with a command.
+    await db.update(bossRecords).set({ killCounts: { zulrah: 11 } });
     // The day with their numbers is over too.
     await recordHistory(db, "a", {
       day: day(0),
@@ -504,14 +631,11 @@ describe("the next sync", () => {
       1_000, 2_000,
     ]);
     expect(player).toMatchObject({
-      bossRecords: { highestKillCounts: { Zulrah: 10 } },
-      check: { raisedFrom: null },
+      bossRecords: { highestKillCounts: { Zulrah: 11 } },
+      check: { raisedFrom: null, activityIds: [] },
     });
     // What the hiscores logged goes too, and nothing else.
-    expect(player.events.map((event) => event.type).sort()).toEqual([
-      "level_up",
-      "pet_obtained",
-    ]);
+    expect(player.events).toEqual([level(50)]);
     const months = await db
       .select()
       .from(playerHistory)

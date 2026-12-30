@@ -35,7 +35,7 @@ import {
 } from "~/lib/errors";
 import { newRouter } from "~/lib/helpers";
 import { requestHiscoreCheck } from "~/lib/hiscores/job";
-import { settleRaised } from "~/lib/hiscores/store";
+import { RaisedMeanwhileError, settleRaised } from "~/lib/hiscores/store";
 import { getProgress } from "~/lib/history/get-progress";
 import {
   finishLastDay,
@@ -436,10 +436,14 @@ export const profilesRouter = newRouter()
         try {
           result = await runUpdate();
         } catch (error) {
-          if (!isUsernameUniqueViolation(error)) throw error;
-          // Lost a race for the name to a concurrent request — re-resolve
-          // against fresh state, which parks the name as pending instead.
-          logFields(c, { username_conflict_retry: true });
+          if (error instanceof RaisedMeanwhileError) {
+            // Compare again, with the numbers from the hiscores.
+            logFields(c, { hiscore_check_retry: true });
+          } else if (isUsernameUniqueViolation(error)) {
+            // Lost a race for the name to a concurrent request — re-resolve
+            // against fresh state, which parks the name as pending instead.
+            logFields(c, { username_conflict_retry: true });
+          } else throw error;
           await deleteDiffProfileCache(kv, data.id);
           result = await runUpdate();
         }
@@ -503,17 +507,22 @@ export const profilesRouter = newRouter()
         }
 
         // Update diff cache after successful write
-        const cacheUpdated = setDiffProfileCache(
-          kv,
-          data.id,
-          buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
-            ...updates,
-            combatAchievementVarps: updates.combatAchievementVarps.newVarps,
-            // Delta rows carry their post-update quantity, which the cache
-            // needs to stay consistent with the database
-            items: [...updates.items, ...appliedItemDeltas],
-          }),
-        ).catch((err) => {
+        const updateCache = async () => {
+          // Raised numbers can still turn out to be someone else's.
+          if (updates.raisedFrom !== null) return;
+          await setDiffProfileCache(
+            kv,
+            data.id,
+            buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
+              ...updates,
+              combatAchievementVarps: updates.combatAchievementVarps.newVarps,
+              // Delta rows carry their post-update quantity, which the cache
+              // needs to stay consistent with the database
+              items: [...updates.items, ...appliedItemDeltas],
+            }),
+          );
+        };
+        const cacheUpdated = updateCache().catch((err) => {
           console.error("Failed to update diff cache:", err);
         });
         c.executionCtx.waitUntil(cacheUpdated);

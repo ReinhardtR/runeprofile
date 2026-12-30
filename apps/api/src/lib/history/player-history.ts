@@ -105,7 +105,11 @@ export async function closeLastDay(
 /** Syncs change this row first, so they wait, or this waits for them. */
 export const lockAccount = (tx: Transaction, accountId: string) =>
   tx
-    .select({ updatedAt: accounts.updatedAt })
+    .select({
+      username: accounts.username,
+      pendingUsername: accounts.pendingUsername,
+      updatedAt: accounts.updatedAt,
+    })
     .from(accounts)
     .where(eq(accounts.id, accountId))
     // The same lock as a change, which doesn't stop new activities.

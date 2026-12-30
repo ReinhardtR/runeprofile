@@ -9,6 +9,10 @@ import {
 const MAX_XP_AT_ONCE = 40_000_000;
 const MAX_XP_PER_HOUR = 150_000;
 
+// Of 700 players in December 2026, none had more than 802 in a skill they had
+// no rank in.
+const MAX_UNRANKED_XP = 5_000;
+
 export type Judgement =
   /** `skills` can be empty: kill counts are compared when they are stored. */
   | {
@@ -33,9 +37,10 @@ export function judgeHiscores(
   let gained = 0;
 
   for (const { name, xp } of hiscores.skills) {
-    // Below the lowest rank there is -1: that says nothing.
-    if (!SKILLS.includes(name) || xp <= 0) continue;
+    if (!SKILLS.includes(name)) continue;
     const oldXp = known.get(name) ?? 0;
+    // Without a rank there is -1, which only says that it's not much.
+    if (xp <= 0 && oldXp <= MAX_UNRANKED_XP) continue;
     // XP never drops.
     if (xp < oldXp) return { result: "less_xp" };
     if (xp > oldXp) {

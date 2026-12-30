@@ -23,6 +23,7 @@ import { ActivityEvent } from "@runeprofile/runescape";
 
 import { checkDuplicatePetEvents } from "~/lib/activity-log/check-activity-events";
 import { assertNotBanned } from "~/lib/bans/bans";
+import { assertNotRaised } from "~/lib/hiscores/store";
 import { recordNameChange } from "~/lib/history/name-changes";
 import { renamePlayerModels } from "~/lib/models/manage-models";
 import { ProfileUpdates } from "~/lib/profiles/get-profile-updates";
@@ -168,6 +169,8 @@ export async function updateProfile(
       // Again, behind the row lock of that update: they can be banned while
       // this sync runs.
       assertNotBanned(tx, accountId),
+      // Same for a check on the hiscores.
+      ...(updates.raisedFrom === null ? [assertNotRaised(tx, accountId)] : []),
       withValues(achievementDiaryTiersValues, (values) =>
         tx
           .insert(achievementDiaryTiers)

@@ -569,6 +569,8 @@ export const hiscoreChecks = t.pgTable(
     nextCheckAt: t.timestamp({ mode: "string" }),
     /** The last time the hiscores had an answer, also when it was no use. */
     checkedAt: t.timestamp({ mode: "string" }),
+    /** The last time that answer was about this player, for sure. */
+    confirmedAt: t.timestamp({ mode: "string" }),
     /** The last time they had gained something. */
     gainedAt: t.timestamp({ mode: "string" }),
     /** How long the last wait between two checks was. */
@@ -580,6 +582,8 @@ export const hiscoreChecks = t.pgTable(
      * raised them since. Null when they are all from the plugin.
      */
     raisedFrom: t.date({ mode: "string" }),
+    /** What the hiscores logged since then, to take back if it wasn't them. */
+    activityIds: t.text().array().notNull().default([]),
   },
   (table) => [
     t
