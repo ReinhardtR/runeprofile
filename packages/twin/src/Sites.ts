@@ -44,7 +44,7 @@ export interface Reply {
 export interface Question extends Omit<Call, "status"> {
   readonly path: string;
   readonly query: URLSearchParams;
-  /** How often this site was asked something, this time included. */
+  /** How often this address was asked something, this time included. */
   readonly times: number;
 }
 /** What a site answers. It has to be the same for both sides. */
@@ -183,7 +183,7 @@ const isKnown = (host: string): host is keyof typeof HOSTS => host in HOSTS;
 export const make = Effect.gen(function* () {
   const stands = yield* Ref.make<Stands>(DEFAULTS);
   const calls = yield* Ref.make<ReadonlyArray<Call>>([]);
-  const times = yield* Ref.make<Partial<Record<Site, number>>>({});
+  const times = yield* Ref.make<{ readonly [address: string]: number }>({});
 
   const ask = Effect.fnUntraced(function* (request: Incoming) {
     const call = yield* describe(request);
@@ -193,15 +193,16 @@ export const make = Effect.gen(function* () {
       yield* Ref.update(calls, Array.append({ ...call, status: null }));
       return { status: 599, headers: {}, body: "No stand-in for this site" };
     }
+    const address = url.hostname + url.pathname;
     const counted = yield* Ref.updateAndGet(times, (all) => ({
       ...all,
-      [site]: (all[site] ?? 0) + 1,
+      [address]: (all[address] ?? 0) + 1,
     }));
     const reply = (yield* Ref.get(stands))[site]({
       ...call,
       path: url.pathname,
       query: url.searchParams,
-      times: counted[site] ?? 0,
+      times: counted[address] ?? 0,
     });
     const status = reply.status ?? 200;
     yield* Ref.update(calls, Array.append({ ...call, status }));

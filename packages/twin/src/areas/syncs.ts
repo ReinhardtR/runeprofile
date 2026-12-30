@@ -170,7 +170,10 @@ const together = Effect.gen(function* () {
   const player = yield* Player.findWatched;
   const sync = Player.syncOf(player);
   const later = Player.withProgress(sync);
-  yield* twin.send("sync, nothing new", Player.send(sync));
+  yield* twin.sendTogether("the first sync of the day twice", player.id, [
+    Player.send(sync),
+    Player.send(sync),
+  ]);
   yield* twin.sendTogether("the same sync twice", player.id, [
     Player.send(later),
     Player.send(later),
@@ -196,17 +199,12 @@ const sitesInTrouble = Effect.gen(function* () {
     (sql) =>
       sql`update boss_records set kill_counts = '{}' where account_id = ${player.id}`,
   );
-  const progress = (n: number) => {
-    const { killCounts: _, ...later } = Player.withProgress({
-      ...sync,
-      skills: { ...sync.skills, Attack: getLevelXpThreshold(10 * n) },
-    });
-    return Player.send(later);
-  };
-
   yield* twin.change({ hiscores: DOWN });
   yield* twin.send("hiscores down", Player.send(sync));
   yield* twin.send("hiscores down, again", Player.send(sync));
+  yield* twin.later("1 hour");
+  yield* twin.change({ hiscores: NOT_FOUND });
+  yield* twin.send("hiscores, not ranked", Player.send(sync));
   yield* twin.later("1 hour");
   yield* twin.change({
     hiscores: Player.onHiscores(sync.skills, { Zulrah: 1234, Vorkath: 7 }),
@@ -217,18 +215,25 @@ const sitesInTrouble = Effect.gen(function* () {
   });
   yield* twin.send("hiscores, a milestone", Player.send(sync));
 
-  yield* twin.arrange(
-    (sql) =>
-      sql`update player_skills set xp = array_fill(1000, array[24]) where account_id = ${player.id}`,
-  );
+  const drop = Player.post("/profiles/activities", {
+    id: player.id,
+    activities: [
+      { type: "valuable_drop", data: { itemId: 20997, value: 1.5e9 } },
+    ],
+  });
+  const ok = { body: { id: "1" } };
   yield* twin.change({
     discord: () => ({ status: 403, body: { code: 50013, message: "No" } }),
   });
-  yield* twin.send("discord refuses", progress(3));
+  yield* twin.send("discord refuses", drop, { calls: 1 });
   yield* twin.change({
     discord: () => ({ status: 404, body: { code: 10003, message: "Gone" } }),
   });
-  yield* twin.send("discord, no channel", progress(4));
+  yield* twin.send("discord, no channel", drop, { calls: 1 });
+  yield* twin.later("25 hours");
+  yield* twin.send("discord, still no channel", drop, { calls: 1 });
+  yield* twin.send("discord, given up", drop);
+  yield* twin.later("2 hours");
   yield* twin.change({
     discord: ({ times }) =>
       times === 1
@@ -237,11 +242,12 @@ const sitesInTrouble = Effect.gen(function* () {
             headers: { "retry-after": "1" },
             body: { retry_after: 1 },
           }
-        : { body: { id: "1" } },
+        : ok,
   });
-  yield* twin.send("discord, too many", progress(5));
-  yield* twin.change({ discord: () => ({ body: {}, after: "300 millis" }) });
-  yield* twin.send("discord, slow", progress(6));
+  yield* twin.send("discord, too many", drop, { calls: 4 });
+  yield* twin.change({ discord: () => ({ ...ok, after: "300 millis" }) });
+  yield* twin.send("discord, slow", drop, { calls: 1 });
+  yield* visit(player.username);
 });
 
 const otherWrites = Effect.gen(function* () {

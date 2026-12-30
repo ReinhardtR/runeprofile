@@ -107,6 +107,11 @@ const hiscores = Effect.gen(function* () {
   if (!gains || !same || !isSomeoneElse) {
     return yield* Effect.die("Too few players");
   }
+  // The old code looks at Patreon and plans at the same time, and who pays
+  // decides who is planned.
+  yield* twin.arrange(
+    (sql) => sql`update supporters set patreon_user_id = null`,
+  );
   yield* twin.send("off", EACH_MINUTE);
   yield* twin.putKv("hiscore-checks-per-minute", "240");
   yield* twin.send("daily, plans", DAILY);

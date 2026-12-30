@@ -278,14 +278,19 @@ const storageOf = (happened: Happened): ReadonlyArray<Thing> => [
   ),
 ];
 
-/** In the order they came, for each place that is called. */
+/**
+ * In the order they came, for each place that is called. Only reading is in no
+ * order: that somebody was looked up before someone else changes nothing.
+ */
 const callsOf = ({ calls }: Happened) =>
   grouped(
     calls,
     "call",
     ({ method, url }) => {
-      const { origin, pathname } = new URL(url);
-      return `${method} ${origin}${pathname}`;
+      const { origin, pathname, searchParams } = new URL(url);
+      searchParams.sort();
+      const query = method === "GET" ? `?${searchParams}` : "";
+      return `${method} ${origin}${pathname}${query}`;
     },
     ({ url, headers, body, status }) => ({
       query: Object.fromEntries(new URL(url).searchParams),

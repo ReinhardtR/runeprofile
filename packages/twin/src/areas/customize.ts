@@ -87,6 +87,7 @@ const png = (width: number, height: number) => {
 
 const clanPage = Effect.gen(function* () {
   const twin = yield* Twin;
+  const sql = yield* SqlClient.SqlClient;
   const player = yield* Player.findWatched;
   const { id, username, clanName } = player;
   const save = (fields: {
@@ -129,6 +130,28 @@ const clanPage = Effect.gen(function* () {
     "the clan",
     `/clans/${encodeURIComponent(clanName ?? "")}?limit=1`,
   );
+
+  // Another profile with the same Patreon, in another clan.
+  const [other] = yield* Player.find(
+    sql`a.clan_name <> '' and lower(a.clan_name) <> lower(${clanName})
+      and not exists (select 1 from supporters s where s.account_id = a.id)
+      and not exists (select 1 from clan_pages p where p.clan_name = lower(a.clan_name))`,
+    1,
+  );
+  if (!other) return yield* Effect.die("Nobody is in another clan");
+  yield* twin.arrange(
+    (sql) => sql`update accounts set clan_rank = 126 where id = ${other.id}`,
+  );
+  yield* twin.arrange(
+    (sql) => sql`
+      insert into supporters (account_id, patreon_user_id, patreon_tier)
+      values (${other.id}, ${PATRON}, 'clan')
+    `,
+  );
+  yield* logIn(other.id, "clan");
+  const theirs = { username: other.username, links };
+  yield* twin.send("save, has one elsewhere", save(theirs), { status: 409 });
+  yield* twin.send("save, and move it", save({ ...theirs, move: "true" }));
 });
 
 const connecting = Effect.gen(function* () {
@@ -162,6 +185,21 @@ const connecting = Effect.gen(function* () {
     yield* logIn(id);
     yield* twin.send("start", start(username));
     yield* twin.send("finish", finish);
+    if (id !== one.id) continue;
+    // Free perks, so the Patreon can cover the page of the next one instead.
+    yield* twin.arrange(
+      (sql) => sql`
+        update supporters
+        set has_free_clan_perks = true, has_patreon_clan_page = true
+        where account_id = ${one.id}
+      `,
+    );
+    yield* twin.arrange(
+      (sql) => sql`
+        insert into clan_pages (account_id, clan_name)
+        values (${two.id}, 'twin clan')
+      `,
+    );
   }
   yield* twin.send(
     "replace",

@@ -41,6 +41,8 @@ type Next = Play | ((previous: Answer) => Play);
 interface Options {
   /** What today's side has to answer. Otherwise a scenario tests nothing. */
   readonly status?: number;
+  /** How many calls to other sites it has to make at least. */
+  readonly calls?: number;
 }
 
 /** The API of today and the new one, each on its own copy of the same data. */
@@ -262,11 +264,15 @@ export const layer = (sides: {
           last.after = other.answers.at(-1) ?? NOTHING;
 
           const statuses = one.answers.map(({ status }) => status);
-          const unexpected =
-            options.status !== undefined &&
-            statuses.some((status) => status !== options.status)
-              ? [`scenario: expected ${options.status}, got ${statuses.join()}`]
-              : [];
+          const { status = null, calls = 0 } = options;
+          const unexpected = [
+            ...(status !== null && statuses.some((got) => got !== status)
+              ? [`scenario: expected ${status}, got ${statuses.join()}`]
+              : []),
+            ...(one.calls.length < calls
+              ? [`scenario: expected ${calls} calls, got ${one.calls.length}`]
+              : []),
+          ];
           const [first] = own.before;
           visits.push({
             kind,

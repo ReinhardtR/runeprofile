@@ -1,4 +1,4 @@
-import { Effect, Predicate, Schema } from "effect";
+import { Array, Effect, Predicate, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Area } from "../Area.ts";
@@ -61,8 +61,10 @@ const visitClan = Effect.fnUntraced(function* (clan: string) {
   yield* twin.get("v1 activities of some days", `${v1}/activities?${days}`);
 });
 
-/** Visits everything there is about every clan. */
-const everyClan = Effect.gen(function* () {
+const PARTS = 6;
+
+/** Visits everything there is about every clan of one part. */
+const visitPart = Effect.fnUntraced(function* (part: number) {
   const sql = yield* SqlClient.SqlClient;
   const findNames = SqlSchema.findAll({
     Request: Schema.Void,
@@ -73,10 +75,16 @@ const everyClan = Effect.gen(function* () {
     `,
   });
   const names = yield* findNames(undefined);
-  yield* Effect.forEach(names, ({ name }) => visitClan(name), {
-    concurrency: 6,
-    discard: true,
-  });
+  yield* Effect.forEach(
+    names.filter((_, i) => i % PARTS === part),
+    ({ name }) => visitClan(name),
+    { discard: true },
+  );
 });
 
-export const clans: Area = { "every clan": everyClan };
+export const clans: Area = Object.fromEntries(
+  Array.makeBy(PARTS, (part) => [
+    `every clan, part ${part + 1} of ${PARTS}`,
+    visitPart(part),
+  ]),
+);

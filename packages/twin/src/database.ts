@@ -121,7 +121,7 @@ const runOldMigrations = Effect.gen(function* () {
 
 const command = Command.make(
   "database",
-  { fresh: Flag.Boolean("fresh") },
+  { fresh: Flag.Boolean("fresh").pipe(Flag.withDefault(false)) },
   ({ fresh }) =>
     Effect.scoped(
       Effect.gen(function* () {
