@@ -14,13 +14,13 @@
     "@runeprofile/contract": "workspace:*",
     "@runeprofile/database": "workspace:*",
     "@runeprofile/domain": "workspace:*",
+    "@runeprofile/runescape": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260723.1",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@runeprofile/runescape": "workspace:*",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "5.1.2",
     "vitest": "catalog:",

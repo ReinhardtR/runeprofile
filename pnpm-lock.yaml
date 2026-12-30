@@ -556,6 +556,9 @@ importers:
       '@runeprofile/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@runeprofile/runescape':
+        specifier: workspace:*
+        version: link:../../packages/runescape
       effect:
         specifier: 'catalog:'
         version: 4.2.3
@@ -569,9 +572,6 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
-      '@runeprofile/runescape':
-        specifier: workspace:*
-        version: link:../../packages/runescape
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.5
@@ -735,6 +735,9 @@ importers:
       '@runeprofile/domain':
         specifier: workspace:*
         version: link:../domain
+      '@runeprofile/runescape':
+        specifier: workspace:*
+        version: link:../runescape
       effect:
         specifier: 'catalog:'
         version: 4.2.3
