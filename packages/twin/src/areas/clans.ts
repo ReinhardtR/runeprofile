@@ -1,8 +1,9 @@
-import { Effect, Predicate, Schema } from "effect";
+import { Array, Effect, Predicate, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { type Sides, Twin } from "./Twin.ts";
-import type { Answer } from "./differences.ts";
+import type { Area } from "../Area.ts";
+import type { Answer } from "../Side.ts";
+import { Twin } from "../Twin.ts";
 
 const Cursors = Schema.Struct({
   nextCursor: Schema.NullOr(Schema.String),
@@ -21,27 +22,18 @@ const walk = Effect.fnUntraced(function* (
   pages: number,
 ) {
   const twin = yield* Twin;
-  const turn = (from: Sides<Answer>, direction: "next" | "prev") => {
-    const before = cursorOf(from.before, direction);
-    const after = cursorOf(from.after, direction);
-    const to = (cursor: string) =>
-      `${path}&direction=${direction}&cursor=${encodeURIComponent(cursor)}`;
-    return before === null || after === null
-      ? Effect.succeed(null)
-      : twin.get(kind, { before: to(before), after: to(after) });
-  };
+  /** Each side follows its own links: they are written differently. */
+  const turn = (direction: "next" | "prev") =>
+    twin.get(kind, (previous) => {
+      const cursor = encodeURIComponent(cursorOf(previous, direction) ?? "");
+      return `${path}&direction=${direction}&cursor=${cursor}`;
+    });
 
   let page = yield* twin.get(kind, path);
-  for (let i = 1; i < pages; i++) {
-    const next = yield* turn(page, "next");
-    if (next === null) break;
-    page = next;
+  for (let i = 1; i < pages && cursorOf(page, "next") !== null; i++) {
+    page = yield* turn("next");
   }
-  for (;;) {
-    const previous = yield* turn(page, "prev");
-    if (previous === null) break;
-    page = previous;
-  }
+  while (cursorOf(page, "prev") !== null) page = yield* turn("prev");
 });
 
 const visitClan = Effect.fnUntraced(function* (clan: string) {
@@ -66,8 +58,10 @@ const visitClan = Effect.fnUntraced(function* (clan: string) {
   yield* twin.get("v1 activities of some days", `${v1}/activities?${days}`);
 });
 
-/** Visits everything there is about every clan. */
-export const clans = Effect.gen(function* () {
+const PARTS = 6;
+
+/** Visits everything there is about every clan of one part. */
+const visitPart = Effect.fnUntraced(function* (part: number) {
   const sql = yield* SqlClient.SqlClient;
   const findNames = SqlSchema.findAll({
     Request: Schema.Void,
@@ -78,8 +72,16 @@ export const clans = Effect.gen(function* () {
     `,
   });
   const names = yield* findNames(undefined);
-  yield* Effect.forEach(names, ({ name }) => visitClan(name), {
-    concurrency: 6,
-    discard: true,
-  });
+  yield* Effect.forEach(
+    names.filter((_, i) => i % PARTS === part),
+    ({ name }) => visitClan(name),
+    { discard: true },
+  );
 });
+
+export const clans: Area = Object.fromEntries(
+  Array.makeBy(PARTS, (part) => [
+    `every clan, part ${part + 1} of ${PARTS}`,
+    visitPart(part),
+  ]),
+);

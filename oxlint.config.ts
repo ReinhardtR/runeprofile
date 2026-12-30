@@ -6,6 +6,7 @@ const EDGES = [
   "apps/*/src/main.ts",
   "apps/*/src/App.ts",
   "apps/*/src/client.ts",
+  "packages/twin/src/worker/**",
   "**/*.test.ts",
   "**/testing/**",
   "{apps,packages}/*/scripts/**",

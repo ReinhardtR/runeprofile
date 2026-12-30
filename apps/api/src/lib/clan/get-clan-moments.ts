@@ -151,7 +151,8 @@ async function getEventsSince(db: Database, clan: string, since: number) {
         gte(clanActivities.createdAt, new Date(since).toISOString()),
       ),
     )
-    .orderBy(desc(clanActivities.createdAt));
+    // Only on this branch, so the twin sees no luck in the order of a tie.
+    .orderBy(desc(clanActivities.createdAt), desc(clanActivities.activityId));
 
   return rows.map(
     ({ createdAt, ...event }) =>
