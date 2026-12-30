@@ -1,4 +1,4 @@
-import { COMBAT_SKILLS } from ".";
+import { COMBAT_SKILLS } from "./skills.ts";
 
 export const LEVELS_XP = [
   0, 83, 174, 276, 388, 512, 650, 801, 969, 1_154, 1_358, 1_584, 1_833, 2_107,

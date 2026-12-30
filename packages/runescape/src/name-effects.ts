@@ -1,4 +1,4 @@
-import { NameEffect } from "./cosmetics.ts";
+import type { NameEffect } from "./cosmetics.ts";
 
 /**
  * The colors of each effect, left to right. Used by the website, and by the

@@ -1,4 +1,4 @@
-import { SupporterBadge } from "./cosmetics.ts";
+import type { SupporterBadge } from "./cosmetics.ts";
 
 // The hearts are drawn from one outline and colored by rule. "o" is the
 // outline, "#" the inside and "w" the glint.
