@@ -1,11 +1,4 @@
-import {
-  Cause,
-  Console,
-  Effect,
-  Schema,
-  SchemaIssue,
-  type Types,
-} from "effect";
+import { Cause, Effect, Schema, SchemaIssue, type Types } from "effect";
 import type { HttpServerResponse } from "effect/http";
 import { type HttpApiEndpoint, HttpApiError } from "effect/http-api";
 
@@ -58,6 +51,9 @@ const loggable = ({ path, message }: Issue) => {
 const isInvalidAnswer = ({ kind }: HttpApiError.HttpApiSchemaError) =>
   kind === "Body" || kind === "ResponseHeaders";
 
+/** A query that hangs would otherwise never get an answer or a log line. */
+const TIME_LIMIT = "30 seconds";
+
 /**
  * For the outermost middleware of an API. Answers a request that is invalid, or
  * that we failed on, in the shape of that API.
@@ -79,6 +75,10 @@ export const answerFailures =
       const log = yield* RequestLog;
       yield* log.add({ route: endpoint.path });
       return yield* answer.pipe(
+        Effect.timeoutOrElse({
+          duration: TIME_LIMIT,
+          orElse: () => Effect.die(new Error(`No answer in ${TIME_LIMIT}`)),
+        }),
         Effect.catch((error) =>
           Effect.gen(function* () {
             if (!HttpApiError.HttpApiSchemaError.is(error)) {
@@ -95,9 +95,9 @@ export const answerFailures =
         ),
         Effect.catchDefect((defect) =>
           Effect.gen(function* () {
-            const message = Cause.pretty(Cause.die(defect));
-            yield* Console.error(message);
-            yield* log.add({ error_message: message });
+            const cause = Cause.die(defect);
+            yield* Effect.logError("Answering failed", cause);
+            yield* log.add({ error_message: Cause.pretty(cause) });
             return yield* Effect.fail(answers.unexpected());
           }),
         ),

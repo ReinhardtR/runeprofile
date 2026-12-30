@@ -18,19 +18,22 @@ const send = async (path: string, init: RequestInit = {}) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   const work: Array<Promise<unknown>> = [];
-  const response = await App.make(envOf(NO_DATABASE)).fetch(
+  const answer = App.make(envOf(NO_DATABASE)).fetch(
     new Request(`https://api.runeprofile.com${path}`, init) as Request<
       unknown,
       IncomingRequestCfProperties
     >,
     { waitUntil: (promise) => void work.push(promise) },
   );
+  const isKeptAlive = work.length > 0;
+  const response = await answer;
   await Promise.all(work);
   return {
     status: response.status,
     body: await response.json().catch(() => null),
     lines: log.mock.calls.map(([line]) => line),
     errors: error.mock.calls,
+    isKeptAlive,
   };
 };
 
@@ -54,8 +57,12 @@ describe("when we fail", () => {
   });
 
   it("logs what it was, on the line of the request", async () => {
-    const { lines, errors } = await send("/clans/nobody");
+    const { lines, errors } = await send("/clans/nobody", {
+      headers: { "cf-ray": "a-ray" },
+    });
     assert.lengthOf(errors, 1);
+    assert.nestedPropertyVal(errors[0]?.[0], "annotations.ray", "a-ray");
+    assert.strictEqual(lines[0].ray, "a-ray");
     assert.lengthOf(lines, 1);
     assert.deepInclude(lines[0], {
       event: "http_request",
@@ -105,6 +112,10 @@ describe("a path that isn't exactly ours", () => {
     assert.strictEqual(status, 400);
     assert.deepInclude(body, { name: "ZodError" });
   });
+});
+
+it("goes on when the visitor leaves", async () => {
+  assert.isTrue((await send("/clans/nobody")).isKeptAlive);
 });
 
 describe("the log", () => {

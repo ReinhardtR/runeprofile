@@ -197,19 +197,39 @@ describe("the cache", () => {
     ),
   );
 
-  it.effect("isn't needed for an answer", () => {
-    const kv = memoryKv({ isFull: true });
+  it.effect("doesn't keep names that aren't a clan", () => {
+    const kv = memoryKv();
     return run(
       Effect.gen(function* () {
-        const { add, drop, read } = yield* setUp;
-        yield* add("Alice", drop(100));
-        assert.include((yield* read).winners, "biggest_drop: Alice");
-        assert.include(
-          yield* TestConsole.errorLines,
-          "Caching clan moments failed:",
-        );
+        const { read } = yield* setUp;
+        const clanMoments = yield* ClanMoments;
+        yield* asRequest(clanMoments.get("Made up"));
+        assert.strictEqual(kv.saved.size, 0);
+        yield* read;
+        assert.strictEqual(kv.saved.size, 2);
       }),
       kv,
     );
   });
+
+  it.effect.each([{ isFull: true }, { isDown: true }])(
+    "isn't needed for an answer: %o",
+    (problem) =>
+      run(
+        Effect.gen(function* () {
+          const { add, drop, read } = yield* setUp;
+          yield* add("Alice", drop(100));
+          assert.include((yield* read).winners, "biggest_drop: Alice");
+          const [line] = yield* TestConsole.errorLines;
+          assert.propertyVal(
+            line,
+            "message",
+            problem.isFull
+              ? "Caching clan moments failed"
+              : "Reading from KV failed",
+          );
+        }),
+        memoryKv(problem),
+      ),
+  );
 });

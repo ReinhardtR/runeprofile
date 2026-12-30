@@ -1,7 +1,5 @@
-import { Effect, Schema } from "effect";
+import { Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-
-import { orDie } from "@runeprofile/database";
 
 export const ApiKey = Schema.Struct({
   id: Schema.String,
@@ -13,7 +11,7 @@ export interface ApiKey extends Schema.Schema.Type<typeof ApiKey> {}
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  const findActive = orDie(
+  const findActive = flow(
     SqlSchema.findOneOption({
       Request: Schema.String,
       Result: ApiKey,
@@ -22,6 +20,7 @@ export const make = Effect.gen(function* () {
         where key_hash = ${hash} and active
       `,
     }),
+    Effect.orDie,
   );
 
   return { findActive };

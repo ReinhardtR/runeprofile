@@ -1,9 +1,24 @@
-import { Context, Duration, Effect, Layer, Option, Schema } from "effect";
+import {
+  Cause,
+  Context,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+  Schema,
+} from "effect";
 
 export class KvError extends Schema.TaggedError<KvError>()("KvError", {
   key: Schema.String,
   cause: Schema.Defect(),
 }) {}
+
+/** For what we can find out again: a KV that doesn't work is an empty one. */
+export const orMiss = Effect.catch((error: KvError) =>
+  Effect.logError("Reading from KV failed", Cause.fail(error)).pipe(
+    Effect.as(Option.none()),
+  ),
+);
 
 interface PutOptions {
   readonly expiresIn: Duration.Input;

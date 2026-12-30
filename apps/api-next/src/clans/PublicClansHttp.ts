@@ -70,7 +70,7 @@ export const PublicClansHttp = HttpApiBuilder.group(
     const clans = yield* Clans;
     const clanMoments = yield* ClanMoments;
 
-    /** Fails without members. That also keeps made-up names out of KV. */
+    /** Fails without members. */
     const countMembers = Effect.fnUntraced(function* (clan: string) {
       const total = yield* clans.countMembers(clan);
       if (total === 0) return yield* new NotFound({ error: "Clan not found" });

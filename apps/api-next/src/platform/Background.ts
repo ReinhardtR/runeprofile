@@ -1,11 +1,15 @@
-import { Cause, Console, Context, Effect, FiberSet, type Scope } from "effect";
+import { Context, Effect, FiberSet, type Scope } from "effect";
 
 export interface Background {
-  /** What it does is for the logs, when it fails. */
-  readonly run: <E, R>(
+  /**
+   * What it does is for the logs, when it fails. It is never part of the
+   * transaction that starts it: with `sql.afterCommit` it starts once that is
+   * saved.
+   */
+  readonly run: <E>(
     what: string,
-    work: Effect.Effect<unknown, E, R>,
-  ) => Effect.Effect<void, never, R>;
+    work: Effect.Effect<unknown, E>,
+  ) => Effect.Effect<void>;
   /** Waits for all of it. */
   readonly done: Effect.Effect<void>;
 }
@@ -21,17 +25,29 @@ export const Background = Context.Reference<Background>(
   },
 );
 
-export const make: Effect.Effect<Background, never, Scope.Scope> = Effect.map(
-  FiberSet.make(),
-  (running) => ({
-    run: (what, work) =>
-      work.pipe(
-        Effect.catchCause((cause) =>
-          Console.error(`${what} failed:`, Cause.pretty(cause)),
-        ),
-        FiberSet.run(running),
-        Effect.asVoid,
-      ),
-    done: FiberSet.awaitEmpty(running),
-  }),
+/** Cloudflare stops everything 30 seconds after the answer, without a word. */
+const TIME_LIMIT = "25 seconds";
+
+/** The work runs in the context that this is made in. */
+export const make: Effect.Effect<Background, never, Scope.Scope> = Effect.gen(
+  function* () {
+    const running = yield* FiberSet.make();
+    const fork = yield* FiberSet.runtime(running)();
+    const background: Background = {
+      run: (what, work) =>
+        Effect.sync(() => {
+          fork(
+            work.pipe(
+              Effect.timeout(TIME_LIMIT),
+              Effect.catchCause((cause) =>
+                Effect.logError(`${what} failed`, cause),
+              ),
+              Effect.provideService(Background, background),
+            ),
+          );
+        }),
+      done: FiberSet.awaitEmpty(running),
+    };
+    return background;
+  },
 );

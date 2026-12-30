@@ -1,4 +1,4 @@
-import { Console, Effect, Option, Schema, SchemaIssue } from "effect";
+import { Effect, Option, Schema, SchemaIssue } from "effect";
 
 const format = SchemaIssue.makeFormatterStandardSchemaV1();
 
@@ -7,7 +7,7 @@ export const nullIfInvalid = <S extends Schema.Top>(schema: S) =>
   Schema.NullOr(schema).pipe(
     Schema.catchDecoding((issue) =>
       Effect.as(
-        Console.error("Skipped data we don't know:", format(issue).issues),
+        Effect.logWarning("Skipped data we don't know", format(issue).issues),
         Option.some(null),
       ),
     ),

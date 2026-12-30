@@ -19,6 +19,11 @@ describe("MemberCursor", () => {
     assert.deepStrictEqual(Schema.decodeSync(MemberCursor)(text), place);
   });
 
+  it.prop("comes back as it was", [Schema.toType(MemberCursor)], ([place]) => {
+    const text = Schema.encodeSync(MemberCursor)(place);
+    assert.deepStrictEqual(Schema.decodeSync(MemberCursor)(text), place);
+  });
+
   it.each([
     "nope",
     madeUp({ rank: 1 }),

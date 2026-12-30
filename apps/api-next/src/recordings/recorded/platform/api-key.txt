@@ -34,3 +34,4 @@ content-type: application/json
 edge cache put v1-api
 kv put api_key:<token 1> for 300s {"id": "key-1", "name": "Standard", "tier": "standard"}
 rate limit v1 keyed for key-1
+rate limit v1 partner for 192.0.2.1

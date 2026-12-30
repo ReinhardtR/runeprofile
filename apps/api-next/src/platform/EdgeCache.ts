@@ -1,4 +1,4 @@
-import { Console, Context, Effect, Layer } from "effect";
+import { Cause, Context, Effect, Layer } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 
@@ -41,7 +41,10 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
               Effect.tryPromise(() => cache.match(url)),
             ),
             Effect.catch((error) =>
-              Console.error("Reading the edge cache failed:", error.cause),
+              Effect.logError(
+                "Reading the edge cache failed",
+                Cause.fail(error),
+              ),
             ),
           );
           if (cached) {

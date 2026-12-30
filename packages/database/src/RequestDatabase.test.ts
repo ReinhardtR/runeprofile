@@ -1,9 +1,11 @@
 import { assert, layer } from "@effect/vitest";
-import { Context, Effect, Exit, Layer, Redacted } from "effect";
+import { Array, Context, Effect, Exit, Layer, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 
 import * as RequestDatabase from "./RequestDatabase.ts";
 import * as Postgres from "./testing/Postgres.ts";
+import { stallable } from "./testing/stallable.ts";
 
 class Url extends Context.Service<Url, string>()("test/Url") {}
 
@@ -91,6 +93,49 @@ layer(Layer.mergeAll(RequestDatabase.layer, Layer.effect(Url, Postgres.url)))(
         ).pipe(Effect.flip);
         assert.strictEqual(error, "not found");
       }),
+    );
+
+    it.effect(
+      "stops a transaction that can't begin",
+      () =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const { url, stall } = yield* stallable(yield* Url);
+          const beginInSilence = Effect.gen(function* () {
+            yield* sql`select 1`;
+            yield* stall;
+            return yield* sql.withTransaction(Effect.void);
+          });
+          const error = yield* inRequest(
+            Effect.timeout(beginInSilence, "200 millis"),
+          ).pipe(Effect.provideService(Url, url), Effect.flip);
+          assert.strictEqual(error._tag, "TimeoutError");
+        }).pipe(TestClock.withLive),
+      15_000,
+    );
+
+    it.effect(
+      "gives up on transactions that wait for each other's connection",
+      () =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const greedy = sql.withTransaction(
+            Effect.andThen(
+              sql`select pg_sleep(0.1)`,
+              Effect.scoped(sql.reserve),
+            ),
+          );
+          const exit = yield* inRequest(
+            Effect.all(
+              Array.makeBy(5, () => greedy),
+              {
+                concurrency: "unbounded",
+              },
+            ),
+          ).pipe(Effect.exit);
+          assert.isTrue(Exit.isFailure(exit));
+        }).pipe(TestClock.withLive),
+      15_000,
     );
 
     it.effect("doesn't work outside a request", () =>

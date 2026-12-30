@@ -1,4 +1,4 @@
-import { assert, layer } from "@effect/vitest";
+import { assert, it, layer } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -54,3 +54,18 @@ layer(Postgres.layer)("Timestamp", (it) => {
     }),
   );
 });
+
+/** The years 1 to 9999. */
+const Micros = Schema.Int.check(
+  Schema.isBetween({
+    minimum: Date.UTC(2000, 0, 1) * 1000 - 1999 * 365 * 86_400_000_000,
+    maximum: Number.MAX_SAFE_INTEGER,
+  }),
+);
+it.prop(
+  "a number of microseconds comes back as it was",
+  [Micros],
+  ([micros]) => {
+    assert.strictEqual(toEpochMicros(fromEpochMicros(micros)), micros);
+  },
+);

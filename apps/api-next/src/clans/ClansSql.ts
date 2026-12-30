@@ -3,7 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Direction } from "@runeprofile/contract/Paging";
 import { Member } from "@runeprofile/contract/site/Clans";
-import { Timestamp, nullIfInvalid, orDie } from "@runeprofile/database";
+import { Timestamp, nullIfInvalid } from "@runeprofile/database";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/Account";
 import { Activity, ActivityType } from "@runeprofile/domain/Activity";
 import { CLAN_OWNER_RANK, ClanPage, ClanRank } from "@runeprofile/domain/Clan";
@@ -58,7 +58,7 @@ export const make = Effect.gen(function* () {
   const forwards = { order: sql.literal("asc"), after: sql.literal(">") };
   const backwards = { order: sql.literal("desc"), after: sql.literal("<") };
 
-  const findMembers = orDie(
+  const findMembers = flow(
     SqlSchema.findAll({
       Request: Schema.Struct({
         clan: Schema.String,
@@ -80,9 +80,10 @@ export const make = Effect.gen(function* () {
         `;
       },
     }),
+    Effect.orDie,
   );
 
-  const findAllMembers = orDie(
+  const findAllMembers = flow(
     SqlSchema.findAll({
       Request: Schema.String,
       Result: MemberRow,
@@ -92,9 +93,10 @@ export const make = Effect.gen(function* () {
         order by clan_rank desc, lower(username)
       `,
     }),
+    Effect.orDie,
   );
 
-  const countMembers = orDie(
+  const countMembers = flow(
     SqlSchema.findOne({
       Request: Schema.String,
       Result: Schema.Struct({ total: Schema.Finite }),
@@ -102,13 +104,14 @@ export const make = Effect.gen(function* () {
         select count(*)::int as total from accounts where ${isMember(clan)}
       `,
     }),
+    Effect.orDie,
   );
 
   /**
    * Gone as soon as whoever made it leaves, may not edit it anymore or stops
    * supporting. Coming back brings it back.
    */
-  const findPage = orDie(
+  const findPage = flow(
     SqlSchema.findOneOption({
       Request: Schema.String,
       Result: ClanPage,
@@ -127,9 +130,10 @@ export const make = Effect.gen(function* () {
           )
       `,
     }),
+    Effect.orDie,
   );
 
-  const findActivities = orDie(
+  const findActivities = flow(
     SqlSchema.findAll({
       Request: Schema.Struct({
         clan: Schema.String,
@@ -179,18 +183,18 @@ export const make = Effect.gen(function* () {
         `;
       },
     }),
+    Effect.orDie,
   );
 
   /** Newest first. */
   const findMomentEvents = flow(
-    orDie(
-      SqlSchema.findAll({
-        Request: Schema.Struct({
-          clan: Schema.String,
-          since: Schema.DateTimeUtcFromString,
-        }),
-        Result: nullIfInvalid(MomentEvent),
-        execute: ({ clan, since }) => sql`
+    SqlSchema.findAll({
+      Request: Schema.Struct({
+        clan: Schema.String,
+        since: Schema.DateTimeUtcFromString,
+      }),
+      Result: nullIfInvalid(MomentEvent),
+      execute: ({ clan, since }) => sql`
         select
           activities.id,
           account_id,
@@ -204,12 +208,12 @@ export const make = Effect.gen(function* () {
           and clan_activities.created_at >= ${since}::timestamp
         order by clan_activities.created_at desc, activity_id desc
       `,
-      }),
-    ),
+    }),
+    Effect.orDie,
     Effect.map(Array.filter(Predicate.isNotNull)),
   );
 
-  const findMembersById = orDie(
+  const findMembersById = flow(
     SqlSchema.findAll({
       Request: Schema.String,
       Result: Schema.Struct({ id: AccountId, ...player, clan: ClanRank }),
@@ -217,6 +221,7 @@ export const make = Effect.gen(function* () {
         select id, ${memberColumns} from accounts where ${isMember(clan)}
       `,
     }),
+    Effect.orDie,
   );
 
   return {

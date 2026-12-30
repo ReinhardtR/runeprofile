@@ -23,6 +23,7 @@ import { Bucket } from "./platform/Bucket.ts";
 import { Cors } from "./platform/Cors.ts";
 import { Caches, EdgeCache } from "./platform/EdgeCache.ts";
 import { Kv } from "./platform/Kv.ts";
+import * as Logs from "./platform/Logs.ts";
 import { RateLimiters } from "./platform/RateLimiters.ts";
 import * as RequestLog from "./platform/RequestLog.ts";
 import { UnknownRoutes } from "./platform/UnknownRoutes.ts";
@@ -98,7 +99,6 @@ export const make = (env: Env) => {
   const serve = Effect.fnUntraced(function* (request: IncomingRequest) {
     const scope = yield* Scope.make();
     const log = yield* RequestLog.make(request);
-    const background = yield* Scope.provide(Background.make, scope);
     const database = yield* Scope.provide(
       // Only a request can read this one.
       RequestDatabase.forRequest(
@@ -106,15 +106,17 @@ export const make = (env: Env) => {
       ),
       scope,
     );
+    const context = database.pipe(
+      Context.merge(Logs.forRequest(request)),
+      Context.add(RequestLog.RequestLog, log),
+    );
+    const background = yield* Background.make.pipe(
+      Scope.provide(scope),
+      Effect.provide(context),
+    );
 
     const response = yield* Effect.promise(() =>
-      handler(
-        request,
-        database.pipe(
-          Context.add(RequestLog.RequestLog, log),
-          Context.add(Background.Background, background),
-        ),
-      ),
+      handler(request, Context.add(context, Background.Background, background)),
     );
 
     yield* log.write(response.status);
@@ -126,11 +128,12 @@ export const make = (env: Env) => {
 
   return {
     fetch: async (request: IncomingRequest, work: Work) => {
-      const { response, rest } = await Effect.runPromise(serve(request), {
-        scheduler,
-      });
-      work.waitUntil(Effect.runPromise(rest, { scheduler }));
-      return response;
+      const served = Effect.runPromise(serve(request), { scheduler });
+      // From the start, or Cloudflare stops halfway when the visitor leaves.
+      work.waitUntil(
+        served.then(({ rest }) => Effect.runPromise(rest, { scheduler })),
+      );
+      return (await served).response;
     },
   };
 };

@@ -25,6 +25,8 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
   the other way around.
 - SQL: raw `sql` through `SqlSchema`, only in `*Sql.ts` files. Never `sql<Type>`, because
   nothing checks that type. Transactions belong to the service.
+- Every query ends in `flow(SqlSchema.findAll({...}), Effect.orDie)`: no caller can do anything
+  about a database that is down or a row that isn't what we expect.
 - A `*Sql.ts` file exports `make`, an effect that gives the queries of one area. It isn't a
   service: nothing swaps it, tests run on a real Postgres.
 - `account.id` never leaves the API: select it only when the service needs it.
@@ -34,6 +36,19 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
 - On Workers a database connection belongs to one request. Never keep it in a global layer.
   Services are built once. What belongs to one request (connection, log, background work) is a
   `Context.Reference` that `App.ts` fills in.
+- Work after the answer goes through `Background.run`. It never joins the transaction that
+  starts it. When it needs what the transaction saves: `sql.afterCommit(background.run(...))`.
+- What KV has that we can find out again is read with `orMiss`, and saved in the background.
+- Anything that can hang has a time limit. Requests, background work and connecting have one
+  already (`Failures.ts`, `Background.ts`, `RequestDatabase.ts`), calls to others need their own.
+- Log with `Effect.logError("What failed", cause)`, never `Console`. Only the line per request
+  (`RequestLog.ts`) has its own shape.
+- What goes in and has to come out the same gets a property test: `it.prop(name, [Schema], ...)`.
+- Look here before writing or installing: retries and polling `Schedule`, a service that is down
+  `persistence/CircuitBreaker`, secrets `Config.Redacted`, body size `HttpIncomingMessage.MaxBodySize`,
+  zip and CSV `effect/encoding`, comparing JSON `JsonPatch`, tests of an API `HttpApiTest`.
+- Not `Cache` or `PersistedCache` across requests: a request can't wait for the work of another
+  one on Workers. Not `HttpMiddleware.rateLimit`: we have Cloudflare's limiters.
 - `Effect.runPromise` only in worker entries and UI hosts.
 
 Check these before guessing:

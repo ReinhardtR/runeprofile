@@ -1,6 +1,5 @@
 import {
   Clock,
-  Console,
   Context,
   DateTime,
   Duration,
@@ -14,7 +13,7 @@ import { ClanMoment } from "@runeprofile/domain/Clan";
 import { MomentEvent, pickClanMoments } from "@runeprofile/domain/ClanMoments";
 
 import { Background } from "../platform/Background.ts";
-import { Kv } from "../platform/Kv.ts";
+import { Kv, orMiss } from "../platform/Kv.ts";
 import { RequestLog } from "../platform/RequestLog.ts";
 import * as ClansSql from "./ClansSql.ts";
 
@@ -64,7 +63,7 @@ export class ClanMoments extends Context.Service<
         now: number,
       ) {
         const known = Option.filter(
-          yield* kv.get(weekKey(clan), CachedWeek),
+          yield* orMiss(kv.get(weekKey(clan), CachedWeek)),
           (week) => now - week.rebuiltAt < REBUILD_AFTER,
         );
         const since = Option.match(known, {
@@ -82,6 +81,8 @@ export class ClanMoments extends Context.Service<
           },
           { concurrency: "unbounded" },
         );
+        // Keeps made-up names out of KV.
+        if (members.length === 0) return [];
 
         const addedIds = new Set(added.map((event) => event.id));
         const older = Option.match(known, {
@@ -105,7 +106,7 @@ export class ClanMoments extends Context.Service<
           events,
         };
         const options = { expiresIn: "1 day" } as const;
-        yield* Effect.all(
+        const save = Effect.all(
           [
             kv.put(weekKey(clan), CachedWeek, week, options),
             kv.put(
@@ -116,11 +117,9 @@ export class ClanMoments extends Context.Service<
             ),
           ],
           { concurrency: "unbounded", discard: true },
-        ).pipe(
-          Effect.catch((error) =>
-            Console.error("Caching clan moments failed:", error),
-          ),
         );
+        const background = yield* Background;
+        yield* background.run("Caching clan moments", save);
 
         return moments;
       });
@@ -130,7 +129,7 @@ export class ClanMoments extends Context.Service<
         const log = yield* RequestLog;
         const clan = name.toLowerCase();
         const now = yield* Clock.currentTimeMillis;
-        const cached = yield* kv.get(momentsKey(clan), CachedMoments);
+        const cached = yield* orMiss(kv.get(momentsKey(clan), CachedMoments));
 
         if (Option.isSome(cached)) {
           const { refreshedAt, moments } = cached.value;

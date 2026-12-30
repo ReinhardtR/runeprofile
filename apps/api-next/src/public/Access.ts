@@ -14,6 +14,18 @@ export class CurrentApiKey extends Context.Service<
   Option.Option<ApiKey>
 >()("runeprofile/public/CurrentApiKey") {}
 
+/** Cloudflare says who it is. The other header is there on a dev machine. */
+const addressOf = ({ headers }: HttpServerRequest.HttpServerRequest) =>
+  Headers.get(headers, "cf-connecting-ip").pipe(
+    Option.orElse(() =>
+      Option.map(
+        Headers.get(headers, "x-forwarded-for"),
+        (list) => list.split(",")[0]?.trim() ?? "",
+      ),
+    ),
+    Option.getOrElse(() => ""),
+  );
+
 export class ApiKeyAuth extends HttpApiMiddleware.Service<
   ApiKeyAuth,
   { provides: CurrentApiKey }
@@ -26,7 +38,7 @@ export class ApiKeyAuth extends HttpApiMiddleware.Service<
       ),
     ),
   },
-  error: withCode(Unauthorized),
+  error: [withCode(Unauthorized), withCode(RateLimitExceeded)],
 }) {
   static readonly layer = Layer.effect(
     ApiKeyAuth,
@@ -44,7 +56,8 @@ export class ApiKeyAuth extends HttpApiMiddleware.Service<
               );
             }
             const log = yield* RequestLog;
-            const found = yield* apiKeys.find(key);
+            const request = yield* HttpServerRequest.HttpServerRequest;
+            const found = yield* apiKeys.find(key, addressOf(request));
             if (Option.isNone(found)) {
               yield* log.add({ api_key_invalid: true });
               return yield* new Unauthorized({
@@ -63,18 +76,6 @@ export class ApiKeyAuth extends HttpApiMiddleware.Service<
     }),
   );
 }
-
-/** Cloudflare says who it is. The other header is there on a dev machine. */
-const addressOf = ({ headers }: HttpServerRequest.HttpServerRequest) =>
-  Headers.get(headers, "cf-connecting-ip").pipe(
-    Option.orElse(() =>
-      Option.map(
-        Headers.get(headers, "x-forwarded-for"),
-        (list) => list.split(",")[0]?.trim() ?? "",
-      ),
-    ),
-    Option.getOrElse(() => ""),
-  );
 
 export class RateLimits extends HttpApiMiddleware.Service<
   RateLimits,

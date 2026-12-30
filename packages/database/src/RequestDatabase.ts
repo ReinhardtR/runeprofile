@@ -27,7 +27,13 @@ export const forRequest = (
   url: Redacted.Redacted,
 ): Effect.Effect<Context.Context<never>, never, Scope.Scope> =>
   Effect.flatMap(Effect.scope, (scope) =>
-    PgClient.make({ ...options, maxConnections: 5, url }).pipe(
+    PgClient.make({
+      ...options,
+      maxConnections: 5,
+      // Transactions that wait for each other's connection would wait forever.
+      acquireTimeout: "10 seconds",
+      url,
+    }).pipe(
       Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make),
       Scope.provide(scope),
       Effect.cached,
@@ -71,6 +77,13 @@ export const layer = Layer.effect(
       .array,
     spanAttributes: [["db.system.name", "postgresql"]],
     prepareTransactionControls: true,
+    // As in PgClient. Without `restore` a time limit can't end it.
+    begin: (connection, statement, restore) =>
+      restore(
+        statement === undefined
+          ? connection.execute("BEGIN", [], undefined)
+          : connection.executeUnprepared(statement, [], undefined),
+      ),
     commit,
     // Fails only when the connection is gone, and Postgres has rolled back then.
     // The error to see is the one that got us here.

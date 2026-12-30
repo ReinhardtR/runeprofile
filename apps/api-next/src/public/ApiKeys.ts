@@ -2,15 +2,21 @@ import { Context, Effect, Layer, Option } from "effect";
 import { Digest } from "effect/crypto";
 
 import { Background } from "../platform/Background.ts";
-import { Kv } from "../platform/Kv.ts";
+import { Kv, orMiss } from "../platform/Kv.ts";
+import { RateLimiters } from "../platform/RateLimiters.ts";
 import * as ApiKeysSql from "./ApiKeysSql.ts";
 import { ApiKey } from "./ApiKeysSql.ts";
+import { RateLimitExceeded } from "./Errors.ts";
 
 /** We only save the hash of a key. */
 export class ApiKeys extends Context.Service<
   ApiKeys,
   {
-    readonly find: (key: string) => Effect.Effect<Option.Option<ApiKey>>;
+    /** Fails for an address that sends too many keys we don't know. */
+    readonly find: (
+      key: string,
+      address: string,
+    ) => Effect.Effect<Option.Option<ApiKey>, RateLimitExceeded>;
   }
 >()("runeprofile/public/ApiKeys") {
   static readonly layer = Layer.effect(
@@ -18,17 +24,24 @@ export class ApiKeys extends Context.Service<
     Effect.gen(function* () {
       const kv = yield* Kv;
       const digest = yield* Digest.Digest;
+      const limiters = yield* RateLimiters;
       const { findActive } = yield* ApiKeysSql.make;
 
-      const find = Effect.fn("ApiKeys.find")(function* (key: string) {
-        const hash = yield* digest.digestHex(
-          Digest.sha256,
-          new TextEncoder().encode(key),
-        );
+      const find = Effect.fn("ApiKeys.find")(function* (
+        key: string,
+        address: string,
+      ) {
+        const hash = yield* digest
+          .digestHex(Digest.sha256, new TextEncoder().encode(key))
+          .pipe(Effect.orDie);
         const cacheKey = `api_key:${hash}`;
-        const cached = yield* kv.get(cacheKey, ApiKey);
+        const cached = yield* orMiss(kv.get(cacheKey, ApiKey));
         if (Option.isSome(cached)) return cached;
 
+        // The highest limit we have, so a real key alone never reaches it.
+        if (!(yield* limiters.allows("publicPartner", address))) {
+          return yield* new RateLimitExceeded({ error: "Too many requests" });
+        }
         const found = yield* findActive(hash);
         if (Option.isSome(found)) {
           const background = yield* Background;
@@ -38,7 +51,7 @@ export class ApiKeys extends Context.Service<
           );
         }
         return found;
-      }, Effect.orDie);
+      });
 
       return ApiKeys.of({ find });
     }),
