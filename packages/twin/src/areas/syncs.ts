@@ -2,7 +2,10 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { FormData } from "miniflare";
 
-import { getLevelXpThreshold } from "@runeprofile/runescape";
+import {
+  HARDCORE_MAIN_ACCOUNT_TYPE_ID,
+  getLevelXpThreshold,
+} from "@runeprofile/runescape";
 
 import type { Area } from "../area.ts";
 import * as Player from "../player.ts";
@@ -189,6 +192,12 @@ const together = Effect.gen(function* () {
     }),
   ]);
   yield* visit(player.username);
+
+  const someoneNew = yield* newPlayer;
+  yield* twin.sendTogether("a new player twice", someoneNew.id, [
+    Player.send(someoneNew),
+    Player.send(someoneNew),
+  ]);
 });
 
 const sitesInTrouble = Effect.gen(function* () {
@@ -336,6 +345,274 @@ const fullResync = Effect.gen(function* () {
   yield* visit(player.username);
 });
 
+/** What they send when nothing changed, when something did, and once more. */
+const play = Effect.fnUntraced(function* (kind: string, player: Player.Player) {
+  const twin = yield* Twin;
+  const sync = Player.syncOf(player);
+  yield* twin.send(`${kind}, nothing new`, Player.send(sync));
+  const later = Player.withProgress(sync);
+  yield* twin.send(`${kind}, progress`, Player.send(later));
+  yield* twin.send(`${kind}, again`, Player.send(later));
+  yield* visit(player.username);
+});
+
+const everyKind = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const kinds = {
+    main: sql`a.account_type = 0`,
+    ironman: sql`a.account_type = 1`,
+    "ultimate ironman": sql`a.account_type = 2`,
+    "hardcore ironman": sql`a.account_type = 3`,
+    "group ironman": sql`a.account_type = 4 and a.gim_group_size > 0`,
+    "hardcore group ironman": sql`a.account_type = 5`,
+    "unranked group ironman": sql`a.account_type = 6`,
+    "Hardcore player": sql`a.account_type = ${HARDCORE_MAIN_ACCOUNT_TYPE_ID}`,
+    supporter: sql`a.id in (select account_id from supporters)`,
+    "clan owner": sql`a.clan_rank = 126`,
+    "someone with another name before": sql`
+      a.id in (select account_id from name_changes)
+    `,
+    "someone from before the reported name": sql`a.reported_name is null`,
+    "someone without a day": sql`a.totals_day is null`,
+  };
+  for (const [kind, condition] of Object.entries(kinds)) {
+    for (const player of yield* Player.find(condition)) {
+      yield* play(kind, player);
+    }
+  }
+});
+
+const PROGRESS = [
+  "player_items",
+  "player_quests",
+  "player_skills",
+  "player_diaries",
+  "combat_achievement_varps",
+  "combat_achievement_tiers",
+  "boss_records",
+];
+
+const littleKnown = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const sql = yield* SqlClient.SqlClient;
+  const player = yield* Player.findWatched;
+  const isTheirs = sql`where account_id = ${player.id}`;
+  yield* twin.arrange((sql) =>
+    Effect.forEach(
+      [...PROGRESS, "items", "quests", "skills", "achievement_diary_tiers"],
+      (table) =>
+        // The new tables don't have all of them.
+        sql`select to_regclass(${table}) as found`.pipe(
+          Effect.flatMap(([row]) =>
+            row?.["found"]
+              ? sql`delete from ${sql(table)} ${isTheirs}`
+              : Effect.void,
+          ),
+        ),
+    ),
+  );
+  const sync = Player.syncOf(player);
+  const nothing = { items: {}, quests: {}, skills: {}, varps: {}, varbits: {} };
+  yield* twin.send(
+    "sync, nothing at all",
+    Player.send({ ...sync, ...nothing, killCounts: {}, personalBests: {} }),
+  );
+  yield* twin.send(
+    "sync, only loot",
+    Player.send({ ...sync, ...nothing, itemDeltas: { 4151: 2, 20997: 1 } }),
+  );
+  yield* twin.send("sync, everything", Player.send(sync));
+  yield* twin.send(
+    "sync, without a clan",
+    Player.send({ ...sync, clan: { name: "", rank: -1, icon: -1, title: "" } }),
+  );
+  const { clan: _, ...clanless } = sync;
+  yield* twin.send("sync, no word of a clan", Player.send(clanless));
+  yield* visit(player.username);
+});
+
+const badInput = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const { id, ...player } = yield* Player.findQuiet;
+  const sync = Player.syncOf({ id, ...player });
+  const nobody = Player.accountId("nobody");
+  const wrong = { status: 400 };
+  const sending = (body: object) => Player.send({ ...sync, ...body });
+  for (const [kind, body] of Object.entries({
+    "a long name": { username: "thirteenchars" },
+    "a name of markup": { username: "<img=2>" },
+    "account number 0": { id: "tlifxqsNyCzxIJnRwtQKuZToQQw=" },
+    "items in a list": { items: [] },
+    "half a clan": { clan: { name: "The Pax" } },
+  })) {
+    yield* twin.send(kind, sending(body), wrong);
+  }
+  for (const [kind, body] of Object.entries({
+    "half an XP": { skills: { Attack: 0.5 } },
+    "a name with markup": { username: `<img=22>${player.username}` },
+    "unknown things": {
+      skills: { ...sync.skills, Nonsense: 5 },
+      quests: { ...sync.quests, 999_999: 2 },
+      items: { ...sync.items, 1: 1 },
+    },
+    "records of nonsense": {
+      killCounts: { ...sync.killCounts, junk: -5, "": 4, half: 0.5 },
+      personalBests: ["zulrah"],
+    },
+    "loot of nonsense": { itemDeltas: { 4151: -4, 20997: 0.5, 1: 9 } },
+    "a group size of nonsense": { gimGroupSize: 99 },
+    "clan details of nonsense": {
+      clan: {
+        name: "The Pax",
+        rank: 1,
+        icon: 1,
+        title: "",
+        joinedOn: "2026-02-30",
+        owner: 5,
+      },
+    },
+  })) {
+    yield* twin.send(kind, sending(body));
+  }
+  yield* twin.send(
+    "too large",
+    sending({ eventSource: "x".repeat(130 * 1024) }),
+    { status: 413 },
+  );
+  yield* twin.send(
+    "too large, records",
+    Player.post("/profiles/boss-records", { id, extra: "x".repeat(33 * 1024) }),
+    { status: 413 },
+  );
+  yield* twin.send(
+    "default page, someone unknown",
+    Player.post("/profiles/set-default-clog-page", { id: nobody, page: "Nex" }),
+  );
+  yield* twin.send(
+    "no drops",
+    Player.post("/profiles/activities", { id, activities: [] }),
+  );
+  yield* twin.send(
+    "another activity",
+    Player.post("/profiles/activities", {
+      id,
+      activities: [{ type: "level_up", data: { name: "Attack", level: 99 } }],
+    }),
+    wrong,
+  );
+  const encoded = encodeURIComponent(id);
+  yield* twin.send(
+    "delete, someone unknown",
+    { method: "DELETE", path: `/profiles/${nobody}` },
+    { status: 404 },
+  );
+  yield* twin.send(
+    "delete, no such activity",
+    {
+      method: "DELETE",
+      path: `/profiles/accounts/${encoded}/activities/00000000-0000-4000-8000-000000000001`,
+    },
+    { status: 404 },
+  );
+  yield* twin.send(
+    "delete, no activity id",
+    { method: "DELETE", path: `/profiles/accounts/${encoded}/activities/x` },
+    wrong,
+  );
+  const upload = (fields: { readonly [name: string]: string | File }) => {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(fields)) body.set(name, value);
+    return { method: "POST", path: "/profiles/models", body };
+  };
+  const model = new File(["a model"], "model.ply");
+  yield* twin.send("model, old and alone", upload({ accountId: id, model }));
+  yield* twin.send("model, unknown", upload({ accountId: nobody, model }), {
+    status: 404,
+  });
+  yield* twin.send("model, missing", upload({ accountId: id }), wrong);
+  yield* twin.send(
+    "model, empty",
+    upload({ accountId: id, model: new File([], "model.glb") }),
+    wrong,
+  );
+  yield* twin.send(
+    "model, too large",
+    upload({
+      accountId: id,
+      model: new File(["x".repeat(513 * 1024)], "model.glb"),
+    }),
+    wrong,
+  );
+});
+
+/** Banned by an admin, who changes their mind later. */
+const banned = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const player = yield* Player.findWatched;
+  const { id } = player;
+  const sync = Player.syncOf(player);
+  const no = { status: 403 };
+  yield* twin.arrange(
+    (sql) =>
+      sql`insert into bans (account_id, username, reason) values (${id}, ${player.username}, 'test')`,
+  );
+  yield* twin.send("banned, sync", Player.send(sync), no);
+  for (const [path, body] of [
+    ["boss-records", { killCounts: { zulrah: 500_000 } }],
+    ["activities", { activities: [] }],
+    ["set-default-clog-page", { page: "Nex" }],
+  ] as const) {
+    yield* twin.send(
+      `banned, ${path}`,
+      Player.post(`/profiles/${path}`, { id, ...body }),
+      no,
+    );
+  }
+  yield* twin.arrange((sql) => sql`delete from bans where account_id = ${id}`);
+  yield* twin.arrange(
+    (sql) => sql`
+      update accounts set username = 'archive_00000000', clan_name = null
+      where id = ${id}
+    `,
+  );
+  yield* twin.send("no longer banned", Player.send(sync));
+  yield* visit(player.username);
+});
+
+/** Each takes the name of the next one, and the files have to go along. */
+const nameCircle = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const sql = yield* SqlClient.SqlClient;
+  const players = yield* Player.find(sql`a.account_type = 1`, 3);
+  const [one, two, three] = players;
+  if (!one || !two || !three) return yield* Effect.die("Too few players");
+  yield* twin.arrange(
+    (sql) => sql`
+      update accounts set updated_at = twin.now()
+      where id in ${sql.in(players.map(({ id }) => id))}
+    `,
+  );
+  for (const { username } of players) {
+    const file = Buffer.from(username);
+    yield* twin.putFile(username.toLowerCase(), file, "a/b");
+    yield* twin.putFile(`${username.toLowerCase()}-pet`, file, "a/b");
+  }
+  const take = (kind: string, player: Player.Player, username: string) =>
+    twin.send(kind, Player.send({ ...Player.syncOf(player), username }));
+  yield* take("circle, the first", one, two.username);
+  yield* take("circle, the second", two, three.username);
+  yield* take("circle, the last", three, one.username);
+  yield* take("the same name, in capitals", one, two.username.toUpperCase());
+  yield* twin.send("sync, a new player with a taken name", {
+    ...Player.send({
+      ...Player.syncOf(one),
+      id: Player.accountId("twin/new"),
+      username: three.username,
+    }),
+  });
+  yield* take("a free name, for who waits too", two, NEW_NAME);
+});
+
 export const syncs: Area = {
   "someone makes progress": progress,
   "older plugins": olderPlugins,
@@ -348,4 +625,9 @@ export const syncs: Area = {
   "boss records, drops, models and more": otherWrites,
   "refused requests": refused,
   "a full resync": fullResync,
+  "players of every kind": everyKind,
+  "someone we know little of": littleKnown,
+  "bad input": badInput,
+  "a ban that ends": banned,
+  "names in a circle": nameCircle,
 };
