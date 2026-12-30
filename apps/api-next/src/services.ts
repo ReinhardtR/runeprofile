@@ -5,6 +5,7 @@ import { Bans } from "./bans/bans.ts";
 import { FakeProfiles } from "./bans/fake-profiles.ts";
 import { BossRecords } from "./boss-records/boss-records.ts";
 import { ClanMoments } from "./clans/clan-moments.ts";
+import { ClanReports } from "./clans/clan-reports.ts";
 import { Clans } from "./clans/clans.ts";
 import { Hiscores } from "./hiscores/hiscores.ts";
 import { History } from "./history/history.ts";
@@ -21,7 +22,9 @@ import { Syncs } from "./syncs/syncs.ts";
 /** Each line needs the ones below it. */
 const Sync = Syncs.layer.pipe(
   Layer.provideMerge(Layer.mergeAll(FakeProfiles.layer, BossRecords.layer)),
-  Layer.provideMerge(Layer.mergeAll(Bans.layer, Activities.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(Bans.layer, Activities.layer, ClanReports.layer),
+  ),
   Layer.provideMerge(Layer.mergeAll(Names.layer, Players.layer)),
   Layer.provideMerge(NameProof.layer),
   Layer.provideMerge(

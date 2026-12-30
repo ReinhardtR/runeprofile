@@ -40,6 +40,8 @@ export class FakeProfiles extends Context.Service<
     readonly refuse: (
       profile: NewProfile,
     ) => Effect.Effect<void, NotRealGame | Unverified>;
+    /** Being let in lasts until there is a profile. */
+    readonly forget: (id: AccountId) => Effect.Effect<void>;
   }
 >()("runeprofile/FakeProfiles") {
   static readonly layer = Layer.effect(
@@ -111,7 +113,7 @@ export class FakeProfiles extends Context.Service<
         return yield* new NotRealGame();
       });
 
-      return FakeProfiles.of({ refuse });
+      return FakeProfiles.of({ refuse, forget: queries.forgetRefusal });
     }),
   );
 }

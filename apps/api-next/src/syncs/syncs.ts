@@ -39,10 +39,9 @@ import {
 } from "@runeprofile/runescape/usernames";
 
 import { Activities } from "../activities/activities.ts";
-import * as BansSql from "../bans/bans-sql.ts";
 import { FakeProfiles } from "../bans/fake-profiles.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
-import * as ClanReportsSql from "../clans/clan-reports-sql.ts";
+import { ClanReports } from "../clans/clan-reports.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { History, currentDay } from "../history/history.ts";
 import { ModelFiles } from "../models/model-files.ts";
@@ -100,14 +99,13 @@ export class Syncs extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const queries = yield* SyncsSql.make;
-      const clanReportsQueries = yield* ClanReportsSql.make;
-      const bansQueries = yield* BansSql.make;
       const players = yield* Players;
       const names = yield* Names;
       const history = yield* History;
       const activities = yield* Activities;
       const bossRecords = yield* BossRecords;
       const fakeProfiles = yield* FakeProfiles;
+      const clanReports = yield* ClanReports;
       const activityMessages = yield* ActivityMessages;
       const modelFiles = yield* ModelFiles;
       const kv = yield* Kv;
@@ -119,8 +117,7 @@ export class Syncs extends Context.Service<
       }: PlayerReport) {
         const username = yield* Effect.sync(placeholderUsername);
         const created = yield* queries.create({ id, username, accountType });
-        // Being let in lasts until there is a profile.
-        yield* bansQueries.forgetRefusal(id);
+        yield* fakeProfiles.forget(id);
         return Option.isSome(created);
       });
 
@@ -291,19 +288,6 @@ export class Syncs extends Context.Service<
         });
       });
 
-      const saveClanReport = ({ id, clan }: PlayerReport) => {
-        if (!clan) return Effect.void;
-        if (!clan.name) return clanReportsQueries.forget(id);
-        // Older plugins send neither.
-        if (!clan.joinedOn && !clan.owner) return Effect.void;
-        return clanReportsQueries.save({
-          accountId: id,
-          clanName: clan.name,
-          joinedOn: clan.joinedOn,
-          ownerName: clan.owner,
-        });
-      };
-
       const sync = Effect.fn("Syncs.sync")(function* (report: PlayerReport) {
         const { id } = report;
         const cached = yield* kv
@@ -390,7 +374,12 @@ export class Syncs extends Context.Service<
             names.grantFreed(freedName),
           );
         }
-        yield* background.run("Saving a clan report", saveClanReport(report));
+        if (report.clan) {
+          yield* background.run(
+            "Saving a clan report",
+            clanReports.save(id, report.clan),
+          );
+        }
         if (!isNew) {
           yield* background.run(
             "Saving an item discrepancy",
