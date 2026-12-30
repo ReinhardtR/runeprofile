@@ -21,7 +21,7 @@ import { getHiscoreBossKillCounts } from "@runeprofile/runescape/kc-milestones";
 import { Activities } from "../activities/activities.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { Hiscores } from "../hiscores/hiscores.ts";
-import { History } from "../history/history.ts";
+import { History, currentDay } from "../history/history.ts";
 import { Background } from "../platform/background.ts";
 import { Kv } from "../platform/kv.ts";
 import * as PlayersSql from "../players/players-sql.ts";
@@ -80,6 +80,7 @@ export class BossRecords extends Context.Service<
           if (player === null) return yield* new AccountNotFound();
           yield* history.closeLastDay(
             { ...player, id },
+            yield* currentDay,
             Effect.map(playersQueries.findXp(id), (saved) =>
               skillsOf(Option.getOrNull(saved)?.xp ?? null),
             ),

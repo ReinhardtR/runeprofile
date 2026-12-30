@@ -10,7 +10,7 @@ import { getBossKillCounts } from "@runeprofile/runescape/kc-milestones";
 
 import * as HistorySql from "./history-sql.ts";
 
-export const today = Effect.map(DateTime.now, DateTime.formatIsoDateUtc);
+export const currentDay = Effect.map(DateTime.now, DateTime.formatIsoDateUtc);
 
 interface LastDay {
   readonly id: AccountId;
@@ -29,6 +29,8 @@ export class History extends Context.Service<
      */
     readonly closeLastDay: <R>(
       player: LastDay,
+      /** The caller saves the same one: midnight can pass in between. */
+      today: string,
       skills: Effect.Effect<Progress["skills"], never, R>,
     ) => Effect.Effect<void, never, R>;
   }
@@ -42,8 +44,8 @@ export class History extends Context.Service<
       const closeDay = Effect.fnUntraced(
         function* <R>(
           { id, totalsDay, bosses }: LastDay,
+          today: string,
           skills: Effect.Effect<Progress["skills"], never, R>,
-          day: string,
         ) {
           const last = yield* queries.findLastMonth(id);
           const month = withDay(Option.getOrNull(last), {
@@ -56,7 +58,7 @@ export class History extends Context.Service<
             }),
           });
           if (month) yield* queries.saveMonth({ accountId: id, ...month });
-          yield* queries.setTotalsDay({ id, day });
+          yield* queries.setTotalsDay({ id, day: today });
         },
         // Only this is undone when it fails: a day is not worth a sync.
         sql.withTransaction,
@@ -67,9 +69,10 @@ export class History extends Context.Service<
 
       return History.of({
         closeLastDay: Effect.fn("History.closeLastDay")(
-          function* (player, skills) {
-            const day = yield* today;
-            if (player.totalsDay < day) yield* closeDay(player, skills, day);
+          function* (player, today, skills) {
+            if (player.totalsDay < today) {
+              yield* closeDay(player, today, skills);
+            }
           },
         ),
       });

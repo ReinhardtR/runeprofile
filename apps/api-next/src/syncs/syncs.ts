@@ -46,7 +46,7 @@ import * as BossRecordsSql from "../boss-records/boss-records-sql.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
 import * as ClanReportsSql from "../clans/clan-reports-sql.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
-import { History, today } from "../history/history.ts";
+import { History, currentDay } from "../history/history.ts";
 import { ModelFiles } from "../models/model-files.ts";
 import { Names, isSameName } from "../names/names.ts";
 import { Background } from "../platform/background.ts";
@@ -202,8 +202,10 @@ export class Syncs extends Context.Service<
         const changes = { ...reported, items: [...reported.items, ...loot] };
         const bossChange = withReported(player.bosses, report, { isResync });
 
+        const today = yield* currentDay;
         yield* history.closeLastDay(
           { ...player, id },
+          today,
           Effect.succeed(before.skills),
         );
 
@@ -236,7 +238,7 @@ export class Syncs extends Context.Service<
           gimGroupSize: report.groupSize,
           isResync,
           areItemsReplaced,
-          today: yield* today,
+          today,
         });
         yield* saveChanges(id, changes);
         if (bossChange) {
