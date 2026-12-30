@@ -1,0 +1,232 @@
+import { Effect, Schema, Tuple } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+
+import { Direction } from "@runeprofile/contract/Paging";
+import { Member } from "@runeprofile/contract/site/Clans";
+import { Timestamp, orDie } from "@runeprofile/database";
+import { AccountId, StoredAccountType } from "@runeprofile/domain/Account";
+import { Activity, ActivityType } from "@runeprofile/domain/Activity";
+import { CLAN_OWNER_RANK, ClanPage, ClanRank } from "@runeprofile/domain/Clan";
+import { MomentEvent } from "@runeprofile/domain/ClanMoments";
+import { PerksOfSupport } from "@runeprofile/domain/Perks";
+
+import { isNotBanned } from "../bans/BansSql.ts";
+import { ActivityCursor, MemberCursor } from "../paging/Cursor.ts";
+import { support } from "../supporters/SupportersSql.ts";
+
+const player = {
+  username: Schema.String,
+  accountType: StoredAccountType,
+  perks: PerksOfSupport,
+};
+
+const MemberRow = Schema.Struct({ ...player, clan: Member.fields.clan });
+
+const FeedRow = Activity.mapMembers(
+  Tuple.map(
+    Schema.fieldsAssign({
+      id: Schema.String,
+      createdAt: Timestamp.Timestamp,
+      /** When it came into this feed. The feed is sorted by it. */
+      addedAt: Timestamp.Timestamp,
+      account: Schema.Struct({
+        ...player,
+        clanRank: Schema.NullOr(Schema.Finite),
+        clanIcon: Schema.NullOr(Schema.Finite),
+      }),
+    }),
+  ),
+);
+export type FeedRow = typeof FeedRow.Type;
+
+const MOMENT_TYPES = MomentEvent.discriminants;
+
+export const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  /** Some have joined a clan without a rank yet. They don't show. */
+  const isMember = (clan: string) => sql`
+    lower(clan_name) = ${clan.toLowerCase()}
+    and clan_rank is not null and clan_icon is not null and clan_title <> ''
+  `;
+  const memberColumns = sql`
+    username,
+    account_type,
+    ${support(sql)} as perks,
+    json_build_object(
+      'name', clan_name, 'rank', clan_rank, 'icon', clan_icon, 'title', clan_title
+    ) as clan
+  `;
+
+  const forwards = { order: sql.literal("asc"), after: sql.literal(">") };
+  const backwards = { order: sql.literal("desc"), after: sql.literal("<") };
+
+  const findMembers = orDie(
+    SqlSchema.findAll({
+      Request: Schema.Struct({
+        clan: Schema.String,
+        cursor: Schema.NullOr(Schema.toType(MemberCursor)),
+        direction: Direction,
+        limit: Schema.Int,
+      }),
+      Result: MemberRow,
+      execute: ({ clan, cursor, direction, limit }) => {
+        const { order, after } = direction === "next" ? forwards : backwards;
+        const isAfterCursor = cursor
+          ? sql`(-clan_rank, lower(username)) ${after} (${-cursor.rank}, lower(${cursor.username}))`
+          : sql`true`;
+        return sql`
+          select ${memberColumns} from accounts
+          where ${isMember(clan)} and ${isAfterCursor}
+          order by -clan_rank ${order}, lower(username) ${order}
+          limit ${limit}
+        `;
+      },
+    }),
+  );
+
+  const findAllMembers = orDie(
+    SqlSchema.findAll({
+      Request: Schema.String,
+      Result: MemberRow,
+      execute: (clan) => sql`
+        select ${memberColumns} from accounts
+        where ${isMember(clan)}
+        order by clan_rank desc, lower(username)
+      `,
+    }),
+  );
+
+  const countMembers = orDie(
+    SqlSchema.findOne({
+      Request: Schema.String,
+      Result: Schema.Struct({ total: Schema.Finite }),
+      execute: (clan) => sql`
+        select count(*)::int as total from accounts where ${isMember(clan)}
+      `,
+    }),
+  );
+
+  /**
+   * Gone as soon as whoever made it leaves, may not edit it anymore or stops
+   * supporting. Coming back brings it back.
+   */
+  const findPage = orDie(
+    SqlSchema.findOneOption({
+      Request: Schema.String,
+      Result: ClanPage,
+      execute: (clan) => sql`
+        select logo, banner, links
+        from clan_pages
+        join accounts on accounts.id = clan_pages.account_id
+        join supporters on supporters.account_id = clan_pages.account_id
+        where lower(clan_pages.clan_name) = ${clan.toLowerCase()}
+          and lower(accounts.clan_name) = ${clan.toLowerCase()}
+          and status = 'approved'
+          and (clan_rank = ${CLAN_OWNER_RANK} or is_clan_editor)
+          and (
+            has_free_clan_perks
+            or (patreon_tier = 'clan' and has_patreon_clan_page)
+          )
+      `,
+    }),
+  );
+
+  const findActivities = orDie(
+    SqlSchema.findAll({
+      Request: Schema.Struct({
+        clan: Schema.String,
+        /** None for all of them. */
+        types: Schema.Array(ActivityType),
+        from: Schema.NullOr(Schema.DateTimeUtcFromString),
+        to: Schema.NullOr(Schema.DateTimeUtcFromString),
+        cursor: Schema.NullOr(Schema.toType(ActivityCursor)),
+        direction: Direction,
+        limit: Schema.Int,
+      }),
+      Result: FeedRow,
+      execute: ({ clan, types, from, to, cursor, direction, limit }) => {
+        const { order, after } = direction === "next" ? backwards : forwards;
+        const place = sql`(clan_activities.created_at, activity_id)`;
+        const conditions = [
+          sql`clan_activities.clan_name = ${clan.toLowerCase()}`,
+          isNotBanned(sql),
+          ...(types.length > 0 ? [sql.in("activity_type", types)] : []),
+          ...(from
+            ? [sql`clan_activities.created_at >= ${from}::timestamp`]
+            : []),
+          ...(to ? [sql`clan_activities.created_at <= ${to}::timestamp`] : []),
+          ...(cursor
+            ? [sql`${place} ${after} (${cursor.at}::timestamp, ${cursor.id})`]
+            : []),
+        ];
+        return sql`
+          select
+            activities.id,
+            activities.type,
+            activities.data,
+            activities.created_at,
+            clan_activities.created_at as added_at,
+            json_build_object(
+              'username', username,
+              'accountType', account_type,
+              'perks', ${support(sql)},
+              'clanRank', clan_rank,
+              'clanIcon', clan_icon
+            ) as account
+          from clan_activities
+          join activities on activities.id = activity_id
+          join accounts on accounts.id = account_id
+          where ${sql.and(conditions)}
+          order by clan_activities.created_at ${order}, activity_id ${order}
+          limit ${limit}
+        `;
+      },
+    }),
+  );
+
+  /** Newest first. */
+  const findMomentEvents = orDie(
+    SqlSchema.findAll({
+      Request: Schema.Struct({
+        clan: Schema.String,
+        since: Schema.DateTimeUtcFromString,
+      }),
+      Result: MomentEvent,
+      execute: ({ clan, since }) => sql`
+        select
+          activities.id,
+          account_id,
+          type,
+          data,
+          floor(extract(epoch from clan_activities.created_at) * 1000)::float8 as at
+        from clan_activities
+        join activities on activities.id = activity_id
+        where clan_activities.clan_name = ${clan.toLowerCase()}
+          and ${sql.in("activity_type", MOMENT_TYPES)}
+          and clan_activities.created_at >= ${since}::timestamp
+        order by clan_activities.created_at desc
+      `,
+    }),
+  );
+
+  const findMembersById = orDie(
+    SqlSchema.findAll({
+      Request: Schema.String,
+      Result: Schema.Struct({ id: AccountId, ...player, clan: ClanRank }),
+      execute: (clan) => sql`
+        select id, ${memberColumns} from accounts where ${isMember(clan)}
+      `,
+    }),
+  );
+
+  return {
+    findMembers,
+    findAllMembers,
+    countMembers,
+    findPage,
+    findActivities,
+    findMomentEvents,
+    findMembersById,
+  };
+});

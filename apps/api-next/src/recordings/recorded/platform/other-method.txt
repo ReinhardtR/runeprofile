@@ -1,0 +1,6 @@
+POST /clans/nobody
+404
+content-type: text/plain
+vary: Origin
+
+404 Not Found

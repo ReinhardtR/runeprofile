@@ -1,0 +1,4 @@
+HEAD /clans/nobody
+200
+content-type: application/json
+vary: Origin

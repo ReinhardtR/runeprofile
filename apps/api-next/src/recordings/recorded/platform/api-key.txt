@@ -1,0 +1,36 @@
+GET /v1/clans/the%20pax
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "hasMore": false
+  "hasPrev": false
+  "members": [
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "clan": {"icon": 1, "rank": 126, "title": "Owner"}
+      "username": "Alice"
+    }
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "clan": {"icon": 1, "rank": 10, "title": "Member"}
+      "username": "Bob"
+    }
+  ]
+  "name": "The Pax"
+  "nextCursor": null
+  "page": {
+    "bannerUrl": "https://api.runeprofile.com/clan-images/10000000-0000-4000-8000-000000000002.jpg"
+    "links": {"discord": "https://discord.gg/pax"}
+    "logoUrl": "https://api.runeprofile.com/clan-images/10000000-0000-4000-8000-000000000001.png"
+  }
+  "prevCursor": null
+  "total": 2
+}
+
+edge cache put v1-api
+kv put api_key:<token 1> for 300s {"id": "key-1", "name": "Standard", "tier": "standard"}
+rate limit v1 keyed for key-1

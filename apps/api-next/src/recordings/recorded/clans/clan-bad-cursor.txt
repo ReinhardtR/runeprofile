@@ -1,6 +1,6 @@
 GET /clans/the%20pax?cursor=u-%25E0
-500
+400
 content-type: application/json
 vary: Origin
 
-{"code": "UnexpectedError", "message": "Something unexpected went wrong."}
+{"code": "InvalidCursor", "message": "Invalid cursor."}

@@ -1,0 +1,6 @@
+OPTIONS /v1/clans/the%20pax
+204
+access-control-allow-headers: 
+access-control-allow-methods: GET, HEAD, PUT, PATCH, POST, DELETE
+access-control-allow-origin: *
+access-control-expose-headers: ETag

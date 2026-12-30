@@ -1,0 +1,105 @@
+import {
+  Cause,
+  Console,
+  Effect,
+  Schema,
+  SchemaIssue,
+  type Types,
+} from "effect";
+import type { HttpServerResponse } from "effect/http";
+import { type HttpApiEndpoint, HttpApiError } from "effect/http-api";
+
+import { RequestLog } from "./RequestLog.ts";
+
+const Issue = Schema.Struct({
+  code: Schema.String,
+  path: Schema.Array(Schema.Union([Schema.String, Schema.Finite])),
+  message: Schema.String,
+});
+interface Issue extends Schema.Schema.Type<typeof Issue> {}
+
+/** The names are from before Effect, for the tools that look at them. */
+export const Issues = Schema.Struct({
+  name: Schema.tag("ZodError"),
+  issues: Schema.Array(Issue),
+});
+interface Issues extends Schema.Schema.Type<typeof Issues> {}
+
+/** A bad list has an issue for every item, many times the size of the body. */
+const MAX_ISSUES = 10;
+
+const format = SchemaIssue.makeFormatterStandardSchemaV1();
+
+const issuesOf = ({ cause }: HttpApiError.HttpApiSchemaError): Issues =>
+  Issues.make({
+    issues: format(cause.issue)
+      .issues.slice(0, MAX_ISSUES)
+      .map(({ message, path = [] }) => ({
+        code: "custom",
+        path: path.map((part) => {
+          const key = typeof part === "object" ? part.key : part;
+          return typeof key === "number" ? key : String(key);
+        }),
+        message,
+      })),
+  });
+
+/** The message can repeat what was sent. These are what someone logs in with. */
+const SECRET_FIELDS = new Set(["id", "accountId", "token", "code", "state"]);
+
+const loggable = ({ path, message }: Issue) => {
+  const field = path.join(".");
+  return SECRET_FIELDS.has(String(path.at(-1)))
+    ? { path: field }
+    : { path: field, message };
+};
+
+const isInvalidRequest = (
+  error: unknown,
+): error is HttpApiError.HttpApiSchemaError =>
+  HttpApiError.HttpApiSchemaError.is(error) &&
+  error.kind !== "Body" &&
+  error.kind !== "ResponseHeaders";
+
+/**
+ * For the outermost middleware of an API. Answers a request that is invalid, or
+ * that we failed on, in the shape of that API.
+ */
+export const answerFailures =
+  <Invalid, Unexpected>(answers: {
+    readonly invalid: (issues: Issues) => Invalid;
+    readonly unexpected: () => Unexpected;
+  }) =>
+  <R>(
+    answer: Effect.Effect<
+      HttpServerResponse.HttpServerResponse,
+      Types.unhandled,
+      R
+    >,
+    { endpoint }: { readonly endpoint: HttpApiEndpoint.Top },
+  ) =>
+    Effect.gen(function* () {
+      const log = yield* RequestLog;
+      yield* log.add({ route: endpoint.path });
+      return yield* answer.pipe(
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            if (!isInvalidRequest(error)) return yield* Effect.fail(error);
+            const { name, issues } = issuesOf(error);
+            yield* log.add({
+              invalid: error.kind,
+              issues: issues.map(loggable),
+            });
+            return yield* Effect.fail(answers.invalid({ name, issues }));
+          }),
+        ),
+        Effect.catchDefect((defect) =>
+          Effect.gen(function* () {
+            const message = Cause.pretty(Cause.die(defect));
+            yield* Console.error(message);
+            yield* log.add({ error_message: message });
+            return yield* Effect.fail(answers.unexpected());
+          }),
+        ),
+      );
+    });
