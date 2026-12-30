@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Record, Schema } from "effect";
 
 import { CLIENT_KILL_COUNT_KEYS } from "@runeprofile/runescape/client-variables";
 import {
@@ -7,7 +7,7 @@ import {
 } from "@runeprofile/runescape/kc-milestones";
 
 import type { Activity } from "./activity.ts";
-import { type Numbers, isPartOf } from "./progress.ts";
+import type { Numbers } from "./progress.ts";
 
 const Records = Schema.Record(Schema.String, Schema.Finite);
 
@@ -37,15 +37,11 @@ interface News {
  * the game itself keeps say nothing of other bosses.
  */
 export const hasPluginKillCounts = (killCounts: Numbers) =>
-  Object.keys(
+  !Record.isEmptyRecord(
     getBossKillCounts(
-      Object.fromEntries(
-        Object.entries(killCounts).filter(
-          ([boss]) => !CLIENT_KILL_COUNT_KEYS.has(boss),
-        ),
-      ),
+      Record.filter(killCounts, (_, boss) => !CLIENT_KILL_COUNT_KEYS.has(boss)),
     ),
-  ).length > 0;
+  );
 
 /** More at once is someone catching up, not someone who just passed them. */
 const MAX_MILESTONES = 5;
@@ -70,15 +66,7 @@ const raise = (
       : [{ type: "kc_milestone" as const, data: { boss, kc } }];
   });
   return {
-    highest: {
-      ...before,
-      ...Object.fromEntries(
-        Object.entries(reported).map(([boss, kills]) => [
-          boss,
-          Math.max(before[boss] ?? 0, kills),
-        ]),
-      ),
-    },
+    highest: Record.union(before, reported, Math.max),
     milestones: milestones.length > MAX_MILESTONES ? [] : milestones,
   };
 };
@@ -94,11 +82,12 @@ export const withReported = (
 ): News | null => {
   const { killCounts, personalBests } = reported;
   const isEmpty =
-    Object.keys(killCounts).length + Object.keys(personalBests).length === 0;
+    Record.isEmptyReadonlyRecord(killCounts) &&
+    Record.isEmptyReadonlyRecord(personalBests);
   const isKnown =
     saved !== null &&
-    isPartOf(killCounts, saved.killCounts) &&
-    isPartOf(personalBests, saved.personalBests);
+    Record.isSubrecord(killCounts, saved.killCounts) &&
+    Record.isSubrecord(personalBests, saved.personalBests);
   if (isEmpty || (isKnown && !isResync)) return null;
 
   const before = saved ?? NO_RECORDS;
@@ -134,7 +123,7 @@ export const withHiscores = (
   const { highest, milestones } = raise(before, counts, {
     canBeFirstKill: false,
   });
-  return isPartOf(highest, before)
+  return Record.isSubrecord(highest, before)
     ? null
     : {
         records: { ...(saved ?? NO_RECORDS), highestKillCounts: highest },
