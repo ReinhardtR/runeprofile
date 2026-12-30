@@ -19,6 +19,17 @@ import type { OwnedItem, OwnedItems } from "./owned-items.ts";
 
 const itemName = (id: number) => COLLECTION_LOG_ITEMS[id] ?? "Unknown";
 
+type Atlas = AsyncResult.AsyncResult<ItemAtlas, ApiUnavailable>;
+
+const LogIcon = <M>(h: Html.H<M>, atlas: Atlas, id: number, isOwned: boolean) =>
+  ItemIcon(h, {
+    atlas,
+    id,
+    name: itemName(id),
+    size: 54,
+    class: isOwned ? "drop-shadow-2xl" : "drop-shadow-2xl opacity-30",
+  });
+
 const ItemDetails = <M>(
   h: Html.H<M>,
   options: {
@@ -44,7 +55,7 @@ export const ItemGrid = <M>(
   options: {
     readonly page: CollectionLogPage;
     readonly owned: OwnedItems;
-    readonly atlas: AsyncResult.AsyncResult<ItemAtlas, ApiUnavailable>;
+    readonly atlas: Atlas;
     /** Shows the player's luck next to the drop rates. */
     readonly killCounts: KillCounts | undefined;
   },
@@ -62,6 +73,7 @@ export const ItemGrid = <M>(
           class: "min-h-0 max-lg:shrink-0 max-lg:basis-[160px]",
           contentClass:
             "grid grid-cols-3 content-start justify-items-center p-1 @xl:grid-cols-6",
+          // Lazy, as the whole grid is drawn again for each tooltip.
           children: page.items.map((id) => {
             const item = owned.get(id);
             return tips
@@ -76,15 +88,7 @@ export const ItemGrid = <M>(
                       "absolute left-0 top-0 z-10 text-lg text-osrs-yellow",
                     )
                     .children(`${item.quantity}`),
-                ItemIcon(h, {
-                  atlas,
-                  id,
-                  name: itemName(id),
-                  size: 54,
-                  class: item
-                    ? "drop-shadow-2xl"
-                    : "drop-shadow-2xl opacity-30",
-                }),
+                h.lazy(LogIcon, atlas, id, item !== undefined),
               );
           }),
         }),
