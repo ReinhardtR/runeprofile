@@ -37,9 +37,9 @@ export const Panel = <M, C extends View.Children<M> = []>(
 export const PanelCount = <M>(
   h: Html.H<M>,
   options: {
-    readonly icon: string;
+    readonly icon: string | undefined;
     readonly count: string;
-    readonly class: string;
+    readonly class: string | undefined;
   },
 ) =>
   h.span

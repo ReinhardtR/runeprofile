@@ -1,5 +1,6 @@
 import { Layer } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
+import { KeyValueStore } from "effect/persistence";
 
 import { ApiUrl } from "./api/Api.ts";
 import pages from "./server.ts";
@@ -13,7 +14,7 @@ const API_WORKER_URL = "https://runeprofile-api.internal";
 const makePages = (env: Env) =>
   HttpRouter.toWebHandler(
     pages.pipe(
-      Layer.provide(FetchHttpClient.layer),
+      Layer.provide([FetchHttpClient.layer, KeyValueStore.layerMemory]),
       Layer.provide(
         Layer.succeed(FetchHttpClient.Fetch, (input, init) =>
           env.API.fetch(input, init),

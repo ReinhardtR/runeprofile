@@ -45,3 +45,6 @@ export const profileSearch = {
   "ca-completed": Schema.optional(CaCompletion),
   "ca-panel": Schema.optional(MainPanel),
 };
+
+const ProfileSearch = Schema.Struct(profileSearch);
+export type ProfileSearch = typeof ProfileSearch.Type;

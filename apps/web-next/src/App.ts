@@ -6,6 +6,9 @@ import { queries } from "./api/queries.ts";
 import { PageNotFound } from "./layout/PageNotFound.ts";
 import { siteHead } from "./layout/head.ts";
 import { AppRoute } from "./routes.ts";
+import { PlayerSearch } from "./search/PlayerSearch.ts";
+import { SearchDialog } from "./search/SearchDialog.ts";
+import { settings } from "./settings/flags.ts";
 
 const HomePage = Component.lazy("HomePage", () =>
   import("./home/HomePage.ts").then((module) => module.HomePage),
@@ -37,11 +40,17 @@ export const App = Html.component({
     ],
     head: () => siteHead,
     view: (h, { route }) =>
-      AppRoute.match(route, {
-        Home: () => HomePage(h, { key: "home" }),
-        Profile: (route) =>
-          ProfilePage(h, { key: AppRoute.printPath(route), props: { route } }),
-        NotFound: () => PageNotFound(h),
-      }),
+      h.div.children(
+        AppRoute.match(route, {
+          Home: () => HomePage(h, { key: "home" }),
+          Profile: (route) =>
+            ProfilePage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+            }),
+          NotFound: () => PageNotFound(h),
+        }),
+        SearchDialog(h, {}),
+      ),
   })
-  .pipe(Component.provide(queries));
+  .pipe(Component.provide([PlayerSearch, queries, settings]));

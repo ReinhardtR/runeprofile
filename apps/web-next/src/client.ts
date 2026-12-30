@@ -1,5 +1,6 @@
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
+import { KeyValueStore } from "effect/persistence";
 import { Router } from "effect/ui";
 import { BrowserRouter, HtmlHydrate } from "effect/ui/html";
 
@@ -26,6 +27,7 @@ const Main = Layer.effectDiscard(
   Layer.provide([
     BrowserRouter.layer({ routes: AppRoute }),
     FetchHttpClient.layer,
+    KeyValueStore.layerStorage(() => localStorage),
   ]),
 );
 
