@@ -34,6 +34,7 @@ import {
   RuneProfileFileNotFoundError,
 } from "~/lib/errors";
 import { newRouter } from "~/lib/helpers";
+import { getProgress } from "~/lib/history/get-progress";
 import {
   finishLastDay,
   getToday,
@@ -222,7 +223,21 @@ export const profilesRouter = newRouter()
       return c.json(profile, STATUS.OK);
     },
   )
+  .get(
+    "/:username/progress",
+    validator("param", z.object({ username: usernameSchema })),
+    edgeCache({
+      cacheName: "profile-progress",
+      cacheControl: "public, max-age=0, s-maxage=60",
+    }),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { username } = c.req.valid("param");
+      logFields(c, { username });
 
+      return c.json(await getProgress(db, username), STATUS.OK);
+    },
+  )
   .get(
     "/:username/collection-log/:page",
     validator(

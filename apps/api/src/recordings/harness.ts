@@ -369,6 +369,14 @@ async function seed() {
     { accountId: ID.carol, xp: [1_000_000] },
     { accountId: ID.dan, xp: [500_000] },
   ]);
+  const day = (days: number) => Number(ago(days).slice(8, 10));
+  await db.insert(schema.playerHistory).values({
+    accountId: ID.alice,
+    month: `${ago(4).slice(0, 7)}-01`,
+    days: [day(4), day(4), day(2)],
+    metrics: [1, 173, 1],
+    totals: [12_900_000, 480, 13_000_000],
+  });
   await db.insert(schema.items).values([
     { accountId: ID.alice, id: PET_SNAKELING, quantity: 1, createdAt: ago(3) },
     { accountId: ID.alice, id: 12922, quantity: 2, createdAt: ago(20) },

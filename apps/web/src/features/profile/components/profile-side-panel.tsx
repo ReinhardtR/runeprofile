@@ -4,6 +4,7 @@ import { useAtom } from "jotai";
 import {
   Activity,
   Bot,
+  ChartNoAxesCombined,
   LoaderCircle,
   SearchIcon,
   X,
@@ -57,79 +58,84 @@ export function ProfileSidePanel({
 
   return (
     <>
-      <div
-        ref={railRef}
-        className="w-16 bg-card flex flex-col items-center py-2 px-1 z-50 gap-y-2"
-      >
-        <Link to="/" className="size-14">
-          <SidePanelButton className="p-0" tooltip="Home page">
-            <img src={Logo} className="w-full h-full" />
+      <div ref={railRef} className="w-16 bg-card z-50">
+        <div className="sticky top-0 h-dvh overflow-y-auto scrollbar-hide flex flex-col items-center py-2 px-1 gap-y-2 *:shrink-0">
+          <Link to="/" className="size-14">
+            <SidePanelButton className="p-0" tooltip="Home page">
+              <img src={Logo} className="w-full h-full" />
+            </SidePanelButton>
+          </Link>
+
+          <Link to="/$username/progress" params={{ username }}>
+            <SidePanelButton tooltip="Progress over time">
+              <ChartNoAxesCombined className="size-6 stroke-secondary-foreground" />
+            </SidePanelButton>
+          </Link>
+          <SidePanelButton
+            onClick={() => {
+              setIsActivitiesOpen((v) => !v);
+              setIsHiscoresOpen(false);
+            }}
+            isActive={isActivitiesOpen}
+            tooltip={
+              isActivitiesOpen
+                ? "Close Activities panel"
+                : "Open Activities panel"
+            }
+          >
+            <Activity className="size-6 stroke-secondary-foreground" />
           </SidePanelButton>
-        </Link>
-
-        <SidePanelButton
-          tooltip="Search for a player"
-          isActive={isSearchDialogOpen}
-          onClick={() => setIsSearchDialogOpen(true)}
-        >
-          <SearchIcon className="stroke-secondary-foreground" />
-        </SidePanelButton>
-        <SidePanelButton
-          onClick={() => {
-            setIsHiscoresOpen((v) => !v);
-            setIsActivitiesOpen(false);
-          }}
-          isActive={isHiscoresOpen}
-          isLoading={hiscoresQuery.isPending}
-          isError={hiscoresQuery.isError}
-          tooltip={
-            hiscoresQuery.isError
-              ? "Hiscores not found"
-              : isHiscoresOpen
-                ? "Close Hiscores panel"
-                : "Open Hiscores panel"
-          }
-        >
-          <img src={HiscoresIcon} width={25} height={25} />
-        </SidePanelButton>
-        <SidePanelButton
-          onClick={() => {
-            setIsActivitiesOpen((v) => !v);
-            setIsHiscoresOpen(false);
-          }}
-          isActive={isActivitiesOpen}
-          tooltip={
-            isActivitiesOpen
-              ? "Close Activities panel"
-              : "Open Activities panel"
-          }
-        >
-          <Activity className="size-6 stroke-secondary-foreground" />
-        </SidePanelButton>
-
-        <Link to="/info/discord-bot" className="mt-auto">
-          <SidePanelButton className="group" tooltip="Discord Bot">
-            <Bot className="size-6 group-hover:text-secondary-foreground" />
+          <SidePanelButton
+            onClick={() => {
+              setIsHiscoresOpen((v) => !v);
+              setIsActivitiesOpen(false);
+            }}
+            isActive={isHiscoresOpen}
+            isLoading={hiscoresQuery.isPending}
+            isError={hiscoresQuery.isError}
+            tooltip={
+              hiscoresQuery.isError
+                ? "Hiscores not found"
+                : isHiscoresOpen
+                  ? "Close Hiscores panel"
+                  : "Open Hiscores panel"
+            }
+          >
+            <img src={HiscoresIcon} width={25} height={25} />
           </SidePanelButton>
-        </Link>
 
-        <SidePanelButton
-          className="bg-primary group"
-          tooltip="Join the Discord"
-          onClick={() => window.open(DISCORD_INVITE_INK, "_blank")}
-          role="link"
-        >
-          <DiscordIcon className="size-12 group-hover:text-secondary-foreground" />
-        </SidePanelButton>
+          <SidePanelButton
+            className="mt-auto"
+            tooltip="Search for a player"
+            isActive={isSearchDialogOpen}
+            onClick={() => setIsSearchDialogOpen(true)}
+          >
+            <SearchIcon className="stroke-secondary-foreground" />
+          </SidePanelButton>
+          <Link to="/info/discord-bot">
+            <SidePanelButton className="group" tooltip="Discord Bot">
+              <Bot className="size-6 group-hover:text-secondary-foreground" />
+            </SidePanelButton>
+          </Link>
 
-        <SidePanelButton
-          className="bg-secondary group hover:bg-secondary/80"
-          tooltip="Support on Patreon"
-          onClick={() => window.open(PATREON_LINK, "_blank")}
-          role="link"
-        >
-          <PatreonIcon className="size-6" />
-        </SidePanelButton>
+          <SidePanelButton
+            className="bg-primary group"
+            tooltip="Join the Discord"
+            onClick={() => window.open(DISCORD_INVITE_INK, "_blank")}
+            role="link"
+          >
+            <DiscordIcon className="size-12 group-hover:text-secondary-foreground" />
+          </SidePanelButton>
+
+          <SidePanelButton
+            className="bg-secondary group hover:bg-secondary/80"
+            tooltip="Support on Patreon"
+            onClick={() => window.open(PATREON_LINK, "_blank")}
+            role="link"
+          >
+            <PatreonIcon className="size-6" />
+          </SidePanelButton>
+        </div>
       </div>
       <SidePanelSheet
         title="Hiscores"

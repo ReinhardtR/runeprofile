@@ -58,6 +58,15 @@ export async function getProfile(params: { username: string }) {
   return await getResponseData(response);
 }
 
+export type ProfileProgress = Awaited<ReturnType<typeof getProfileProgress>>;
+
+export async function getProfileProgress(params: { username: string }) {
+  const response = await api.profiles[":username"].progress.$get({
+    param: { username: params.username },
+  });
+  return await getResponseData(response);
+}
+
 export async function getProfileModel(params: { username: string }) {
   const response = await api.profiles.models[":username"].$get({
     param: { username: params.username },

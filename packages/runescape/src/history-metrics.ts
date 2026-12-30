@@ -108,6 +108,15 @@ const BOSS_METRICS: Record<string, number> = {
   Zulrah: 173,
 };
 
+export const isBossMetric = (metric: number) => metric > 100;
+
+/** Skill names and hiscore names of bosses, by metric. */
+export const METRIC_NAMES: ReadonlyMap<number, string> = new Map(
+  [SKILL_METRICS, BOSS_METRICS].flatMap((metrics) =>
+    Object.entries(metrics).map(([name, metric]) => [metric, name] as const),
+  ),
+);
+
 /** XP or kill count by metric. What isn't known is left out, never zero. */
 export type MetricTotals = Map<number, number>;
 

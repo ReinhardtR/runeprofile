@@ -77,6 +77,8 @@ record(
   get("/profiles/carol", OTHER_SITE),
 );
 record("profiles/preflight", preflight("/profiles/alice", SITE));
+record("profiles/progress", get("/profiles/alice/progress"));
+record("profiles/progress of nobody", get("/profiles/nobody/progress"));
 record("profiles/clog page", get("/profiles/alice/collection-log/zulrah"));
 record("profiles/clog page unknown", get("/profiles/alice/collection-log/x"));
 record(
