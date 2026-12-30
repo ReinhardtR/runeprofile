@@ -29,6 +29,7 @@
   --input: oklch(0.4 0 0);
   --ring: oklch(0.92 0.05 66.17);
 
+  --chart: #7b7ff2;
   --chart-1: oklch(0.92 0.05 66.17);
   --chart-2: oklch(0.32 0.02 63.7);
   --chart-3: oklch(0.29 0 0);
@@ -108,6 +109,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  --color-chart: var(--chart);
 
   --color-osrs-yellow: var(--osrs-yellow);
   --color-osrs-orange: var(--osrs-orange);

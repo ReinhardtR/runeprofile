@@ -17,6 +17,40 @@ export const getTotalsDay = (account: {
   updatedAt: string;
 }) => account.totalsDay ?? account.updatedAt.slice(0, 10);
 
+/** What `getStoredTotals` needs, for relational queries. */
+export const storedTotalsQuery = {
+  columns: { totalsDay: true, updatedAt: true },
+  with: {
+    playerSkills: { columns: { xp: true } },
+    bossRecords: { columns: { killCounts: true, highestKillCounts: true } },
+  },
+} as const;
+
+/** The XP and kill counts a player has now, and the day those are from. */
+export function getStoredTotals({
+  playerSkills,
+  bossRecords,
+  ...account
+}: {
+  totalsDay: string | null;
+  updatedAt: string;
+  playerSkills: { xp: number[] } | null;
+  bossRecords: {
+    killCounts: Record<string, number>;
+    highestKillCounts: Record<string, number> | null;
+  } | null;
+}) {
+  return {
+    day: getTotalsDay(account),
+    totals: getMetricTotals({
+      skills: listSkills(playerSkills),
+      killCounts:
+        bossRecords?.highestKillCounts ??
+        getBossKillCounts(bossRecords?.killCounts ?? {}),
+    }),
+  };
+}
+
 /**
  * Puts what a player had at the end of their last day into their history. Call
  * it before storing new XP or kill counts; only the first time each day does
@@ -37,23 +71,12 @@ export async function finishLastDay(
     // today's numbers.
     const account = await db.query.accounts.findFirst({
       where: eq(accounts.id, accountId),
-      columns: { totalsDay: true, updatedAt: true },
-      with: {
-        playerSkills: { columns: { xp: true } },
-        bossRecords: { columns: { killCounts: true, highestKillCounts: true } },
-      },
+      ...storedTotalsQuery,
     });
     if (!account) return;
-    const day = getTotalsDay(account);
+    const { day, totals } = getStoredTotals(account);
     if (day >= today) return;
 
-    const { playerSkills, bossRecords } = account;
-    const totals = getMetricTotals({
-      skills: listSkills(playerSkills),
-      killCounts:
-        bossRecords?.highestKillCounts ??
-        getBossKillCounts(bossRecords?.killCounts ?? {}),
-    });
     await db.transaction(async (tx) => {
       await recordHistory(tx, accountId, { day, totals });
       await tx

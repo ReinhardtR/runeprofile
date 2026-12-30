@@ -4,6 +4,7 @@ import { useAtom } from "jotai";
 import {
   Activity,
   Bot,
+  ChartNoAxesCombined,
   LoaderCircle,
   SearchIcon,
   X,
@@ -106,6 +107,11 @@ export function ProfileSidePanel({
         >
           <Activity className="size-6 stroke-secondary-foreground" />
         </SidePanelButton>
+        <Link to="/$username/progress" params={{ username }}>
+          <SidePanelButton tooltip="Progress over time">
+            <ChartNoAxesCombined className="size-6 stroke-secondary-foreground" />
+          </SidePanelButton>
+        </Link>
 
         <Link to="/info/discord-bot" className="mt-auto">
           <SidePanelButton className="group" tooltip="Discord Bot">
