@@ -120,6 +120,7 @@ export class Bucket extends Context.Service<
     Bucket,
     Effect.gen(function* () {
       const bucket = yield* Bucket;
+      yield* Console.log("Dry run: nothing is uploaded.");
       return Bucket.of({
         ...bucket,
         put: ({ key, body, type, cacheControl }) =>

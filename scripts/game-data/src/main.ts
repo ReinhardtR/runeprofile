@@ -1,6 +1,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Config, Effect, Layer, Option, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
+import { Digest } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 
 import { CacheMirror } from "./cache/CacheMirror.ts";
@@ -16,6 +17,8 @@ import { checkLog } from "./collection-log/checkLog.ts";
 import { checkAchievements } from "./combat-achievements/checkAchievements.ts";
 import { Wiki } from "./drop-rates/Wiki.ts";
 import { checkDropRates } from "./drop-rates/checkDropRates.ts";
+import { syncItemIcons } from "./icons/syncItemIcons.ts";
+import { updateSpriteIcons } from "./icons/updateSpriteIcons.ts";
 import { checkLootSources } from "./loot-sources/checkLootSources.ts";
 import { Bucket } from "./platform/Bucket.ts";
 import { Checkout } from "./platform/Checkout.ts";
@@ -114,6 +117,59 @@ const checkDataCache = Command.make(
   Command.provide(Layer.mergeAll(CacheMirror.layer, Bucket.layer)),
 );
 
+const updateSprites = Command.make(
+  "update-sprite-icons",
+  {
+    cacheDir: Flag.String("cache-dir").pipe(
+      Flag.withDescription("Disk store to read, instead of OSRS_CACHE_DIR"),
+      Flag.withFallbackConfig(Config.String("OSRS_CACHE_DIR")),
+    ),
+  },
+  updateSpriteIcons,
+).pipe(
+  Command.withDescription("Redraw the icons of the hiscores and clan ranks"),
+  Command.provide(({ cacheDir }) =>
+    Layer.mergeAll(GameCache.layerDisk(cacheDir), Checkout.layer),
+  ),
+);
+
+const syncItems = Command.make(
+  "sync-item-icons",
+  {
+    force: Flag.Boolean("force").pipe(
+      Flag.withDescription("Also upload icons that didn't change"),
+      Flag.withDefault(false),
+    ),
+    dryRun: Flag.Boolean("dry-run").pipe(
+      Flag.withDescription("Only print what would be uploaded"),
+      Flag.withDefault(false),
+    ),
+    cacheDir: Flag.String("cache-dir").pipe(
+      Flag.withDescription("Draw from this disk store, not from a new one"),
+      Flag.optional,
+    ),
+    iconsDir: Flag.String("icons-dir").pipe(
+      Flag.withDescription("Upload the icons in this folder, draw nothing"),
+      Flag.optional,
+    ),
+  },
+  ({ force, cacheDir, iconsDir }) =>
+    syncItemIcons({
+      isForced: force,
+      cacheFolder: cacheDir,
+      iconsFolder: iconsDir,
+    }),
+).pipe(
+  Command.withDescription("Upload an icon for every item, and the atlas"),
+  Command.provide(({ dryRun }) =>
+    Layer.mergeAll(
+      OpenRs2.layer,
+      Digest.layerWebCrypto,
+      dryRun ? Bucket.layerDryRun : Bucket.layer,
+    ),
+  ),
+);
+
 Command.make("game-data").pipe(
   Command.withDescription("Keeps our game data and icons up to date"),
   Command.withSubcommands([
@@ -124,6 +180,8 @@ Command.make("game-data").pipe(
     checkRates,
     checkCache,
     checkDataCache,
+    updateSprites,
+    syncItems,
   ]),
   Command.run({ version: "0.0.0" }),
   Effect.provide(Layer.provideMerge(FetchHttpClient.layer, NodeServices.layer)),

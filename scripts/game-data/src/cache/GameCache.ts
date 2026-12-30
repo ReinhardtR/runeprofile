@@ -10,19 +10,18 @@ import {
 } from "effect";
 import type { HttpClient } from "effect/http";
 
+import type { Image } from "../icons/png.ts";
+import type { TextureSprite } from "../icons/render/colors.ts";
+import type { Item } from "../icons/render/items.ts";
 import { SourceError } from "../platform/SourceError.ts";
 import { CacheMirror } from "./CacheMirror.ts";
 
 type Value = string | number | bigint | undefined;
 export type Values = ReadonlyMap<number, Value>;
 
-export interface CacheItem {
-  readonly id: number;
-  readonly name: string | null;
+export interface CacheItem extends Item {
   readonly isTradeable: boolean;
   readonly wearpos1: number;
-  readonly noteTemplate: number;
-  readonly placeholderTemplate: number;
 }
 
 interface Named {
@@ -35,6 +34,39 @@ type Files = (
 ) => Effect.Effect<Option.Option<Uint8Array>, SourceError>;
 
 const VARPLAYER_NAMES = 3;
+const MODELS_INDEX = 7;
+const TEXTURES_INDEX = 9;
+
+/** The first picture of a sprite, without the empty space around it. */
+const toImage = ({ palette, sprites: [sprite] }: cache.Sprites) =>
+  sprite && {
+    width: sprite.pixelsWidth,
+    height: sprite.pixelsHeight,
+    pixels: Int32Array.from(sprite.pixels, (color) =>
+      color === 0 ? 0 : (palette[color] ?? 0) | 0xff000000,
+    ),
+  };
+
+const readTextureInfo = (bytes: Uint8Array) => {
+  const reader = new cache.Reader(bytes);
+  const spriteId = reader.u16();
+  reader.u16();
+  return { spriteId, isOpaque: reader.u8() === 1 };
+};
+
+/** Colors by their number in the palette, with the space around the picture. */
+const withSpace = (sprite: cache.Sprite) => {
+  const { canvasWidth, pixelsWidth, offsetX, offsetY } = sprite;
+  const indexes = new Uint8Array(canvasWidth * sprite.canvasHeight);
+  for (let row = 0; row < sprite.pixelsHeight; row++) {
+    const start = row * pixelsWidth;
+    indexes.set(
+      sprite.pixels.subarray(start, start + pixelsWidth),
+      (row + offsetY) * canvasWidth + offsetX,
+    );
+  }
+  return indexes;
+};
 
 /** The game's own data. Nothing is found for an id it doesn't have. */
 export class GameCache extends Context.Service<
@@ -63,6 +95,16 @@ export class GameCache extends Context.Service<
     readonly items: Effect.Effect<ReadonlyArray<CacheItem>, SourceError>;
     readonly npcs: Effect.Effect<ReadonlyArray<Named>, SourceError>;
     readonly objects: Effect.Effect<ReadonlyArray<Named>, SourceError>;
+    readonly sprite: (
+      id: number,
+    ) => Effect.Effect<Option.Option<Image>, SourceError>;
+    readonly model: (
+      id: number,
+    ) => Effect.Effect<Option.Option<Uint8Array>, SourceError>;
+    readonly textures: Effect.Effect<
+      ReadonlyMap<number, TextureSprite>,
+      SourceError
+    >;
   }
 >()("runeprofile/GameCache") {
   static readonly layerFrom = (
@@ -92,6 +134,30 @@ export class GameCache extends Context.Service<
                     cause,
                   }),
           });
+
+        const sprites = (id: number) =>
+          use(`sprite ${id}`, (from) => cache.Sprites.load(from, id));
+
+        const readTexture = Effect.fnUntraced(function* (
+          file: cache.ArchiveFile,
+        ) {
+          const { spriteId, isOpaque } = readTextureInfo(file.data);
+          const found = yield* sprites(spriteId);
+          const sprite = found?.sprites[0];
+          if (!found || !sprite) {
+            return yield* new SourceError({
+              source: "Game cache",
+              problem: `no sprite ${spriteId} for texture ${file.id}`,
+            });
+          }
+          const texture: TextureSprite = {
+            isOpaque,
+            size: found.width,
+            indexes: withSpace(sprite),
+            palette: found.palette,
+          };
+          return [file.id, texture] as const;
+        });
 
         return GameCache.of({
           enum: (id) =>
@@ -130,6 +196,26 @@ export class GameCache extends Context.Service<
           items: use("items", (from) => cache.Item.all(from)),
           npcs: use("npcs", (from) => cache.NPC.all(from)),
           objects: use("objects", (from) => cache.Obj.all(from)),
+          sprite: (id) =>
+            Effect.map(sprites(id), (found) =>
+              Option.fromUndefinedOr(found && toImage(found)),
+            ),
+          model: (id) =>
+            use(`model ${id}`, (from) =>
+              from.getArchive(MODELS_INDEX, id),
+            ).pipe(
+              Effect.map((model) =>
+                Option.fromUndefinedOr(model?.getFile(0)?.data),
+              ),
+            ),
+          textures: use("textures", (from) =>
+            from.getArchive(TEXTURES_INDEX, 0),
+          ).pipe(
+            Effect.flatMap((archive) =>
+              Effect.forEach(archive?.getFiles().values() ?? [], readTexture),
+            ),
+            Effect.map((textures) => new Map(textures)),
+          ),
         });
       }),
     );
