@@ -6,11 +6,11 @@ export type ModelInstance = {
    * Rotation about the model's vertical axis in radians.
    * ~3.49 (200 deg) matches the front three-quarter view used on the site.
    */
-  yaw?: number;
+  yaw?: number | undefined;
   /** Horizontal offset in model units, for placing several models in one scene. */
-  offsetX?: number;
+  offsetX?: number | undefined;
   /** Depth offset in model units (positive = closer to the camera). */
-  offsetZ?: number;
+  offsetZ?: number | undefined;
 };
 
 export type RenderOptions = {

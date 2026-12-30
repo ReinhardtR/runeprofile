@@ -135,7 +135,7 @@ export async function decodePng(
 }
 
 async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart])
+  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
     .stream()
     .pipeThrough(new DecompressionStream("deflate"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
@@ -143,7 +143,7 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
 
 async function deflate(data: Uint8Array): Promise<Uint8Array> {
   // "deflate" = zlib-wrapped stream, which is what PNG's IDAT expects.
-  const stream = new Blob([data as BlobPart])
+  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
     .stream()
     .pipeThrough(new CompressionStream("deflate"));
   return new Uint8Array(await new Response(stream).arrayBuffer());

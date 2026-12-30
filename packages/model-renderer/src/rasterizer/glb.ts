@@ -115,10 +115,13 @@ const COMPONENTS_PER_TYPE: Record<string, number> = {
 };
 
 class GltfReader {
-  constructor(
-    readonly json: GltfDocument,
-    readonly bin: Uint8Array | null,
-  ) {}
+  readonly json: GltfDocument;
+  readonly bin: Uint8Array | null;
+
+  constructor(json: GltfDocument, bin: Uint8Array | null) {
+    this.json = json;
+    this.bin = bin;
+  }
 
   /**
    * Reads an accessor into numbers. Normalized integer types come back in
