@@ -1,0 +1,18 @@
+{
+  "name": "twin-test",
+  "main": "main.ts",
+  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_date": "2025-03-01",
+  "triggers": { "crons": ["0 * * * *"] },
+  "vars": { "PLANTED": "" },
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "test" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "test" }],
+  "kv_namespaces": [{ "binding": "KV", "id": "test" }],
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "1",
+      "simple": { "limit": 100, "period": 60 },
+    },
+  ],
+}

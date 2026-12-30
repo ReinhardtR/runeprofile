@@ -4,15 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p src/worker/tsconfig.json && tsc -p src/testing/app/tsconfig.json",
+    "test": "vitest run",
     "database": "node src/database.ts",
-    "twin": "node src/main.ts"
+    "twin": "node --no-warnings src/main.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/sql-pg": "catalog:",
     "@runeprofile/database": "workspace:*",
+    "@runeprofile/runescape": "workspace:*",
     "effect": "catalog:",
-    "embedded-postgres": "18.7.0-beta.19"
+    "embedded-postgres": "18.7.0-beta.19",
+    "miniflare": "5.20261103.0-beta",
+    "wrangler": "^4.157.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261225.1",
+    "@effect/vitest": "catalog:",
+    "@types/node": "^24.19.5",
+    "vitest": "catalog:"
   }
 }

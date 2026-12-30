@@ -1,16 +1,46 @@
-import { Clock, Context, Effect, Layer, Ref } from "effect";
-import { HttpClient } from "effect/http";
+import {
+  Context,
+  DateTime,
+  type Duration,
+  Effect,
+  Layer,
+  Ref,
+  Schema,
+  Semaphore,
+} from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
 
-import { type Answer, differences } from "./differences.ts";
+import type { Bundle } from "./Bundle.ts";
+import { Copies, type Tables } from "./Copies.ts";
+import * as Side from "./Side.ts";
+import type { Answer, Happened, Play, Request } from "./Side.ts";
+import type { Stands } from "./Sites.ts";
+import { NewIds, differences, errorsOf } from "./differences.ts";
 
 export interface Visit {
   readonly kind: string;
   readonly path: string;
-  /** What isn't the same in the two answers. */
+  /** What isn't the same. */
   readonly different: ReadonlyArray<string>;
+  /** What today's side did, to see that there was something to compare. */
+  readonly did: {
+    readonly statuses: ReadonlyArray<number>;
+    readonly rows: number;
+    readonly storage: number;
+    readonly calls: number;
+    readonly errors: ReadonlyArray<string>;
+  };
   /** In milliseconds. */
   readonly before: number;
   readonly after: number;
+}
+
+/** A play, or how to make it from the last answer of the side that gets it. */
+type Next = Play | ((previous: Answer) => Play);
+
+interface Options {
+  /** What today's side has to answer. Otherwise a scenario tests nothing. */
+  readonly status?: number;
 }
 
 /** The API of today and the new one, each on its own copy of the same data. */
@@ -18,62 +48,308 @@ export class Twin extends Context.Service<
   Twin,
   {
     /** Asks both, notes what is different, and gives today's answer. */
-    readonly get: (kind: string, path: string) => Effect.Effect<Answer>;
+    readonly get: (
+      kind: string,
+      path: string,
+      headers?: Request["headers"],
+    ) => Effect.Effect<Answer>;
+    /** Sends both something that can change things, or runs a cron trigger. */
+    readonly send: (
+      kind: string,
+      next: Next,
+      options?: Options,
+    ) => Effect.Effect<Answer>;
+    /**
+     * Sends requests of one player that are handled at the same time: each has
+     * read everything before the first gets to save.
+     */
+    readonly sendTogether: (
+      kind: string,
+      accountId: string,
+      requests: ReadonlyArray<Request>,
+      options?: Options,
+    ) => Effect.Effect<ReadonlyArray<Answer>>;
+    /** Moves the clock of both, and forgets what expired meanwhile. */
+    readonly later: (time: Duration.Input) => Effect.Effect<void>;
+    readonly now: Effect.Effect<DateTime.Utc>;
+    /** Lets other sites answer something else from now on. */
+    readonly change: (stands: Partial<Stands>) => Effect.Effect<void>;
+    /** Changes the data of both without comparing it. */
+    readonly arrange: <A, E>(
+      change: (sql: SqlClient.SqlClient) => Effect.Effect<A, E>,
+    ) => Effect.Effect<void>;
+    readonly putKv: (key: string, value: string) => Effect.Effect<void>;
+    readonly putFile: Side.Side["putFile"];
     readonly visits: ReadonlyArray<Visit>;
   }
->()("runeprofile/Twin") {
-  static readonly layer = (urls: {
-    readonly before: string;
-    readonly after: string;
-  }) =>
-    Layer.effect(
-      Twin,
-      Effect.gen(function* () {
-        const client = yield* HttpClient.HttpClient;
-        const visitors = yield* Ref.make(0);
-        const visits: Array<Visit> = [];
+>()("runeprofile/Twin") {}
 
-        const ask = Effect.fnUntraced(function* (url: string, visitor: string) {
-          const start = yield* Clock.currentTimeMillis;
-          const response = yield* client.get(url, {
-            headers: { "cf-connecting-ip": visitor },
-          });
-          const text = yield* response.text;
-          const time = (yield* Clock.currentTimeMillis) - start;
-          const isJson = response.headers["content-type"]?.includes("json");
-          // Links in an answer have the address of the side that gave it.
-          const body = text.replaceAll(new URL(url).origin, "");
-          const answer: Answer = {
-            status: response.status,
-            headers: response.headers,
-            body: isJson ? JSON.parse(body) : body,
-          };
-          return { answer, time };
-        });
+/** Everyone is someone else, so nobody runs into a rate limit. */
+export const visitor = (n: number) =>
+  `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
 
-        const get = Effect.fn("Twin.get")(function* (
+/** Like a browser, which only sends back what it was given. */
+const keepCookies = (jar: Map<string, string>, { headers }: Answer) => {
+  for (const line of headers["set-cookie"]?.split("\n") ?? []) {
+    const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(line) ?? [];
+    if (value === "") jar.delete(name);
+    else jar.set(name, value);
+  }
+};
+
+export const NOTHING: Answer = { status: 0, headers: {}, body: null };
+
+const Newest = Schema.Struct({ day: Schema.String });
+/** Noon on the day after the last player was seen. */
+const START = "12:00:00.123456+00";
+
+/**
+ * Starts both sides for one scenario. `SqlClient` reads what today's side has:
+ * to change something, there is `arrange`.
+ */
+export const layer = (sides: {
+  readonly before: Bundle;
+  readonly after: Bundle;
+  readonly beforeTables: Tables;
+  readonly afterTables: Tables;
+}) =>
+  Layer.effectContext(
+    Effect.gen(function* () {
+      const copies = yield* Copies;
+      const start = Effect.fnUntraced(function* (
+        bundle: Bundle,
+        tables: Tables,
+      ) {
+        const copy = yield* copies.make(tables, `2000-01-01 ${START}`);
+        return yield* Side.make(bundle, copy);
+      });
+      const [before, after] = yield* Effect.all(
+        [
+          start(sides.before, sides.beforeTables),
+          start(sides.after, sides.afterTables),
+        ],
+        { concurrency: 2 },
+      );
+      const both = <A, E, R>(
+        use: (side: Side.Side) => Effect.Effect<A, E, R>,
+      ) => Effect.all([use(before), use(after)], { concurrency: 2 });
+
+      const { sql } = before.copy;
+      const { day } = yield* SqlSchema.findOne({
+        Request: Schema.Void,
+        Result: Newest,
+        execute: () =>
+          sql`select (max(updated_at)::date + 1)::text as day from accounts`,
+      })(undefined);
+      const clock = yield* Ref.make(
+        DateTime.makeUnsafe(`${day}T12:00:00.123Z`),
+      );
+      const jumps = yield* Ref.make(0);
+      const visitors = yield* Ref.make(0);
+      const ids = yield* Ref.make(0);
+      const newIds = new NewIds();
+      const visits: Array<Visit> = [];
+      const alone = yield* Semaphore.make(1);
+
+      const setTime = Effect.gen(function* () {
+        const time = DateTime.formatIso(yield* Ref.get(clock));
+        // The worker's clock has no microseconds, and what it loses matters.
+        const precise = time.replace("Z", "456+00").replace("T", " ");
+        yield* both(({ copy }) => copy.setTime(precise));
+      });
+      yield* setTime;
+
+      const expiries = {
+        before: new Map<string, number>(),
+        after: new Map<string, number>(),
+      };
+      const forgetExpired = Effect.gen(function* () {
+        const now = (yield* Ref.get(clock)).epochMilliseconds;
+        for (const [side, all] of [
+          [before, expiries.before],
+          [after, expiries.after],
+        ] as const) {
+          const expired = [...all].filter(([, time]) => time <= now);
+          yield* side.forget(expired.map(([key]) => key));
+          expired.forEach(([key]) => all.delete(key));
+        }
+      });
+      const noteExpiries = (
+        all: Map<string, number>,
+        { notes }: Happened,
+        now: number,
+      ) => {
+        for (const note of notes) {
+          if (note.kind === "kv delete") all.delete(note.key);
+          if (note.kind !== "kv put") continue;
+          if (note.seconds === null) all.delete(note.key);
+          else all.set(note.key, now + note.seconds * 1000);
+        }
+      };
+
+      const move = Effect.fnUntraced(function* (time: Duration.Input) {
+        yield* Ref.update(clock, DateTime.addDuration(time));
+        yield* setTime;
+        yield* forgetExpired;
+      });
+
+      /** Nothing may change without a request that is compared. */
+      const checkQuiet = Effect.gen(function* () {
+        const changes = yield* both(({ copy }) => copy.changes);
+        if (changes.flat().length > 0) {
+          return yield* Effect.die(
+            "Rows changed outside a step: use `arrange`",
+          );
+        }
+      });
+
+      const last = { before: NOTHING, after: NOTHING };
+      const cookies = {
+        before: new Map<string, string>(),
+        after: new Map<string, string>(),
+      };
+      const step = Effect.fnUntraced(
+        function* (
           kind: string,
-          path: string,
+          plays: (previous: Answer) => ReadonlyArray<Play>,
+          options: Options & {
+            readonly togetherFor?: string;
+            readonly inTurn?: boolean;
+          },
         ) {
-          // Everyone is someone else, so nobody runs into a rate limit.
-          const n = yield* Ref.updateAndGet(visitors, (n) => n + 1);
-          const visitor = `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
-          const before = yield* ask(urls.before + path, visitor);
-          const after = yield* ask(urls.after + path, visitor);
+          const now = (yield* Ref.get(clock)).epochMilliseconds;
+          const told = {
+            now,
+            ids: yield* Ref.get(ids),
+            caching: String(yield* Ref.get(jumps)),
+          };
+          const from = visitor(yield* Ref.updateAndGet(visitors, (n) => n + 1));
+          const fill =
+            (jar: Map<string, string>) =>
+            (play: Play): Play =>
+              "cron" in play
+                ? play
+                : {
+                    ...play,
+                    headers: {
+                      "cf-connecting-ip": from,
+                      ...(jar.size > 0 && {
+                        cookie: [...jar]
+                          .map((pair) => pair.join("="))
+                          .join("; "),
+                      }),
+                      ...play.headers,
+                    },
+                  };
+          const own = {
+            before: plays(last.before).map(fill(cookies.before)),
+            after: plays(last.after).map(fill(cookies.after)),
+          };
+          // One after the other when their times are compared.
+          const [one, other] = yield* Effect.all(
+            [
+              before.play(own.before, told, options.togetherFor),
+              after.play(own.after, told, options.togetherFor),
+            ],
+            { concurrency: options.inTurn ? 1 : 2 },
+          );
+          yield* Ref.set(ids, Math.max(one.ids, other.ids));
+          noteExpiries(expiries.before, one, now);
+          noteExpiries(expiries.after, other, now);
+          one.answers.forEach((answer) => keepCookies(cookies.before, answer));
+          other.answers.forEach((answer) => keepCookies(cookies.after, answer));
+          last.before = one.answers.at(-1) ?? NOTHING;
+          last.after = other.answers.at(-1) ?? NOTHING;
+
+          const statuses = one.answers.map(({ status }) => status);
+          const unexpected =
+            options.status !== undefined &&
+            statuses.some((status) => status !== options.status)
+              ? [`scenario: expected ${options.status}, got ${statuses.join()}`]
+              : [];
+          const [first] = own.before;
           visits.push({
             kind,
-            path,
-            different: differences(before.answer, after.answer),
-            before: before.time,
-            after: after.time,
+            path:
+              first === undefined
+                ? ""
+                : "cron" in first
+                  ? first.cron
+                  : `${first.method} ${first.path}`,
+            different: [
+              ...unexpected,
+              ...differences(one, other, newIds, {
+                isTogether: options.togetherFor !== undefined,
+              }),
+            ],
+            did: {
+              statuses,
+              rows: one.changes.length,
+              storage: one.notes.filter(({ kind }) => /^(kv|file)/.test(kind))
+                .length,
+              calls: one.calls.length,
+              errors: errorsOf(one),
+            },
+            before: one.milliseconds,
+            after: other.milliseconds,
           });
-          return before.answer;
-        });
+          return one.answers;
+        },
+        (played) => alone.withPermit(played),
+      );
 
-        return Twin.of({
-          get: (kind, path) => Effect.orDie(get(kind, path)),
-          visits,
-        });
-      }),
-    );
-}
+      const twin = Twin.of({
+        visits,
+        get: Effect.fn("Twin.get")(function* (kind, path, headers = {}) {
+          const answers = yield* step(
+            kind,
+            () => [{ method: "GET", path, headers }],
+            { inTurn: true },
+          );
+          return answers[0] ?? NOTHING;
+        }),
+        send: Effect.fn("Twin.send")(function* (kind, next, options = {}) {
+          yield* move("1 second");
+          yield* checkQuiet;
+          const answers = yield* step(
+            kind,
+            (previous) => [typeof next === "function" ? next(previous) : next],
+            { status: "cron" in next ? 204 : 200, ...options },
+          );
+          return answers[0] ?? NOTHING;
+        }),
+        sendTogether: Effect.fn("Twin.sendTogether")(function* (
+          kind,
+          accountId,
+          requests,
+          options = {},
+        ) {
+          yield* move("1 second");
+          yield* checkQuiet;
+          return yield* step(kind, () => requests, {
+            status: 200,
+            ...options,
+            togetherFor: accountId,
+          });
+        }),
+        later: Effect.fn("Twin.later")(function* (time) {
+          yield* Ref.update(jumps, (n) => n + 1);
+          yield* move(time);
+        }),
+        now: Ref.get(clock),
+        change: (stands) =>
+          Effect.asVoid(both(({ sites }) => sites.change(stands))),
+        arrange: (change) =>
+          both(({ copy }) =>
+            Effect.andThen(change(copy.sql), copy.changes),
+          ).pipe(Effect.asVoid, Effect.orDie),
+        putKv: (key, value) =>
+          Effect.asVoid(both((side) => side.putKv(key, value))),
+        putFile: (...file) =>
+          Effect.asVoid(both((side) => side.putFile(...file))),
+      });
+      return Context.make(Twin, twin).pipe(
+        Context.add(SqlClient.SqlClient, sql),
+      );
+    }).pipe(Effect.orDie),
+  );

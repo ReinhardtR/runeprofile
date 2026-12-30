@@ -1,7 +1,8 @@
 import { Effect, Predicate, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Twin } from "./Twin.ts";
+import type { Area } from "../Area.ts";
+import { Twin } from "../Twin.ts";
 
 const Cursors = Schema.Struct({
   nextCursor: Schema.NullOr(Schema.String),
@@ -61,7 +62,7 @@ const visitClan = Effect.fnUntraced(function* (clan: string) {
 });
 
 /** Visits everything there is about every clan. */
-export const clans = Effect.gen(function* () {
+const everyClan = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const findNames = SqlSchema.findAll({
     Request: Schema.Void,
@@ -77,3 +78,5 @@ export const clans = Effect.gen(function* () {
     discard: true,
   });
 });
+
+export const clans: Area = { "every clan": everyClan };
