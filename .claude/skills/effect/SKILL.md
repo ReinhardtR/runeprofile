@@ -18,6 +18,8 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
 
 ## RuneProfile Rules
 
+- File names are kebab-case: `Clans` lives in `clans.ts`. Only migrations differ
+  (`0001_baseline.ts`), because the Migrator asks for it.
 - Services: one `class Clans extends Context.Service<Clans, {...}>()("runeprofile/Clans")`
   with a `static readonly layer`, as in Effect's own docs. No `export * as X` self-exports.
 - Data: `Schema.Struct` plus a same-name `interface`. A row schema has only the columns the
@@ -30,6 +32,10 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
 - A `*-sql.ts` file exports `make`, an effect that gives the queries of one area. It isn't a
   service: nothing swaps it, tests run on a real Postgres.
 - `account.id` never leaves the API: select it only when the service needs it.
+- Keep the name of the service where it is used, as Effect's docs do:
+  `const activityMessages = yield* ActivityMessages`, then `activityMessages.post(news)`. Never
+  `const { post } = yield* ActivityMessages`, and give a function around it a name that says as
+  much (`postToDiscord`). Taking plain values out (`const { token } = yield* DiscordBot`) is fine.
 - Service methods: `Effect.fn("Clans.rename")`. Use `Effect.fnUntraced` in loops and other
   hot paths. Pure rules stay plain functions.
 - Expected failures are `Schema.TaggedError`. A broken database is a defect, not a typed error.

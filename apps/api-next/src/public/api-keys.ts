@@ -25,7 +25,7 @@ export class ApiKeys extends Context.Service<
       const kv = yield* Kv;
       const digest = yield* Digest.Digest;
       const limiters = yield* RateLimiters;
-      const { findActive } = yield* ApiKeysSql.make;
+      const queries = yield* ApiKeysSql.make;
 
       const find = Effect.fn("ApiKeys.find")(function* (
         key: string,
@@ -42,7 +42,7 @@ export class ApiKeys extends Context.Service<
         if (!(yield* limiters.allows("publicPartner", address))) {
           return yield* new RateLimitExceeded({ error: "Too many requests" });
         }
-        const found = yield* findActive(hash);
+        const found = yield* queries.findActive(hash);
         if (Option.isSome(found)) {
           const background = yield* Background;
           yield* background.run(

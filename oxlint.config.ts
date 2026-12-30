@@ -28,6 +28,11 @@ export default defineConfig({
   rules: {
     "eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
     "eslint/no-warning-comments": "error",
+    // The Migrator wants its files as 0001_name.
+    "unicorn/filename-case": [
+      "error",
+      { case: "kebabCase", ignore: ["^\\d{4}_[a-z0-9_]+\\.ts$"] },
+    ],
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
     "typescript/consistent-type-assertions": [
