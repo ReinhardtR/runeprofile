@@ -133,10 +133,13 @@ export function groupLoggedItems(
   items: { id: number; quantity: number; createdAt: string }[],
   profileCreatedAt: string,
 ) {
-  const syncs = Map.groupBy(
-    items.filter((item) => item.quantity > 0),
-    (item) => item.createdAt,
-  );
+  const syncs = new Map<string, number[]>();
+  for (const item of items) {
+    if (item.quantity <= 0) continue;
+    const sync = syncs.get(item.createdAt);
+    if (sync) sync.push(item.id);
+    else syncs.set(item.createdAt, [item.id]);
+  }
 
   const groups = new Map<
     string,
@@ -144,7 +147,7 @@ export function groupLoggedItems(
   >();
   let logged = 0;
   for (const loggedAt of [...syncs.keys()].sort()) {
-    const itemIds = syncs.get(loggedAt)!.map((item) => item.id);
+    const itemIds = syncs.get(loggedAt)!;
     const isOld =
       toTime(loggedAt) - toTime(profileCreatedAt) < FIRST_SYNC_TIME ||
       itemIds.length >= MAX_NEW_ITEMS ||
