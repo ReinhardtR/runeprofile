@@ -211,7 +211,7 @@ const command = Command.make(
           );
         }
         yield* Effect.log(`Ready: ${urlOf("old")} and ${urlOf("new")}`);
-        yield* Effect.never;
+        return yield* Effect.never;
       }),
     ),
 );
