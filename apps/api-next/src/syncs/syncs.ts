@@ -17,7 +17,6 @@ import type {
 } from "@runeprofile/contract/site/errors";
 import { accountTypeOf } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
-import { withReported } from "@runeprofile/domain/boss-progress";
 import {
   type Changes,
   NO_PROGRESS,
@@ -42,7 +41,6 @@ import {
 import { Activities } from "../activities/activities.ts";
 import * as BansSql from "../bans/bans-sql.ts";
 import { FakeProfiles } from "../bans/fake-profiles.ts";
-import * as BossRecordsSql from "../boss-records/boss-records-sql.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
 import * as ClanReportsSql from "../clans/clan-reports-sql.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
@@ -102,7 +100,6 @@ export class Syncs extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const queries = yield* SyncsSql.make;
-      const bossRecordsQueries = yield* BossRecordsSql.make;
       const clanReportsQueries = yield* ClanReportsSql.make;
       const bansQueries = yield* BansSql.make;
       const players = yield* Players;
@@ -195,11 +192,10 @@ export class Syncs extends Context.Service<
         });
         const loot = areItemsReplaced ? [] : changesByLoot(before, goals);
         const changes = { ...reported, items: [...reported.items, ...loot] };
-        const bossChange = withReported(player.bosses, report, { isResync });
 
         const today = yield* currentDay;
         yield* history.closeLastDay(
-          { ...player, id },
+          player,
           today,
           Effect.succeed(before.skills),
         );
@@ -236,12 +232,6 @@ export class Syncs extends Context.Service<
           today,
         });
         yield* saveChanges(id, changes);
-        if (bossChange) {
-          yield* bossRecordsQueries.save({
-            accountId: id,
-            ...bossChange.records,
-          });
-        }
 
         const added: ReadonlyArray<Activity> = [
           ...(isNew || isResync
@@ -260,17 +250,16 @@ export class Syncs extends Context.Service<
               )),
           ...petsAmong(loot),
         ];
-        const milestones = bossChange?.activities ?? [];
         yield* activities.add({
           accountId: id,
           clanName: clan?.name ?? null,
           activities: added,
         });
-        yield* activities.add({
-          accountId: id,
-          clanName: clan ? clan.name : player.clanName,
-          activities: milestones,
-        });
+        const { bosses, milestones } = yield* bossRecords.add(
+          clan ? { ...player, clanName: clan.name } : player,
+          report,
+          { isResync },
+        );
 
         return {
           isNew,
@@ -283,7 +272,7 @@ export class Syncs extends Context.Service<
           },
           resolution,
           formerName: player.username,
-          bosses: bossChange?.records ?? player.bosses,
+          bosses,
           activities: [...added, ...milestones],
         };
       });

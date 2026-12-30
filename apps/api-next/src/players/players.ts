@@ -13,6 +13,7 @@ import { progressKey } from "../syncs/progress-cache.ts";
 import * as PlayersSql from "./players-sql.ts";
 
 export interface LockedPlayer extends PlayersSql.LockedRow {
+  readonly id: AccountId;
   readonly bosses: BossProgress | null;
 }
 
@@ -59,7 +60,7 @@ export class Players extends Context.Service<
         const { isBanned, bosses } = yield* queries.findStanding(id);
         if (isBanned) return yield* new Banned();
         if (Option.isNone(account)) return yield* new AccountNotFound();
-        return { ...account.value, bosses };
+        return { ...account.value, id, bosses };
       });
 
       const setDefaultClogPage = Effect.fn("Players.setDefaultClogPage")(

@@ -8,6 +8,7 @@ import type {
 import type { AccountId } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
 import {
+  type BossProgress,
   hasPluginKillCounts,
   withHiscores,
   withReported,
@@ -25,7 +26,7 @@ import { History, currentDay } from "../history/history.ts";
 import { Background } from "../platform/background.ts";
 import { Kv } from "../platform/kv.ts";
 import * as PlayersSql from "../players/players-sql.ts";
-import { Players } from "../players/players.ts";
+import { type LockedPlayer, Players } from "../players/players.ts";
 import * as BossRecordsSql from "./boss-records-sql.ts";
 
 /** Once: posting what this finds has to fit in the 30 seconds after an answer. */
@@ -36,6 +37,8 @@ interface Reported {
   readonly personalBests: Numbers;
 }
 
+type Owner = Pick<LockedPlayer, "id" | "clanName" | "bosses">;
+
 /** The kill counts and best times of players. */
 export class BossRecords extends Context.Service<
   BossRecords,
@@ -44,6 +47,18 @@ export class BossRecords extends Context.Service<
       id: AccountId,
       reported: Reported,
     ) => Effect.Effect<void, Banned | AccountNotFound>;
+    /**
+     * Saves what is new, and gives their records after it. For a transaction
+     * that has the player locked.
+     */
+    readonly add: (
+      player: Owner,
+      reported: Reported,
+      options: { readonly isResync: boolean },
+    ) => Effect.Effect<{
+      readonly bosses: BossProgress | null;
+      readonly milestones: ReadonlyArray<Activity>;
+    }>;
     /**
      * Looks up someone whose plugin doesn't count kills. Gives the milestones
      * that they passed. Takes seconds.
@@ -71,35 +86,50 @@ export class BossRecords extends Context.Service<
       const activityMessages = yield* ActivityMessages;
       const kv = yield* Kv;
 
+      const save = Effect.fnUntraced(function* (
+        { id, clanName, bosses }: Owner,
+        change: ReturnType<typeof withReported>,
+      ) {
+        if (change === null) return { bosses, milestones: [] };
+        yield* queries.save({ accountId: id, ...change.records });
+        yield* activities.add({
+          accountId: id,
+          clanName,
+          activities: change.activities,
+        });
+        return { bosses: change.records, milestones: change.activities };
+      });
+
+      const add = Effect.fn("BossRecords.add")(
+        (
+          player: Owner,
+          reported: Reported,
+          options: { readonly isResync: boolean },
+        ) => save(player, withReported(player.bosses, reported, options)),
+      );
+
       const report = Effect.fn("BossRecords.report")(function* (
         id: AccountId,
         reported: Reported,
       ) {
-        const news = yield* Effect.gen(function* () {
+        const { player, milestones } = yield* Effect.gen(function* () {
           const player = yield* players.lock(id);
           yield* history.closeLastDay(
-            { ...player, id },
+            player,
             yield* currentDay,
             Effect.map(playersQueries.findXp(id), (saved) =>
               skillsOf(Option.getOrNull(saved)?.xp ?? null),
             ),
           );
-          const change = withReported(player.bosses, reported, {
+          const { milestones } = yield* add(player, reported, {
             isResync: false,
           });
-          if (change === null) return null;
-          yield* queries.save({ accountId: id, ...change.records });
-          yield* activities.add({
-            accountId: id,
-            clanName: player.clanName,
-            activities: change.activities,
-          });
-          return { ...player, activities: change.activities };
+          return { player, milestones };
         }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
 
-        if (news === null || news.activities.length === 0) return;
+        if (milestones.length === 0) return;
         const background = yield* Background;
-        const { username, accountType, clanName } = news;
+        const { username, accountType, clanName } = player;
         yield* background.run(
           "Posting activities",
           activityMessages.post({
@@ -107,7 +137,7 @@ export class BossRecords extends Context.Service<
             username,
             accountType,
             clanName,
-            activities: news.activities,
+            activities: milestones,
           }),
         );
       });
@@ -117,15 +147,11 @@ export class BossRecords extends Context.Service<
         killCounts: Numbers,
       ) {
         const player = yield* players.lock(id);
-        const change = withHiscores(player.bosses, killCounts);
-        if (change === null) return [];
-        yield* queries.save({ accountId: id, ...change.records });
-        yield* activities.add({
-          accountId: id,
-          clanName: player.clanName,
-          activities: change.activities,
-        });
-        return change.activities;
+        const { milestones } = yield* save(
+          player,
+          withHiscores(player.bosses, killCounts),
+        );
+        return milestones;
       });
 
       const lookUp = Effect.fn("BossRecords.lookUp")(function* (player: {
@@ -171,7 +197,7 @@ export class BossRecords extends Context.Service<
         );
       }, Effect.orDie);
 
-      return BossRecords.of({ report, lookUp });
+      return BossRecords.of({ report, add, lookUp });
     }),
   );
 }

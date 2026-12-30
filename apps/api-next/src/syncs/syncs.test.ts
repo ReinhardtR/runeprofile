@@ -113,6 +113,33 @@ describe("a sync", () => {
       }).pipe(onOwnDatabase),
   );
 
+  it.effect("puts news in the feed of the clan that it mentions", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const feed = Effect.map(
+        sql<{ readonly news: string }>`
+          select clan_name || ': ' || activity_type as news from clan_activities
+        `,
+        (rows) => rows.map(({ news }) => news),
+      );
+      yield* sync({ clan: CLAN, killCounts: { zulrah: 499 } });
+      yield* sync({
+        clan: { ...CLAN, name: "The Pox" },
+        killCounts: { zulrah: 500 },
+        skills: { Attack: 2_000_000 },
+      });
+      const news = ["the pox: kc_milestone", "the pox: level_up"];
+      assert.sameMembers(yield* feed, news);
+
+      // Without a clan, only what bosses add goes to the one we know.
+      yield* sync({
+        killCounts: { zulrah: 1_000 },
+        skills: { Attack: 13_034_431 },
+      });
+      assert.sameMembers(yield* feed, [...news, "the pox: kc_milestone"]);
+    }).pipe(onOwnDatabase),
+  );
+
   it.effect(
     "compares with the database when KV has nothing or something old",
     () =>
