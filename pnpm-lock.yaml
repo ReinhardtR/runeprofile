@@ -849,6 +849,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)(redis@6.4.0)
+      '@effect/sql-pg':
+        specifier: 'catalog:'
+        version: 4.2.3(effect@4.2.3)
       '@runeprofile/database':
         specifier: workspace:*
         version: link:../database

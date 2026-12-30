@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc",
-    "database": "node src/database.ts"
+    "database": "node src/database.ts",
+    "twin": "node src/main.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
+    "@effect/sql-pg": "catalog:",
     "@runeprofile/database": "workspace:*",
     "effect": "catalog:",
     "embedded-postgres": "18.7.0-beta.19"
