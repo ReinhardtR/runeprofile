@@ -40,10 +40,10 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
           const log = yield* RequestLog;
           const { method, originalUrl: url } =
             yield* HttpServerRequest.HttpServerRequest;
-          if (method !== "GET") return yield* answer;
           const { cache: name } = policy;
-          if (name === null)
+          if (name === null || method !== "GET") {
             return yield* Effect.map(answer, withControl(policy.control));
+          }
           const open = Effect.tryPromise(() => caches.open(name));
 
           const cached = yield* open.pipe(

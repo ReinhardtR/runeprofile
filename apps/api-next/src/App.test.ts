@@ -33,6 +33,7 @@ const send = async (path: string, init: RequestInit = {}) => {
   await Promise.all(work);
   return {
     status: response.status,
+    headers: response.headers,
     body: await response.json().catch(() => null),
     lines: log.mock.calls.map(([line]) => line),
     errors: error.mock.calls,
@@ -119,6 +120,13 @@ describe("a path that isn't exactly ours", () => {
 
 it("goes on when the visitor leaves", async () => {
   assert.isTrue((await send("/clans/nobody")).isKeptAlive);
+});
+
+it("says how long an answer keeps, also to who only asks for that", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const { headers } = await send("/v1/drop-rates/12922", { method });
+    assert.strictEqual(headers.get("cache-control"), "public, max-age=3600");
+  }
 });
 
 describe("the log", () => {
