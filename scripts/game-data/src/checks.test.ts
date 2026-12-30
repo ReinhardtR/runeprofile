@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 
-import { checkLog } from "./collection-log/checkLog.ts";
-import { checkAchievements } from "./combat-achievements/checkAchievements.ts";
-import { checkQuests } from "./quests/checkQuests.ts";
+import { checkLog } from "./collection-log/check-log.ts";
+import { checkAchievements } from "./combat-achievements/check-achievements.ts";
+import { checkQuests } from "./quests/check-quests.ts";
 import { makeTestCheckout } from "./testing/checkout.ts";
 import {
   findStruct,

@@ -1,7 +1,7 @@
 import { Effect, Layer, Option } from "effect";
 
-import { Bucket, type BucketFile } from "../platform/Bucket.ts";
-import { SourceError } from "../platform/SourceError.ts";
+import { Bucket, type BucketFile } from "../platform/bucket.ts";
+import { SourceError } from "../platform/source-error.ts";
 
 /** A bucket with these files. It refuses to take the ones in `refused`. */
 export const makeTestBucket = (

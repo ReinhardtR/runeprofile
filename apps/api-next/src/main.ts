@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 
-import * as App from "./App.ts";
+import * as App from "./app.ts";
 
 const app = App.make(env);
 

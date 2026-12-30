@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { expect } from "vitest";
 
-import { Recorder, type Step, get } from "./testing/Recorder.ts";
+import { Recorder, type Step, get } from "./testing/recorder.ts";
 import { BANNER, LOGO } from "./testing/seed.ts";
 import { hitRateLimit } from "./testing/world.ts";
 

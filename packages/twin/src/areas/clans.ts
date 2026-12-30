@@ -1,9 +1,9 @@
 import { Array, Effect, Predicate, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import type { Area } from "../Area.ts";
-import type { Answer } from "../Side.ts";
-import { Twin } from "../Twin.ts";
+import type { Area } from "../area.ts";
+import type { Answer } from "../side.ts";
+import { Twin } from "../twin.ts";
 
 const Cursors = Schema.Struct({
   nextCursor: Schema.NullOr(Schema.String),

@@ -1,4 +1,4 @@
-import type { CacheItem, Values } from "../cache/GameCache.ts";
+import type { CacheItem, Values } from "../cache/game-cache.ts";
 
 interface Named {
   readonly id: number;

@@ -4,27 +4,27 @@ import { Command, Flag } from "effect/cli";
 import { Digest } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 
-import { CacheMirror } from "./cache/CacheMirror.ts";
-import { GameCache } from "./cache/GameCache.ts";
-import { OpenRs2 } from "./cache/OpenRs2.ts";
+import { CacheMirror } from "./cache/cache-mirror.ts";
+import { GameCache } from "./cache/game-cache.ts";
 import {
   checkDiskStore,
   checkMirror,
   recordDiskStore,
   recordMirror,
-} from "./cache/newCaches.ts";
-import { checkCaps } from "./collection-log/checkCaps.ts";
-import { checkLog } from "./collection-log/checkLog.ts";
-import { checkAchievements } from "./combat-achievements/checkAchievements.ts";
-import { Wiki } from "./drop-rates/Wiki.ts";
-import { checkDropRates } from "./drop-rates/checkDropRates.ts";
-import { syncItemIcons } from "./icons/syncItemIcons.ts";
-import { updateSpriteIcons } from "./icons/updateSpriteIcons.ts";
-import { checkLootSources } from "./loot-sources/checkLootSources.ts";
-import { drawPanelThemes } from "./panel-themes/drawPanelThemes.ts";
-import { Bucket } from "./platform/Bucket.ts";
-import { Checkout } from "./platform/Checkout.ts";
-import { checkQuests } from "./quests/checkQuests.ts";
+} from "./cache/new-caches.ts";
+import { OpenRs2 } from "./cache/open-rs2.ts";
+import { checkCaps } from "./collection-log/check-caps.ts";
+import { checkLog } from "./collection-log/check-log.ts";
+import { checkAchievements } from "./combat-achievements/check-achievements.ts";
+import { checkDropRates } from "./drop-rates/check-drop-rates.ts";
+import { Wiki } from "./drop-rates/wiki.ts";
+import { syncItemIcons } from "./icons/sync-item-icons.ts";
+import { updateSpriteIcons } from "./icons/update-sprite-icons.ts";
+import { checkLootSources } from "./loot-sources/check-loot-sources.ts";
+import { drawPanelThemes } from "./panel-themes/draw-panel-themes.ts";
+import { Bucket } from "./platform/bucket.ts";
+import { Checkout } from "./platform/checkout.ts";
+import { checkQuests } from "./quests/check-quests.ts";
 
 const write = Flag.Boolean("write").pipe(
   Flag.withDescription("Update the files, and summarize what changed"),

@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    globalSetup: ["../../packages/database/src/testing/globalSetup.ts"],
+    globalSetup: ["../../packages/database/src/testing/global-setup.ts"],
     coverage: {
       enabled: true,
       include: ["src/**/*.ts"],
@@ -10,7 +10,7 @@ export default defineConfig({
       reporter: ["text"],
       thresholds: {
         // Nothing else checks a query against the real tables.
-        "src/**/*Sql.ts": { 100: true },
+        "src/**/*-sql.ts": { 100: true },
       },
     },
   },

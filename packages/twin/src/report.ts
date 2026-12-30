@@ -1,7 +1,7 @@
 import { Array, Console, Effect, Order } from "effect";
 
-import type { Visit } from "./Twin.ts";
 import { IGNORED_COLUMNS, IGNORED_TABLES } from "./differences.ts";
+import type { Visit } from "./twin.ts";
 
 export interface Played {
   readonly scenario: string;

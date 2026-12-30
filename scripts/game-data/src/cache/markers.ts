@@ -1,7 +1,7 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
-import { Bucket } from "../platform/Bucket.ts";
-import { failedSource } from "../platform/SourceError.ts";
+import { Bucket } from "../platform/bucket.ts";
+import { failedSource } from "../platform/source-error.ts";
 
 const FOLDER = "meta";
 

@@ -6,7 +6,7 @@ Use this when defining service tags, module surfaces, layer implementations, run
 
 ```ts
 import { Context, Effect, Layer, Schema } from "effect"
-import * as ClansSql from "./ClansSql.ts"
+import * as ClansSql from "./clans-sql.ts"
 
 export class ClanNotFound extends Schema.TaggedError<ClanNotFound>()(
   "ClanNotFound",

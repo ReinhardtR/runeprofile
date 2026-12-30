@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 
-import type { Area } from "../Area.ts";
-import * as Player from "../Player.ts";
-import type { Request } from "../Side.ts";
-import { Twin } from "../Twin.ts";
+import type { Area } from "../area.ts";
+import * as Player from "../player.ts";
 import { signLikeDiscord } from "../secrets.ts";
+import type { Request } from "../side.ts";
+import { Twin } from "../twin.ts";
 
 const CHANNEL = "twin-channel";
 

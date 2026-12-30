@@ -1,5 +1,5 @@
-export * as Database from "./Database.ts";
-export * as Migrations from "./Migrations.ts";
-export * as RequestDatabase from "./RequestDatabase.ts";
-export * as Timestamp from "./Timestamp.ts";
-export { nullIfInvalid } from "./nullIfInvalid.ts";
+export * as Database from "./database.ts";
+export * as Migrations from "./migrations.ts";
+export * as RequestDatabase from "./request-database.ts";
+export * as Timestamp from "./timestamp.ts";
+export { nullIfInvalid } from "./null-if-invalid.ts";

@@ -1,4 +1,4 @@
-import type { Values } from "./GameCache.ts";
+import type { Values } from "./game-cache.ts";
 
 export const numberAt = (values: Values, key: number): number | undefined => {
   const value = values.get(key);

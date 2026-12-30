@@ -15,14 +15,14 @@ import { FetchHttpClient } from "effect/http";
 
 import { Database } from "@runeprofile/database";
 
-import * as Bundle from "./Bundle.ts";
-import { Copies, type Tables } from "./Copies.ts";
-import { makeHide } from "./Names.ts";
-import * as RunningTwin from "./RunningTwin.ts";
-import * as TwinLayer from "./Twin.ts";
-import { Twin } from "./Twin.ts";
 import { AREAS } from "./areas/index.ts";
+import * as Bundle from "./bundle.ts";
+import { Copies, type Tables } from "./copies.ts";
+import { makeHide } from "./names.ts";
 import { report } from "./report.ts";
+import * as RunningTwin from "./running-twin.ts";
+import * as TwinLayer from "./twin.ts";
+import { Twin } from "./twin.ts";
 
 class Different extends Schema.TaggedError<Different>()("Different", {}) {}
 

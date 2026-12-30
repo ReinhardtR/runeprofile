@@ -12,10 +12,10 @@ import {
 } from "@runeprofile/runescape/combat-achievements";
 import { QUESTS, QuestType } from "@runeprofile/runescape/quests";
 
-import { type CacheItem, GameCache, type Values } from "../cache/GameCache.ts";
-import { OUR_ITEMS } from "../collection-log/cachedLog.ts";
+import { type CacheItem, GameCache, type Values } from "../cache/game-cache.ts";
+import { OUR_ITEMS } from "../collection-log/cached-log.ts";
 import type { Item } from "../icons/render/items.ts";
-import { SourceError } from "../platform/SourceError.ts";
+import { SourceError } from "../platform/source-error.ts";
 
 export const plainItem: Item = {
   id: 0,

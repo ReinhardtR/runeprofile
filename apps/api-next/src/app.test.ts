@@ -1,0 +1,187 @@
+import { Effect } from "effect";
+import { afterAll, assert, beforeAll, describe, it, vi } from "vitest";
+
+import * as App from "./app.ts";
+import type { Jobs } from "./jobs.ts";
+import { Background } from "./platform/background.ts";
+import { ID } from "./recordings/testing/seed.ts";
+import { envOf, standIn } from "./recordings/testing/world.ts";
+
+/** Nothing listens there. */
+const NO_DATABASE = "postgresql://nobody@127.0.0.1:1/none";
+
+beforeAll(standIn);
+afterAll(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const send = async (path: string, init: RequestInit = {}) => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const work: Array<Promise<unknown>> = [];
+  const answer = App.make(envOf(NO_DATABASE)).fetch(
+    new Request(`https://api.runeprofile.com${path}`, init) as Request<
+      unknown,
+      IncomingRequestCfProperties
+    >,
+    { waitUntil: (promise) => void work.push(promise) },
+  );
+  const isKeptAlive = work.length > 0;
+  const response = await answer;
+  await Promise.all(work);
+  return {
+    status: response.status,
+    body: await response.json().catch(() => null),
+    lines: log.mock.calls.map(([line]) => line),
+    errors: error.mock.calls,
+    isKeptAlive,
+  };
+};
+
+describe("when we fail", () => {
+  it("says so in the shape of the site", async () => {
+    const { status, body } = await send("/clans/nobody");
+    assert.strictEqual(status, 500);
+    assert.deepStrictEqual(body, {
+      code: "UnexpectedError",
+      message: "Something unexpected went wrong.",
+    });
+  });
+
+  it("says so in the shape of the public API", async () => {
+    const { status, body } = await send("/v1/clans/nobody");
+    assert.strictEqual(status, 500);
+    assert.deepStrictEqual(body, {
+      code: "INTERNAL_ERROR",
+      error: "Something unexpected went wrong",
+    });
+  });
+
+  it("logs what it was, on the line of the request", async () => {
+    const { lines, errors } = await send("/clans/nobody", {
+      headers: { "cf-ray": "a-ray" },
+    });
+    assert.lengthOf(errors, 1);
+    assert.nestedPropertyVal(errors[0]?.[0], "annotations.ray", "a-ray");
+    assert.strictEqual(lines[0].ray, "a-ray");
+    assert.lengthOf(lines, 1);
+    assert.deepInclude(lines[0], {
+      event: "http_request",
+      method: "GET",
+      path: "/clans/nobody",
+      route: "/clans/:name",
+      clan_name: "nobody",
+      status: 500,
+      sample_rate: 1,
+    });
+    assert.include(lines[0].error_message, "ECONNREFUSED");
+  });
+});
+
+describe("what Postgres can't read", () => {
+  for (const path of [
+    "/clans/%00",
+    "/v1/clans/%00",
+    "/v1/clans/x/activities?from=0000-01-01",
+    "/v1/clans/x/activities?to=%2B012000-01-01T00:00:00Z",
+  ]) {
+    it(`is refused: ${path}`, async () => {
+      assert.strictEqual((await send(path)).status, 400);
+    });
+  }
+});
+
+describe("a path that isn't exactly ours", () => {
+  for (const path of [
+    "/v1/docs/",
+    "/v1//docs",
+    "/V1/docs",
+    "/v1/docs;x",
+    "/clans/a/nope",
+  ]) {
+    it(`doesn't exist: ${path}`, async () => {
+      assert.strictEqual((await send(path)).status, 404);
+    });
+  }
+
+  it("can be encoded", async () => {
+    assert.strictEqual((await send("/v1/%64ocs")).status, 200);
+  });
+
+  it("can have a name that is too long", async () => {
+    const { status, body } = await send(`/clans/${"a".repeat(5000)}`);
+    assert.strictEqual(status, 400);
+    assert.deepInclude(body, { name: "ZodError" });
+  });
+});
+
+it("goes on when the visitor leaves", async () => {
+  assert.isTrue((await send("/clans/nobody")).isKeptAlive);
+});
+
+describe("the log", () => {
+  it("has what is wrong with a request, but no secrets", async () => {
+    const { lines } = await send("/clans/nobody?limit=1000");
+    assert.deepInclude(lines[0], { status: 400, invalid: "Query" });
+    assert.strictEqual(lines[0].issues[0].path, "limit");
+    assert.notInclude(JSON.stringify(lines), ID.alice);
+  });
+
+  it("never says where a visitor is", async () => {
+    const { lines } = await send("/clans/nobody", {
+      headers: { "cf-connecting-ip": "192.0.2.1", "cf-ipcountry": "NL" },
+    });
+    const line = JSON.stringify(lines);
+    assert.notInclude(line, "192.0.2.1");
+    assert.notInclude(line, "NL");
+  });
+
+  it("leaves out most of the fast reads that went well", async () => {
+    const random = vi.spyOn(Math, "random");
+    random.mockReturnValue(0.5);
+    assert.lengthOf((await send("/v1/docs")).lines, 0);
+    random.mockReturnValue(0.01);
+    const { lines } = await send("/v1/docs");
+    assert.deepInclude(lines[0], { status: 200, sample_rate: 0.05 });
+    random.mockRestore();
+  });
+});
+
+describe("a cron", () => {
+  const run = async (cron: string, jobs: Jobs) => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    error.mockClear();
+    await App.make(envOf(NO_DATABASE), jobs).scheduled({ cron });
+    return error.mock.calls.map(([line]) => line);
+  };
+
+  it("runs all of its jobs, and waits for what they start", async () => {
+    const done: Array<string> = [];
+    const errors = await run("0 * * * *", {
+      "0 * * * *": [
+        { what: "The first", run: Effect.die("broken") },
+        {
+          what: "The second",
+          run: Effect.flatMap(Background, ({ run }) =>
+            run(
+              "Telling",
+              Effect.sync(() => done.push("told")).pipe(
+                Effect.delay("10 millis"),
+              ),
+            ),
+          ),
+        },
+      ],
+    });
+    assert.deepStrictEqual(done, ["told"]);
+    assert.lengthOf(errors, 1);
+    assert.include(errors[0].message, "The first failed");
+    assert.nestedPropertyVal(errors[0], "annotations.cron", "0 * * * *");
+  });
+
+  it("without jobs is logged", async () => {
+    assert.lengthOf(await run("1 1 1 1 1", {}), 1);
+  });
+});

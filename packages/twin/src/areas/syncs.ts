@@ -4,9 +4,9 @@ import { FormData } from "miniflare";
 
 import { getLevelXpThreshold } from "@runeprofile/runescape";
 
-import type { Area } from "../Area.ts";
-import * as Player from "../Player.ts";
-import { Twin } from "../Twin.ts";
+import type { Area } from "../area.ts";
+import * as Player from "../player.ts";
+import { Twin } from "../twin.ts";
 
 const profileOf = (username: string) =>
   `/profiles/${encodeURIComponent(username)}`;

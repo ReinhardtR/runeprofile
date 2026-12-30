@@ -1,8 +1,8 @@
 import { Context, Effect } from "effect";
 
-import * as Background from "../platform/Background.ts";
-import * as Logs from "../platform/Logs.ts";
-import { RequestLog } from "../platform/RequestLog.ts";
+import * as Background from "../platform/background.ts";
+import * as Logs from "../platform/logs.ts";
+import { RequestLog } from "../platform/request-log.ts";
 
 /**
  * Runs it like a request, waits for the work after it, and gives what it
