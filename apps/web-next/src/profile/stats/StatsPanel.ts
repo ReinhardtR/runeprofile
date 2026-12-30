@@ -60,7 +60,11 @@ export const StatsPanel = Html.component({
       props: {},
       view: (tips) =>
         Tabs(h, {
-          props: { value: tab, tabs: TABS.map(({ value }) => ({ value })) },
+          props: {
+            value: tab,
+            tabs: TABS.map(({ value }) => ({ value })),
+            activateOnFocus: true,
+          },
           onEmit: {
             Selected: ({ value }) =>
               isTab(value)
