@@ -11,7 +11,7 @@ import {
 import { getQuestById } from "@runeprofile/runescape/quests";
 
 import { Activity } from "./Activity.ts";
-import { droppedItemNameOf, itemNameOf } from "./ItemNames.ts";
+import { droppedItemNameOf, itemNameOf, named } from "./ItemNames.ts";
 
 const combatTierNameOf = (tierId: number) =>
   COMBAT_ACHIEVEMENT_TIERS.find((tier) => tier.id === tierId)?.name;
@@ -54,3 +54,12 @@ export const namesOf: (activity: Activity) => Record<string, string> =
     kc_milestone: noNames,
     maxed: noNames,
   });
+
+/**
+ * The name of an item that dropped, for next to an activity. The website knows
+ * all other names itself.
+ */
+export const dropNameOf = (activity: Activity): { itemName?: string } =>
+  activity.type === "valuable_drop"
+    ? named(droppedItemNameOf(activity.data.itemId))
+    : {};

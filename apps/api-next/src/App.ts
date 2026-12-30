@@ -9,17 +9,32 @@ import {
   Scope,
 } from "effect";
 import { Digest } from "effect/crypto";
-import { FindMyWay, HttpRouter, HttpServer } from "effect/http";
+import {
+  FetchHttpClient,
+  FindMyWay,
+  HttpRouter,
+  HttpServer,
+} from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { RequestDatabase } from "@runeprofile/database";
+import { FRONTPAGE_EVENT } from "@runeprofile/runescape/frontpage-event";
 
 import { JOBS, type Jobs } from "./Jobs.ts";
+import { Activities } from "./activities/Activities.ts";
 import { ClanImagesHttp } from "./clans/ClanImagesHttp.ts";
 import { ClanMoments } from "./clans/ClanMoments.ts";
 import { Clans } from "./clans/Clans.ts";
 import { ClansHttp } from "./clans/ClansHttp.ts";
 import { PublicClansHttp } from "./clans/PublicClansHttp.ts";
+import { Groups } from "./groups/Groups.ts";
+import { GroupsHttp } from "./groups/GroupsHttp.ts";
+import { HiscoresHttp } from "./hiscores/HiscoresHttp.ts";
+import { ManifestHttp } from "./manifest/ManifestHttp.ts";
+import { EventLeaderboards } from "./metrics/EventLeaderboards.ts";
+import { MetricsHttp } from "./metrics/MetricsHttp.ts";
+import { Models } from "./models/Models.ts";
+import { ModelsHttp } from "./models/ModelsHttp.ts";
 import * as Background from "./platform/Background.ts";
 import { Bucket } from "./platform/Bucket.ts";
 import { Cors } from "./platform/Cors.ts";
@@ -29,6 +44,8 @@ import * as Logs from "./platform/Logs.ts";
 import { RateLimiters } from "./platform/RateLimiters.ts";
 import * as RequestLog from "./platform/RequestLog.ts";
 import { UnknownRoutes } from "./platform/UnknownRoutes.ts";
+import { Profiles } from "./profiles/Profiles.ts";
+import { ProfilesHttp } from "./profiles/ProfilesHttp.ts";
 import * as PublicAccess from "./public/Access.ts";
 import { ApiKeys } from "./public/ApiKeys.ts";
 import { DocsPage } from "./public/DocsPage.ts";
@@ -37,8 +54,21 @@ import { PublicApi } from "./public/PublicApi.ts";
 import * as Site from "./site/Api.ts";
 
 const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
-  Layer.provide([ClansHttp, ClanImagesHttp]),
-  Layer.provide([EdgeCache.layer, Site.Failures.layer]),
+  Layer.provide([
+    ProfilesHttp,
+    ClansHttp,
+    ClanImagesHttp,
+    GroupsHttp,
+    ModelsHttp,
+    HiscoresHttp,
+    ManifestHttp,
+    MetricsHttp,
+  ]),
+  Layer.provide([
+    EdgeCache.layer,
+    Site.SearchLimit.layer,
+    Site.Failures.layer,
+  ]),
 );
 
 const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
@@ -53,7 +83,16 @@ const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
   ]),
 );
 
-const Services = Layer.mergeAll(Clans.layer, ClanMoments.layer, ApiKeys.layer);
+const Services = Layer.mergeAll(
+  Profiles.layer,
+  Activities.layer,
+  Groups.layer,
+  Clans.layer,
+  ClanMoments.layer,
+  Models.layer,
+  EventLeaderboards.layer(FRONTPAGE_EVENT),
+  ApiKeys.layer,
+);
 
 const platform = (env: Env) =>
   Layer.mergeAll(
@@ -61,12 +100,14 @@ const platform = (env: Env) =>
     Kv.layer(env.KV),
     Bucket.layer(env.BUCKET),
     RateLimiters.layer({
+      search: env.SEARCH_RATE_LIMIT,
       public: env.V1_RATE_LIMIT,
       publicWithKey: env.V1_RATE_LIMIT_KEYED,
       publicPartner: env.V1_RATE_LIMIT_PARTNER,
     }),
     Layer.succeed(Caches, caches),
     Digest.layerWebCrypto,
+    FetchHttpClient.layer,
   );
 
 /**

@@ -13,6 +13,13 @@ export class Caches extends Context.Service<
   Pick<CacheStorage, "open">
 >()("runeprofile/Caches") {}
 
+/** Not for errors, and an endpoint that sets its own knows better. */
+const withControl =
+  (control: string) => (response: HttpServerResponse.HttpServerResponse) =>
+    response.status >= 400 || "cache-control" in response.headers
+      ? response
+      : HttpServerResponse.setHeader(response, "cache-control", control);
+
 /**
  * Answers from Cloudflare's cache when an endpoint has a `CachePolicy`. A cache
  * that doesn't work never fails a request.
@@ -34,7 +41,9 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
           const { method, originalUrl: url } =
             yield* HttpServerRequest.HttpServerRequest;
           if (method !== "GET") return yield* answer;
-          const open = Effect.tryPromise(() => caches.open(policy.cache));
+          const { cache: name } = policy;
+          if (name === null) return yield* Effect.map(answer, withControl(policy.control));
+          const open = Effect.tryPromise(() => caches.open(name));
 
           const cached = yield* open.pipe(
             Effect.flatMap((cache) =>
@@ -64,16 +73,10 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
           }
 
           yield* log.add({ cache_status: "miss" });
-          const response = yield* answer;
+          const response = withControl(policy.control)(yield* answer);
           if (response.status !== 200) return response;
 
-          const web = HttpServerResponse.toWeb(
-            HttpServerResponse.setHeader(
-              response,
-              "cache-control",
-              policy.control,
-            ),
-          );
+          const web = HttpServerResponse.toWeb(response);
           const copy = web.clone();
           yield* background.run(
             "Writing to the edge cache",

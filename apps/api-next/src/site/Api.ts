@@ -1,12 +1,15 @@
 import { Effect, Layer, Schema } from "effect";
+import { HttpServerRequest } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 
-import { withCode } from "@runeprofile/contract/site/Errors";
+import { RateLimitExceeded, withCode } from "@runeprofile/contract/site/Errors";
 import { SiteApi } from "@runeprofile/contract/site/SiteApi";
 
 import { ClanImagesGroup } from "../clans/ClanImagesApi.ts";
+import { ModelsGroup } from "../models/ModelsApi.ts";
 import { EdgeCache } from "../platform/EdgeCache.ts";
 import { Issues, answerFailures } from "../platform/Failures.ts";
+import { RateLimiters, addressOf } from "../platform/RateLimiters.ts";
 
 class UnexpectedError extends Schema.TaggedError<UnexpectedError>()(
   "UnexpectedError",
@@ -35,7 +38,31 @@ export class Failures extends HttpApiMiddleware.Service<Failures>()(
   );
 }
 
+/** Every letter that someone types is a search. */
+export class SearchLimit extends HttpApiMiddleware.Service<SearchLimit>()(
+  "runeprofile/site/SearchLimit",
+  { error: withCode(RateLimitExceeded) },
+) {
+  static readonly layer = Layer.effect(
+    SearchLimit,
+    Effect.gen(function* () {
+      const limiters = yield* RateLimiters;
+      return SearchLimit.of((answer, { group, endpoint }) =>
+        group.identifier === "profiles" && endpoint.name === "search"
+          ? Effect.gen(function* () {
+              const request = yield* HttpServerRequest.HttpServerRequest;
+              return (yield* limiters.allows("search", addressOf(request)))
+                ? yield* answer
+                : yield* new RateLimitExceeded();
+            })
+          : answer,
+      );
+    }),
+  );
+}
+
 /** A request goes through the middleware from the last to the first. */
-export class Api extends SiteApi.add(ClanImagesGroup)
+export class Api extends SiteApi.add(ClanImagesGroup, ModelsGroup)
   .middleware(EdgeCache)
+  .middleware(SearchLimit)
   .middleware(Failures) {}
