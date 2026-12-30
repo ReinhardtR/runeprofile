@@ -22,4 +22,13 @@ describe("PublicApi", () => {
       assert.deepStrictEqual(gone, []);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  it("says that a key is optional, everywhere", () => {
+    const { paths, security } = OpenApi.fromApi(PublicApi);
+    assert.deepStrictEqual(security, [{}, { apiKey: [] }]);
+    // That goes for each route that doesn't say something else.
+    const routes = Object.values(paths).flatMap((path) => Object.values(path));
+    assert.isNotEmpty(routes);
+    for (const route of routes) assert.notProperty(route, "security");
+  });
 });

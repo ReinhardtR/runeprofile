@@ -88,11 +88,19 @@ const allowMoreFields = (value: unknown): unknown => {
   );
 };
 
+type Route = Record<string, unknown>;
+
 export const publicDocs = OpenApi.annotations({
   servers: [{ url: "https://api.runeprofile.com", description: "Production" }],
   override: { security: [{}, { apiKey: [] }] },
-  transform: ({ info, ...spec }) => ({
+  transform: ({ info, paths, ...spec }) => ({
     ...Record.map(spec, allowMoreFields),
+    paths: Record.map(paths, (routes: Record<string, Route>) =>
+      Record.map(routes, (route) =>
+        // Effect makes each route ask for a key, which goes before `override`.
+        allowMoreFields(Record.remove(route, "security")),
+      ),
+    ),
     info: {
       ...info,
       contact: { name: "RuneProfile", url: "https://runeprofile.com" },
