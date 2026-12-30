@@ -6,12 +6,9 @@ import { itemNameOf } from "@runeprofile/domain/item-names";
 import { itemsOf } from "@runeprofile/domain/player-state";
 
 import { Activities } from "../activities/activities.ts";
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { Groups } from "./groups.ts";
-
-const logGroup = (group: string) =>
-  Effect.flatMap(RequestLog, (log) => log.add({ group_name: group }));
 
 export const GroupsHttp = HttpApiBuilder.group(
   Api,
@@ -21,7 +18,7 @@ export const GroupsHttp = HttpApiBuilder.group(
     const activities = yield* Activities;
     return handlers.handleAll({
       get: Effect.fnUntraced(function* ({ params: { name } }) {
-        yield* logGroup(name);
+        yield* addToLog({ group_name: name });
         const members = yield* groups.members(name);
         return {
           groupName: members[0].groupName,
@@ -40,7 +37,7 @@ export const GroupsHttp = HttpApiBuilder.group(
         params: { name },
         query: { page },
       }) {
-        yield* logGroup(name);
+        yield* addToLog({ group_name: name });
         const { rows, ...counts } = yield* activities.pageOfGroup(name, page);
         return {
           page,

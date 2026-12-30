@@ -6,11 +6,8 @@ import { HiscoresError } from "@runeprofile/contract/site/errors";
 import type { Leaderboard } from "@runeprofile/contract/site/hiscores";
 import { HISCORE_LEADERBOARDS } from "@runeprofile/runescape/hiscores";
 
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
-
-const log = (fields: { readonly [field: string]: unknown }) =>
-  Effect.flatMap(RequestLog, (log) => log.add(fields));
 
 /** The hiscores can hang, and there has to be time left to answer. */
 const TIME_LIMIT = "20 seconds";
@@ -38,7 +35,7 @@ export const HiscoresHttp = HttpApiBuilder.group(
 
     return handlers.handleAll({
       get: Effect.fnUntraced(function* ({ params: { leaderboard, username } }) {
-        yield* log({ username, leaderboard });
+        yield* addToLog({ username, leaderboard });
         return HttpServerResponse.jsonUnsafe(
           yield* read(leaderboard, username),
         );
@@ -47,7 +44,7 @@ export const HiscoresHttp = HttpApiBuilder.group(
       batch: Effect.fnUntraced(function* ({
         payload: { usernames, leaderboard },
       }) {
-        yield* log({ leaderboard, username_count: usernames.length });
+        yield* addToLog({ leaderboard, username_count: usernames.length });
         const found = yield* Effect.forEach(
           usernames,
           (username) =>
