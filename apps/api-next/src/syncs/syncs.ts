@@ -168,22 +168,17 @@ export class Syncs extends Context.Service<
         );
       };
 
-      /** Nothing for someone without a profile, unless it may make one. */
       const saveReport = Effect.fnUntraced(function* (
         report: PlayerReport,
-        cached: Option.Option<typeof CachedProgress.Type>,
+        cached: Option.Option<CachedProgress>,
         goals: Goals,
         { mayCreate }: { readonly mayCreate: boolean },
       ) {
         const { id, clan } = report;
         const isNew = mayCreate && (yield* createProfile(report));
-        const player = Option.getOrNull(yield* players.lock(id));
-        if (player === null) return null;
+        const player = yield* players.lock(id);
 
-        const isCached = ({
-          updatedAt,
-          username,
-        }: typeof CachedProgress.Type) =>
+        const isCached = ({ updatedAt, username }: CachedProgress) =>
           updatedAt === player.updatedAt && username === player.username;
         const before: Progress = isNew
           ? NO_PROGRESS
@@ -342,12 +337,17 @@ export class Syncs extends Context.Service<
           return Effect.catchCauseIf(saving, isLostRace, () => saving);
         };
 
-        let saved = yield* trySaving({ mayCreate: false });
-        if (saved === null) {
-          yield* fakeProfiles.refuse(report);
-          saved = yield* trySaving({ mayCreate: true });
-        }
-        if (saved === null) return yield* Effect.die("A new profile is gone");
+        const saved = yield* Effect.catchTag(
+          trySaving({ mayCreate: false }),
+          "AccountNotFound",
+          () =>
+            fakeProfiles
+              .refuse(report)
+              .pipe(
+                Effect.andThen(trySaving({ mayCreate: true })),
+                Effect.catchTag("AccountNotFound", Effect.die),
+              ),
+        );
         const { isNew, before, progress, resolution, formerName } = saved;
         const { username } = progress;
 

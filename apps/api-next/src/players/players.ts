@@ -29,7 +29,7 @@ export class Players extends Context.Service<
      */
     readonly lock: (
       id: AccountId,
-    ) => Effect.Effect<Option.Option<LockedPlayer>, Banned>;
+    ) => Effect.Effect<LockedPlayer, Banned | AccountNotFound>;
     readonly setDefaultClogPage: (
       id: AccountId,
       page: string,
@@ -58,7 +58,8 @@ export class Players extends Context.Service<
         // Whoever bans them has to wait for the lock too.
         const { isBanned, bosses } = yield* queries.findStanding(id);
         if (isBanned) return yield* new Banned();
-        return Option.map(account, (row) => ({ ...row, bosses }));
+        if (Option.isNone(account)) return yield* new AccountNotFound();
+        return { ...account.value, bosses };
       });
 
       const setDefaultClogPage = Effect.fn("Players.setDefaultClogPage")(

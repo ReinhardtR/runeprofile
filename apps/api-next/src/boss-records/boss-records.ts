@@ -1,9 +1,9 @@
 import { Context, Effect, Layer, Option, Schedule } from "effect";
 import { SqlClient } from "effect/sql";
 
-import {
+import type {
   AccountNotFound,
-  type Banned,
+  Banned,
 } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
@@ -76,8 +76,7 @@ export class BossRecords extends Context.Service<
         reported: Reported,
       ) {
         const news = yield* Effect.gen(function* () {
-          const player = Option.getOrNull(yield* players.lock(id));
-          if (player === null) return yield* new AccountNotFound();
+          const player = yield* players.lock(id);
           yield* history.closeLastDay(
             { ...player, id },
             yield* currentDay,
@@ -117,9 +116,9 @@ export class BossRecords extends Context.Service<
         id: AccountId,
         killCounts: Numbers,
       ) {
-        const player = Option.getOrNull(yield* players.lock(id));
-        const change = player && withHiscores(player.bosses, killCounts);
-        if (!change) return [];
+        const player = yield* players.lock(id);
+        const change = withHiscores(player.bosses, killCounts);
+        if (change === null) return [];
         yield* queries.save({ accountId: id, ...change.records });
         yield* activities.add({
           accountId: id,
@@ -165,7 +164,11 @@ export class BossRecords extends Context.Service<
         return yield* raiseKillCounts(
           player.id,
           getHiscoreBossKillCounts(entry.value),
-        ).pipe(sql.withTransaction);
+        ).pipe(
+          sql.withTransaction,
+          // They can be gone by now.
+          Effect.catchTag("AccountNotFound", () => Effect.succeed([])),
+        );
       }, Effect.orDie);
 
       return BossRecords.of({ report, lookUp });

@@ -13,5 +13,8 @@ export const CachedProgress = Schema.Struct({
   updatedAt: Timestamp.Timestamp,
   ...Progress.fields,
 });
+export interface CachedProgress extends Schema.Schema.Type<
+  typeof CachedProgress
+> {}
 
 export const progressKey = (id: AccountId) => `diff:${id}`;
