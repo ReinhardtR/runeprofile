@@ -1,3 +1,5 @@
+import { Record } from "effect";
+
 import { getAchievementDiaryTierTaskCount } from "@runeprofile/runescape/achievement-diaries";
 import {
   type CombatAchievementAccount,
@@ -110,7 +112,9 @@ const combatActivities = (
   if (now === null) return [];
   const pointsOf = (varps: Numbers) =>
     calculateCombatAchievementPoints(decodeCombatAchievements(varps), account);
-  const before = saved.combatAchievementVarps;
+  const varps = saved.combatAchievementVarps;
+  // Some players have empty varps, which says nothing about their tasks.
+  const before = varps && !Record.isEmptyRecord(varps) ? varps : null;
   // The first time, all tasks would look new. What older plugins sent is good
   // enough to know the tier.
   const pointsBefore = before

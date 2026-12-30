@@ -236,7 +236,9 @@ describe("quests", () => {
 
 /** Varps with exactly these tasks done. */
 const varpsOf = (tasks: ReadonlyArray<number>) => {
-  const varps: Record<string, number> = {};
+  const varps: Record<string, number> = Object.fromEntries(
+    COMBAT_ACHIEVEMENT_VARPS.map((id) => [id, 0]),
+  );
   for (const task of tasks) {
     const id = String(COMBAT_ACHIEVEMENT_VARPS[Math.floor(task / 32)]);
     varps[id] = (varps[id] ?? 0) | (1 << (task % 32));
@@ -309,6 +311,12 @@ describe("combat achievements", () => {
   it("only list the tier the first time", () => {
     assert.deepStrictEqual(combat(null, [0, 11, 15]), []);
     assert.deepStrictEqual(combat(null, easy), [tier(1)]);
+  });
+
+  it("only list the tier when the saved varps are empty", () => {
+    const saved = { combatAchievementVarps: {} };
+    assert.deepStrictEqual(combat(null, [0, 11, 15], { saved }), []);
+    assert.deepStrictEqual(combat(null, easy, { saved }), [tier(1)]);
   });
 
   it("don't reach a tier again that an older plugin told us of", () => {
