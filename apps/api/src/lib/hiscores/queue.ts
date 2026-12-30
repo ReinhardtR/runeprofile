@@ -65,7 +65,8 @@ export async function planChecks(db: Database) {
     select id, now() + random() * interval '7 days' from ${accounts}
     where updated_at < now() - interval '7 days'
       and updated_at > now() - ${FORGOTTEN_AFTER_DAYS} * interval '1 day'
-    on conflict (account_id) do update set next_check_at = excluded.next_check_at
+    on conflict (account_id) do update
+    set next_check_at = excluded.next_check_at, misses = 0
     where ${hiscoreChecks.nextCheckAt} is null
       -- They synced since they were given up on.
       and ${hiscoreChecks.checkedAt} < (

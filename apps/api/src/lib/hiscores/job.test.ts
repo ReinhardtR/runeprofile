@@ -21,6 +21,7 @@ import {
 } from "~/lib/hiscores/job";
 import { settleRaised } from "~/lib/hiscores/store";
 import { recordHistory } from "~/lib/history/player-history";
+import * as profileUpdates from "~/lib/profiles/get-profile-updates";
 import { savePlayerSkills } from "~/lib/profiles/player-skills";
 
 vi.mock("@runeprofile/db", async (original) => ({
@@ -470,6 +471,33 @@ describe("a sync at the same time", () => {
     expect(posted).toHaveBeenCalledOnce();
   });
 
+  test("that agrees with an earlier check gives no level twice", async () => {
+    await run({ Player: { Attack: 13_010_000 } });
+    // A few days later, during the next lookup.
+    await db.update(accounts).set({
+      totalsDay: day(1),
+      updatedAt: sql`now() - interval '3 days'` as unknown as string,
+    });
+    await makeDue(ID);
+    let continueSync = () => {};
+    const read = profileUpdates.getProfileUpdates;
+    const spy = vi
+      .spyOn(profileUpdates, "getProfileUpdates")
+      .mockImplementationOnce(async (...args) => {
+        const updates = await read(...args);
+        await new Promise<void>((resolve) => (continueSync = resolve));
+        return updates;
+      });
+    const syncing = sync(ID, { Attack: 13_034_500 });
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await run({ Player: XP_99 });
+    continueSync();
+    await syncing;
+    expect((await getPlayer(ID)).events).toHaveLength(1);
+    expect(posted).toHaveBeenCalledOnce();
+  });
+
   test("while the game loads doesn't hide that it was someone else", async () => {
     await run({ Player: { Attack: 20_000_000 } });
     await sync(ID, { Attack: 0 });
@@ -533,11 +561,12 @@ describe("the queue", () => {
     await addPlayer("a", 9);
     await addPlayer("b", 9);
     await db.insert(hiscoreChecks).values([
-      { accountId: "a", checkedAt: "2020-01-01" },
+      { accountId: "a", checkedAt: "2020-01-01", misses: 5 },
       { accountId: "b", checkedAt: `${day(1)} 00:00:00` },
     ]);
     await planHiscoreChecks(db, env.KV);
     expect(await getQueue()).toEqual(["a"]);
+    expect((await getPlayer("a")).check!.misses).toBe(0);
   });
 
   test("opening a profile asks for a check, at most once a day", async () => {
@@ -599,7 +628,7 @@ describe("the next sync", () => {
 
   test("agrees, so everything stays", async () => {
     expect(await settle({ Attack: 9_100, Mining: 2_000, Cooking: 500 })).toBe(
-      false,
+      true,
     );
     expect(await getPlayer("a")).toMatchObject({
       attack: 9_000,

@@ -175,8 +175,8 @@ export async function assertNotRaised(
  * the last sync goes. Except when the player has more XP by now, and only the
  * kill counts were too high: a plugin that reports lower ones is often behind.
  *
- * Returns if the stored numbers are other ones now, so what was compared with
- * them has to be compared again.
+ * Returns if it's settled. The sync then has to compare again: the numbers can
+ * be other ones now, and from here on it notices when a check changes them.
  */
 export async function settleRaised(
   db: Database,
@@ -204,7 +204,7 @@ export async function settleRaised(
     const isLower = (await getSkills(tx, accountId)).some(
       ({ name, xp }) => synced[name] !== undefined && synced[name] < xp,
     );
-    if (!isLower) return false;
+    if (!isLower) return true;
     console.log({ event: "hiscores_were_someone_else", account_id: accountId });
 
     if (activityIds.length > 0)
