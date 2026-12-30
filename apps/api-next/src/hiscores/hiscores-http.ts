@@ -1,5 +1,9 @@
 import { Effect } from "effect";
-import { HttpClient, HttpServerResponse } from "effect/http";
+import {
+  HttpClient,
+  HttpClientResponse,
+  HttpServerResponse,
+} from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { HiscoresError } from "@runeprofile/contract/site/errors";
@@ -20,15 +24,18 @@ export const HiscoresHttp = HttpApiBuilder.group(
 
     /** As they come. What we don't know in there goes to the website too. */
     const read = Effect.fn("Hiscores.read")(
-      function* (leaderboard: Leaderboard, username: string) {
+      (leaderboard: Leaderboard, username: string) => {
         const { url } = HISCORE_LEADERBOARDS[leaderboard];
-        const response = yield* client
-          .get(`${url}?player=${encodeURIComponent(username)}`)
-          .pipe(Effect.orDie);
-        if (response.status < 200 || response.status >= 300) {
-          return yield* new HiscoresError();
-        }
-        return yield* Effect.orDie(response.json);
+        return client.get(`${url}?player=${encodeURIComponent(username)}`).pipe(
+          Effect.orDie,
+          Effect.flatMap(HttpClientResponse.filterStatusOk),
+          Effect.mapError(() => new HiscoresError()),
+          Effect.flatMap(({ json }) => Effect.orDie(json)),
+          Effect.timeoutOrElse({
+            duration: TIME_LIMIT,
+            orElse: () => Effect.die(new Error("The hiscores are silent")),
+          }),
+        );
       },
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
     );
@@ -49,7 +56,6 @@ export const HiscoresHttp = HttpApiBuilder.group(
           usernames,
           (username) =>
             read(leaderboard, username).pipe(
-              Effect.timeout(TIME_LIMIT),
               Effect.catchCause(() => Effect.succeed(null)),
               Effect.map((hiscores) => [username, hiscores] as const),
             ),
