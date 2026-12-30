@@ -1,7 +1,7 @@
 import {
-  Clock,
   Context,
   DateTime,
+  Duration,
   Effect,
   Layer,
   Option,
@@ -26,7 +26,6 @@ export interface Claimant {
   readonly skills: Numbers;
 }
 
-const DAY = 86_400_000;
 /**
  * The hiscores only change when someone logs out, so whoever is playing can
  * look wrong on them.
@@ -122,8 +121,9 @@ export class NameProof extends Context.Service<
         holder: Holder,
       ) {
         const lastSync = Timestamp.toDateTime(holder.updatedAt);
-        const idleDays =
-          ((yield* Clock.currentTimeMillis) - lastSync.epochMilliseconds) / DAY;
+        const idleDays = Duration.toDays(
+          DateTime.distance(lastSync, yield* DateTime.now),
+        );
         if (idleDays < MIN_IDLE_DAYS) return false;
         // Theirs can keep someone who took another name.
         const areNormal = [claimant, holder].every(

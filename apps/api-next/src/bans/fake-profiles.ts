@@ -65,13 +65,14 @@ export class FakeProfiles extends Context.Service<
           getHiscoreLeaderboardForAccountType(accountType),
           "normal" as const,
         ]);
-        const lookups = yield* Effect.all(
-          boards.map((board) => hiscores.find(username, board)),
-          { concurrency: "unbounded", mode: "result" },
+        const [found, failures] = yield* Effect.partition(
+          boards,
+          (board) => hiscores.find(username, board),
+          { concurrency: "unbounded" },
         );
-        const entries = Array.getSomes(Array.getSuccesses(lookups));
+        const entries = Array.getSomes(found);
         if (entries.some((entry) => isOnHiscores(entry, skills))) return;
-        if (Array.getFailures(lookups).length > 0) {
+        if (failures.length > 0) {
           return yield* new Unverified();
         }
 
