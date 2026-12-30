@@ -30,11 +30,13 @@
     "@effect/platform-node": "catalog:",
     "@runeprofile/runescape": "workspace:*",
     "effect": "catalog:",
+    "pako": "2.2.0",
     "sharp": "^0.35.3",
     "ts-morph": "^27.0.2"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@types/pako": "^2.0.4",
     "vitest": "catalog:"
   }
 }
