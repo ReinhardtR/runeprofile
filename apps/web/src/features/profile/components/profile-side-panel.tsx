@@ -68,12 +68,24 @@ export function ProfileSidePanel({
           </SidePanelButton>
         </Link>
 
+        <Link to="/$username/progress" params={{ username }}>
+          <SidePanelButton tooltip="Progress over time">
+            <ChartNoAxesCombined className="size-6 stroke-secondary-foreground" />
+          </SidePanelButton>
+        </Link>
         <SidePanelButton
-          tooltip="Search for a player"
-          isActive={isSearchDialogOpen}
-          onClick={() => setIsSearchDialogOpen(true)}
+          onClick={() => {
+            setIsActivitiesOpen((v) => !v);
+            setIsHiscoresOpen(false);
+          }}
+          isActive={isActivitiesOpen}
+          tooltip={
+            isActivitiesOpen
+              ? "Close Activities panel"
+              : "Open Activities panel"
+          }
         >
-          <SearchIcon className="stroke-secondary-foreground" />
+          <Activity className="size-6 stroke-secondary-foreground" />
         </SidePanelButton>
         <SidePanelButton
           onClick={() => {
@@ -93,27 +105,16 @@ export function ProfileSidePanel({
         >
           <img src={HiscoresIcon} width={25} height={25} />
         </SidePanelButton>
-        <SidePanelButton
-          onClick={() => {
-            setIsActivitiesOpen((v) => !v);
-            setIsHiscoresOpen(false);
-          }}
-          isActive={isActivitiesOpen}
-          tooltip={
-            isActivitiesOpen
-              ? "Close Activities panel"
-              : "Open Activities panel"
-          }
-        >
-          <Activity className="size-6 stroke-secondary-foreground" />
-        </SidePanelButton>
-        <Link to="/$username/progress" params={{ username }}>
-          <SidePanelButton tooltip="Progress over time">
-            <ChartNoAxesCombined className="size-6 stroke-secondary-foreground" />
-          </SidePanelButton>
-        </Link>
 
-        <Link to="/info/discord-bot" className="mt-auto">
+        <SidePanelButton
+          className="mt-auto"
+          tooltip="Search for a player"
+          isActive={isSearchDialogOpen}
+          onClick={() => setIsSearchDialogOpen(true)}
+        >
+          <SearchIcon className="stroke-secondary-foreground" />
+        </SidePanelButton>
+        <Link to="/info/discord-bot">
           <SidePanelButton className="group" tooltip="Discord Bot">
             <Bot className="size-6 group-hover:text-secondary-foreground" />
           </SidePanelButton>
