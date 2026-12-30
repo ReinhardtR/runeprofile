@@ -205,7 +205,7 @@ export const make = Effect.gen(function* () {
         where clan_activities.clan_name = ${clan.toLowerCase()}
           and ${sql.in("activity_type", MOMENT_TYPES)}
           and clan_activities.created_at >= ${since}::timestamp
-        order by clan_activities.created_at desc
+        order by clan_activities.created_at desc, activity_id desc
       `,
     }),
   );

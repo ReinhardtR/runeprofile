@@ -1,7 +1,7 @@
-import { Context, Effect, Exit, Layer, Redacted, Scope } from "effect";
+import { Context, Effect, Exit, Layer, Redacted, Scheduler, Scope } from "effect";
 import { Digest } from "effect/crypto";
 import { HttpRouter, HttpServer } from "effect/http";
-import { HttpApiBuilder, HttpApiScalar } from "effect/http-api";
+import { HttpApiBuilder } from "effect/http-api";
 
 import { RequestDatabase } from "@runeprofile/database";
 
@@ -15,11 +15,13 @@ import { Bucket } from "./platform/Bucket.ts";
 import { Cors } from "./platform/Cors.ts";
 import { Caches, EdgeCache } from "./platform/EdgeCache.ts";
 import { Kv } from "./platform/Kv.ts";
+import * as Microtasks from "./platform/Microtasks.ts";
 import { RateLimiters } from "./platform/RateLimiters.ts";
 import * as RequestLog from "./platform/RequestLog.ts";
 import { UnknownRoutes } from "./platform/UnknownRoutes.ts";
 import * as PublicAccess from "./public/Access.ts";
 import { ApiKeys } from "./public/ApiKeys.ts";
+import { DocsPage } from "./public/DocsPage.ts";
 import * as PublicErrors from "./public/Errors.ts";
 import { PublicApi } from "./public/PublicApi.ts";
 import * as Site from "./site/Api.ts";
@@ -41,16 +43,6 @@ const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
   ]),
 );
 
-const PublicDocs = HttpApiScalar.layerCdn(PublicApi, {
-  path: "/v1/docs",
-  scalar: {
-    favicon: "https://runeprofile.com/favicon.ico",
-    forceDarkModeState: "dark",
-    authentication: { preferredSecurityScheme: "apiKey" },
-    agent: { disabled: true },
-  },
-});
-
 const Services = Layer.mergeAll(Clans.layer, ClanMoments.layer, ApiKeys.layer);
 
 const platform = (env: Env) =>
@@ -69,13 +61,7 @@ const platform = (env: Env) =>
 
 /** All of this is made once. Only what `serve` makes is new for a request. */
 const app = (env: Env) =>
-  Layer.mergeAll(
-    SiteRoutes,
-    PublicRoutes,
-    PublicDocs,
-    Cors,
-    UnknownRoutes,
-  ).pipe(
+  Layer.mergeAll(SiteRoutes, PublicRoutes, DocsPage, Cors, UnknownRoutes).pipe(
     Layer.provide(Services),
     Layer.provide(platform(env)),
     Layer.provide(HttpServer.layerServices),
@@ -105,6 +91,7 @@ export const make = (env: Env) => {
         database.pipe(
           Context.add(RequestLog.RequestLog, log),
           Context.add(Background.Background, background),
+          Context.add(Scheduler.Scheduler, Microtasks.scheduler),
         ),
       ),
     );
@@ -118,8 +105,11 @@ export const make = (env: Env) => {
 
   return {
     fetch: async (request: IncomingRequest, work: Work) => {
-      const { response, rest } = await Effect.runPromise(serve(request));
-      work.waitUntil(Effect.runPromise(rest));
+      const { response, rest } = await Effect.runPromise(
+        serve(request),
+        Microtasks,
+      );
+      work.waitUntil(Effect.runPromise(rest, Microtasks));
       return response;
     },
   };
