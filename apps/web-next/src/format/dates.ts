@@ -9,11 +9,22 @@ const parse = (date: string) => {
 const formatWith = (format: (date: DateTime.Utc) => string) => (date: string) =>
   Option.match(parse(date), { onNone: () => "", onSome: format });
 
-const part = (date: DateTime.Utc, options: Intl.DateTimeFormatOptions) =>
-  DateTime.formatLocal(date, { locale: "en-US", ...options });
+const formatter = (options: Intl.DateTimeFormatOptions) => {
+  const intl = new Intl.DateTimeFormat("en-US", options);
+  return (date: DateTime.Utc) => DateTime.formatIntl(date, intl);
+};
+
+const dayOfMonth = formatter({ day: "numeric" });
+const month = formatter({ month: "long" });
+const year = formatter({ year: "numeric" });
+const time = formatter({
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
 const day = (date: DateTime.Utc) =>
-  `${part(date, { day: "numeric" })}. ${part(date, { month: "long" })} ${part(date, { year: "numeric" })}`;
+  `${dayOfMonth(date)}. ${month(date)} ${year(date)}`;
 
 const ago = (count: number, unit: string) =>
   `${count} ${unit}${count === 1 ? "" : "s"} ago`;
@@ -21,8 +32,7 @@ const ago = (count: number, unit: string) =>
 export const formatDate = formatWith(day);
 
 export const formatDatetime = formatWith(
-  (date) =>
-    `${day(date)}, ${part(date, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`,
+  (date) => `${day(date)}, ${time(date)}`,
 );
 
 /** Counts back within the last week. Before that, the date says more. */

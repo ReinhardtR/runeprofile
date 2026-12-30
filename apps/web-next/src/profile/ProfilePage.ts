@@ -115,6 +115,8 @@ export const ProfilePage = Html.component({
         const { username } = props.route.params;
         return username.length > MAX_USERNAME_LENGTH ? undefined : { username };
       },
+      // Otherwise every tab the player opens saves the profile in history.
+      restore: false,
     },
   },
 }).make({

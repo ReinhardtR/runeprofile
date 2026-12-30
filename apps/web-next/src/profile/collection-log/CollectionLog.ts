@@ -12,7 +12,7 @@ import {
 
 import type { Hiscores } from "../../api/Hiscores.ts";
 import { Profile } from "../../api/Profile.ts";
-import { GetHiscores, GetItemAtlas } from "../../api/queries.ts";
+import { GetHiscores, itemAtlasQuery } from "../../api/queries.ts";
 import { Tips } from "../../components/Tips.ts";
 import { ItemGrid } from "./ItemGrid.ts";
 import { KillCounts, pageKillCounts } from "./KillCounts.ts";
@@ -141,7 +141,7 @@ export const CollectionLog = Html.component({
   message: CollectionLogEvents,
   events: CollectionLogEvents,
   queries: {
-    atlas: { query: GetItemAtlas, args: () => ({}) },
+    atlas: itemAtlasQuery,
     hiscores: {
       query: GetHiscores,
       args: ({ props: { profile } }) => ({
@@ -150,6 +150,7 @@ export const CollectionLog = Html.component({
           profile.accountType.id,
         ),
       }),
+      restore: false,
     },
   },
 }).make({

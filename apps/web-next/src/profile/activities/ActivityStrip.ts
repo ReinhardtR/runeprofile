@@ -12,7 +12,7 @@ import {
 
 import { Activity } from "../../api/Activity.ts";
 import { PanelTheme } from "../../api/Profile.ts";
-import { GetItemAtlas } from "../../api/queries.ts";
+import { itemAtlasQuery } from "../../api/queries.ts";
 import { Panel } from "../../components/Panel.ts";
 import { Tips } from "../../components/Tips.ts";
 import { newTab, wikiUrl } from "../../components/external-links.ts";
@@ -128,7 +128,7 @@ export const ActivityStrip = Html.component({
   }),
   model: Schema.Null,
   message: Schema.Never,
-  queries: { atlas: { query: GetItemAtlas, args: () => ({}) } },
+  queries: { atlas: itemAtlasQuery },
 }).make({
   init: () => null,
   update: ($) => $.model,

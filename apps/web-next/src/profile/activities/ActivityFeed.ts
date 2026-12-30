@@ -13,7 +13,7 @@ import {
 } from "@runeprofile/runescape";
 
 import { Activity } from "../../api/Activity.ts";
-import { GetItemAtlas, ListActivities } from "../../api/queries.ts";
+import { ListActivities, itemAtlasQuery } from "../../api/queries.ts";
 import { buttonClass } from "../../components/button.ts";
 import { LoaderIcon } from "../../components/icons.ts";
 import { formatRelativeTime } from "../../format/dates.ts";
@@ -112,7 +112,7 @@ export const ActivityFeed = Html.component({
   model: Schema.Struct({ types: Schema.Array(Schema.String) }),
   message: Message,
   queries: {
-    atlas: { query: GetItemAtlas, args: () => ({}) },
+    atlas: itemAtlasQuery,
     activities: {
       query: ListActivities,
       args: ({ props, model }) => ({

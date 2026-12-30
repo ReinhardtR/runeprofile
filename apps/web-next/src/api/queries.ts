@@ -102,6 +102,13 @@ export class GetItemAtlas extends Query.Service<GetItemAtlas>()(
   );
 }
 
+/** Icons for a component to draw items with. Too big to save in history. */
+export const itemAtlasQuery = {
+  query: GetItemAtlas,
+  args: () => ({}),
+  restore: false,
+} as const;
+
 export const queries = Layer.mergeAll(
   GetProfile.layer,
   GetHiscores.layer,
