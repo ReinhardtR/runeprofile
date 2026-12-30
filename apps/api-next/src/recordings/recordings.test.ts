@@ -2,11 +2,18 @@ import { layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 
-import { Recorder, type Step, get } from "./testing/recorder.ts";
+import { Recorder, type Step, get, post } from "./testing/recorder.ts";
 import { BANNER, LOGO } from "./testing/seed.ts";
-import { hitRateLimit } from "./testing/world.ts";
+import { hitRateLimit, signLikeDiscord } from "./testing/world.ts";
+
+// Drawing needs the WebAssembly of a Worker, so a card is the HTML it is drawn
+// from. Without the player, as how a PNG is made smaller differs per machine.
+vi.mock("@runeprofile/image-renderer", () => ({
+  renderPng: async (html: string) =>
+    new TextEncoder().encode(html.replace(/data:[^"')]+/g, "data:")),
+}));
 
 /**
  * What every route answers, in `recorded/`. A change you meant to make is
@@ -26,6 +33,61 @@ const preflight = (path: string, headers: Record<string, string>) => ({
 
 const v1 = (path: string) => [get(`/v1${path}`)];
 
+const interaction = (body: object) => {
+  const call = post("/discord", body);
+  return {
+    ...call,
+    headers: signLikeDiscord(JSON.stringify(body)),
+  };
+};
+
+const COMMAND = 2;
+const AUTOCOMPLETE = 4;
+
+const watch = (
+  type: number,
+  group: string,
+  name: string,
+  options: { readonly [name: string]: string } = {},
+) =>
+  interaction({
+    type,
+    channel: { id: "new-channel" },
+    data: {
+      type: 1,
+      name: "watch",
+      options: [
+        {
+          type: 2,
+          name: group,
+          options: [
+            {
+              type: 1,
+              name,
+              options: Object.entries(options).map(([name, value]) => ({
+                type: 3,
+                name,
+                value,
+                ...(type === AUTOCOMPLETE && { focused: true }),
+              })),
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+const drop = {
+  rsn: "Alice",
+  accountType: 4,
+  activities: [
+    { type: "valuable_drop", data: { itemId: 20997, value: 1_400_000_000 } },
+  ],
+};
+const simulate = (more: object = {}) =>
+  post("/simulate/discord", { ...drop, channelId: "test-channel", ...more });
+const previewCard = post("/simulate/discord/card-preview", drop);
+
 const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "clans/clan": [
     get("/clans/the%20pax?limit=1"),
@@ -44,6 +106,34 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "clans/image jpg": [get(`/clan-images/${BANNER}`)],
   "clans/image unknown": [get(`/clan-images/${LOGO.replace("1", "2")}`)],
   "clans/image invalid name": [get("/clan-images/alice")],
+
+  "discord/ping": [interaction({ type: 1 })],
+  "discord/unsigned": [post("/discord", { type: 1 })],
+  "discord/watch a player": [
+    watch(COMMAND, "player", "add", { rsn: "Bob" }),
+    watch(COMMAND, "player", "list"),
+    watch(COMMAND, "player", "remove", { rsn: "Bob" }),
+  ],
+  "discord/watch an unknown player": [
+    watch(COMMAND, "player", "add", { rsn: "Nobody" }),
+  ],
+  "discord/watch a clan": [
+    watch(COMMAND, "clan", "add", { clan: "The Pax" }),
+    watch(COMMAND, "clan", "list"),
+  ],
+  "discord/filter": [
+    watch(COMMAND, "filter", "block", { activity: "maxed" }),
+    watch(COMMAND, "filter", "list"),
+  ],
+  "discord/autocomplete": [watch(AUTOCOMPLETE, "player", "add", { rsn: "a" })],
+  "discord/simulate embeds": [simulate()],
+  "discord/simulate cards": [simulate({ format: "cards", badge: "supporter" })],
+  "discord/simulate in production": [{ ...simulate(), isOfPublicBot: true }],
+  "discord/simulate invalid": [post("/simulate/discord", {})],
+  "discord/card preview": [previewCard],
+  "discord/card preview in production": [
+    { ...previewCard, isOfPublicBot: true },
+  ],
 
   "v1/clan": v1("/clans/the%20pax"),
   "v1/clan unknown": v1("/clans/nobody"),

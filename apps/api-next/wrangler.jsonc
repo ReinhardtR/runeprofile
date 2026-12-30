@@ -42,6 +42,14 @@
     "PATREON_SUPPORTER_TIER_ID": "30399865",
     "PATREON_CLAN_TIER_ID": "30399869",
   },
+  "secrets": {
+    "required": [
+      // Which bot of ours it is, and not a secret.
+      "DISCORD_APPLICATION_ID",
+      "DISCORD_PUBLIC_KEY",
+      "DISCORD_TOKEN",
+    ],
+  },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",

@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { vi } from "vitest";
 
 import { show, summary } from "./describe.ts";
@@ -103,9 +104,56 @@ const limiter = (name: string) => ({
   },
 });
 
+const discordKeys = generateKeyPairSync("ed25519");
+
+/** The headers Discord sends along with a command. */
+export const signLikeDiscord = (
+  body: string,
+  seconds = Math.floor(NOW.getTime() / 1000),
+) => ({
+  "x-signature-timestamp": String(seconds),
+  "x-signature-ed25519": sign(
+    null,
+    Buffer.from(`${seconds}${body}`),
+    discordKeys.privateKey,
+  ).toString("hex"),
+});
+
+const describeBody = async (body: unknown) => {
+  if (body instanceof Uint8Array) return show(new TextDecoder().decode(body));
+  if (!(body instanceof FormData)) return "";
+  const parts = [...body].map(async ([name, value]) =>
+    typeof value === "string"
+      ? `${name} ${show(value)}`
+      : `${name} ${value.type} ${summary(new Uint8Array(await value.arrayBuffer()))}`,
+  );
+  return (await Promise.all(parts)).join("\n");
+};
+
+const callElsewhere = async (input: URL, init: RequestInit) => {
+  const url = String(input);
+  const isExpected = url.startsWith("https://discord.com/");
+  const auth = new Headers(init.headers).get("authorization");
+  const what = [
+    init.method,
+    url,
+    auth && `(${auth})`,
+    !isExpected && "UNEXPECTED",
+  ];
+  note(what.filter(Boolean).join(" "), await describeBody(init.body));
+  if (!isExpected) throw new Error(`Unexpected call to ${url}`);
+  return Response.json({});
+};
+
 /** Only what our code uses of it. */
-export const envOf = (databaseUrl: string) =>
+export const envOf = (databaseUrl: string, discordBot = "test-bot") =>
   ({
+    DISCORD_APPLICATION_ID: discordBot,
+    DISCORD_PUBLIC_KEY: discordKeys.publicKey
+      .export({ format: "der", type: "spki" })
+      .subarray(-32)
+      .toString("hex"),
+    DISCORD_TOKEN: "discord-token",
     HYPERDRIVE: { connectionString: databaseUrl },
     KV,
     BUCKET,
@@ -125,6 +173,7 @@ export const standIn = () => {
       },
     }),
   });
+  vi.stubGlobal("fetch", callElsewhere);
   vi.spyOn(crypto, "randomUUID").mockImplementation(() =>
     uuid(900 + ++world.ids),
   );

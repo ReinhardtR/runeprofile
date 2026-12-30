@@ -21,6 +21,8 @@ export interface Call {
   readonly path: string;
   readonly headers?: Record<string, string>;
   readonly body?: string | FormData;
+  /** Asks the API of the Discord bot that everyone uses. */
+  readonly isOfPublicBot?: boolean;
 }
 
 /** The JSON of the answer before it. */
@@ -37,6 +39,15 @@ export const get = (
   path,
   headers,
 });
+
+export const post = (path: string, body: unknown): Call => ({
+  method: "POST",
+  path,
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const PUBLIC_BOT = "1265357157176705034";
 
 const LINE = "-".repeat(80);
 
@@ -68,6 +79,7 @@ const make = Effect.fnUntraced(function* (url: string) {
   const context = yield* Effect.context<SqlClient.SqlClient>();
   World.standIn();
   const app = App.make(World.envOf(url));
+  const appOfPublicBot = App.make(World.envOf(url, PUBLIC_BOT));
   const leaks: Array<string> = [];
 
   // Found by themselves, so a new table is recorded too.
@@ -109,13 +121,13 @@ const make = Effect.fnUntraced(function* (url: string) {
     (rows) => new Map(rows.flat().map(({ id, row }) => [id, row])),
   );
 
-  const send = Effect.fnUntraced(function* (call: Call) {
+  const send = Effect.fnUntraced(function* ({ isOfPublicBot, ...call }: Call) {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const before = yield* readDatabase;
 
     const background: Array<Promise<unknown>> = [];
     const response = yield* Effect.promise(() =>
-      app.fetch(
+      (isOfPublicBot ? appOfPublicBot : app).fetch(
         new Request(`https://api.runeprofile.com${call.path}`, {
           ...call,
           headers: { "cf-connecting-ip": "192.0.2.1", ...call.headers },

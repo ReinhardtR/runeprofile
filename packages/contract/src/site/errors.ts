@@ -15,6 +15,12 @@ export class FileNotFound extends Schema.TaggedError<FileNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
+export class RequestTooLarge extends Schema.TaggedError<RequestTooLarge>()(
+  "RequestTooLarge",
+  { message: message("This request is too large.") },
+  { httpApiStatus: 413 },
+) {}
+
 /** The website and the plugin read the kind of an error from `code`. */
 export const withCode = <
   Failure extends Schema.Constraint & {

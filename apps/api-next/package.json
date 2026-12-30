@@ -7,20 +7,24 @@
     "typegen": "wrangler types --include-runtime=false",
     "typecheck": "tsc",
     "test": "vitest run",
-    "test:record": "vitest run src/recordings -u"
+    "test:record": "vitest run src/recordings -u",
+    "discord:register": "node --env-file=.dev.vars scripts/register-commands.ts",
+    "discord:register:ci": "node scripts/register-commands.ts"
   },
   "dependencies": {
     "@effect/sql-pg": "catalog:",
     "@runeprofile/contract": "workspace:*",
     "@runeprofile/database": "workspace:*",
     "@runeprofile/domain": "workspace:*",
+    "@runeprofile/image-renderer": "workspace:*",
+    "@runeprofile/model-renderer": "workspace:*",
+    "@runeprofile/runescape": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260723.1",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@runeprofile/runescape": "workspace:*",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "5.1.2",
     "vitest": "catalog:",

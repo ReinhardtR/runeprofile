@@ -9,7 +9,12 @@ import {
   Scope,
 } from "effect";
 import { Digest } from "effect/crypto";
-import { FindMyWay, HttpRouter, HttpServer } from "effect/http";
+import {
+  FetchHttpClient,
+  FindMyWay,
+  HttpRouter,
+  HttpServer,
+} from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { RequestDatabase } from "@runeprofile/database";
@@ -19,6 +24,12 @@ import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClansHttp } from "./clans/clans-http.ts";
 import { Clans } from "./clans/clans.ts";
 import { PublicClansHttp } from "./clans/public-clans-http.ts";
+import { ActivityMessages } from "./discord/activity-messages.ts";
+import { Cards } from "./discord/cards.ts";
+import { DiscordBot } from "./discord/discord-bot.ts";
+import { DiscordHttp } from "./discord/discord-http.ts";
+import { DiscordMessages } from "./discord/discord-messages.ts";
+import { SimulateHttp } from "./discord/simulate-http.ts";
 import { JOBS, type Jobs } from "./jobs.ts";
 import * as Background from "./platform/background.ts";
 import { Bucket } from "./platform/bucket.ts";
@@ -37,7 +48,7 @@ import { PublicApi } from "./public/public-api.ts";
 import * as Site from "./site/api.ts";
 
 const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
-  Layer.provide([ClansHttp, ClanImagesHttp]),
+  Layer.provide([ClansHttp, ClanImagesHttp, DiscordHttp, SimulateHttp]),
   Layer.provide([EdgeCache.layer, Site.Failures.layer]),
 );
 
@@ -53,7 +64,14 @@ const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
   ]),
 );
 
-const Services = Layer.mergeAll(Clans.layer, ClanMoments.layer, ApiKeys.layer);
+const Services = Layer.mergeAll(
+  Clans.layer,
+  ClanMoments.layer,
+  ApiKeys.layer,
+  ActivityMessages.layer.pipe(
+    Layer.provideMerge([Cards.layer, DiscordMessages.layer]),
+  ),
+);
 
 const platform = (env: Env) =>
   Layer.mergeAll(
@@ -66,6 +84,12 @@ const platform = (env: Env) =>
       publicPartner: env.V1_RATE_LIMIT_PARTNER,
     }),
     Layer.succeed(Caches, caches),
+    FetchHttpClient.layer,
+    Layer.succeed(DiscordBot, {
+      applicationId: env.DISCORD_APPLICATION_ID,
+      publicKey: env.DISCORD_PUBLIC_KEY,
+      token: Redacted.make(env.DISCORD_TOKEN),
+    }),
     Digest.layerWebCrypto,
   );
 

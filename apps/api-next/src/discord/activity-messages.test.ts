@@ -1,0 +1,472 @@
+import { assert, describe, it } from "@effect/vitest";
+import { Effect, Layer, Redacted } from "effect";
+import { TestClock } from "effect/testing";
+import { vi } from "vitest";
+
+import { Postgres, insert } from "@runeprofile/database/testing";
+import { accountTypeOf } from "@runeprofile/domain/account";
+import type { Activity } from "@runeprofile/domain/activity";
+
+import { Kv } from "../platform/kv.ts";
+import { asRequest, memoryKv } from "../testing/request.ts";
+import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { ActivityMessages, type PlayerNews } from "./activity-messages.ts";
+import { Cards } from "./cards.ts";
+import type { CardOf } from "./cards/card-layout.ts";
+import { DiscordBot } from "./discord-bot.ts";
+import {
+  type Contents,
+  DiscordMessages,
+  DiscordRefusal,
+} from "./discord-messages.ts";
+
+const levelUp = (level = 99): Activity => ({
+  type: "level_up",
+  data: { name: "Attack", level },
+});
+const levelUps = (count: number, level?: number) =>
+  Array.from({ length: count }, () => levelUp(level));
+
+type Answer = Effect.Effect<void, DiscordRefusal>;
+const accept: Answer = Effect.void;
+const refuse = (status: number, code: number | null): Answer =>
+  Effect.fail(new DiscordRefusal({ status, code, body: "refused" }));
+const refuseImages = refuse(403, 50013);
+
+const hasCards = (contents: Contents) =>
+  contents.some((content) => "png" in content);
+
+interface World {
+  /** What Discord says to a message. */
+  answer: (channel: string, contents: Contents) => Answer;
+  draw: (card: CardOf) => Effect.Effect<void>;
+}
+
+/** Two channels hear of Alice, and one of them through her clan. */
+const run = <A, E>(
+  test: (
+    world: World & {
+      readonly posted: Array<{ channel: string; contents: Contents }>;
+      readonly drawn: Array<CardOf>;
+      readonly send: (
+        activities: ReadonlyArray<Activity>,
+        news?: Partial<PlayerNews>,
+      ) => Effect.Effect<void>;
+      /** What each message had, as in ["card", "embed"]. */
+      readonly looks: () => ReadonlyArray<ReadonlyArray<string>>;
+    },
+  ) => Effect.Effect<A, E, Effect.Services<ReturnType<typeof insert>>>,
+  { namespace } = memoryKv(),
+) =>
+  Effect.gen(function* () {
+    const world: World = { answer: () => accept, draw: () => Effect.void };
+    const posted: Array<{ channel: string; contents: Contents }> = [];
+    const drawn: Array<CardOf> = [];
+
+    const layer = ActivityMessages.layer.pipe(
+      Layer.provide([
+        Kv.layer(namespace),
+        Layer.succeed(DiscordBot, {
+          applicationId: "a-bot",
+          publicKey: "",
+          token: Redacted.make(""),
+        }),
+        Layer.succeed(DiscordMessages, {
+          post: (channel, contents) =>
+            Effect.suspend(() => {
+              posted.push({ channel, contents });
+              return world.answer(channel, contents);
+            }),
+        }),
+        Layer.succeed(Cards, {
+          portraitOf: (username) => Effect.succeed(`portrait of ${username}`),
+          draw: (card) =>
+            Effect.suspend(() => {
+              drawn.push(card);
+              return Effect.as(world.draw(card), {
+                png: Uint8Array.of(1),
+                alt: "",
+              });
+            }),
+        }),
+      ]),
+    );
+    const { post } = yield* Effect.provide(ActivityMessages, layer);
+
+    yield* insertMember("Alice");
+    yield* insert("discord_watches", [
+      watch("player-channel", "player", accountIdOf("Alice")),
+      watch("other-channel", "player", accountIdOf("Bob")),
+    ]);
+
+    return yield* test(
+      Object.assign(world, {
+        posted,
+        drawn,
+        send: (
+          activities: ReadonlyArray<Activity>,
+          news: Partial<PlayerNews> = {},
+        ) =>
+          Effect.asVoid(
+            asRequest(
+              post({
+                accountId: accountIdOf("Alice"),
+                username: "Alice",
+                accountType: accountTypeOf(1),
+                clanName: "The Pax",
+                activities,
+                ...news,
+              }),
+            ),
+          ),
+        looks: () =>
+          posted
+            .splice(0)
+            .map(({ contents }) =>
+              contents.map((content) => ("png" in content ? "card" : "embed")),
+            ),
+      }),
+    );
+  }).pipe(Effect.provide(Postgres.layer));
+
+const watch = (channelId: string, targetType: string, targetId: string) => ({
+  id: `${channelId} ${targetId}`,
+  channelId,
+  targetType,
+  targetId,
+});
+const watchClan = insert(
+  "discord_watches",
+  watch("clan-channel", "clan", "the pax"),
+);
+
+describe("a channel hears", () => {
+  it.effect("of the players and clans it watches", () =>
+    run(({ send, posted }) =>
+      Effect.gen(function* () {
+        yield* watchClan;
+        yield* insert(
+          "discord_watches",
+          watch("player-channel", "clan", "The Pax"),
+        );
+        yield* send([levelUp()]);
+        assert.deepStrictEqual(
+          posted
+            .splice(0)
+            .map(({ channel }) => channel)
+            .toSorted(),
+          ["clan-channel", "player-channel"],
+        );
+        yield* send([levelUp()], { clanName: null });
+        assert.deepStrictEqual(
+          posted.map(({ channel }) => channel),
+          ["player-channel"],
+        );
+      }),
+    ),
+  );
+
+  it.effect("nothing when there is nothing it wants", () =>
+    run(({ send, posted, drawn }) =>
+      Effect.gen(function* () {
+        yield* send([]);
+        yield* send([levelUp(10)]);
+        yield* send([levelUp()], {
+          accountId: accountIdOf("Nobody"),
+          clanName: "Other",
+        });
+        assert.lengthOf(posted, 0);
+        assert.lengthOf(drawn, 0);
+      }),
+    ),
+  );
+
+  it.effect("nothing of someone who comes back after months", () =>
+    run(({ send, looks }) =>
+      Effect.gen(function* () {
+        yield* send(levelUps(51));
+        assert.lengthOf(looks(), 0);
+        // Only what it wants counts.
+        yield* send([...levelUps(60, 10), levelUp()]);
+        assert.deepStrictEqual(looks(), [["card"]]);
+      }),
+    ),
+  );
+});
+
+describe("cards", () => {
+  it.effect("are drawn once for all channels, ten in a message", () =>
+    run(({ send, posted, drawn }) =>
+      Effect.gen(function* () {
+        yield* watchClan;
+        yield* insert("supporters", {
+          accountId: accountIdOf("Alice"),
+          isEarlySupporter: true,
+        });
+        yield* send(levelUps(12));
+        assert.deepStrictEqual(
+          posted
+            .map(({ contents }) => contents.length)
+            .toSorted((a, b) => b - a),
+          [10, 10, 2, 2],
+        );
+        assert.isTrue(posted.every(({ contents }) => hasCards(contents)));
+        assert.lengthOf(drawn, 12);
+        assert.deepInclude(drawn[0], {
+          username: "Alice",
+          badge: "early-supporter",
+          portrait: "portrait of Alice",
+        });
+      }),
+    ),
+  );
+
+  it.effect("are drawn one at a time, after the message before them", () =>
+    run((world) =>
+      Effect.gen(function* () {
+        yield* watchClan;
+        let busy = 0;
+        let most = 0;
+        let drawnBefore = 0;
+        world.draw = () =>
+          Effect.gen(function* () {
+            most = Math.max(most, ++busy);
+            yield* Effect.yieldNow;
+            busy -= 1;
+          });
+        world.answer = () =>
+          Effect.sync(() => {
+            if (world.posted.length === 1) drawnBefore = world.drawn.length;
+          });
+        yield* world.send(levelUps(12));
+        assert.strictEqual(most, 1);
+        assert.strictEqual(drawnBefore, 10);
+      }),
+    ),
+  );
+
+  it.effect("that can't be drawn become embeds", () =>
+    run((world) =>
+      Effect.gen(function* () {
+        world.draw = () =>
+          world.drawn.length === 1 ? Effect.die("A bad model") : Effect.void;
+        yield* world.send([
+          {
+            type: "valuable_drop",
+            data: { itemId: 20997, value: 1_412_006_319 },
+          },
+          ...levelUps(2),
+        ]);
+        assert.nestedPropertyVal(
+          world.posted[0]?.contents[0],
+          "description",
+          "**Twisted bow** (1,412,006,319 gp)",
+        );
+        assert.deepStrictEqual(world.looks(), [["embed", "card", "card"]]);
+      }),
+    ),
+  );
+
+  it.effect("that take too long become embeds", () =>
+    run((world) =>
+      Effect.gen(function* () {
+        world.draw = () => TestClock.adjust("1 second");
+        yield* world.send(levelUps(50));
+        assert.deepStrictEqual(world.looks().flat(), [
+          ...Array<string>(15).fill("card"),
+          ...Array<string>(35).fill("embed"),
+        ]);
+      }),
+    ),
+  );
+
+  it.effect("aren't drawn for a channel that wants embeds", () =>
+    run(({ send, looks, drawn }) =>
+      Effect.gen(function* () {
+        yield* insert("discord_channel_settings", {
+          channelId: "player-channel",
+          settings: { version: 2, format: "embeds" },
+        });
+        yield* send(levelUps(2));
+        assert.deepStrictEqual(looks(), [["embed", "embed"]]);
+        assert.lengthOf(drawn, 0);
+      }),
+    ),
+  );
+
+  it.effect("become embeds where images are refused", () =>
+    run((world) =>
+      Effect.gen(function* () {
+        world.answer = (_, contents) =>
+          hasCards(contents) ? refuseImages : accept;
+        yield* world.send(levelUps(12));
+        assert.deepStrictEqual(
+          world.looks().map(([first]) => first),
+          ["card", "embed", "embed"],
+        );
+        // Too large is about these images, and the next can be smaller.
+        world.answer = (_, contents) =>
+          hasCards(contents) ? refuse(413, null) : accept;
+        yield* world.send(levelUps(12));
+        assert.deepStrictEqual(
+          world.looks().map(([first]) => first),
+          ["card", "embed", "card", "embed"],
+        );
+      }),
+    ),
+  );
+});
+
+describe("a channel that keeps refusing", () => {
+  for (const [why, status, code] of [
+    ["the bot was removed", 403, 50001],
+    ["the channel is gone", 404, 10003],
+    ["the bot may not post", 403, 50013],
+  ] as const) {
+    it.effect(`is tried once an hour after a day: ${why}`, () => {
+      const kv = memoryKv();
+      return run(
+        (world) =>
+          Effect.gen(function* () {
+            const isTried = Effect.gen(function* () {
+              yield* world.send([levelUp()]);
+              return world.looks().length > 0;
+            });
+            world.answer = () => refuse(status, code);
+            // Once more after a day, to find out that nothing changed.
+            for (let halfHours = 0; halfHours <= 48; halfHours++) {
+              assert.isTrue(yield* isTried);
+              yield* TestClock.adjust("30 minutes");
+            }
+            world.drawn.length = 0;
+            assert.isFalse(yield* isTried);
+            assert.lengthOf(world.drawn, 0);
+            yield* TestClock.adjust("30 minutes");
+            assert.isTrue(yield* isTried);
+            yield* TestClock.adjust("30 minutes");
+            assert.isFalse(yield* isTried);
+
+            world.answer = () => accept;
+            yield* TestClock.adjust("30 minutes");
+            assert.isTrue(yield* isTried);
+            assert.isTrue(yield* isTried);
+            assert.strictEqual(kv.saved.size, 0);
+          }),
+        kv,
+      );
+    });
+  }
+
+  it.effect("starts over once it takes a message", () =>
+    run((world) =>
+      Effect.gen(function* () {
+        const no = () => refuse(403, 50001);
+        world.answer = no;
+        yield* world.send([levelUp()]);
+        yield* TestClock.adjust("23 hours");
+        world.answer = () => accept;
+        yield* world.send([levelUp()]);
+        yield* TestClock.adjust("2 hours");
+        world.answer = no;
+        world.posted.length = 0;
+        yield* world.send([levelUp()]);
+        yield* world.send([levelUp()]);
+        assert.lengthOf(world.posted, 2);
+      }),
+    ),
+  );
+
+  it.effect("gets embeds between the tries when it only refuses images", () => {
+    const kv = memoryKv();
+    return run(
+      (world) =>
+        Effect.gen(function* () {
+          const attempt = Effect.gen(function* () {
+            yield* world.send([levelUp()]);
+            return world.looks().flat();
+          });
+          world.answer = (_, contents) =>
+            hasCards(contents) ? refuseImages : accept;
+          assert.deepStrictEqual(yield* attempt, ["card", "embed"]);
+          yield* TestClock.adjust("24 hours");
+          assert.deepStrictEqual(yield* attempt, ["card", "embed"]);
+          assert.deepStrictEqual(yield* attempt, ["embed"]);
+
+          world.answer = () => accept;
+          assert.deepStrictEqual(yield* attempt, ["embed"]);
+          yield* TestClock.adjust("1 hour");
+          assert.deepStrictEqual(yield* attempt, ["card"]);
+          assert.strictEqual(kv.saved.size, 0);
+        }),
+      kv,
+    );
+  });
+
+  it.effect("is saved once for all messages, and only when it changed", () => {
+    const kv = memoryKv();
+    const put = vi.spyOn(kv.namespace, "put");
+    const remove = vi.spyOn(kv.namespace, "delete");
+    const count = () => put.mock.calls.length + remove.mock.calls.length;
+    return run(
+      (world) =>
+        Effect.gen(function* () {
+          world.answer = (_, contents) =>
+            hasCards(contents) ? refuseImages : accept;
+          yield* world.send(levelUps(30));
+          world.answer = () => refuse(403, 50001);
+          yield* world.send(levelUps(30));
+          assert.strictEqual(count(), 2);
+
+          world.answer = () => accept;
+          yield* world.send(levelUps(30));
+          assert.strictEqual(count(), 3);
+          assert.strictEqual(kv.saved.size, 0);
+          yield* world.send(levelUps(30));
+          assert.strictEqual(count(), 3);
+        }),
+      kv,
+    );
+  });
+
+  it.effect("isn't one when all of Discord is down", () => {
+    const kv = memoryKv();
+    return run(
+      (world) =>
+        Effect.gen(function* () {
+          world.answer = () => refuse(502, null);
+          yield* world.send(levelUps(12));
+          assert.lengthOf(world.posted, 1);
+          assert.strictEqual(kv.saved.size, 0);
+        }),
+      kv,
+    );
+  });
+
+  it.effect("doesn't stop the others", () =>
+    run((world) =>
+      Effect.gen(function* () {
+        yield* watchClan;
+        world.answer = (channel) =>
+          channel === "clan-channel" ? refuse(403, 50001) : accept;
+        yield* world.send(levelUps(12));
+        assert.deepStrictEqual(
+          world.posted.map(({ channel }) => channel).toSorted(),
+          ["clan-channel", "player-channel", "player-channel"],
+        );
+      }),
+    ),
+  );
+});
+
+it.effect("a KV that is down stops nothing", () =>
+  run(
+    (world) =>
+      Effect.gen(function* () {
+        world.answer = () => refuse(403, 50001);
+        yield* world.send([levelUp()]);
+        yield* world.send([levelUp()]);
+        assert.lengthOf(world.posted, 2);
+      }),
+    memoryKv({ isDown: true, isFull: true }),
+  ),
+);

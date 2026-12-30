@@ -37,6 +37,9 @@ export const memoryKv = ({ isFull = false, isDown = false } = {}) => {
       if (isFull) throw new Error("limit reached");
       saved.set(key, value);
     },
+    delete: async (key: string) => {
+      saved.delete(key);
+    },
   };
   return { saved, namespace: namespace as unknown as KVNamespace };
 };

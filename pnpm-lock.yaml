@@ -556,6 +556,15 @@ importers:
       '@runeprofile/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@runeprofile/image-renderer':
+        specifier: workspace:*
+        version: link:../../packages/image-renderer
+      '@runeprofile/model-renderer':
+        specifier: workspace:*
+        version: link:../../packages/model-renderer
+      '@runeprofile/runescape':
+        specifier: workspace:*
+        version: link:../../packages/runescape
       effect:
         specifier: 'catalog:'
         version: 4.2.3
@@ -569,9 +578,6 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
-      '@runeprofile/runescape':
-        specifier: workspace:*
-        version: link:../../packages/runescape
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.5
@@ -858,6 +864,12 @@ importers:
       '@runeprofile/database':
         specifier: workspace:*
         version: link:../database
+      '@runeprofile/db':
+        specifier: workspace:*
+        version: link:../db
+      '@runeprofile/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@runeprofile/runescape':
         specifier: workspace:*
         version: link:../runescape

@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2024"],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
     "types": ["@cloudflare/workers-types", "node"]
   },
-  "include": ["src", "worker-configuration.d.ts", "vitest.config.ts"]
+  "include": ["src", "scripts", "worker-configuration.d.ts", "vitest.config.ts"]
 }

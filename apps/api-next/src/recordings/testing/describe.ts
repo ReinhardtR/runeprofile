@@ -1,4 +1,4 @@
-import { ID, sha } from "./seed.ts";
+import { ID, NOW, sha } from "./seed.ts";
 
 const MAX_LINE = 100;
 /** Longer lists and texts are cut off, with a hash that notices any change. */
@@ -95,6 +95,16 @@ export const describeChanges = (before: Rows, after: Rows) => {
   });
 };
 
+const HOUR = 3_600_000;
+
+/** Postgres has a clock of its own, which can't stand still. */
+const stopClock = (time: string) => {
+  const now = performance.timeOrigin + performance.now();
+  return Math.abs(Date.parse(`${time}Z`) - now) < HOUR
+    ? NOW.toISOString().slice(0, 19)
+    : time;
+};
+
 /** Hides what is random or secret, and says whose account an id is. */
 export const tidy = (text: string) => {
   const seen: Array<string> = [];
@@ -103,6 +113,7 @@ export const tidy = (text: string) => {
       (text, [player, id]) => text.replaceAll(id, `<id of ${player}>`),
       text,
     )
+    .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:[\d.]+/g, stopClock)
     .replace(/\b[0-9a-f]{64}\b/g, (value) => {
       if (!seen.includes(value)) seen.push(value);
       return `<token ${seen.indexOf(value) + 1}>`;

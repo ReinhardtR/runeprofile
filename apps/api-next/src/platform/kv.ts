@@ -42,6 +42,7 @@ export class Kv extends Context.Service<
       value: A,
       options: PutOptions,
     ) => Effect.Effect<void, KvError>;
+    readonly remove: (key: string) => Effect.Effect<void, KvError>;
   }
 >()("runeprofile/Kv") {
   static readonly layer = (kv: KVNamespace) =>
@@ -81,5 +82,11 @@ export class Kv extends Context.Service<
           catch: (cause) => new KvError({ key, cause }),
         });
       }),
+      remove: Effect.fn("Kv.remove")((key: string) =>
+        Effect.tryPromise({
+          try: () => kv.delete(key),
+          catch: (cause) => new KvError({ key, cause }),
+        }),
+      ),
     });
 }

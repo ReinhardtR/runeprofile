@@ -1,0 +1,186 @@
+import { assert, describe, it } from "@effect/vitest";
+import { type Duration, Effect, Fiber, Layer, Redacted } from "effect";
+import {
+  HttpClient,
+  type HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
+import { TestClock } from "effect/testing";
+
+import { DiscordBot } from "./discord-bot.ts";
+import { DiscordMessages, type NotPosted } from "./discord-messages.ts";
+import type { Embed } from "./embeds.ts";
+
+const card = (byte: number) => ({
+  png: Uint8Array.of(byte),
+  alt: `Card ${byte}`,
+});
+
+const HELLO: Embed = {
+  title: "Hello",
+  url: "https://example.com",
+  description: "Hello there",
+  thumbnail: { url: "https://example.com/hello.png" },
+  footer: { text: "Greeting" },
+  color: 0,
+};
+
+/** Posts to a Discord that gives these answers, one after the other. */
+const setUp = Effect.fnUntraced(function* (...answers: Array<Response>) {
+  const requests: Array<HttpClientRequest.HttpClientRequest> = [];
+  const client = HttpClient.make((request) =>
+    Effect.gen(function* () {
+      requests.push(request);
+      const answer = answers.shift();
+      return answer === undefined
+        ? yield* Effect.never
+        : HttpClientResponse.fromWeb(request, answer);
+    }),
+  );
+  const discord = yield* Effect.provide(
+    DiscordMessages,
+    DiscordMessages.layer.pipe(
+      Layer.provide([
+        Layer.succeed(HttpClient.HttpClient, client),
+        Layer.succeed(DiscordBot, {
+          applicationId: "a-bot",
+          publicKey: "",
+          token: Redacted.make("a-token"),
+        }),
+      ]),
+    ),
+  );
+  const post = discord.post("a-channel", [HELLO]);
+  return { discord, post, requests };
+});
+
+const ok = () => Response.json({ id: "1" });
+const limited = (seconds?: number) =>
+  Response.json(
+    { message: "You are being rate limited." },
+    {
+      status: 429,
+      headers: seconds === undefined ? {} : { "retry-after": String(seconds) },
+    },
+  );
+
+it.effect("cards go along as files, each in an embed of its own", () =>
+  Effect.gen(function* () {
+    const { discord, requests } = yield* setUp(ok());
+    yield* discord.post("a-channel", [card(1), HELLO, card(2)]);
+
+    const [request] = requests;
+    assert(request !== undefined);
+    assert.strictEqual(
+      request.url,
+      "https://discord.com/api/v10/channels/a-channel/messages",
+    );
+    assert.strictEqual(request.headers["authorization"], "Bot a-token");
+    assert(request.body._tag === "FormData");
+    const { formData } = request.body;
+    assert.deepStrictEqual(JSON.parse(formData.get("payload_json") as string), {
+      embeds: [
+        { image: { url: "attachment://activity-0.png" }, color: 0x0d0d0c },
+        HELLO,
+        { image: { url: "attachment://activity-1.png" }, color: 0x0d0d0c },
+      ],
+      attachments: [
+        { id: 0, filename: "activity-0.png", description: "Card 1" },
+        { id: 1, filename: "activity-1.png", description: "Card 2" },
+      ],
+    });
+    const file = formData.get("files[1]") as File;
+    assert.strictEqual(file.name, "activity-1.png");
+    assert.strictEqual(file.type, "image/png");
+    assert.deepStrictEqual(
+      new Uint8Array(yield* Effect.promise(() => file.arrayBuffer())),
+      Uint8Array.of(2),
+    );
+  }),
+);
+
+describe("a refusal", () => {
+  it.effect("says why", () =>
+    Effect.gen(function* () {
+      const body = { code: 50013, message: "Missing Permissions" };
+      const { post } = yield* setUp(Response.json(body, { status: 403 }));
+      const error = yield* Effect.flip(post);
+      assert(error._tag === "DiscordRefusal");
+      assert.deepInclude(error, { status: 403, code: 50013 });
+      assert.strictEqual(
+        error.message,
+        `Discord message failed (403): ${JSON.stringify(body)}`,
+      );
+    }),
+  );
+
+  it.effect("can be anything, of any length", () =>
+    Effect.gen(function* () {
+      const page = new Response("<".repeat(5000), { status: 502 });
+      const { post } = yield* setUp(page);
+      const error = yield* Effect.flip(post);
+      assert(error._tag === "DiscordRefusal");
+      assert.deepInclude(error, {
+        status: 502,
+        code: null,
+        body: "<".repeat(500),
+      });
+    }),
+  );
+});
+
+describe("when we post too often", () => {
+  const isDoneAfter = Effect.fnUntraced(function* (
+    post: Effect.Effect<void, NotPosted>,
+    time: Duration.Input,
+  ) {
+    const posting = yield* Effect.forkChild(Effect.exit(post));
+    yield* TestClock.adjust(time);
+    return posting.pollUnsafe() !== undefined;
+  });
+
+  it.effect("we wait for as long as Discord says, and try again", () =>
+    Effect.gen(function* () {
+      const { post, requests } = yield* setUp(limited(3), ok());
+      const posting = yield* Effect.forkChild(post);
+      yield* TestClock.adjust("2 seconds");
+      assert.lengthOf(requests, 1);
+      yield* TestClock.adjust("1 second");
+      yield* Fiber.join(posting);
+      assert.lengthOf(requests, 2);
+    }),
+  );
+
+  it.effect("we wait a second when Discord doesn't say", () =>
+    Effect.gen(function* () {
+      const { post } = yield* setUp(limited(), ok());
+      assert.isTrue(yield* isDoneAfter(post, "1 second"));
+    }),
+  );
+
+  it.effect("we try only once more", () =>
+    Effect.gen(function* () {
+      const { post, requests } = yield* setUp(limited(1), limited(1), ok());
+      assert.isTrue(yield* isDoneAfter(post, "1 second"));
+      assert.lengthOf(requests, 2);
+    }),
+  );
+
+  it.effect("we don't wait for long", () =>
+    Effect.gen(function* () {
+      const { post, requests } = yield* setUp(limited(11), ok());
+      const error = yield* Effect.flip(post);
+      assert.include(error, { status: 429 });
+      assert.lengthOf(requests, 1);
+    }),
+  );
+});
+
+it.effect("a Discord that never answers is given up on", () =>
+  Effect.gen(function* () {
+    const { post } = yield* setUp();
+    const posting = yield* Effect.forkChild(Effect.flip(post));
+    yield* TestClock.adjust("10 seconds");
+    assert.strictEqual((yield* Fiber.join(posting))._tag, "TimeoutError");
+  }),
+);
