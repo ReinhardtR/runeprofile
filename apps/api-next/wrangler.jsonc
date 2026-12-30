@@ -2,6 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "runeprofile-api",
   "main": "src/main.ts",
+  // Otherwise every function made during a request is given its name, which is a fifth of the work.
+  "keep_names": false,
   "compatibility_flags": [
     "nodejs_compat"
   ],
