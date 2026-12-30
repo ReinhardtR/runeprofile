@@ -13,7 +13,7 @@ const keysOf = <T extends string>(options: Record<T, string>) =>
   Schema.Literals(Struct.keys(options));
 
 export const AccountType = Schema.Struct({
-  id: Schema.Number,
+  id: Schema.Finite,
   key: Schema.String,
   name: Schema.String,
 });
@@ -21,8 +21,8 @@ export interface AccountType extends Schema.Schema.Type<typeof AccountType> {}
 
 export const Clan = Schema.Struct({
   name: Schema.String,
-  rank: Schema.Number,
-  icon: Schema.Number,
+  rank: Schema.Finite,
+  icon: Schema.Finite,
   title: Schema.String,
 });
 export interface Clan extends Schema.Schema.Type<typeof Clan> {}
@@ -43,23 +43,23 @@ export interface Perks extends Schema.Schema.Type<typeof Perks> {}
 
 export const Skill = Schema.Struct({
   name: Schema.String,
-  xp: Schema.Number,
+  xp: Schema.Finite,
 });
 export interface Skill extends Schema.Schema.Type<typeof Skill> {}
 
 export const Quest = Schema.Struct({
-  id: Schema.Number,
+  id: Schema.Finite,
   name: Schema.String,
-  state: Schema.Number,
-  type: Schema.Number,
-  points: Schema.Number,
+  state: Schema.Finite,
+  type: Schema.Finite,
+  points: Schema.Finite,
 });
 export interface Quest extends Schema.Schema.Type<typeof Quest> {}
 
 export const Item = Schema.Struct({
-  id: Schema.Number,
+  id: Schema.Finite,
   name: Schema.String,
-  quantity: Schema.Number,
+  quantity: Schema.Finite,
   createdAt: Schema.String,
 });
 export interface Item extends Schema.Schema.Type<typeof Item> {}
@@ -67,14 +67,14 @@ export interface Item extends Schema.Schema.Type<typeof Item> {}
 export const KillCount = Schema.Struct({
   page: Schema.String,
   label: Schema.String,
-  count: Schema.Number,
+  count: Schema.Finite,
 });
 export interface KillCount extends Schema.Schema.Type<typeof KillCount> {}
 
 export const PersonalBest = Schema.Struct({
   page: Schema.String,
   label: Schema.String,
-  seconds: Schema.Number,
+  seconds: Schema.Finite,
   extra: Schema.Boolean,
 });
 export interface PersonalBest extends Schema.Schema.Type<typeof PersonalBest> {}
@@ -85,7 +85,7 @@ export const PersonalBestTable = Schema.Struct({
   rows: Schema.Array(
     Schema.Struct({
       label: Schema.String,
-      seconds: Schema.Array(Schema.NullOr(Schema.Number)),
+      seconds: Schema.Array(Schema.NullOr(Schema.Finite)),
     }),
   ),
 });
@@ -94,20 +94,20 @@ export interface PersonalBestTable extends Schema.Schema.Type<
 > {}
 
 export const DiaryTier = Schema.Struct({
-  areaId: Schema.Number,
+  areaId: Schema.Finite,
   area: Schema.String,
-  tierIndex: Schema.Number,
+  tierIndex: Schema.Finite,
   tierName: Schema.String,
-  completedCount: Schema.Number,
-  tasksCount: Schema.Number,
+  completedCount: Schema.Finite,
+  tasksCount: Schema.Finite,
 });
 export interface DiaryTier extends Schema.Schema.Type<typeof DiaryTier> {}
 
 export const CombatAchievementTier = Schema.Struct({
-  id: Schema.Number,
+  id: Schema.Finite,
   name: Schema.String,
-  completedCount: Schema.Number,
-  tasksCount: Schema.Number,
+  completedCount: Schema.Finite,
+  tasksCount: Schema.Finite,
 });
 export interface CombatAchievementTier extends Schema.Schema.Type<
   typeof CombatAchievementTier
@@ -119,6 +119,7 @@ export const Profile = Schema.Struct({
   accountType: AccountType,
   clan: Schema.NullOr(Clan),
   groupName: Schema.NullOr(Schema.String),
+  gimGroupSize: Schema.NullOr(Schema.Finite),
   defaultClogPage: Schema.NullOr(Schema.String),
   perks: Schema.NullOr(Perks),
   recentItems: Schema.Array(Activity),
@@ -132,10 +133,10 @@ export const Profile = Schema.Struct({
   achievementDiaryTiers: Schema.Array(DiaryTier),
   combatAchievementTiers: Schema.Array(CombatAchievementTier),
   combatAchievementVarps: Schema.NullOr(
-    Schema.Record(Schema.String, Schema.Number),
+    Schema.Record(Schema.String, Schema.Finite),
   ),
-  totalCombatAchievementPoints: Schema.Number,
-  combatAchievementTierReached: Schema.Number,
+  totalCombatAchievementPoints: Schema.Finite,
+  combatAchievementTierReached: Schema.Finite,
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });

@@ -1,6 +1,9 @@
 /* Tailwind Config */
 @import "tailwindcss";
 @import "./osrs.css";
+@import "./panel-themes.css";
+@import "./supporter.css";
+@import "./popups.css";
 
 @plugin 'tailwindcss-animate';
 

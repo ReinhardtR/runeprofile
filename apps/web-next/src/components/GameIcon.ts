@@ -1,19 +1,20 @@
 import type { Html } from "effect/ui/html";
 
-export const pngUrl = (base64: string) => `data:image/png;base64,${base64}`;
-
 /** A small picture from the game, kept sharp when it is scaled. */
 export const GameIcon = <M>(
   h: Html.H<M>,
   options: {
-    readonly src: string;
+    /** Nothing is drawn without one: new ranks can come before their icon. */
+    readonly src: string | undefined;
     readonly alt: string;
     readonly size: number;
+    readonly class?: string;
   },
 ) =>
+  options.src &&
   h.img
     .attrs({ src: options.src, alt: options.alt })
-    .class("object-contain")
+    .class("object-contain", options.class)
     .style({
       width: `${options.size}px`,
       height: `${options.size}px`,

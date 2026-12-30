@@ -4,16 +4,16 @@ export const Hiscores = Schema.Struct({
   skills: Schema.Array(
     Schema.Struct({
       name: Schema.String,
-      rank: Schema.Number,
-      level: Schema.Number,
-      xp: Schema.Number,
+      rank: Schema.Finite,
+      level: Schema.Finite,
+      xp: Schema.Finite,
     }),
   ),
   activities: Schema.Array(
     Schema.Struct({
       name: Schema.String,
-      rank: Schema.Number,
-      score: Schema.Number,
+      rank: Schema.Finite,
+      score: Schema.Finite,
     }),
   ),
 });
