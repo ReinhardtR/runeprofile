@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { COLLECTION_LOG_TABS, getLogCounters } from "./collection-log";
+import { COLLECTION_LOG_TABS, getLogCounters } from "./collection-log.ts";
 
 const counters = COLLECTION_LOG_TABS.flatMap((tab) => tab.pages).flatMap(
   (page) => (page.counters ?? []).map((counter) => ({ page, counter })),

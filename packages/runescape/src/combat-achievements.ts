@@ -1,4 +1,4 @@
-import { isGroupIronman } from "./account-types";
+import { isGroupIronman } from "./account-types.ts";
 
 // ids based on runescript:4784
 export type CombatAchievementTier = {

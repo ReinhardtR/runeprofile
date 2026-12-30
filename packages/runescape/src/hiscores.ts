@@ -1,4 +1,4 @@
-import { HARDCORE_MAIN_ACCOUNT_TYPE_ID } from "./account-types";
+import { HARDCORE_MAIN_ACCOUNT_TYPE_ID } from "./account-types.ts";
 
 const HISCORE_URL = (type?: string) =>
   `https://services.runescape.com/m=hiscore_oldschool${type ? `_${type}` : ""}/index_lite.json`;

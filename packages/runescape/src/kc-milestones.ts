@@ -1,5 +1,5 @@
-import { COLLECTION_LOG_TABS } from "./collection-log";
-import type { HiscoreData } from "./hiscores";
+import { COLLECTION_LOG_TABS } from "./collection-log.ts";
+import type { HiscoreData } from "./hiscores.ts";
 
 type KcMilestoneLadder = {
   steps: readonly number[];

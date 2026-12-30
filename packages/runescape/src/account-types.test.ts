@@ -4,8 +4,8 @@ import {
   AccountTypes,
   HARDCORE_MAIN_ACCOUNT_TYPE_ID,
   resolveAccountType,
-} from "./account-types";
-import { getHiscoreLeaderboardForAccountType } from "./hiscores";
+} from "./account-types.ts";
+import { getHiscoreLeaderboardForAccountType } from "./hiscores.ts";
 
 describe("resolveAccountType", () => {
   test("normal account without the HC_MAIN varbit stays normal", () => {

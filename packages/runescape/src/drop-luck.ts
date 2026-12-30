@@ -1,5 +1,5 @@
-import { getCollectionLogQuantityCap } from "./collection-log-quantity-caps";
-import { DROP_RATES } from "./drop-rates";
+import { getCollectionLogQuantityCap } from "./collection-log-quantity-caps.ts";
+import { DROP_RATES } from "./drop-rates.ts";
 
 export type DropSource = {
   name: string;

@@ -8,7 +8,7 @@ import {
   getCombatAchievementTierReached,
   getCombatAchievementTierTaskCount,
   isCombatAchievementTaskExempt,
-} from "./combat-achievements";
+} from "./combat-achievements.ts";
 
 const NORMAL = { accountTypeId: 0 };
 const gim = (gimGroupSize: number | null) => ({

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { ClanLinksSchema } from "./clan-page";
+import { ClanLinksSchema } from "./clan-page.ts";
 
 const parse = (links: Record<string, string>) => {
   const result = ClanLinksSchema.safeParse(links);

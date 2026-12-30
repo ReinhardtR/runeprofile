@@ -1,4 +1,4 @@
-import { COLLECTION_LOG_ITEMS, COLLECTION_LOG_TABS } from "./collection-log";
+import { COLLECTION_LOG_ITEMS, COLLECTION_LOG_TABS } from "./collection-log.ts";
 
 /**
  * Npcs that drop a pet, by the name the game gives them. The plugin falls back

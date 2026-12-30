@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { NPC_SOURCE_NAMES } from "./loot-sources";
-import { PETS, PET_NPCS, isPet } from "./pets";
+import { NPC_SOURCE_NAMES } from "./loot-sources.ts";
+import { PETS, PET_NPCS, isPet } from "./pets.ts";
 
 describe("PETS", () => {
   it("names every pet, as the plugin finds them by name", () => {

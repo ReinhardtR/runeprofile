@@ -1,21 +1,21 @@
 import { z } from "zod";
 
-import { getAchievementDiaryTierName } from "./achievement-diaries";
+import { getAchievementDiaryTierName } from "./achievement-diaries.ts";
 import {
   type ActivityEvent,
   ActivityEventType,
   type ActivityEventTypeValue,
   ValuableDropThreshold,
-} from "./activities";
+} from "./activities.ts";
 import {
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
-} from "./combat-achievements";
+} from "./combat-achievements.ts";
 import {
   QuestDifficulty,
   getQuestById,
   getQuestDifficultyName,
-} from "./quests";
+} from "./quests.ts";
 
 /**
  * Configuration describing the numeric "threshold" an activity type supports.

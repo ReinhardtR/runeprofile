@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { COLLECTION_LOG_TABS, getHiscoreKillCounts } from "./collection-log";
-import { getDropLuck, getItemDropRates } from "./drop-luck";
-import { DROP_RATES } from "./drop-rates";
+import { COLLECTION_LOG_TABS, getHiscoreKillCounts } from "./collection-log.ts";
+import { getDropLuck, getItemDropRates } from "./drop-luck.ts";
+import { DROP_RATES } from "./drop-rates.ts";
 
 const TANZANITE_FANG = 12922;
 const TWISTED_BOW = 20997;
