@@ -11,6 +11,9 @@ importers:
       '@trivago/prettier-plugin-sort-imports':
         specifier: ^5.2.2
         version: 5.2.2(prettier@3.9.6)
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
       prettier:
         specifier: ^3.5.2
         version: 3.9.6
