@@ -1,0 +1,7 @@
+GET /v1/docs
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+content-type: text/html; charset=UTF-8
+
+<1221 bytes, e0ef2d9838f1>

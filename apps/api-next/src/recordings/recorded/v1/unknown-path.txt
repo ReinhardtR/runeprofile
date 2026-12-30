@@ -1,0 +1,7 @@
+GET /v1/nope
+404
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+content-type: text/plain; charset=UTF-8
+
+404 Not Found

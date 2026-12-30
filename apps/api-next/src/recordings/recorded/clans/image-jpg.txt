@@ -1,0 +1,11 @@
+GET /clan-images/10000000-0000-4000-8000-000000000002.jpg
+200
+access-control-allow-origin: *
+cache-control: public, max-age=3600, s-maxage=3600
+content-security-policy: default-src 'none'; sandbox
+content-type: image/jpeg
+x-content-type-options: nosniff
+
+<6 bytes, 8c7ed2d9be59>
+
+edge cache put clan-images
