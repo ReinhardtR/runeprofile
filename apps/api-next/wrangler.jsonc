@@ -4,6 +4,9 @@
   "main": "src/main.ts",
   // Otherwise every function made during a request is given its name, which is a fifth of the work.
   "keep_names": false,
+  "minify": true,
+  // So that errors in the logs still point at our own code.
+  "upload_source_maps": true,
   "compatibility_flags": ["nodejs_compat"],
   "compatibility_date": "2025-03-01",
   "placement": {

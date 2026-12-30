@@ -10,7 +10,7 @@ import { STRING, SUB_COMMAND, SUB_COMMAND_GROUP } from "./option-types.ts";
 
 /** The numbers that Discord has for these. */
 const IN_A_SERVER = 0;
-const MANAGE_CHANNELS = 1 << 4;
+const MANAGE_CHANNELS = "16";
 
 interface Option {
   readonly name: string;
