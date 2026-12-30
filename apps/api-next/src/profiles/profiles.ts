@@ -1,4 +1,4 @@
-import { Context, DateTime, Effect, Layer, Option } from "effect";
+import { Context, DateTime, Effect, Layer, type Option, flow } from "effect";
 
 import {
   AccountNotFound,
@@ -27,16 +27,13 @@ type Row<Part extends keyof ProfilesSql.PlayerRow> = Pick<
   Part
 >;
 
-const orNotFound =
-  <A>(find: (username: string) => Effect.Effect<Option.Option<A>>): Read<A> =>
-  (username) =>
-    Effect.flatMap(
-      find(username),
-      Option.match({
-        onNone: () => Effect.fail(new AccountNotFound()),
-        onSome: Effect.succeed,
-      }),
-    );
+const orNotFound = <A>(
+  found: Effect.Effect<Option.Option<A>>,
+): Effect.Effect<A, AccountNotFound> =>
+  Effect.flatMap(
+    found,
+    Effect.fromOption(() => new AccountNotFound()),
+  );
 
 export class Profiles extends Context.Service<
   Profiles,
@@ -72,33 +69,31 @@ export class Profiles extends Context.Service<
     Profiles,
     Effect.gen(function* () {
       const queries = yield* ProfilesSql.make;
-      const findProgress = orNotFound(queries.findProgress);
-      const collectionLog = orNotFound(queries.findCollectionLog);
+      const collectionLog = flow(queries.findCollectionLog, orNotFound);
 
       const get = Effect.fn("Profiles.get")(function* (username: string) {
         const now = yield* DateTime.now;
         const idleSince = DateTime.subtract(now, { days: 1 });
-        const find = orNotFound((username) =>
+        const row = yield* orNotFound(
           queries.findProfile({ username, idleSince }),
         );
-        return profileOf(yield* find(username));
+        return profileOf(row);
       });
 
       const progress = Effect.fn("Profiles.progress")(function* (
         username: string,
       ) {
-        return progressOf(yield* findProgress(username), yield* DateTime.now);
+        const row = yield* orNotFound(queries.findProgress(username));
+        return progressOf(row, yield* DateTime.now);
       });
 
       const collectionLogPage = Effect.fn("Profiles.collectionLogPage")(
         function* (username: string, name: string) {
-          const page = CollectionLog.findPage(name);
-          if (Option.isNone(page))
-            return yield* new CollectionLogPageNotFound();
-          return CollectionLog.pageOf(
-            page.value,
-            yield* collectionLog(username),
+          const page = yield* Effect.fromOption(
+            CollectionLog.findPage(name),
+            () => new CollectionLogPageNotFound(),
           );
+          return CollectionLog.pageOf(page, yield* collectionLog(username));
         },
       );
 
@@ -129,13 +124,13 @@ export class Profiles extends Context.Service<
         collectionLogPage,
         search,
         account,
-        player: orNotFound(queries.findPlayer),
-        skills: orNotFound(queries.findSkills),
-        quests: orNotFound(queries.findQuests),
-        diaries: orNotFound(queries.findDiaries),
-        combatAchievements: orNotFound(queries.findCombatAchievements),
+        player: flow(queries.findPlayer, orNotFound),
+        skills: flow(queries.findSkills, orNotFound),
+        quests: flow(queries.findQuests, orNotFound),
+        diaries: flow(queries.findDiaries, orNotFound),
+        combatAchievements: flow(queries.findCombatAchievements, orNotFound),
         collectionLog,
-        records: orNotFound(queries.findRecords),
+        records: flow(queries.findRecords, orNotFound),
       });
     }),
   );
