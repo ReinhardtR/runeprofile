@@ -22,7 +22,8 @@ export const make = Effect.gen(function* () {
       execute: (id) => sql`
         select month::text, days, metrics, totals from player_history
         where account_id = ${id}
-        order by month desc
+        -- Not the text above, which has no index.
+        order by player_history.month desc
         limit 1
       `,
     }),
