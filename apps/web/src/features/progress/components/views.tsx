@@ -254,7 +254,9 @@ export function KillsView({ progress, range, selected, onSelect }: ViewProps) {
     .filter((event) => event.value !== undefined && isWithin(event, range))
     .sort((a, b) => b.value! - a.value!);
   const slots = progress.log.newSlots.filter(
-    (slot) => isWithin(slot, range) && isInSection(slot, "Bosses"),
+    (slot) =>
+      isWithin(slot, range) &&
+      (isInSection(slot, "Bosses") || isInSection(slot, "Raids")),
   );
   return (
     <>

@@ -107,9 +107,17 @@ function Drawing({
   const x = (day: number) => LEFT + ((day - from) / days) * (width - LEFT);
 
   const shownIcons = pickApart(
-    icons.map((icon) => ({ ...icon, x: x(icon.day + 0.5) })),
+    icons
+      .filter((icon) => icon.day >= from && icon.day <= to)
+      // Above its day, but not outside the graph.
+      .map((icon) => ({
+        ...icon,
+        x: Math.max(
+          LEFT + ICON_SIZE / 2,
+          Math.min(width - ICON_SIZE / 2, x(icon.day + 0.5)),
+        ),
+      })),
     ICON_SIZE + 5,
-    [LEFT + ICON_SIZE / 2, width - ICON_SIZE / 2],
   );
   const lineTop =
     shownIcons.length > 0 ? ICON_ROOM : dots.length > 0 ? DOT_ROOM : 6;
@@ -155,7 +163,6 @@ function Drawing({
       .filter((dot) => dot.day >= start && dot.day <= to)
       .map((dot) => ({ ...dot, x: x(dot.day + 1) })),
     34,
-    [LEFT, width],
   );
 
   const tooltip = hovered && bars[hovered.index];
@@ -473,11 +480,9 @@ function splitRange({ from, to }: DayRange): DayRange[] {
 function pickApart<T extends { x: number; weight: number }>(
   items: T[],
   distance: number,
-  [min, max]: [number, number],
 ): T[] {
   const picked: T[] = [];
   for (const item of [...items].sort((a, b) => b.weight - a.weight)) {
-    if (item.x < min || item.x > max) continue;
     if (picked.some((other) => Math.abs(other.x - item.x) < distance)) continue;
     picked.push(item);
   }

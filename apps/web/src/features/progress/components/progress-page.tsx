@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import React from "react";
 
-import { MAX_SKILL_LEVEL, getLevelFromXP } from "@runeprofile/runescape";
+import { MAX_SKILL_LEVEL } from "@runeprofile/runescape";
 
 import type { ProfileProgress } from "~/core/api";
 import {
@@ -49,6 +49,7 @@ import {
   getGain,
   getLevels,
   getPeriod,
+  getStepsBack,
   getSummary,
   getTop,
   getTotalAt,
@@ -176,7 +177,11 @@ export function ProgressPage({
           <LogView
             {...viewProps}
             selection={selection}
-            onSelectDays={toggleDays}
+            // The calendar goes further back than the graph, which follows.
+            onSelectDays={(days) => {
+              setStepsBack(getStepsBack(progress, kind, days.to));
+              toggleDays(days);
+            }}
           />
         )}
       </div>
@@ -201,10 +206,6 @@ function PlayerHeader({
   progress: Progress;
 }) {
   const accountTypeIcon = getAccountTypeIcon(accountType.key);
-  const totalLevel = progress.skills.reduce(
-    (sum, { total }) => sum + getLevelFromXP(total),
-    0,
-  );
   return (
     <div className="mb-5 flex items-center gap-x-3.5">
       <PlayerPortrait
@@ -223,7 +224,7 @@ function PlayerHeader({
           />
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Total level {formatNumber(totalLevel)} ·{" "}
+          Total level {formatNumber(progress.totalLevel)} ·{" "}
           {formatAmount(progress.xp.total)} XP ·{" "}
           {/* Counted from now, which is later in the browser. */}
           <span suppressHydrationWarning className="whitespace-nowrap">
@@ -791,14 +792,14 @@ function getNotes(
   range: DayRange,
 ): string[] {
   if (series.kind === "log") {
-    return log.newSlots
+    const names = log.newSlots
       .filter((slot) => isWithin(slot, range) && isInSection(slot, series.id))
       .sort((a, b) => (b.oneIn ?? 0) - (a.oneIn ?? 0))
-      .slice(0, MAX_NOTES)
       .map((slot) => slot.name);
+    return [...new Set(names)].slice(0, MAX_NOTES);
   }
 
-  return events
+  const texts = events
     .filter(
       (event) =>
         isWithin(event, range) &&
@@ -810,6 +811,7 @@ function getNotes(
           : event.about?.id === series.id),
     )
     .sort((a, b) => b.weight - a.weight)
-    .slice(0, MAX_NOTES)
     .map((event) => event.text);
+  // The same drop can come twice.
+  return [...new Set(texts)].slice(0, MAX_NOTES);
 }

@@ -60,7 +60,7 @@ const withOneDecimal = (value: number) => value.toFixed(1).replace(/\.0$/, "");
 
 /** 9,512, 48K or 1.2M */
 export function formatAmount(value: number) {
-  if (value >= 1e9) return `${withOneDecimal(value / 1e9)}B`;
+  if (value >= 999_950_000) return `${withOneDecimal(value / 1e9)}B`;
   if (value >= 999_500) return `${withOneDecimal(value / 1e6)}M`;
   if (value >= 1e4) return `${Math.round(value / 1e3)}K`;
   return formatNumber(value);

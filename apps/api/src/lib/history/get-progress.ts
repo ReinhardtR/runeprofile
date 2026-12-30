@@ -53,6 +53,7 @@ export async function getProgress(db: Database, username: string) {
       id: true,
       username: true,
       accountType: true,
+      createdAt: true,
     },
     with: {
       ...storedTotalsQuery.with,
@@ -97,7 +98,7 @@ export async function getProgress(db: Database, username: string) {
     // Days are numbers, counted from 1970 in UTC.
     today: toDayNumber(getToday()),
     ...getGains(months, getStoredTotals(account)),
-    collectionLog: groupLoggedItems(items),
+    collectionLog: groupLoggedItems(items, account.createdAt),
     events: events.map(({ type, data, createdAt }) => ({
       type,
       data,
@@ -117,13 +118,20 @@ const NEAR_EMPTY_LOG = 10;
 const MAX_FIRST_ITEMS = 10;
 /** More than anyone gets between two syncs. */
 const MAX_NEW_ITEMS = 40;
+/** How long the sync that makes a profile can take, in milliseconds. */
+const FIRST_SYNC_TIME = 5_000;
+
+const toTime = (timestamp: string) =>
+  Date.parse(`${timestamp.slice(0, 19).replace(" ", "T")}Z`);
 
 /**
  * The items in a player's log by the day we first saw them. `isOld` when they
- * came in together, by opening the log: those can have been there for years.
+ * came in together by opening the log, or with the profile itself: those can have
+ * been there for years.
  */
 export function groupLoggedItems(
   items: { id: number; quantity: number; createdAt: string }[],
+  profileCreatedAt: string,
 ) {
   const syncs = Map.groupBy(
     items.filter((item) => item.quantity > 0),
@@ -138,6 +146,7 @@ export function groupLoggedItems(
   for (const loggedAt of [...syncs.keys()].sort()) {
     const itemIds = syncs.get(loggedAt)!.map((item) => item.id);
     const isOld =
+      toTime(loggedAt) - toTime(profileCreatedAt) < FIRST_SYNC_TIME ||
       itemIds.length >= MAX_NEW_ITEMS ||
       (logged < NEAR_EMPTY_LOG && itemIds.length > MAX_FIRST_ITEMS);
     logged += itemIds.length;

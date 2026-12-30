@@ -4,6 +4,7 @@ import {
   COLLECTION_LOG_ITEM_IDS,
   COLLECTION_LOG_TABS,
   QuestDifficulty,
+  SKILLS,
   getAchievementDiaryAreaName,
   getAchievementDiaryTierName,
   getCombatAchievementTierName,
@@ -117,6 +118,11 @@ export function toProgress(data: ProfileProgress) {
     ),
     skills,
     bosses,
+    // One we have no XP for is still level 1.
+    totalLevel:
+      SKILLS.length -
+      skills.length +
+      skills.reduce((sum, { total }) => sum + getLevelFromXP(total), 0),
     xp: addUp(skills, { label: "All skills", kind: "xp", since }),
     kills: addUp(bosses, { label: "All bosses", kind: "kills", since }),
     log,
@@ -207,8 +213,8 @@ const LONG_AGO = 14;
 
 /**
  * XP and kills count on the day they reach us. After a long time without any,
- * the first can be from the whole time in between. Returns that day, and the
- * last one before it.
+ * the first can be from the whole time in between. Returns the day of that and the
+ * last one before it, for the longest time.
  */
 export function findLateGain(
   { xp, trackedSince }: Pick<Progress, "xp" | "trackedSince">,
@@ -216,13 +222,15 @@ export function findLateGain(
 ) {
   if (trackedSince === null) return undefined;
   let before = trackedSince;
+  let late: { day: number; before: number } | undefined;
   for (const [day] of xp.gains) {
-    if (isWithin({ day }, range) && day - before >= LONG_AGO) {
-      return { day, before };
+    const longest = late ? late.day - late.before : LONG_AGO - 1;
+    if (isWithin({ day }, range) && day - before > longest) {
+      late = { day, before };
     }
     before = day;
   }
-  return undefined;
+  return late;
 }
 
 /* ---------- collection log ---------- */
@@ -477,6 +485,13 @@ export const PERIODS = {
   all: { label: "All time", days: null },
 } as const;
 export type PeriodKind = keyof typeof PERIODS;
+
+/** How many periods back a day is. */
+export const getStepsBack = (
+  { today }: Progress,
+  kind: PeriodKind,
+  day: number,
+) => Math.floor((today - day) / (PERIODS[kind].days ?? Infinity));
 
 /** `stepsBack` periods before the one that ends today. */
 export function getPeriod(
