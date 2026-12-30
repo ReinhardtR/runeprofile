@@ -4,6 +4,8 @@ import { SqlClient } from "effect/sql";
 import { AccountNotFound, Banned } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
 import type { BossProgress } from "@runeprofile/domain/boss-progress";
+import { skillsOf } from "@runeprofile/domain/player-state";
+import type { Progress } from "@runeprofile/domain/progress";
 
 import { ModelFiles } from "../models/model-files.ts";
 import * as Background from "../platform/background.ts";
@@ -31,6 +33,8 @@ export class Players extends Context.Service<
     readonly lock: (
       id: AccountId,
     ) => Effect.Effect<LockedPlayer, Banned | AccountNotFound>;
+    /** The ones we know the XP of. */
+    readonly skills: (id: AccountId) => Effect.Effect<Progress["skills"]>;
     readonly setDefaultClogPage: (
       id: AccountId,
       page: string,
@@ -61,6 +65,11 @@ export class Players extends Context.Service<
         if (isBanned) return yield* new Banned();
         if (Option.isNone(account)) return yield* new AccountNotFound();
         return { ...account.value, id, bosses };
+      });
+
+      const skills = Effect.fn("Players.skills")(function* (id: AccountId) {
+        const saved = yield* queries.findXp(id);
+        return skillsOf(Option.isSome(saved) ? saved.value.xp : null);
       });
 
       const setDefaultClogPage = Effect.fn("Players.setDefaultClogPage")(
@@ -106,7 +115,7 @@ export class Players extends Context.Service<
         );
       });
 
-      return Players.of({ get, lock, setDefaultClogPage, remove });
+      return Players.of({ get, lock, skills, setDefaultClogPage, remove });
     }),
   );
 }

@@ -11,14 +11,13 @@ import {
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
 import { compareOwners } from "@runeprofile/domain/hiscores";
-import { skillsOf } from "@runeprofile/domain/player-state";
 import type { Numbers } from "@runeprofile/domain/progress";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
 
 import { Hiscores } from "../hiscores/hiscores.ts";
 import { Kv } from "../platform/kv.ts";
 import { OtherSites } from "../platform/other-sites.ts";
-import * as PlayersSql from "../players/players-sql.ts";
+import { Players } from "../players/players.ts";
 import type { Holder } from "./names-sql.ts";
 
 export interface Claimant {
@@ -71,17 +70,7 @@ export class NameProof extends Context.Service<
       const hiscores = yield* Hiscores;
       const otherSites = yield* OtherSites;
       const kv = yield* Kv;
-      const playersQueries = yield* PlayersSql.make;
-
-      const xpOf = Effect.fnUntraced(function* (id: AccountId) {
-        const saved = yield* playersQueries.findXp(id);
-        return Object.fromEntries(
-          skillsOf(Option.getOrNull(saved)?.xp ?? null).map(({ name, xp }) => [
-            name,
-            xp,
-          ]),
-        );
-      });
+      const players = yield* Players;
 
       const hasChangedName = Effect.fnUntraced(function* (
         name: string,
@@ -108,10 +97,11 @@ export class NameProof extends Context.Service<
       ) {
         const entry = yield* hiscores.find(name, "normal");
         if (Option.isNone(entry)) return "no-hiscores";
+        const theirs = yield* players.skills(holder.id);
         const owners = compareOwners(
           entry.value,
           claimant.skills,
-          yield* xpOf(holder.id),
+          Object.fromEntries(theirs.map(({ name, xp }) => [name, xp])),
         );
         if (owners === null) return "no-hiscores";
         if (!owners.claimantMatches) return "claimant-mismatch";

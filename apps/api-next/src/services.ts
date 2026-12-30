@@ -25,12 +25,12 @@ const Sync = Syncs.layer.pipe(
   Layer.provideMerge(
     Layer.mergeAll(Bans.layer, Activities.layer, ClanReports.layer),
   ),
-  Layer.provideMerge(Layer.mergeAll(Names.layer, Players.layer)),
+  Layer.provideMerge(Names.layer),
   Layer.provideMerge(NameProof.layer),
   Layer.provideMerge(
-    Layer.mergeAll(Hiscores.layer, ModelFiles.layer, History.layer),
+    Layer.mergeAll(Players.layer, Hiscores.layer, History.layer),
   ),
-  Layer.provideMerge(OtherSites.layer),
+  Layer.provideMerge(Layer.mergeAll(ModelFiles.layer, OtherSites.layer)),
 );
 
 /** Everything but what tests replace. */

@@ -14,7 +14,6 @@ import {
   withReported,
 } from "@runeprofile/domain/boss-progress";
 import { isOnHiscores } from "@runeprofile/domain/hiscores";
-import { skillsOf } from "@runeprofile/domain/player-state";
 import type { Numbers } from "@runeprofile/domain/progress";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
 import { getHiscoreBossKillCounts } from "@runeprofile/runescape/kc-milestones";
@@ -25,7 +24,6 @@ import { Hiscores } from "../hiscores/hiscores.ts";
 import { History, currentDay } from "../history/history.ts";
 import { Background } from "../platform/background.ts";
 import { Kv } from "../platform/kv.ts";
-import * as PlayersSql from "../players/players-sql.ts";
 import { type LockedPlayer, Players } from "../players/players.ts";
 import * as BossRecordsSql from "./boss-records-sql.ts";
 
@@ -78,7 +76,6 @@ export class BossRecords extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const queries = yield* BossRecordsSql.make;
-      const playersQueries = yield* PlayersSql.make;
       const players = yield* Players;
       const activities = yield* Activities;
       const history = yield* History;
@@ -117,9 +114,7 @@ export class BossRecords extends Context.Service<
           yield* history.closeLastDay(
             player,
             yield* currentDay,
-            Effect.map(playersQueries.findXp(id), (saved) =>
-              skillsOf(Option.getOrNull(saved)?.xp ?? null),
-            ),
+            players.skills(id),
           );
           const { milestones } = yield* add(player, reported, {
             isResync: false,
