@@ -16,18 +16,18 @@ export const SwitchField = <M>(
     onToggle: ({ checked }) => options.onToggle(checked),
     view: (parts) =>
       h.label
-        .class("flex items-start gap-3")
+        .class("flex items-start gap-2.5")
         .children(
           parts
             .root(
               h.button.class(
-                "h-5 w-9 shrink-0 rounded-full bg-input p-0.5 transition-colors disabled:opacity-50 data-checked:bg-primary",
+                "h-5 w-9 shrink-0 rounded-full bg-border-strong p-0.5 transition-colors disabled:opacity-50 data-checked:bg-mark",
               ),
             )
             .children(
               parts.thumb(
                 h.span.class(
-                  "block size-4 rounded-full bg-white transition-transform data-checked:translate-x-4",
+                  "block size-4 rounded-full bg-foreground transition-transform data-checked:translate-x-4 data-checked:bg-mark-foreground",
                 ),
               ),
             ),

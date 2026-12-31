@@ -31,6 +31,6 @@ export const TextField = <M>(
           props: { value: options.value },
           onUpdate: ({ value }) => options.onUpdate(value),
         }),
-        field.error(h.p.class("text-destructive"))?.children(options.error),
+        field.error(h.p.class("text-xs text-danger"))?.children(options.error),
       ),
   });

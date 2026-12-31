@@ -10,46 +10,69 @@
   --color-black: #000;
   --color-white: #fff;
 
-  --color-background: oklch(0.18 0 0);
-  --color-foreground: oklch(0.95 0 0);
-  --color-card: oklch(0.21 0 0);
-  --color-popover: oklch(0.21 0 0);
-  --color-popover-foreground: oklch(0.95 0 0);
-  --color-primary: oklch(0.51 0.196 275.23);
-  --color-primary-foreground: oklch(1 0 0);
-  --color-secondary: oklch(0.33 0.02 92.98);
-  --color-secondary-foreground: oklch(0.96 0.06 94.68);
-  --color-muted: oklch(0.25 0 0);
-  --color-muted-foreground: oklch(0.77 0 0);
-  --color-accent: oklch(0.29 0 0);
-  --color-accent-foreground: oklch(0.95 0 0);
-  --color-destructive: oklch(0.63 0.19 33.34);
-  --color-destructive-foreground: oklch(1 0 0);
-  --color-warning: oklch(0.77 0.16 70);
-  --color-success: oklch(0.73 0.17 150);
-  --color-border: oklch(0.24 0.01 91.75);
-  --color-input: oklch(0.4 0 0);
-  --color-ring: oklch(0.92 0.05 66.17);
-  --color-chart: #7b7ff2;
+  --color-background: oklch(0.172 0.009 284);
+  --color-foreground: oklch(0.96 0.004 284);
+  --color-muted-foreground: oklch(0.77 0.011 284);
+  --color-faint-foreground: oklch(0.665 0.015 284);
+  --color-card: oklch(0.21 0.012 284);
+  --color-popover: oklch(0.21 0.012 284);
+  --color-muted: oklch(0.265 0.017 284);
+  --color-sunken: oklch(0.148 0.008 284);
+
+  --color-border: oklch(0.295 0.016 284);
+  --color-border-strong: oklch(0.43 0.025 284);
+  --color-line: oklch(0.24 0.013 284);
+
+  --color-primary: oklch(0.555 0.215 281);
+  --color-primary-hover: oklch(0.605 0.205 282);
+  --color-primary-foreground: #fff;
+  --color-secondary: var(--color-muted);
+  --color-secondary-hover: oklch(0.31 0.017 284);
+  --color-secondary-foreground: var(--color-foreground);
+  --color-destructive: oklch(0.565 0.195 25);
+  --color-destructive-hover: oklch(0.6 0.19 25);
+  --color-destructive-foreground: #fff;
+
+  --color-link: oklch(0.77 0.125 286);
+  --color-ring: oklch(0.77 0.125 286);
+  /* What is picked, open or on. */
+  --color-mark: oklch(0.955 0.07 97);
+  --color-mark-foreground: oklch(0.23 0.03 85);
+  --color-picked: oklch(0.29 0.09 282);
+
+  --color-success: oklch(0.76 0.15 150);
+  --color-warning: oklch(0.8 0.13 75);
+  --color-danger: oklch(0.75 0.14 25);
+
+  --color-number: var(--color-mark);
+  --color-number-label: var(--color-link);
   --color-osrs-white: oklch(0.9 0 0);
-  --color-osrs-yellow: oklch(0.97 0.18 100);
 
   --radius-*: initial;
   --radius-tag: 4px;
-  --radius-control: 6px;
-  --radius-box: 8px;
+  --radius-control: 5px;
+  --radius-box: 7px;
 
-  --spacing-control: 2.25rem;
-  --spacing-control-small: 1.75rem;
-  --spacing-row: 0.5rem;
-  --spacing-box: 1rem;
-  --container-page: 71.25rem;
+  --spacing-control: 2.375rem;
+  --spacing-control-small: 2rem;
+  --spacing-row: 3rem;
+  --spacing-box: 1.25rem;
+  --container-page: 90rem;
 
-  --text-title: 1.125rem;
-  --text-title--line-height: 1.5;
-  --text-title--font-weight: 600;
+  --text-name: 1.125rem;
+  --text-name--line-height: 1;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.2;
+  --text-heading--font-weight: 700;
+  --text-heading--letter-spacing: -0.015em;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.4;
+  --text-title--font-weight: 650;
+  --text-big: 1.5rem;
+  --text-big--line-height: 1.15;
+  --text-big--font-weight: 700;
 
-  --shadow-popup: 0 8px 24px -4px rgb(0 0 0 / 0.5);
+  --shadow-popup: 0 12px 32px rgb(0 0 0 / 0.45);
   --drop-shadow-solid: 1px 1px 0 black;
 
   --font-runescape: "RuneScape";

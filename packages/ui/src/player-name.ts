@@ -23,7 +23,7 @@ export const PlayerName = <M>(h: Html.H<M>, player: Player) => {
   const { accountType, clanIcon, perks, username } = player;
   return h.span
     .class(
-      "inline-flex min-w-0 items-center gap-x-1.5 font-runescape text-base font-bold text-osrs-white solid-text-shadow",
+      "inline-flex min-w-0 items-center gap-x-1.5 font-runescape text-name font-bold text-osrs-white solid-text-shadow",
     )
     .children(
       GameIcon(h, {
@@ -37,7 +37,9 @@ export const PlayerName = <M>(h: Html.H<M>, player: Player) => {
           src: accountTypeIcon(accountType.key),
           alt: accountType.name,
         }),
-      StyledName(h, { username, effect: perks?.nameEffect }).class("truncate"),
+      StyledName(h, { username, effect: perks?.nameEffect }).class(
+        "relative top-[0.08em] truncate py-0.5",
+      ),
       perks &&
         h.span
           .class(badgeSpace)

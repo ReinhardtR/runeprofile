@@ -3,7 +3,7 @@ import type { Html } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
 
 import { buttonClass } from "./button.ts";
-import { CloseIcon } from "./icons.ts";
+import { CheckIcon, CloseIcon, WarningIcon } from "./icons.ts";
 
 /** Everything below can post a toast with `$.send(ToastProvider, …)`. */
 export const ToastList = <M, C extends View.Children<M>>(
@@ -26,27 +26,32 @@ export const ToastList = <M, C extends View.Children<M>>(
               provider
                 .root({
                   element: h.div.class(
-                    "relative flex animate-appear flex-col gap-1 rounded-box border bg-popover p-3 pr-10 text-popover-foreground shadow-popup data-[type=error]:border-destructive",
+                    "relative flex animate-appear gap-3 rounded-box border border-border-strong bg-muted px-4 py-3 pr-12 shadow-popup",
                   ),
                   toast,
                 })
                 .children(
-                  provider
-                    .title({ element: h.p.class("font-semibold"), toast })
-                    .children(toast.title),
-                  toast.description !== undefined &&
+                  toast.type === "error"
+                    ? WarningIcon(h).class("mt-0.5 size-4 shrink-0 text-danger")
+                    : CheckIcon(h).class("mt-0.5 size-4 shrink-0 text-success"),
+                  h.div.class("flex flex-col gap-1").children(
                     provider
-                      .description({
-                        element: h.p.class("text-muted-foreground"),
-                        toast,
-                      })
-                      .children(toast.description),
+                      .title({ element: h.p.class("font-semibold"), toast })
+                      .children(toast.title),
+                    toast.description !== undefined &&
+                      provider
+                        .description({
+                          element: h.p.class("text-muted-foreground"),
+                          toast,
+                        })
+                        .children(toast.description),
+                  ),
                   provider
                     .close({
                       element: h.button
                         .class(
                           buttonClass({ variant: "ghost", size: "smallIcon" }),
-                          "absolute top-2 right-2",
+                          "absolute top-1.5 right-2",
                         )
                         .attr("aria-label", `Dismiss "${toast.title}"`),
                       toast,

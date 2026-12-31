@@ -5,7 +5,7 @@ import { Dialog } from "effect/ui/kit";
 import { buttonClass } from "./button.ts";
 import { CloseIcon } from "./icons.ts";
 
-export const backdropClass = "fixed inset-0 animate-appear bg-black/70";
+export const backdropClass = "fixed inset-0 animate-appear bg-black/60";
 
 /** Open for as long as its owner draws it. */
 export const Modal = <M, C extends View.Children<M>>(
@@ -39,7 +39,7 @@ export const Modal = <M, C extends View.Children<M>>(
               dialog
                 .popup(
                   h.div.class(
-                    "holds-page relative flex w-full animate-appear flex-col gap-3 rounded-box border bg-popover p-6 text-popover-foreground shadow-popup",
+                    "holds-page relative flex w-full animate-appear flex-col gap-3 rounded-box border border-border-strong bg-popover p-box shadow-popup",
                     options.isWide === true ? "max-w-4xl" : "max-w-lg",
                   ),
                 )

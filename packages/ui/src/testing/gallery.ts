@@ -2,13 +2,16 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { BigNumber } from "../big-number.ts";
+import { boxClass } from "../box.ts";
 import { buttonClass, linkClass } from "../button.ts";
 import { CopyButton } from "../copy-button.ts";
+import { Face } from "../face.ts";
 import { Facts } from "../facts.ts";
-import { WarningIcon } from "../icons.ts";
+import { UsersIcon, WarningIcon } from "../icons.ts";
 import { MenuButton } from "../menu-button.ts";
 import { ModalForm } from "../modal-form.ts";
-import { Nothing } from "../nothing.ts";
+import { Loading, Nothing } from "../nothing.ts";
 import { Pages } from "../pages.ts";
 import { PlayerName } from "../player-name.ts";
 import { SelectField } from "../select-field.ts";
@@ -34,7 +37,7 @@ const FRUIT = ["Apple", "Pear", "Plum"].map((label) => ({
   label,
 }));
 
-const VARIANTS = ["primary", "outline", "ghost", "danger"] as const;
+const VARIANTS = ["primary", "secondary", "ghost", "quietDanger"] as const;
 
 const players = [
   {
@@ -79,7 +82,7 @@ export const Gallery = Html.component({
           TabLinks(h, {
             label: "Parts",
             tabs: [
-              { label: "Parts", href: "#parts", isOpen: true },
+              { label: "Parts", count: "24", href: "#parts", isOpen: true },
               { label: "More", href: "#more", isOpen: false },
             ],
           }),
@@ -91,7 +94,7 @@ export const Gallery = Html.component({
                 .children(variant),
             ),
             h.button
-              .class(buttonClass({ variant: "dangerNow", size: "small" }))
+              .class(buttonClass({ variant: "danger" }))
               .on("click", Message.ClickedDelete())
               .children("Delete"),
             h.button.class(buttonClass()).disabled(true).children("Not now"),
@@ -112,6 +115,7 @@ export const Gallery = Html.component({
             }),
             h.a.class(linkClass).attr("href", "#more").children("A link"),
             Tag(h, "plain"),
+            Tag(h, "mark", "mark"),
             Tag(h, "warning", "warning"),
             Tag(h, "danger", "danger"),
             Tag(h, "success", "success"),
@@ -148,23 +152,41 @@ export const Gallery = Html.component({
                       "aria-label": `Select ${player.username}`,
                     }),
                   ),
-                  h.td(PlayerName(h, player)),
+                  h.td(
+                    h.div
+                      .class("flex items-center gap-2.5")
+                      .children(
+                        Face(h, { username: player.username, size: "small" }),
+                        PlayerName(h, player),
+                      ),
+                  ),
                   h.td(TimeAgo(h, "2026-06-01 12:00:00")),
                 ),
               ),
             ),
           ),
-          Facts(h, [
-            ["Fruit", fruit],
-            ["Ripe", isOn ? "Yes" : "No"],
-          ]),
+          h.div.class("grid grid-cols-4").children(
+            BigNumber(h, {
+              label: "Players",
+              value: "1,234",
+              icon: UsersIcon(h).class("size-7"),
+            }),
+          ),
+          h.section.class(boxClass, "grid gap-3").children(
+            h.h2.class("text-title").children("A box"),
+            Facts(h, [
+              ["Fruit", fruit],
+              ["Ripe", isOn ? "Yes" : "No"],
+            ]),
+          ),
           Pages(h, {
             page: 1,
             perPage: 10,
             total: 25,
             hrefOf: (page) => `?page=${page}`,
           }),
-          Nothing(h, "Nothing else."),
+          Nothing(h, "Nothing else", { hint: "That was all of it." }),
+          Loading(h),
           isDeleting &&
             ModalForm(h, {
               title: "Delete the fruit?",

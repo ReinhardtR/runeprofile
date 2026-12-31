@@ -42,7 +42,7 @@ export const ModalForm = <M, C extends View.Children<M> = readonly []>(
                 .class(
                   buttonClass({
                     variant:
-                      options.isDangerous === true ? "dangerNow" : "primary",
+                      options.isDangerous === true ? "danger" : "primary",
                   }),
                 )
                 .attr("type", "submit")

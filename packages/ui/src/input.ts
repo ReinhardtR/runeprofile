@@ -1,4 +1,4 @@
 export const inputClass =
-  "h-control w-full rounded-control border border-input bg-transparent px-3 text-left placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 data-invalid:border-destructive";
+  "h-control w-full rounded-control border border-border bg-sunken px-3 text-left placeholder:text-faint-foreground hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-50 data-invalid:border-destructive";
 
-export const labelClass = "font-medium";
+export const labelClass = "text-xs font-semibold text-muted-foreground";

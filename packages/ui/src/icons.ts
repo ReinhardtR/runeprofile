@@ -97,3 +97,69 @@ export const UsersIcon = <M>(h: Html.H<M>) =>
     h.path.attrs({ d: "M22 21v-2a4 4 0 0 0-3-3.87" }),
     h.path.attrs({ d: "M16 3.13a4 4 0 0 1 0 7.75" }),
   );
+
+export const PencilIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({
+      d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+    }),
+    h.path.attrs({ d: "m15 5 4 4" }),
+  );
+
+export const TrashIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "M3 6h18" }),
+    h.path.attrs({ d: "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" }),
+    h.path.attrs({ d: "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" }),
+    h.path.attrs({ d: "M10 11v6M14 11v6" }),
+  );
+
+export const RefreshIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" }),
+    h.path.attrs({ d: "M21 3v5h-5" }),
+    h.path.attrs({ d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" }),
+    h.path.attrs({ d: "M8 16H3v5" }),
+  );
+
+export const ImageIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.rect.attrs({ width: "18", height: "18", x: "3", y: "3", rx: "2" }),
+    h.circle.attrs({ cx: "9", cy: "9", r: "2" }),
+    h.path.attrs({ d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" }),
+  );
+
+export const BanIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
+    h.path.attrs({ d: "m4.9 4.9 14.2 14.2" }),
+  );
+
+export const CubeIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({
+      d: "M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z",
+    }),
+    h.path.attrs({ d: "m3.3 7 8.7 5 8.7-5" }),
+    h.path.attrs({ d: "M12 22V12" }),
+  );
+
+export const InboxIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "M22 12h-6l-2 3h-4l-2-3H2" }),
+    h.path.attrs({
+      d: "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+    }),
+  );
+
+export const UserIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" }),
+    h.circle.attrs({ cx: "12", cy: "7", r: "4" }),
+  );
+
+export const CodeIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "m16 18 6-6-6-6" }),
+    h.path.attrs({ d: "m8 6-6 6 6 6" }),
+  );

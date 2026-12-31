@@ -21,6 +21,8 @@ export const MenuButton = Html.component({
     label: Schema.String,
     /** Three dots, for next to other buttons or in a row. */
     isSmall: Schema.optional(Schema.Boolean),
+    /** Red, for what can't be undone. */
+    isDangerous: Schema.optional(Schema.Boolean),
     items: Schema.Array(
       Schema.Struct({
         value: Schema.String,
@@ -39,7 +41,7 @@ export const MenuButton = Html.component({
     Picked: ($, message) => $.set({ isOpen: false }).emit(message),
   },
   view: (h, { isOpen }) => {
-    const { isSmall, items, label } = h.props;
+    const { isDangerous, isSmall, items, label } = h.props;
     return Menu(h, {
       props: { open: isOpen, items, align: "end" },
       onEmit: {
@@ -62,7 +64,11 @@ export const MenuButton = Html.component({
                 .children(MoreIcon(h).class("size-4"))
             : menu
                 .trigger({
-                  element: h.button.class(buttonClass({ variant: "ghost" })),
+                  element: h.button.class(
+                    buttonClass({
+                      variant: isDangerous === true ? "danger" : "ghost",
+                    }),
+                  ),
                 })
                 .children(label, ChevronDownIcon(h).class("size-4")),
           menu.positioner(h.div).children(
@@ -72,7 +78,7 @@ export const MenuButton = Html.component({
                   .item({
                     element: h.div.class(
                       optionClass,
-                      isDangerous === true && "text-destructive",
+                      isDangerous === true && "text-danger",
                     ),
                     value,
                   })
