@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 
 import { CachePolicy } from "@runeprofile/contract/cache-policy";
+import { WholeNumberParam } from "@runeprofile/contract/paging";
 
 import { parameters } from "../public/documentation.ts";
 import { BadRequest, NotFound, withCode } from "../public/errors.ts";
@@ -54,7 +55,7 @@ export class PublicDropRatesGroup extends HttpApiGroup.make("dropRates")
       }),
     ),
     HttpApiEndpoint.get("ofItem", "/drop-rates/:itemId", {
-      params: { itemId: Schema.Int },
+      params: { itemId: WholeNumberParam },
       success: ItemDropRates,
       error: [withCode(BadRequest), withCode(NotFound)],
     })
