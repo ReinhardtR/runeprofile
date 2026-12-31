@@ -2,7 +2,12 @@ import { Array, Context, Effect, Layer, Option } from "effect";
 import { Headers, type HttpServerRequest } from "effect/http";
 
 type Name =
-  "search" | "customize" | "public" | "publicWithKey" | "publicPartner";
+  | "search"
+  | "customize"
+  | "plugin"
+  | "public"
+  | "publicWithKey"
+  | "publicPartner";
 
 const groupsOf = (part: string) => (part === "" ? [] : part.split(":"));
 

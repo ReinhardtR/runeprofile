@@ -278,6 +278,7 @@ export const envOf = (
     BUCKET,
     SEARCH_RATE_LIMIT: limiter("search"),
     CUSTOMIZE_RATE_LIMIT: limiter("customize"),
+    PLUGIN_RATE_LIMIT: limiter("plugin"),
     V1_RATE_LIMIT: limiter("v1"),
     V1_RATE_LIMIT_KEYED: limiter("v1 keyed"),
     V1_RATE_LIMIT_PARTNER: limiter("v1 partner"),

@@ -238,6 +238,7 @@ const Outside = Layer.unwrap(
       RateLimiters.layer({
         search: noLimit,
         customize: noLimit,
+        plugin: noLimit,
         public: noLimit,
         publicWithKey: noLimit,
         publicPartner: noLimit,

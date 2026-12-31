@@ -2,7 +2,10 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 
-import { RateLimitPolicy } from "@runeprofile/contract/rate-limit-policy";
+import {
+  RateLimitPolicy,
+  RefusesTooMany,
+} from "@runeprofile/contract/rate-limit-policy";
 import { RateLimitExceeded, withCode } from "@runeprofile/contract/site/errors";
 import { SiteApi } from "@runeprofile/contract/site/site-api";
 
@@ -15,6 +18,7 @@ import { BodyLimit } from "../platform/body-limit.ts";
 import { EdgeCache } from "../platform/edge-cache.ts";
 import { Issues, answerFailures } from "../platform/failures.ts";
 import { RateLimiters, addressOf } from "../platform/rate-limiters.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { PatreonGroup } from "../supporters/patreon-api.ts";
 
 const message = Schema.String.pipe(
@@ -68,10 +72,15 @@ export class RateLimits extends HttpApiMiddleware.Service<RateLimits>()(
         const limiter = Context.get(endpoint.annotations, RateLimitPolicy);
         if (limiter === null) return answer;
         return Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest;
-          return (yield* limiters.allows(limiter, addressOf(request)))
-            ? yield* answer
-            : yield* new RateLimitExceeded();
+          const visitor = addressOf(yield* HttpServerRequest.HttpServerRequest);
+          // Our own website, for a page that it makes for someone.
+          if (visitor === "") return yield* answer;
+          if (yield* limiters.allows(limiter, visitor)) return yield* answer;
+          if (Context.get(endpoint.annotations, RefusesTooMany)) {
+            return yield* new RateLimitExceeded();
+          }
+          yield* addToLog({ over_rate_limit: true });
+          return yield* answer;
         });
       });
     }),

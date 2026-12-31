@@ -13,6 +13,7 @@ import { Activity } from "@runeprofile/domain/activity";
 import { MAX_SKILL_XP } from "@runeprofile/runescape/skills";
 
 import { isStorable } from "../paging.ts";
+import { RateLimitPolicy, RefusesTooMany } from "../rate-limit-policy.ts";
 import {
   AccountNotFound,
   ActivityNotFound,
@@ -177,7 +178,10 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
       created: Schema.Boolean,
     }),
     error: [withCode(Banned), withCode(NotRealGame), withCode(Unverified)],
-  }).annotate(HttpIncomingMessage.MaxBodySize, MAX_SYNC_SIZE),
+  })
+    .annotate(HttpIncomingMessage.MaxBodySize, MAX_SYNC_SIZE)
+    // The plugin keeps what it couldn't send for its next sync.
+    .annotate(RateLimitPolicy, "plugin"),
 
   /** Right before someone shows their log in the chat. */
   HttpApiEndpoint.post("bossRecords", "/profiles/boss-records", {
@@ -188,7 +192,8 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
     }),
     success: answer("Boss records updated"),
     error: [withCode(Banned), withCode(AccountNotFound)],
-  }),
+    // A sync brings them too.
+  }).annotate(RateLimitPolicy, "plugin"),
 
   HttpApiEndpoint.post(
     "setDefaultClogPage",
@@ -207,7 +212,9 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
     }),
     success: answer("Activities added successfully"),
     error: [withCode(Banned), withCode(AccountNotFound)],
-  }),
+  })
+    .annotate(RateLimitPolicy, "plugin")
+    .annotate(RefusesTooMany, false),
 
   HttpApiEndpoint.delete(
     "deleteActivity",

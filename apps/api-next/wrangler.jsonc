@@ -119,5 +119,15 @@
         "period": 60,
       },
     },
+    {
+      // Per-IP limit on what the plugin sends. A player sends a few a minute at
+      // most, but many can share an address.
+      "name": "PLUGIN_RATE_LIMIT",
+      "namespace_id": "1006",
+      "simple": {
+        "limit": 120,
+        "period": 60,
+      },
+    },
   ],
 }
