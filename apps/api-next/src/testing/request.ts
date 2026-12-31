@@ -20,8 +20,8 @@ export const asRequest = <A, E, R>(handle: Effect.Effect<A, E, R>) =>
     const background = yield* Effect.provide(Background.make, context);
     const answer = yield* handle.pipe(
       Effect.provide(Context.add(context, Background.Background, background)),
+      Effect.ensuring(background.done),
     );
-    yield* background.done;
     return { answer, logged };
   }).pipe(Effect.scoped);
 

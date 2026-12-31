@@ -12,6 +12,7 @@ export * from "./combat-achievements.ts";
 export * from "./cosmetics.ts";
 export * from "./drop-luck.ts";
 export * from "./drop-rates.ts";
+export * from "./fake-profile-report.ts";
 export * from "./frontpage-event.ts";
 export * from "./hiscores.ts";
 export * from "./history-metrics.ts";

@@ -63,6 +63,12 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^row player_history: extra/,
   },
   {
+    reason: "The message about a fake profile says more",
+    scenario: "a profile from a private server",
+    kind: /^fake, the (first|fourth) time$/,
+    what: /^call\[\]\.body\.embeds\[\]\.(description: nothing -> |fields(: \d -> 11 items|\[\]\.(name|value): )).*api\/webhooks\/owner"/,
+  },
+  {
     reason: "Who gets their name in a circle keeps their model",
     kind: /^circle, the last$/,
     what: /^file: "file delete" -> /,

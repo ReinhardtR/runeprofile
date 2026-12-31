@@ -1,9 +1,20 @@
-import { Config, Context, Effect, Layer, Option, Redacted } from "effect";
+import {
+  Config,
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+} from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import type { FakeSign } from "@runeprofile/domain/bans";
-import { FAKE_SIGNS } from "@runeprofile/runescape/bans";
+import { HARDCORE_MAIN_ACCOUNT_TYPE_ID } from "@runeprofile/runescape/account-types";
 import type { SupportTier } from "@runeprofile/runescape/cosmetics";
+import {
+  type FakeProfile,
+  describeFakeProfile,
+} from "@runeprofile/runescape/fake-profile-report";
 
 const TIER_NAMES: Record<SupportTier, string> = {
   supporter: "Supporter",
@@ -12,16 +23,36 @@ const TIER_NAMES: Record<SupportTier, string> = {
 
 const BANS_PAGE = "https://admin.runeprofile.com/bans";
 
+/** Discord ends a link at the first bracket. */
+const link = (text: string, url: string) =>
+  `[${text}](${url.replace(/[()]/g, (bracket) => (bracket === "(" ? "%28" : "%29"))})`;
+
+const profileUrl = (username: string) =>
+  `https://runeprofile.com/${encodeURIComponent(username)}`;
+
+const linksOf = (username: string, profile: FakeProfile) =>
+  [
+    link(
+      "Hiscores",
+      `https://secure.runescape.com/m=hiscore_oldschool${profile.accountType === HARDCORE_MAIN_ACCOUNT_TYPE_ID ? "_hardcore_mains" : ""}/hiscorepersonal?user1=${encodeURIComponent(username)}`,
+    ),
+    ...(profile.sameNameUpdatedAt
+      ? [link("Profile with this name", profileUrl(username))]
+      : []),
+  ].join(" · ");
+
 /** Names are typed by others, so they can't bring links or formatting. */
 const plain = (text: string) =>
   text
     .trim()
-    .slice(0, 100)
+    .slice(0, 200)
     .replace(/[\\*_~`|<>[\]()#:]/g, "\\$&");
 
 interface News {
   readonly title: string;
   readonly url?: string;
+  /** Sent as it is, so never with text of others. */
+  readonly description?: string;
   readonly fields: { readonly [name: string]: string };
 }
 
@@ -43,11 +74,13 @@ export class OwnerNews extends Context.Service<
     ) => Effect.Effect<void>;
     readonly refusedProfile: (
       username: string,
-      why: { readonly sign: FakeSign; readonly isOnHiscores: boolean },
+      profile: FakeProfile,
+      next: string,
     ) => Effect.Effect<void>;
     readonly automaticBan: (
       username: string,
-      sign: FakeSign,
+      profile: FakeProfile,
+      daysRefused: number,
     ) => Effect.Effect<void>;
   }
 >()("runeprofile/OwnerNews") {
@@ -74,6 +107,7 @@ export class OwnerNews extends Context.Service<
                 {
                   title: news.title,
                   url: news.url,
+                  description: news.description,
                   fields: Object.entries(news.fields).map(([name, value]) => ({
                     name,
                     value: plain(value),
@@ -118,25 +152,31 @@ export class OwnerNews extends Context.Service<
         patreonConnected: (username, tier) =>
           tellOwner({
             title: "Patreon connected to a profile",
-            url: `https://runeprofile.com/${encodeURIComponent(username)}`,
+            url: profileUrl(username),
             fields: { Profile: username, Tier: TIER_NAMES[tier] },
           }),
-        refusedProfile: (username, { sign, isOnHiscores }) =>
-          tellOwner({
-            title: "New profile refused, it looks fake",
-            url: BANS_PAGE,
-            fields: {
-              Name: username,
-              Sign: FAKE_SIGNS[sign],
-              Hiscores: isOnHiscores ? "Known, with other XP" : "Unknown name",
-            },
-          }),
-        automaticBan: (username, sign) =>
-          tellOwner({
-            title: "Account banned, it kept looking fake",
-            url: BANS_PAGE,
-            fields: { Name: username, Sign: FAKE_SIGNS[sign] },
-          }),
+        refusedProfile: Effect.fn("OwnerNews.refusedProfile")(
+          function* (username, profile, next) {
+            const now = yield* DateTime.nowAsDate;
+            yield* tellOwner({
+              title: "New profile refused, it looks fake",
+              url: BANS_PAGE,
+              description: `${linksOf(username, profile)}\n${next}`,
+              fields: { Name: username, ...describeFakeProfile(profile, now) },
+            });
+          },
+        ),
+        automaticBan: Effect.fn("OwnerNews.automaticBan")(
+          function* (username, profile, daysRefused) {
+            const now = yield* DateTime.nowAsDate;
+            yield* tellOwner({
+              title: "Account banned, it kept looking fake",
+              url: BANS_PAGE,
+              description: `${linksOf(username, profile)}\nRefused on ${daysRefused} different days. Can be undone on the bans page.`,
+              fields: { Name: username, ...describeFakeProfile(profile, now) },
+            });
+          },
+        ),
       });
     }),
   );

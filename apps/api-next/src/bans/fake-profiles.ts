@@ -1,13 +1,16 @@
-import { Array, Context, Effect, Layer, Option } from "effect";
+import { Array, Context, DateTime, Effect, Layer, Option } from "effect";
 
 import { NotRealGame, Unverified } from "@runeprofile/contract/site/errors";
+import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
 import { fakeSignOf } from "@runeprofile/domain/fake-profiles";
 import { isOnHiscores } from "@runeprofile/domain/hiscores";
 import type { Numbers } from "@runeprofile/domain/progress";
+import type { FakeProfile } from "@runeprofile/runescape/fake-profile-report";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
 
 import { Hiscores } from "../hiscores/hiscores.ts";
+import * as NamesSql from "../names/names-sql.ts";
 import { OwnerNews } from "../owner-news/owner-news.ts";
 import { Background } from "../platform/background.ts";
 import * as BansSql from "./bans-sql.ts";
@@ -19,6 +22,8 @@ interface NewProfile {
   readonly accountType: number;
   readonly skills: Numbers;
   readonly quests: Numbers;
+  readonly items: Numbers;
+  readonly clan?: { readonly name: string | null } | undefined;
 }
 
 /** Before those, a real player gets the time to show up as one. */
@@ -48,6 +53,7 @@ export class FakeProfiles extends Context.Service<
     FakeProfiles,
     Effect.gen(function* () {
       const queries = yield* BansSql.make;
+      const names = yield* NamesSql.make;
       const hiscores = yield* Hiscores;
       const bans = yield* Bans;
       const ownerNews = yield* OwnerNews;
@@ -82,6 +88,31 @@ export class FakeProfiles extends Context.Service<
           sign,
           isOnHiscores: entries.length > 0,
         });
+        const tell = (news: (profile: FakeProfile) => Effect.Effect<void>) =>
+          names.findHolder({ name: username, except: id }).pipe(
+            Effect.map(
+              Option.match({
+                onNone: () => null,
+                onSome: ({ updatedAt }) =>
+                  DateTime.toDate(Timestamp.toDateTime(updatedAt)),
+              }),
+            ),
+            // They are only told of once, so rather without it than never.
+            Effect.catchCause((cause) =>
+              Effect.as(
+                Effect.logError("Looking up a refused name", cause),
+                undefined,
+              ),
+            ),
+            Effect.flatMap((sameNameUpdatedAt) =>
+              news({
+                ...profile,
+                sign,
+                hiscores: entries[0] ?? null,
+                sameNameUpdatedAt,
+              }),
+            ),
+          );
         const background = yield* Background;
         const staysFake =
           !refusal.isAllowed &&
@@ -100,15 +131,22 @@ export class FakeProfiles extends Context.Service<
             .pipe(Effect.orDie);
           yield* background.run(
             "Telling of a ban",
-            ownerNews.automaticBan(username, sign),
+            tell((report) =>
+              ownerNews.automaticBan(username, report, refusal.days),
+            ),
           );
         } else if (Option.isNone(before)) {
           yield* background.run(
             "Telling of a refused profile",
-            ownerNews.refusedProfile(username, {
-              sign,
-              isOnHiscores: entries.length > 0,
-            }),
+            tell((report) =>
+              ownerNews.refusedProfile(
+                username,
+                report,
+                entries.length > 0
+                  ? "Gets a profile once it syncs normal data. Never banned by itself, because the hiscores know the name."
+                  : `Gets a profile once it syncs normal data. Banned if this happens on ${MIN_DAYS_REFUSED} different days, at least ${MIN_DAYS_SINCE_FIRST} days after today.`,
+              ),
+            ),
           );
         }
         return yield* new NotRealGame();
