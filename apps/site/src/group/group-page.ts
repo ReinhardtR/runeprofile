@@ -164,7 +164,7 @@ export const GroupPage = Html.component({
           Layout(h, {
             id: PAGE_ID,
             title: Title(h, group),
-            scene: GroupScene(h, group.members),
+            scene: GroupScene(h, { props: { members: group.members } }),
             log: GroupLogInTurn(h, {
               props: { members: group.members, pageName: search.page },
             }),

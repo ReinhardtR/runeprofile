@@ -1,9 +1,10 @@
 import { Cause, Effect, Option } from "effect";
 
 import { Models } from "../api/models.ts";
+import { loadCode } from "../browser/load-code.ts";
 
 const parse = Effect.fnUntraced(function* (bytes: ArrayBuffer) {
-  const { loadModel } = yield* Effect.tryPromise(
+  const { loadModel } = yield* loadCode(
     () => import("@runeprofile/model-renderer"),
   );
   // A copy, since sorting a shown model rewrites its bytes in place.

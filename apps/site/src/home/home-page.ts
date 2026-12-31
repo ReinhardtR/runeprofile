@@ -5,7 +5,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { FRONTPAGE_EVENT } from "@runeprofile/runescape/frontpage-event";
 
 import { Models } from "../api/models.ts";
-import { brokenPage, page } from "../browser/page.ts";
+import { brokenPart, page } from "../browser/page.ts";
 import { whenNear } from "../browser/when-near.ts";
 import { Footer } from "../layout/footer.ts";
 import { canonical } from "../layout/head.ts";
@@ -82,11 +82,11 @@ export const HomePage = Html.component({
             .ref(Example)
             .class("flex min-h-screen")
             .children(
-              ExampleProfile(h, { fallback: brokenPage(h, ExampleProfile) }),
+              ExampleProfile(h, { fallback: brokenPart(h, ExampleProfile) }),
             ),
           h.div
             .id(CLAN_ID)
-            .children(ExampleClan(h, { fallback: brokenPage(h, ExampleClan) })),
+            .children(ExampleClan(h, { fallback: brokenPart(h, ExampleClan) })),
         ),
         Footer(h),
       );

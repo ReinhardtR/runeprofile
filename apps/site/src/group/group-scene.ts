@@ -1,10 +1,12 @@
 import { Effect, Schema, Stream } from "effect";
-import { Mount } from "effect/ui";
-import { type Html, HtmlMount } from "effect/ui/html";
+import { Mount, UiSchema } from "effect/ui";
+import { Html, HtmlMount } from "effect/ui/html";
 
-import type { GroupMember } from "@runeprofile/contract/site/groups";
+import { GroupMember } from "@runeprofile/contract/site/groups";
 
+import { loadCode } from "../browser/load-code.ts";
 import { observeSize } from "../browser/observe.ts";
+import { MissingPart } from "../browser/page.ts";
 import { GameIcon } from "../components/game-icon.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
 import { AppRoute } from "../routes.ts";
@@ -18,7 +20,7 @@ const drawGroup = Effect.fnUntraced(function* (
   const [models, { createGroupStage }] = yield* Effect.all(
     [
       Effect.forEach(usernames, loadPlayer, { concurrency: "unbounded" }),
-      Effect.tryPromise(() => import("../scene/group-stage.ts")),
+      loadCode(() => import("../scene/group-stage.ts")),
     ],
     { concurrency: "unbounded" },
   );
@@ -37,61 +39,77 @@ const drawGroup = Effect.fnUntraced(function* (
   );
 });
 
+/** Ends when its code can't be loaded. */
 export const DrawGroup = Mount.make(
   "DrawGroup",
   { args: { usernames: Schema.Array(Schema.String) } },
   (canvas: HTMLCanvasElement, { usernames }) =>
     drawGroup(canvas, usernames).pipe(
+      Effect.catchTag("CodeMissing", (error) => Effect.succeed(error)),
       Effect.catchCause((cause) =>
         Effect.logWarning("Showing no group", cause),
       ),
-      // The names are links, so they show without the group too.
-      Effect.andThen(
-        Effect.sync(() => {
-          canvas.dataset.loaded = "";
-        }),
-      ),
-      Effect.andThen(Effect.never),
+      Effect.flatMap((missing) => {
+        // The names are links, so they show without the group too.
+        canvas.dataset.loaded = "";
+        return missing ? Effect.void : Effect.never;
+      }),
     ),
 );
 
+const Message = UiSchema.TaggedEnum({ MissedCode: {} });
+
 /** All members next to each other. Their names come along with the models. */
-export const GroupScene = <M>(
-  h: Html.H<M>,
-  members: ReadonlyArray<GroupMember>,
-) =>
-  h.div.class("relative size-full").children(
-    h.canvas
-      .class("peer absolute inset-0 size-full")
-      .attr("aria-hidden", "true")
-      .onMount(
-        DrawGroup({ usernames: members.map(({ username }) => username) }),
-      ),
-    h.div
-      .class(
-        "absolute inset-x-0 top-4 z-20 hidden justify-center gap-x-6 peer-data-loaded:flex",
-      )
-      .children(
-        members.map(({ username, accountType, perks }, index) => {
-          // Brings the names closer to above the characters.
-          const fromCenter = index - (members.length - 1) / 2;
-          const shift = (fromCenter / members.length) * 40;
-          return h.a
-            .key(username)
-            .attr("href", AppRoute.Profile.href({ params: { username } }))
-            .class(
-              "flex cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-md border border-border bg-background/80 px-3 py-1.5 font-runescape text-lg font-bold solid-text-shadow hover:underline",
-            )
-            .style({ transform: `translateX(${shift}%)` })
-            .children(
-              GameIcon(h, {
-                src: accountTypeIcon(accountType.key),
-                alt: accountType.name,
-                size: 18,
-                class: "drop-shadow-solid",
-              }),
-              SupporterName(h, { username, perks, class: "text-osrs-white" }),
-            );
-        }),
-      ),
-  );
+export const GroupScene = Html.component({
+  name: "GroupScene",
+  props: Schema.Struct({ members: Schema.Array(GroupMember) }),
+  model: Schema.Struct({ isCodeMissing: Schema.Boolean }),
+  message: Message,
+}).make({
+  init: () => ({ isCodeMissing: false }),
+  update: { MissedCode: () => ({ isCodeMissing: true }) },
+  view: (h, { isCodeMissing }) => {
+    const { members } = h.props;
+    const usernames = members.map(({ username }) => username);
+    return h.div.class("relative size-full").children(
+      isCodeMissing
+        ? h.div
+            .class("peer absolute inset-0")
+            .attr("data-loaded", "")
+            .children(MissingPart(h))
+        : h.canvas
+            .class("peer absolute inset-0 size-full")
+            .attr("aria-hidden", "true")
+            .onMount(
+              Mount.map(DrawGroup({ usernames }), () => Message.MissedCode()),
+            ),
+      h.div
+        .class(
+          "absolute inset-x-0 top-4 z-20 hidden justify-center gap-x-6 peer-data-loaded:flex",
+        )
+        .children(
+          members.map(({ username, accountType, perks }, index) => {
+            // Brings the names closer to above the characters.
+            const fromCenter = index - (members.length - 1) / 2;
+            const shift = (fromCenter / members.length) * 40;
+            return h.a
+              .key(username)
+              .attr("href", AppRoute.Profile.href({ params: { username } }))
+              .class(
+                "flex cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-md border border-border bg-background/80 px-3 py-1.5 font-runescape text-lg font-bold solid-text-shadow hover:underline",
+              )
+              .style({ transform: `translateX(${shift}%)` })
+              .children(
+                GameIcon(h, {
+                  src: accountTypeIcon(accountType.key),
+                  alt: accountType.name,
+                  size: 18,
+                  class: "drop-shadow-solid",
+                }),
+                SupporterName(h, { username, perks, class: "text-osrs-white" }),
+              );
+          }),
+        ),
+    );
+  },
+});
