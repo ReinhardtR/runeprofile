@@ -50,7 +50,7 @@ export const SmallItem = <M>(
 
 export const KILLS_ICON = miscIcon("combat");
 export const XP_ICON = skillsIcon;
-export const skillPicture = (name: string) => skillIcon(name.toLowerCase());
+const skillPicture = (name: string) => skillIcon(name.toLowerCase());
 export const logPicture = (slots: number) => clogRankIcon(clogRankAt(slots));
 
 /** An item that says something for each part of the log. Clues have their own. */

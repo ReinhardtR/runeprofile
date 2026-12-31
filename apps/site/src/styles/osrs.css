@@ -277,8 +277,7 @@
   }
 }
 
-.shimmer-bar,
-.shimmer-bar-progress {
+.shimmer-bar {
   background: linear-gradient(
     120deg,
     #ffffff,
@@ -289,19 +288,4 @@
   );
   background-size: 300% 300%;
   animation: shimmer 3s infinite linear;
-}
-
-.shimmer-bar-progress::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.45) 0%,
-    rgba(0, 0, 0, 0.2) 20%,
-    transparent 45%,
-    transparent 55%,
-    rgba(0, 0, 0, 0.2) 80%,
-    rgba(0, 0, 0, 0.45) 100%
-  );
 }
