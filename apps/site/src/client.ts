@@ -5,6 +5,7 @@ import { BrowserRouter, HtmlHydrate } from "effect/ui/html";
 
 import { App } from "./app.ts";
 import { browserStore } from "./browser/storage.ts";
+import { ErrorPage } from "./layout/error-page.ts";
 import { AppRoute } from "./routes.ts";
 import { preloadSearch } from "./search/search-launcher.ts";
 
@@ -22,10 +23,10 @@ const Main = Layer.effectDiscard(
       Router.props(AppRoute),
       app,
       JSON.parse(state.textContent),
+      { fallback: (_, h) => ErrorPage(h) },
     );
     // Parts of the front page wait until someone scrolls to them.
     yield* root.adopted.pipe(Effect.timeoutOption("3 seconds"));
-    performance.mark("hydrated");
     // Only when nothing else has to run.
     yield* Effect.yieldNowWith(1);
     yield* Effect.tryPromise(preloadSearch).pipe(Effect.ignore());
