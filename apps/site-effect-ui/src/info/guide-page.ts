@@ -239,7 +239,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         ),
       ),
       Paragraph(h)
-        .class("text-sm italic")
+        .class("text-sm leading-5! italic")
         .children(
           "The button lives inside the Collection Log window so the plugin can read its data as you sync.",
         ),

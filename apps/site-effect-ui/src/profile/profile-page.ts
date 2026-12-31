@@ -63,14 +63,10 @@ export const ProfilePage = Html.component({
       }
       return AsyncResult.builder(h.queries.profile)
         .onSuccess((profile) => {
-          const panels = h.div
-            .class("profile-scale flex w-full min-w-0")
-            .children(
-              ProfileView(h, {
-                props: { profile, search },
-                onEmit: (event) => event,
-              }),
-            );
+          const panels = ProfileView(h, {
+            props: { profile, search, isScaled: true },
+            onEmit: (event) => event,
+          });
           return h.div.children(
             // A grid, so the rail has its width before it has arrived.
             h.div

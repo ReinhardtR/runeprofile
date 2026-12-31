@@ -79,7 +79,7 @@ export const HomePage = Html.component({
           h.div
             .id(PROFILE_ID)
             .ref(Example)
-            .class("min-h-screen")
+            .class("flex min-h-screen")
             .children(ExampleProfile(h, {})),
           h.div.id(CLAN_ID).children(ExampleClan(h, {})),
         ),

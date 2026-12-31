@@ -44,6 +44,7 @@ const Panels = (
   h: Html.H<typeof Message.Type>,
   profile: Profile,
   search: ProfileSearch,
+  isScaled: boolean,
 ) => {
   const tab = search.tab ?? "skills";
   const filters = filtersOf(search);
@@ -53,6 +54,7 @@ const Panels = (
     .class(
       "flex w-full min-w-0 flex-col items-center justify-center gap-8 py-16 xl:flex-row xl:gap-4",
     )
+    .class(isScaled && "profile-scale")
     .children(
       h.div.class("flex flex-wrap justify-center gap-4 xl:flex-col").children(
         CharacterCardInTurn(h, { props: { profile } }),
@@ -108,7 +110,12 @@ export const ProfileViewEvents = UiSchema.TaggedEnum({
 /** The panels of a profile, wherever its search is kept. */
 export const ProfileView = Html.component({
   name: "ProfileView",
-  props: Schema.Struct({ profile: Profile, search: ProfileSearch }),
+  props: Schema.Struct({
+    profile: Profile,
+    search: ProfileSearch,
+    // Larger on a big window, for the page that is only a profile.
+    isScaled: Schema.optionalKey(Schema.Boolean),
+  }),
   model: Schema.Null,
   message: Message,
   events: ProfileViewEvents,
@@ -120,5 +127,6 @@ export const ProfileView = Html.component({
         change: searchChange(message, $.props.search),
       }),
     ),
-  view: (h) => Panels(h, h.props.profile, h.props.search),
+  view: (h) =>
+    Panels(h, h.props.profile, h.props.search, h.props.isScaled ?? false),
 });
