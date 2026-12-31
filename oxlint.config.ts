@@ -122,6 +122,8 @@ export default defineConfig({
         "typescript/consistent-type-assertions": "off",
         "effecttsgo/global-date": "off",
         "effecttsgo/sql-tagged-row-type-to-sql-schema": "off",
+        // The constructors of a component's own messages are private to it.
+        "runeprofile/prefer-message-constructor": "off",
       },
     },
   ],

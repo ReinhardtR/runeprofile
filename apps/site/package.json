@@ -11,7 +11,8 @@
     "dev": "vite dev --port=3002",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:timings": "for flush in first last 1 2 3; do echo EFFECT_UI_TEST_FLUSH=$flush; EFFECT_UI_TEST_FLUSH=$flush vitest run || exit 1; done"
   },
   "dependencies": {
     "@runeprofile/contract": "workspace:*",
