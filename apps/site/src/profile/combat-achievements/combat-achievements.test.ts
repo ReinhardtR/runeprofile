@@ -1,0 +1,33 @@
+import { layer } from "@effect/vitest";
+import { Effect, Layer } from "effect";
+import { KeyValueStore } from "effect/persistence";
+import { Router } from "effect/ui";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
+
+import { App } from "../../app.ts";
+import { AppRoute } from "../../routes.ts";
+import { exampleSite } from "../../testing/example-site.ts";
+import { fakeApi } from "../../testing/fake-api.ts";
+
+const page = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: "/Example?ca-panel=cas" }),
+  fakeApi(exampleSite),
+  KeyValueStore.layerMemory,
+).pipe(Layer.provideMerge(TestHost.layer()));
+
+const firstTask = HtmlLocator.role("button", { name: /^Noxious Foe/ });
+
+layer(page)("the combat tasks", (it) => {
+  it.effect("are a new list with other filters, from the top", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+      yield* play.click(firstTask);
+      yield* play.expect(firstTask).toHaveAttribute("aria-expanded", "true");
+
+      yield* play.click(HtmlLocator.role("combobox", { name: "Completed" }));
+      yield* play.click(HtmlLocator.role("option", { name: "Incomplete" }));
+      yield* play.expect(firstTask).toHaveAttribute("aria-expanded", "false");
+    }),
+  );
+});

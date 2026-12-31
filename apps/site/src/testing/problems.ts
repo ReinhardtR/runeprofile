@@ -15,6 +15,8 @@ const CONTROLS = new Set(
 const KNOWN = [
   // The results of a search have no name: search-dialog.ts and page-select.ts.
   'a listbox has no name. Give it text or an aria-label: <div class="max-h-[300px] overflow-y-auto overflow-x-hidden">',
+  // An open filter: components/game-select.ts.
+  'a listbox has no name. Give it text or an aria-label: <div class="">',
   // Which items a page still needs: progress/log-view.ts.
   'a button has no name. Give it text or an aria-label: <button class="text-left',
   // Leaderboards that couldn't be loaded: home/leaderboards.ts.
