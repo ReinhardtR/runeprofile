@@ -92,6 +92,20 @@ layer(Site, { excludeTestServices: true })("the search", (it) => {
     }),
   );
 
+  it.effect("says nothing of results before it has them", () =>
+    Effect.gen(function* () {
+      yield* openSearch;
+      const said = new Set([dialog()?.textContent]);
+      yield* typeName;
+      yield* eventually(() => {
+        const text = dialog()?.textContent;
+        said.add(text);
+        return text?.includes(username) || null;
+      });
+      assert.deepStrictEqual([...said], ["", "Searching", username]);
+    }),
+  );
+
   it.effect("doesn't open again when Enter is pressed twice", () =>
     Effect.gen(function* () {
       const opener = yield* openSearch;

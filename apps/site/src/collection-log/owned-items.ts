@@ -1,6 +1,7 @@
 import { Predicate } from "effect";
 
 import type { Profile } from "@runeprofile/contract/site/profiles";
+import { isLogOpened } from "@runeprofile/domain/opened-log";
 import {
   COLLECTION_LOG_ITEM_IDS,
   COLLECTION_LOG_TABS,
@@ -21,37 +22,26 @@ export interface Progress {
   readonly total: number;
 }
 
-// The API uses the same numbers to leave imports out of the activities
-// (apps/api/src/lib/activity-log/check-activity-events.ts).
-const IMPORT_MAX_OWNED_BEFORE = 10;
-const IMPORT_MIN_SIZE = 10;
-
-/**
- * When whole logs were imported at once, rather than obtained. Items of one
- * sync share their `createdAt`, and a sync is an import when it is large and the
- * player had next to nothing before it.
- */
-const importTimes = (items: Profile["items"]): ReadonlySet<string> => {
+/** When the log was opened for the first time, not when its items came in. */
+const openedAt = (items: Profile["items"]): ReadonlySet<string> => {
   const sizes = new Map<string, number>();
   for (const { createdAt } of items) {
     if (createdAt) sizes.set(createdAt, (sizes.get(createdAt) ?? 0) + 1);
   }
 
-  const imports = new Set<string>();
-  let owned = 0;
+  const opened = new Set<string>();
+  let itemsBefore = 0;
   for (const createdAt of Array.from(sizes.keys()).sort()) {
-    const size = sizes.get(createdAt) ?? 0;
-    if (owned < IMPORT_MAX_OWNED_BEFORE && size > IMPORT_MIN_SIZE) {
-      imports.add(createdAt);
-    }
-    owned += size;
+    const newItems = sizes.get(createdAt) ?? 0;
+    if (isLogOpened({ itemsBefore, newItems })) opened.add(createdAt);
+    itemsBefore += newItems;
   }
-  return imports;
+  return opened;
 };
 
 /** The items a player actually has, by id. */
 export const ownedItems = (items: Profile["items"]): OwnedItems => {
-  const imports = importTimes(items);
+  const opened = openedAt(items);
   return new Map(
     items
       .filter(({ quantity }) => quantity > 0)
@@ -60,7 +50,7 @@ export const ownedItems = (items: Profile["items"]): OwnedItems => {
         {
           quantity,
           obtainedAt:
-            createdAt && !imports.has(createdAt) ? createdAt : undefined,
+            createdAt && !opened.has(createdAt) ? createdAt : undefined,
         },
       ]),
   );

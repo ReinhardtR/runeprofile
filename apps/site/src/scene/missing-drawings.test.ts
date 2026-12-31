@@ -24,18 +24,23 @@ const NoModels = Layer.succeed(Models, {
   fallback: Effect.succeed(new ArrayBuffer()),
 });
 
+const draw = <Args, A, R>(
+  mount: Factory<Args, A, HTMLCanvasElement, R>,
+  args: NoInfer<Args>,
+) =>
+  run(mount, {
+    node: { dataset: {}, parentElement: {} } as HTMLCanvasElement,
+    args,
+    send: () => Effect.void,
+  }).pipe(Effect.scoped, Effect.timeoutOption("200 millis"));
+
 /** A drawing that fails takes the part of the page it is in along. */
 const outlives = <Args, A, R>(
   mount: Factory<Args, A, HTMLCanvasElement, R>,
   args: NoInfer<Args>,
 ) =>
   Effect.gen(function* () {
-    const canvas = { dataset: {}, parentElement: {} } as HTMLCanvasElement;
-    const end = yield* run(mount, {
-      node: canvas,
-      args,
-      send: () => Effect.void,
-    }).pipe(Effect.scoped, Effect.timeoutOption("200 millis"));
+    const end = yield* draw(mount, args);
     expect(Option.isNone(end)).toBe(true);
   }).pipe(Effect.provide(NoModels));
 
@@ -47,14 +52,17 @@ it.live("a page outlives a player whose code is gone", () =>
   }),
 );
 
-it.live("a page outlives a group whose code is gone", () =>
-  outlives(DrawGroup, { usernames: ["Example"] }),
-);
-
 it.live("a page outlives a portrait whose code is gone", () =>
   outlives(DrawPortrait, { username: "Example", yaw: 3.14 }),
 );
 
 it.live("a page outlives a frame whose code is gone", () =>
   outlives(DrawFrame, { theme: "default" as never, seed: "seed" }),
+);
+
+it.live("a group whose code is gone ends, so the page can say so", () =>
+  Effect.gen(function* () {
+    const end = yield* draw(DrawGroup, { usernames: ["Example"] });
+    expect(Option.isSome(end)).toBe(true);
+  }).pipe(Effect.provide(NoModels)),
 );

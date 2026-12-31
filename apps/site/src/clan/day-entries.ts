@@ -1,9 +1,9 @@
 import type { ClanActivity } from "@runeprofile/contract/site/clans";
 
 import { itemName } from "../activities/activity-picture.ts";
-import { thing } from "../activities/phrases.ts";
+import { linked, thing } from "../activities/phrases.ts";
 import { type Story, storyOf } from "../activities/stories.ts";
-import { abbreviated, withCommas } from "../format/numbers.ts";
+import { formatAmount, withCommas } from "../format/numbers.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
 
 export interface DayEntry {
@@ -19,18 +19,14 @@ const KIND_ORDER: ReadonlyArray<ClanActivity["type"]> = Object.values(
 /** Leaves out a legacy type that isn't shown anywhere. */
 export const isShown = ({ type }: ClanActivity) => KIND_ORDER.includes(type);
 
-const slotStory = (itemId: number, value: number | undefined): Story => {
-  const name = itemName(itemId);
-  return {
-    sentence: [
-      "Obtained ",
-      thing(name),
-      ...(value ? [" worth ", thing(`${withCommas(value)}\u00a0gp`)] : []),
-    ],
-    wikiPage: name,
-    ...(value && { label: abbreviated(value) }),
-  };
-};
+const slotStory = (itemId: number, value: number | undefined): Story => ({
+  sentence: [
+    "Obtained",
+    linked(itemName(itemId)),
+    ...(value ? ["worth", thing(`${withCommas(value)}\u00a0gp`)] : []),
+  ],
+  ...(value && { label: formatAmount(value) }),
+});
 
 /**
  * What a player did on a day. One drop can be a log slot, a pet and a big drop

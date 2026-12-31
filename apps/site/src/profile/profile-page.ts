@@ -12,7 +12,12 @@ import { AppRoute, ProfileRoute } from "../routes.ts";
 import { profileHead } from "./head.ts";
 import { NameContested } from "./name-contested.ts";
 import { PROFILE_END_ID } from "./profile-end.ts";
-import { PROFILE_ID, ProfileView, ProfileViewEvents } from "./profile-view.ts";
+import {
+  PROFILE_ID,
+  ProfileSkeleton,
+  ProfileView,
+  ProfileViewEvents,
+} from "./profile-view.ts";
 import {
   GetHiscores,
   GetProfile,
@@ -63,40 +68,43 @@ export const ProfilePage = Html.component({
       if (Option.isNone(playerIn(params))) {
         return PlayerNotFound(h, { username });
       }
-      return AsyncResult.builder(h.queries.profile)
-        .onSuccess((profile) => {
-          const panels = ProfileView(h, {
-            props: { profile, search, isScaled: true },
-            onEmit: (event) => event,
-          });
-          return h.div.children(
-            // A grid, so the rail has its width before it has arrived.
-            h.div
-              .class(
-                "relative grid min-h-screen grid-cols-[minmax(0,1fr)_4rem] overflow-x-clip",
-              )
-              .children(
-                profile.nameContested
-                  ? h.div
-                      .class("flex w-full min-w-0 flex-col")
-                      .children(NameContested(h, profile.username), panels)
-                  : panels,
-                SideRailInTurn(h, {
-                  props: {
-                    username: profile.username,
-                    accountTypeId: profile.accountType.id,
-                  },
-                }),
-              ),
-            // After the profile, not around it: Chrome stops waiting as soon as
-            // the element opens.
-            h.div.id(PROFILE_END_ID).attr("hidden", ""),
-            Footer(h),
-          );
-        })
+      const failure = AsyncResult.builder(h.queries.profile)
         .onErrorTag("AccountNotFound", () => PlayerNotFound(h, { username }))
         .onFailure((_, failure) => ProfileFailure(h, failure))
-        .orElse(() => h.div.class("min-h-screen"));
+        .orNull();
+      if (failure) return failure;
+
+      const profile = AsyncResult.getOrElse(h.queries.profile, () => undefined);
+      const panels = profile
+        ? ProfileView(h, {
+            props: { profile, search, isScaled: true },
+            onEmit: (event) => event,
+          })
+        : ProfileSkeleton(h);
+      return h.div.children(
+        // A grid, so the rail has its width before it has arrived.
+        h.div
+          .class(
+            "relative grid min-h-screen grid-cols-[minmax(0,1fr)_4rem] overflow-x-clip",
+          )
+          .children(
+            profile?.nameContested
+              ? h.div
+                  .class("flex w-full min-w-0 flex-col")
+                  .children(NameContested(h, profile.username), panels)
+              : panels,
+            SideRailInTurn(h, {
+              props: {
+                username: profile?.username ?? username,
+                accountTypeId: profile?.accountType.id,
+              },
+            }),
+          ),
+        // After the profile, not around it: Chrome stops waiting as soon as
+        // the element opens.
+        h.div.id(PROFILE_END_ID).attr("hidden", ""),
+        Footer(h),
+      );
     },
   })
   .pipe(

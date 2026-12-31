@@ -1,0 +1,21 @@
+import type { AppRoute } from "../routes.ts";
+
+/** An address of each page, and something the server has to put on it. */
+export const PAGES: Record<
+  AppRoute["_tag"],
+  readonly [url: string, text: string]
+> = {
+  Home: ["/", "The Fractured Archive"],
+  Guide: ["/info/guide", "RuneLite"],
+  DiscordBot: ["/info/discord-bot", "Discord"],
+  Aliases: ["/info/alias", "alias"],
+  Terms: ["/legal/terms", "Terms"],
+  Privacy: ["/legal/privacy", "Privacy"],
+  Customize: ["/customize", "Loading"],
+  CustomizeClan: ["/customize/clan", "Loading"],
+  Clan: ["/clan/The%20Pax", "The Pax"],
+  Group: ["/group/Example", "Activities"],
+  Progress: ["/Example/progress", "Total level"],
+  Profile: ["/Example", "Barrows Chests"],
+  NotFound: ["/a/b/c", "not found"],
+};

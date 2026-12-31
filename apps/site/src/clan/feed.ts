@@ -14,7 +14,7 @@ import { ListClanActivities } from "./queries.ts";
 
 const CARD = "divide-y divide-border/60 rounded-md border bg-card";
 
-export const FeedSkeleton = <M>(h: Html.H<M>) =>
+const FeedSkeleton = <M>(h: Html.H<M>) =>
   h.div.children(
     Skeleton(h).class("mb-2 h-4 w-32"),
     h.div

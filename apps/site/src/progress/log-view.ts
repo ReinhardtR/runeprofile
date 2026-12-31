@@ -3,7 +3,7 @@ import type { Html } from "effect/ui/html";
 import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
-import { formatNumber } from "./amounts.ts";
+import { formatNumber } from "../format/numbers.ts";
 import { Calendar } from "./calendar.ts";
 import { type DayRange, formatDay, formatFullDay, isWithin } from "./days.ts";
 import {

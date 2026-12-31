@@ -8,7 +8,7 @@ import { getCombatAchievementTierName } from "@runeprofile/runescape/combat-achi
 import { getKcBossName } from "@runeprofile/runescape/kc-milestones";
 import { QuestDifficulty, getQuestById } from "@runeprofile/runescape/quests";
 
-import { formatAmount, plural } from "./amounts.ts";
+import { formatAmount, plural } from "../format/numbers.ts";
 
 type ApiEvent = ProgressData["events"][number];
 

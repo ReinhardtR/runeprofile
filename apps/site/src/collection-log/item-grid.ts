@@ -1,3 +1,6 @@
+import { Effect } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import {
@@ -7,16 +10,39 @@ import {
 } from "@runeprofile/runescape";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
+import { lazyPart } from "../browser/lazy-part.ts";
 import { type Detail, DetailList } from "../components/detail-list.ts";
 import { newTab, wikiUrl } from "../components/external-links.ts";
 import { ItemIcon } from "../components/item-icon.ts";
 import { ScrollArea } from "../components/scroll-area.ts";
 import { Tips } from "../components/tips.ts";
 import { formatRelativeTime } from "../format/dates.ts";
-import { DropRates } from "./drop-rates.ts";
 import type { OwnedItem, OwnedItems } from "./owned-items.ts";
 
+/** A lot of numbers, and nobody on a phone sees them. */
+const DropRates = lazyPart("DropRates", () =>
+  import("./drop-rates.ts").then((module) => module.DropRates),
+);
+
+const LoadDropRates = Mount.make(
+  "LoadDropRates",
+  {},
+  Effect.fnUntraced(function* (grid: HTMLElement) {
+    const signal = yield* Effect.abortSignal;
+    for (const type of ["pointerover", "focusin"]) {
+      grid.addEventListener(type, DropRates.preload, { once: true, signal });
+    }
+    return yield* Effect.never;
+  }),
+);
+
 const itemName = (id: number) => COLLECTION_LOG_ITEMS[id] ?? "Unknown";
+
+/** With what the picture and the number on it say. */
+const itemLabel = (id: number, quantity: number) => {
+  if (quantity === 0) return `${itemName(id)}, missing`;
+  return quantity > 1 ? `${itemName(id)}, ${quantity}` : itemName(id);
+};
 
 type Atlas = ItemAtlasResult;
 
@@ -51,7 +77,15 @@ const ItemDetails = <M>(
       h.p
         .class("mt-1 text-xs text-muted-foreground")
         .children(`Obtained ${formatRelativeTime(owned.obtainedAt)}`),
-    DropRates(h, { itemId: id, quantity, killCounts }),
+    DropRates(h, {
+      props: { itemId: id, quantity, killCounts },
+      fallback: (result) =>
+        AsyncResult.isFailure(result)
+          ? h.p
+              .class("mt-2 text-xs text-muted-foreground")
+              .children("Couldn't load the drop rates.")
+          : h.div,
+    }),
   );
 };
 
@@ -76,42 +110,48 @@ export const ItemGrid = <M>(
     props: {},
     view: (tips) => {
       const shown = page.items.find((id) => triggerId(id) === tips.shownId);
-      return h.div.class("contents").children(
-        ScrollArea(h, {
-          class: "min-h-0 max-lg:shrink-0 max-lg:basis-[160px]",
-          contentClass:
-            "grid grid-cols-3 content-start justify-items-center p-1 @xl:grid-cols-6",
-          // Lazy, as the whole grid is drawn again for each tooltip.
-          children: page.items.map((id) => {
-            const item = owned.get(id);
-            return tips
-              .trigger(h.a.key(`${id}`).id(triggerId(id)))
-              .attrs({ href: wikiUrl(itemName(id)), ...newTab })
-              .class("relative hover:brightness-125")
-              .children(
-                item &&
-                  item.quantity > 1 &&
-                  h.span
-                    .class(
-                      "absolute left-0 top-0 z-10 text-lg text-osrs-yellow",
-                    )
-                    .children(`${item.quantity}`),
-                h.lazy(LogIcon, atlas, id, item !== undefined),
-              );
+      return h.div
+        .class("contents")
+        .onMount(LoadDropRates())
+        .children(
+          ScrollArea(h, {
+            class: "min-h-0 max-lg:shrink-0 max-lg:basis-[160px]",
+            contentClass:
+              "grid grid-cols-3 content-start justify-items-center p-1 @xl:grid-cols-6",
+            // Lazy, as the whole grid is drawn again for each tooltip.
+            children: page.items.map((id) => {
+              const quantity = owned.get(id)?.quantity ?? 0;
+              return tips
+                .trigger(h.a.key(`${id}`).id(triggerId(id)))
+                .attrs({
+                  href: wikiUrl(itemName(id)),
+                  "aria-label": itemLabel(id, quantity),
+                  ...newTab,
+                })
+                .class("relative hover:brightness-125")
+                .children(
+                  quantity > 1 &&
+                    h.span
+                      .class(
+                        "absolute left-0 top-0 z-10 text-lg text-osrs-yellow",
+                      )
+                      .children(`${quantity}`),
+                  h.lazy(LogIcon, atlas, id, quantity > 0),
+                );
+            }),
           }),
-        }),
-        tips.positioner(h.div).children(
-          tips.popup(h.div).children(
-            shown !== undefined &&
-              ItemDetails(h, {
-                id: shown,
-                owned: owned.get(shown),
-                killCounts,
-                shares: sharesOf?.(shown),
-              }),
+          tips.positioner(h.div).children(
+            tips.popup(h.div).children(
+              shown !== undefined &&
+                ItemDetails(h, {
+                  id: shown,
+                  owned: owned.get(shown),
+                  killCounts,
+                  shares: sharesOf?.(shown),
+                }),
+            ),
           ),
-        ),
-      );
+        );
     },
   });
 };

@@ -1,9 +1,11 @@
-import { Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
 
 import { ApiUrl } from "./api/api-url.ts";
 import { Retries } from "./api/retry-reads.ts";
+import { loadEveryPart } from "./browser/lazy-part.ts";
+import { AppRoute } from "./routes.ts";
 import pages from "./server/pages.ts";
 
 interface Env {
@@ -12,24 +14,23 @@ interface Env {
 
 const API_WORKER_URL = "https://runeprofile-api.internal";
 
-const makePages = (env: Env) =>
-  HttpRouter.toWebHandler(
-    pages.pipe(
-      Layer.provide([FetchHttpClient.layer, KeyValueStore.layerMemory]),
-      Layer.provide(
-        Layer.succeed(FetchHttpClient.Fetch, (input, init) =>
-          env.API.fetch(input, init),
-        ),
-      ),
-      Layer.provide([
-        Layer.succeed(ApiUrl, API_WORKER_URL),
-        Layer.succeed(Retries, 0),
-      ]),
-    ),
-    { disableLogger: true },
-  );
+const paths = new Set<string>(
+  Object.values(AppRoute.routes).map(({ path }) => path),
+);
 
-let web: ReturnType<typeof makePages> | undefined;
+const web = HttpRouter.toWebHandler(
+  pages.pipe(
+    Layer.provide([
+      FetchHttpClient.layer,
+      KeyValueStore.layerMemory,
+      Layer.succeed(ApiUrl, API_WORKER_URL),
+      Layer.succeed(Retries, 0),
+    ]),
+  ),
+  { disableLogger: true },
+);
+
+await Promise.all([web.ready(), Effect.runPromise(loadEveryPart)]);
 
 export default {
   fetch(request: Request, env: Env) {
@@ -40,8 +41,17 @@ export default {
         new Request(new URL(target, API_WORKER_URL), request),
       );
     }
-    web ??= makePages(env);
-    return web.handler(request);
+    // Names in an address can have capitals, so `/Info/Guide` has to work too.
+    const path = url.pathname.toLowerCase();
+    if (path !== url.pathname && paths.has(path)) {
+      return Response.redirect(new URL(path + url.search, url), 301);
+    }
+    return web.handler(
+      request,
+      Context.make(FetchHttpClient.Fetch, (input, init) =>
+        env.API.fetch(input, init),
+      ),
+    );
   },
 };
 

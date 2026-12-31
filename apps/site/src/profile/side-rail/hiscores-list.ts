@@ -19,7 +19,7 @@ import {
   miscIcon,
 } from "../../components/sprites.ts";
 import { Tips } from "../../components/tips.ts";
-import { abbreviated, withCommas } from "../../format/numbers.ts";
+import { formatAmount, withCommas } from "../../format/numbers.ts";
 import type { Hiscores } from "../queries.ts";
 
 /** The hiscores list every boss after this one, and everything else before. */
@@ -88,7 +88,7 @@ const activityTiles = (
         icon,
         iconSize: 22,
         class: "justify-between gap-x-1 px-2 py-1",
-        value: score > 0 ? abbreviated(score) : "--",
+        value: score > 0 ? formatAmount(score) : "--",
         valueClass:
           score > 0 ? "text-secondary-foreground" : "text-muted-foreground",
         rows: [

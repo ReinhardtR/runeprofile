@@ -7,7 +7,7 @@ import { Profile } from "@runeprofile/contract/site/profiles";
 import { getCombatAchievementTierReached } from "@runeprofile/runescape";
 
 import { PressAgain } from "../browser/early-press.ts";
-import { brokenPage, page, preloading } from "../browser/page.ts";
+import { brokenPart, page, preloading } from "../browser/page.ts";
 import { LogCount } from "../collection-log/log-count.ts";
 import {
   logProgress,
@@ -98,7 +98,7 @@ export const MainPanel = Html.component({
                 CombatAchievements(h, {
                   props: { profile, filters },
                   onEmit: (event) => event,
-                  fallback: brokenPage(h),
+                  fallback: brokenPart(h, CombatAchievements),
                 }),
               ),
         h.button

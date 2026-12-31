@@ -7,7 +7,7 @@ import { ActivityType } from "@runeprofile/domain/activity";
 
 import { FeedPicture } from "../../activities/activity-picture.ts";
 import { PhraseText } from "../../activities/phrases.ts";
-import { sentenceOf } from "../../activities/sentences.ts";
+import { storyOf } from "../../activities/stories.ts";
 import { itemAtlasQuery } from "../../api/item-atlas.ts";
 import { buttonClass } from "../../components/button.ts";
 import { LoaderIcon } from "../../components/icons.ts";
@@ -67,7 +67,7 @@ export const ActivityFeed = Html.component({
     const { activities, atlas } = h.queries;
     const loaded = Option.getOrUndefined(AsyncResult.value(activities));
     const rows = (loaded?.items ?? []).flatMap((activity) => {
-      const sentence = sentenceOf(activity);
+      const sentence = storyOf(activity)?.sentence;
       return sentence ? [{ activity, sentence }] : [];
     });
 

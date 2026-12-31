@@ -1,14 +1,16 @@
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Router } from "effect/ui";
+import { Command, Router, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 
 import type { Progress as ProgressData } from "@runeprofile/contract/site/profiles";
 
 import { itemAtlasQuery } from "../api/item-atlas.ts";
 import { PlayerPicture } from "../components/player-picture.ts";
+import { LoadingNote, Skeleton } from "../components/skeleton.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
 import { formatRelativeTime } from "../format/dates.ts";
+import { formatAmount, formatNumber } from "../format/numbers.ts";
 import { Footer } from "../layout/footer.ts";
 import { shareImage, sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
@@ -17,7 +19,6 @@ import { PlayerNotFound } from "../layout/player-not-found.ts";
 import { playerIn } from "../profile/queries.ts";
 import { AppRoute, ProgressRoute } from "../routes.ts";
 import { SupporterName } from "../supporter/supporter-name.ts";
-import { formatAmount, formatNumber } from "./amounts.ts";
 import { DayRange, isSameRange } from "./days.ts";
 import { Graph } from "./graph.ts";
 import { KillsView } from "./kills-view.ts";
@@ -130,30 +131,42 @@ export const ProgressPage = Html.component({
     }
     return AsyncResult.builder(h.queries.progress)
       .onSuccess((data) =>
-        h.div.children(
-          Header(h, {}),
-          h.main
-            .class(
-              "mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-4 tabular-nums",
-            )
-            .children(
-              PlayerHeader(h, data, progressOf(data)),
-              ...Overview(h, {
-                username: data.username,
-                progress: progressOf(data),
-                search,
-                model,
-                atlas: h.queries.atlas,
-              }),
-            ),
-          Footer(h),
-        ),
+        Layout(h, [
+          PlayerHeader(h, data, progressOf(data)),
+          ...Overview(h, {
+            username: data.username,
+            progress: progressOf(data),
+            search,
+            model,
+            atlas: h.queries.atlas,
+          }),
+        ]),
       )
       .onErrorTag("AccountNotFound", () => PlayerNotFound(h, { username }))
       .onFailure((_, failure) => ProgressFailure(h, failure))
-      .orElse(() => h.div.class("min-h-screen"));
+      .orElse(() => Layout(h, Loading(h)));
   },
 });
+
+const Layout = <const C extends View.Children<Message>>(h: H, content: C) =>
+  h.div.children(
+    Header(h, {}),
+    h.main
+      .class(
+        "mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-4 tabular-nums",
+      )
+      .children(content),
+    Footer(h),
+  );
+
+const Loading = (h: H) =>
+  [
+    LoadingNote(h),
+    Skeleton(h).class("mb-5 h-[60px] w-72 max-w-full"),
+    Skeleton(h).class("mb-5 h-10"),
+    Skeleton(h).class("h-[540px]"),
+    Skeleton(h).class("mt-4 h-80"),
+  ] as const;
 
 const PlayerHeader = (h: H, data: ProgressData, progress: Progress) => {
   const { username, accountType, perks, updatedAt } = data;

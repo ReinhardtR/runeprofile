@@ -1,7 +1,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import { formatNumber } from "./amounts.ts";
+import { formatNumber } from "../format/numbers.ts";
 import { formatFullDay } from "./days.ts";
 import { Hints } from "./lists.ts";
 import type { NewSlot } from "./log.ts";

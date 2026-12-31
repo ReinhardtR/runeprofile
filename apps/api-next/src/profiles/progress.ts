@@ -10,14 +10,11 @@ import {
   storedTotalsOf,
   toDayNumber,
 } from "@runeprofile/domain/gains";
+import { isLogOpened } from "@runeprofile/domain/opened-log";
 import { itemsOf } from "@runeprofile/domain/player-state";
 
 import type { ProgressRow } from "./profiles-sql.ts";
 
-/** A log this empty may never have been opened. */
-const NEAR_EMPTY_LOG = 10;
-/** More at once is the log being opened for the first time. */
-const MAX_FIRST_ITEMS = 10;
 /** More than anyone gets between two syncs. */
 const MAX_NEW_ITEMS = 40;
 /** How long the sync that makes a profile can take. */
@@ -55,7 +52,7 @@ export const groupLoggedItems = (
     const isOld =
       toTime(loggedAt) - madeAt < FIRST_SYNC_TIME ||
       added.length >= MAX_NEW_ITEMS ||
-      (logged < NEAR_EMPTY_LOG && added.length > MAX_FIRST_ITEMS);
+      isLogOpened({ itemsBefore: logged, newItems: added.length });
     const itemIds = added.map(({ id }) => id);
     return [
       logged + added.length,

@@ -13,8 +13,61 @@ type Model = Effect.Effect<
   HttpClientError.HttpClientError
 >;
 
+type ModelAt = (path: string) => Model;
+
 /** A model is about 100 KB, so only the latest few are kept. */
 const KEPT = 24;
+
+const keepLatest = (modelAt: ModelAt) =>
+  // oxlint-disable-next-line eslint/no-restricted-properties -- For the browser
+  Cache.makeWith(modelAt, {
+    capacity: KEPT,
+    // Short, so a player who has synced since doesn't show in old gear.
+    timeToLive: Exit.match({
+      onSuccess: () => "1 minute",
+      onFailure: () => 0,
+    }),
+  }).pipe(
+    Effect.map(
+      (models): ModelAt =>
+        (path) =>
+          Cache.get(models, path),
+    ),
+  );
+
+const makeModels = Effect.fnUntraced(function* (
+  keep: (modelAt: ModelAt) => Effect.Effect<ModelAt>,
+) {
+  const url = yield* ApiUrl;
+  const http = (yield* HttpClient.HttpClient).pipe(
+    HttpClient.timeout("30 seconds"),
+  );
+  const modelAt = yield* keep(
+    Effect.fnUntraced(function* (path) {
+      // Not while the page is still starting.
+      yield* Effect.yieldNow;
+      const response = yield* http.get(`${url}/profiles/models/${path}`);
+      if (response.status === 204 || response.status === 404) {
+        return Option.none<ArrayBuffer>();
+      }
+      const ok = yield* HttpClientResponse.filterStatusOk(response);
+      return Option.some(yield* ok.arrayBuffer);
+    }),
+  );
+  return Models.of({
+    player: Effect.fn("Models.player")((username) =>
+      modelAt(encodeURIComponent(username)),
+    ),
+    pet: Effect.fn("Models.pet")((username) =>
+      modelAt(`${encodeURIComponent(username)}/pet`),
+    ),
+    fallback: http.get(defaultModelUrl).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap((response) => response.arrayBuffer),
+      Effect.withSpan("Models.fallback"),
+    ),
+  });
+});
 
 /** The 3D models. They are files, so the contract of the API leaves them out. */
 export class Models extends Context.Service<
@@ -29,47 +82,11 @@ export class Models extends Context.Service<
     >;
   }
 >()("runeprofile/site/Models") {
-  static readonly layer = Layer.effect(
+  static readonly layer = Layer.effect(Models, makeModels(keepLatest));
+
+  /** For the server, where a request can't wait for what another one loads. */
+  static readonly layerWithoutCache = Layer.effect(
     Models,
-    Effect.gen(function* () {
-      const url = yield* ApiUrl;
-      const http = (yield* HttpClient.HttpClient).pipe(
-        HttpClient.timeout("30 seconds"),
-      );
-
-      const modelOf = Effect.fnUntraced(function* (path: string) {
-        // Not while the page is still starting.
-        yield* Effect.yieldNow;
-        const response = yield* http.get(`${url}/profiles/models/${path}`);
-        if (response.status === 204 || response.status === 404) {
-          return Option.none<ArrayBuffer>();
-        }
-        const ok = yield* HttpClientResponse.filterStatusOk(response);
-        return Option.some(yield* ok.arrayBuffer);
-      });
-
-      const files = yield* Cache.makeWith(modelOf, {
-        capacity: KEPT,
-        // Short, so a player who has synced since doesn't show in old gear.
-        timeToLive: Exit.match({
-          onSuccess: () => "1 minute",
-          onFailure: () => 0,
-        }),
-      });
-
-      return Models.of({
-        player: Effect.fn("Models.player")((username) =>
-          Cache.get(files, encodeURIComponent(username)),
-        ),
-        pet: Effect.fn("Models.pet")((username) =>
-          Cache.get(files, `${encodeURIComponent(username)}/pet`),
-        ),
-        fallback: http.get(defaultModelUrl).pipe(
-          Effect.flatMap(HttpClientResponse.filterStatusOk),
-          Effect.flatMap((response) => response.arrayBuffer),
-          Effect.withSpan("Models.fallback"),
-        ),
-      });
-    }),
+    makeModels(Effect.succeed),
   );
 }

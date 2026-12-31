@@ -1,6 +1,6 @@
 import { Array } from "effect";
 
-import { formatAmount } from "./amounts.ts";
+import { formatAmount } from "../format/numbers.ts";
 import {
   type DayRange,
   dayOfMonth,

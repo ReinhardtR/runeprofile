@@ -110,7 +110,7 @@ export const SearchDialog = Html.component({
                 .popup(h.div)
                 .attr("aria-label", "Search for a player")
                 .class(
-                  "holds-page fixed left-1/2 top-1/2 flex max-h-dvh w-full max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border bg-popover text-popover-foreground shadow-lg duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:rounded-lg",
+                  "holds-page fixed left-1/2 top-[12vh] flex max-h-[88dvh] w-full max-w-lg -translate-x-1/2 flex-col overflow-hidden border bg-popover text-popover-foreground shadow-lg duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:rounded-lg",
                 )
                 .children(
                   Autocomplete(h, {
@@ -153,22 +153,23 @@ export const SearchDialog = Html.component({
                               ),
                           ),
                         search.empty(h.div).children(
-                          h.div
-                            .class(
-                              "flex flex-col items-center gap-y-3 pb-8 pt-6 text-sm",
-                            )
-                            .children(
-                              ...(isSearching
-                                ? ["Searching"]
-                                : AsyncResult.isFailure(results)
-                                  ? [
-                                      "Couldn't search for players.",
-                                      TryAgain(h, {
-                                        props: { isAsking: false },
-                                      }),
-                                    ]
-                                  : ["No results found."]),
-                            ),
+                          query !== "" &&
+                            h.div
+                              .class(
+                                "flex flex-col items-center gap-y-3 pb-8 pt-6 text-sm",
+                              )
+                              .children(
+                                ...(isSearching
+                                  ? ["Searching"]
+                                  : AsyncResult.isFailure(results)
+                                    ? [
+                                        "Couldn't search for players.",
+                                        TryAgain(h, {
+                                          props: { isAsking: false },
+                                        }),
+                                      ]
+                                    : ["No results found."]),
+                              ),
                         ),
                         search
                           .list(h.div)

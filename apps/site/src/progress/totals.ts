@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-import { formatAmount, formatNumber, plural } from "./amounts.ts";
+import { formatAmount, formatNumber, plural } from "../format/numbers.ts";
 import { type DayRange, formatRange } from "./days.ts";
 import { Message } from "./messages.ts";
 import { KILLS_ICON, Picture, XP_ICON, logPicture } from "./pictures.ts";

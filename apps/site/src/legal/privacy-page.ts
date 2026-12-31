@@ -137,7 +137,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         "Like any website, RuneProfile's hosting provider processes standard request data - IP address, user agent, requested URL, timestamp and response status. This is used to keep the service running, diagnose errors, apply rate limits and block abuse. It is handled by Cloudflare as part of serving and protecting the site, and is kept only for a short period.",
       ),
       Paragraph(h).children(
-        "RuneProfile does not use advertising, third-party analytics, tracking pixels or tracking cookies. The website stores one thing in your browser's local storage - which site-wide notices you have dismissed - which never leaves your device. If you log in to change how your profile looks, a cookie keeps you logged in for 7 days, and the look you are trying out is kept in that browser tab.",
+        "RuneProfile does not use advertising, third-party analytics, tracking pixels or tracking cookies. The website keeps a few things in your browser's local storage, which never leave your device: which site-wide notices you have dismissed, whether characters move, and whether you want to see virtual levels. If you log in to change how your profile looks, a cookie keeps you logged in for 7 days, and the look you are trying out is kept in that browser tab.",
       ),
     ],
   },
@@ -290,7 +290,7 @@ export const PrivacyPage = articlePage({
   title: "Privacy Policy",
   intro:
     "What the RuneProfile website, public API, RuneLite plugin and Discord bot collect - and what they don't.",
-  lastUpdated: "28 December 2026",
+  lastUpdated: "31 December 2026",
   head: legalHead({
     title: "Privacy Policy",
     description:

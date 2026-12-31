@@ -22,4 +22,3 @@ export const FEED_FILTERS = {
     types: ["quest_completed", "achievement_diary_tier_completed"],
   },
 } satisfies Record<string, FeedFilterOptions>;
-export type FeedFilter = keyof typeof FEED_FILTERS;

@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { assert, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { Component, UiSchema } from "effect/ui";
+import { UiSchema } from "effect/ui";
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html";
 import { beforeEach, vi } from "vitest";
 
 import { PressAgain } from "./early-press.ts";
+import { lazyPart } from "./lazy-part.ts";
 import { whenNear } from "./when-near.ts";
 
 const Message = UiSchema.TaggedEnum({ Pressed: {} });
@@ -31,7 +32,7 @@ const Counter = Html.component({
 
 /** A page with two counters that wait for their code, and a way to restart. */
 const pageWhere = (code: Promise<unknown>) => {
-  const Late = Component.lazy("Late", () =>
+  const Late = lazyPart("Late", () =>
     whenNear("part", "0px")
       .then(() => code)
       .then(() => Counter),

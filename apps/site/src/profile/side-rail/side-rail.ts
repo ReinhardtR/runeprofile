@@ -8,7 +8,7 @@ import { DialogTrigger } from "effect/ui/kit";
 
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape";
 
-import { brokenPage, page, preloading } from "../../browser/page.ts";
+import { brokenPart, page, preloading } from "../../browser/page.ts";
 import { buttonClass } from "../../components/button.ts";
 import {
   DISCORD_INVITE_URL,
@@ -65,7 +65,8 @@ export const SideRail = Html.component({
   name: "SideRail",
   props: Schema.Struct({
     username: Schema.String,
-    accountTypeId: Schema.Finite,
+    /** Left out while the player is loading. */
+    accountTypeId: Schema.optional(Schema.Finite),
   }),
   model: Schema.Struct({ sheet: Schema.NullOr(Sheet) }),
   message: Message,
@@ -73,12 +74,15 @@ export const SideRail = Html.component({
   queries: {
     hiscores: {
       query: GetHiscores,
-      args: ({ props }) => ({
-        params: {
-          username: props.username,
-          leaderboard: getHiscoreLeaderboardForAccountType(props.accountTypeId),
-        },
-      }),
+      args: ({ props: { username, accountTypeId } }) =>
+        accountTypeId === undefined
+          ? undefined
+          : {
+              params: {
+                username,
+                leaderboard: getHiscoreLeaderboardForAccountType(accountTypeId),
+              },
+            },
     },
   },
   restore: false,
@@ -257,7 +261,7 @@ export const SideRail = Html.component({
                     title(h.h2).children("Activities"),
                     ActivityFeed(h, {
                       props: { username },
-                      fallback: brokenPage(h),
+                      fallback: brokenPart(h, ActivityFeed),
                     }),
                   ),
                 ),
