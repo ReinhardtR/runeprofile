@@ -33,7 +33,7 @@ const secondPageNeverComes = FakeAnswers(({ searchParams }) =>
 ).pipe(Layer.provideMerge(ApiFake([])), Layer.provideMerge(TestHost.layer()));
 
 layer(secondPageNeverComes)("the button for more activities", (it) => {
-  it.effect.fails("can't be pressed again while they load", () =>
+  it.effect.fails("keeps its name while they load", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Feed, { username: "Example" });
       const button = HtmlLocator.role("button", { name: "Load more" });
