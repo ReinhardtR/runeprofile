@@ -12,9 +12,10 @@ import { Supporters } from "./supporters/supporters.ts";
 it.effect("plans the checks of the day when Patreon never answers", () =>
   Effect.gen(function* () {
     let isPlanned = false;
-    const { run } = JOBS["15 4 * * *"]!.find(
+    const job = JOBS["15 4 * * *"]?.find(
       ({ what }) => what === "Checking who supports us",
-    )!;
+    );
+    assert.isDefined(job);
     const services = Layer.mergeAll(
       Layer.mock(Names, {}),
       Layer.mock(Sessions, {}),
@@ -24,7 +25,7 @@ it.effect("plans the checks of the day when Patreon never answers", () =>
         plan: Effect.sync(() => void (isPlanned = true)),
       }),
     );
-    yield* Effect.forkChild(Effect.provide(run, services), {
+    yield* Effect.forkChild(Effect.provide(job.run, services), {
       startImmediately: true,
     });
     // All that a cron gets.
