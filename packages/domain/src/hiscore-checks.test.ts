@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { DateTime, Duration } from "effect";
 
 import { SKILLS } from "@runeprofile/runescape/skills";
 
@@ -6,7 +7,7 @@ import {
   hasAllSkills,
   judge,
   minutesAfterMiss,
-  waitAfter,
+  turnAfter,
 } from "./hiscore-checks.ts";
 import type { Numbers } from "./progress.ts";
 
@@ -36,6 +37,8 @@ describe("the numbers on the hiscores", () => {
           { id: "Attack", from: 400, to: 500 },
           { id: "Sailing", from: 0, to: 80 },
         ],
+        // We never heard of Sailing.
+        gained: [{ id: "Attack", from: 400, to: 500 }],
         killCounts: { Zulrah: 50 },
       },
     );
@@ -69,15 +72,18 @@ describe("the numbers on the hiscores", () => {
     assert.strictEqual(resultOf(40_000_000, 24), "theirs");
     assert.strictEqual(resultOf(60_000_000, 24), "too_much_xp");
     assert.strictEqual(resultOf(60_000_000, 24 * 30), "theirs");
-    // Also in skills they didn't have.
-    assert.strictEqual(
+    // Also in skills that they had nothing in.
+    const resultWith = (Attack: number, saved: Numbers) =>
       judge(
-        answer({ Attack: 1, Mining: 30_000_000, Cooking: 30_000_000 }),
-        listOf({ Attack: 1 }),
+        answer({ Attack, Mining: 30_000_000, Cooking: 30_000_000 }),
+        listOf(saved),
         24,
-      ).result,
-      "too_much_xp",
-    );
+      ).result;
+    const zeros = { Mining: 0, Cooking: 0 };
+    assert.strictEqual(resultWith(1, { Attack: 1, ...zeros }), "too_much_xp");
+    // But not in ones we never heard of.
+    assert.strictEqual(resultWith(1, { Attack: 1 }), "theirs");
+    assert.strictEqual(resultWith(200_000_000, {}), "theirs");
   });
 
   it("say nothing when a skill isn't among them", () => {
@@ -87,21 +93,47 @@ describe("the numbers on the hiscores", () => {
   });
 });
 
-describe("the wait for the next check", () => {
-  it("is a week, and longer the longer nothing happens", () => {
-    assert.strictEqual(waitAfter({ seen: 10, checked: null }), 7);
-    assert.strictEqual(waitAfter({ seen: 17, checked: 7 }), 14);
-    assert.strictEqual(waitAfter({ seen: 29, checked: 14 }), 28);
-    assert.strictEqual(waitAfter({ seen: 30, checked: 20 }), 30);
+describe("the next check", () => {
+  const day = (days: number) =>
+    DateTime.makeUnsafe(Date.UTC(2026, 0, 1) + days * 86_400_000);
+  const daysOf = (turn: DateTime.Utc | null) =>
+    turn && Duration.toDays(DateTime.distance(day(0), turn));
+
+  /** All turns of someone who synced on day 0. */
+  const turnsFrom = (first: number, gainedOn: number | null = null) => {
+    const turns = [first];
+    for (;;) {
+      const now = turns.at(-1) ?? first;
+      const hasGained = gainedOn !== null && now >= gainedOn;
+      const next = daysOf(
+        turnAfter(day(now), {
+          synced: day(0),
+          gained: hasGained ? day(gainedOn) : null,
+        }),
+      );
+      if (next === null) return turns;
+      turns.push(next);
+    }
+  };
+
+  it("comes later the longer nothing happens, up to a month", () => {
+    assert.deepStrictEqual(turnsFrom(7), [7, 14, 28, 58, 88]);
+    assert.deepStrictEqual(turnsFrom(10), [10, 17, 31, 61]);
   });
 
-  it("isn't longer after more checks in a week", () => {
-    assert.strictEqual(waitAfter({ seen: 10, checked: 1 }), 7);
+  it("is never more than 90 days after we saw them", () => {
+    for (const first of [7, 8, 9.5, 11, 13, 60, 89]) {
+      assert.isAtMost(turnsFrom(first).at(-1) ?? 0, 90);
+    }
+    assert.deepStrictEqual(turnsFrom(200), [200]);
   });
 
-  it("is a month after a month, and has no end after three", () => {
-    assert.strictEqual(waitAfter({ seen: 40, checked: null }), 30);
-    assert.isNull(waitAfter({ seen: 91, checked: 30 }));
+  it("is a week after a gain, and later again from there", () => {
+    assert.deepStrictEqual(turnsFrom(200, 200), [200, 207, 221, 251, 281]);
+  });
+
+  it("isn't later after more checks before it", () => {
+    assert.deepStrictEqual(turnsFrom(2), [2, 9, 16, 30, 60, 90]);
   });
 });
 

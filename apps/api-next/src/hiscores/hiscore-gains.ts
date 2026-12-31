@@ -11,7 +11,11 @@ import {
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
-import { highestOf, withHiscores } from "@runeprofile/domain/boss-progress";
+import {
+  highestOf,
+  milestonesBetween,
+  withHiscores,
+} from "@runeprofile/domain/boss-progress";
 import {
   MAX_NEWS_AGE_DAYS,
   type Verdict,
@@ -42,18 +46,23 @@ export type Stored =
     }
   | { readonly result: Exclude<Verdict["result"], "theirs"> }
   /** They synced or changed names in the meantime. */
-  | { readonly result: "synced" };
+  | { readonly result: "synced" }
+  /** The plugin sent kill counts in the meantime. */
+  | { readonly result: "not_today" };
+
+const NOTHING: ReturnType<typeof totalsAfter> = { skills: [], killCounts: {} };
 
 /** When we last knew all their numbers, by a sync or a check. */
-const knownAt = ({ updatedAt, totalsDay, confirmedAt }: Claimed) => {
-  const synced = DateTime.min(
-    // An admin can change it too, but not the day the numbers are from.
-    Timestamp.toDateTime(updatedAt),
+const knownAt = ({ updatedAt, checkedAt, totalsDay }: Claimed) => {
+  const synced = Timestamp.toDateTime(updatedAt);
+  // Neither has to bring numbers: the game can still be loading, or the check
+  // was about someone else. Only the day tells.
+  return DateTime.min(
+    checkedAt === null
+      ? synced
+      : DateTime.max(synced, Timestamp.toDateTime(checkedAt)),
     DateTime.add(DateTime.makeUnsafe(`${totalsDay}T00:00:00Z`), { days: 1 }),
   );
-  return confirmedAt === null
-    ? synced
-    : DateTime.max(synced, Timestamp.toDateTime(confirmedAt));
 };
 
 /** What the hiscores add to players, until the plugin says otherwise. */
@@ -76,6 +85,8 @@ export class HiscoreGains extends Context.Service<
     ) => Effect.Effect<{
       readonly player: LockedPlayer;
       readonly before: Progress;
+      /** Milestones that the plugin told, but that looked passed already. */
+      readonly missed: ReadonlyArray<Activity>;
     }>;
     /** The XP that the plugin sent itself. */
     readonly reportedSkills: (
@@ -105,6 +116,10 @@ export class HiscoreGains extends Context.Service<
           player.username === claimed.username &&
           player.pendingUsername === claimed.pendingUsername;
         if (!isSame) return { result: "synced" as const };
+        // There would be no going back to the day before the check.
+        if (player.totalsDay !== claimed.totalsDay) {
+          return { result: "not_today" as const };
+        }
 
         const skills = yield* players.skills(id);
         const age = DateTime.distance(knownAt(claimed), yield* DateTime.now);
@@ -113,8 +128,6 @@ export class HiscoreGains extends Context.Service<
         yield* history.closeLastDayOrDie(player, yield* currentDay, skills);
 
         const { bosses, clanName, totalsDay } = player;
-        // There is no telling when they trained a skill we had no XP for.
-        const gained = verdict.skills.filter(({ from }) => from > 0);
         const kills = withHiscores(bosses, verdict.killCounts);
         const highest = highestOf(bosses);
         const hasMoreKills = Object.entries(verdict.killCounts).some(
@@ -125,7 +138,7 @@ export class HiscoreGains extends Context.Service<
           Duration.toDays(age) > MAX_NEWS_AGE_DAYS
             ? []
             : [
-                ...skillActivitiesIn({ skills }, gained),
+                ...skillActivitiesIn({ skills }, verdict.gained),
                 ...(kills?.activities ?? []),
               ];
         if (verdict.skills.length > 0) {
@@ -151,7 +164,7 @@ export class HiscoreGains extends Context.Service<
         }
         return {
           result:
-            gained.length > 0 || hasMoreKills
+            verdict.gained.length > 0 || hasMoreKills
               ? ("gained" as const)
               : ("same" as const),
           clanName,
@@ -168,64 +181,98 @@ export class HiscoreGains extends Context.Service<
           ),
       );
 
+      /** Everything that the hiscores added after this day. */
+      const takeBack = Effect.fnUntraced(function* (
+        { id, bosses, hiscores }: LockedPlayer,
+        since: string,
+      ) {
+        const { skills, killCounts } = Option.match(
+          yield* history.goBackTo(id, since),
+          { onNone: () => NOTHING, onSome: totalsAfter },
+        );
+        yield* queries.replaceXp({ accountId: id, xp: xpListOf(skills) });
+
+        // Their plugin can have told us about more since.
+        const reported = getBossKillCounts(bosses?.killCounts ?? {});
+        const highestKillCounts = Record.union(killCounts, reported, Math.max);
+        yield* queries.replaceHighestKillCounts({
+          accountId: id,
+          killCounts: highestKillCounts,
+        });
+
+        // Those were no milestones then, as someone else had more.
+        const logged = yield* queries.findKillMilestones({
+          accountId: id,
+          since,
+        });
+        const milestones = milestonesBetween(killCounts, reported).map(
+          (milestone) => ({
+            milestone,
+            loggedAs: logged.filter(
+              ({ boss, kc }) =>
+                boss === milestone.data.boss && kc === milestone.data.kc,
+            ),
+          }),
+        );
+        const areTheirs = new Set(
+          milestones.flatMap(({ loggedAs }) => loggedAs.map(({ id }) => id)),
+        );
+        yield* queries.removeActivities({
+          accountId: id,
+          ids: (hiscores?.activityIds ?? []).filter((id) => !areTheirs.has(id)),
+        });
+        return {
+          skills,
+          bosses: bosses && { ...bosses, highestKillCounts },
+          missed: milestones.flatMap(({ milestone, loggedAs }) =>
+            loggedAs.length === 0 ? [milestone] : [],
+          ),
+        };
+      });
+
       const settle = Effect.fn("HiscoreGains.settle")(function* (
         player: LockedPlayer,
         reported: Numbers,
         saved: Progress,
       ) {
-        const { id, bosses, raised } = player;
-        // All zeros is a game that is still loading: the next sync can tell.
-        const isLoading = !Object.values(reported).some((xp) => xp > 0);
-        if (raised === null || isLoading) return { player, before: saved };
-
-        yield* queries.forgetRaised(id);
-        const settled = { ...player, raised: null };
+        const { id, hiscores } = player;
+        // Without any XP the game is still loading: the next sync can tell.
+        const hasXp = Object.values(reported).some((xp) => xp > 0);
+        if (hiscores === null || !hasXp) {
+          return { player, before: saved, missed: [] };
+        }
+        yield* queries.settle(id);
+        const settled = { ...player, hiscores: null };
         // Also when it's zero: that is a skill they never trained.
         const isLower = saved.skills.some(
           ({ name, xp }) => (reported[name] ?? xp) < xp,
         );
-        if (!isLower) return { player: settled, before: saved };
-        yield* Effect.logInfo("The hiscores were about someone else");
-
-        yield* queries.removeActivities({
-          accountId: id,
-          ids: raised.activityIds,
-        });
-        const last = yield* history.goBackTo(id, raised.from);
-        // There is nothing to go back to.
-        if (Option.isNone(last)) {
-          return { player: { ...settled, forceResync: true }, before: saved };
+        if (hiscores.raisedFrom === null || !isLower) {
+          return { player: settled, before: saved, missed: [] };
         }
-        const { skills, killCounts } = totalsAfter(last.value);
-        yield* queries.replaceXp({ accountId: id, xp: xpListOf(skills) });
-        const before = { ...saved, skills };
-        if (bosses === null) return { player: settled, before };
-
-        // Their plugin can have told us about more since.
-        const highestKillCounts = Record.union(
-          killCounts,
-          getBossKillCounts(bosses.killCounts),
-          Math.max,
+        yield* Effect.logInfo("The hiscores were about someone else");
+        const { skills, bosses, missed } = yield* takeBack(
+          player,
+          hiscores.raisedFrom,
         );
-        yield* queries.replaceHighestKillCounts({
-          accountId: id,
-          killCounts: highestKillCounts,
-        });
         return {
-          player: { ...settled, bosses: { ...bosses, highestKillCounts } },
-          before,
+          player: {
+            ...settled,
+            bosses,
+            // All of it would be news otherwise.
+            forceResync: player.forceResync || skills.length === 0,
+          },
+          before: { ...saved, skills },
+          missed,
         };
       });
 
       const reportedSkills = Effect.fn("HiscoreGains.reportedSkills")(
         function* (id: AccountId) {
           const raisedFrom = yield* queries.findRaisedFrom(id);
-          const last = Option.isSome(raisedFrom)
-            ? yield* history.until(id, raisedFrom.value.day)
-            : Option.none();
-          return Option.isSome(last)
-            ? totalsAfter(last.value).skills
-            : yield* players.skills(id);
+          if (Option.isNone(raisedFrom)) return yield* players.skills(id);
+          const last = yield* history.until(id, raisedFrom.value.day);
+          return Option.isSome(last) ? totalsAfter(last.value).skills : [];
         },
       );
 

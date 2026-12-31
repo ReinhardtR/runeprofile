@@ -40,11 +40,16 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  const forgetRaised = flow(
+  /** The daily plan gives who was on hold a turn again. */
+  const settle = flow(
     SqlSchema.void({
       Request: AccountId,
       execute: (id) => sql`
-        update hiscore_checks set raised_from = null, activity_ids = '{}'
+        update hiscore_checks set
+          raised_from = null,
+          activity_ids = '{}',
+          next_check_at = case when isfinite(next_check_at) then next_check_at end,
+          misses = case when isfinite(next_check_at) then misses else 0 end
         where account_id = ${id}
       `,
     }),
@@ -67,7 +72,7 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: Schema.Struct({
         accountId: AccountId,
-        xp: Schema.Array(Schema.Int),
+        xp: Schema.Array(Schema.NullOr(Schema.Int)),
       }),
       execute: ({ accountId, xp }) => sql`
         update player_skills set xp = ${xp}::int[]
@@ -93,10 +98,31 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** That a player has, of this day or later. */
+  const findKillMilestones = flow(
+    SqlSchema.findAll({
+      Request: Schema.Struct({ accountId: AccountId, since: Schema.String }),
+      Result: Schema.Struct({
+        id: Schema.String,
+        boss: Schema.String,
+        kc: Schema.Finite,
+      }),
+      execute: ({ accountId, since }) => sql`
+        select id, data->>'boss' as boss, (data->>'kc')::int as kc
+        from activities
+        where account_id = ${accountId}
+          and type = 'kc_milestone'
+          and created_at >= ${since}::date
+      `,
+    }),
+    Effect.orDie,
+  );
+
   return {
+    findKillMilestones,
     saveRaised,
     findRaisedFrom,
-    forgetRaised,
+    settle,
     removeActivities,
     replaceXp,
     replaceHighestKillCounts,

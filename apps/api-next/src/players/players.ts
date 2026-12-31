@@ -3,7 +3,7 @@ import { Context, Effect, Layer, Option } from "effect";
 import { AccountNotFound, Banned } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
 import type { BossProgress } from "@runeprofile/domain/boss-progress";
-import { skillsOf } from "@runeprofile/domain/player-state";
+import { knownSkillsOf } from "@runeprofile/domain/player-state";
 import type { Progress } from "@runeprofile/domain/progress";
 
 import { removePictures } from "../clans/clan-pictures.ts";
@@ -18,8 +18,8 @@ import * as PlayersSql from "./players-sql.ts";
 export interface LockedPlayer extends PlayersSql.LockedRow {
   readonly id: AccountId;
   readonly bosses: BossProgress | null;
-  /** Null when all we have is from the plugin. */
-  readonly raised: PlayersSql.Raised | null;
+  /** Null when the next numbers of the plugin change nothing about it. */
+  readonly hiscores: PlayersSql.HiscoreState | null;
 }
 
 /** Whoever the plugin says something about. */
@@ -41,7 +41,7 @@ export class Players extends Context.Service<
      * nothing to lock then. Before `lock`.
      */
     readonly reserve: (id: AccountId) => Effect.Effect<void>;
-    /** The ones we know the XP of. */
+    /** The ones we know the XP of, also when it is 0. */
     readonly skills: (id: AccountId) => Effect.Effect<Progress["skills"]>;
     readonly setDefaultClogPage: (
       id: AccountId,
@@ -77,7 +77,7 @@ export class Players extends Context.Service<
 
       const skills = Effect.fn("Players.skills")(function* (id: AccountId) {
         const saved = yield* queries.findXp(id);
-        return skillsOf(Option.isSome(saved) ? saved.value.xp : null);
+        return knownSkillsOf(Option.isSome(saved) ? saved.value.xp : null);
       });
 
       const setDefaultClogPage = Effect.fn("Players.setDefaultClogPage")(

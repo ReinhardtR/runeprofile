@@ -42,7 +42,7 @@ export class History extends Context.Service<
       today: string,
       skills: Progress["skills"],
     ) => Effect.Effect<void>;
-    /** The last month with something in it, up to and including a day. */
+    /** The last month up to and including a day, if we knew anything then. */
     readonly until: (
       id: AccountId,
       day: string,
@@ -82,7 +82,9 @@ export class History extends Context.Service<
         day: string,
       ) {
         const month = yield* queries.findMonthOf({ id, day });
-        return Option.map(month, (month) => until(month, day));
+        return Option.map(month, (month) => until(month, day)).pipe(
+          Option.filter(({ days }) => days.length > 0),
+        );
       });
 
       const goBackTo = Effect.fn("History.goBackTo")(function* (
@@ -90,9 +92,11 @@ export class History extends Context.Service<
         day: string,
       ) {
         const last = yield* untilDay(id, day);
+        yield* queries.removeMonthsAfter({
+          id,
+          month: Option.isSome(last) ? last.value.month : "-infinity",
+        });
         if (Option.isSome(last)) {
-          const { month } = last.value;
-          yield* queries.removeMonthsAfter({ id, month });
           yield* queries.saveMonth({ accountId: id, ...last.value });
         }
         return last;

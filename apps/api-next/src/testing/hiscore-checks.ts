@@ -1,4 +1,4 @@
-import { DateTime, Effect, Fiber, Logger } from "effect";
+import { Clock, DateTime, Effect, Fiber, Logger } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -91,6 +91,13 @@ export const makeDue = Effect.fnUntraced(function* (
   );
 });
 
+/** Goes on to this second of the next minute. */
+export const waitUntilSecond = Effect.fnUntraced(function* (second: number) {
+  const now = yield* Clock.currentTimeMillis;
+  const minute = (Math.floor(now / 60_000) + 1) * 60_000;
+  yield* TestClock.setTime(minute + second * 1_000);
+});
+
 /** What the cron of every minute does. Gives the numbers that it logs. */
 export const runMinute = Effect.gen(function* () {
   const hiscoreChecks = yield* HiscoreChecks;
@@ -131,6 +138,7 @@ export interface Row {
   readonly username: string;
   /** Null when they have no turn. */
   readonly daysUntilNext: number | null;
+  readonly isOnHold: boolean;
   readonly misses: number;
   readonly raisedFrom: string | null;
   readonly activityIds: ReadonlyArray<string>;
@@ -144,8 +152,10 @@ export const rows = Effect.gen(function* () {
   return yield* sql<Row>`
     select
       username,
-      round(extract(epoch from next_check_at - now()) / 86400, 1)::float8
-        as days_until_next,
+      case when isfinite(next_check_at)
+        then round(extract(epoch from next_check_at - now()) / 86400, 1)::float8
+      end as days_until_next,
+      next_check_at is not distinct from 'infinity' as is_on_hold,
       misses::int,
       raised_from::text,
       activity_ids,
@@ -167,12 +177,17 @@ export const queue = Effect.map(rows, (rows) =>
   ),
 );
 
+/** Who has to sync first, sorted by name. */
+export const onHold = Effect.map(rows, (rows) =>
+  rows.flatMap(({ username, isOnHold }) => (isOnHold ? [username] : [])),
+);
+
 /** Everything about a player that a check can change. */
 export const saved = Effect.fnUntraced(function* (username: string) {
   const sql = yield* SqlClient.SqlClient;
   const id = accountIdOf(username);
   const [player] = yield* sql<{
-    readonly xp: ReadonlyArray<number>;
+    readonly xp: ReadonlyArray<number | null>;
     readonly totalsDay: string;
     readonly updatedAt: string;
     readonly forceResync: boolean;

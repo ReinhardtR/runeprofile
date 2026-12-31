@@ -7,6 +7,11 @@ import { FORGOTTEN_AFTER_DAYS } from "@runeprofile/domain/hiscore-checks";
 
 const Time = Schema.DateTimeUtcFromString;
 
+/** For who has to sync first. Null is for who has no turn right now. */
+export const ON_HOLD = "infinity";
+/** For one turn of who is on hold after numbers of someone else. */
+const ONCE = "-infinity";
+
 const Claimed = Schema.Struct({
   id: AccountId,
   username: Schema.String,
@@ -17,12 +22,16 @@ const Claimed = Schema.Struct({
   updatedAt: Timestamp.Timestamp,
   /** Someone else says the name is theirs, or they have another one now. */
   isNameContested: Schema.Boolean,
-  /** The last check that was about them. */
+  /** The last check, whatever came of it. */
+  checkedAt: Schema.NullOr(Timestamp.Timestamp),
+  /** The last one that decided when the next one is. */
   confirmedAt: Schema.NullOr(Timestamp.Timestamp),
   /** The last one that found something they gained. */
   gainedAt: Schema.NullOr(Timestamp.Timestamp),
   /** How often in a row they weren't found. */
   misses: Schema.Finite,
+  /** This is only for who opened their page. */
+  isOnHold: Schema.Boolean,
 });
 export interface Claimed extends Schema.Schema.Type<typeof Claimed> {}
 
@@ -31,6 +40,7 @@ export const make = Effect.gen(function* () {
 
   /** The numbers have to be this old before a check makes sense. */
   const minAge = sql`interval '1 day'`;
+  const forgottenAfter = sql`make_interval(days => ${FORGOTTEN_AFTER_DAYS})`;
 
   /**
    * Whose turn it is. Nobody else gets them, until it took so long that this
@@ -41,16 +51,18 @@ export const make = Effect.gen(function* () {
       Request: Schema.Void,
       Result: Claimed,
       execute: () => sql`
-        update hiscore_checks
-        set next_check_at = now() + interval '15 minutes'
-        from accounts
-        where accounts.id = account_id and account_id = (
-          select account_id from hiscore_checks
+        with due as materialized (
+          select account_id, next_check_at = ${ONCE} as is_on_hold
+          from hiscore_checks
           where next_check_at <= now()
           order by next_check_at
           limit 1
           for update skip locked
         )
+        update hiscore_checks
+        set next_check_at = now() + interval '15 minutes'
+        from due join accounts on accounts.id = due.account_id
+        where hiscore_checks.account_id = due.account_id
         returning
           id,
           username,
@@ -62,9 +74,11 @@ export const make = Effect.gen(function* () {
             select from accounts as others
             where lower(others.pending_username) = lower(accounts.username)
           ) as is_name_contested,
+          checked_at,
           confirmed_at,
           gained_at,
-          misses
+          misses,
+          due.is_on_hold
       `,
     }),
     Effect.orDie,
@@ -75,7 +89,9 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: Schema.Struct({
         accountId: AccountId,
-        nextCheckAt: Schema.NullOr(Time),
+        nextCheckAt: Schema.NullOr(
+          Schema.Union([Time, Schema.Literal(ON_HOLD)]),
+        ),
         checkedAt: Schema.optionalKey(Time),
         confirmedAt: Schema.optionalKey(Time),
         gainedAt: Schema.optionalKey(Time),
@@ -103,7 +119,11 @@ export const make = Effect.gen(function* () {
           and updated_at < now() - ${minAge}
           and coalesce(totals_day, updated_at::date) < current_date
         on conflict (account_id) do update set
-          next_check_at = now(),
+          next_check_at = case
+            when hiscore_checks.next_check_at = ${ON_HOLD} and hiscore_checks.misses = 0
+              then ${ONCE}::timestamp
+            else now()
+          end,
           -- They synced since, so they get all their tries again.
           misses = case
             when hiscore_checks.checked_at > (
@@ -131,13 +151,16 @@ export const make = Effect.gen(function* () {
       Request: Schema.Void,
       execute: () => sql`
         insert into hiscore_checks (account_id, next_check_at)
-        select id, now() + random() * interval '7 days' from accounts
+        select id, least(
+          now() + random() * interval '7 days',
+          updated_at + ${forgottenAfter}
+        ) from accounts
         where updated_at < now() - interval '7 days'
-          and updated_at > now() - make_interval(days => ${FORGOTTEN_AFTER_DAYS})
+          and updated_at > now() - ${forgottenAfter}
         on conflict (account_id) do update
         set next_check_at = excluded.next_check_at, misses = 0
         where hiscore_checks.next_check_at is null
-          -- They synced since they were given up on.
+          -- They synced since the last one.
           and hiscore_checks.checked_at < (
             select updated_at from accounts where id = hiscore_checks.account_id
           )
@@ -146,7 +169,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Each day, with everyone in the clan of a clan supporter. */
+  /**
+   * Each day, with everyone in the clan of a clan supporter. Not after numbers
+   * of someone else: they weren't missing, and only a sync ends that.
+   */
   const planSupporters = flow(
     SqlSchema.void({
       Request: Schema.Void,
@@ -167,6 +193,8 @@ export const make = Effect.gen(function* () {
         )
         on conflict (account_id) do update set
           next_check_at = least(hiscore_checks.next_check_at, excluded.next_check_at)
+        where hiscore_checks.next_check_at is distinct from ${ON_HOLD}
+          or hiscore_checks.misses > 0
       `,
     }),
     Effect.orDie,

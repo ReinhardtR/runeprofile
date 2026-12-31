@@ -1,5 +1,6 @@
 import {
   Cause,
+  Clock,
   Context,
   DateTime,
   Duration,
@@ -19,7 +20,7 @@ import {
   WEEKLY,
   hasAllSkills,
   minutesAfterMiss,
-  waitAfter,
+  turnAfter,
 } from "@runeprofile/domain/hiscore-checks";
 import type { Hiscores as Entry } from "@runeprofile/domain/hiscores";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
@@ -29,7 +30,7 @@ import { ActivityMessages } from "../discord/activity-messages.ts";
 import { currentDay } from "../history/history.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as HiscoreChecksSql from "./hiscore-checks-sql.ts";
-import type { Claimed } from "./hiscore-checks-sql.ts";
+import { type Claimed, ON_HOLD } from "./hiscore-checks-sql.ts";
 import { HiscoreGains, type Stored } from "./hiscore-gains.ts";
 import { Hiscores } from "./hiscores.ts";
 import * as Questions from "./questions.ts";
@@ -44,16 +45,31 @@ const MAX_PER_MINUTE = 240;
 const Speed = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 
 export const PAUSE_KEY = "hiscore-checks-paused";
-const Pause = Schema.Struct({
+/** How the hiscores are doing, for the next run. Nothing when that is fine. */
+const Trouble = Schema.Struct({
+  /** Nobody is asked about before it. */
   until: Schema.Finite,
+  /** How long the last pause was, since there was an answer. */
   minutes: Schema.Finite,
+  /** Questions in a row without an answer, since the last pause. */
+  failures: Schema.Finite,
 });
+type Trouble = typeof Trouble.Type;
+const NO_TROUBLE: Trouble = { until: 0, minutes: 0, failures: 0 };
 const MAX_PAUSE_MINUTES = 60;
 
-/** All within the minute, or it would run into the next run. */
-const SPREAD_OVER = Duration.toMillis("55 seconds");
+const MINUTE = Duration.toMillis("1 minute");
+const SPREAD_OVER = Duration.toMillis("45 seconds");
+/**
+ * The last question of a run has its answer before the next one starts, which
+ * has to know how many had none. A question takes 4 seconds at most, and a cron
+ * can be a few seconds early.
+ */
+const LAST_QUESTION_AT = Duration.toMillis("50 seconds");
 
 const DAY_MINUTES = 24 * 60;
+/** The clock of the database, that says whose turn it is, isn't ours. */
+const EARLY = "1 hour";
 /** After no answer. That says nothing about the player. */
 const DOWN_RETRY_MINUTES = 30;
 
@@ -124,29 +140,43 @@ export class HiscoreChecks extends Context.Service<
         if ((yield* speed) > 0) yield* queries.request(username);
       });
 
+      /** Who is on hold stays that, whatever comes of one check. */
+      const save = (
+        { id: accountId, isOnHold }: Claimed,
+        check: Omit<Parameters<typeof queries.save>[0], "accountId">,
+      ) =>
+        queries.save({
+          accountId,
+          ...check,
+          ...(isOnHold && { nextCheckAt: ON_HOLD, misses: 0 }),
+        });
+
       const retry = Effect.fnUntraced(function* (
-        { id: accountId }: Claimed,
+        claimed: Claimed,
         minutes: number,
         misses?: number,
       ) {
-        yield* queries.save({
-          accountId,
+        yield* save(claimed, {
           nextCheckAt: DateTime.add(yield* DateTime.now, { minutes }),
           ...(misses !== undefined && { misses }),
         });
       });
 
-      /** No use to try again until something changes. */
-      const giveUp = Effect.fnUntraced(function* (
-        { id: accountId }: Claimed,
+      /** They have to sync first, or someone has to open their page. */
+      const holdOff = Effect.fnUntraced(function* (
+        claimed: Claimed,
         misses = 0,
       ) {
-        yield* queries.save({
-          accountId,
-          nextCheckAt: null,
+        yield* save(claimed, {
+          nextCheckAt: ON_HOLD,
           checkedAt: yield* DateTime.now,
           misses,
         });
+      });
+
+      const retryTomorrow = Effect.fnUntraced(function* (claimed: Claimed) {
+        const minutes = DateTime.toEpochMillis(yield* DateTime.now) / MINUTE;
+        yield* retry(claimed, DAY_MINUTES - (minutes % DAY_MINUTES));
       });
 
       /** The plugin was first, so there was nothing to ask. */
@@ -158,43 +188,50 @@ export class HiscoreChecks extends Context.Service<
         });
 
       const planNext = Effect.fnUntraced(function* (
-        { id: accountId, updatedAt, confirmedAt, gainedAt }: Claimed,
+        claimed: Claimed,
         { hasGained }: { readonly hasGained: boolean },
       ) {
+        const { updatedAt, confirmedAt, gainedAt } = claimed;
         const now = yield* DateTime.now;
-        const daysAgo = (time: Timestamp.Timestamp) =>
-          Duration.toDays(DateTime.distance(Timestamp.toDateTime(time), now));
-        const seen = [updatedAt, ...(gainedAt === null ? [] : [gainedAt])];
-        const wait = hasGained
-          ? WEEKLY
-          : waitAfter({
-              seen: Math.min(...seen.map(daysAgo)),
-              checked:
-                confirmedAt !== null && confirmedAt > updatedAt
-                  ? daysAgo(confirmedAt)
-                  : null,
-            });
-        yield* queries.save({
-          accountId,
-          nextCheckAt: wait === null ? null : DateTime.add(now, { days: wait }),
+        const times = {
+          synced: Timestamp.toDateTime(updatedAt),
+          gained: gainedAt && Timestamp.toDateTime(gainedAt),
+        };
+        const planned =
+          confirmedAt !== null && confirmedAt > updatedAt
+            ? turnAfter(Timestamp.toDateTime(confirmedAt), times)
+            : now;
+        // A page was opened, or it's someone we ask about each day.
+        const isExtra =
+          !hasGained &&
+          (planned === null ||
+            DateTime.isGreaterThan(planned, DateTime.addDuration(now, EARLY)));
+        yield* save(claimed, {
           checkedAt: now,
-          confirmedAt: now,
           misses: 0,
+          ...(isExtra
+            ? { nextCheckAt: planned }
+            : {
+                nextCheckAt: turnAfter(
+                  now,
+                  hasGained ? { ...times, gained: now } : times,
+                ),
+                confirmedAt: now,
+              }),
           ...(hasGained && { gainedAt: now }),
         });
       });
 
       /** Why there is no use to ask about someone, if there isn't. */
       const findObstacle = Effect.fnUntraced(function* (claimed: Claimed) {
-        const { id: accountId, username, updatedAt, totalsDay } = claimed;
+        const { username, updatedAt, totalsDay } = claimed;
         const now = yield* DateTime.now;
         if (isPlaceholderUsername(username)) {
-          yield* giveUp(claimed);
+          yield* save(claimed, { nextCheckAt: null, checkedAt: now });
           return "no_name" as const;
         }
         if (claimed.isNameContested) {
-          yield* queries.save({
-            accountId,
+          yield* save(claimed, {
             nextCheckAt: DateTime.add(now, { days: WEEKLY }),
             checkedAt: now,
           });
@@ -209,8 +246,7 @@ export class HiscoreChecks extends Context.Service<
         // A day has to be from the plugin or from the hiscores, or there would
         // be no going back to it.
         if (totalsDay >= (yield* currentDay)) {
-          const minutes = DateTime.toEpochMillis(now) / 60_000;
-          yield* retry(claimed, DAY_MINUTES - (minutes % DAY_MINUTES));
+          yield* retryTomorrow(claimed);
           return "not_today" as const;
         }
         return null;
@@ -245,7 +281,7 @@ export class HiscoreChecks extends Context.Service<
           const minutes = minutesAfterMiss(misses);
           // Kept, so the next time is one try and not five.
           yield* minutes === null
-            ? giveUp(claimed, misses)
+            ? holdOff(claimed, misses)
             : retry(claimed, minutes, misses);
           return { result: answer };
         }
@@ -254,18 +290,52 @@ export class HiscoreChecks extends Context.Service<
           yield* planNext(claimed, { hasGained: stored.result === "gained" });
         } else if (stored.result === "synced") {
           yield* leaveToPlugin(claimed, yield* DateTime.now);
+        } else if (stored.result === "not_today") {
+          yield* retryTomorrow(claimed);
         } else {
-          yield* giveUp(claimed);
+          yield* holdOff(claimed);
         }
         return stored;
       });
 
-      const checkPlayers = Effect.fnUntraced(function* (perMinute: number) {
-        const questions = yield* Questions.make;
-        const hasAnswered = yield* Ref.make(false);
+      const saveTrouble = Effect.fnUntraced(function* (
+        last: Trouble,
+        questions: Effect.Success<ReturnType<typeof Questions.make>>,
+      ) {
+        const failures = yield* questions.failures;
+        const isDown = failures >= Questions.MAX_FAILURES;
+        if (isDown) {
+          const minutes = Math.min(
+            Math.max(last.minutes, 1) * 2,
+            MAX_PAUSE_MINUTES,
+          );
+          const until = DateTime.add(yield* DateTime.now, { minutes });
+          yield* kv.put(PAUSE_KEY, Trouble, {
+            until: DateTime.toEpochMillis(until),
+            minutes,
+            failures: 0,
+          });
+          return isDown;
+        }
+        const minutes = (yield* questions.hasAnswered) ? 0 : last.minutes;
+        if (minutes + failures === 0) {
+          if (last !== NO_TROUBLE) yield* kv.remove(PAUSE_KEY);
+        } else if (minutes !== last.minutes || failures !== last.failures) {
+          yield* kv.put(PAUSE_KEY, Trouble, { until: 0, minutes, failures });
+        }
+        return isDown;
+      });
+
+      const checkPlayers = Effect.fnUntraced(function* (
+        perMinute: number,
+        trouble: Trouble,
+      ) {
+        const questions = yield* Questions.make(trouble.failures);
         const results = yield* Ref.make<ReadonlyArray<Result>>([]);
         const count = (result: Result) =>
           Ref.update(results, (results) => [...results, result]);
+        const checks = yield* FiberSet.make<void>();
+        const posts = yield* FiberSet.make<void>();
         // Drawing cards side by side runs out of memory.
         const oneAtATime = yield* Semaphore.make(1);
 
@@ -293,16 +363,11 @@ export class HiscoreChecks extends Context.Service<
           const answer = yield* ask(claimed).pipe(
             Effect.onError(() => questions.skipped),
           );
-          if (answer === "down") {
-            yield* questions.failed;
-          } else {
-            yield* questions.answered;
-            yield* Ref.set(hasAnswered, true);
-          }
+          yield* answer === "down" ? questions.failed : questions.answered;
           const stored = yield* handle(claimed, answer);
           yield* count(stored.result);
           if ("activities" in stored && stored.activities.length > 0) {
-            yield* post(claimed, stored);
+            yield* FiberSet.run(posts, post(claimed, stored));
           }
         });
 
@@ -314,14 +379,15 @@ export class HiscoreChecks extends Context.Service<
           ),
         );
 
-        const begunAt = yield* DateTime.now;
-        const checks = yield* FiberSet.make<void>();
+        const begunAt = yield* Clock.currentTimeMillis;
+        // The cron can be a bit early or late.
+        const endsAt = Math.round(begunAt / MINUTE) * MINUTE + LAST_QUESTION_AT;
+        const spreadOver = Math.min(endsAt - begunAt, SPREAD_OVER);
         for (let turn = 0; turn < perMinute; turn++) {
-          const at = DateTime.add(begunAt, {
-            milliseconds: (turn * SPREAD_OVER) / perMinute,
-          });
-          yield* Effect.sleep(DateTime.distance(yield* DateTime.now, at));
+          const at = begunAt + (turn * spreadOver) / perMinute;
+          yield* Effect.sleep(at - (yield* Clock.currentTimeMillis));
           if (!(yield* questions.begin)) break;
+          if ((yield* Clock.currentTimeMillis) > endsAt) break;
           const claimed = yield* queries.claim();
           if (Option.isNone(claimed)) break;
           const obstacle = yield* findObstacle(claimed.value);
@@ -333,47 +399,29 @@ export class HiscoreChecks extends Context.Service<
           }
         }
         yield* FiberSet.awaitEmpty(checks);
+        // Not after the posts: the next run can start before they are done.
+        const isDown = yield* saveTrouble(trouble, questions);
+        yield* FiberSet.awaitEmpty(posts);
 
-        const failures = yield* questions.failures;
         const counts: { [result in Result]?: number } = {};
         for (const result of yield* Ref.get(results)) {
           counts[result] = (counts[result] ?? 0) + 1;
-        }
-        return {
-          counts,
-          hasAnswered: yield* Ref.get(hasAnswered),
-          isDown:
-            failures >= Questions.MAX_FAILURES ||
-            (failures > 0 && !(yield* Ref.get(hasAnswered))),
-        };
-      }, Effect.scoped);
-
-      const run = Effect.gen(function* () {
-        const perMinute = yield* speed;
-        if (perMinute === 0) return;
-        const pause = yield* kv.get(PAUSE_KEY, Pause).pipe(orMiss);
-        const now = DateTime.toEpochMillis(yield* DateTime.now);
-        if (Option.isSome(pause) && pause.value.until > now) return;
-
-        const { counts, hasAnswered, isDown } = yield* checkPlayers(perMinute);
-        if (isDown) {
-          const last = Option.match(pause, {
-            onNone: () => 1,
-            onSome: ({ minutes }) => minutes,
-          });
-          const minutes = Math.min(last * 2, MAX_PAUSE_MINUTES);
-          const until = DateTime.add(yield* DateTime.now, { minutes });
-          yield* kv.put(PAUSE_KEY, Pause, {
-            until: DateTime.toEpochMillis(until),
-            minutes,
-          });
-        } else if (Option.isSome(pause) && hasAnswered) {
-          yield* kv.remove(PAUSE_KEY);
         }
         yield* Effect.logInfo("Checked players on the hiscores", {
           ...counts,
           is_down: isDown,
         });
+      }, Effect.scoped);
+
+      const run = Effect.gen(function* () {
+        const perMinute = yield* speed;
+        if (perMinute === 0) return;
+        const saved = yield* kv
+          .get(PAUSE_KEY, Trouble, { maxAge: "30 seconds" })
+          .pipe(orMiss);
+        const trouble = Option.getOrElse(saved, () => NO_TROUBLE);
+        if (trouble.until > (yield* Clock.currentTimeMillis)) return;
+        yield* checkPlayers(perMinute, trouble);
       }).pipe(Effect.orDie, Effect.withSpan("HiscoreChecks.run"));
 
       return HiscoreChecks.of({ plan, request, run });

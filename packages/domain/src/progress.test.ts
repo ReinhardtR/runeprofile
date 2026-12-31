@@ -19,6 +19,7 @@ import {
   changesByLoot,
   changesIn,
   groupSizeOf,
+  isLoading,
   itemDiscrepancies,
   itemGoals,
   withChanges,
@@ -171,6 +172,32 @@ describe.each(Object.entries(lists))("%s", (kind, { ids, run }) => {
         Change<string | number>
       >,
     );
+  });
+});
+
+describe("a skill without any XP", () => {
+  const Agility = { id: "Agility", from: 0, to: 0 };
+
+  it("is remembered, once", () => {
+    const report = { skills: { Attack: 5, Agility: 0 } };
+    assert.deepStrictEqual(
+      changes({ skills: [{ name: "Attack", xp: 5 }] }, report, AUTOSYNC).skills,
+      [Agility],
+    );
+    const { skills } = changes({}, report, AUTOSYNC);
+    assert.deepStrictEqual(skills.slice(1), [Agility]);
+    const saved = skills.map(({ id: name, to: xp }) => ({ name, xp }));
+    assert.deepStrictEqual(
+      changes({ skills: saved }, report, RESYNC).skills,
+      [],
+    );
+  });
+
+  it("says nothing when the game is still loading", () => {
+    assert.isTrue(isLoading({ Attack: 0, Agility: 0 }));
+    assert.isFalse(isLoading({ Attack: 5, Agility: 0 }));
+    // Not every plugin sends them.
+    assert.isFalse(isLoading({}));
   });
 });
 

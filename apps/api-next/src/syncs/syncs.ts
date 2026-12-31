@@ -21,6 +21,7 @@ import {
   type Progress,
   changesByLoot,
   changesIn,
+  isLoading,
   isWholeLog,
   itemDiscrepancies,
   itemGoals,
@@ -48,12 +49,16 @@ import { Names, isSameName } from "../names/names.ts";
 import { Background } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
-import { Players } from "../players/players.ts";
+import { type LockedPlayer, Players } from "../players/players.ts";
 import { CachedProgress, progressKey } from "./progress-cache.ts";
 import type { PlayerReport } from "./report.ts";
 import * as SyncsSql from "./syncs-sql.ts";
 
 type Goals = ReturnType<typeof itemGoals>;
+
+/** The hiscores have their numbers, and don't change what is in KV. */
+const isRaised = ({ hiscores }: LockedPlayer) =>
+  hiscores !== null && hiscores.raisedFrom !== null;
 
 /** For the admin site, which shows whose log doesn't match. */
 const Discrepancy = Schema.Struct({
@@ -160,9 +165,8 @@ export class Syncs extends Context.Service<
         const isCached = ({ updatedAt, username }: CachedProgress) =>
           updatedAt === locked.updatedAt &&
           username === locked.username &&
-          // The hiscores don't touch that.
-          locked.raised === null;
-        const { player, before } = yield* hiscoreGains.settle(
+          !isRaised(locked);
+        const { player, before, missed } = yield* hiscoreGains.settle(
           locked,
           report.skills,
           isNew
@@ -171,7 +175,8 @@ export class Syncs extends Context.Service<
                 (yield* queries.findProgress(id))),
         );
 
-        const isResync = player.forceResync;
+        const hasNumbers = !isLoading(report.skills);
+        const isResync = player.forceResync && hasNumbers;
         // A few items say nothing of the ones that aren't among them.
         const areItemsReplaced =
           player.forceResyncItems && isWholeLog(report.items);
@@ -183,11 +188,13 @@ export class Syncs extends Context.Service<
         const changes = { ...reported, items: [...reported.items, ...loot] };
 
         const today = yield* currentDay;
-        yield* history.closeLastDay(
-          player,
-          today,
-          Effect.succeed(before.skills),
-        );
+        if (hasNumbers) {
+          yield* history.closeLastDay(
+            player,
+            today,
+            Effect.succeed(before.skills),
+          );
+        }
 
         const resolution = yield* names.resolve({
           id,
@@ -218,7 +225,7 @@ export class Syncs extends Context.Service<
           gimGroupSize: report.groupSize,
           isResync,
           areItemsReplaced,
-          today,
+          today: hasNumbers ? today : null,
         });
         yield* saveChanges(id, changes);
 
@@ -238,22 +245,26 @@ export class Syncs extends Context.Service<
                 { areItemsReplaced },
               )),
           ...petsAmong(loot),
+          ...missed,
         ];
         yield* activities.add({
           accountId: id,
           clanName: clan?.name ?? null,
           activities: added,
         });
-        const { bosses, milestones } = yield* bossRecords.add(
-          clan ? { ...player, clanName: clan.name } : player,
-          report,
-          { isResync },
-        );
+        // Kill counts are from the same day as the XP, so they wait for it.
+        const { bosses, milestones } = hasNumbers
+          ? yield* bossRecords.add(
+              clan ? { ...player, clanName: clan.name } : player,
+              report,
+              { isResync },
+            )
+          : { bosses: player.bosses, milestones: [] };
 
         return {
           isNew,
           isResync,
-          isSettled: player.raised === null,
+          isSettled: !isRaised(player),
           before,
           progress: {
             username: resolution.username,

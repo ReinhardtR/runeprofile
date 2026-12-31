@@ -8,7 +8,7 @@ import {
 } from "@runeprofile/runescape/history-metrics";
 import { getBossKillCounts } from "@runeprofile/runescape/kc-milestones";
 
-import { skillsOf } from "./player-state.ts";
+import { type SavedXp, skillsOf } from "./player-state.ts";
 
 const DAY = 86_400_000;
 
@@ -21,7 +21,7 @@ export const storedTotalsOf = (player: {
   readonly totalsDay: string | null;
   readonly updatedAt: string;
   /** By the number of the skill, from 1. Null when nothing is saved. */
-  readonly xp: ReadonlyArray<number> | null;
+  readonly xp: SavedXp | null;
   /** As the plugin names the bosses. */
   readonly killCounts: { readonly [boss: string]: number } | null;
   /** With those of the hiscores, by their name. */

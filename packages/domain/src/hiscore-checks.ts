@@ -1,3 +1,5 @@
+import { DateTime, Duration, Number } from "effect";
+
 import { getHiscoreBossKillCounts } from "@runeprofile/runescape/kc-milestones";
 import { SKILLS } from "@runeprofile/runescape/skills";
 
@@ -28,6 +30,11 @@ export type Verdict =
       readonly result: "theirs";
       /** What went up. */
       readonly skills: ReadonlyArray<Change<string>>;
+      /**
+       * The ones of those that they gained. There is no telling when they
+       * trained a skill that we never heard of.
+       */
+      readonly gained: ReadonlyArray<Change<string>>;
       /** By their name on the hiscores. */
       readonly killCounts: Numbers;
     }
@@ -46,30 +53,28 @@ export const judge = (
 ): Verdict => {
   const known = new Map(saved.map(({ name, xp }) => [name, xp]));
   const skills: Array<Change<string>> = [];
-  let gained = 0;
   for (const { name, xp: to } of hiscores.skills) {
     if (!SKILLS.includes(name)) continue;
     const from = known.get(name) ?? 0;
     // Without a rank there is -1, which only says that it's not much.
     if (to <= 0 && from <= MAX_UNRANKED_XP) continue;
     if (to < from) return { result: "less_xp" };
-    if (to > from) {
-      skills.push({ id: name, from, to });
-      gained += to - from;
-    }
+    if (to > from) skills.push({ id: name, from, to });
   }
-  return gained > MAX_XP_AT_ONCE + MAX_XP_PER_HOUR * hours
+  const gained = skills.filter(({ id }) => known.has(id));
+  const gainedXp = Number.sumAll(gained.map(({ from, to }) => to - from));
+  return gainedXp > MAX_XP_AT_ONCE + MAX_XP_PER_HOUR * hours
     ? { result: "too_much_xp" }
     : {
         result: "theirs",
         skills,
+        gained,
         killCounts: getHiscoreBossKillCounts(hiscores),
       };
 };
 
 /** In days. */
 export const WEEKLY = 7;
-const MONTHLY = 30;
 /**
  * What is older when we find out is no news anymore. A week, and time for the
  * weekly check to have its turn.
@@ -78,22 +83,34 @@ export const MAX_NEWS_AGE_DAYS = WEEKLY + 1;
 /** Players we haven't seen for longer are only checked when someone looks. */
 export const FORGOTTEN_AFTER_DAYS = 90;
 
-/** All in days ago. */
-interface LastTimes {
-  /** Their last sync, or the last gain on the hiscores. */
-  readonly seen: number;
-  /** The last check that was about them. Null when they synced since. */
-  readonly checked: number | null;
+export interface LastTimes {
+  readonly synced: DateTime.Utc;
+  /** The last check that found a gain. */
+  readonly gained: DateTime.Utc | null;
 }
 
+const daysBetween = (from: DateTime.Utc, to: DateTime.Utc) =>
+  Duration.toDays(DateTime.distance(from, to));
+
 /**
- * How many days until the next check. Null is never, by itself. Waits twice as
- * long as it already took without a gain, however many checks that were.
+ * When a player gets the check after this one, or null when they don't by
+ * themselves. It takes longer the longer they gained nothing, however many
+ * checks that were.
  */
-export const waitAfter = ({ seen, checked }: LastTimes): number | null => {
-  if (seen > FORGOTTEN_AFTER_DAYS) return null;
-  if (seen > MONTHLY) return MONTHLY;
-  return Math.min(Math.max(Math.round(checked ?? 0) * 2, WEEKLY), MONTHLY);
+export const turnAfter = (
+  check: DateTime.Utc,
+  { synced, gained }: LastTimes,
+): DateTime.Utc | null => {
+  // The first check comes about a week after a sync.
+  const firstCheck = DateTime.add(synced, { days: WEEKLY });
+  const idleSince =
+    gained === null ? firstCheck : DateTime.max(firstCheck, gained);
+  const idleDays = Math.round(daysBetween(idleSince, check));
+  const days = idleDays < WEEKLY ? WEEKLY : idleDays < 3 * WEEKLY ? 14 : 30;
+
+  const next = DateTime.add(check, { days });
+  const seen = gained === null ? synced : DateTime.max(synced, gained);
+  return daysBetween(seen, next) > FORGOTTEN_AFTER_DAYS ? null : next;
 };
 
 /** The hiscores say so too when they have a bad moment, so ask a few times. */

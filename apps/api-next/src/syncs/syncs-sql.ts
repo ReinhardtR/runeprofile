@@ -4,9 +4,10 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Timestamp } from "@runeprofile/database";
 import { AccountId } from "@runeprofile/domain/account";
 import {
+  SavedXp,
   diaryTiersOf,
+  knownSkillsOf,
   questsOf,
-  skillsOf,
 } from "@runeprofile/domain/player-state";
 import { Progress } from "@runeprofile/domain/progress";
 import { SKILL_METRICS } from "@runeprofile/runescape/history-metrics";
@@ -24,7 +25,7 @@ const ProgressRow = Schema.Struct({
   quantities: Schema.NullOr(Numbers),
   started: Schema.NullOr(Numbers),
   finished: Schema.NullOr(Numbers),
-  xp: Schema.NullOr(Numbers),
+  xp: Schema.NullOr(SavedXp),
 });
 
 const toItems = (row: {
@@ -52,7 +53,7 @@ const toProgress = (row: typeof ProgressRow.Type): Progress => ({
     started: row.started ?? [],
     finished: row.finished ?? [],
   }),
-  skills: skillsOf(row.xp),
+  skills: knownSkillsOf(row.xp),
 });
 
 export const make = Effect.gen(function* () {
@@ -125,7 +126,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Without a clan or group size, those stay what they are. */
+  /**
+   * Without a clan or group size, those stay what they are. So does the day the
+   * numbers are from, without a day.
+   */
   const update = flow(
     SqlSchema.findOne({
       Request: Schema.Struct({
@@ -146,7 +150,7 @@ export const make = Effect.gen(function* () {
         gimGroupSize: Schema.UndefinedOr(Schema.NullOr(Schema.Int)),
         isResync: Schema.Boolean,
         areItemsReplaced: Schema.Boolean,
-        today: Schema.String,
+        today: Schema.NullOr(Schema.String),
       }),
       Result: Schema.Struct({ updatedAt: Timestamp.Timestamp }),
       execute: ({ id, clan, ...account }) => sql`
@@ -173,7 +177,7 @@ export const make = Effect.gen(function* () {
           }
           force_resync = force_resync and not ${account.isResync},
           force_resync_items = force_resync_items and not ${account.areItemsReplaced},
-          totals_day = ${account.today},
+          totals_day = coalesce(${account.today}::date, totals_day, updated_at::date),
           updated_at = now()
         where id = ${id}
         returning updated_at
@@ -194,7 +198,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** The ones that aren't in here stay. The same goes for everything below. */
+  /**
+   * The ones that aren't in here stay. The same goes for everything below. A 0
+   * is saved as null for a skill that never had XP.
+   */
   const saveSkills = flow(
     SqlSchema.void({
       Request: Schema.Struct({
@@ -211,11 +218,20 @@ export const make = Effect.gen(function* () {
         `;
         return sql`
           insert into player_skills (account_id, xp)
-          select ${accountId}, array_agg(coalesce(xp, -1) order by place)
-          from generate_series(1, ${Math.max(...places)}) as place
-          left join ${changed} using (place)
+          select ${accountId}, array_agg(
+            case when changed.place is null then -1 else nullif(xp, 0) end
+            order by skill.place
+          )
+          from generate_series(1, ${Math.max(...places)}) as skill(place)
+          left join ${changed} on changed.place = skill.place
           on conflict (account_id) do update set xp = array(
-            select coalesce(nullif(new, -1), saved, -1)
+            select case
+              when new > 0 then new
+              when new is null and place <= cardinality(excluded.xp)
+                then case when saved >= 0 then 0 end
+              when place <= cardinality(player_skills.xp) then saved
+              else -1
+            end
             from unnest(excluded.xp, player_skills.xp)
               with ordinality as skill(new, saved, place)
             order by place

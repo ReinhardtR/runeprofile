@@ -48,7 +48,9 @@ const read = Effect.gen(function* () {
   const players = yield* sql<Saved>`
     select
       accounts.id as by,
-      xp,
+      case when xp is not null
+        then array(select coalesce(one, 0) from unnest(xp) as one)
+      end as xp,
       highest_kill_counts as kills,
       (
         select json_build_array(
@@ -90,14 +92,17 @@ it.effect.prop(
 
       for (const reports of rounds) {
         const before = yield* read;
-        const resynced = new Set<string>();
         for (const { by, isResync } of reports) {
           const id = accountIdOf(by);
           if (!isResync) continue;
-          resynced.add(id);
           wereResynced.add(id);
           yield* sql`update accounts set force_resync = true where id = ${id}`;
         }
+        // Also from an earlier round, when their game was still loading.
+        const waiting = yield* sql<{ readonly id: string }>`
+          select id from accounts where force_resync
+        `;
+        const resynced = new Set(waiting.map(({ id }) => id));
         yield* Effect.forEach(
           reports.flatMap((report) => Array(report.times).fill(report)),
           ({ by, username, skills, killCounts, items, itemDeltas }) =>

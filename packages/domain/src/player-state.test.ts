@@ -1,6 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { diaryTiersOf, itemsOf, questsOf, skillsOf } from "./player-state.ts";
+import {
+  diaryTiersOf,
+  itemsOf,
+  knownSkillsOf,
+  questsOf,
+  skillsOf,
+  xpListOf,
+} from "./player-state.ts";
 
 describe("what a player has", () => {
   it("leaves out skills we know nothing of", () => {
@@ -8,6 +15,27 @@ describe("what a player has", () => {
     const known = skillsOf([10, -1, 30]);
     assert.deepStrictEqual(known, [attack, strength]);
     assert.deepStrictEqual(skillsOf(null), []);
+  });
+
+  it("tells a skill without XP from one we never heard of", () => {
+    const [attack, strength] = [
+      { name: "Attack", xp: 10 },
+      { name: "Strength", xp: 0 },
+    ];
+    assert.deepStrictEqual(xpListOf([attack, strength]).slice(0, 4), [
+      10,
+      -1,
+      -1,
+      null,
+    ]);
+    assert.deepStrictEqual(knownSkillsOf(xpListOf([strength, attack])), [
+      attack,
+      strength,
+    ]);
+    assert.deepStrictEqual(knownSkillsOf([10]), [attack]);
+    assert.deepStrictEqual(knownSkillsOf(null), []);
+    // Nobody else has to know.
+    assert.deepStrictEqual(skillsOf(xpListOf([attack, strength])), [attack]);
   });
 
   it("lists quests by id", () => {

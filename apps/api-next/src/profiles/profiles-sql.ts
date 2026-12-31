@@ -7,6 +7,7 @@ import { Activity, type ActivityType } from "@runeprofile/domain/activity";
 import { BossRecords } from "@runeprofile/domain/boss-records";
 import { SavedCombatAchievements } from "@runeprofile/domain/combat-achievements";
 import { PerksOfSupport } from "@runeprofile/domain/perks";
+import { SavedXp } from "@runeprofile/domain/player-state";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
 import { support } from "../supporters/supporters-sql.ts";
@@ -24,7 +25,7 @@ const PlayerRow = Schema.Struct({
   createdAt: Timestamp.Timestamp,
   updatedAt: Timestamp.Timestamp,
   /** By the number of the skill. */
-  xp: Schema.NullOr(Numbers),
+  xp: Schema.NullOr(SavedXp),
   quests: Schema.Struct({ started: Numbers, finished: Numbers }),
   diaries: Schema.Struct({ tiers: Numbers, counts: Numbers }),
   combatAchievements: SavedCombatAchievements,
@@ -56,7 +57,7 @@ const ProgressRow = Schema.Struct({
   createdAt: Timestamp.Timestamp,
   updatedAt: Timestamp.Timestamp,
   totalsDay: Schema.NullOr(Schema.String),
-  xp: Schema.NullOr(Numbers),
+  xp: Schema.NullOr(SavedXp),
   killCounts: Schema.NullOr(BossRecords.fields.killCounts),
   highestKillCounts: Schema.NullOr(BossRecords.fields.killCounts),
   items: SavedItems,

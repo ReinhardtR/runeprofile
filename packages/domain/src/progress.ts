@@ -105,6 +105,19 @@ const changesOf = <Id extends string | number>(
     return isNews ? [{ id, from: from ?? 0, to }] : [];
   });
 
+/** To remember that the plugin did tell, unlike of a skill it doesn't know. */
+const firstZeros = (
+  saved: Progress["skills"],
+  reported: Numbers,
+): ReadonlyArray<Change<string>> => {
+  const known = new Set(saved.map(({ name }) => name));
+  return isLoading(reported)
+    ? []
+    : SKILLS.filter((name) => reported[name] === 0 && !known.has(name)).map(
+        (id) => ({ id, from: 0, to: 0 }),
+      );
+};
+
 const DIARY_TIERS = ACHIEVEMENT_DIARIES.flatMap(({ id, tiers }) =>
   tiers.map((_, tier) => id * 10 + tier),
 );
@@ -207,14 +220,22 @@ export const changesIn = (
       questStates(saved.quests),
       mayLower,
     ),
-    skills: changesOf(
-      SKILLS,
-      (name) => report.skills[name],
-      new Map(saved.skills.map(({ name, xp }) => [name, xp])),
-      mayLower,
-    ),
+    skills: [
+      ...changesOf(
+        SKILLS,
+        (name) => report.skills[name],
+        new Map(saved.skills.map(({ name, xp }) => [name, xp])),
+        mayLower,
+      ),
+      ...firstZeros(saved.skills, report.skills),
+    ],
   };
 };
+
+/** All of it is 0 while the game is still loading. */
+export const isLoading = (skills: Numbers) =>
+  Object.keys(skills).length > 0 &&
+  Object.values(skills).every((xp) => xp === 0);
 
 const LOGGED_ITEMS = new Set(COLLECTION_LOG_ITEM_IDS);
 /** Anything above it is a mistake. */

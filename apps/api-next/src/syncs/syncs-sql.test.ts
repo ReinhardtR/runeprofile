@@ -84,6 +84,34 @@ describe("skills", () => {
     }).pipe(onOwnDatabase),
   );
 
+  it.effect("tell which ones never had XP from what we never heard of", () =>
+    Effect.gen(function* () {
+      const { skills, row, findProgress } = yield* setUp;
+      yield* skills({ Attack: 0, Strength: 5 });
+      assert.deepStrictEqual(yield* row("player_skills"), {
+        xp: [null, -1, -1, 5],
+      });
+      yield* skills({ Hitpoints: 0, Smithing: 0 });
+      yield* skills({ Attack: 0 });
+      assert.deepStrictEqual(yield* row("player_skills"), {
+        xp: [null, null, -1, 5, -1, null],
+      });
+      assert.deepStrictEqual((yield* findProgress).skills, [
+        { name: "Attack", xp: 0 },
+        { name: "Hitpoints", xp: 0 },
+        { name: "Strength", xp: 5 },
+        { name: "Smithing", xp: 0 },
+      ]);
+
+      yield* skills({ Attack: 7 });
+      yield* skills({ Hitpoints: 0 });
+      assert.deepStrictEqual((yield* findProgress).skills.slice(0, 2), [
+        { name: "Attack", xp: 7 },
+        { name: "Hitpoints", xp: 0 },
+      ]);
+    }).pipe(onOwnDatabase),
+  );
+
   it.effect("can all have the most XP there is", () =>
     Effect.gen(function* () {
       const { skills, row } = yield* setUp;

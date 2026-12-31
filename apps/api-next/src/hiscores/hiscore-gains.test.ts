@@ -4,6 +4,7 @@ import { TestClock } from "effect/testing";
 
 import { insert } from "@runeprofile/database/testing";
 
+import { BossRecords } from "../boss-records/boss-records.ts";
 import {
   check,
   insertIdle,
@@ -11,6 +12,7 @@ import {
   rowOf,
   saved,
 } from "../testing/hiscore-checks.ts";
+import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertActivity, uuid } from "../testing/rows.ts";
 import { TestLayer, World, sync } from "../testing/world.ts";
 import { HiscoreGains } from "./hiscore-gains.ts";
@@ -87,7 +89,7 @@ describe("the first sync after the hiscores had more", () => {
       const right = yield* saved("Example");
       assert.deepInclude(right, { attack: 1_100, kills: { Zulrah: 11 } });
       assert.deepStrictEqual(
-        right.xp.filter((xp) => xp > 0),
+        right.xp.filter((xp) => (xp ?? 0) > 0),
         [1_100, 2_000],
       );
       assert.deepStrictEqual(right.events, [
@@ -114,7 +116,7 @@ describe("the first sync after the hiscores had more", () => {
       });
       const { xp, history } = yield* saved("Example");
       assert.deepStrictEqual(
-        xp.filter((xp) => xp > 0),
+        xp.filter((xp) => (xp ?? 0) > 0),
         [9_100, 2_500],
       );
       assert.lengthOf(history, 1);
@@ -161,13 +163,110 @@ describe("the first sync after the hiscores had more", () => {
   );
 });
 
-it.effect("a first sync without any XP leaves nothing to go back to", () =>
-  Effect.gen(function* () {
+describe("what the hiscores had of someone else", () => {
+  it.effect("goes from every month, also when there was nothing before", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      const { reportedSkills } = yield* HiscoreGains;
+      yield* insertIdle("Example", 9, {});
+      world.hiscores = ranked({ Attack: 9_000, Cooking: 500 }, { Zulrah: 400 });
+      yield* check("Example");
+      yield* TestClock.adjust("40 days");
+      world.hiscores = ranked({ Attack: 9_500, Cooking: 500 }, { Zulrah: 600 });
+      yield* check("Example");
+      assert.isNotEmpty((yield* saved("Example")).history);
+      assert.deepStrictEqual(yield* reportedSkills(EXAMPLE.id), []);
+
+      yield* sync({ ...EXAMPLE, skills: { Attack: 1_000 } });
+      assert.deepInclude(yield* saved("Example"), {
+        attack: 1_000,
+        kills: { Zulrah: 10 },
+        history: [],
+        // All of it would be news.
+        events: [],
+        forceResync: false,
+      });
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  /** They had 450 kills, and the hiscores say 2600. */
+  const withKills = Effect.gen(function* () {
     const world = yield* World;
-    yield* insertIdle("Example", 9, {});
-    world.hiscores = ranked({ Attack: 9_000 });
+    const bossRecords = yield* BossRecords;
+    yield* insertIdle("Example", 3);
+    yield* insert("boss_records", {
+      accountId: EXAMPLE.id,
+      killCounts: { zulrah: 450 },
+      personalBests: {},
+      highestKillCounts: { Zulrah: 450 },
+    });
+    world.hiscores = ranked({ Attack: 1_100 }, { Zulrah: 2_600 });
     yield* check("Example");
-    yield* sync({ ...EXAMPLE, skills: { Attack: 1_000 } });
-    assert.strictEqual((yield* saved("Example")).attack, 1_000);
+    yield* TestClock.adjust("1 day");
+    return {
+      world,
+      report: (zulrah: number) =>
+        asRequest(
+          bossRecords.report(EXAMPLE.id, {
+            killCounts: { zulrah },
+            personalBests: {},
+          }),
+        ),
+    };
+  });
+  const kc = (kc: number) => ({
+    type: "kc_milestone" as const,
+    data: { boss: "Zulrah", kc },
+  });
+  const theirSync = (zulrah: number) =>
+    sync({
+      ...EXAMPLE,
+      skills: { Attack: 1_050, Mining: 2_000 },
+      killCounts: { zulrah },
+    });
+
+  it.effect("hid a milestone that the plugin told about", () =>
+    Effect.gen(function* () {
+      const { world, report } = yield* withKills;
+      yield* report(505);
+      assert.deepStrictEqual((yield* saved("Example")).events, [kc(2_500)]);
+
+      yield* theirSync(510);
+      assert.deepInclude(yield* saved("Example"), {
+        kills: { Zulrah: 510 },
+        events: [kc(500)],
+      });
+      assert.deepStrictEqual(
+        world.posted.flatMap(({ activities }) => activities),
+        [kc(2_500), kc(500)],
+      );
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("doesn't make a milestone twice", () =>
+    Effect.gen(function* () {
+      const { world, report } = yield* withKills;
+      // More than the hiscores had, so this one was in time.
+      yield* report(5_005);
+      yield* theirSync(5_010);
+      assert.deepStrictEqual((yield* saved("Example")).events, [kc(5_000)]);
+      assert.lengthOf(world.posted, 2);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+});
+
+it.effect("a resync waits until the game is loaded", () =>
+  Effect.gen(function* () {
+    yield* insertIdle("Example", 3, undefined, { forceResync: true });
+    yield* sync({ ...EXAMPLE, skills: { Attack: 0, Mining: 0 } });
+    assert.deepInclude(yield* saved("Example"), {
+      attack: 1_000,
+      forceResync: true,
+    });
+    yield* sync({ ...EXAMPLE, skills: { Attack: 900, Mining: 2_000 } });
+    assert.deepInclude(yield* saved("Example"), {
+      attack: 900,
+      forceResync: false,
+    });
   }).pipe(Effect.provide(TestLayer)),
 );

@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   type BossProgress,
   hasPluginKillCounts,
+  milestonesBetween,
   withHiscores,
   withReported,
 } from "./boss-progress.ts";
@@ -201,6 +202,18 @@ describe("milestones", () => {
     ]);
     assert.deepStrictEqual(records()?.killCounts, { zulrah: 1_000 });
   });
+});
+
+it("finds the milestones that were passed since", () => {
+  assert.deepStrictEqual(
+    milestonesBetween(
+      { Zulrah: 450, Vorkath: 90 },
+      { Zulrah: 1_010, Vorkath: 95, Kraken: 700, "TzKal-Zuk": 1 },
+    ),
+    [milestone("Zulrah", 1_000), milestone("TzKal-Zuk", 1)],
+  );
+  // The first counts we have can be from years ago.
+  assert.deepStrictEqual(milestonesBetween({}, { "TzKal-Zuk": 1 }), []);
 });
 
 describe("kill counts of the plugin", () => {

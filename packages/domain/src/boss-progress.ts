@@ -80,6 +80,11 @@ const raise = (
   };
 };
 
+/** The milestones between what a player had and what they have. */
+export const milestonesBetween = (before: Numbers, now: Numbers) =>
+  raise(before, now, { canBeFirstKill: !Record.isEmptyRecord(before) })
+    .milestones;
+
 /**
  * What a player's plugin adds to their records, or null when that is nothing.
  * A boss that isn't reported stays: the plugin that counts can be off.

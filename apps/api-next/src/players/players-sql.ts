@@ -4,6 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { Timestamp } from "@runeprofile/database";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 import { BossProgress } from "@runeprofile/domain/boss-progress";
+import { SavedXp } from "@runeprofile/domain/player-state";
 
 export const Player = Schema.Struct({
   username: Schema.String,
@@ -12,14 +13,14 @@ export const Player = Schema.Struct({
 });
 export type Player = typeof Player.Type;
 
-/** What the hiscores added since the plugin last sent something. */
-const Raised = Schema.Struct({
-  /** The day of the last numbers from the plugin. */
-  from: Schema.String,
+/** What the hiscores said since the plugin last sent its numbers. */
+const HiscoreState = Schema.Struct({
+  /** The day of those numbers, when the hiscores had more. */
+  raisedFrom: Schema.NullOr(Schema.String),
   /** Those that came with it. */
   activityIds: Schema.Array(Schema.String),
 });
-export interface Raised extends Schema.Schema.Type<typeof Raised> {}
+export interface HiscoreState extends Schema.Schema.Type<typeof HiscoreState> {}
 
 const LockedRow = Schema.Struct({
   ...Player.fields,
@@ -106,7 +107,8 @@ export const make = Effect.gen(function* () {
       Result: Schema.Struct({
         isBanned: Schema.Boolean,
         bosses: Schema.NullOr(BossProgress),
-        raised: Schema.NullOr(Raised),
+        /** Null when the next numbers of the plugin change nothing about it. */
+        hiscores: Schema.NullOr(HiscoreState),
       }),
       execute: (id) => sql`
         select ${isBanned(id)}, (
@@ -117,10 +119,14 @@ export const make = Effect.gen(function* () {
           )
           from boss_records where account_id = ${id}
         ) as bosses, (
-          select json_build_object('from', raised_from, 'activityIds', activity_ids)
+          select json_build_object(
+            'raisedFrom', raised_from,
+            'activityIds', activity_ids
+          )
           from hiscore_checks
-          where account_id = ${id} and raised_from is not null
-        ) as raised
+          where account_id = ${id}
+            and (raised_from is not null or not isfinite(next_check_at))
+        ) as hiscores
       `,
     }),
     Effect.orDie,
@@ -129,7 +135,7 @@ export const make = Effect.gen(function* () {
   const findXp = flow(
     SqlSchema.findOneOption({
       Request: AccountId,
-      Result: Schema.Struct({ xp: Schema.Array(Schema.Finite) }),
+      Result: Schema.Struct({ xp: SavedXp }),
       execute: (id) =>
         sql`select xp from player_skills where account_id = ${id}`,
     }),
