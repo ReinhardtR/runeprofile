@@ -313,18 +313,17 @@ describe("loot", () => {
     }).pipe(onOwnDatabase),
   );
 
-  it.effect("isn't added to a whole log that has it already", () =>
+  it.effect("doesn't bring back an item that a resync takes out", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const items = itemsOf(COLLECTION_LOG_ITEM_IDS.slice(0, 40));
-      const [first = 0] = COLLECTION_LOG_ITEM_IDS;
-      yield* sync({ items: { ...items, [first]: 5 } });
+      const log = COLLECTION_LOG_ITEM_IDS.slice(0, 40);
+      yield* sync({ items: itemsOf([...log, TWISTED_BOW]) });
       yield* sql`update accounts set force_resync_items = true`;
-      yield* sync({ items, itemDeltas: { [first]: 1 } });
-      const [saved] = yield* sql<{ quantities: ReadonlyArray<number> }>`
-        select quantities from player_items
+      yield* sync({ items: itemsOf(log), itemDeltas: { [TWISTED_BOW]: 1 } });
+      const [saved] = yield* sql<{ ids: ReadonlyArray<number> }>`
+        select ids from player_items
       `;
-      assert.deepStrictEqual(new Set(saved?.quantities), new Set([1]));
+      assert.isFalse(saved?.ids.includes(TWISTED_BOW));
     }).pipe(onOwnDatabase),
   );
 });
