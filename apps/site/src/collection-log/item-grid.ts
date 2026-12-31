@@ -18,6 +18,12 @@ import type { OwnedItem, OwnedItems } from "./owned-items.ts";
 
 const itemName = (id: number) => COLLECTION_LOG_ITEMS[id] ?? "Unknown";
 
+/** With what the picture and the number on it say. */
+const itemLabel = (id: number, quantity: number) => {
+  if (quantity === 0) return `${itemName(id)}, missing`;
+  return quantity > 1 ? `${itemName(id)}, ${quantity}` : itemName(id);
+};
+
 type Atlas = ItemAtlasResult;
 
 const LogIcon = <M>(h: Html.H<M>, atlas: Atlas, id: number, isOwned: boolean) =>
@@ -83,20 +89,23 @@ export const ItemGrid = <M>(
             "grid grid-cols-3 content-start justify-items-center p-1 @xl:grid-cols-6",
           // Lazy, as the whole grid is drawn again for each tooltip.
           children: page.items.map((id) => {
-            const item = owned.get(id);
+            const quantity = owned.get(id)?.quantity ?? 0;
             return tips
               .trigger(h.a.key(`${id}`).id(triggerId(id)))
-              .attrs({ href: wikiUrl(itemName(id)), ...newTab })
+              .attrs({
+                href: wikiUrl(itemName(id)),
+                "aria-label": itemLabel(id, quantity),
+                ...newTab,
+              })
               .class("relative hover:brightness-125")
               .children(
-                item &&
-                  item.quantity > 1 &&
+                quantity > 1 &&
                   h.span
                     .class(
                       "absolute left-0 top-0 z-10 text-lg text-osrs-yellow",
                     )
-                    .children(`${item.quantity}`),
-                h.lazy(LogIcon, atlas, id, item !== undefined),
+                    .children(`${quantity}`),
+                h.lazy(LogIcon, atlas, id, quantity > 0),
               );
           }),
         }),

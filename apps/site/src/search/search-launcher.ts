@@ -21,7 +21,9 @@ type H = Html.H<typeof Message.Type>;
 /** In place of the dialog, when that can't be loaded. */
 const Overlay = (h: H, content: View.Content<typeof Message.Type>) =>
   h.div
-    .class("fixed inset-0 z-50 flex items-center justify-center bg-black/80")
+    .class(
+      "fixed inset-0 z-50 flex items-start justify-center bg-black/80 pt-[12vh]",
+    )
     .children(
       h.div
         .attrs({ role: "dialog", "aria-label": "Search for a player" })
