@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 
 import type { Area } from "../area.ts";
 import * as Player from "../player.ts";
@@ -65,7 +66,75 @@ const notFromPatreon = Effect.gen(function* () {
   );
 });
 
+/** Signed, whatever it says. */
+const signed = (body: string, event = "members:update"): Request => ({
+  method: "POST",
+  path: "/patreon/webhook",
+  headers: signLikePatreon(body, event),
+  body,
+});
+
+const strange = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const [one, two] = yield* Player.find((yield* SqlClient.SqlClient)`true`, 2);
+  if (!one || !two) return yield* Effect.die("Too few players");
+  yield* twin.arrange((sql) => sql`delete from supporters`);
+  yield* twin.arrange(
+    (sql) => sql`
+      insert into supporters (account_id, patreon_user_id, patreon_tier) values
+        (${one.id}, ${PATRON}, 'supporter'), (${two.id}, ${PATRON}, null)
+    `,
+  );
+  yield* twin.send(
+    "both tiers, on two profiles",
+    news("members:update", PATRON, [supporterTier, clanTier]),
+  );
+  yield* twin.sendTogether("the same twice at once", one.id, [
+    news("members:pledge:create", PATRON, [supporterTier]),
+    news("members:pledge:create", PATRON, [supporterTier]),
+  ]);
+  yield* twin.send(
+    "a tier that isn't ours",
+    news("members:update", PATRON, ["1"]),
+  );
+  yield* twin.send("a new free member", news("members:create", "new", []));
+
+  const { relationships } = patron(PATRON, [clanTier]);
+  const send = (what: string, data: unknown, status = 200) =>
+    twin.send(what, signed(JSON.stringify({ data }), "members:pledge:create"), {
+      status,
+    });
+  yield* send("no attributes", { relationships });
+  yield* send("no name", { attributes: { full_name: null }, relationships });
+  yield* send("a name with a link", {
+    attributes: { full_name: " [Free](https://evil.example) @everyone " },
+    relationships,
+  });
+  yield* send("a deleted account", {
+    relationships: { ...relationships, user: { data: null } },
+  });
+  yield* send("no relationships", {}, 500);
+  yield* twin.send("not JSON", signed("{"), { status: 500 });
+  yield* twin.send("nothing", signed(""), { status: 500 });
+
+  const real = news("members:update", PATRON, [clanTier]);
+  const signature = real.headers?.["x-patreon-signature"] ?? "";
+  const event = { "x-patreon-event": "members:update" };
+  yield* twin.send("no event", {
+    ...real,
+    headers: { "x-patreon-signature": signature },
+  });
+  for (const wrong of ["", "x", signature.slice(1), `${signature}00`]) {
+    yield* twin.send(
+      "a wrong signature",
+      { ...real, headers: { ...event, "x-patreon-signature": wrong } },
+      { status: 401 },
+    );
+  }
+});
+
 export const patreon: Area = {
   "a membership from start to end": webhook,
   "not from Patreon": notFromPatreon,
+  "news that is strange": strange,
 };

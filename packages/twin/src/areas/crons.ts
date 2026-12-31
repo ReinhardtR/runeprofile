@@ -3,7 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import type { Area } from "../area.ts";
 import * as Player from "../player.ts";
-import { DEFAULTS, PATREON, patron } from "../sites.ts";
+import { DEFAULTS, PATREON, type Reply, type Stand, patron } from "../sites.ts";
 import { Twin } from "../twin.ts";
 
 const DAILY = { cron: "15 4 * * *" };
@@ -67,6 +67,77 @@ const daily = Effect.gen(function* () {
   yield* twin.send("daily, nothing new", DAILY);
   yield* twin.change({ patreon: () => ({ status: 500, body: "" }) });
   yield* twin.send("daily, Patreon down", DAILY);
+});
+
+/** Nobody may lose anything when we don't know what they pay. */
+const patreonTrouble = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const sql = yield* SqlClient.SqlClient;
+  const [one, two] = yield* Player.find(sql`true`, 2);
+  if (!one || !two) return yield* Effect.die("Too few players");
+  yield* twin.arrange((sql) => sql`delete from supporters`);
+  yield* twin.arrange(
+    (sql) => sql`
+      insert into supporters (account_id, patreon_user_id, patreon_tier) values
+        (${one.id}, 'one', 'supporter'), (${two.id}, 'one', 'clan')
+    `,
+  );
+  const members =
+    (reply: Reply): Stand =>
+    (question) =>
+      question.path.endsWith("/members") ? reply : DEFAULTS.patreon(question);
+  const list = (data: ReadonlyArray<unknown>, pagination?: object) => ({
+    body: { data, ...(pagination && { meta: { pagination } }) },
+  });
+
+  const troubles: ReadonlyArray<readonly [string, Stand]> = [
+    ["leaves someone out", members(list([], { total: 1, cursors: null }))],
+    [
+      "stops halfway",
+      (question) =>
+        question.query.has("page[cursor]")
+          ? { status: 502, body: "" }
+          : members(list([], { cursors: { next: "more" } }))(question),
+    ],
+    ["sends a page", members({ body: "<html></html>" })],
+    ["sends something else", members({ body: {} })],
+    [
+      "doesn't know our tiers",
+      (question) =>
+        /campaigns\/\d+$/.test(question.path)
+          ? { body: { data: { relationships: { tiers: { data: [] } } } } }
+          : DEFAULTS.patreon(question),
+    ],
+  ];
+  for (const [what, patreon] of troubles) {
+    yield* twin.change({ patreon });
+    yield* twin.send(`daily, Patreon ${what}`, DAILY);
+    yield* twin.later("1 day");
+  }
+
+  // The saved token is refused, so the one in our settings has to do.
+  yield* twin.change({
+    patreon: (question) =>
+      question.path.endsWith("/token") &&
+      JSON.stringify(question.body).includes("refresh_token=refresh")
+        ? { status: 401, body: "" }
+        : members(list([patron("one", [PATREON.supporterTier])]))(question),
+  });
+  yield* twin.send("daily, a token that is refused", DAILY);
+  yield* twin.later("1 day");
+  const deleted = patron("gone", []);
+  yield* twin.change({
+    patreon: members(
+      list([
+        {
+          ...deleted,
+          relationships: { ...deleted.relationships, user: { data: null } },
+        },
+        patron("two", [PATREON.clanTier]),
+      ]),
+    ),
+  });
+  yield* twin.send("daily, someone who left", DAILY);
 });
 
 /** Someone waits for the name of a player who doesn't come back. */
@@ -179,6 +250,7 @@ const opened = Effect.gen(function* () {
 export const crons: Area = {
   "the event's leaderboards": leaderboards,
   "supporters and sessions": daily,
+  "supporters when Patreon has trouble": patreonTrouble,
   "names that people wait for": names,
   "checking the hiscores": hiscores,
   "asking for a check": opened,

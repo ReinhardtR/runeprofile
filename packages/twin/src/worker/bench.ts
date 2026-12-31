@@ -10,7 +10,8 @@ const TIME_LIMIT = 90_000;
 
 let now = 0;
 let ids = 0;
-let draws = 0;
+/** By size, as only one side draws for its traces too. */
+const draws = new Map<number, number>();
 let caching = "";
 let running = 0;
 let notes: Array<Note> = [];
@@ -36,8 +37,9 @@ crypto.getRandomValues = (array) => {
     array.byteOffset,
     array.byteLength,
   );
-  draws += 1;
-  bytes.forEach((_, i) => (bytes[i] = (draws * 31 + i * 17) % 256));
+  const drawn = (draws.get(bytes.length) ?? 0) + 1;
+  draws.set(bytes.length, drawn);
+  bytes.forEach((_, i) => (bytes[i] = (drawn * 31 + i * 17) % 256));
   return array;
 };
 
