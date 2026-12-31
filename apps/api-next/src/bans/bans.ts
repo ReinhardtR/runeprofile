@@ -8,7 +8,7 @@ import {
   placeholderUsername,
 } from "@runeprofile/runescape/usernames";
 
-import { ModelFiles } from "../models/model-files.ts";
+import { Models } from "../models/models.ts";
 import { Names } from "../names/names.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
@@ -48,7 +48,7 @@ export class Bans extends Context.Service<
       const playersQueries = yield* PlayersSql.make;
       const players = yield* Players;
       const names = yield* Names;
-      const modelFiles = yield* ModelFiles;
+      const models = yield* Models;
       const kv = yield* Kv;
 
       /** Takes away what others see of them. */
@@ -61,11 +61,9 @@ export class Bans extends Context.Service<
         yield* queries.removeTokens(id);
         // Last, and before this is saved: when it fails nothing has happened
         // yet. Later the name can be someone else's.
-        yield* modelFiles.rename(username, hidden).pipe(
+        yield* models.rename(username, hidden).pipe(
           // One of the two files can have moved.
-          Effect.tapError(() =>
-            Effect.ignore(modelFiles.rename(hidden, username)),
-          ),
+          Effect.tapError(() => Effect.ignore(models.rename(hidden, username))),
           Effect.orDie,
         );
       });

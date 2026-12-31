@@ -30,6 +30,10 @@ export class NotFound extends Schema.TaggedError<NotFound>()(
   { httpApiStatus: 404, description: "Resource not found" },
 ) {}
 
+export const notFound = (what: string) => () =>
+  new NotFound({ error: `${what} not found` });
+export const invalidCursor = () => new BadRequest({ error: "Invalid cursor" });
+
 export class RateLimitExceeded extends Schema.TaggedError<RateLimitExceeded>()(
   "RATE_LIMIT_EXCEEDED",
   fields,

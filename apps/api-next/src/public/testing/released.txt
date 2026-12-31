@@ -1496,8 +1496,7 @@ get /v1/drop-rates 500 application/json
 get /v1/drop-rates 500 : object
 get /v1/drop-rates 500 .error: string
 get /v1/drop-rates 500 .code: string
-get /v1/drop-rates/{itemId} itemId?: null
-get /v1/drop-rates/{itemId} itemId?: integer
+get /v1/drop-rates/{itemId} itemId: integer
 get /v1/drop-rates/{itemId} 200 application/json
 get /v1/drop-rates/{itemId} 200 : object
 get /v1/drop-rates/{itemId} 200 .itemId: number

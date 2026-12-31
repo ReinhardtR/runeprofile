@@ -1,23 +1,54 @@
 import { Array, Context, Effect, Layer, Option } from "effect";
 
 import {
-  type AccountNotFound,
+  AccountNotFound,
   ActivityNotFound,
   type Banned,
+  type InvalidCursor,
 } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
 
 import { ActivityMessages } from "../discord/activity-messages.ts";
+import type { Page } from "../paging/page.ts";
 import { Background } from "../platform/background.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import * as ActivitiesSql from "./activities-sql.ts";
+import { Whose } from "./activities-sql.ts";
+import { type FeedQuery, type Known, isKnown, readFeed } from "./feed.ts";
 
-/** What players did, on their profile and in the feed of their clan. */
+export type FeedItem = Known<ActivitiesSql.FeedRow>;
+
+const PAGE_SIZE = 10;
+
+/** What players did, on their profile and in the feed of their clan or group. */
 export class Activities extends Context.Service<
   Activities,
   {
+    /** Empty without a profile. */
+    readonly ofAccount: (
+      id: AccountId,
+      query: FeedQuery,
+    ) => Effect.Effect<Page<FeedItem>, InvalidCursor>;
+    readonly ofPlayer: (
+      username: string,
+      query: FeedQuery,
+    ) => Effect.Effect<Page<FeedItem>, InvalidCursor | AccountNotFound>;
+    readonly ofGroup: (
+      name: string,
+      query: FeedQuery,
+    ) => Effect.Effect<Page<FeedItem>, InvalidCursor | AccountNotFound>;
+    /** By the number of the page, from 1. */
+    readonly pageOfGroup: (
+      name: string,
+      page: number,
+    ) => Effect.Effect<{
+      readonly pageSize: number;
+      /** On all pages. */
+      readonly total: number;
+      readonly rows: ReadonlyArray<FeedItem>;
+    }>;
     /** For a transaction. */
     readonly add: (by: {
       readonly accountId: AccountId;
@@ -43,6 +74,67 @@ export class Activities extends Context.Service<
       const players = yield* Players;
       const activityMessages = yield* ActivityMessages;
       const newId = Effect.sync(() => crypto.randomUUID());
+
+      const read = (whose: Whose, query: FeedQuery) =>
+        readFeed(
+          query,
+          (request) => queries.find({ whose, offset: 0, ...request }),
+          ({ createdAt }) => createdAt,
+        );
+
+      const readOrFail = Effect.fnUntraced(function* (
+        whose: Whose,
+        query: FeedQuery,
+      ) {
+        const page = yield* read(whose, query);
+        // Whoever did something exists.
+        if (page.rows.length === 0) {
+          const { exist } = yield* queries.exist(whose);
+          if (!exist) return yield* new AccountNotFound();
+        }
+        return page;
+      });
+
+      const ofAccount = Effect.fn("Activities.ofAccount")(
+        (id: AccountId, query: FeedQuery) =>
+          read(Whose.cases.Account.make({ id }), query),
+      );
+      const ofPlayer = Effect.fn("Activities.ofPlayer")(
+        (username: string, query: FeedQuery) =>
+          readOrFail(Whose.cases.Username.make({ username }), query),
+      );
+      const ofGroup = Effect.fn("Activities.ofGroup")(
+        (name: string, query: FeedQuery) =>
+          readOrFail(Whose.cases.Group.make({ name }), query),
+      );
+
+      const pageOfGroup = Effect.fn("Activities.pageOfGroup")(function* (
+        name: string,
+        page: number,
+      ) {
+        const whose = Whose.cases.Group.make({ name });
+        const { rows, count } = yield* Effect.all(
+          {
+            rows: queries.find({
+              whose,
+              types: [],
+              from: null,
+              to: null,
+              cursor: null,
+              direction: "next",
+              limit: PAGE_SIZE,
+              offset: (page - 1) * PAGE_SIZE,
+            }),
+            count: queries.count(whose),
+          },
+          { concurrency: "unbounded" },
+        );
+        return {
+          pageSize: PAGE_SIZE,
+          total: count.total,
+          rows: rows.filter(isKnown),
+        };
+      });
 
       const add = Effect.fn("Activities.add")(function* ({
         accountId,
@@ -99,7 +191,15 @@ export class Activities extends Context.Service<
         if (Option.isNone(removed)) return yield* new ActivityNotFound();
       });
 
-      return Activities.of({ add, report, remove });
+      return Activities.of({
+        ofAccount,
+        ofPlayer,
+        ofGroup,
+        pageOfGroup,
+        add,
+        report,
+        remove,
+      });
     }),
   );
 }

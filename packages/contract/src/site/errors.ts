@@ -27,6 +27,12 @@ export class ActivityNotFound extends Schema.TaggedError<ActivityNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
+export class CollectionLogPageNotFound extends Schema.TaggedError<CollectionLogPageNotFound>()(
+  "CollectionLogPageNotFound",
+  { message: message("The given page does not exist.") },
+  { httpApiStatus: 404 },
+) {}
+
 export class Banned extends Schema.TaggedError<Banned>()(
   "Banned",
   {
@@ -67,6 +73,18 @@ export class RequestTooLarge extends Schema.TaggedError<RequestTooLarge>()(
   "RequestTooLarge",
   { message: message("This request is too large.") },
   { httpApiStatus: 413 },
+) {}
+
+export class HiscoresError extends Schema.TaggedError<HiscoresError>()(
+  "HiscoresError",
+  { message: message("Failed to fetch hiscores.") },
+  { httpApiStatus: 500 },
+) {}
+
+export class RateLimitExceeded extends Schema.TaggedError<RateLimitExceeded>()(
+  "RateLimitExceeded",
+  { message: message("Too many requests") },
+  { httpApiStatus: 429 },
 ) {}
 
 /** The website and the plugin read the kind of an error from `code`. */

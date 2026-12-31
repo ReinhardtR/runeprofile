@@ -8,6 +8,9 @@ import {
 
 import { OtherSites, type SiteUnavailable } from "../platform/other-sites.ts";
 
+export const hiscoresUrl = (board: HiscoreLeaderboardKey, username: string) =>
+  `${HISCORE_LEADERBOARDS[board].url}?player=${encodeURIComponent(username)}`;
+
 /** The official ones, of the game itself. */
 export class Hiscores extends Context.Service<
   Hiscores,
@@ -25,10 +28,7 @@ export class Hiscores extends Context.Service<
       const otherSites = yield* OtherSites;
       return Hiscores.of({
         find: (username, board) =>
-          otherSites.get(
-            `${HISCORE_LEADERBOARDS[board].url}?player=${encodeURIComponent(username)}`,
-            Entry,
-          ),
+          otherSites.get(hiscoresUrl(board, username), Entry),
       });
     }),
   );

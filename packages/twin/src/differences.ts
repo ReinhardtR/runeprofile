@@ -89,6 +89,8 @@ const compare = (
 ): ReadonlyArray<string> => {
   // Written in another way now. Following them shows if they mean the same.
   if (path.endsWith("Cursor") && before !== null && after !== null) return [];
+  // What is wrong with a question is worded differently, but it's the same.
+  if (/\.issues\[\]\.(?!path)/.test(path)) return [];
   if (typeof before === "string" && typeof after === "string") {
     return ids.areSame(before, after)
       ? []

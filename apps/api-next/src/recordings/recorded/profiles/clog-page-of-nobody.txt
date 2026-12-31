@@ -1,0 +1,9 @@
+GET /profiles/nobody/collection-log/zulrah
+404
+content-type: application/json
+vary: Origin
+
+{
+  "code": "AccountNotFound"
+  "message": "Account not found. Click RuneProfile button in the Collection Log window - A guide can be found on the website."
+}

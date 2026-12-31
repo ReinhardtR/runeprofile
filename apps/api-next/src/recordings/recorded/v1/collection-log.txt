@@ -1,0 +1,21 @@
+GET /v1/accounts/alice/collection-log
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "obtained": 2
+  "tabs": [
+    {"name": "Bosses", "obtained": 2, "pages": <28417 characters, 70886f141758>, "total": 381}
+    {"name": "Raids", "obtained": 0, "pages": <5470 characters, 4851fcd665e6>, "total": 84}
+    {"name": "Clues", "obtained": 0, "pages": <36890 characters, 87cdac5c37d8>, "total": 674}
+    {"name": "Minigames", "obtained": 0, "pages": <15328 characters, 6957a6fc0b55>, "total": 261}
+    {"name": "Other", "obtained": 1, "pages": <30130 characters, 6bcec0d39828>, "total": 548}
+  ]
+  "total": 1738
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

@@ -6,7 +6,7 @@ import type { BossProgress } from "@runeprofile/domain/boss-progress";
 import { skillsOf } from "@runeprofile/domain/player-state";
 import type { Progress } from "@runeprofile/domain/progress";
 
-import { ModelFiles } from "../models/model-files.ts";
+import { Models } from "../models/models.ts";
 import * as Background from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
 import { Kv } from "../platform/kv.ts";
@@ -53,7 +53,7 @@ export class Players extends Context.Service<
     Effect.gen(function* () {
       const transaction = yield* Transactions.make;
       const queries = yield* PlayersSql.make;
-      const modelFiles = yield* ModelFiles;
+      const models = yield* Models;
       const bucket = yield* Bucket;
       const kv = yield* Kv;
 
@@ -104,7 +104,7 @@ export class Players extends Context.Service<
           }),
         );
 
-        yield* Effect.ignore(modelFiles.remove(username), {
+        yield* Effect.ignore(models.remove(username), {
           log: "Error",
           message: "Removing models failed",
         });

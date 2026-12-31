@@ -125,6 +125,7 @@ const Outside = Layer.unwrap(
       }),
       Digest.layerWebCrypto,
       RateLimiters.layer({
+        search: noLimit,
         public: noLimit,
         publicWithKey: noLimit,
         publicPartner: noLimit,

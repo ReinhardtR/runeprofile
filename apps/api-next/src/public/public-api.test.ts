@@ -6,8 +6,6 @@ import { OpenApi } from "effect/http-api";
 import { PublicApi } from "./public-api.ts";
 import { linesOf } from "./testing/lines-of.ts";
 
-const pathOf = (line: string) => line.split(" ")[1];
-
 describe("PublicApi", () => {
   it.effect("still has everything that was in the docs before Effect", () =>
     Effect.gen(function* () {
@@ -17,12 +15,20 @@ describe("PublicApi", () => {
         path.join(import.meta.dirname, "testing/released.txt"),
       );
       const now = linesOf(OpenApi.fromApi(PublicApi));
-      const paths = new Set(Array.from(now, pathOf));
       const gone = released
         .trim()
         .split("\n")
-        .filter((line) => paths.has(pathOf(line)) && !now.has(line));
+        .filter((line) => !now.has(line));
       assert.deepStrictEqual(gone, []);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  it("says that a key is optional, everywhere", () => {
+    const { paths, security } = OpenApi.fromApi(PublicApi);
+    assert.deepStrictEqual(security, [{}, { apiKey: [] }]);
+    // That goes for each route that doesn't say something else.
+    const routes = Object.values(paths).flatMap((path) => Object.values(path));
+    assert.isNotEmpty(routes);
+    for (const route of routes) assert.notProperty(route, "security");
+  });
 });

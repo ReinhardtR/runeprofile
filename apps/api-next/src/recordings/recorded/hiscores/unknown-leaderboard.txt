@@ -1,0 +1,15 @@
+GET /hiscores/fastest/Alice
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "custom"
+      "message": "Expected \"normal\" | \"ironman\" | \"hardcore_ironman\" | \"ultimate\" | \"skiller_defence\" | \"skiller\" | \"hardcore_main\""
+      "path": ["leaderboard"]
+    }
+  ]
+  "name": "ZodError"
+}

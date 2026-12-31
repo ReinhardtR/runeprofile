@@ -7,17 +7,13 @@ import {
 } from "@runeprofile/runescape/kc-milestones";
 
 import type { Activity } from "./activity.ts";
+import { BossRecords } from "./boss-records.ts";
 import type { Numbers } from "./progress.ts";
 
-const Records = Schema.Record(Schema.String, Schema.Finite);
-
 export const BossProgress = Schema.Struct({
-  /** As the plugin names the bosses. */
-  killCounts: Records,
-  /** In seconds. */
-  personalBests: Records,
+  ...BossRecords.fields,
   /** By their name on the hiscores. Null when nothing looked at them yet. */
-  highestKillCounts: Schema.NullOr(Records),
+  highestKillCounts: Schema.NullOr(Schema.Record(Schema.String, Schema.Finite)),
 });
 export type BossProgress = typeof BossProgress.Type;
 

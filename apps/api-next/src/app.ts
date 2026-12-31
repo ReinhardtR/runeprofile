@@ -25,8 +25,15 @@ import { DiscordBot } from "./discord/discord-bot.ts";
 import { DiscordHttp } from "./discord/discord-http.ts";
 import { DiscordMessages } from "./discord/discord-messages.ts";
 import { SimulateHttp } from "./discord/simulate-http.ts";
+import { PublicDropRatesHttp } from "./drop-rates/public-drop-rates-http.ts";
+import { GroupsHttp } from "./groups/groups-http.ts";
+import { PublicGroupsHttp } from "./groups/public-groups-http.ts";
+import { HiscoresHttp } from "./hiscores/hiscores-http.ts";
 import { JOBS, type Jobs } from "./jobs.ts";
+import { ManifestHttp } from "./manifest/manifest-http.ts";
+import { MetricsHttp } from "./metrics/metrics-http.ts";
 import { ModelUploadHttp } from "./models/model-upload-http.ts";
+import { ModelsHttp } from "./models/models-http.ts";
 import * as Background from "./platform/background.ts";
 import { BodyLimit } from "./platform/body-limit.ts";
 import { Bucket } from "./platform/bucket.ts";
@@ -39,6 +46,8 @@ import { RateLimiters } from "./platform/rate-limiters.ts";
 import * as RequestLog from "./platform/request-log.ts";
 import { UnknownRoutes } from "./platform/unknown-routes.ts";
 import { PluginHttp } from "./plugin/plugin-http.ts";
+import { ProfilesHttp } from "./profiles/profiles-http.ts";
+import { PublicAccountsHttp } from "./profiles/public-accounts-http.ts";
 import * as PublicAccess from "./public/access.ts";
 import { DocsPage } from "./public/docs-page.ts";
 import * as PublicErrors from "./public/errors.ts";
@@ -48,20 +57,36 @@ import * as Site from "./site/api.ts";
 
 const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
   Layer.provide([
+    ProfilesHttp,
     ClansHttp,
     ClanImagesHttp,
-    PluginHttp,
+    GroupsHttp,
+    ModelsHttp,
     ModelUploadHttp,
+    HiscoresHttp,
+    ManifestHttp,
+    MetricsHttp,
+    PluginHttp,
     DiscordHttp,
     SimulateHttp,
   ]),
-  Layer.provide([EdgeCache.layer, BodyLimit.layer, Site.Failures.layer]),
+  Layer.provide([
+    EdgeCache.layer,
+    BodyLimit.layer,
+    Site.SearchLimit.layer,
+    Site.Failures.layer,
+  ]),
 );
 
 const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
   openapiPath: "/v1/openapi.json",
 }).pipe(
-  Layer.provide(PublicClansHttp),
+  Layer.provide([
+    PublicAccountsHttp,
+    PublicClansHttp,
+    PublicGroupsHttp,
+    PublicDropRatesHttp,
+  ]),
   Layer.provide([
     EdgeCache.layer,
     PublicAccess.RateLimits.layer,
@@ -76,7 +101,6 @@ const AllServices = Services.pipe(
       Layer.provideMerge([Cards.layer, DiscordMessages.layer]),
     ),
   ),
-  Layer.provide(httpClientLayer),
 );
 
 type AppServices = Layer.Success<typeof AllServices> | SqlClient.SqlClient;
@@ -87,6 +111,7 @@ const platform = (env: Env) =>
     Kv.layer(env.KV),
     Bucket.layer(env.BUCKET),
     RateLimiters.layer({
+      search: env.SEARCH_RATE_LIMIT,
       public: env.V1_RATE_LIMIT,
       publicWithKey: env.V1_RATE_LIMIT_KEYED,
       publicPartner: env.V1_RATE_LIMIT_PARTNER,
@@ -99,6 +124,7 @@ const platform = (env: Env) =>
     }),
     Digest.layerWebCrypto,
     ConfigProvider.layer(ConfigProvider.fromUnknown(env)),
+    httpClientLayer,
   );
 
 /**

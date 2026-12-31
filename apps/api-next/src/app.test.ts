@@ -33,6 +33,7 @@ const send = async (path: string, init: RequestInit = {}) => {
   await Promise.all(work);
   return {
     status: response.status,
+    headers: response.headers,
     body: await response.json().catch(() => null),
     lines: log.mock.calls.map(([line]) => line),
     errors: error.mock.calls,
@@ -84,6 +85,7 @@ describe("what Postgres can't read", () => {
   for (const path of [
     "/clans/%00",
     "/v1/clans/%00",
+    "/profiles?q=%00",
     "/v1/clans/x/activities?from=0000-01-01",
     "/v1/clans/x/activities?to=%2B012000-01-01T00:00:00Z",
   ]) {
@@ -125,6 +127,21 @@ describe("numbers that would break the page of a clan", () => {
   );
 });
 
+it("turns down a body of over 32 KB", async () => {
+  const body = JSON.stringify({
+    usernames: ["Example"],
+    leaderboard: "normal",
+  });
+  const ask = (size: number) =>
+    send("/hiscores/batch", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: body.padEnd(size),
+    });
+  assert.strictEqual((await ask(32 * 1024)).status, 200);
+  assert.strictEqual((await ask(32 * 1024 + 1)).status, 413);
+});
+
 describe("a path that isn't exactly ours", () => {
   for (const path of [
     "/v1/docs/",
@@ -151,6 +168,13 @@ describe("a path that isn't exactly ours", () => {
 
 it("goes on when the visitor leaves", async () => {
   assert.isTrue((await send("/clans/nobody")).isKeptAlive);
+});
+
+it("says how long an answer keeps, also to who only asks for that", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const { headers } = await send("/v1/drop-rates/12922", { method });
+    assert.strictEqual(headers.get("cache-control"), "public, max-age=3600");
+  }
 });
 
 describe("the log", () => {

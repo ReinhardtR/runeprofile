@@ -1,5 +1,7 @@
 import { Layer } from "effect";
 
+import { FRONTPAGE_EVENT } from "@runeprofile/runescape/frontpage-event";
+
 import { Activities } from "./activities/activities.ts";
 import { Bans } from "./bans/bans.ts";
 import { FakeProfiles } from "./bans/fake-profiles.ts";
@@ -7,15 +9,18 @@ import { BossRecords } from "./boss-records/boss-records.ts";
 import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClanReports } from "./clans/clan-reports.ts";
 import { Clans } from "./clans/clans.ts";
+import { Groups } from "./groups/groups.ts";
 import { Hiscores } from "./hiscores/hiscores.ts";
 import { History } from "./history/history.ts";
-import { ModelFiles } from "./models/model-files.ts";
+import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
+import { Models } from "./models/models.ts";
 import { ShareImages } from "./models/share-images.ts";
 import { NameProof } from "./names/name-proof.ts";
 import { Names } from "./names/names.ts";
 import { OwnerNews } from "./owner-news/owner-news.ts";
 import { OtherSites } from "./platform/other-sites.ts";
 import { Players } from "./players/players.ts";
+import { Profiles } from "./profiles/profiles.ts";
 import { ApiKeys } from "./public/api-keys.ts";
 import { Syncs } from "./syncs/syncs.ts";
 
@@ -30,14 +35,17 @@ const Sync = Syncs.layer.pipe(
   Layer.provideMerge(
     Layer.mergeAll(Players.layer, Hiscores.layer, History.layer),
   ),
-  Layer.provideMerge(Layer.mergeAll(ModelFiles.layer, OtherSites.layer)),
+  Layer.provideMerge(Layer.mergeAll(Models.layer, OtherSites.layer)),
 );
 
 /** Everything but what tests replace. */
 export const Services = Layer.mergeAll(
+  Profiles.layer,
+  Groups.layer,
   Clans.layer,
   ClanMoments.layer,
   ApiKeys.layer,
   Sync,
   ShareImages.layer,
+  EventLeaderboards.layer(FRONTPAGE_EVENT),
 ).pipe(Layer.provideMerge(OwnerNews.layer));

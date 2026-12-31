@@ -2,24 +2,18 @@ import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import type { ClanActivity } from "@runeprofile/contract/site/clans";
-import { droppedItemNameOf, named } from "@runeprofile/domain/item-names";
+import { dropNameOf } from "@runeprofile/domain/activity-names";
 
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { ClanMoments } from "./clan-moments.ts";
 import { Clans, type FeedItem } from "./clans.ts";
 
-const logClan = (clan: string) =>
-  Effect.flatMap(RequestLog, (log) => log.add({ clan_name: clan }));
-
-const toActivity = ({ addedAt, activity, ...row }: FeedItem): ClanActivity =>
-  activity.type === "valuable_drop"
-    ? {
-        ...row,
-        ...activity,
-        ...named(droppedItemNameOf(activity.data.itemId)),
-      }
-    : { ...row, ...activity };
+const toActivity = ({ addedAt, activity, ...row }: FeedItem): ClanActivity => ({
+  ...row,
+  ...activity,
+  ...dropNameOf(activity),
+});
 
 export const ClansHttp = HttpApiBuilder.group(
   Api,
@@ -29,7 +23,7 @@ export const ClansHttp = HttpApiBuilder.group(
     const clanMoments = yield* ClanMoments;
     return handlers.handleAll({
       get: Effect.fnUntraced(function* ({ params: { name }, query }) {
-        yield* logClan(name);
+        yield* addToLog({ clan_name: name });
         const { members, total, page } = yield* Effect.all(
           {
             members: clans.members(name, query),
@@ -49,17 +43,17 @@ export const ClansHttp = HttpApiBuilder.group(
       }),
 
       members: Effect.fnUntraced(function* ({ params: { name } }) {
-        yield* logClan(name);
+        yield* addToLog({ clan_name: name });
         return { members: yield* clans.allMembers(name) };
       }),
 
       moments: Effect.fnUntraced(function* ({ params: { name } }) {
-        yield* logClan(name);
+        yield* addToLog({ clan_name: name });
         return { moments: yield* clanMoments.get(name) };
       }),
 
       activities: Effect.fnUntraced(function* ({ params: { name }, query }) {
-        yield* logClan(name);
+        yield* addToLog({ clan_name: name });
         const { rows, ...cursors } = yield* clans.activities(name, query);
         return { activities: rows.map(toActivity), ...cursors };
       }),

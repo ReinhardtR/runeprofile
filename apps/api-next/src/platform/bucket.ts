@@ -1,4 +1,5 @@
 import { Array, Context, Effect, Layer, Option, Schema } from "effect";
+import type { Headers as RequestHeaders } from "effect/http";
 
 export class BucketError extends Schema.TaggedError<BucketError>()(
   "BucketError",
@@ -13,6 +14,11 @@ export class Bucket extends Context.Service<
   Bucket,
   {
     readonly get: (key: string) => Effect.Effect<Option.Option<R2ObjectBody>>;
+    /** Without a body when the headers of a request say they have it already. */
+    readonly getIfChanged: (
+      key: string,
+      headers: RequestHeaders.Headers,
+    ) => Effect.Effect<Option.Option<R2ObjectBody | R2Object>>;
     readonly put: (
       key: string,
       file: { readonly bytes: Uint8Array; readonly contentType: string },
@@ -43,6 +49,12 @@ export class Bucket extends Context.Service<
         Effect.promise(() => bucket.get(key)).pipe(
           Effect.map(Option.fromNullOr),
         ),
+      ),
+      getIfChanged: Effect.fn("Bucket.getIfChanged")(
+        (key: string, headers: RequestHeaders.Headers) =>
+          Effect.promise(() =>
+            bucket.get(key, { onlyIf: new Headers(headers) }),
+          ).pipe(Effect.map(Option.fromNullOr)),
       ),
       put: Effect.fn("Bucket.put")((key, { bytes, contentType }) =>
         attempt(key, () =>

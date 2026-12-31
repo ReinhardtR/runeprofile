@@ -1,8 +1,8 @@
 import { Context, Effect, Layer, Option, Redacted } from "effect";
-import { Headers, HttpServerRequest } from "effect/http";
+import { HttpServerRequest } from "effect/http";
 import { HttpApiMiddleware, HttpApiSecurity, OpenApi } from "effect/http-api";
 
-import { RateLimiters } from "../platform/rate-limiters.ts";
+import { RateLimiters, addressOf } from "../platform/rate-limiters.ts";
 import { RequestLog } from "../platform/request-log.ts";
 import type { ApiKey } from "./api-keys-sql.ts";
 import { ApiKeys } from "./api-keys.ts";
@@ -13,18 +13,6 @@ export class CurrentApiKey extends Context.Service<
   CurrentApiKey,
   Option.Option<ApiKey>
 >()("runeprofile/public/CurrentApiKey") {}
-
-/** Cloudflare says who it is. The other header is there on a dev machine. */
-const addressOf = ({ headers }: HttpServerRequest.HttpServerRequest) =>
-  Headers.get(headers, "cf-connecting-ip").pipe(
-    Option.orElse(() =>
-      Option.map(
-        Headers.get(headers, "x-forwarded-for"),
-        (list) => list.split(",")[0]?.trim() ?? "",
-      ),
-    ),
-    Option.getOrElse(() => ""),
-  );
 
 export class ApiKeyAuth extends HttpApiMiddleware.Service<
   ApiKeyAuth,

@@ -23,6 +23,9 @@ const file = (text: string, type: string): File => ({
 
 const GLB = "model/gltf-binary";
 
+const etagOf = (bytes: Uint8Array) => `"${sha(bytes).slice(0, 12)}"`;
+export const MODEL_ETAG = etagOf(DEFAULT_MODEL);
+
 const newWorld = () => ({
   kv: new Map<string, string>(),
   bucket: new Map([
@@ -86,18 +89,19 @@ const KV = {
   },
 };
 
-const etagOf = (bytes: Uint8Array) => `"${sha(bytes).slice(0, 12)}"`;
-
 const BUCKET = {
-  get: async (key: string) => {
+  get: async (key: string, options?: { readonly onlyIf?: Headers }) => {
     const file = world.bucket.get(key);
     if (!file) return null;
-    return {
-      httpEtag: etagOf(file.bytes),
-      httpMetadata: { contentType: file.type },
-      body: new Response(file.bytes).body,
-      arrayBuffer: async () => file.bytes.buffer,
-    };
+    const httpEtag = etagOf(file.bytes);
+    const meta = { httpEtag, httpMetadata: { contentType: file.type } };
+    return options?.onlyIf?.get("if-none-match") === httpEtag
+      ? meta
+      : {
+          ...meta,
+          body: new Response(file.bytes).body,
+          arrayBuffer: async () => file.bytes.buffer,
+        };
   },
   put: async (
     key: string,
@@ -204,6 +208,7 @@ export const envOf = (databaseUrl: string, discordBot = "test-bot") =>
     HYPERDRIVE: { connectionString: databaseUrl },
     KV,
     BUCKET,
+    SEARCH_RATE_LIMIT: limiter("search"),
     V1_RATE_LIMIT: limiter("v1"),
     V1_RATE_LIMIT_KEYED: limiter("v1 keyed"),
     V1_RATE_LIMIT_PARTNER: limiter("v1 partner"),
@@ -214,6 +219,7 @@ export const envOf = (databaseUrl: string, discordBot = "test-bot") =>
 
 export const standIn = () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  vi.stubGlobal("fetch", callElsewhere);
   vi.stubGlobal("caches", {
     open: async (name: string) => ({
       match: async (url: string) => world.edge.get(`${name} ${url}`)?.clone(),

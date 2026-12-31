@@ -1,0 +1,9 @@
+GET /profiles/accounts/short
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [{"code": "custom", "message": "Expected a value with a length of 28", "path": ["id"]}]
+  "name": "ZodError"
+}

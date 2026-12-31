@@ -12,8 +12,8 @@ import { describeInvalid } from "../platform/failures.ts";
 import { RequestLog } from "../platform/request-log.ts";
 import { Players } from "../players/players.ts";
 import { Api } from "../site/api.ts";
-import { ModelFiles } from "./model-files.ts";
 import { ModelForm } from "./model-upload-api.ts";
+import { Models } from "./models.ts";
 import { ShareImages } from "./share-images.ts";
 
 const readPart = (
@@ -53,7 +53,7 @@ export const ModelUploadHttp = HttpApiBuilder.group(
   "modelUpload",
   Effect.fnUntraced(function* (handlers) {
     const players = yield* Players;
-    const modelFiles = yield* ModelFiles;
+    const models = yield* Models;
     const shareImages = yield* ShareImages;
     return handlers.handle(
       "upload",
@@ -74,7 +74,7 @@ export const ModelUploadHttp = HttpApiBuilder.group(
         });
 
         const { username } = yield* players.get(accountId);
-        yield* modelFiles
+        yield* models
           .save(username, {
             player: toFile(model),
             pet: petModel ? toFile(petModel) : null,

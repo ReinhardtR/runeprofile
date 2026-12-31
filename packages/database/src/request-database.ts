@@ -5,6 +5,7 @@ import {
   Layer,
   Predicate,
   type Redacted,
+  Schedule,
   Scope,
   String,
 } from "effect";
@@ -32,6 +33,10 @@ export const forRequest = (
       maxConnections: 5,
       // Transactions that wait for each other's connection would wait forever.
       acquireTimeout: "10 seconds",
+      // A database that restarts is gone for a moment. This is 3 seconds in all.
+      connectRetrySchedule: Schedule.exponential("50 millis").pipe(
+        Schedule.upTo({ times: 6 }),
+      ),
       url,
     }).pipe(
       Effect.provideServiceEffect(Reactivity.Reactivity, Reactivity.make),

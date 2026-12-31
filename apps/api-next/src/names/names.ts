@@ -16,7 +16,7 @@ import {
   placeholderUsername,
 } from "@runeprofile/runescape/usernames";
 
-import { ModelFiles } from "../models/model-files.ts";
+import { Models } from "../models/models.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { progressKey } from "../syncs/progress-cache.ts";
@@ -86,7 +86,7 @@ export class Names extends Context.Service<
     Effect.gen(function* () {
       const transaction = yield* Transactions.make;
       const queries = yield* NamesSql.make;
-      const modelFiles = yield* ModelFiles;
+      const models = yield* Models;
       const kv = yield* Kv;
       const nameProof = yield* NameProof;
 
@@ -203,7 +203,7 @@ export class Names extends Context.Service<
                   log: "Error",
                   message: "Forgetting progress failed",
                 }),
-                Effect.ignoreCause(modelFiles.rename(from, to), {
+                Effect.ignoreCause(models.rename(from, to), {
                   log: "Error",
                   message: "Renaming models failed",
                 }),

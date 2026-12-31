@@ -42,7 +42,7 @@ import { BossRecords } from "../boss-records/boss-records.ts";
 import { ClanReports } from "../clans/clan-reports.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { History, currentDay } from "../history/history.ts";
-import { ModelFiles } from "../models/model-files.ts";
+import { Models } from "../models/models.ts";
 import { Names, isSameName } from "../names/names.ts";
 import { Background } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
@@ -95,7 +95,7 @@ export class Syncs extends Context.Service<
       const fakeProfiles = yield* FakeProfiles;
       const clanReports = yield* ClanReports;
       const activityMessages = yield* ActivityMessages;
-      const modelFiles = yield* ModelFiles;
+      const models = yield* Models;
       const kv = yield* Kv;
 
       /** Under a name that we make up. False when they have one already. */
@@ -300,7 +300,7 @@ export class Syncs extends Context.Service<
 
         yield* names.finish(resolution.moves);
         if (!isNew) {
-          yield* Effect.ignore(modelFiles.rename(formerName, username), {
+          yield* Effect.ignore(models.rename(formerName, username), {
             log: "Error",
             message: "Renaming models failed",
           });

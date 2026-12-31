@@ -43,7 +43,7 @@ type Next = Play | ((previous: Answer) => Play);
 
 interface Options {
   /** What today's side has to answer. Otherwise a scenario tests nothing. */
-  readonly status?: number;
+  readonly status?: number | undefined;
   /** How many calls to other sites it has to make at least. */
   readonly calls?: number;
 }

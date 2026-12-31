@@ -1,40 +1,9 @@
-import { Array, Effect, Predicate, Schema } from "effect";
+import { Array, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Area } from "../area.ts";
-import type { Answer } from "../side.ts";
 import { Twin } from "../twin.ts";
-
-const Cursors = Schema.Struct({
-  nextCursor: Schema.NullOr(Schema.String),
-  prevCursor: Schema.NullOr(Schema.String),
-});
-
-const cursorOf = ({ body }: Answer, direction: "next" | "prev") =>
-  Predicate.isReadonlyObject(body) && "nextCursor" in body
-    ? Schema.decodeUnknownSync(Cursors)(body)[`${direction}Cursor`]
-    : null;
-
-/** Some pages forwards, and then back to the first. */
-const walk = Effect.fnUntraced(function* (
-  kind: string,
-  path: string,
-  pages: number,
-) {
-  const twin = yield* Twin;
-  /** Each side follows its own links: they are written differently. */
-  const turn = (direction: "next" | "prev") =>
-    twin.get(kind, (previous) => {
-      const cursor = encodeURIComponent(cursorOf(previous, direction) ?? "");
-      return `${path}&direction=${direction}&cursor=${cursor}`;
-    });
-
-  let page = yield* twin.get(kind, path);
-  for (let i = 1; i < pages && cursorOf(page, "next") !== null; i++) {
-    page = yield* turn("next");
-  }
-  while (cursorOf(page, "prev") !== null) page = yield* turn("prev");
-});
+import { walk } from "../walk.ts";
 
 const visitClan = Effect.fnUntraced(function* (clan: string) {
   const twin = yield* Twin;

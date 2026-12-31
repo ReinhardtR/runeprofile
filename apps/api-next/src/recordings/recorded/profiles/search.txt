@@ -1,0 +1,16 @@
+GET /profiles?q=A
+200
+cache-control: public, max-age=30, s-maxage=60
+content-type: application/json
+vary: Origin
+
+[
+  {
+    "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+    "perks": {"badge": "supporter", "nameEffect": "ember"}
+    "username": "Alice"
+  }
+]
+
+edge cache put profile-search
+rate limit search for 192.0.2.1
