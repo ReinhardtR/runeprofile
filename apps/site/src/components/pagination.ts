@@ -19,7 +19,11 @@ export const Pagination = <M>(
   const { page, total, onPick } = options;
   const buttons = [
     { label: "First page", to: 1, icon: ChevronsLeftIcon },
-    { label: "Previous page", to: page - 1, icon: ChevronLeftIcon },
+    {
+      label: "Previous page",
+      to: Math.min(page - 1, total),
+      icon: ChevronLeftIcon,
+    },
     { label: "Next page", to: page + 1, icon: ChevronRightIcon },
     { label: "Last page", to: total, icon: ChevronsRightIcon },
   ];
@@ -37,7 +41,7 @@ export const Pagination = <M>(
           h.li.key(label).children(
             h.button
               .attrs({ type: "button", "aria-label": label })
-              .disabled(index < 2 ? page === 1 : page === total)
+              .disabled(index < 2 ? page === 1 : page >= total)
               .on("click", onPick(to))
               .class(buttonClass({ variant: "ghost", size: "icon" }))
               .children(icon(h).class("size-4")),
