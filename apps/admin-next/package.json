@@ -7,7 +7,8 @@
     "dev": "node scripts/dev.ts",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:built": "vite build && vitest run --config vitest.built.config.ts"
   },
   "dependencies": {
     "@effect/sql-pg": "catalog:",
@@ -28,6 +29,7 @@
     "@tailwindcss/vite": "^4.0.9",
     "@types/three": "^0.174.0",
     "@vitest/coverage-v8": "5.1.2",
+    "miniflare": "5.20261103.0-beta",
     "tailwindcss": "^4.0.9",
     "vite": "^8.1.7",
     "vitest": "catalog:",
