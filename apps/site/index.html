@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        var KEY = "asset-recovery-at";
+        var loaded = false;
+        function recover() {
+          try {
+            var last = Number(sessionStorage.getItem(KEY)) || 0;
+            if (Date.now() - last < 60000) return;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (e) {
+            return;
+          }
+          location.reload();
+        }
+        addEventListener(
+          "error",
+          function (event) {
+            var el = event.target;
+            if (loaded || !el || !el.tagName) return;
+            var url =
+              el.tagName === "SCRIPT"
+                ? el.src
+                : el.rel === "stylesheet"
+                  ? el.href
+                  : "";
+            if (url && url.indexOf(location.origin + "/assets/") === 0)
+              recover();
+          },
+          true,
+        );
+        // Not sooner: Safari can be done with the document before its styles.
+        addEventListener("load", function () {
+          loaded = true;
+          var styles = getComputedStyle(document.documentElement);
+          if (!styles.getPropertyValue("--background")) recover();
+          // Stylesheets come first in the head, so they can fail before we listen.
+          document
+            .querySelectorAll('link[rel="stylesheet"][href^="/assets/"]')
+            .forEach(function (link) {
+              // A failed one has no sheet, an empty one, or one that throws when read.
+              var ok = false;
+              try {
+                ok = link.sheet.cssRules.length > 0;
+              } catch (e) {}
+              if (!ok) recover();
+            });
+        });
+        addEventListener("code-missing", recover);
+      })();
+    </script>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/src/styles/global.css" />
+  </head>
+  <body
+    class="m-0 min-h-svh scroll-smooth bg-background font-sans text-foreground overscroll-none"
+  >
+    <div id="app"><!--app-html--></div>
+    <script type="module" src="/src/client.ts"></script>
+  </body>
+</html>

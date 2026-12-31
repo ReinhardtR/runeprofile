@@ -1,0 +1,160 @@
+import { Layer, Schema } from "effect";
+import { Component, Router, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+
+import { AlertBanner } from "./alerts/alert-banner.ts";
+import { GetItemAtlas } from "./api/item-atlas.ts";
+import { SiteClient } from "./api/site-client.ts";
+import { brokenPage, page } from "./browser/page.ts";
+import { GetClan, GetClanMoments } from "./clan/queries.ts";
+import {
+  GetGroup,
+  GetGroupActivities,
+  GetGroupHiscores,
+} from "./group/queries.ts";
+import { GetEventLeaderboards, GetMetrics } from "./home/queries.ts";
+import { siteHead } from "./layout/head.ts";
+import { PageNotFound } from "./layout/page-not-found.ts";
+import { GetProfile } from "./profile/queries.ts";
+import { GetProgress } from "./progress/queries.ts";
+import { AppRoute } from "./routes.ts";
+import { PlayerSearch } from "./search/player-search.ts";
+import { SearchLauncher } from "./search/search-launcher.ts";
+import { settings } from "./settings/flags.ts";
+
+const HomePage = page("HomePage", () =>
+  import("./home/home-page.ts").then((module) => module.HomePage),
+);
+const ProfilePage = page("ProfilePage", () =>
+  import("./profile/profile-page.ts").then((module) => module.ProfilePage),
+);
+
+const GuidePage = page("GuidePage", () =>
+  import("./info/guide-page.ts").then((module) => module.GuidePage),
+);
+const DiscordBotPage = page("DiscordBotPage", () =>
+  import("./info/discord-bot-page.ts").then((module) => module.DiscordBotPage),
+);
+const AliasesPage = page("AliasesPage", () =>
+  import("./info/aliases-page.ts").then((module) => module.AliasesPage),
+);
+const ClanPage = page("ClanPage", () =>
+  import("./clan/clan-page.ts").then((module) => module.ClanPage),
+);
+const GroupPage = page("GroupPage", () =>
+  import("./group/group-page.ts").then((module) => module.GroupPage),
+);
+const ProgressPage = page("ProgressPage", () =>
+  import("./progress/progress-page.ts").then((module) => module.ProgressPage),
+);
+const CustomizePage = page("CustomizePage", () =>
+  import("./customize/customize-page.ts").then(
+    (module) => module.CustomizePage,
+  ),
+);
+const CustomizeClanPage = page("CustomizeClanPage", () =>
+  import("./customize/customize-clan-page.ts").then(
+    (module) => module.CustomizeClanPage,
+  ),
+);
+const TermsPage = page("TermsPage", () =>
+  import("./legal/terms-page.ts").then((module) => module.TermsPage),
+);
+const PrivacyPage = page("PrivacyPage", () =>
+  import("./legal/privacy-page.ts").then((module) => module.PrivacyPage),
+);
+
+/**
+ * What pages load themselves is asked for as soon as someone points at a link
+ * to them, so it can't wait for the code of the page.
+ */
+const pageQueries = Layer.mergeAll(
+  GetItemAtlas.layer,
+  GetProfile.layer,
+  GetProgress.layer,
+  GetClan.layer,
+  GetClanMoments.layer,
+  GetGroup.layer,
+  GetGroupActivities.layer,
+  GetGroupHiscores.layer,
+  GetMetrics.layer,
+  GetEventLeaderboards.layer,
+).pipe(Layer.provideMerge(SiteClient.layer));
+
+const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
+
+export const App = Html.component({
+  name: "App",
+  props: Schema.Struct({ route: AppRoute }),
+  model: Schema.Struct({ route: AppRoute }),
+  message: AppMessage,
+})
+  .make({
+    init: ($) => ({ route: $.props.route }),
+    update: { ChangedRoute: (_, { route }) => ({ route }) },
+    subscriptions: ({ model }) => [
+      Router.subscription(AppRoute, model.route, (route) =>
+        AppMessage.ChangedRoute({ route }),
+      ),
+      Router.prefetch(AppRoute, {
+        Home: () => [Router.page(HomePage)],
+        Profile: (route) => [Router.page(ProfilePage, { route })],
+        Guide: () => [Router.page(GuidePage)],
+        DiscordBot: () => [Router.page(DiscordBotPage)],
+        Aliases: () => [Router.page(AliasesPage)],
+        Terms: () => [Router.page(TermsPage)],
+        Privacy: () => [Router.page(PrivacyPage)],
+        Customize: () => [Router.page(CustomizePage)],
+        CustomizeClan: () => [Router.page(CustomizeClanPage)],
+        Clan: (route) => [Router.page(ClanPage, { route })],
+        Group: (route) => [Router.page(GroupPage, { route })],
+        Progress: (route) => [Router.page(ProgressPage, { route })],
+        NotFound: () => [],
+      }),
+    ],
+    head: () => siteHead,
+    view: (h, { route }) => {
+      const fallback = brokenPage(h);
+      return h.div.children(
+        AlertBanner(h, {}),
+        AppRoute.match(route, {
+          Home: () => HomePage(h, { key: "home", fallback }),
+          Profile: (route) =>
+            ProfilePage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+              fallback,
+            }),
+          Guide: () => GuidePage(h, { key: "guide", fallback }),
+          DiscordBot: () => DiscordBotPage(h, { key: "discord-bot", fallback }),
+          Aliases: () => AliasesPage(h, { key: "aliases", fallback }),
+          Terms: () => TermsPage(h, { key: "terms", fallback }),
+          Privacy: () => PrivacyPage(h, { key: "privacy", fallback }),
+          Customize: () => CustomizePage(h, { key: "customize", fallback }),
+          CustomizeClan: () =>
+            CustomizeClanPage(h, { key: "customize-clan", fallback }),
+          Clan: (route) =>
+            ClanPage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+              fallback,
+            }),
+          Group: (route) =>
+            GroupPage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+              fallback,
+            }),
+          Progress: (route) =>
+            ProgressPage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+              fallback,
+            }),
+          NotFound: () => PageNotFound(h),
+        }),
+        SearchLauncher(h, {}),
+      );
+    },
+  })
+  .pipe(Component.provide([PlayerSearch, pageQueries, settings]));

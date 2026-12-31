@@ -116,10 +116,15 @@ export const CustomizeHttp = HttpApiBuilder.group(
         return yield* supporters.customization(accountId);
       }),
 
-      get: Effect.fnUntraced(function* () {
-        const { accountId } = yield* findSession;
-        return yield* supporters.customization(accountId);
-      }),
+      get: () =>
+        findSession.pipe(
+          Effect.flatMap(({ accountId }) =>
+            supporters.customization(accountId),
+          ),
+          Effect.catchTag(["NotLoggedIn", "AccountNotFound"], () =>
+            Effect.succeed(null),
+          ),
+        ),
 
       logOut: Effect.fnUntraced(function* () {
         const token = yield* readCookie(COOKIES.session);

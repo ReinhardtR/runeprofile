@@ -21,6 +21,12 @@ export class AccountNotFound extends Schema.TaggedError<AccountNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
+export class ClanNotFound extends Schema.TaggedError<ClanNotFound>()(
+  "ClanNotFound",
+  { message: message("Nobody in this clan has a profile yet.") },
+  { httpApiStatus: 404 },
+) {}
+
 export class ActivityNotFound extends Schema.TaggedError<ActivityNotFound>()(
   "ActivityNotFound",
   { message: message("Activity not found.") },
