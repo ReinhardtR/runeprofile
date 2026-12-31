@@ -71,6 +71,8 @@ export const ActivityFeed = Html.component({
       return sentence ? [{ activity, sentence }] : [];
     });
 
+    const isLoadingMore = loaded?.more._tag === "Loading";
+
     return h.div.class("relative flex flex-col p-4").children(
       h.div.class("mb-1 flex items-center justify-between").children(
         h.p.class("font-semibold text-primary").children("Activities"),
@@ -124,11 +126,13 @@ export const ActivityFeed = Html.component({
         loaded.more._tag !== "End" &&
         h.button
           .attr("type", "button")
-          .disabled(loaded.more._tag === "Loading")
+          .disabled(isLoadingMore)
           .on("click", Message.RequestedMore())
+          // The icon has no name.
+          .attr("aria-label", isLoadingMore ? "Load more" : undefined)
           .class(buttonClass({ variant: "outline" }), "mt-4")
           .children(
-            loaded.more._tag === "Loading"
+            isLoadingMore
               ? LoaderIcon(h).class("size-4 animate-spin")
               : loaded.more._tag === "Failed"
                 ? "Couldn't load more. Try again"
