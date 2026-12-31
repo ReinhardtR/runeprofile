@@ -8,7 +8,7 @@ const SIZES = {
   large: "size-15 text-4xl",
 };
 
-/** Pictures of players are transparent, so the letter would show through. */
+/** Until there is a picture, or when it's broken, the letter shows. */
 const CoverLetter = Mount.make("CoverLetter", {}, (image: HTMLImageElement) => {
   const cover = () => {
     if (image.naturalWidth > 0) image.dataset["loaded"] = "";
@@ -41,7 +41,7 @@ export const Face = <M>(
         h.img
           .key(options.picture)
           .class(
-            "absolute inset-0 size-full object-cover data-loaded:bg-picked",
+            "absolute inset-0 size-full bg-picked object-cover opacity-0 data-loaded:opacity-100",
           )
           .attrs({ src: options.picture, alt: "", loading: "lazy" })
           .onMount(CoverLetter()),

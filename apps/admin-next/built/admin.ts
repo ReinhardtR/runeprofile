@@ -111,13 +111,13 @@ export const builtAdmin = Effect.fnUntraced(function* ({
     (admin) => Effect.promise(() => admin.dispose()),
   );
   const url = yield* Effect.promise(() => admin.ready);
-  const send = (
+  const send = Effect.fnUntraced(function* (
     path: string,
     token?: string,
     { headers = {}, method = "GET", origin = url.origin } = {},
-  ) =>
-    Effect.promise(async () => {
-      const response = await admin.dispatchFetch(`${origin}${path}`, {
+  ) {
+    const response = yield* Effect.promise(() =>
+      admin.dispatchFetch(`${origin}${path}`, {
         method,
         redirect: "manual",
         headers: {
@@ -126,9 +126,10 @@ export const builtAdmin = Effect.fnUntraced(function* ({
           ...(token !== undefined && { [TOKEN_HEADER]: token }),
           ...headers,
         },
-      });
-      const text = await response.text();
-      return { status: response.status, headers: response.headers, text };
-    });
-  return { asked, send, url };
+      }),
+    );
+    const text = yield* Effect.promise(() => response.text());
+    return { status: response.status, headers: response.headers, text };
+  });
+  return { asked, send };
 });
