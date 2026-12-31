@@ -37,25 +37,40 @@ const appAt = (url: string) =>
     KeyValueStore.layerMemory,
   ).pipe(Layer.provideMerge(TestHost.layer()));
 
-const tryAgain = HtmlLocator.role("link", { name: "Try again" });
+const link = (name: string) => HtmlLocator.role("link", { name });
 
 layer(appAt("/info/guide"))("a page whose code can't be loaded", (it) => {
   it.effect("reloads, and can be tried again", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
       yield* play.expectMount(ReloadForCode());
-      yield* play.expect(tryAgain).toExist();
+      yield* play.expect(link("Try again")).toExist();
     }),
   );
 });
 
-layer(appAt("/info/alias"))("a page that breaks", (it) => {
-  it.effect("doesn't reload, and can be tried again", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
-      const reload = yield* Effect.exit(play.expectMount(ReloadForCode()));
-      expect(Exit.isFailure(reload)).toBe(true);
-      yield* play.expect(tryAgain).toExist();
-    }),
-  );
-});
+layer(appAt("/info/alias"), { buildPerTest: true })(
+  "a page that breaks",
+  (it) => {
+    it.effect("doesn't reload, and can be tried again", () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+        const reload = yield* Effect.exit(play.expectMount(ReloadForCode()));
+        expect(Exit.isFailure(reload)).toBe(true);
+        yield* play.expect(link("Try again")).toExist();
+      }),
+    );
+
+    it.effect("12454: gets away with links that work without the app", () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+        yield* play
+          .expect(link("Try again"))
+          .toHaveAttribute("rel", "external");
+        yield* play
+          .expect(link("Home Teleport"))
+          .toHaveAttribute("rel", "external");
+      }),
+    );
+  },
+);
