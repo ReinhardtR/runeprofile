@@ -3,6 +3,7 @@ import { ConfigProvider, Effect, Fiber, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock, TestConsole } from "effect/testing";
 import { createHmac } from "node:crypto";
+import { vi } from "vitest";
 
 import { Kv } from "../platform/kv.ts";
 import { memoryKv } from "../testing/request.ts";
@@ -161,6 +162,34 @@ describe("the list of members", () => {
     }).pipe(inWorld),
   );
 
+  it.effect("doesn't lose the next token when KV fails for a moment", () => {
+    const { namespace, saved } = memoryKv();
+    vi.spyOn(namespace, "put")
+      .mockRejectedValueOnce(new Error("KV is down"))
+      .mockRejectedValueOnce(new Error("KV is down"));
+    const answers = Effect.sync(() =>
+      Response.json({ access_token: "access", refresh_token: "next-refresh" }),
+    );
+    return Effect.gen(function* () {
+      // Patreon has nothing else to say here.
+      assert.strictEqual(yield* tagOf(readAll), "PatreonError");
+      assert.strictEqual(saved.get(TOKEN_KEY), "next-refresh");
+    }).pipe(
+      Effect.provide(
+        patreonThat({
+          answers,
+          kv: namespace,
+          settings: {
+            PATREON_CLIENT_ID: "client",
+            PATREON_CLIENT_SECRET: "secret",
+            PATREON_CAMPAIGN_ID: "77",
+            PATREON_CREATOR_REFRESH_TOKEN: "first-refresh",
+          },
+        }),
+      ),
+    );
+  });
+
   it.effect.each([
     ["fails halfway", { pages: [[member("u1", [])], null] }],
     ["leaves someone out", { total: 40 }],
@@ -253,9 +282,11 @@ describe("Patreon", () => {
 /** One that isn't what it should be. */
 function patreonThat({
   answers = Effect.never,
+  kv = memoryKv().namespace,
   settings = { PATREON_CLIENT_ID: "client", PATREON_CLIENT_SECRET: "secret" },
 }: {
   readonly answers?: Effect.Effect<Response>;
+  readonly kv?: KVNamespace;
   readonly settings?: Readonly<Record<string, string>>;
 }) {
   const http = HttpClient.make((request) =>
@@ -266,7 +297,7 @@ function patreonThat({
   return Patreon.layer.pipe(
     Layer.provide([
       Layer.succeed(HttpClient.HttpClient, http),
-      Kv.layer(memoryKv().namespace),
+      Kv.layer(kv),
       ConfigProvider.layer(ConfigProvider.fromUnknown(settings)),
     ]),
   );
