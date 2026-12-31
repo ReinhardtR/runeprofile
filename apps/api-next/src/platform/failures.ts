@@ -96,7 +96,9 @@ const isInvalidAnswer = ({ kind }: HttpApiError.HttpApiSchemaError) =>
  */
 export const answerFailures =
   <Invalid, Unexpected>(answers: {
-    readonly invalid: (issues: Issues) => Invalid;
+    readonly invalid: (
+      issues: Issues,
+    ) => Effect.Effect<HttpServerResponse.HttpServerResponse, Invalid>;
     /** Something can be saved, also when we never heard that it was. */
     readonly unexpected: (options: {
       readonly mayBeSaved: boolean;
@@ -132,7 +134,7 @@ export const answerFailures =
             }
             if (isInvalidAnswer(error)) return yield* Effect.die(error.cause);
             const issues = yield* describeInvalid(error);
-            return yield* Effect.fail(answers.invalid(issues));
+            return yield* answers.invalid(issues);
           }),
         ),
         Effect.catchCauseIf(Predicate.not(Cause.hasFails), (cause) =>

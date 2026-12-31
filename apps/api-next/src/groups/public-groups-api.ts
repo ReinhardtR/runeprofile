@@ -7,8 +7,8 @@ import { AccountType } from "@runeprofile/domain/account";
 
 import {
   MemberActivity,
+  activitiesDetails,
   activitiesPage,
-  activitiesParameters,
   activitiesQuery,
 } from "../activities/public-activities.ts";
 import {
@@ -16,7 +16,7 @@ import {
   CollectionLogCount,
 } from "../profiles/public-account-schemas.ts";
 import { Timestamp } from "../public/documentation.ts";
-import { BadRequest, NotFound, withCode } from "../public/errors.ts";
+import { lookupErrors } from "../public/errors.ts";
 
 const params = {
   name: Schema.String.check(
@@ -26,7 +26,7 @@ const params = {
   ).annotate({ description: "The Group Ironman group name" }),
 };
 
-const error = [withCode(BadRequest), withCode(NotFound)] as const;
+const error = lookupErrors("Group not found");
 
 export class PublicGroupsGroup extends HttpApiGroup.make("groups")
   .add(
@@ -44,7 +44,10 @@ export class PublicGroupsGroup extends HttpApiGroup.make("groups")
             updatedAt: Timestamp,
           }),
         ),
-      }).annotate({ identifier: "GroupResponse" }),
+      }).annotate({
+        identifier: "GroupResponse",
+        description: "Group information",
+      }),
       error,
     }).annotateMerge(
       OpenApi.annotations({
@@ -74,7 +77,10 @@ export class PublicGroupsGroup extends HttpApiGroup.make("groups")
             ),
           }),
         ).annotate({ description: "The items at least one member obtained" }),
-      }).annotate({ identifier: "GroupCollectionLogResponse" }),
+      }).annotate({
+        identifier: "GroupCollectionLogResponse",
+        description: "Group collection log",
+      }),
       error,
     }).annotateMerge(
       OpenApi.annotations({
@@ -88,6 +94,7 @@ export class PublicGroupsGroup extends HttpApiGroup.make("groups")
       query: activitiesQuery,
       success: activitiesPage(MemberActivity).annotate({
         identifier: "GroupActivitiesResponse",
+        description: "Group activity feed",
       }),
       error,
     })
@@ -98,7 +105,7 @@ export class PublicGroupsGroup extends HttpApiGroup.make("groups")
             "Returns a paginated feed of the group's recent activities.",
         }),
       )
-      .annotateMerge(activitiesParameters),
+      .annotateMerge(activitiesDetails),
   )
   .annotateEndpoints(CachePolicy, {
     cache: "v1-api",

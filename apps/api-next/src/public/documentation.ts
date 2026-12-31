@@ -1,24 +1,33 @@
-import { Predicate, Record, Schema } from "effect";
+import { Predicate, Record, Schema, Struct } from "effect";
 import { OpenApi } from "effect/http-api";
 
 import { ActivityType } from "@runeprofile/domain/activity";
 
 export const Timestamp = Schema.String.annotate({ format: "date-time" });
 
-/**
- * A query holds only text, so that is what Effect documents. These say what the
- * text has to be.
- */
-export const parameters = (docs: Record<string, object>) =>
+/** What the docs of a route can't get from its schemas. */
+export const details = ({
+  parameters = {},
+  answer,
+}: {
+  /** A query holds only text. These say what the text has to be. */
+  readonly parameters?: Record<string, object>;
+  /** What it answers, where a description can't be on the schema. */
+  readonly answer?: string;
+}) =>
   OpenApi.annotations({
-    transform: (operation) => ({
+    transform: ({ responses, ...operation }) => ({
       ...operation,
       parameters: operation["parameters"].map(
         (parameter: { readonly name: string }) => ({
           ...parameter,
-          ...docs[parameter.name],
+          ...parameters[parameter.name],
         }),
       ),
+      responses:
+        answer === undefined
+          ? responses
+          : { ...responses, 200: { ...responses[200], description: answer } },
     }),
   });
 
@@ -75,35 +84,83 @@ export const activityFilters = {
   to: time("before", "2026-06-19T00:00:00Z"),
 };
 
-/** We may add fields at any time, so the docs shouldn't rule them out. */
-const allowMoreFields = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(allowMoreFields);
-  if (!Predicate.isReadonlyObject(value)) return value;
-  return Record.map(
-    Record.filter(
-      value,
-      (field, key) => key !== "additionalProperties" || field !== false,
-    ),
-    allowMoreFields,
-  );
+type Fields = { readonly [key: string]: unknown };
+
+const fieldsOf = (value: unknown): Fields =>
+  Predicate.isReadonlyObject(value) ? value : {};
+
+/** Which `type` belongs to which shape, when all shapes have a name. */
+const discriminatorOf = (variants: unknown, schemas: Fields) => {
+  if (!Array.isArray(variants)) return {};
+  const mapping = variants.flatMap((variant) => {
+    const { $ref: ref } = fieldsOf(variant);
+    if (typeof ref !== "string") return [];
+    const { properties } = fieldsOf(schemas[ref.split("/").at(-1) ?? ""]);
+    const { enum: types } = fieldsOf(fieldsOf(properties)["type"]);
+    return Array.isArray(types) ? [[String(types[0]), ref] as const] : [];
+  });
+  return mapping.length === variants.length
+    ? {
+        discriminator: {
+          propertyName: "type",
+          mapping: Object.fromEntries(mapping),
+        },
+      }
+    : {};
 };
 
-type Route = Record<string, unknown>;
-
-export const publicDocs = OpenApi.annotations({
-  servers: [{ url: "https://api.runeprofile.com", description: "Production" }],
-  override: { security: [{}, { apiKey: [] }] },
-  transform: ({ info, paths, ...spec }) => ({
-    ...Record.map(spec, allowMoreFields),
-    paths: Record.map(paths, (routes: Record<string, Route>) =>
-      Record.map(routes, (route) =>
-        // Effect makes each route ask for a key, which goes before `override`.
-        allowMoreFields(Record.remove(route, "security")),
+/**
+ * What a schema can't say: we may add fields at any time, so the docs don't
+ * rule them out, and generated code tells the kinds of activities apart by the
+ * discriminator.
+ */
+const forGenerators = (value: unknown, schemas: Fields): unknown => {
+  if (Array.isArray(value)) {
+    return value.map((item) => forGenerators(item, schemas));
+  }
+  if (!Predicate.isReadonlyObject(value)) return value;
+  const { oneOf } = fieldsOf(value);
+  return {
+    ...Record.map(
+      Record.filter(
+        value,
+        (field, key) => key !== "additionalProperties" || field !== false,
       ),
+      (field) => forGenerators(field, schemas),
     ),
+    ...discriminatorOf(oneOf, schemas),
+  };
+};
+
+type Routes = Record<string, Record<string, unknown>>;
+
+/**
+ * Generated code has names from the paths, and those have always been without
+ * `/v1`. An `operationId` would change these names too.
+ */
+export const publicDocs = OpenApi.annotations({
+  servers: [
+    { url: "https://api.runeprofile.com/v1", description: "Production" },
+  ],
+  override: { security: [{}, { apiKey: [] }] },
+  transform: ({ openapi, info, servers, security, components, paths }) => ({
+    openapi,
     info: {
       ...info,
       contact: { name: "RuneProfile", url: "https://runeprofile.com" },
     },
+    servers,
+    security,
+    components: forGenerators(components, components.schemas),
+    paths: Record.mapEntries(paths, (routes: Routes, path) => [
+      path.replace(/^\/v1/, ""),
+      Record.map(routes, (route) =>
+        forGenerators(
+          // Effect makes each route ask for a key, which goes before `override`.
+          Struct.omit(route, ["security", "operationId"]),
+          components.schemas,
+        ),
+      ),
+    ]),
   }),
 });

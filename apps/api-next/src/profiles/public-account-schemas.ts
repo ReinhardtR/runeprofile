@@ -141,22 +141,27 @@ export const CollectionLogCount = Schema.Struct({
   total: number("Total number of unique collection log items"),
 });
 
-const account = {
+const who = {
   username: Schema.String,
   accountType: AccountType,
   clan: Schema.NullOr(ClanInfo),
   groupName: Schema.NullOr(Schema.String).annotate({
     description: "Group Ironman group name, if applicable",
   }),
+};
+const combatAchievements = {
   combatAchievements: Schema.Array(CombatAchievementTier),
   combatAchievementPoints: points,
   combatAchievementTierReached: tierReached,
+};
+const times = {
   createdAt: Timestamp,
   updatedAt: Timestamp,
 };
 
+/** Generated code can go by the order of the fields, so that stays the same. */
 export const AccountSummary = Schema.Struct({
-  ...account,
+  ...who,
   skills: Schema.Struct({
     totalLevel: number("Sum of all skill levels"),
     totalXp: number("Sum of all skill XP"),
@@ -170,6 +175,7 @@ export const AccountSummary = Schema.Struct({
     earnedPoints: number("Quest points earned by the player"),
   }),
   collectionLog: CollectionLogCount,
+  ...combatAchievements,
   achievementDiaries: Schema.Array(
     Schema.Struct({
       areaId: Schema.Finite,
@@ -178,21 +184,27 @@ export const AccountSummary = Schema.Struct({
       total: Schema.Finite,
     }),
   ),
+  ...times,
 }).annotate({ identifier: "AccountSummary" });
 export interface AccountSummary extends Schema.Schema.Type<
   typeof AccountSummary
 > {}
 
 export const FullProfile = Schema.Struct({
-  ...account,
+  ...who,
   skills: Schema.Array(Skill),
   quests: Schema.Array(Quest),
-  collectionLog: CollectionLog,
+  collectionLog: Schema.Struct({
+    ...CollectionLog.fields,
+    total: CollectionLogCount.fields.total,
+  }),
+  ...combatAchievements,
   achievementDiaries: Schema.Array(AchievementDiaryArea),
   personalBests: Schema.Array(PersonalBest),
   personalBestTables: Schema.Array(PersonalBestTable),
   killCounts: Schema.Array(KillCount).annotate({
     description: "Collection log counts that the hiscores don't have",
   }),
+  ...times,
 }).annotate({ identifier: "FullProfile" });
 export interface FullProfile extends Schema.Schema.Type<typeof FullProfile> {}

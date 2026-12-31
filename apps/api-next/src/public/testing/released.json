@@ -1,0 +1,4540 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RuneProfile Public API",
+    "version": "1.0.0",
+    "description": "Public API for accessing Old School RuneScape player data tracked by RuneProfile. Provides granular, read-only endpoints for account stats, collection logs, quests, achievements, personal bests, 3D models, activity feeds, clans and groups.\n\n## Rate Limiting\n\nAll API routes are rate-limited. The limits depend on whether you provide an API key:\n\n| Tier | Limit |\n|------|-------|\n| Anonymous | 30 requests / minute |\n| Authenticated | 120 requests / minute |\n| Partner | 600 requests / minute |\n\nWhen the limit is exceeded, the API returns a `429 Too Many Requests` response.\n\nResponses are cached for at least 1 minute, so repeated requests for the same resource will return identical data. There is no benefit to polling more frequently than once per minute.\n\n## Times\n\nAll times are in UTC. Times in responses have no timezone marker, like `2026-12-27 16:33:30.796169`, so tell your date library that they are UTC. In JavaScript: `new Date(time.replace(\" \", \"T\") + \"Z\")`.\n\n## Authentication\n\nPass your API key via the `X-API-Key` header. Keys are optional — all endpoints work without one, just at a lower rate limit. Join the Discord to request an API key or inquire about partner access.\n\n## User-Agent\n\nPlease set a descriptive `User-Agent` header so we can reach out if there's an issue with your integration. A Discord username works great:\n\n```\nUser-Agent: my-cool-app (@yourdiscord)\n```\n\n## Support\n\nJoin the [RuneProfile Discord](https://discord.com/invite/6XgBcePAfj) for API support, to request an API key, or to report issues.",
+    "contact": {
+      "name": "RuneProfile",
+      "url": "https://runeprofile.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.runeprofile.com/v1",
+      "description": "Production"
+    }
+  ],
+  "security": [
+    {},
+    {
+      "apiKey": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "Optional API key. Without a key, requests are rate-limited to 30/min per IP. With a standard key, the limit is 120/min. Partner keys allow 600/min."
+      }
+    },
+    "schemas": {
+      "AccountType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "key", "name"]
+      },
+      "ClanInfo": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "number",
+            "description": "Player's numeric rank within the clan"
+          },
+          "icon": {
+            "type": "number",
+            "description": "Clan rank icon ID"
+          },
+          "title": {
+            "type": "string",
+            "description": "Player's clan rank title"
+          }
+        },
+        "required": ["name", "rank", "icon", "title"]
+      },
+      "CombatAchievementTier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string",
+            "description": "Tier name (e.g. Easy, Medium, Hard, Elite, Master, Grandmaster)"
+          },
+          "completed": {
+            "type": "number",
+            "description": "Number of tasks completed in this tier, excluding exempt tasks"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of tasks in this tier for this account, excluding exempt tasks (Group Ironman tasks that need a bigger team than the group)"
+          }
+        },
+        "required": ["id", "name", "completed", "total"]
+      },
+      "AccountSummary": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "accountType": {
+            "$ref": "#/components/schemas/AccountType"
+          },
+          "clan": {
+            "$ref": "#/components/schemas/ClanInfo"
+          },
+          "groupName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Group Ironman group name, if applicable"
+          },
+          "skills": {
+            "type": "object",
+            "properties": {
+              "totalLevel": {
+                "type": "number",
+                "description": "Sum of all skill levels"
+              },
+              "totalXp": {
+                "type": "number",
+                "description": "Sum of all skill XP"
+              }
+            },
+            "required": ["totalLevel", "totalXp"]
+          },
+          "quests": {
+            "type": "object",
+            "properties": {
+              "completed": {
+                "type": "number"
+              },
+              "started": {
+                "type": "number"
+              },
+              "notStarted": {
+                "type": "number"
+              },
+              "total": {
+                "type": "number"
+              },
+              "totalPoints": {
+                "type": "number",
+                "description": "Maximum quest points available"
+              },
+              "earnedPoints": {
+                "type": "number",
+                "description": "Quest points earned by the player"
+              }
+            },
+            "required": [
+              "completed",
+              "started",
+              "notStarted",
+              "total",
+              "totalPoints",
+              "earnedPoints"
+            ]
+          },
+          "collectionLog": {
+            "type": "object",
+            "properties": {
+              "obtained": {
+                "type": "number",
+                "description": "Number of unique collection log items obtained"
+              },
+              "total": {
+                "type": "number",
+                "description": "Total number of unique collection log items"
+              }
+            },
+            "required": ["obtained", "total"]
+          },
+          "combatAchievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CombatAchievementTier"
+            }
+          },
+          "combatAchievementPoints": {
+            "type": "number",
+            "nullable": true,
+            "description": "Total combat achievement points earned, excluding exempt tasks. Null when the player's plugin hasn't reported their tasks yet."
+          },
+          "combatAchievementTierReached": {
+            "type": "string",
+            "nullable": true,
+            "description": "Highest tier name where the points threshold is met, null when none or unknown"
+          },
+          "achievementDiaries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "areaId": {
+                  "type": "number"
+                },
+                "area": {
+                  "type": "string"
+                },
+                "completed": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": ["areaId", "area", "completed", "total"]
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "username",
+          "accountType",
+          "clan",
+          "groupName",
+          "skills",
+          "quests",
+          "collectionLog",
+          "combatAchievements",
+          "combatAchievementPoints",
+          "combatAchievementTierReached",
+          "achievementDiaries",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": ["error", "code"]
+      },
+      "Skill": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "xp": {
+            "type": "number",
+            "description": "Total experience points"
+          },
+          "level": {
+            "type": "number",
+            "description": "Current level (capped at 99)"
+          },
+          "virtualLevel": {
+            "type": "number",
+            "description": "Virtual level beyond 99 based on XP"
+          },
+          "xpToNextLevel": {
+            "type": "number",
+            "description": "XP remaining until next level"
+          }
+        },
+        "required": ["name", "xp", "level", "virtualLevel", "xpToNextLevel"]
+      },
+      "SkillsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            }
+          }
+        },
+        "required": ["data"]
+      },
+      "Quest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "points": {
+            "type": "number"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["free", "members", "mini"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["not_started", "in_progress", "finished"]
+          }
+        },
+        "required": ["id", "name", "points", "type", "state"]
+      },
+      "QuestsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Quest"
+            }
+          }
+        },
+        "required": ["data"]
+      },
+      "AchievementDiaryTier": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "description": "Diary tier name (Easy, Medium, Hard, Elite)"
+          },
+          "completed": {
+            "type": "number",
+            "description": "Number of tasks completed in this tier"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of tasks in this tier"
+          }
+        },
+        "required": ["tier", "completed", "total"]
+      },
+      "AchievementDiaryArea": {
+        "type": "object",
+        "properties": {
+          "areaId": {
+            "type": "number"
+          },
+          "area": {
+            "type": "string"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementDiaryTier"
+            }
+          }
+        },
+        "required": ["areaId", "area", "tiers"]
+      },
+      "AchievementDiariesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementDiaryArea"
+            }
+          }
+        },
+        "required": ["data"]
+      },
+      "CombatAchievementsResponse": {
+        "type": "object",
+        "properties": {
+          "totalPoints": {
+            "type": "number",
+            "nullable": true,
+            "description": "Total combat achievement points earned, excluding exempt tasks. Null when the player's plugin hasn't reported their tasks yet."
+          },
+          "tierReached": {
+            "type": "string",
+            "nullable": true,
+            "description": "Highest tier name where the points threshold is met, null when none or unknown"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CombatAchievementTier"
+            }
+          }
+        },
+        "required": ["totalPoints", "tierReached", "data"]
+      },
+      "CombatAchievementTask": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number",
+            "description": "Unique task index used for varp tracking"
+          },
+          "tierId": {
+            "type": "number",
+            "description": "Tier ID (1-6)"
+          },
+          "tierName": {
+            "type": "string",
+            "enum": [
+              "Easy",
+              "Medium",
+              "Hard",
+              "Elite",
+              "Master",
+              "Grandmaster"
+            ],
+            "description": "Tier name"
+          },
+          "name": {
+            "type": "string",
+            "description": "Task name"
+          },
+          "description": {
+            "type": "string",
+            "description": "Task description"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Kill Count",
+              "Mechanical",
+              "Perfection",
+              "Restriction",
+              "Speed",
+              "Stamina"
+            ],
+            "description": "Task type"
+          },
+          "monster": {
+            "type": "string",
+            "description": "Monster or boss name"
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "Whether the task is completed"
+          },
+          "exempt": {
+            "type": "boolean",
+            "description": "Whether the task is disabled for this account (Group Ironman tasks that need a bigger team than the group). Exempt tasks don't count towards points, tier totals or tier thresholds."
+          }
+        },
+        "required": [
+          "index",
+          "tierId",
+          "tierName",
+          "name",
+          "description",
+          "type",
+          "monster",
+          "completed",
+          "exempt"
+        ]
+      },
+      "CombatAchievementTasksResponse": {
+        "type": "object",
+        "properties": {
+          "totalPoints": {
+            "type": "number",
+            "description": "Total combat achievement points earned, excluding exempt tasks"
+          },
+          "tierReached": {
+            "type": "string",
+            "nullable": true,
+            "description": "Highest tier name where points threshold is met"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CombatAchievementTask"
+            }
+          }
+        },
+        "required": ["totalPoints", "tierReached", "data"]
+      },
+      "CollectionLogCounter": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "Zulrah kills"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["kc", "pb"],
+            "description": "Kill count (kc) or personal best (pb)"
+          },
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "The count, or the time in seconds. Null when the player's plugin hasn't reported it. Kill counts can lag behind the hiscores."
+          }
+        },
+        "required": ["label", "type", "value"]
+      },
+      "CollectionLogItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "Internal item ID"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Number of this item obtained"
+          }
+        },
+        "required": ["id", "name", "quantity"]
+      },
+      "CollectionLogPage": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "obtained": {
+            "type": "number",
+            "description": "Number of unique items obtained on this page"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of unique items on this page"
+          },
+          "counters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionLogCounter"
+            },
+            "description": "The kill counts and personal bests the in-game page shows. More times are in the personal bests endpoint."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionLogItem"
+            }
+          }
+        },
+        "required": ["name", "obtained", "total", "counters", "items"]
+      },
+      "CollectionLogTab": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "obtained": {
+            "type": "number",
+            "description": "Number of unique items obtained across all pages in this tab"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of unique items across all pages in this tab"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionLogPage"
+            }
+          }
+        },
+        "required": ["name", "obtained", "total", "pages"]
+      },
+      "CollectionLogResponse": {
+        "type": "object",
+        "properties": {
+          "obtained": {
+            "type": "number",
+            "description": "Total number of unique collection log items obtained"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of unique collection log items across all tabs"
+          },
+          "tabs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionLogTab"
+            }
+          }
+        },
+        "required": ["obtained", "total", "tabs"]
+      },
+      "CollectionLogTabResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "obtained": {
+            "type": "number",
+            "description": "Number of unique items obtained across all pages in this tab"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of unique items across all pages in this tab"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionLogPage"
+            }
+          }
+        },
+        "required": ["name", "obtained", "total", "pages"]
+      },
+      "CollectionLogPageResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "obtained": {
+            "type": "number",
+            "description": "Number of unique items obtained on this page"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of unique items on this page"
+          },
+          "counters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionLogCounter"
+            },
+            "description": "The kill counts and personal bests the in-game page shows. More times are in the personal bests endpoint."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionLogItem"
+            }
+          }
+        },
+        "required": ["name", "obtained", "total", "counters", "items"]
+      },
+      "PersonalBest": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "description": "Collection log page the record belongs to",
+            "example": "Chambers of Xeric"
+          },
+          "label": {
+            "type": "string",
+            "description": "What the time is for"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "Time in seconds"
+          },
+          "extra": {
+            "type": "boolean",
+            "description": "Whether the in-game collection log page lacks this time"
+          }
+        },
+        "required": ["page", "label", "seconds", "extra"]
+      },
+      "PersonalBestTable": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "description": "Collection log page the record belongs to",
+            "example": "Chambers of Xeric"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Column names, such as the raid's modes. A lone empty name means the table needs no header."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "Row name, such as the team size"
+                },
+                "seconds": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "description": "Time in seconds per column, null when unknown"
+                }
+              },
+              "required": ["label", "seconds"]
+            }
+          }
+        },
+        "required": ["page", "columns", "rows"]
+      },
+      "PersonalBestsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalBest"
+            }
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalBestTable"
+            },
+            "description": "Breakdowns of a page's times, for example by team size"
+          }
+        },
+        "required": ["data", "tables"]
+      },
+      "KillCount": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "description": "Collection log page the record belongs to",
+            "example": "Chambers of Xeric"
+          },
+          "label": {
+            "type": "string",
+            "description": "What is counted",
+            "example": "Rumours Completed"
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": ["page", "label", "count"]
+      },
+      "KillCountsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KillCount"
+            }
+          }
+        },
+        "required": ["data"]
+      },
+      "LevelUpActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["level_up"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Skill name"
+              },
+              "level": {
+                "type": "number",
+                "description": "New level reached"
+              }
+            },
+            "required": ["name", "level"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "NewItemObtainedActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["new_item_obtained"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "number",
+                "description": "Collection log item ID"
+              }
+            },
+            "required": ["itemId"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "DiaryTierCompletedActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["achievement_diary_tier_completed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "areaId": {
+                "type": "number",
+                "description": "Achievement diary area ID"
+              },
+              "tier": {
+                "type": "number",
+                "description": "Diary tier index (0=Easy, 1=Medium, 2=Hard, 3=Elite)"
+              }
+            },
+            "required": ["areaId", "tier"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "CombatTierCompletedActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["combat_achievement_tier_completed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "tierId": {
+                "type": "number",
+                "description": "Combat achievement tier ID"
+              }
+            },
+            "required": ["tierId"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "CombatTierReachedActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["combat_achievement_tier_reached"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "tierId": {
+                "type": "number",
+                "description": "Combat achievement tier ID whose points threshold the player reached"
+              }
+            },
+            "required": ["tierId"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "CombatTaskCompletedActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["combat_achievement_task_completed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "taskIndex": {
+                "type": "number",
+                "description": "Task index, as in the combat achievement tasks endpoint"
+              }
+            },
+            "required": ["taskIndex"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "QuestCompletedActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["quest_completed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "questId": {
+                "type": "number",
+                "description": "Quest ID"
+              }
+            },
+            "required": ["questId"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "MaxedActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["maxed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {}
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "XpMilestoneActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["xp_milestone"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Skill name"
+              },
+              "xp": {
+                "type": "number",
+                "description": "XP milestone reached"
+              }
+            },
+            "required": ["name", "xp"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "ValuableDropActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["valuable_drop"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "number",
+                "description": "Item ID"
+              },
+              "value": {
+                "type": "number",
+                "description": "Estimated value in gold pieces"
+              }
+            },
+            "required": ["itemId", "value"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "PetObtainedActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["pet_obtained"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "number",
+                "description": "Collection log item ID"
+              },
+              "count": {
+                "type": "number",
+                "description": "1 for a first pet, which also has a new_item_obtained activity. For a duplicate, how many of the pet the player has now obtained"
+              }
+            },
+            "required": ["itemId", "count"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "KcMilestoneActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["kc_milestone"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "boss": {
+                "type": "string",
+                "description": "Boss or activity name on the hiscores"
+              },
+              "kc": {
+                "type": "number",
+                "description": "Kill count milestone reached"
+              }
+            },
+            "required": ["boss", "kc"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "data", "createdAt"]
+      },
+      "ActivitiesResponse": {
+        "type": "object",
+        "properties": {
+          "activities": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LevelUpActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/NewItemObtainedActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/DiaryTierCompletedActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTierCompletedActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTierReachedActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTaskCompletedActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/QuestCompletedActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/MaxedActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/XpMilestoneActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/ValuableDropActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/PetObtainedActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/KcMilestoneActivity"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "level_up": "#/components/schemas/LevelUpActivity",
+                  "new_item_obtained": "#/components/schemas/NewItemObtainedActivity",
+                  "achievement_diary_tier_completed": "#/components/schemas/DiaryTierCompletedActivity",
+                  "combat_achievement_tier_completed": "#/components/schemas/CombatTierCompletedActivity",
+                  "combat_achievement_tier_reached": "#/components/schemas/CombatTierReachedActivity",
+                  "combat_achievement_task_completed": "#/components/schemas/CombatTaskCompletedActivity",
+                  "quest_completed": "#/components/schemas/QuestCompletedActivity",
+                  "maxed": "#/components/schemas/MaxedActivity",
+                  "xp_milestone": "#/components/schemas/XpMilestoneActivity",
+                  "valuable_drop": "#/components/schemas/ValuableDropActivity",
+                  "pet_obtained": "#/components/schemas/PetObtainedActivity",
+                  "kc_milestone": "#/components/schemas/KcMilestoneActivity"
+                }
+              }
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor for the next page, null if no more results"
+          },
+          "prevCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor for the previous page, null if at the start"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether more results exist after this page"
+          },
+          "hasPrev": {
+            "type": "boolean",
+            "description": "Whether results exist before this page"
+          }
+        },
+        "required": [
+          "activities",
+          "nextCursor",
+          "prevCursor",
+          "hasMore",
+          "hasPrev"
+        ]
+      },
+      "FullProfile": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "accountType": {
+            "$ref": "#/components/schemas/AccountType"
+          },
+          "clan": {
+            "$ref": "#/components/schemas/ClanInfo"
+          },
+          "groupName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Group Ironman group name, if applicable"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            }
+          },
+          "quests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Quest"
+            }
+          },
+          "collectionLog": {
+            "type": "object",
+            "properties": {
+              "obtained": {
+                "type": "number",
+                "description": "Total number of unique collection log items obtained"
+              },
+              "total": {
+                "type": "number",
+                "description": "Total number of unique collection log items"
+              },
+              "tabs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CollectionLogTab"
+                }
+              }
+            },
+            "required": ["obtained", "total", "tabs"]
+          },
+          "combatAchievements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CombatAchievementTier"
+            }
+          },
+          "combatAchievementPoints": {
+            "type": "number",
+            "nullable": true,
+            "description": "Total combat achievement points earned, excluding exempt tasks. Null when the player's plugin hasn't reported their tasks yet."
+          },
+          "combatAchievementTierReached": {
+            "type": "string",
+            "nullable": true,
+            "description": "Highest tier name where the points threshold is met, null when none or unknown"
+          },
+          "achievementDiaries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AchievementDiaryArea"
+            }
+          },
+          "personalBests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalBest"
+            }
+          },
+          "personalBestTables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonalBestTable"
+            }
+          },
+          "killCounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KillCount"
+            },
+            "description": "Collection log counts that the hiscores don't have"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "username",
+          "accountType",
+          "clan",
+          "groupName",
+          "skills",
+          "quests",
+          "collectionLog",
+          "combatAchievements",
+          "combatAchievementPoints",
+          "combatAchievementTierReached",
+          "achievementDiaries",
+          "personalBests",
+          "personalBestTables",
+          "killCounts",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ClanMember": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "accountType": {
+            "$ref": "#/components/schemas/AccountType"
+          },
+          "clan": {
+            "type": "object",
+            "properties": {
+              "rank": {
+                "type": "number",
+                "description": "Member's numeric rank within the clan"
+              },
+              "icon": {
+                "type": "number",
+                "description": "Clan rank icon ID"
+              },
+              "title": {
+                "type": "string",
+                "description": "Member's clan rank title"
+              }
+            },
+            "required": ["rank", "icon", "title"]
+          }
+        },
+        "required": ["username", "accountType", "clan"]
+      },
+      "ClanResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of tracked members in the clan"
+          },
+          "page": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "logoUrl": {
+                "type": "string",
+                "nullable": true,
+                "format": "uri"
+              },
+              "bannerUrl": {
+                "type": "string",
+                "nullable": true,
+                "format": "uri"
+              },
+              "links": {
+                "type": "object",
+                "properties": {
+                  "discord": {
+                    "type": "string"
+                  },
+                  "website": {
+                    "type": "string"
+                  },
+                  "youtube": {
+                    "type": "string"
+                  },
+                  "twitch": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "required": ["logoUrl", "bannerUrl", "links"],
+            "description": "What the clan put on its page. Null when it has no approved page. Picture URLs change when the picture does."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClanMember"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor for the next page, null if no more results"
+          },
+          "prevCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor for the previous page, null if at the start"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether more members exist after this page"
+          },
+          "hasPrev": {
+            "type": "boolean",
+            "description": "Whether members exist before this page"
+          }
+        },
+        "required": [
+          "name",
+          "total",
+          "page",
+          "members",
+          "nextCursor",
+          "prevCursor",
+          "hasMore",
+          "hasPrev"
+        ]
+      },
+      "ClanHighlightItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["id", "name"]
+      },
+      "ClanHighlight": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["biggest_drop"]
+              },
+              "member": {
+                "$ref": "#/components/schemas/ClanMember"
+              },
+              "item": {
+                "$ref": "#/components/schemas/ClanHighlightItem"
+              },
+              "value": {
+                "type": "number",
+                "description": "Value in gold pieces"
+              }
+            },
+            "required": ["kind", "member", "item", "value"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["rarest_drop"]
+              },
+              "member": {
+                "$ref": "#/components/schemas/ClanMember"
+              },
+              "item": {
+                "$ref": "#/components/schemas/ClanHighlightItem"
+              },
+              "oneIn": {
+                "type": "number",
+                "description": "The drop chance was 1 in this number, at its best source"
+              }
+            },
+            "required": ["kind", "member", "item", "oneIn"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["new_pet"]
+              },
+              "member": {
+                "$ref": "#/components/schemas/ClanMember"
+              },
+              "item": {
+                "$ref": "#/components/schemas/ClanHighlightItem"
+              }
+            },
+            "required": ["kind", "member", "item"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["most_money"]
+              },
+              "member": {
+                "$ref": "#/components/schemas/ClanMember"
+              },
+              "totalValue": {
+                "type": "number",
+                "description": "Value of all their valuable drops in gold pieces"
+              },
+              "drops": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ClanHighlightItem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "number"
+                        }
+                      },
+                      "required": ["value"]
+                    }
+                  ]
+                },
+                "description": "Highest value first"
+              }
+            },
+            "required": ["kind", "member", "totalValue", "drops"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["most_log_slots"]
+              },
+              "member": {
+                "$ref": "#/components/schemas/ClanMember"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ClanHighlightItem"
+                },
+                "description": "The new collection log items, rarest first"
+              }
+            },
+            "required": ["kind", "member", "items"]
+          }
+        ]
+      },
+      "ClanHighlightsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClanHighlight"
+            }
+          }
+        },
+        "required": ["data"]
+      },
+      "LevelUpClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["level_up"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Skill name"
+              },
+              "level": {
+                "type": "number",
+                "description": "New level reached"
+              }
+            },
+            "required": ["name", "level"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "NewItemObtainedClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["new_item_obtained"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "number",
+                "description": "Collection log item ID"
+              }
+            },
+            "required": ["itemId"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "DiaryTierCompletedClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["achievement_diary_tier_completed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "areaId": {
+                "type": "number",
+                "description": "Achievement diary area ID"
+              },
+              "tier": {
+                "type": "number",
+                "description": "Diary tier index (0=Easy, 1=Medium, 2=Hard, 3=Elite)"
+              }
+            },
+            "required": ["areaId", "tier"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "CombatTierCompletedClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["combat_achievement_tier_completed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "tierId": {
+                "type": "number",
+                "description": "Combat achievement tier ID"
+              }
+            },
+            "required": ["tierId"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "CombatTierReachedClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["combat_achievement_tier_reached"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "tierId": {
+                "type": "number",
+                "description": "Combat achievement tier ID whose points threshold the player reached"
+              }
+            },
+            "required": ["tierId"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "CombatTaskCompletedClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["combat_achievement_task_completed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "taskIndex": {
+                "type": "number",
+                "description": "Task index, as in the combat achievement tasks endpoint"
+              }
+            },
+            "required": ["taskIndex"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "QuestCompletedClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["quest_completed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "questId": {
+                "type": "number",
+                "description": "Quest ID"
+              }
+            },
+            "required": ["questId"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "MaxedClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["maxed"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {}
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "XpMilestoneClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["xp_milestone"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Skill name"
+              },
+              "xp": {
+                "type": "number",
+                "description": "XP milestone reached"
+              }
+            },
+            "required": ["name", "xp"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "ValuableDropClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["valuable_drop"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "number",
+                "description": "Item ID"
+              },
+              "value": {
+                "type": "number",
+                "description": "Estimated value in gold pieces"
+              }
+            },
+            "required": ["itemId", "value"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "PetObtainedClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["pet_obtained"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "type": "number",
+                "description": "Collection log item ID"
+              },
+              "count": {
+                "type": "number",
+                "description": "1 for a first pet, which also has a new_item_obtained activity. For a duplicate, how many of the pet the player has now obtained"
+              }
+            },
+            "required": ["itemId", "count"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "KcMilestoneClanActivity": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["kc_milestone"]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "boss": {
+                "type": "string",
+                "description": "Boss or activity name on the hiscores"
+              },
+              "kc": {
+                "type": "number",
+                "description": "Kill count milestone reached"
+              }
+            },
+            "required": ["boss", "kc"]
+          },
+          "enriched": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Human-readable resolved names for IDs in data (e.g. itemName, questName, tierName)",
+            "example": {
+              "itemName": "Twisted bow"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "accountType": {
+                "$ref": "#/components/schemas/AccountType"
+              }
+            },
+            "required": ["username", "accountType"]
+          }
+        },
+        "required": ["type", "data", "createdAt", "account"]
+      },
+      "ClanActivitiesResponse": {
+        "type": "object",
+        "properties": {
+          "activities": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LevelUpClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/NewItemObtainedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/DiaryTierCompletedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTierCompletedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTierReachedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTaskCompletedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/QuestCompletedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/MaxedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/XpMilestoneClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/ValuableDropClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/PetObtainedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/KcMilestoneClanActivity"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "level_up": "#/components/schemas/LevelUpClanActivity",
+                  "new_item_obtained": "#/components/schemas/NewItemObtainedClanActivity",
+                  "achievement_diary_tier_completed": "#/components/schemas/DiaryTierCompletedClanActivity",
+                  "combat_achievement_tier_completed": "#/components/schemas/CombatTierCompletedClanActivity",
+                  "combat_achievement_tier_reached": "#/components/schemas/CombatTierReachedClanActivity",
+                  "combat_achievement_task_completed": "#/components/schemas/CombatTaskCompletedClanActivity",
+                  "quest_completed": "#/components/schemas/QuestCompletedClanActivity",
+                  "maxed": "#/components/schemas/MaxedClanActivity",
+                  "xp_milestone": "#/components/schemas/XpMilestoneClanActivity",
+                  "valuable_drop": "#/components/schemas/ValuableDropClanActivity",
+                  "pet_obtained": "#/components/schemas/PetObtainedClanActivity",
+                  "kc_milestone": "#/components/schemas/KcMilestoneClanActivity"
+                }
+              }
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor for the next page, null if no more results"
+          },
+          "prevCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor for the previous page, null if at the start"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether more results exist after this page"
+          },
+          "hasPrev": {
+            "type": "boolean",
+            "description": "Whether results exist before this page"
+          }
+        },
+        "required": [
+          "activities",
+          "nextCursor",
+          "prevCursor",
+          "hasMore",
+          "hasPrev"
+        ]
+      },
+      "GroupResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string"
+                },
+                "accountType": {
+                  "$ref": "#/components/schemas/AccountType"
+                },
+                "clan": {
+                  "$ref": "#/components/schemas/ClanInfo"
+                },
+                "collectionLog": {
+                  "type": "object",
+                  "properties": {
+                    "obtained": {
+                      "type": "number",
+                      "description": "Number of unique collection log items obtained"
+                    },
+                    "total": {
+                      "type": "number",
+                      "description": "Total number of unique collection log items"
+                    }
+                  },
+                  "required": ["obtained", "total"]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "username",
+                "accountType",
+                "clan",
+                "collectionLog",
+                "createdAt",
+                "updatedAt"
+              ]
+            }
+          }
+        },
+        "required": ["name", "members"]
+      },
+      "GroupCollectionLogResponse": {
+        "type": "object",
+        "properties": {
+          "obtained": {
+            "type": "number",
+            "description": "Number of unique items the group obtained together"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total number of unique collection log items"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "How many the group obtained together"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "username": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      }
+                    },
+                    "required": ["username", "quantity"]
+                  }
+                }
+              },
+              "required": ["id", "name", "quantity", "members"]
+            },
+            "description": "The items at least one member obtained"
+          }
+        },
+        "required": ["obtained", "total", "items"]
+      },
+      "GroupActivitiesResponse": {
+        "type": "object",
+        "properties": {
+          "activities": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/LevelUpClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/NewItemObtainedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/DiaryTierCompletedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTierCompletedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTierReachedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/CombatTaskCompletedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/QuestCompletedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/MaxedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/XpMilestoneClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/ValuableDropClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/PetObtainedClanActivity"
+                },
+                {
+                  "$ref": "#/components/schemas/KcMilestoneClanActivity"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "level_up": "#/components/schemas/LevelUpClanActivity",
+                  "new_item_obtained": "#/components/schemas/NewItemObtainedClanActivity",
+                  "achievement_diary_tier_completed": "#/components/schemas/DiaryTierCompletedClanActivity",
+                  "combat_achievement_tier_completed": "#/components/schemas/CombatTierCompletedClanActivity",
+                  "combat_achievement_tier_reached": "#/components/schemas/CombatTierReachedClanActivity",
+                  "combat_achievement_task_completed": "#/components/schemas/CombatTaskCompletedClanActivity",
+                  "quest_completed": "#/components/schemas/QuestCompletedClanActivity",
+                  "maxed": "#/components/schemas/MaxedClanActivity",
+                  "xp_milestone": "#/components/schemas/XpMilestoneClanActivity",
+                  "valuable_drop": "#/components/schemas/ValuableDropClanActivity",
+                  "pet_obtained": "#/components/schemas/PetObtainedClanActivity",
+                  "kc_milestone": "#/components/schemas/KcMilestoneClanActivity"
+                }
+              }
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor for the next page, null if no more results"
+          },
+          "prevCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor for the previous page, null if at the start"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether more results exist after this page"
+          },
+          "hasPrev": {
+            "type": "boolean",
+            "description": "Whether results exist before this page"
+          }
+        },
+        "required": [
+          "activities",
+          "nextCursor",
+          "prevCursor",
+          "hasMore",
+          "hasPrev"
+        ]
+      },
+      "ItemDropRates": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "number",
+            "description": "Collection log item ID"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "What drops it",
+                  "example": "Zulrah"
+                },
+                "oneIn": {
+                  "type": "number",
+                  "description": "The chance per roll is 1 in this number; 1 is always"
+                },
+                "oneInMax": {
+                  "type": "number",
+                  "description": "The worst rate, when the rate varies within the source (e.g. per wave)"
+                },
+                "rolls": {
+                  "type": "number",
+                  "description": "Rolls per kill, when more than one. An average for clue caskets."
+                },
+                "perUnique": {
+                  "type": "boolean",
+                  "description": "Set when the rate only applies once the kill has given a unique"
+                }
+              },
+              "required": ["name", "oneIn"]
+            }
+          },
+          "moreSources": {
+            "type": "number",
+            "description": "How many further sources aren't listed"
+          }
+        },
+        "required": ["itemId", "itemName", "sources", "moreSources"]
+      },
+      "DropRatesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDropRates"
+            }
+          }
+        },
+        "required": ["data"]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/accounts/{username}": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Summary",
+        "description": "Returns a high-level overview of the account's progress across all tracked categories.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/skills": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Skills",
+        "description": "Returns the account's skill levels and experience.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account skills",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/quests": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Quests",
+        "description": "Returns the account's quest completion status.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account quests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/achievement-diaries": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Achievement diaries",
+        "description": "Returns achievement diary completion progress per area and tier.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account achievement diaries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AchievementDiariesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/combat-achievements": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Combat achievements",
+        "description": "Returns combat achievement completion progress per tier.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account combat achievements",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CombatAchievementsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/combat-achievements/tasks": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Combat achievement tasks",
+        "description": "Returns all individual combat achievement tasks with completion status, type, and monster information.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account combat achievement tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CombatAchievementTasksResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/collection-log": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Collection log",
+        "description": "Returns the full collection log organized by tabs and pages.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection log data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionLogResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/collection-log/{tab}": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Collection log tab",
+        "description": "Returns a single collection log tab and its pages.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The collection log tab name (e.g. Bosses, Raids, Clues, Minigames, Other)",
+              "example": "Bosses"
+            },
+            "required": true,
+            "name": "tab",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection log tab data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionLogTabResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account or tab not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/collection-log/{tab}/{page}": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Collection log page",
+        "description": "Returns a single collection log page.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The collection log tab name (e.g. Bosses, Raids, Clues, Minigames, Other)",
+              "example": "Bosses"
+            },
+            "required": true,
+            "name": "tab",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The collection log page name within a tab (e.g. Abyssal Sire, Barrows Chests)",
+              "example": "Abyssal Sire"
+            },
+            "required": true,
+            "name": "page",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Collection log page data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionLogPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account, tab, or page not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/personal-bests": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Personal bests",
+        "description": "Returns the player's fastest times per collection log page. Only known times are included. Empty when the player's plugin hasn't reported any.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account personal bests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalBestsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/kill-counts": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Kill counts not on the hiscores",
+        "description": "Returns the collection log counts that the official hiscores don't have, such as Hunter rumours. Use the hiscores for all others. Empty when the player's plugin hasn't reported any.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account kill counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KillCountsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/activities": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Activity feed",
+        "description": "Returns a paginated feed of recent account activities.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Opaque cursor for pagination. Omit for first page."
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["next", "prev"],
+              "default": "next",
+              "description": "Pagination direction relative to cursor"
+            },
+            "required": false,
+            "name": "direction",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "description": "Number of activities per page (max 50)"
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "description": "Comma-separated list of activity types to filter by.",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "level_up",
+                  "new_item_obtained",
+                  "achievement_diary_tier_completed",
+                  "combat_achievement_tier_completed",
+                  "combat_achievement_tier_reached",
+                  "combat_achievement_task_completed",
+                  "quest_completed",
+                  "maxed",
+                  "xp_milestone",
+                  "valuable_drop",
+                  "pet_obtained",
+                  "kc_milestone"
+                ]
+              }
+            },
+            "required": false,
+            "name": "activityTypes",
+            "in": "query",
+            "style": "form",
+            "explode": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only include activities at or after this time (inclusive). ISO 8601.",
+              "format": "date-time",
+              "example": "2026-06-01T00:00:00Z"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only include activities at or before this time (inclusive). ISO 8601.",
+              "format": "date-time",
+              "example": "2026-06-19T00:00:00Z"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity feed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitiesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/model": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Player model",
+        "description": "Returns the 3D model of the player's character as a file. Most models are GLB (binary glTF), which starts with the bytes `glTF`. Older plugin versions uploaded PLY, which starts with `ply`. Check those first bytes, because older files are served as `application/octet-stream`. The `ETag` changes when the model does.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The 3D model file",
+            "content": {
+              "model/gltf-binary": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "model/ply": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified since the given ETag"
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Player has no model",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/model/pet": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Pet model",
+        "description": "Returns the 3D model of the pet that followed the player when they last updated their model. Most models are GLB (binary glTF), which starts with the bytes `glTF`. Older plugin versions uploaded PLY, which starts with `ply`. Check those first bytes, because older files are served as `application/octet-stream`. The `ETag` changes when the model does.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The 3D model file",
+            "content": {
+              "model/gltf-binary": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "model/ply": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified since the given ETag"
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Player has no pet model",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{username}/full": {
+      "get": {
+        "tags": ["Accounts"],
+        "summary": "Full profile",
+        "description": "Returns the complete account profile including skills, quests, collection log, achievement diaries, combat achievements, personal bests and kill counts in a single response. This is a heavy endpoint — prefer the individual endpoints unless you need all data at once.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "description": "The player's RuneScape username",
+              "example": "pgn"
+            },
+            "required": true,
+            "name": "username",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full account profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clans/{name}": {
+      "get": {
+        "tags": ["Clans"],
+        "summary": "Information",
+        "description": "Returns clan details and a paginated member list.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "The clan name",
+              "example": "The Pax"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Opaque cursor for pagination. Omit for first page."
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["next", "prev"],
+              "default": "next",
+              "description": "Pagination direction relative to cursor"
+            },
+            "required": false,
+            "name": "direction",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "description": "Number of members per page (max 100)"
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Clan information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Clan not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clans/{name}/highlights": {
+      "get": {
+        "tags": ["Clans"],
+        "summary": "Highlights",
+        "description": "Returns the clan's standouts of the last 7 days: the biggest drop, the rarest drop, the newest pet, and who made the most money and got the most collection log items. Kinds nobody qualifies for are left out. Can be up to an hour old.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "The clan name",
+              "example": "The Pax"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Clan highlights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanHighlightsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Clan not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clans/{name}/activities": {
+      "get": {
+        "tags": ["Clans"],
+        "summary": "Activity feed",
+        "description": "Returns a paginated feed of recent clan activities.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "The clan name",
+              "example": "The Pax"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Opaque cursor for pagination. Omit for first page."
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["next", "prev"],
+              "default": "next",
+              "description": "Pagination direction relative to cursor"
+            },
+            "required": false,
+            "name": "direction",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "description": "Number of activities per page (max 50)"
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "description": "Comma-separated list of activity types to filter by.",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "level_up",
+                  "new_item_obtained",
+                  "achievement_diary_tier_completed",
+                  "combat_achievement_tier_completed",
+                  "combat_achievement_tier_reached",
+                  "combat_achievement_task_completed",
+                  "quest_completed",
+                  "maxed",
+                  "xp_milestone",
+                  "valuable_drop",
+                  "pet_obtained",
+                  "kc_milestone"
+                ]
+              }
+            },
+            "required": false,
+            "name": "activityTypes",
+            "in": "query",
+            "style": "form",
+            "explode": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only include activities at or after this time (inclusive). ISO 8601.",
+              "format": "date-time",
+              "example": "2026-06-01T00:00:00Z"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only include activities at or before this time (inclusive). ISO 8601.",
+              "format": "date-time",
+              "example": "2026-06-19T00:00:00Z"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Clan activity feed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanActivitiesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Clan not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/groups/{name}": {
+      "get": {
+        "tags": ["Groups"],
+        "summary": "Information",
+        "description": "Returns a Group Ironman group and its tracked members.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "The Group Ironman group name"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Group information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/groups/{name}/collection-log": {
+      "get": {
+        "tags": ["Groups"],
+        "summary": "Collection log",
+        "description": "Returns the collection log items the group obtained together, and who obtained them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "The Group Ironman group name"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Group collection log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupCollectionLogResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/groups/{name}/activities": {
+      "get": {
+        "tags": ["Groups"],
+        "summary": "Activity feed",
+        "description": "Returns a paginated feed of the group's recent activities.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "The Group Ironman group name"
+            },
+            "required": true,
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Opaque cursor for pagination. Omit for first page."
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["next", "prev"],
+              "default": "next",
+              "description": "Pagination direction relative to cursor"
+            },
+            "required": false,
+            "name": "direction",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "description": "Number of activities per page (max 50)"
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "array",
+              "description": "Comma-separated list of activity types to filter by.",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "level_up",
+                  "new_item_obtained",
+                  "achievement_diary_tier_completed",
+                  "combat_achievement_tier_completed",
+                  "combat_achievement_tier_reached",
+                  "combat_achievement_task_completed",
+                  "quest_completed",
+                  "maxed",
+                  "xp_milestone",
+                  "valuable_drop",
+                  "pet_obtained",
+                  "kc_milestone"
+                ]
+              }
+            },
+            "required": false,
+            "name": "activityTypes",
+            "in": "query",
+            "style": "form",
+            "explode": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only include activities at or after this time (inclusive). ISO 8601.",
+              "format": "date-time",
+              "example": "2026-06-01T00:00:00Z"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Only include activities at or before this time (inclusive). ISO 8601.",
+              "format": "date-time",
+              "example": "2026-06-19T00:00:00Z"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Group activity feed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupActivitiesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/drop-rates": {
+      "get": {
+        "tags": ["Game data"],
+        "summary": "Drop rates",
+        "description": "Returns where collection log items drop and how often, based on the OSRS Wiki. Items without known rates are left out. This is the same for every player and cached for an hour.",
+        "responses": {
+          "200": {
+            "description": "Drop rates of all items",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DropRatesResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/drop-rates/{itemId}": {
+      "get": {
+        "tags": ["Game data"],
+        "summary": "Drop rates of one item",
+        "description": "Returns where one collection log item drops and how often.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "nullable": true,
+              "description": "Collection log item ID",
+              "example": 12922
+            },
+            "required": false,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Drop rates of the item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemDropRates"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (invalid parameters or query)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No known drop rates for this item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -6,7 +6,12 @@ import { RateLimiters, addressOf } from "../platform/rate-limiters.ts";
 import { addToLog } from "../platform/request-log.ts";
 import type { ApiKey } from "./api-keys-sql.ts";
 import { ApiKeys } from "./api-keys.ts";
-import { RateLimitExceeded, Unauthorized, withCode } from "./errors.ts";
+import {
+  RateLimitExceeded,
+  Unauthorized,
+  rateLimitExceeded,
+  unauthorized,
+} from "./errors.ts";
 
 /** None for a request without a key. */
 class CurrentApiKey extends Context.Service<
@@ -26,7 +31,7 @@ export class ApiKeyAuth extends HttpApiMiddleware.Service<
       ),
     ),
   },
-  error: [withCode(Unauthorized), withCode(RateLimitExceeded)],
+  error: [unauthorized, rateLimitExceeded],
 }) {
   static readonly layer = Layer.effect(
     ApiKeyAuth,
@@ -68,7 +73,7 @@ export class RateLimits extends HttpApiMiddleware.Service<
   RateLimits,
   { requires: CurrentApiKey }
 >()("runeprofile/public/RateLimits", {
-  error: withCode(RateLimitExceeded),
+  error: rateLimitExceeded,
 }) {
   static readonly layer = Layer.effect(
     RateLimits,
