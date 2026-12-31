@@ -1,7 +1,15 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { DevToolsVite } from "@effect/ui-devtools/node";
 import tailwindcss from "@tailwindcss/vite";
 import { plugin as htmlServer } from "effect/ui/html/HtmlServerVite";
-import { type Plugin, defineConfig } from "vite";
+import { type Plugin, defineConfig, loadEnv } from "vite";
+
+/** Where agents find the devtools, when the usual port is taken. */
+const { DEVTOOLS_PORT = "4774" } = loadEnv(
+  "development",
+  import.meta.dirname,
+  "DEVTOOLS_",
+);
 
 /**
  * Adds a preload link to the document for each page that has its own chunk.
@@ -42,6 +50,27 @@ const serverOnly: Plugin = {
   },
 };
 
+/**
+ * Tells the page where the devtools are. They do so themselves too, but only
+ * once they run, and Cloudflare's plugin has read the document by then.
+ */
+const devtoolsAddress: Plugin = {
+  name: "devtools-address",
+  apply: "serve",
+  transformIndexHtml: () => [
+    {
+      tag: "meta",
+      attrs: {
+        name: "effect-ui-devtools",
+        content: JSON.stringify({
+          url: `http://127.0.0.1:${DEVTOOLS_PORT}`,
+          size: 1000,
+        }),
+      },
+    },
+  ],
+};
+
 export default defineConfig({
   plugins: [
     htmlServer({ entry: "/src/server/pages.ts", serverOutDir: "dist/server" }),
@@ -49,6 +78,15 @@ export default defineConfig({
     tailwindcss(),
     pagePreloads,
     serverOnly,
+    devtoolsAddress,
+    DevToolsVite.plugin({
+      port: Number(DEVTOOLS_PORT),
+      dispatch: true,
+      workbench: {
+        cases: "/src/**/*.cases.ts",
+        setup: "/src/styles/global.css",
+      },
+    }),
   ],
   build: {
     rolldownOptions: {

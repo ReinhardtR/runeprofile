@@ -33,7 +33,7 @@ const CLEAR = { value: "clear", label: "Clear all" };
 const ITEM =
   "relative flex cursor-default select-none items-center gap-1.5 rounded-md py-1 pl-1.5 pr-8 text-sm outline-hidden data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
-const Message = UiSchema.TaggedEnum({
+export const TypeFilterMessage = UiSchema.TaggedEnum({
   RequestedOpen: { isOpen: Schema.Boolean },
   Picked: { type: ActivityType },
   Cleared: {},
@@ -48,7 +48,7 @@ export const TypeFilter = Html.component({
   name: "TypeFilter",
   props: Schema.Struct({ selected: Schema.Array(ActivityType) }),
   model: Schema.Struct({ isOpen: Schema.Boolean }),
-  message: Message,
+  message: TypeFilterMessage,
   events: TypeFilterEvents,
   restore: false,
 }).make({
@@ -83,12 +83,13 @@ export const TypeFilter = Html.component({
         ],
       },
       onEmit: {
-        RequestedOpen: () => Message.RequestedOpen({ isOpen: true }),
-        RequestedClose: () => Message.RequestedOpen({ isOpen: false }),
+        RequestedOpen: () => TypeFilterMessage.RequestedOpen({ isOpen: true }),
+        RequestedClose: () =>
+          TypeFilterMessage.RequestedOpen({ isOpen: false }),
         Picked: ({ value }) =>
           isActivityType(value)
-            ? Message.Picked({ type: value })
-            : Message.Cleared(),
+            ? TypeFilterMessage.Picked({ type: value })
+            : TypeFilterMessage.Cleared(),
         Highlighted: () => undefined,
         RequestedQuery: () => undefined,
         Settled: () => undefined,
