@@ -3,6 +3,7 @@ import { Component, Head } from "effect/ui";
 import { Html, HtmlHead } from "effect/ui/html";
 
 import { Models } from "../api/models.ts";
+import { TabStore } from "../browser/storage.ts";
 import { GetHiscores, ListActivities } from "../profile/queries.ts";
 import { CustomizeClient } from "./api.ts";
 import { Notice } from "./customize-layout.ts";
@@ -47,5 +48,5 @@ export const CustomizePage = Html.component({
       ListActivities.layer,
       Models.layer,
     ]),
-    Component.provide(CustomizeClient.layer),
+    Component.provide([CustomizeClient.layer, TabStore.layer]),
   );

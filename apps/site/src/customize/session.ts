@@ -8,6 +8,7 @@ import {
 } from "@runeprofile/contract/site/customize";
 import { Cosmetics } from "@runeprofile/domain/perks";
 
+import { TabStore } from "../browser/storage.ts";
 import { GetClan } from "../clan/queries.ts";
 import { GetProfile } from "../profile/queries.ts";
 import { CustomizeClient, GetClanCustomization, messageOf } from "./api.ts";
@@ -100,7 +101,7 @@ const openSession = Effect.gen(function* () {
 
   const params = new URLSearchParams(search);
   const [code, state] = [params.get("code"), params.get("state")];
-  const startedOn = yield* takeReturnPath;
+  const startedOn = yield* takeReturnPath(yield* TabStore);
   if (state && startedOn && startedOn !== pathname) {
     window.location.replace(startedOn + search);
     // The page is on its way out, so it only has to keep saying "Loading".
@@ -155,12 +156,13 @@ class ChangeSession extends Command.Service<ChangeSession>()("ChangeSession", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const { customize } = yield* CustomizeClient;
+      const tabStore = yield* TabStore;
       const run = Change.match({
         SaveLook: ({ username, look }) =>
           customize.saveLook({ payload: { username, look } }).pipe(
             // Left behind when someone came back from Patreon with the back
             // button.
-            Effect.tap(takeDraft),
+            Effect.tap(takeDraft(tabStore)),
             Effect.map((customization) => ({ customization })),
           ),
         LogOut: () =>
@@ -188,12 +190,13 @@ class GoToPatreon extends Command.Service<GoToPatreon>()("GoToPatreon", {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const { customize } = yield* CustomizeClient;
+      const tabStore = yield* TabStore;
       return Effect.fnUntraced(function* ({ username, look }) {
         const { url } = yield* customize
           .startPatreon({ payload: { username } })
           .pipe(HttpApiClientError.wrap, orActionFailed);
-        if (look) yield* storeDraft(look);
-        yield* storeReturnPath(window.location.pathname);
+        if (look) yield* storeDraft(tabStore, look);
+        yield* storeReturnPath(tabStore, window.location.pathname);
         window.location.assign(url);
       });
     }),

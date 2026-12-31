@@ -1,10 +1,10 @@
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { KeyValueStore } from "effect/persistence";
 import { Router } from "effect/ui";
 import { BrowserRouter, HtmlHydrate } from "effect/ui/html";
 
 import { App } from "./app.ts";
+import { browserStore } from "./browser/storage.ts";
 import { AppRoute } from "./routes.ts";
 import { preloadSearch } from "./search/search-launcher.ts";
 
@@ -34,7 +34,7 @@ const Main = Layer.effectDiscard(
   Layer.provide([
     BrowserRouter.layer({ routes: AppRoute }),
     FetchHttpClient.layer,
-    KeyValueStore.layerStorage(() => localStorage),
+    browserStore,
   ]),
 );
 
