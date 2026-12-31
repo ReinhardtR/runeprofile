@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
 
+import { MissingPart } from "../browser/page.ts";
 import { DetailList } from "../components/detail-list.ts";
 import { GameIcon } from "../components/game-icon.ts";
 import { InfoIcon, PauseIcon, PlayIcon } from "../components/icons.ts";
@@ -26,6 +27,7 @@ const OVERLAY =
 const Message = UiSchema.TaggedEnum({
   LoadedAnimation: { isAnimating: Schema.Boolean },
   ClickedAnimation: {},
+  MissedCode: {},
 });
 
 const Name = <M>(h: Html.H<M>, { username, accountType, perks }: Profile) =>
@@ -98,10 +100,11 @@ export const CharacterCard = Html.component({
   props: Schema.Struct({ profile: Profile }),
   model: Schema.Struct({
     isAnimating: Schema.Boolean,
+    isCodeMissing: Schema.Boolean,
   }),
   message: Message,
 }).make({
-  init: () => ({ isAnimating: true }),
+  init: () => ({ isAnimating: true, isCodeMissing: false }),
   update: {
     LoadedAnimation: ($, { isAnimating }) => $.evolve({ isAnimating }),
     ClickedAnimation: ($) => {
@@ -110,13 +113,14 @@ export const CharacterCard = Html.component({
         SaveFlag.make({ flag: ANIMATION, isOn: isAnimating }),
       );
     },
+    MissedCode: ($) => $.evolve({ isCodeMissing: true }),
   },
   subscriptions: () => [
     savedFlag(ANIMATION, (isAnimating) =>
       Message.LoadedAnimation({ isAnimating }),
     ),
   ],
-  view: (h, { isAnimating }) => {
+  view: (h, { isAnimating, isCodeMissing }) => {
     const { profile } = h.props;
     const animationLabel = isAnimating ? "Pause animation" : "Play animation";
     return Panel(h, { name: "character", theme: profile.perks?.panelTheme })
@@ -128,14 +132,20 @@ export const CharacterCard = Html.component({
         ),
         Name(h, profile),
         h.div.class("relative min-h-0 flex-1").children(
-          h.div.class("profile-unscaled absolute inset-0").children(
-            PlayerScene(h, {
-              username: profile.username,
-              backdrop: profile.perks?.backdrop,
-              isAnimating,
-              framing: "card",
-            }),
-          ),
+          isCodeMissing
+            ? MissingPart(h)
+            : h.div.class("profile-unscaled absolute inset-0").children(
+                PlayerScene(
+                  h,
+                  {
+                    username: profile.username,
+                    backdrop: profile.perks?.backdrop,
+                    isAnimating,
+                    framing: "card",
+                  },
+                  () => Message.MissedCode(),
+                ),
+              ),
         ),
         h.div
           .class("absolute bottom-4 left-4 z-20 flex flex-col gap-y-1")
