@@ -80,6 +80,7 @@ export default defineConfig({
     {
       files: ["apps/site/src/**"],
       rules: {
+        "runeprofile/definitions-at-module-level": "error",
         "runeprofile/keyed-child-in-list": "error",
         "runeprofile/nested-list-key": "error",
         "runeprofile/no-browser-globals-in-render": "error",
@@ -92,6 +93,7 @@ export default defineConfig({
         "runeprofile/no-noop-message": "error",
         "runeprofile/no-overridden-kit-attributes": "error",
         "runeprofile/no-raw-event-attribute": "error",
+        "runeprofile/no-whole-search-key": "error",
         "runeprofile/pointer-leaves": "error",
         "runeprofile/prefer-message-constructor": "error",
         "eslint/no-restricted-globals": [
@@ -122,6 +124,8 @@ export default defineConfig({
         "typescript/consistent-type-assertions": "off",
         "effecttsgo/global-date": "off",
         "effecttsgo/sql-tagged-row-type-to-sql-schema": "off",
+        // A test makes its own component, and draws it once.
+        "runeprofile/definitions-at-module-level": "off",
         // The constructors of a component's own messages are private to it.
         "runeprofile/prefer-message-constructor": "off",
       },
