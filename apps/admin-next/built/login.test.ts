@@ -10,6 +10,8 @@ import { endpoints, otherPaths, pages } from "../src/testing/contract.ts";
 import { badTokens, claims, newKeys, sign } from "../src/testing/tokens.ts";
 import { DIST, builtAdmin, deployed } from "./admin.ts";
 
+const ROOT = join(DIST, "..");
+
 const files = globSync("**/*.*", { cwd: join(DIST, "client") }).map(
   (file) => `/${file}`,
 );
@@ -155,26 +157,35 @@ describe("the way in for local development", () => {
       assert.notMatch(text, /LOCAL_API|LOCAL_DATABASE|\/local\//, file);
     }
   });
+});
 
-  it("can't be built along by mistake", async () => {
-    const builder = await createBuilder({
-      root: join(DIST, ".."),
-      logLevel: "silent",
-      build: { write: false },
-      plugins: [
-        {
-          name: "mistake",
-          transform: (code, id) =>
-            id.endsWith("/apps/admin-next/src/main.ts")
-              ? `${code}\nimport "./local/main.ts";`
-              : undefined,
-        },
-      ],
+describe("what doesn't belong somewhere", () => {
+  for (const [file, mistake, reason] of [
+    ["main.ts", "./local/main.ts", "lets everyone in, so it can't be in"],
+    ["client.ts", "./server/files.ts", "is for the server only"],
+    ["client.ts", "./platform/env.ts", "is for the server only"],
+    ["client.ts", "@runeprofile/database", "is for the server only"],
+    ["client.ts", "./bans/bans-sql.ts", "is for the server only"],
+  ] as const) {
+    it(`can't be built along by mistake: ${mistake} in ${file}`, async () => {
+      const builder = await createBuilder({
+        root: ROOT,
+        logLevel: "silent",
+        build: { write: false },
+        plugins: [
+          {
+            name: "mistake",
+            transform: (code, id) =>
+              id === join(ROOT, "src", file)
+                ? `${code}\nimport "${mistake}";`
+                : undefined,
+          },
+        ],
+      });
+      await builder.buildApp().then(
+        () => assert.fail("It was built"),
+        (error: unknown) => assert.include(String(error), reason),
+      );
     });
-    await builder.buildApp().then(
-      () => assert.fail("It was built"),
-      (error: unknown) =>
-        assert.include(String(error), "lets everyone in, so it can't be in"),
-    );
-  });
+  }
 });
