@@ -247,9 +247,9 @@ const SECTIONS: Section[] = [
           profile every 60 minutes automatically.
         </GuideParagraph>
         <GuideCallout variant="note">
-          New collection log items and extra copies of items you already have
-          are picked up as you play. Opening your Collection Log reads every
-          count exactly, so open it now and then to keep everything right.
+          New collection log items and duplicates are picked up as you play.
+          Opening your Collection Log reads every count exactly, so open it now
+          and then to keep everything right.
         </GuideCallout>
         <GuideSubheading>Updating manually</GuideSubheading>
         <GuideParagraph>
@@ -276,9 +276,9 @@ const SECTIONS: Section[] = [
             item to your Collection Log.
           </li>
           <li>
-            <b>Duplicates</b> - when you loot more of an item you already have,
-            its count goes up within a few minutes. Counts stop where the game
-            stops counting, and items the log only counts once stay at one.
+            <b>Duplicates</b> - when you get a duplicate, the item&apos;s count
+            goes up within a few minutes. Counts stop where the game stops
+            counting, and items the log only counts once stay at one.
           </li>
         </GuideList>
       </>
