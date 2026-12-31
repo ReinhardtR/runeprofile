@@ -25,6 +25,7 @@ import {
   isWholeLog,
   itemDiscrepancies,
   itemGoals,
+  loggedIn,
   withChanges,
 } from "@runeprofile/domain/progress";
 import {
@@ -169,9 +170,16 @@ export class Syncs extends Context.Service<
         const hasNumbers = !isLoading(report.skills);
         // Until then it waits, and nothing is news.
         const isResync = player.forceResync && hasNumbers;
-        // A few items say nothing of the ones that aren't among them.
+        // A few items say nothing of the ones that aren't among them. A small
+        // log is all of it when nothing of ours is missing. One item is news.
         const areItemsReplaced =
-          player.forceResyncItems && isWholeLog(report.items);
+          player.forceResyncItems &&
+          (isWholeLog(report.items) ||
+            (loggedIn(report.items) > 1 &&
+              before.items.every(
+                ({ id, quantity }) =>
+                  quantity <= 0 || (report.items[id] ?? 0) > 0,
+              )));
         const reported = changesIn(before, report, {
           profile: isResync,
           items: areItemsReplaced,
@@ -258,6 +266,7 @@ export class Syncs extends Context.Service<
 
         return {
           isNew,
+          areItemsReplaced,
           isResyncing: player.forceResync,
           isSettled: !isRaised(player),
           before,
@@ -388,7 +397,8 @@ export class Syncs extends Context.Service<
         if (!isNew) {
           yield* runInBackground(
             "Saving an item discrepancy",
-            saveDiscrepancy(report, before),
+            // Then nothing is left that isn't in the log.
+            saveDiscrepancy(report, saved.areItemsReplaced ? progress : before),
           );
         }
         if (!saved.isResyncing) {

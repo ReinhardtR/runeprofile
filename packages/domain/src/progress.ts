@@ -84,7 +84,7 @@ export interface Changes {
  */
 const MIN_ITEMS_OF_A_WHOLE_LOG = 20;
 
-const loggedIn = (items: Numbers) =>
+export const loggedIn = (items: Numbers) =>
   Object.values(items).filter((quantity) => quantity > 0).length;
 
 export const isWholeLog = (items: Numbers) =>
