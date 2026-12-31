@@ -4,11 +4,11 @@ import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Skeleton } from "../components/skeleton.ts";
-import { ErrorPage } from "../layout/error-page.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
 import { HomeLink } from "../layout/home-link.ts";
+import { pageFailureFor } from "../layout/page-failure.ts";
 import { markStatus } from "../layout/page-status.ts";
 import { AppRoute, ClanRoute } from "../routes.ts";
 import { playerModels } from "../scene/preload-player.ts";
@@ -100,6 +100,8 @@ const Choices = (
     );
 };
 
+const ClanFailure = pageFailureFor(GetClan);
+
 export const ClanPage = Html.component({
   name: "ClanPage",
   props: Schema.Struct({ route: ClanRoute }),
@@ -157,7 +159,7 @@ export const ClanPage = Html.component({
       const { clan, moments } = h.queries;
       const failure = AsyncResult.builder(clan)
         .onErrorTag("ClanNotFound", () => ClanNotFound(h))
-        .onFailure(() => ErrorPage(h))
+        .onFailure((_, failure) => ClanFailure(h, failure))
         .orNull();
       if (failure) return failure;
       const loaded = Option.getOrUndefined(AsyncResult.value(clan));

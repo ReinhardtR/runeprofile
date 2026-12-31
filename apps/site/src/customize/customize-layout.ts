@@ -83,9 +83,13 @@ export const CustomizeLayout = <
   );
 };
 
-export const Notice = <M>(h: Html.H<M>, text: string) =>
+export const Notice = <M, R = never>(
+  h: Html.H<M>,
+  text: string,
+  tryAgain?: View.Content<M, R>,
+) =>
   h.div
     .class(
       "flex min-h-[70vh] w-full flex-col items-center justify-center gap-y-4 text-muted-foreground",
     )
-    .children(text);
+    .children(text, tryAgain);

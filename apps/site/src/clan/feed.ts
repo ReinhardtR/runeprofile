@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 
 import { buttonClass } from "../components/button.ts";
 import { Skeleton } from "../components/skeleton.ts";
+import { NotLoaded, TryAgainButton } from "../components/try-again.ts";
 import { formatDay } from "../format/dates.ts";
 import { dayEntries, isShown } from "./day-entries.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
@@ -34,6 +35,8 @@ export const FeedSkeleton = <M>(h: Html.H<M>) =>
 const Notice = <M>(h: Html.H<M>, text: string) =>
   h.p.class("py-16 text-center text-sm text-muted-foreground").children(text);
 
+const Message = UiSchema.TaggedEnum({ RequestedMore: {}, AskedAgain: {} });
+
 /** What the clan did: a card per day, in it a row per player. */
 export const Feed = Html.component({
   name: "Feed",
@@ -42,7 +45,7 @@ export const Feed = Html.component({
     filter: Schema.optional(Schema.Literals(Struct.keys(FEED_FILTERS))),
   }),
   model: Schema.Null,
-  message: UiSchema.TaggedEnum({ RequestedMore: {} }),
+  message: Message,
   queries: {
     feed: {
       query: ListClanActivities,
@@ -55,13 +58,23 @@ export const Feed = Html.component({
   },
 }).make({
   init: () => null,
-  update: { RequestedMore: ($) => $.loadMore("feed") },
+  update: {
+    RequestedMore: ($) => $.loadMore("feed"),
+    AskedAgain: ($) => $.reset("feed"),
+  },
   view: (h) => {
     const { feed } = h.queries;
     const loaded = Option.getOrUndefined(AsyncResult.value(feed));
     if (!loaded) {
       return AsyncResult.isFailure(feed)
-        ? Notice(h, "Couldn't load the activity. Try again in a bit.")
+        ? NotLoaded(
+            h,
+            "Couldn't load the activity.",
+            TryAgainButton(h, { isAsking: feed.waiting }).on(
+              "click",
+              Message.AskedAgain(),
+            ),
+          )
         : FeedSkeleton(h);
     }
     const activities = loaded.items.filter(isShown);
@@ -97,11 +110,11 @@ export const Feed = Html.component({
       hasMore &&
         h.button
           .attr("type", "button")
-          .disabled(feed.waiting)
-          .on("click", { _tag: "RequestedMore" })
+          .disabled(loaded.more._tag === "Loading")
+          .on("click", Message.RequestedMore())
           .class(buttonClass({ variant: "outline" }), "w-full")
           .children(
-            feed.waiting
+            loaded.more._tag === "Loading"
               ? "Loading..."
               : loaded.more._tag === "Failed"
                 ? "Couldn't load more. Try again"

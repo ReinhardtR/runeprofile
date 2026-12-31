@@ -40,15 +40,14 @@ export class SiteClient extends Context.Service<
 
 /**
  * For a query of the site's API. Nothing refreshes by itself: visitors reload
- * the page when they want to.
+ * the page when they want to. Only what failed is asked for again, when they
+ * are back online or on the page.
  */
 export const fromSite = {
   api: SiteApi,
   client: SiteClient,
   staleTime: "Infinity",
   idleTimeToLive: "Infinity",
-  refetchOnVisibility: false,
-  refetchOnConnectivity: false,
 } as const;
 
 /** For what the first HTML can do without. */

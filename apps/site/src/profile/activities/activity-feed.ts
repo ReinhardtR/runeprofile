@@ -11,6 +11,7 @@ import { sentenceOf } from "../../activities/sentences.ts";
 import { itemAtlasQuery } from "../../api/item-atlas.ts";
 import { buttonClass } from "../../components/button.ts";
 import { LoaderIcon } from "../../components/icons.ts";
+import { TryAgainButton } from "../../components/try-again.ts";
 import { formatRelativeTime } from "../../format/dates.ts";
 import { ListActivities } from "../queries.ts";
 import { TypeFilter } from "./type-filter.ts";
@@ -35,6 +36,7 @@ const Placeholder = <M>(h: Html.H<M>, index: number) =>
 const Message = UiSchema.TaggedEnum({
   PickedTypes: { types: Schema.Array(ActivityType) },
   RequestedMore: {},
+  AskedAgain: {},
 });
 
 /** Everything a player did, newest first. */
@@ -59,6 +61,7 @@ export const ActivityFeed = Html.component({
   update: {
     PickedTypes: (_, { types }) => ({ types }),
     RequestedMore: ($) => $.loadMore("activities"),
+    AskedAgain: ($) => $.reset("activities"),
   },
   view: (h, { types }) => {
     const { activities, atlas } = h.queries;
@@ -81,12 +84,19 @@ export const ActivityFeed = Html.component({
         Array.from({ length: 8 }, (_, index) => Placeholder(h, index)),
       !activities.waiting &&
         rows.length === 0 &&
-        h.p
-          .class("py-12 text-center font-runescape text-xl text-osrs-gray")
+        h.div
+          .class(
+            "flex flex-col items-center gap-y-4 py-12 text-center font-runescape text-xl text-osrs-gray",
+          )
           .children(
-            AsyncResult.isFailure(activities)
-              ? "Couldn't load the activity. Try again in a bit."
-              : "None tracked yet",
+            ...(AsyncResult.isFailure(activities)
+              ? [
+                  h.p.children("Couldn't load the activity."),
+                  TryAgainButton(h, { isAsking: false })
+                    .on("click", Message.AskedAgain())
+                    .class("font-sans"),
+                ]
+              : ["None tracked yet"]),
           ),
       rows.map(({ activity, sentence }) =>
         h.div
@@ -114,13 +124,15 @@ export const ActivityFeed = Html.component({
         loaded.more._tag !== "End" &&
         h.button
           .attr("type", "button")
-          .disabled(activities.waiting)
+          .disabled(loaded.more._tag === "Loading")
           .on("click", Message.RequestedMore())
           .class(buttonClass({ variant: "outline" }), "mt-4")
           .children(
-            activities.waiting
+            loaded.more._tag === "Loading"
               ? LoaderIcon(h).class("size-4 animate-spin")
-              : "Load more",
+              : loaded.more._tag === "Failed"
+                ? "Couldn't load more. Try again"
+                : "Load more",
           ),
     );
   },

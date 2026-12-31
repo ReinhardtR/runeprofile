@@ -9,11 +9,11 @@ import { Models } from "../api/models.ts";
 import { inTurn } from "../browser/in-turn.ts";
 import { GameIcon } from "../components/game-icon.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
-import { ErrorPage } from "../layout/error-page.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
 import { HomeLink } from "../layout/home-link.ts";
+import { pageFailureFor } from "../layout/page-failure.ts";
 import { markStatus } from "../layout/page-status.ts";
 import { AppRoute, GroupRoute } from "../routes.ts";
 import { GroupActivities } from "./group-activities.ts";
@@ -74,6 +74,8 @@ const Title = <M>(h: Html.H<M>, { name, members }: Group) => {
       ),
   );
 };
+
+const GroupFailure = pageFailureFor(GetGroup);
 
 export const GroupPage = Html.component({
   name: "GroupPage",
@@ -157,7 +159,7 @@ export const GroupPage = Html.component({
           ),
         )
         .onErrorTag("AccountNotFound", () => GroupNotFound(h))
-        .onFailure(() => ErrorPage(h))
+        .onFailure((_, failure) => GroupFailure(h, failure))
         .orElse(() => h.div.class("min-h-screen"));
     },
   })

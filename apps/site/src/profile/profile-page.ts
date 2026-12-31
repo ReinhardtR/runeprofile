@@ -5,8 +5,8 @@ import { Html } from "effect/ui/html";
 
 import { Models } from "../api/models.ts";
 import { inTurn } from "../browser/in-turn.ts";
-import { ErrorPage } from "../layout/error-page.ts";
 import { Footer } from "../layout/footer.ts";
+import { pageFailureFor } from "../layout/page-failure.ts";
 import { PlayerNotFound } from "../layout/player-not-found.ts";
 import { AppRoute, ProfileRoute } from "../routes.ts";
 import { profileHead } from "./head.ts";
@@ -22,6 +22,8 @@ import {
 import { SideRail } from "./side-rail/side-rail.ts";
 
 const SideRailInTurn = inTurn(PROFILE_ID, SideRail);
+
+const ProfileFailure = pageFailureFor(GetProfile);
 
 export const ProfilePage = Html.component({
   name: "ProfilePage",
@@ -93,7 +95,7 @@ export const ProfilePage = Html.component({
           );
         })
         .onErrorTag("AccountNotFound", () => PlayerNotFound(h, { username }))
-        .onFailure(() => ErrorPage(h))
+        .onFailure((_, failure) => ProfileFailure(h, failure))
         .orElse(() => h.div.class("min-h-screen"));
     },
   })

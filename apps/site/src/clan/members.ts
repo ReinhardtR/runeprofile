@@ -7,6 +7,7 @@ import type { Member } from "@runeprofile/contract/site/clans";
 
 import { SearchIcon } from "../components/icons.ts";
 import { Skeleton } from "../components/skeleton.ts";
+import { NotLoaded, tryAgainFor } from "../components/try-again.ts";
 import { MemberName } from "./member-name.ts";
 import { GetClanMembers } from "./queries.ts";
 
@@ -33,6 +34,8 @@ const Rank = <M>(
           ),
         ),
     );
+
+const TryAgain = tryAgainFor(GetClanMembers);
 
 const Message = UiSchema.TaggedEnum({ Typed: { search: Schema.String } });
 
@@ -93,10 +96,12 @@ export const Members = Html.component({
             ),
         );
       })
-      .onFailure(() =>
-        h.p
-          .class("py-16 text-center text-sm text-muted-foreground")
-          .children("Couldn't load the members. Try again in a bit."),
+      .onFailure((_, { waiting }) =>
+        NotLoaded(
+          h,
+          "Couldn't load the members.",
+          TryAgain(h, { props: { isAsking: waiting } }),
+        ),
       )
       .orElse(() => Skeleton(h).class("h-64 w-full")),
 });
