@@ -73,8 +73,15 @@ export const StatsPanel = Html.component({
                 ? StatsPanelEvents.PickedTab({ tab: value })
                 : undefined,
           },
-          view: (tabs) =>
-            tabs
+          view: (tabs) => {
+            const buttons = TABS.map(({ value, ...rest }) => ({
+              ...rest,
+              button: tabs.tab({ element: h.button.key(value), value }),
+            }));
+            const shown = buttons.find(
+              ({ button }) => button.elementAttrs.id === tips.shownId,
+            );
+            return tabs
               .root(h.div)
               .onMount(PressAgain())
               .children(
@@ -88,19 +95,12 @@ export const StatsPanel = Html.component({
                       "absolute inset-x-0 -top-4 z-30 flex justify-center gap-x-4",
                     )
                     .children(
-                      TABS.map(({ value, label, icon, size }) =>
+                      buttons.map(({ button, label, icon, size }) =>
                         tips
-                          .trigger(
-                            tabs.tab({
-                              element: h.button
-                                .key(value)
-                                .id(h.id("tab", value)),
-                              value,
-                            }),
-                          )
+                          .trigger(button)
                           .attr("aria-label", label)
                           .class(
-                            "flex size-8 cursor-pointer items-center justify-center brightness-50 drop-shadow-game outline-none hover:brightness-100 focus-visible:brightness-100 data-active:brightness-100",
+                            "flex size-8 cursor-pointer items-center justify-center brightness-50 drop-shadow-game outline-osrs-orange hover:brightness-100 focus-visible:brightness-100 data-active:brightness-100",
                           )
                           .children(
                             h.img.attrs({ src: icon, alt: "" }).class(size),
@@ -129,17 +129,10 @@ export const StatsPanel = Html.component({
                     ),
                   tips
                     .positioner(h.div)
-                    .children(
-                      tips
-                        .popup(h.div)
-                        .children(
-                          TABS.find(
-                            ({ value }) => h.id("tab", value) === tips.shownId,
-                          )?.label,
-                        ),
-                    ),
+                    .children(tips.popup(h.div).children(shown?.label)),
                 ),
-              ),
+              );
+          },
         }),
     });
   },
