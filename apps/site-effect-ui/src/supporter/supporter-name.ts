@@ -14,7 +14,7 @@ export const SupporterName = <M>(
     readonly badgeSize?: number;
     readonly class?: string;
     /** Where the same player can be named more than once. */
-    readonly key?: string;
+    readonly key?: string | undefined;
   },
 ) => {
   const { username, perks, badgeSize = 14, key = username } = options;
