@@ -46,6 +46,16 @@ const GroupPage = Component.lazy("GroupPage", () =>
 const ProgressPage = Component.lazy("ProgressPage", () =>
   import("./progress/progress-page.ts").then((module) => module.ProgressPage),
 );
+const CustomizePage = Component.lazy("CustomizePage", () =>
+  import("./customize/customize-page.ts").then(
+    (module) => module.CustomizePage,
+  ),
+);
+const CustomizeClanPage = Component.lazy("CustomizeClanPage", () =>
+  import("./customize/customize-clan-page.ts").then(
+    (module) => module.CustomizeClanPage,
+  ),
+);
 const TermsPage = Component.lazy("TermsPage", () =>
   import("./legal/terms-page.ts").then((module) => module.TermsPage),
 );
@@ -93,8 +103,8 @@ export const App = Html.component({
         Aliases: () => [Router.page(AliasesPage)],
         Terms: () => [Router.page(TermsPage)],
         Privacy: () => [Router.page(PrivacyPage)],
-        Customize: () => [],
-        CustomizeClan: () => [],
+        Customize: () => [Router.page(CustomizePage)],
+        CustomizeClan: () => [Router.page(CustomizeClanPage)],
         Clan: (route) => [Router.page(ClanPage, { route })],
         Group: (route) => [Router.page(GroupPage, { route })],
         Progress: (route) => [Router.page(ProgressPage, { route })],
@@ -117,8 +127,8 @@ export const App = Html.component({
           Aliases: () => AliasesPage(h, { key: "aliases" }),
           Terms: () => TermsPage(h, { key: "terms" }),
           Privacy: () => PrivacyPage(h, { key: "privacy" }),
-          Customize: () => PageNotFound(h),
-          CustomizeClan: () => PageNotFound(h),
+          Customize: () => CustomizePage(h, { key: "customize" }),
+          CustomizeClan: () => CustomizeClanPage(h, { key: "customize-clan" }),
           Clan: (route) =>
             ClanPage(h, { key: AppRoute.printPath(route), props: { route } }),
           Group: (route) =>

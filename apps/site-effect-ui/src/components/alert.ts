@@ -31,6 +31,7 @@ export const Alert = <M, C extends View.Children<M> = []>(
   h: Html.H<M>,
   options: {
     readonly variant: AlertVariant;
+    readonly role?: "note";
     readonly icon?: typeof InfoIcon;
     readonly title: string;
     readonly text: string;
@@ -39,7 +40,7 @@ export const Alert = <M, C extends View.Children<M> = []>(
 ) => {
   const { icon, box, color } = VARIANTS[options.variant];
   return h.div
-    .attr("role", "alert")
+    .attr("role", options.role ?? "alert")
     .class(
       "relative grid w-full grid-cols-[calc(var(--spacing)*5)_1fr] items-start gap-x-3 gap-y-1 rounded-lg border px-4.5 pb-6 pt-3.5 text-sm shadow-xl",
       box,
