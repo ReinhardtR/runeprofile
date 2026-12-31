@@ -60,7 +60,7 @@ export const Support = Schema.Struct({
 });
 export interface Support extends Schema.Schema.Type<typeof Support> {}
 
-const badgeOf = (support: Support): Badge | null => {
+export const badgeOf = (support: Support): Badge | null => {
   if (support.isEarlySupporter) return "early-supporter";
   return support.patreonTier === null ? null : "supporter";
 };

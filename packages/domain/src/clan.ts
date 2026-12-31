@@ -1,4 +1,11 @@
-import { Schema } from "effect";
+import { Effect, Option, Schema, SchemaGetter, SchemaIssue } from "effect";
+
+import {
+  CLAN_LINKS,
+  type ClanLinkKind,
+  MAX_LINK_LENGTH,
+  toUrl,
+} from "@runeprofile/runescape/clan-page";
 
 import { AccountType } from "./account.ts";
 import { ModelPerks } from "./perks.ts";
@@ -28,6 +35,49 @@ export const ClanLinks = Schema.Struct({
   twitch: Schema.optionalKey(Schema.String),
 });
 export interface ClanLinks extends Schema.Schema.Type<typeof ClanLinks> {}
+
+const problemOf = (url: string | null, kind: ClanLinkKind) => {
+  // Special characters get longer in an address.
+  if (url !== null && url.length > MAX_LINK_LENGTH) {
+    return "This link is too long.";
+  }
+  const { label, example } = CLAN_LINKS[kind];
+  return url === null ? `Not a ${label} link, like ${example}.` : null;
+};
+
+/** What someone typed, as a full address. Left out when that is nothing. */
+const typed = (kind: ClanLinkKind) =>
+  Schema.optionalKey(Schema.String).pipe(
+    Schema.decodeTo(Schema.optionalKey(Schema.String), {
+      decode: SchemaGetter.transformOptionalEffect((input, options) => {
+        const text = Option.getOrElse(input, () => "").trim();
+        if (text === "") return Effect.succeedNone;
+        const url = toUrl(text, CLAN_LINKS[kind].allowed);
+        const message = problemOf(url, kind);
+        return message === null
+          ? Effect.succeed(Option.fromNullOr(url))
+          : Effect.fail(
+              new SchemaIssue.InvalidValue({ message }, text, options),
+            );
+      }),
+      encode: SchemaGetter.passthrough(),
+    }),
+  );
+
+/** The links of a clan as someone typed them. */
+export const TypedClanLinks = Schema.Struct({
+  discord: typed("discord"),
+  website: typed("website"),
+  youtube: typed("youtube"),
+  twitch: typed("twitch"),
+});
+
+export const ClanPageStatus = Schema.Literals([
+  "pending",
+  "approved",
+  "blocked",
+]);
+export type ClanPageStatus = typeof ClanPageStatus.Type;
 
 /** What a clan supporter put on their clan's page. */
 export const ClanPage = Schema.Struct({

@@ -209,7 +209,8 @@ export const seed = Effect.gen(function* () {
     { id: "key-2", keyHash: sha("partner-key"), name: "P", tier: "partner" },
     { id: "key-3", keyHash: sha("old-key"), name: "Old", active: false },
   ]);
-  const later = ago(-1);
+  // For the clock of the database, which isn't ours.
+  const later = "2100-01-01";
   yield* insert("profile_tokens", [
     ...[ID.alice, ID.bob, ID.carol, ID.dan].map((accountId) => ({
       tokenHash: sha(token(accountId)),

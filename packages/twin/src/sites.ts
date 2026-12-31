@@ -89,7 +89,9 @@ export const DEFAULTS: Stands = {
         body: { access_token: "access", refresh_token: "refresh" },
       };
     }
-    if (path.endsWith("/members")) return { body: { data: [] } };
+    if (path.endsWith("/members")) {
+      return { body: { data: [], meta: { pagination: { total: 0 } } } };
+    }
     if (path.includes("/campaigns/")) {
       const tiers = [PATREON.supporterTier, PATREON.clanTier];
       return {

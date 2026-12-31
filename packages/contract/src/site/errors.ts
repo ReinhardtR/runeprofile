@@ -87,6 +87,86 @@ export class RateLimitExceeded extends Schema.TaggedError<RateLimitExceeded>()(
   { httpApiStatus: 429 },
 ) {}
 
+export class LoginLinkExpired extends Schema.TaggedError<LoginLinkExpired>()(
+  "LoginLinkExpired",
+  { message: message("This link has expired or was already used.") },
+  { httpApiStatus: 401 },
+) {}
+
+export class NotLoggedIn extends Schema.TaggedError<NotLoggedIn>()(
+  "NotLoggedIn",
+  {
+    message: message("Open this page from the RuneProfile plugin to log in."),
+  },
+  { httpApiStatus: 401 },
+) {}
+
+export class OtherProfile extends Schema.TaggedError<OtherProfile>()(
+  "OtherProfile",
+  {
+    message: message(
+      "You logged in to another profile in the meantime. Reload the page first.",
+    ),
+  },
+  { httpApiStatus: 409 },
+) {}
+
+export class SupportRequired extends Schema.TaggedError<SupportRequired>()(
+  "SupportRequired",
+  { message: message("Only supporters can save a look.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class PatreonError extends Schema.TaggedError<PatreonError>()(
+  "PatreonError",
+  { message: message("Could not reach Patreon. Please try again.") },
+  { httpApiStatus: 500 },
+) {}
+
+export class PatreonStateMismatch extends Schema.TaggedError<PatreonStateMismatch>()(
+  "PatreonStateMismatch",
+  {
+    message: message(
+      "Connecting to Patreon was interrupted. Please try again.",
+    ),
+  },
+  { httpApiStatus: 400 },
+) {}
+
+export class ClanSupportRequired extends Schema.TaggedError<ClanSupportRequired>()(
+  "ClanSupportRequired",
+  { message: message("Only clan supporters can change their clan's page.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class NotClanEditor extends Schema.TaggedError<NotClanEditor>()(
+  "NotClanEditor",
+  {
+    message: message(
+      "Only the owner of a clan can change its page, or someone we gave permission.",
+    ),
+  },
+  { httpApiStatus: 403 },
+) {}
+
+export class ClanPageBlocked extends Schema.TaggedError<ClanPageBlocked>()(
+  "ClanPageBlocked",
+  { message: message("This clan's page can't be changed right now.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class ClanPageElsewhere extends Schema.TaggedError<ClanPageElsewhere>()(
+  "ClanPageElsewhere",
+  { message: message("Your Patreon already covers another clan's page.") },
+  { httpApiStatus: 409 },
+) {}
+
+export class InvalidImage extends Schema.TaggedError<InvalidImage>()(
+  "InvalidImage",
+  { message: message("This picture can't be used. Please try another one.") },
+  { httpApiStatus: 400 },
+) {}
+
 /** The website and the plugin read the kind of an error from `code`. */
 export const withCode = <
   Failure extends Schema.Constraint & {

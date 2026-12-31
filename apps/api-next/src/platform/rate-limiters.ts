@@ -1,7 +1,8 @@
 import { Context, Effect, Layer, Option } from "effect";
 import { Headers, type HttpServerRequest } from "effect/http";
 
-type Name = "search" | "public" | "publicWithKey" | "publicPartner";
+type Name =
+  "search" | "customize" | "public" | "publicWithKey" | "publicPartner";
 
 /** Cloudflare says who it is. The other header is there on a dev machine. */
 export const addressOf = ({ headers }: HttpServerRequest.HttpServerRequest) =>

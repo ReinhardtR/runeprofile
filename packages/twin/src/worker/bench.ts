@@ -10,7 +10,11 @@ const TIME_LIMIT = 90_000;
 
 let now = 0;
 let ids = 0;
-let draws = 0;
+/**
+ * By size, as only one side draws for its traces too. Forgotten when the clock
+ * moves, so a draw that isn't used changes nothing later.
+ */
+const draws = new Map<number, number>();
 let caching = "";
 let running = 0;
 let notes: Array<Note> = [];
@@ -36,8 +40,12 @@ crypto.getRandomValues = (array) => {
     array.byteOffset,
     array.byteLength,
   );
-  draws += 1;
-  bytes.forEach((_, i) => (bytes[i] = (draws * 31 + i * 17) % 256));
+  const drawn = (draws.get(bytes.length) ?? 0) + 1;
+  draws.set(bytes.length, drawn);
+  const seed = `${drawn} ${now}`;
+  bytes.forEach(
+    (_, i) => (bytes[i] = (seed.charCodeAt(i % seed.length) + i * 17) % 256),
+  );
   return array;
 };
 
@@ -192,7 +200,10 @@ export const wrap = (worker: ExportedHandler, watched: object) => ({
     ctx: ExecutionContext,
   ) => {
     const step: Step = JSON.parse(request.headers.get("x-twin-step") ?? "");
-    if (step.now !== null) now = step.now;
+    if (step.now !== null && step.now !== now) {
+      now = step.now;
+      draws.clear();
+    }
     ids = Math.max(ids, step.ids);
     caching = step.caching;
 

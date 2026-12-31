@@ -36,10 +36,10 @@ export const CLAN_LINKS = {
 export type ClanLinkKind = keyof typeof CLAN_LINKS;
 export const CLAN_LINK_KINDS = Object.keys(CLAN_LINKS) as ClanLinkKind[];
 
-const MAX_LINK_LENGTH = 200;
+export const MAX_LINK_LENGTH = 200;
 
 /** A full https address for what someone typed, or null when it isn't one. */
-function toUrl(value: string, allowed: RegExp) {
+export function toUrl(value: string, allowed: RegExp) {
   const withoutScheme = value.replace(/^https?:\/\//i, "");
   let url: URL;
   try {

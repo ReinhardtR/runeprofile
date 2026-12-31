@@ -43,6 +43,14 @@ export class Kv extends Context.Service<
       value: A,
       options?: PutOptions,
     ) => Effect.Effect<void, KvError>;
+    /** As it is, for what isn't JSON. */
+    readonly getText: (
+      key: string,
+    ) => Effect.Effect<Option.Option<string>, KvError>;
+    readonly putText: (
+      key: string,
+      text: string,
+    ) => Effect.Effect<void, KvError>;
     readonly remove: (key: string) => Effect.Effect<void, KvError>;
     /** Leaves a note, to not do something again for a while. */
     readonly mark: (
@@ -100,6 +108,12 @@ export class Kv extends Context.Service<
         ).pipe(Effect.orDie);
         yield* write(key, text, options);
       }),
+      getText: Effect.fn("Kv.getText")((key: string) =>
+        Effect.map(read(key), Option.fromNullOr),
+      ),
+      putText: Effect.fn("Kv.putText")((key: string, text: string) =>
+        write(key, text),
+      ),
       remove: Effect.fn("Kv.remove")((key: string) =>
         attempt(() => kv.delete(key)),
       ),

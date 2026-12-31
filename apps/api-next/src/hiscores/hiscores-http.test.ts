@@ -9,7 +9,7 @@ import { HiscoresError } from "@runeprofile/contract/site/errors";
 import { BodyLimit } from "../platform/body-limit.ts";
 import { Caches, EdgeCache } from "../platform/edge-cache.ts";
 import { RateLimiters } from "../platform/rate-limiters.ts";
-import { Api, Failures, SearchLimit } from "../site/api.ts";
+import { Api, Failures, NoStore, RateLimits } from "../site/api.ts";
 import { HiscoresHttp } from "./hiscores-http.ts";
 
 const EMPTY = { skills: [], activities: [] };
@@ -28,8 +28,9 @@ const TestLayer = HiscoresHttp.pipe(
     Layer.mergeAll(
       EdgeCache.layer,
       BodyLimit.layer,
-      SearchLimit.layer,
+      RateLimits.layer,
       Failures.layer,
+      NoStore.layer,
     ),
   ),
   Layer.provide([

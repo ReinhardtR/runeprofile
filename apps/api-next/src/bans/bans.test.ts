@@ -14,6 +14,7 @@ import { Clans } from "../clans/clans.ts";
 import { Players } from "../players/players.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf } from "../testing/rows.ts";
+import { tagOf } from "../testing/tag-of.ts";
 import { ME, TestLayer, World, sync } from "../testing/world.ts";
 import { Bans } from "./bans.ts";
 
@@ -24,10 +25,6 @@ const CLAN = {
   clan: { name: "The Pax", rank: 1, icon: 1, title: "" },
   groupName: "Group",
 };
-
-const tagOf = <A, E extends { readonly _tag: string }, R>(
-  effect: Effect.Effect<A, E, R>,
-) => Effect.map(Effect.flip(effect), ({ _tag }) => _tag);
 
 const ban = Effect.fnUntraced(function* (
   accountId: AccountId = ME,

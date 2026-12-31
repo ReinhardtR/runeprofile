@@ -12,8 +12,21 @@ import {
   post,
   postForm,
 } from "./testing/recorder.ts";
-import { BANNER, ID, LOGO, uuid } from "./testing/seed.ts";
-import { MODEL_ETAG, hitRateLimit, signLikeDiscord } from "./testing/world.ts";
+import {
+  BANNER,
+  EXPIRED_LINK,
+  ID,
+  LOGIN_LINK,
+  LOGO,
+  uuid,
+} from "./testing/seed.ts";
+import {
+  MODEL_ETAG,
+  hitRateLimit,
+  logIn,
+  patreonNews,
+  signLikeDiscord,
+} from "./testing/world.ts";
 
 // Drawing needs the WebAssembly of a Worker, so a card is the HTML it is drawn
 // from. Without the player, as how a PNG is made smaller differs per machine.
@@ -37,6 +50,26 @@ vi.mock("@runeprofile/runescape/frontpage-event", async (original) => ({
  * recorded with `pnpm test:record`, and the diff shows what it does.
  */
 const RECORDED = path.join(import.meta.dirname, "recorded");
+
+const LOOK = { nameEffect: "frost", panelTheme: "blossom" };
+const LINKS = JSON.stringify({ website: "example.org" });
+
+/** Only its size is looked at. */
+const png = (width: number) => {
+  const view = new DataView(new ArrayBuffer(24));
+  [0x89504e47, 0x0d0a1a0a, 13, 0x49484452, width, 256].forEach((value, i) =>
+    view.setUint32(i * 4, value),
+  );
+  return new File([view.buffer], "logo.png", { type: "image/png" });
+};
+
+const startPatreon = (username: string) =>
+  post("/customize/patreon/start", { username });
+const finishPatreon: Step = ({ url }) =>
+  post("/customize/patreon/finish", {
+    code: "code",
+    state: new URL(String(url)).searchParams.get("state"),
+  });
 
 const SITE = { origin: "https://runeprofile.com" };
 const OTHER_SITE = { origin: "https://example.com" };
@@ -381,6 +414,126 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "discord/card preview in production": [
     { ...previewCard, isOfPublicBot: true },
   ],
+
+  "customize/link": [post("/customize/link", { id: ID.bob })],
+  "customize/link to the clan page": [
+    post("/customize/link", { id: ID.alice, page: "clan" }),
+  ],
+  "customize/link unknown account": [post("/customize/link", { id: ID.erin })],
+  "customize/link rate limited": [
+    hitRateLimit,
+    post("/customize/link", { id: ID.bob }),
+  ],
+  "customize/changes rate limited": [
+    hitRateLimit,
+    post("/customize/look", { username: "Alice", look: {} }),
+    post("/customize/patreon/disconnect", { username: "Alice" }),
+  ],
+  "customize/log in and out": [
+    post("/customize/session", { token: LOGIN_LINK }),
+    get("/customize/session"),
+    { method: "POST", path: "/customize/logout" },
+    get("/customize/session"),
+    post("/customize/session", { token: LOGIN_LINK }),
+  ],
+  "customize/log in with an expired link": [
+    post("/customize/session", { token: EXPIRED_LINK }),
+  ],
+  "customize/session": [logIn("alice"), get("/customize/session")],
+  "customize/look": [
+    logIn("alice"),
+    post("/customize/look", { username: "Alice", look: LOOK }),
+  ],
+  "customize/look without support": [
+    logIn("carol"),
+    post("/customize/look", { username: "Carol", look: LOOK }),
+  ],
+  "customize/look of another profile": [
+    logIn("alice"),
+    post("/customize/look", { username: "Bob", look: LOOK }),
+  ],
+  "customize/look that does not exist": [
+    logIn("alice"),
+    post("/customize/look", { username: "Alice", look: { backdrop: "x" } }),
+  ],
+  "customize/look logged out": [
+    post("/customize/look", { username: "Alice", look: LOOK }),
+  ],
+  "customize/clan": [logIn("alice"), get("/customize/clan")],
+  "customize/clan of a member": [logIn("bob"), get("/customize/clan")],
+  "customize/clan logged out": [get("/customize/clan")],
+  "customize/clan save": [
+    logIn("alice"),
+    postForm("/customize/clan", {
+      username: "Alice",
+      links: LINKS,
+      logo: png(256),
+      banner: "",
+    }),
+    get("/clans/the%20pax?limit=1"),
+  ],
+  "customize/clan first save": [
+    logIn("alice"),
+    { table: "clan_pages" },
+    postForm("/customize/clan", { username: "Alice", links: LINKS }),
+  ],
+  "customize/clan save wrong size": [
+    logIn("alice"),
+    postForm("/customize/clan", {
+      username: "Alice",
+      links: LINKS,
+      logo: png(9),
+    }),
+  ],
+  "customize/clan save by a member": [
+    logIn("bob"),
+    postForm("/customize/clan", { username: "Bob", links: LINKS }),
+  ],
+  "customize/clan save without support": [
+    logIn("carol"),
+    postForm("/customize/clan", { username: "Carol", links: LINKS }),
+  ],
+
+  "patreon/connect": [
+    { table: "supporters" },
+    logIn("dan"),
+    startPatreon("Dan"),
+    finishPatreon,
+  ],
+  "patreon/connect a third profile": [
+    logIn("carol"),
+    startPatreon("Carol"),
+    finishPatreon,
+    post("/customize/patreon/replace", { username: "Carol", replace: "Bob" }),
+  ],
+  "patreon/connect with another state": [
+    logIn("carol"),
+    startPatreon("Carol"),
+    post("/customize/patreon/finish", { code: "code", state: "other" }),
+  ],
+  "patreon/connect not set up": [
+    logIn("carol"),
+    { ...startPatreon("Carol"), isWithoutPatreon: true },
+  ],
+  "patreon/connect logged out": [startPatreon("Carol")],
+  "patreon/replace without connecting": [
+    logIn("carol"),
+    post("/customize/patreon/replace", { username: "Carol", replace: "Bob" }),
+  ],
+  "patreon/disconnect": [
+    logIn("alice"),
+    post("/customize/patreon/disconnect", { username: "Alice" }),
+  ],
+  "patreon/webhook new member": [
+    patreonNews("members:pledge:create", "patron-9", ["supporter-tier"]),
+  ],
+  "patreon/webhook other tier": [
+    patreonNews("members:update", "patron-1", ["supporter-tier"]),
+  ],
+  "patreon/webhook member left": [
+    patreonNews("members:delete", "patron-1", ["clan-tier"]),
+  ],
+  "patreon/webhook unsigned": [post("/patreon/webhook", {})],
 
   "v1/clan": v1("/clans/the%20pax"),
   "v1/clan unknown": v1("/clans/nobody"),

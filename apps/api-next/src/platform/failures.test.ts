@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { Effect, Fiber, Layer, Schema } from "effect";
+import { Duration, Effect, Fiber, Layer, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import {
   HttpApi,
@@ -8,6 +8,8 @@ import {
   HttpApiGroup,
 } from "effect/http-api";
 import { TestClock } from "effect/testing";
+
+import { TimeLimit } from "@runeprofile/contract/time-limit";
 
 import * as Site from "../site/api.ts";
 import { asRequest } from "../testing/request.ts";
@@ -19,6 +21,9 @@ class Api extends HttpApi.make("test")
         success: Schema.Struct({ xp: Schema.Finite }),
       }),
       HttpApiEndpoint.get("hang", "/hang", { success: Schema.String }),
+      HttpApiEndpoint.get("upload", "/upload", {
+        success: Schema.String,
+      }).annotate(TimeLimit, Duration.minutes(2)),
       HttpApiEndpoint.get("stop", "/stop", { success: Schema.String }),
       HttpApiEndpoint.get("account", "/accounts/:id/items/:item", {
         params: { id: Schema.String, item: Schema.String },
@@ -34,6 +39,7 @@ const Routes = HttpApiBuilder.layer(Api).pipe(
       handlers
         .handle("get", () => Effect.succeed({ xp: Number.NaN }))
         .handle("hang", () => Effect.never)
+        .handle("upload", () => Effect.as(Effect.sleep("1 minute"), "saved"))
         .handle("stop", () => Effect.interrupt)
         .handle("account", ({ params }) => Effect.succeed(params.item)),
     ),
@@ -79,7 +85,17 @@ it.effect("an answer that never comes is an error after a while", () =>
     yield* TestClock.adjust("30 seconds");
     const { answer, logged } = yield* Fiber.join(sent);
     assert.deepStrictEqual(answer, failed);
-    assert.include(JSON.stringify(logged), "No answer in 30 seconds");
+    assert.include(JSON.stringify(logged), "No answer in 30s");
+  }),
+);
+
+it.effect("an endpoint can have more time", () =>
+  Effect.gen(function* () {
+    const sent = yield* Effect.forkChild(send("/upload"));
+    yield* TestClock.withLive(Effect.sleep("50 millis"));
+    yield* TestClock.adjust("1 minute");
+    const { answer } = yield* Fiber.join(sent);
+    assert.deepStrictEqual(answer, { status: 200, body: "saved" });
   }),
 );
 

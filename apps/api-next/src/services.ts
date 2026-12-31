@@ -7,6 +7,7 @@ import { Bans } from "./bans/bans.ts";
 import { FakeProfiles } from "./bans/fake-profiles.ts";
 import { BossRecords } from "./boss-records/boss-records.ts";
 import { ClanMoments } from "./clans/clan-moments.ts";
+import { ClanPages } from "./clans/clan-pages.ts";
 import { ClanReports } from "./clans/clan-reports.ts";
 import { Clans } from "./clans/clans.ts";
 import { Groups } from "./groups/groups.ts";
@@ -22,6 +23,10 @@ import { OtherSites } from "./platform/other-sites.ts";
 import { Players } from "./players/players.ts";
 import { Profiles } from "./profiles/profiles.ts";
 import { ApiKeys } from "./public/api-keys.ts";
+import { Sessions } from "./sessions/sessions.ts";
+import { PatreonChoices } from "./supporters/patreon-choices.ts";
+import { Patreon } from "./supporters/patreon.ts";
+import { Supporters } from "./supporters/supporters.ts";
 import { Syncs } from "./syncs/syncs.ts";
 
 /** Each line needs the ones below it. */
@@ -45,7 +50,11 @@ export const Services = Layer.mergeAll(
   Clans.layer,
   ClanMoments.layer,
   ApiKeys.layer,
-  Sync,
-  ShareImages.layer,
+  ClanPages.layer,
+  PatreonChoices.layer,
+  Sessions.layer.pipe(Layer.provideMerge(Sync)),
+  Supporters.layer.pipe(
+    Layer.provideMerge(Layer.mergeAll(Patreon.layer, ShareImages.layer)),
+  ),
   EventLeaderboards.layer(FRONTPAGE_EVENT),
 ).pipe(Layer.provideMerge(OwnerNews.layer));
