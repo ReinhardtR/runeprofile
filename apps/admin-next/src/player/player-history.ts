@@ -20,7 +20,7 @@ export const PlayerHistory = <M>(
   return h.section.class(boxClass, "flex flex-col items-start gap-4").children(
     h.h2.class("text-title").children("History with us"),
     Facts(h, [
-      ["Joined", formatDate(account.createdAt)],
+      ["Joined", TimeAgo(h, account.createdAt, formatDate(account.createdAt))],
       ["Type", account.accountType.name],
       ["Group", account.groupName ?? "None"],
       [

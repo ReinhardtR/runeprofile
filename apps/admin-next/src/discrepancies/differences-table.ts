@@ -1,8 +1,8 @@
 import type { Html } from "effect/ui/html";
 
 import { checkboxClass, tableClass } from "@runeprofile/ui/table";
+import { TimeAgo } from "@runeprofile/ui/time-ago";
 
-import { toMinute } from "../api/timestamp.ts";
 import { ItemIcon } from "../components/item-icon.ts";
 import { itemName } from "../items/item-name.ts";
 import type { DiscrepancyDetails } from "./discrepancies-api.ts";
@@ -31,7 +31,7 @@ export const DifferencesTable = <M>(
         h.th("Here"),
         h.th("In the game"),
         h.th("What to do"),
-        h.th("Last announced (UTC)"),
+        h.th("Last announced"),
       ),
     ),
     h.tbody(
@@ -66,7 +66,9 @@ export const DifferencesTable = <M>(
             ),
             h.td
               .class("text-muted-foreground")
-              .children(announcedAt === null ? "Never" : toMinute(announcedAt)),
+              .children(
+                announcedAt === null ? "Never" : TimeAgo(h, announcedAt),
+              ),
           );
       }),
     ),

@@ -113,6 +113,41 @@ describe("the front page", () => {
     ),
   );
 
+  const evidence = [
+    ["match", "mismatch", "Give it to Ex One"],
+    ["mismatch", "match", "Leave it"],
+    ["close", "mismatch", null],
+    ["match", "match", null],
+  ] as const;
+  for (const [claimant, holder, filled] of evidence) {
+    it.effect(
+      `fills ${filled ?? "neither"} for ${claimant} and ${holder}`,
+      () =>
+        withApp(
+          {
+            ...names,
+            answers: {
+              ...names.answers,
+              "/names/check": json({
+                hiscores: "known",
+                claimant: { totalLevel: 1000, fit: claimant },
+                holder: { totalLevel: 2000, fit: holder },
+              }),
+            },
+          },
+          ({ play }) =>
+            Effect.gen(function* () {
+              for (const name of ["Give it to Ex One", "Leave it"]) {
+                const look = name === filled ? "bg-primary" : "bg-secondary";
+                yield* play
+                  .expect(button(name))
+                  .toHaveAttribute("class", new RegExp(look));
+              }
+            }),
+        ),
+    );
+  }
+
   it.effect("is calm when nothing waits", () =>
     withApp(
       {

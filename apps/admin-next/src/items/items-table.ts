@@ -2,8 +2,8 @@ import type { Html } from "effect/ui/html";
 
 import type { AccountId } from "@runeprofile/domain/account";
 import { checkboxClass, tableClass } from "@runeprofile/ui/table";
+import { TimeAgo } from "@runeprofile/ui/time-ago";
 
-import { toSecond } from "../api/timestamp.ts";
 import { ItemIcon } from "../components/item-icon.ts";
 import { itemName } from "./item-name.ts";
 import type { Item } from "./items-api.ts";
@@ -36,7 +36,7 @@ export const ItemsTable = <M>(
           ),
           h.th("Item"),
           h.th.class("w-64").children("Quantity"),
-          h.th.class("w-44").children("When (UTC)"),
+          h.th.class("w-44").children("When"),
         ),
       ),
       h.tbody(
@@ -75,7 +75,7 @@ export const ItemsTable = <M>(
               ),
               h.td
                 .class("whitespace-nowrap text-muted-foreground tabular-nums")
-                .children(toSecond(item.loggedAt)),
+                .children(TimeAgo(h, item.loggedAt)),
             );
         }),
       ),

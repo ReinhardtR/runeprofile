@@ -23,14 +23,12 @@ export const ActivitiesTable = <M, R = never>(
     /** The ones to look at. */
     readonly marked?: ReadonlyArray<string>;
     readonly isLoading?: boolean;
-    /** With the exact time, to compare them. */
-    readonly isExact?: boolean;
     readonly onSelect: (id: string, withShift: boolean) => M;
     readonly onSelectAll: () => M;
     readonly actions?: (activity: SavedActivity) => View.Input<M, R>;
   },
 ) => {
-  const { actions, activities, isExact, marked, selected } = options;
+  const { actions, activities, marked, selected } = options;
   return h.table
     .class(tableClass)
     .attr("aria-busy", `${options.isLoading === true}`)
@@ -46,7 +44,7 @@ export const ActivitiesTable = <M, R = never>(
           ),
           h.th("What"),
           h.th.class("w-40").children("Kind"),
-          h.th.class("w-44").children(isExact === true ? "When (UTC)" : "When"),
+          h.th.class("w-44").children("When"),
           actions !== undefined && h.th.key("actions").class("w-32"),
         ),
       ),
@@ -84,11 +82,7 @@ export const ActivitiesTable = <M, R = never>(
               h.td.class("text-muted-foreground").children(typeLabel(type)),
               h.td
                 .class("whitespace-nowrap text-muted-foreground tabular-nums")
-                .children(
-                  isExact === true
-                    ? toSecond(createdAt)
-                    : TimeAgo(h, createdAt),
-                ),
+                .children(TimeAgo(h, createdAt)),
               actions !== undefined &&
                 h.td.key("actions").children(actions(activity)),
             );

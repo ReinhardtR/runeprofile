@@ -37,6 +37,17 @@ const WITHOUT_FIT = {
   unavailable: "Don't answer",
 };
 
+/** Whose XP is on the hiscores. Null when it can be either, or neither. */
+const rightfulOf = ({
+  claimant,
+  holder,
+}: NameCheck): "claimant" | "holder" | null => {
+  const isClaimant = claimant.fit === "match";
+  const isHolder = holder?.fit === "match";
+  if (isClaimant === isHolder) return null;
+  return isClaimant ? "claimant" : "holder";
+};
+
 /** Who has a name and who wants it, and the choice between them. */
 export const NameDecision = Html.component({
   name: "NameDecision",
@@ -59,14 +70,15 @@ export const NameDecision = Html.component({
     const { accountId, updatedAt, username, wantedName } = h.props;
     const { holder, name } = wantedName;
     const { check } = h.queries;
-    const props = { accountId, username, wantedName };
+    const found = AsyncResult.isSuccess(check) ? check.value : null;
+    const rightful = found === null ? null : rightfulOf(found);
+    const props = { accountId, username, wantedName, rightful };
     const problem = problemOf(check);
 
     const factsOf = (
       who: "claimant" | "holder",
       lastSync: View.Input<typeof Message.Type>,
     ) => {
-      const found = AsyncResult.isSuccess(check) ? check.value : null;
       const owner = found?.[who] ?? null;
       const pending = problem === null ? "…" : "Unknown";
       return Facts(h, [
@@ -115,9 +127,13 @@ export const NameDecision = Html.component({
                   Person(h, holder),
                   factsOf(
                     "holder",
-                    holder.idleDays === 0
-                      ? TimeAgo(h, holder.updatedAt)
-                      : daysAgo(holder.idleDays),
+                    TimeAgo(
+                      h,
+                      holder.updatedAt,
+                      holder.idleDays === 0
+                        ? undefined
+                        : daysAgo(holder.idleDays),
+                    ),
                   ),
                 ),
         ),
@@ -135,8 +151,7 @@ export const NameDecision = Html.component({
           props: {
             ...props,
             isDoubtful:
-              AsyncResult.isSuccess(check) &&
-              check.value.claimant.fit === "mismatch",
+              rightful === "holder" || found?.claimant.fit === "mismatch",
           },
           onEmit: { Done: () => Message.Given() },
         }),

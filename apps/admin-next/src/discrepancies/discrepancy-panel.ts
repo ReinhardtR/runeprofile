@@ -75,6 +75,7 @@ export const DiscrepancyPanel = Html.component({
             falseActivities,
             toRemove,
             toChange: items.length - toRemove,
+            isKnownBug: reason === null,
           },
           onEmit: { Done: () => Message.Handled() },
         }),

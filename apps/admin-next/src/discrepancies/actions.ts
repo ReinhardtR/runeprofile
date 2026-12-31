@@ -20,13 +20,15 @@ export const ReconcileButton = actionButton({
     toRemove: Schema.Finite,
     toChange: Schema.Finite,
     falseActivities: Schema.Finite,
+    /** All of it comes from an old bug of ours. */
+    isKnownBug: Schema.Boolean,
   }),
-  variant: "danger",
+  variant: ({ isKnownBug }) => (isKnownBug ? "primary" : "danger"),
   label: () => "Take over the game's items",
-  ask: ({ falseActivities, toChange, toRemove, username }) => ({
+  ask: ({ falseActivities, isKnownBug, toChange, toRemove, username }) => ({
     title: `Give ${username} the items that the game says?`,
     description: `Deletes ${toRemove} items and ${falseActivities} activities, and changes ${toChange} quantities. This can't be undone.`,
-    isDangerous: true,
+    isDangerous: !isKnownBug,
   }),
   run: ({ accountId, detectedAt }) =>
     Reconcile.make({ payload: { accountId, detectedAt } }),

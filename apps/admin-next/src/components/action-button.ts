@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Predicate, Schema } from "effect";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
@@ -40,7 +40,7 @@ export const actionButton = <P extends object, E, A, R>(options: {
   readonly fullLabel?: (props: P) => string;
   /** Instead of the label, that is then only for who can't see it. */
   readonly icon?: typeof TrashIcon;
-  readonly variant?: ButtonVariant;
+  readonly variant?: ButtonVariant | ((props: P) => ButtonVariant);
   readonly size?: ButtonSize;
   readonly isDisabled?: (props: P) => boolean;
   /** Asks first, unless this has no question. */
@@ -92,11 +92,14 @@ export const actionButton = <P extends object, E, A, R>(options: {
     },
     view: (h, { isAsking, isBusy }) => {
       const question = isAsking ? ask(h.props) : null;
+      const { variant = "secondary" } = options;
       return h.span(
         h.button
           .class(
             buttonClass({
-              variant: options.variant ?? "secondary",
+              variant: Predicate.isFunction(variant)
+                ? variant(h.props)
+                : variant,
               size:
                 options.size ?? (icon === undefined ? "normal" : "smallIcon"),
             }),

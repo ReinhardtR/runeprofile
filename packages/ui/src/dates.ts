@@ -30,8 +30,8 @@ const time = formatter("en-US", {
   hourCycle: "h23",
 });
 
-/** Like "2. January 2026". */
-const day = (date: DateTime.Utc) => dayMonthYear(date).replace(" ", ". ");
+/** Like "2 January 2026". */
+const day = (date: DateTime.Utc) => dayMonthYear(date);
 
 const dayOfYear = formatter("en-GB", {
   weekday: "long",

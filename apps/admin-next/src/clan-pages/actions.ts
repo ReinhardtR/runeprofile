@@ -19,7 +19,7 @@ export const ApproveButton = actionButton({
 export const BlockButton = actionButton({
   name: "BlockButton",
   props: Schema.Struct({ ...SeenPage.fields, status: ClanPageStatus }),
-  variant: "danger",
+  variant: ({ status }) => (status === "pending" ? "secondary" : "danger"),
   label: ({ status }) => (status === "pending" ? "Turn down" : "Block"),
   fullLabel: ({ clanName, status }) =>
     `${status === "pending" ? "Turn down" : "Block"} ${clanName}`,

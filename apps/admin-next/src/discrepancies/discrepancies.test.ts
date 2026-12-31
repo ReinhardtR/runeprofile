@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
 
@@ -95,6 +96,7 @@ describe("the discrepancies", () => {
   it.live("say when we announced what they don't have", () =>
     withWorker(({ client, outside }) =>
       Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
         yield* setUp(outside);
         const found = yield* client.discrepancies.find({
           payload: { accountId: ALICE },
@@ -105,7 +107,7 @@ describe("the discrepancies", () => {
         );
         assert.strictEqual(found?.falseActivities, 3);
         assert.isTrue(found?.hasAccount);
-        yield* client.accounts.remove({ payload: { accountId: ALICE } });
+        yield* sql`delete from accounts where id = ${ALICE}`;
         const gone = yield* client.discrepancies.find({
           payload: { accountId: ALICE },
         });

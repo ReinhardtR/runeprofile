@@ -96,7 +96,6 @@ export const DuplicatesPanel = Html.component({
             ActivitiesTable(h, {
               activities,
               marked,
-              isExact: true,
               selected,
               onSelect: (id, withShift) => Message.Toggled({ id, withShift }),
               onSelectAll: () => Message.ToggledAll(),

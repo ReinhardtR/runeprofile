@@ -10,6 +10,8 @@ const props = Schema.Struct({
   accountId: NameClaim.fields.accountId,
   username: NameClaim.fields.username,
   wantedName: NameClaim.fields.wantedName,
+  /** Null when the hiscores give no clear answer. */
+  rightful: Schema.NullOr(Schema.Literals(["claimant", "holder"])),
 });
 
 export const GiveNameButton = actionButton({
@@ -19,7 +21,8 @@ export const GiveNameButton = actionButton({
     /** The hiscores have the XP of someone else for that name. */
     isDoubtful: Schema.Boolean,
   }),
-  variant: "primary",
+  variant: ({ rightful }) =>
+    rightful === "claimant" ? "primary" : "secondary",
   label: ({ username }) => `Give it to ${username}`,
   ask: ({ isDoubtful, username, wantedName }) => {
     const { holder, name } = wantedName;
@@ -46,6 +49,7 @@ export const GiveNameButton = actionButton({
 export const ClearNameButton = actionButton({
   name: "ClearNameButton",
   props,
+  variant: ({ rightful }) => (rightful === "holder" ? "primary" : "secondary"),
   label: () => "Leave it",
   run: ({ accountId, wantedName }) =>
     ClearName.make({ payload: { accountId, name: wantedName.name } }),
