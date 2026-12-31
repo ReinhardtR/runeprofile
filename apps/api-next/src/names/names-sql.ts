@@ -129,30 +129,23 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** To whoever waits for the name, unless someone has it. */
-  const grant = flow(
+  /** Who gets a name now that it's free. Nobody when someone has it. */
+  const lockWaiting = flow(
     SqlSchema.findOneOption({
       Request: Schema.String,
       Result: Move,
       execute: (name) => sql`
-        update accounts set
-          username = accounts.pending_username,
-          pending_username = null,
-          updated_at = now()
-        from (
-          select id, username from accounts
-          where lower(pending_username) = ${name.toLowerCase()}
-          -- Who still plays goes first.
-          order by updated_at desc
-          limit 1
-          for no key update
-        ) as waiting
-        where accounts.id = waiting.id and not exists (
+        select id, username as "from", pending_username as "to"
+        from accounts
+        where lower(pending_username) = ${name.toLowerCase()} and not exists (
           select from accounts as holder
           where lower(holder.username) = ${name.toLowerCase()}
-            and holder.id <> waiting.id
+            and holder.id <> accounts.id
         )
-        returning accounts.id, waiting.username as "from", accounts.username as "to"
+        -- Who still plays goes first.
+        order by updated_at desc
+        limit 1
+        for no key update
       `,
     }),
     Effect.orDie,
@@ -192,7 +185,7 @@ export const make = Effect.gen(function* () {
     archive,
     givePending,
     lockClaim,
-    grant,
+    lockWaiting,
     findStaleClaims,
   };
 });
