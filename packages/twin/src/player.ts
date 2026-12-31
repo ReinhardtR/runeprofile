@@ -15,7 +15,7 @@ import {
 } from "@runeprofile/runescape";
 
 import type { Request } from "./side.ts";
-import type { Stand } from "./sites.ts";
+import type { StandIn } from "./sites.ts";
 
 const Counts = Schema.Record(Schema.String, Schema.Finite);
 
@@ -291,7 +291,7 @@ export const inOldestFormat = (sync: Sync) => {
   };
 };
 
-export const post = (path: string, body: unknown): Request => ({
+export const postRequest = (path: string, body: unknown): Request => ({
   method: "POST",
   path,
   headers: {
@@ -301,7 +301,7 @@ export const post = (path: string, body: unknown): Request => ({
   body: JSON.stringify(body),
 });
 
-export const send = (sync: object) => post("/profiles", sync);
+export const syncRequest = (sync: object) => postRequest("/profiles", sync);
 
 /** 28 characters, like every account id. */
 export const accountId = (name: string) => name.padEnd(28, "0");
@@ -310,7 +310,7 @@ export const accountId = (name: string) => name.padEnd(28, "0");
 
 /** What the hiscores say of someone who is on them like this. */
 export const onHiscores =
-  (skills: Numbers, bosses: Numbers = {}): Stand =>
+  (skills: Numbers, bosses: Numbers = {}): StandIn =>
   () => ({
     body: {
       skills: SKILLS.map((name, id) => ({

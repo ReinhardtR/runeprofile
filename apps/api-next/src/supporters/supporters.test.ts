@@ -30,7 +30,7 @@ const withPlayers = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   );
 
 /** Does it like a request does, with the work after it. */
-const ask = <A, E, R>(
+const askSupporters = <A, E, R>(
   what: (supporters: Supporters["Service"]) => Effect.Effect<A, E, R>,
 ) =>
   Effect.flatMap(Supporters, (supporters) =>
@@ -43,20 +43,25 @@ const connect = (
   name: Name,
   userId = "u1",
   tier: SupportTier | null = "supporter",
-) => ask(({ connect }) => connect(accountIdOf(name), { userId, tier }));
+) =>
+  askSupporters((supporters) =>
+    supporters.connect(accountIdOf(name), { userId, tier }),
+  );
 const replace = (name: Name, replaced: string, userId = "u1") =>
-  ask(({ replace }) => replace(accountIdOf(name), userId, replaced));
+  askSupporters((supporters) =>
+    supporters.replace(accountIdOf(name), userId, replaced),
+  );
 const disconnect = (name: Name) =>
-  ask(({ disconnect }) => disconnect(accountIdOf(name)));
+  askSupporters((supporters) => supporters.disconnect(accountIdOf(name)));
 const saveLook = (name: Name, look: Cosmetics) =>
-  ask(({ saveLook }) => saveLook(accountIdOf(name), look));
-const check = ask(({ check }) => check);
+  askSupporters((supporters) => supporters.saveLook(accountIdOf(name), look));
+const check = askSupporters((supporters) => supporters.check);
 
 /** What Patreon sends us. */
 const hear = Effect.fnUntraced(function* (event: string, data: object) {
   const patreon = yield* Patreon;
   const news = yield* patreon.readNews(event, JSON.stringify({ data }));
-  return news && (yield* ask(({ hear }) => hear(news)));
+  return news && (yield* askSupporters((supporters) => supporters.hear(news)));
 });
 
 /** Who has a Patreon, and for what. */
@@ -156,9 +161,13 @@ describe("a look", () => {
       const patron = { userId: "u1", tier: "clan" } as const;
       assert.deepStrictEqual(
         [
-          yield* tagOf(ask(({ customization }) => customization(nobody))),
+          yield* tagOf(
+            askSupporters((supporters) => supporters.customization(nobody)),
+          ),
           // Deleted while Patreon was answering.
-          yield* tagOf(ask(({ connect }) => connect(nobody, patron))),
+          yield* tagOf(
+            askSupporters((supporters) => supporters.connect(nobody, patron)),
+          ),
         ],
         ["AccountNotFound", "AccountNotFound"],
       );

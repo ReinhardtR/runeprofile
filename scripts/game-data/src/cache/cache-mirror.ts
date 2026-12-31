@@ -1,7 +1,7 @@
 import { Array, Config, Context, Effect, Layer, Option, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
-import { SourceError, failedSource } from "../platform/source-error.ts";
+import { SourceError, asSourceError } from "../platform/source-error.ts";
 
 const Commit = Schema.Struct({
   sha: Schema.String,
@@ -45,7 +45,7 @@ export class CacheMirror extends Context.Service<
         client.execute,
         Effect.flatMap(HttpClientResponse.filterStatusOk),
         Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Array(Commit))),
-        failedSource(SOURCE),
+        asSourceError(SOURCE),
         Effect.map(Array.head),
         Effect.flatMap(
           Option.match({
@@ -67,7 +67,7 @@ export class CacheMirror extends Context.Service<
           const found = yield* HttpClientResponse.filterStatusOk(response);
           return Option.some(new Uint8Array(yield* found.arrayBuffer));
         },
-        (effect) => failedSource(SOURCE)(effect),
+        (effect) => asSourceError(SOURCE)(effect),
       );
 
       return CacheMirror.of({ latest, file });

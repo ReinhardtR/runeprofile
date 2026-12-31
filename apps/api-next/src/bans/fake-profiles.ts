@@ -53,7 +53,7 @@ export class FakeProfiles extends Context.Service<
     FakeProfiles,
     Effect.gen(function* () {
       const queries = yield* BansSql.make;
-      const names = yield* NamesSql.make;
+      const namesQueries = yield* NamesSql.make;
       const hiscores = yield* Hiscores;
       const bans = yield* Bans;
       const ownerNews = yield* OwnerNews;
@@ -88,8 +88,9 @@ export class FakeProfiles extends Context.Service<
           sign,
           isOnHiscores: entries.length > 0,
         });
-        const tell = (news: (profile: FakeProfile) => Effect.Effect<void>) =>
-          names.findHolder({ name: username, except: id }).pipe(
+        const describeProfile = namesQueries
+          .findHolder({ name: username, except: id })
+          .pipe(
             Effect.map(
               Option.match({
                 onNone: () => null,
@@ -104,14 +105,12 @@ export class FakeProfiles extends Context.Service<
                 undefined,
               ),
             ),
-            Effect.flatMap((sameNameUpdatedAt) =>
-              news({
-                ...profile,
-                sign,
-                hiscores: entries[0] ?? null,
-                sameNameUpdatedAt,
-              }),
-            ),
+            Effect.map((sameNameUpdatedAt): FakeProfile => ({
+              ...profile,
+              sign,
+              hiscores: entries[0] ?? null,
+              sameNameUpdatedAt,
+            })),
           );
         const background = yield* Background;
         const staysFake =
@@ -131,17 +130,17 @@ export class FakeProfiles extends Context.Service<
             .pipe(Effect.orDie);
           yield* background.run(
             "Telling of a ban",
-            tell((report) =>
-              ownerNews.automaticBan(username, report, refusal.days),
+            Effect.flatMap(describeProfile, (described) =>
+              ownerNews.automaticBan(username, described, refusal.days),
             ),
           );
         } else if (Option.isNone(before)) {
           yield* background.run(
             "Telling of a refused profile",
-            tell((report) =>
+            Effect.flatMap(describeProfile, (described) =>
               ownerNews.refusedProfile(
                 username,
-                report,
+                described,
                 entries.length > 0
                   ? "Gets a profile once it syncs normal data. Never banned by itself, because the hiscores know the name."
                   : `Gets a profile once it syncs normal data. Banned if this happens on ${MIN_DAYS_REFUSED} different days, at least ${MIN_DAYS_SINCE_FIRST} days after today.`,

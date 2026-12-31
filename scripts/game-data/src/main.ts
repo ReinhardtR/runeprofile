@@ -38,28 +38,28 @@ const force = Flag.Boolean("force").pipe(
 const fromGameCache = Layer.mergeAll(GameCache.layer, Checkout.layer);
 
 const checkClog = Command.make("check-clog", { write }, ({ write }) =>
-  checkLog(write),
+  checkLog({ isWriting: write }),
 ).pipe(
   Command.withDescription("Compare the collection log with the game"),
   Command.provide(fromGameCache),
 );
 
 const checkClogCaps = Command.make("check-clog-caps", { write }, ({ write }) =>
-  checkCaps(write),
+  checkCaps({ isWriting: write }),
 ).pipe(
   Command.withDescription("Find out how far the game counts each log item"),
   Command.provide(Checkout.layer),
 );
 
 const checkCa = Command.make("check-ca", { write }, ({ write }) =>
-  checkAchievements(write),
+  checkAchievements({ isWriting: write }),
 ).pipe(
   Command.withDescription("Compare the combat achievements with the game"),
   Command.provide(fromGameCache),
 );
 
 const checkQuestList = Command.make("check-quests", { write }, ({ write }) =>
-  checkQuests(write),
+  checkQuests({ isWriting: write }),
 ).pipe(
   Command.withDescription("Compare the quests with the game"),
   Command.provide(fromGameCache),
@@ -68,14 +68,14 @@ const checkQuestList = Command.make("check-quests", { write }, ({ write }) =>
 const checkSources = Command.make(
   "check-loot-sources",
   { write },
-  ({ write }) => checkLootSources(write),
+  ({ write }) => checkLootSources({ isWriting: write }),
 ).pipe(
   Command.withDescription("Compare the names of loot sources with the game"),
   Command.provide(fromGameCache),
 );
 
 const checkRates = Command.make("check-drop-rates", { write }, ({ write }) =>
-  checkDropRates(write),
+  checkDropRates({ isWriting: write }),
 ).pipe(
   Command.withDescription("Compare the drop rates with the OSRS Wiki"),
   Command.provide(Layer.mergeAll(Wiki.layer, Checkout.layer)),

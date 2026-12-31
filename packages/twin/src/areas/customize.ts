@@ -6,10 +6,10 @@ import { createHash } from "node:crypto";
 import type { Area } from "../area.ts";
 import * as Player from "../player.ts";
 import type { Answer, Request } from "../side.ts";
-import { PATREON, type Stand, patron } from "../sites.ts";
+import { PATREON, type StandIn, patron } from "../sites.ts";
 import { Twin } from "../twin.ts";
 
-const { post } = Player;
+const { postRequest } = Player;
 const PATRON = "twin-patron";
 
 /** The address an answer sends the player to. */
@@ -23,9 +23,9 @@ const urlIn = ({ body }: Answer) => {
 /** Opens the link of the plugin, so the cookie is there from now on. */
 const logIn = Effect.fnUntraced(function* (id: string, page = "profile") {
   const twin = yield* Twin;
-  yield* twin.send("link", post("/customize/link", { id, page }));
+  yield* twin.send("link", postRequest("/customize/link", { id, page }));
   yield* twin.send("log in", (link) =>
-    post("/customize/session", { token: urlIn(link).hash.slice(1) }),
+    postRequest("/customize/session", { token: urlIn(link).hash.slice(1) }),
   );
 });
 
@@ -33,14 +33,14 @@ const look = Effect.gen(function* () {
   const twin = yield* Twin;
   const player = yield* Player.findWatched;
   const { id, username } = player;
-  const save = (look: object, of = username) =>
-    post("/customize/look", { username: of, look });
+  const saveLook = (look: object, of = username) =>
+    postRequest("/customize/look", { username: of, look });
   const mine = { nameEffect: "frost", panelTheme: "blossom" };
 
-  yield* twin.send("logged out", save(mine), { status: 401 });
+  yield* twin.send("logged out", saveLook(mine), { status: 401 });
   yield* logIn(id);
   yield* twin.get("session", "/customize/session");
-  yield* twin.send("look, not a supporter", save(mine), { status: 403 });
+  yield* twin.send("look, not a supporter", saveLook(mine), { status: 403 });
   yield* twin.arrange(
     (sql) => sql`
       insert into supporters (account_id, is_early_supporter)
@@ -48,28 +48,35 @@ const look = Effect.gen(function* () {
       on conflict (account_id) do update set is_early_supporter = true
     `,
   );
-  yield* twin.send("look", save(mine));
-  yield* twin.send("look, unknown", save({ backdrop: "x" }), { status: 400 });
-  yield* twin.send("look, of someone else", save(mine, "Someone Else"), {
+  yield* twin.send("look", saveLook(mine));
+  yield* twin.send("look, unknown", saveLook({ backdrop: "x" }), {
+    status: 400,
+  });
+  yield* twin.send("look, of someone else", saveLook(mine, "Someone Else"), {
     status: 409,
   });
   yield* twin.get("profile", `/profiles/${encodeURIComponent(username)}`);
-  yield* twin.send("log out", post("/customize/logout", {}));
-  yield* twin.send("logged out", save(mine), { status: 401 });
+  yield* twin.send("log out", postRequest("/customize/logout", {}));
+  yield* twin.send("logged out", saveLook(mine), { status: 401 });
 });
 
 const links = Effect.gen(function* () {
   const twin = yield* Twin;
   const { id } = yield* Player.findQuiet;
   const unknown = Player.accountId("nobody");
-  yield* twin.send("link, unknown", post("/customize/link", { id: unknown }), {
-    status: 404,
-  });
-  yield* twin.send("link", post("/customize/link", { id }));
+  yield* twin.send(
+    "link, unknown",
+    postRequest("/customize/link", { id: unknown }),
+    {
+      status: 404,
+    },
+  );
+  yield* twin.send("link", postRequest("/customize/link", { id }));
   yield* twin.later("1 hour");
   yield* twin.send(
     "log in, too late",
-    (link) => post("/customize/session", { token: urlIn(link).hash.slice(1) }),
+    (link) =>
+      postRequest("/customize/session", { token: urlIn(link).hash.slice(1) }),
     { status: 401 },
   );
   yield* logIn(id);
@@ -91,7 +98,7 @@ const clanPage = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const player = yield* Player.findWatched;
   const { id, username, clanName } = player;
-  const save = (fields: {
+  const savePage = (fields: {
     readonly [name: string]: string | File;
   }): Request => {
     const body = new FormData();
@@ -106,7 +113,7 @@ const clanPage = Effect.gen(function* () {
 
   yield* logIn(id, "clan");
   yield* twin.get("clan, a member", "/customize/clan");
-  yield* twin.send("save, a member", save({ links }), { status: 403 });
+  yield* twin.send("save, a member", savePage({ links }), { status: 403 });
   yield* twin.arrange(
     (sql) => sql`update accounts set clan_rank = 126 where id = ${id}`,
   );
@@ -120,13 +127,13 @@ const clanPage = Effect.gen(function* () {
     `,
   );
   yield* twin.get("clan, the owner", "/customize/clan");
-  yield* twin.send("save", save({ links, logo: png(256, 256) }));
-  yield* twin.send("save, wrong size", save({ links, logo: png(9, 9) }), {
+  yield* twin.send("save", savePage({ links, logo: png(256, 256) }));
+  yield* twin.send("save, wrong size", savePage({ links, logo: png(9, 9) }), {
     status: 400,
   });
-  yield* twin.send("save, again", save({ links, logo: png(256, 256) }));
-  yield* twin.send("save, without a logo", save({ links: "{}", logo: "" }));
-  yield* twin.send("save, not JSON", save({ links: "{" }), { status: 400 });
+  yield* twin.send("save, again", savePage({ links, logo: png(256, 256) }));
+  yield* twin.send("save, without a logo", savePage({ links: "{}", logo: "" }));
+  yield* twin.send("save, not JSON", savePage({ links: "{" }), { status: 400 });
   yield* twin.get(
     "the clan",
     `/clans/${encodeURIComponent(clanName ?? "")}?limit=1`,
@@ -151,8 +158,10 @@ const clanPage = Effect.gen(function* () {
   );
   yield* logIn(other.id, "clan");
   const theirs = { username: other.username, links };
-  yield* twin.send("save, has one elsewhere", save(theirs), { status: 409 });
-  yield* twin.send("save, and move it", save({ ...theirs, move: "true" }));
+  yield* twin.send("save, has one elsewhere", savePage(theirs), {
+    status: 409,
+  });
+  yield* twin.send("save, and move it", savePage({ ...theirs, move: "true" }));
 });
 
 const connecting = Effect.gen(function* () {
@@ -164,14 +173,14 @@ const connecting = Effect.gen(function* () {
   );
   const [one, two, three] = people;
   if (!one || !two || !three) return yield* Effect.die("Too few players");
-  const start = (username: string) =>
-    post("/customize/patreon/start", { username });
-  const finish = (started: Answer) =>
-    post("/customize/patreon/finish", {
+  const startLogin = (username: string) =>
+    postRequest("/customize/patreon/start", { username });
+  const finishLogin = (started: Answer) =>
+    postRequest("/customize/patreon/finish", {
       code: "code",
       state: urlIn(started).searchParams.get("state"),
     });
-  yield* twin.change({
+  yield* twin.changeSites({
     patreon: ({ path }) => ({
       body: path.endsWith("/token")
         ? { access_token: "access" }
@@ -184,8 +193,8 @@ const connecting = Effect.gen(function* () {
 
   for (const { id, username } of people) {
     yield* logIn(id);
-    yield* twin.send("start", start(username));
-    yield* twin.send("finish", finish);
+    yield* twin.send("start", startLogin(username));
+    yield* twin.send("finish", finishLogin);
     if (id !== one.id) continue;
     // Free perks, so the Patreon can cover the page of the next one instead.
     yield* twin.arrange(
@@ -204,24 +213,24 @@ const connecting = Effect.gen(function* () {
   }
   yield* twin.send(
     "replace",
-    post("/customize/patreon/replace", {
+    postRequest("/customize/patreon/replace", {
       username: three.username,
       replace: one.username,
     }),
   );
   yield* twin.send(
     "disconnect",
-    post("/customize/patreon/disconnect", { username: three.username }),
+    postRequest("/customize/patreon/disconnect", { username: three.username }),
   );
-  yield* twin.send("start", start(three.username));
+  yield* twin.send("start", startLogin(three.username));
   yield* twin.send(
     "finish, another state",
-    post("/customize/patreon/finish", { code: "code", state: "other" }),
+    postRequest("/customize/patreon/finish", { code: "code", state: "other" }),
     { status: 400 },
   );
-  yield* twin.change({ patreon: () => ({ status: 500, body: "" }) });
-  yield* twin.send("start", start(three.username));
-  yield* twin.send("finish, Patreon down", finish, { status: 500 });
+  yield* twin.changeSites({ patreon: () => ({ status: 500, body: "" }) });
+  yield* twin.send("start", startLogin(three.username));
+  yield* twin.send("finish, Patreon down", finishLogin, { status: 500 });
 });
 
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -262,15 +271,16 @@ const tokens = Effect.gen(function* () {
     3,
   );
   if (!one || !two || !banned) return yield* Effect.die("Too few players");
-  const logInWith = (token: string) => post("/customize/session", { token });
-  const get = (session: string): Request =>
+  const logInWith = (token: string) =>
+    postRequest("/customize/session", { token });
+  const readSession = (session: string): Request =>
     withCookies({ method: "GET", path: "/customize/session" }, { session });
 
   const link = yield* insertToken(one.id, "link", { kind: "link" });
   const session = yield* insertToken(two.id, "session");
-  yield* twin.send("a link as a session", get(link), { status: 401 });
+  yield* twin.send("a link as a session", readSession(link), { status: 401 });
   yield* twin.send("a session as a link", logInWith(session), { status: 401 });
-  yield* twin.send("a session", get(session));
+  yield* twin.send("a session", readSession(session));
   yield* twin.sendTogether(
     "a link twice at once",
     one.id,
@@ -279,18 +289,21 @@ const tokens = Effect.gen(function* () {
   );
   yield* twin.send("a used link", logInWith(link), { status: 401 });
   const replaced = yield* insertToken(two.id, "replaced", { kind: "link" });
-  yield* twin.send("a new link", post("/customize/link", { id: two.id }));
+  yield* twin.send(
+    "a new link",
+    postRequest("/customize/link", { id: two.id }),
+  );
   yield* twin.send("the link before it", logInWith(replaced), { status: 401 });
-  yield* twin.send("a hash instead of a session", get(sha(session)), {
+  yield* twin.send("a hash instead of a session", readSession(sha(session)), {
     status: 401,
   });
   for (const wrong of ["", "x", `${session}0`, session.toUpperCase(), "'"]) {
-    yield* twin.send("a wrong session", get(wrong), { status: 401 });
+    yield* twin.send("a wrong session", readSession(wrong), { status: 401 });
   }
 
   for (const expiresIn of ["2 seconds", "1 second", "0 seconds"]) {
     const old = yield* insertToken(one.id, expiresIn, { expiresIn });
-    yield* twin.send(`a session with ${expiresIn} left`, get(old), {
+    yield* twin.send(`a session with ${expiresIn} left`, readSession(old), {
       status: undefined,
     });
   }
@@ -305,17 +318,23 @@ const tokens = Effect.gen(function* () {
       values (${banned.id}, ${banned.username}, 'test')
     `,
   );
-  yield* twin.send("banned", post("/customize/link", { id: banned.id }), {
-    status: 403,
+  yield* twin.send(
+    "banned",
+    postRequest("/customize/link", { id: banned.id }),
+    {
+      status: 403,
+    },
+  );
+  yield* twin.send("banned, a session", readSession(theirs), {
+    status: undefined,
   });
-  yield* twin.send("banned, a session", get(theirs), { status: undefined });
   yield* twin.send("banned, a link", logInWith(theirLink), {
     status: undefined,
   });
 
   yield* twin.send(
     "log out without a session",
-    withCookies(post("/customize/logout", {}), {}),
+    withCookies(postRequest("/customize/logout", {}), {}),
   );
 });
 
@@ -333,7 +352,7 @@ const badInput = Effect.gen(function* () {
   const refuse = (path: string, body: unknown) =>
     twin.send(
       `bad ${path.slice("/customize/".length)}`,
-      withCookies(post(path, body), { session }),
+      withCookies(postRequest(path, body), { session }),
       { status: 400 },
     );
   for (const body of [{}, { id: 1 }, { id: "short" }, { id, page: "x" }, []]) {
@@ -379,7 +398,7 @@ const badInput = Effect.gen(function* () {
   yield* twin.send(
     "more than there is",
     withCookies(
-      post("/customize/look", {
+      postRequest("/customize/look", {
         username,
         more: 1,
         look: { nameEffect: "ember", more: 1 },
@@ -389,7 +408,9 @@ const badInput = Effect.gen(function* () {
   );
   yield* twin.send(
     "takes a look off",
-    withCookies(post("/customize/look", { username, look: {} }), { session }),
+    withCookies(postRequest("/customize/look", { username, look: {} }), {
+      session,
+    }),
   );
 
   for (const origin of ["https://runeprofile.com", "https://evil.example"]) {
@@ -434,8 +455,13 @@ const payForPage = Effect.fnUntraced(function* (
   );
   const session = yield* insertToken(id, `session of ${id}`);
   return {
-    get: withCookies({ method: "GET", path: "/customize/clan" }, { session }),
-    save: (fields: ReadonlyArray<readonly [string, string | File]> = []) => {
+    readPage: withCookies(
+      { method: "GET", path: "/customize/clan" },
+      { session },
+    ),
+    savePage: (
+      fields: ReadonlyArray<readonly [string, string | File]> = [],
+    ) => {
       const body = new FormData();
       const all = [["username", username], ["links", "{}"], ...fields] as const;
       const names = new Set(fields.map(([name]) => name));
@@ -458,13 +484,13 @@ const editors = Effect.gen(function* () {
   const twin = yield* Twin;
   const player = yield* Player.findWatched;
   const { id } = player;
-  const { get, save } = yield* payForPage(player, 125);
-  const set = (columns: Record<string, unknown>) =>
+  const { readPage, savePage } = yield* payForPage(player, 125);
+  const changeSupporter = (columns: Record<string, unknown>) =>
     twin.arrange(
       (sql) =>
         sql`update supporters set ${sql.update(columns)} where account_id = ${id}`,
     );
-  const move = (clanName: string | null, rank = 126) =>
+  const changeClan = (clanName: string | null, rank = 126) =>
     twin.arrange(
       (sql) => sql`
         update accounts set clan_name = ${clanName}, clan_rank = ${rank}
@@ -474,37 +500,37 @@ const editors = Effect.gen(function* () {
   const setStatus = (status: string) =>
     twin.arrange((sql) => sql`update clan_pages set status = ${status}`);
   const attempt = Effect.fnUntraced(function* (who: string, status: number) {
-    yield* twin.send(`${who}, reads`, get);
-    yield* twin.send(`${who}, saves`, save(), { status });
+    yield* twin.send(`${who}, reads`, readPage);
+    yield* twin.send(`${who}, saves`, savePage(), { status });
   });
 
   yield* attempt("the deputy", 403);
-  yield* set({ isClanEditor: true });
+  yield* changeSupporter({ isClanEditor: true });
   yield* attempt("an editor", 200);
-  yield* set({ patreonTier: "supporter" });
+  yield* changeSupporter({ patreonTier: "supporter" });
   yield* attempt("an editor of a lower tier", 403);
-  yield* set({ hasFreeClanPerks: true });
+  yield* changeSupporter({ hasFreeClanPerks: true });
   yield* attempt("an editor with free perks", 200);
-  yield* set({ hasFreeClanPerks: false, isClanEditor: false });
-  yield* set({ patreonTier: "clan" });
-  yield* move("");
+  yield* changeSupporter({ hasFreeClanPerks: false, isClanEditor: false });
+  yield* changeSupporter({ patreonTier: "clan" });
+  yield* changeClan("");
   yield* attempt("an owner of nothing", 403);
-  yield* move(null);
+  yield* changeClan(null);
   yield* attempt("someone without a clan", 403);
-  yield* move("Twin Clan");
+  yield* changeClan("Twin Clan");
   yield* attempt("an owner", 200);
   yield* setStatus("approved");
-  yield* move("TWIN CLAN");
+  yield* changeClan("TWIN CLAN");
   yield* attempt("an owner, of the same name", 200);
-  yield* move("Twin Clan 2");
+  yield* changeClan("Twin Clan 2");
   yield* attempt("an owner, of another clan", 200);
   yield* setStatus("blocked");
   yield* attempt("an owner we blocked", 403);
-  yield* move("Twin Clan 3");
+  yield* changeClan("Twin Clan 3");
   yield* attempt("an owner we blocked, of another clan", 403);
   yield* twin.send(
     "someone else's profile",
-    save([["username", "Someone Else"]]),
+    savePage([["username", "Someone Else"]]),
     { status: 409 },
   );
 });
@@ -522,8 +548,8 @@ const jpeg = (width: number, height: number) => {
 
 const uploads = Effect.gen(function* () {
   const twin = yield* Twin;
-  const { save } = yield* payForPage(yield* Player.findWatched, 126);
-  const of = (size: number) =>
+  const { savePage } = yield* payForPage(yield* Player.findWatched, 126);
+  const fileOf = (size: number) =>
     new File([new Uint8Array(size)], "image.png", { type: "image/png" });
   const MB = 1024 * 1024;
   const logo = png(256, 256);
@@ -531,26 +557,26 @@ const uploads = Effect.gen(function* () {
 
   yield* twin.send(
     "both",
-    save([
+    savePage([
       ["logo", logo],
       ["banner", banner],
     ]),
   );
-  yield* twin.send("nothing new", save());
-  yield* twin.send("a new banner", save([["banner", banner]]));
-  yield* twin.send("no banner", save([["banner", ""]]));
+  yield* twin.send("nothing new", savePage());
+  yield* twin.send("a new banner", savePage([["banner", banner]]));
+  yield* twin.send("no banner", savePage([["banner", ""]]));
   for (const [what, fields, status] of [
-    ["logo, too large", [["logo", of(MB + 1)]], 400],
-    ["just not too large", [["logo", of(MB)]], 400],
+    ["logo, too large", [["logo", fileOf(MB + 1)]], 400],
+    ["just not too large", [["logo", fileOf(MB)]], 400],
     [
       "two of them",
       [
-        ["logo", of(MB)],
-        ["banner", of(MB)],
+        ["logo", fileOf(MB)],
+        ["banner", fileOf(MB)],
       ],
       400,
     ],
-    ["empty", [["logo", of(0)]], 400],
+    ["empty", [["logo", fileOf(0)]], 400],
     ["a banner as the logo", [["logo", banner]], 400],
     ["a logo as the banner", [["banner", logo]], 400],
     ["another size", [["banner", jpeg(720, 1184)]], 400],
@@ -566,11 +592,11 @@ const uploads = Effect.gen(function* () {
     ["a long link", [["links", `{"website":"a.org/${"a".repeat(200)}"}`]], 400],
     ["move, but not true", [["move", "false"]], 400],
   ] as const) {
-    yield* twin.send(what, save(fields), { status });
+    yield* twin.send(what, savePage(fields), { status });
   }
   yield* twin.send(
     "links and more",
-    save([
+    savePage([
       [
         "links",
         '{"discord":" http://discord.gg/pax ","youtube":"","twitch":"www.twitch.tv/pax","more":1}',
@@ -581,8 +607,8 @@ const uploads = Effect.gen(function* () {
   yield* twin.send(
     "clan, not a form",
     {
-      ...post("/customize/clan", {}),
-      headers: { ...save().headers, "content-type": "application/json" },
+      ...postRequest("/customize/clan", {}),
+      headers: { ...savePage().headers, "content-type": "application/json" },
     },
     { status: 400 },
   );
@@ -602,18 +628,21 @@ const troubles = Effect.gen(function* () {
   for (const { id } of people) {
     sessions.set(id, yield* insertToken(id, `session of ${id}`));
   }
-  const finish = ({ id }: { readonly id: string }): Request => {
+  const finishLogin = ({ id }: { readonly id: string }): Request => {
     const session = sessions.get(id) ?? "";
     return withCookies(
-      post("/customize/patreon/finish", { code: "code", state: "state" }),
+      postRequest("/customize/patreon/finish", {
+        code: "code",
+        state: "state",
+      }),
       { session, "patreon-state": `state.${sha(session)}` },
     );
   };
   const patreonSays = (
-    identity: ReturnType<Stand>,
-    token: ReturnType<Stand> = { body: { access_token: "access" } },
+    identity: ReturnType<StandIn>,
+    token: ReturnType<StandIn> = { body: { access_token: "access" } },
   ) =>
-    twin.change({
+    twin.changeSites({
       patreon: ({ path }) => (path.endsWith("/token") ? token : identity),
     });
   const says = (included: ReadonlyArray<object>) => ({
@@ -626,31 +655,33 @@ const troubles = Effect.gen(function* () {
     ["sends something else", { body: { data: {} } }],
   ] as const) {
     yield* patreonSays(identity);
-    yield* twin.send(`Patreon ${what}`, finish(one), { status: 500 });
+    yield* twin.send(`Patreon ${what}`, finishLogin(one), { status: 500 });
   }
   yield* patreonSays(says([]), { status: 401, body: { error: "invalid" } });
-  yield* twin.send("a code that isn't right", finish(one), { status: 500 });
+  yield* twin.send("a code that isn't right", finishLogin(one), {
+    status: 500,
+  });
 
   yield* patreonSays({ body: { data: { id: PATRON } } });
-  yield* twin.send("someone who isn't a member", finish(one));
+  yield* twin.send("someone who isn't a member", finishLogin(one));
   yield* patreonSays(says([patron(PATRON, ["1"]), { type: "tier", id: "1" }]));
-  yield* twin.send("a member of someone else", finish(one));
+  yield* twin.send("a member of someone else", finishLogin(one));
   yield* patreonSays(says([patron(PATRON, [PATREON.supporterTier])]));
-  yield* twin.send("a supporter", finish(one));
-  yield* twin.send("a supporter, again", finish(one));
+  yield* twin.send("a supporter", finishLogin(one));
+  yield* twin.send("a supporter, again", finishLogin(one));
   yield* patreonSays(
     says([patron(PATRON, [PATREON.supporterTier, PATREON.clanTier])]),
   );
   yield* twin.sendTogether("two answers at once", two.id, [
-    finish(two),
-    finish(two),
+    finishLogin(two),
+    finishLogin(two),
   ]);
 
-  yield* twin.send("a third profile", finish(three));
+  yield* twin.send("a third profile", finishLogin(three));
   const session = sessions.get(three.id) ?? "";
   const { username } = three;
   const replace = (name: string) =>
-    post("/customize/patreon/replace", { username, replace: name });
+    postRequest("/customize/patreon/replace", { username, replace: name });
   // From here on the cookie of the choice comes from the answer.
   const choose = (name: string) =>
     twin.send(
@@ -680,21 +711,21 @@ const troubles = Effect.gen(function* () {
     }),
     { status: 400 },
   );
-  yield* twin.send("a third profile", finish(three));
+  yield* twin.send("a third profile", finishLogin(three));
   yield* twin.later("16 minutes");
   yield* choose(one.username);
-  yield* twin.send("a third profile", finish(three));
+  yield* twin.send("a third profile", finishLogin(three));
   yield* choose(one.username);
-  yield* twin.send("a profile that was replaced", finish(one));
+  yield* twin.send("a profile that was replaced", finishLogin(one));
   yield* twin.send(
     "disconnect",
-    withCookies(post("/customize/patreon/disconnect", { username }), {
+    withCookies(postRequest("/customize/patreon/disconnect", { username }), {
       session,
     }),
   );
   yield* twin.send(
     "disconnect again",
-    withCookies(post("/customize/patreon/disconnect", { username }), {
+    withCookies(postRequest("/customize/patreon/disconnect", { username }), {
       session,
     }),
   );

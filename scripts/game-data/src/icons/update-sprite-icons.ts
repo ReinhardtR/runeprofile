@@ -1,7 +1,7 @@
 import { Console, Effect, Schema } from "effect";
 
 import { Checkout } from "../platform/checkout.ts";
-import { failedSource } from "../platform/source-error.ts";
+import { asSourceError } from "../platform/source-error.ts";
 import {
   compareSheets,
   drawClanRankIcons,
@@ -25,7 +25,7 @@ export const updateSpriteIcons = Effect.fn("updateSpriteIcons")(function* () {
     [first, ...copies]: readonly [string, ...Array<string>],
   ) {
     const text = yield* checkout.read(first);
-    const before = yield* readSheet(text).pipe(failedSource(first));
+    const before = yield* readSheet(text).pipe(asSourceError(first));
     const { added, changed, removed } = compareSheets(
       new Map(Object.entries(before)),
       after,

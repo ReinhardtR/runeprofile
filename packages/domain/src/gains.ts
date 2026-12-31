@@ -105,7 +105,11 @@ export const gainsOf = (
     }
   }
 
-  const list = (isBoss: boolean): ReadonlyArray<MetricProgress> =>
+  const progressOf = ({
+    isBoss,
+  }: {
+    readonly isBoss: boolean;
+  }): ReadonlyArray<MetricProgress> =>
     [...METRIC_NAMES].flatMap(([metric, name]) => {
       const total = known.get(metric);
       return isBossMetric(metric) === isBoss && total !== undefined
@@ -113,7 +117,11 @@ export const gainsOf = (
         : [];
     });
 
-  return { trackedSince, skills: list(false), bosses: list(true) };
+  return {
+    trackedSince,
+    skills: progressOf({ isBoss: false }),
+    bosses: progressOf({ isBoss: true }),
+  };
 };
 
 /** What changed on each day, oldest first. */

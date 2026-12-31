@@ -41,7 +41,7 @@ const setUp = Effect.fnUntraced(function* (...answers: Array<Response>) {
         : HttpClientResponse.fromWeb(request, answer);
     }),
   );
-  const discord = yield* Effect.provide(
+  const discordMessages = yield* Effect.provide(
     DiscordMessages,
     DiscordMessages.layer.pipe(
       Layer.provide([
@@ -54,8 +54,8 @@ const setUp = Effect.fnUntraced(function* (...answers: Array<Response>) {
       ]),
     ),
   );
-  const post = discord.post("a-channel", [HELLO]);
-  return { discord, post, requests, inits };
+  const postHello = discordMessages.post("a-channel", [HELLO]);
+  return { discordMessages, postHello, requests, inits };
 });
 
 const ok = () => Response.json({ id: "1" });
@@ -70,8 +70,8 @@ const limited = (seconds?: number) =>
 
 it.effect("cards go along as files, each in an embed of its own", () =>
   Effect.gen(function* () {
-    const { discord, requests } = yield* setUp(ok());
-    yield* discord.post("a-channel", [card(1), HELLO, card(2)]);
+    const { discordMessages, requests } = yield* setUp(ok());
+    yield* discordMessages.post("a-channel", [card(1), HELLO, card(2)]);
 
     const [request] = requests;
     assert(request !== undefined);
@@ -108,8 +108,8 @@ describe("a refusal", () => {
   it.effect("says why", () =>
     Effect.gen(function* () {
       const body = { code: 50013, message: "Missing Permissions" };
-      const { post } = yield* setUp(Response.json(body, { status: 403 }));
-      const error = yield* Effect.flip(post);
+      const { postHello } = yield* setUp(Response.json(body, { status: 403 }));
+      const error = yield* Effect.flip(postHello);
       assert(error._tag === "DiscordRefusal");
       assert.deepInclude(error, { status: 403, code: 50013 });
       assert.strictEqual(
@@ -122,8 +122,8 @@ describe("a refusal", () => {
   it.effect("can be anything, of any length", () =>
     Effect.gen(function* () {
       const page = new Response("<".repeat(5000), { status: 502 });
-      const { post } = yield* setUp(page);
-      const error = yield* Effect.flip(post);
+      const { postHello } = yield* setUp(page);
+      const error = yield* Effect.flip(postHello);
       assert(error._tag === "DiscordRefusal");
       assert.deepInclude(error, {
         status: 502,
@@ -147,8 +147,8 @@ describe("when we post too often", () => {
   it.effect("we wait for as long as Discord says, and try again", () =>
     Effect.gen(function* () {
       const answers = [limited(3), ok()];
-      const { post, requests } = yield* setUp(...answers);
-      const posting = yield* Effect.forkChild(post);
+      const { postHello, requests } = yield* setUp(...answers);
+      const posting = yield* Effect.forkChild(postHello);
       yield* TestClock.adjust("2 seconds");
       assert.lengthOf(requests, 1);
       yield* TestClock.adjust("1 second");
@@ -161,23 +161,27 @@ describe("when we post too often", () => {
 
   it.effect("we wait a second when Discord doesn't say", () =>
     Effect.gen(function* () {
-      const { post } = yield* setUp(limited(), ok());
-      assert.isTrue(yield* isDoneAfter(post, "1 second"));
+      const { postHello } = yield* setUp(limited(), ok());
+      assert.isTrue(yield* isDoneAfter(postHello, "1 second"));
     }),
   );
 
   it.effect("we try only once more", () =>
     Effect.gen(function* () {
-      const { post, requests } = yield* setUp(limited(1), limited(1), ok());
-      assert.isTrue(yield* isDoneAfter(post, "1 second"));
+      const { postHello, requests } = yield* setUp(
+        limited(1),
+        limited(1),
+        ok(),
+      );
+      assert.isTrue(yield* isDoneAfter(postHello, "1 second"));
       assert.lengthOf(requests, 2);
     }),
   );
 
   it.effect("we don't wait for long", () =>
     Effect.gen(function* () {
-      const { post, requests } = yield* setUp(limited(11), ok());
-      const error = yield* Effect.flip(post);
+      const { postHello, requests } = yield* setUp(limited(11), ok());
+      const error = yield* Effect.flip(postHello);
       assert.include(error, { status: 429 });
       assert.lengthOf(requests, 1);
     }),
@@ -186,16 +190,16 @@ describe("when we post too often", () => {
 
 it.effect("our token doesn't go along with a redirect", () =>
   Effect.gen(function* () {
-    const { post, inits } = yield* setUp(ok());
-    yield* post;
+    const { postHello, inits } = yield* setUp(ok());
+    yield* postHello;
     assert.deepStrictEqual(inits, [{ redirect: "manual" }]);
   }),
 );
 
 it.effect("a message is sent, also when the answer never ends", () =>
   Effect.gen(function* () {
-    const { post } = yield* setUp(new Response(new ReadableStream()));
-    const posting = yield* Effect.forkChild(post);
+    const { postHello } = yield* setUp(new Response(new ReadableStream()));
+    const posting = yield* Effect.forkChild(postHello);
     yield* TestClock.adjust("2 seconds");
     yield* Fiber.join(posting);
   }),
@@ -203,8 +207,8 @@ it.effect("a message is sent, also when the answer never ends", () =>
 
 it.effect("a Discord that never answers is given up on", () =>
   Effect.gen(function* () {
-    const { post } = yield* setUp();
-    const posting = yield* Effect.forkChild(Effect.flip(post));
+    const { postHello } = yield* setUp();
+    const posting = yield* Effect.forkChild(Effect.flip(postHello));
     yield* TestClock.adjust("10 seconds");
     const error = yield* Fiber.join(posting);
     assert(error._tag === "HttpClientError");

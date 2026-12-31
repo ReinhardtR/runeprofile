@@ -77,18 +77,18 @@ export class Activities extends Context.Service<
       const activityMessages = yield* ActivityMessages;
       const newId = Effect.sync(() => crypto.randomUUID());
 
-      const read = (whose: Whose, query: FeedQuery) =>
+      const findPage = (whose: Whose, query: FeedQuery) =>
         readFeed(
           query,
           (request) => queries.find({ whose, offset: 0, ...request }),
           ({ createdAt }) => createdAt,
         );
 
-      const readOrFail = Effect.fnUntraced(function* (
+      const findPageOrFail = Effect.fnUntraced(function* (
         whose: Whose,
         query: FeedQuery,
       ) {
-        const page = yield* read(whose, query);
+        const page = yield* findPage(whose, query);
         // Whoever did something exists.
         if (page.rows.length === 0) {
           const { exist } = yield* queries.exist(whose);
@@ -99,15 +99,15 @@ export class Activities extends Context.Service<
 
       const ofAccount = Effect.fn("Activities.ofAccount")(
         (id: AccountId, query: FeedQuery) =>
-          read(Whose.cases.Account.make({ id }), query),
+          findPage(Whose.cases.Account.make({ id }), query),
       );
       const ofPlayer = Effect.fn("Activities.ofPlayer")(
         (username: string, query: FeedQuery) =>
-          readOrFail(Whose.cases.Username.make({ username }), query),
+          findPageOrFail(Whose.cases.Username.make({ username }), query),
       );
       const ofGroup = Effect.fn("Activities.ofGroup")(
         (name: string, query: FeedQuery) =>
-          readOrFail(Whose.cases.Group.make({ name }), query),
+          findPageOrFail(Whose.cases.Group.make({ name }), query),
       );
 
       const pageOfGroup = Effect.fn("Activities.pageOfGroup")(function* (

@@ -114,7 +114,7 @@ export const DiscordHttp = HttpApiBuilder.group(
       Effect.catchTag("EncodingError", () => Effect.succeed(false)),
     );
 
-    const answer = Effect.fnUntraced(function* (
+    const answerInteraction = Effect.fnUntraced(function* (
       interaction: typeof Interaction.Type,
     ) {
       if (interaction.type === PING) return { type: PING };
@@ -130,7 +130,10 @@ export const DiscordHttp = HttpApiBuilder.group(
         ),
       };
       if (interaction.type === COMMAND) {
-        return { type: MESSAGE, data: { content: yield* watch.run(command) } };
+        return {
+          type: MESSAGE,
+          data: { content: yield* watch.replyTo(command) },
+        };
       }
       const focused = options.find(({ focused }) => focused);
       const choices =
@@ -157,7 +160,9 @@ export const DiscordHttp = HttpApiBuilder.group(
           }
           const interaction = Schema.decodeOption(Interaction)(body);
           return Option.isSome(interaction)
-            ? HttpServerResponse.jsonUnsafe(yield* answer(interaction.value))
+            ? HttpServerResponse.jsonUnsafe(
+                yield* answerInteraction(interaction.value),
+              )
             : unknownType;
         }),
       );

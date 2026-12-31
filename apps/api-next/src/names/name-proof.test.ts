@@ -86,63 +86,79 @@ const check = Effect.fnUntraced(function* ({
 });
 
 describe("proof that a name is someone's", () => {
-  const test = (name: string, options: Case, expected: boolean) =>
+  const test = (
+    name: string,
+    options: Case,
+    expected: { readonly isOwner: boolean },
+  ) =>
     it.effect(name, () =>
       Effect.gen(function* () {
         const { isOwner } = yield* check(options);
-        assert.strictEqual(yield* isOwner, expected);
+        assert.strictEqual(yield* isOwner, expected.isOwner);
       }).pipe(Effect.provide(TestLayer)),
     );
 
   test(
     "is XP that the hiscores don't have",
     { idleDays: 2, holder: AHEAD },
-    true,
+    { isOwner: true },
   );
   test(
     "is a name change since the last sync",
     { idleDays: 2, change: { newName: "new_name", days: 1 } },
-    true,
+    { isOwner: true },
   );
   test(
     "isn't a name change before it",
     { idleDays: 2, change: { newName: "New Name", days: 10 } },
-    false,
+    { isOwner: false },
   );
   test(
     "isn't a name change that nobody approved",
     { idleDays: 2, change: { newName: "New Name", days: null } },
-    false,
+    { isOwner: false },
   );
   test(
     "isn't a change into another name",
     { idleDays: 2, change: { newName: "Other", days: 1 } },
-    false,
+    { isOwner: false },
   );
-  test("isn't the hiscores alone, for 14 days", { idleDays: 13 }, false);
-  test("is the hiscores alone after that", { idleDays: 15 }, true);
-  test("isn't there for someone who has other XP", { claimant: BEHIND }, false);
+  test(
+    "isn't the hiscores alone, for 14 days",
+    { idleDays: 13 },
+    { isOwner: false },
+  );
+  test("is the hiscores alone after that", { idleDays: 15 }, { isOwner: true });
+  test(
+    "isn't there for someone who has other XP",
+    { claimant: BEHIND },
+    { isOwner: false },
+  );
   test(
     "isn't there when the XP is that of the other one too",
     { holder: OWNER },
-    false,
+    { isOwner: false },
   );
-  test("isn't there without hiscores", { hiscores: null }, false);
+  test("isn't there without hiscores", { hiscores: null }, { isOwner: false });
   test(
     "isn't there without ranked skills",
     { hiscores: { Attack: -1 } },
-    false,
+    { isOwner: false },
   );
-  test("isn't there while the hiscores are down", { hiscores: "down" }, false);
+  test(
+    "isn't there while the hiscores are down",
+    { hiscores: "down" },
+    { isOwner: false },
+  );
   test(
     "isn't there for a player of the Hardcore Worlds",
     { accountType: HARDCORE_MAIN_ACCOUNT_TYPE_ID },
-    false,
+    { isOwner: false },
   );
   test(
     "isn't there against one of them either",
     { holderAccountType: HARDCORE_MAIN_ACCOUNT_TYPE_ID },
-    false,
+    { isOwner: false },
   );
 
   it.effect("isn't looked for when the other one just played", () =>

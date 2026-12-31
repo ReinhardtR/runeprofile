@@ -40,9 +40,9 @@ import * as Questions from "./questions.ts";
  * it can be changed or stopped without a deploy:
  * `wrangler kv key put --binding KV hiscore-checks-per-minute 60`
  */
-export const SPEED_KEY = "hiscore-checks-per-minute";
+export const PER_MINUTE_KEY = "hiscore-checks-per-minute";
 const MAX_PER_MINUTE = 240;
-const Speed = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
+const PerMinute = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 
 export const PAUSE_KEY = "hiscore-checks-paused";
 /** How the hiscores are doing, for the next run. Nothing when that is fine. */
@@ -73,7 +73,7 @@ const EARLY = "1 hour";
 /** After no answer. That says nothing about the player. */
 const DOWN_RETRY_MINUTES = 30;
 
-type Theirs = Extract<Stored, { activities: unknown }>;
+type StoredGains = Extract<Stored, { activities: unknown }>;
 
 type Result =
   | Stored["result"]
@@ -122,16 +122,16 @@ export class HiscoreChecks extends Context.Service<
       const kv = yield* Kv;
 
       /** 0 when it's off. */
-      const speed = Effect.gen(function* () {
-        const perMinute = yield* kv.get(SPEED_KEY, Speed).pipe(orMiss);
+      const checksPerMinute = Effect.gen(function* () {
+        const saved = yield* kv.get(PER_MINUTE_KEY, PerMinute).pipe(orMiss);
         return Math.min(
-          Option.getOrElse(perMinute, () => 0),
+          Option.getOrElse(saved, () => 0),
           MAX_PER_MINUTE,
         );
       });
 
       const plan = Effect.gen(function* () {
-        if ((yield* speed) === 0) return;
+        if ((yield* checksPerMinute) === 0) return;
         yield* queries.planStopped();
         yield* queries.planSupporters();
       }).pipe(Effect.withSpan("HiscoreChecks.plan"));
@@ -139,11 +139,11 @@ export class HiscoreChecks extends Context.Service<
       const request = Effect.fn("HiscoreChecks.request")(function* (
         username: string,
       ) {
-        if ((yield* speed) > 0) yield* queries.request(username);
+        if ((yield* checksPerMinute) > 0) yield* queries.request(username);
       });
 
       /** After numbers of someone else, no check changes that they wait. */
-      const save = Effect.fnUntraced(function* (
+      const saveCheck = Effect.fnUntraced(function* (
         { id: accountId, misses }: Claimed,
         check: Omit<Parameters<typeof queries.save>[0], "accountId">,
       ) {
@@ -161,7 +161,7 @@ export class HiscoreChecks extends Context.Service<
         minutes: number,
         misses?: number,
       ) {
-        yield* save(claimed, {
+        yield* saveCheck(claimed, {
           nextCheckAt: DateTime.add(yield* DateTime.now, { minutes }),
           ...(misses !== undefined && { misses }),
         });
@@ -172,7 +172,7 @@ export class HiscoreChecks extends Context.Service<
         claimed: Claimed,
         misses: number,
       ) {
-        yield* save(claimed, {
+        yield* saveCheck(claimed, {
           nextCheckAt: ON_HOLD,
           checkedAt: yield* DateTime.now,
           misses,
@@ -186,7 +186,7 @@ export class HiscoreChecks extends Context.Service<
 
       /** The plugin was first, so there was nothing to ask. */
       const leaveToPlugin = (claimed: Claimed, now: DateTime.Utc) =>
-        save(claimed, {
+        saveCheck(claimed, {
           nextCheckAt: DateTime.add(now, { days: WEEKLY }),
           misses: 0,
         });
@@ -210,7 +210,7 @@ export class HiscoreChecks extends Context.Service<
           !hasGained &&
           (planned === null ||
             DateTime.isGreaterThan(planned, DateTime.addDuration(now, EARLY)));
-        yield* save(claimed, {
+        yield* saveCheck(claimed, {
           checkedAt: now,
           xpKnownAt: now,
           misses: 0,
@@ -228,15 +228,15 @@ export class HiscoreChecks extends Context.Service<
       });
 
       /** Why there is no use to ask about someone, if there isn't. */
-      const findObstacle = Effect.fnUntraced(function* (claimed: Claimed) {
+      const findReasonToSkip = Effect.fnUntraced(function* (claimed: Claimed) {
         const { username, updatedAt, totalsDay } = claimed;
         const now = yield* DateTime.now;
         if (isPlaceholderUsername(username)) {
-          yield* save(claimed, { nextCheckAt: null, checkedAt: now });
+          yield* saveCheck(claimed, { nextCheckAt: null, checkedAt: now });
           return "no_name" as const;
         }
         if (claimed.isNameContested) {
-          yield* save(claimed, {
+          yield* saveCheck(claimed, {
             nextCheckAt: DateTime.add(now, { days: WEEKLY }),
             checkedAt: now,
           });
@@ -257,7 +257,7 @@ export class HiscoreChecks extends Context.Service<
         return null;
       });
 
-      const ask = ({ username, accountType }: Claimed) =>
+      const askHiscores = ({ username, accountType }: Claimed) =>
         hiscores
           .find(username, getHiscoreLeaderboardForAccountType(accountType.id))
           .pipe(
@@ -273,10 +273,16 @@ export class HiscoreChecks extends Context.Service<
             ),
           );
 
-      const handle = Effect.fnUntraced(function* (
+      const applyAnswer = Effect.fnUntraced(function* (
         claimed: Claimed,
         answer: Entry | "not_found" | "down",
-        post: (stored: Theirs) => Effect.Effect<unknown>,
+        {
+          startPosting,
+        }: {
+          readonly startPosting: (
+            stored: StoredGains,
+          ) => Effect.Effect<unknown>;
+        },
       ) {
         if (answer === "down") {
           yield* retry(claimed, DOWN_RETRY_MINUTES);
@@ -294,7 +300,7 @@ export class HiscoreChecks extends Context.Service<
         const stored = yield* hiscoreGains.store(claimed, answer);
         if ("activities" in stored) {
           // First, as nobody finds these again when the rest fails.
-          if (stored.activities.length > 0) yield* post(stored);
+          if (stored.activities.length > 0) yield* startPosting(stored);
           yield* planNext(claimed, { hasGained: stored.result === "gained" });
         } else if (stored.result === "synced") {
           yield* leaveToPlugin(claimed, yield* DateTime.now);
@@ -338,7 +344,7 @@ export class HiscoreChecks extends Context.Service<
       ) {
         const questions = yield* Questions.make(trouble.failures);
         const results = yield* Ref.make<ReadonlyArray<Result>>([]);
-        const count = (result: Result) =>
+        const countResult = (result: Result) =>
           Ref.update(results, (results) => [...results, result]);
         const checks = yield* FiberSet.make<void>();
         const posts = yield* FiberSet.make<void>();
@@ -346,9 +352,9 @@ export class HiscoreChecks extends Context.Service<
         const oneAtATime = yield* Semaphore.make(1);
 
         /** The numbers are stored by now, so this may fail. */
-        const post = (
+        const postActivities = (
           { id, username, accountType }: Claimed,
-          { clanName, activities }: Theirs,
+          { clanName, activities }: StoredGains,
         ) =>
           activityMessages
             .post({
@@ -365,26 +371,27 @@ export class HiscoreChecks extends Context.Service<
               (posting) => oneAtATime.withPermit(posting),
             );
 
-        const check = Effect.fnUntraced(function* (claimed: Claimed) {
-          const answer = yield* ask(claimed).pipe(
+        const checkPlayer = Effect.fnUntraced(function* (claimed: Claimed) {
+          const answer = yield* askHiscores(claimed).pipe(
             Effect.onError(() => questions.skipped),
           );
           yield* answer === "down" ? questions.failed : questions.answered;
-          const result = yield* handle(claimed, answer, (stored) =>
-            FiberSet.run(posts, post(claimed, stored)),
-          );
-          yield* count(result);
+          const result = yield* applyAnswer(claimed, answer, {
+            startPosting: (stored) =>
+              FiberSet.run(posts, postActivities(claimed, stored)),
+          });
+          yield* countResult(result);
         });
 
         /** The others go on. The claim runs out, so they get another turn. */
-        const orFail = Effect.catchCause((cause: Cause.Cause<unknown>) =>
+        const countFailure = Effect.catchCause((cause: Cause.Cause<unknown>) =>
           Effect.andThen(
-            count("failed"),
+            countResult("failed"),
             Effect.logError("Checking a player failed", kindOf(cause)),
           ),
         );
 
-        const askAll = Effect.gen(function* () {
+        const startChecks = Effect.gen(function* () {
           const begunAt = yield* Clock.currentTimeMillis;
           // The cron can be a bit early or late.
           const endsAt =
@@ -397,20 +404,23 @@ export class HiscoreChecks extends Context.Service<
             if ((yield* Clock.currentTimeMillis) > endsAt) break;
             const claimed = yield* queries.claim();
             if (Option.isNone(claimed)) break;
-            yield* findObstacle(claimed.value).pipe(
+            yield* findReasonToSkip(claimed.value).pipe(
               Effect.onError(() => questions.skipped),
-              Effect.flatMap((obstacle) =>
-                obstacle === null
-                  ? FiberSet.run(checks, orFail(check(claimed.value)))
-                  : Effect.andThen(questions.skipped, count(obstacle)),
+              Effect.flatMap((reason) =>
+                reason === null
+                  ? FiberSet.run(
+                      checks,
+                      countFailure(checkPlayer(claimed.value)),
+                    )
+                  : Effect.andThen(questions.skipped, countResult(reason)),
               ),
-              orFail,
+              countFailure,
             );
           }
         });
 
         // Whatever breaks from here on, the news of who is stored goes out.
-        yield* askAll.pipe(
+        yield* startChecks.pipe(
           Effect.catchCause((cause) =>
             Effect.logError("Picking players failed", kindOf(cause)),
           ),
@@ -436,7 +446,7 @@ export class HiscoreChecks extends Context.Service<
       }, Effect.scoped);
 
       const run = Effect.gen(function* () {
-        const perMinute = yield* speed;
+        const perMinute = yield* checksPerMinute;
         if (perMinute === 0) return;
         const saved = yield* kv
           .get(PAUSE_KEY, Trouble, { maxAge: "30 seconds" })

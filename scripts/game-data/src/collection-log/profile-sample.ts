@@ -3,7 +3,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { DEFAULT_COLLECTION_LOG_QUANTITY_CAP } from "@runeprofile/runescape";
 
-import { SourceError, failedSource } from "../platform/source-error.ts";
+import { SourceError, asSourceError } from "../platform/source-error.ts";
 
 const SAMPLE_ACCOUNTS = 8000;
 
@@ -66,7 +66,7 @@ const askPscale = Effect.gen(function* () {
     },
     { concurrency: "unbounded" },
   );
-}).pipe(Effect.scoped, failedSource("PlanetScale"));
+}).pipe(Effect.scoped, asSourceError("PlanetScale"));
 
 /** How many of each item players have, from a sample of stored profiles. */
 export const sampleProfiles = Effect.gen(function* () {

@@ -16,7 +16,7 @@ import {
 import { Zip } from "effect/encoding";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
-import { SourceError, failedSource } from "../platform/source-error.ts";
+import { SourceError, asSourceError } from "../platform/source-error.ts";
 
 const SITE = "https://archive.openrs2.org";
 
@@ -92,7 +92,7 @@ export class OpenRs2 extends Context.Service<
         Effect.flatMap(
           HttpClientResponse.schemaBodyJson(Schema.Array(ListedCache)),
         ),
-        failedSource("OpenRS2"),
+        asSourceError("OpenRS2"),
         Effect.map(latestLiveCache),
         Effect.flatMap(
           Option.match({
@@ -126,7 +126,7 @@ export class OpenRs2 extends Context.Service<
               ? Stream.run(body, fs.sink(path.join(store, name)))
               : Effect.void;
           }),
-          failedSource("OpenRS2"),
+          asSourceError("OpenRS2"),
         );
 
         if (!(yield* fs.exists(path.join(store, "main_file_cache.dat2")))) {

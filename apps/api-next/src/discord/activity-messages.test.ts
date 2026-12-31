@@ -43,7 +43,7 @@ interface World {
 }
 
 /** Two channels hear of Alice, and one of them through her clan. */
-const run = <A, E>(
+const withWatchers = <A, E>(
   test: (
     world: World & {
       readonly posted: Array<{ channel: string; contents: Contents }>;
@@ -142,7 +142,7 @@ const watchClan = insert(
 
 describe("a channel hears", () => {
   it.effect("of the players and clans it watches", () =>
-    run(({ send, posted }) =>
+    withWatchers(({ send, posted }) =>
       Effect.gen(function* () {
         yield* watchClan;
         yield* insert(
@@ -167,7 +167,7 @@ describe("a channel hears", () => {
   );
 
   it.effect("nothing when there is nothing it wants", () =>
-    run(({ send, posted, drawn }) =>
+    withWatchers(({ send, posted, drawn }) =>
       Effect.gen(function* () {
         yield* send([]);
         yield* send([levelUp(10)]);
@@ -182,7 +182,7 @@ describe("a channel hears", () => {
   );
 
   it.effect("nothing of someone who comes back after months", () =>
-    run(({ send, looks }) =>
+    withWatchers(({ send, looks }) =>
       Effect.gen(function* () {
         yield* send(levelUps(51));
         assert.lengthOf(looks(), 0);
@@ -195,7 +195,7 @@ describe("a channel hears", () => {
 });
 
 it.effect("one channel that breaks leaves the others alone", () =>
-  run((world) =>
+  withWatchers((world) =>
     Effect.gen(function* () {
       yield* watchClan;
       world.answer = (channel) =>
@@ -211,7 +211,7 @@ it.effect("one channel that breaks leaves the others alone", () =>
 
 describe("cards", () => {
   it.effect("are drawn once for all channels, ten in a message", () =>
-    run(({ send, posted, drawn }) =>
+    withWatchers(({ send, posted, drawn }) =>
       Effect.gen(function* () {
         yield* watchClan;
         yield* insert("supporters", {
@@ -237,7 +237,7 @@ describe("cards", () => {
   );
 
   it.effect("are drawn one at a time, after the message before them", () =>
-    run((world) =>
+    withWatchers((world) =>
       Effect.gen(function* () {
         yield* watchClan;
         let busy = 0;
@@ -261,7 +261,7 @@ describe("cards", () => {
   );
 
   it.effect("that can't be drawn become embeds", () =>
-    run((world) =>
+    withWatchers((world) =>
       Effect.gen(function* () {
         world.draw = () =>
           world.drawn.length === 1 ? Effect.die("A bad model") : Effect.void;
@@ -283,7 +283,7 @@ describe("cards", () => {
   );
 
   it.effect("that take too long become embeds", () =>
-    run((world) =>
+    withWatchers((world) =>
       Effect.gen(function* () {
         world.draw = () => TestClock.adjust("1 second");
         yield* world.send(levelUps(50));
@@ -296,7 +296,7 @@ describe("cards", () => {
   );
 
   it.effect("aren't drawn for a channel that wants embeds", () =>
-    run(({ send, posted, drawn }) =>
+    withWatchers(({ send, posted, drawn }) =>
       Effect.gen(function* () {
         yield* insert("discord_channel_settings", {
           channelId: "player-channel",
@@ -321,7 +321,7 @@ describe("cards", () => {
   );
 
   it.effect("become embeds where images are refused", () =>
-    run((world) =>
+    withWatchers((world) =>
       Effect.gen(function* () {
         world.answer = (_, contents) =>
           hasCards(contents) ? refuseImages : accept;
@@ -351,7 +351,7 @@ describe("a channel that keeps refusing", () => {
   ] as const) {
     it.effect(`is tried once an hour after a day: ${why}`, () => {
       const kv = memoryKv();
-      return run(
+      return withWatchers(
         (world) =>
           Effect.gen(function* () {
             const isTried = Effect.gen(function* () {
@@ -384,7 +384,7 @@ describe("a channel that keeps refusing", () => {
   }
 
   it.effect("starts over once it takes a message", () =>
-    run((world) =>
+    withWatchers((world) =>
       Effect.gen(function* () {
         const no = () => refuse(403, 50001);
         world.answer = no;
@@ -404,7 +404,7 @@ describe("a channel that keeps refusing", () => {
 
   it.effect("gets embeds between the tries when it only refuses images", () => {
     const kv = memoryKv();
-    return run(
+    return withWatchers(
       (world) =>
         Effect.gen(function* () {
           const attempt = Effect.gen(function* () {
@@ -433,7 +433,7 @@ describe("a channel that keeps refusing", () => {
     const put = vi.spyOn(kv.namespace, "put");
     const remove = vi.spyOn(kv.namespace, "delete");
     const count = () => put.mock.calls.length + remove.mock.calls.length;
-    return run(
+    return withWatchers(
       (world) =>
         Effect.gen(function* () {
           world.answer = (_, contents) =>
@@ -456,7 +456,7 @@ describe("a channel that keeps refusing", () => {
 
   it.effect("isn't one when all of Discord is down", () => {
     const kv = memoryKv();
-    return run(
+    return withWatchers(
       (world) =>
         Effect.gen(function* () {
           world.answer = () => refuse(502, null);
@@ -469,7 +469,7 @@ describe("a channel that keeps refusing", () => {
   });
 
   it.effect("doesn't stop the others", () =>
-    run((world) =>
+    withWatchers((world) =>
       Effect.gen(function* () {
         yield* watchClan;
         world.answer = (channel) =>
@@ -485,7 +485,7 @@ describe("a channel that keeps refusing", () => {
 });
 
 it.effect("a KV that is down stops nothing", () =>
-  run(
+  withWatchers(
     (world) =>
       Effect.gen(function* () {
         world.answer = () => refuse(403, 50001);

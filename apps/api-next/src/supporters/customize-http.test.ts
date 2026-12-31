@@ -108,18 +108,24 @@ const logIn = Effect.fnUntraced(function* (name: string, into?: Browser) {
   return browser;
 });
 
-const start = Effect.fnUntraced(function* (browser: Browser, username: string) {
+const startPatreonLogin = Effect.fnUntraced(function* (
+  browser: Browser,
+  username: string,
+) {
   const { body } = yield* browser.post("/customize/patreon/start", {
     username,
   });
   return new URL(body.url).searchParams.get("state");
 });
-const finish = (browser: Browser, state: string | null) =>
+const finishPatreonLogin = (browser: Browser, state: string | null) =>
   browser.post("/customize/patreon/finish", { code: "code", state });
 
 /** Everyone is the same person on Patreon, with the clan tier. */
 const connect = Effect.fnUntraced(function* (browser: Browser, name: string) {
-  return yield* finish(browser, yield* start(browser, name));
+  return yield* finishPatreonLogin(
+    browser,
+    yield* startPatreonLogin(browser, name),
+  );
 });
 
 const patreons = Effect.gen(function* () {
@@ -225,17 +231,32 @@ describe("connecting Patreon", () => {
   it.live("needs an answer that this browser asked for, and once", () =>
     Effect.gen(function* () {
       const attacker = yield* logIn("Bob");
-      const state = yield* start(attacker, "Bob");
+      const state = yield* startPatreonLogin(attacker, "Bob");
       const victim = yield* logIn("Alice");
       const refused = [400, "PatreonStateMismatch"];
-      assert.deepStrictEqual(codeOf(yield* finish(victim, state)), refused);
-      yield* start(victim, "Alice");
-      assert.deepStrictEqual(codeOf(yield* finish(victim, state)), refused);
-      assert.deepStrictEqual(codeOf(yield* finish(victim, "")), refused);
+      assert.deepStrictEqual(
+        codeOf(yield* finishPatreonLogin(victim, state)),
+        refused,
+      );
+      yield* startPatreonLogin(victim, "Alice");
+      assert.deepStrictEqual(
+        codeOf(yield* finishPatreonLogin(victim, state)),
+        refused,
+      );
+      assert.deepStrictEqual(
+        codeOf(yield* finishPatreonLogin(victim, "")),
+        refused,
+      );
       assert.deepStrictEqual(yield* patreons, []);
 
-      assert.strictEqual((yield* finish(attacker, state)).status, 200);
-      assert.deepStrictEqual(codeOf(yield* finish(attacker, state)), refused);
+      assert.strictEqual(
+        (yield* finishPatreonLogin(attacker, state)).status,
+        200,
+      );
+      assert.deepStrictEqual(
+        codeOf(yield* finishPatreonLogin(attacker, state)),
+        refused,
+      );
       assert.deepStrictEqual(yield* patreons, ["Bob"]);
     }).pipe(withPlayers),
   );
@@ -243,9 +264,9 @@ describe("connecting Patreon", () => {
   it.live("stops when they log in to another profile halfway", () =>
     Effect.gen(function* () {
       const browser = yield* logIn("Alice");
-      const state = yield* start(browser, "Alice");
+      const state = yield* startPatreonLogin(browser, "Alice");
       yield* logIn("Bob", browser);
-      const answer = yield* finish(browser, state);
+      const answer = yield* finishPatreonLogin(browser, state);
       assert.deepStrictEqual(codeOf(answer), [400, "PatreonStateMismatch"]);
     }).pipe(withPlayers),
   );

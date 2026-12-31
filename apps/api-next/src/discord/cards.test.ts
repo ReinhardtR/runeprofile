@@ -40,7 +40,7 @@ const HUGE_PLY = new TextEncoder().encode(
   "ply\nformat binary_little_endian 1.0\nelement vertex 400000000\nelement face 1\nend_header\n",
 );
 
-const run = <A, E>(
+const withCards = <A, E>(
   test: Effect.Effect<A, E, Cards>,
   get: (key: string) => Promise<unknown> = async () => null,
 ) =>
@@ -59,10 +59,10 @@ describe("the portrait", () => {
   it.effect("is of the model they synced", () =>
     Effect.gen(function* () {
       const get = vi.fn(async () => fileOf(new Uint8Array(DEFAULT_MODEL)));
-      const portrait = yield* run(portraitOf("Alice"), get);
+      const portrait = yield* withCards(portraitOf("Alice"), get);
       assert.match(portrait, /^data:image\/png;base64,/);
       assert.deepStrictEqual(get.mock.calls.flat(), ["alice"]);
-      assert.strictEqual(portrait, yield* run(portraitOf("Alice")));
+      assert.strictEqual(portrait, yield* withCards(portraitOf("Alice")));
     }),
   );
 
@@ -72,8 +72,8 @@ describe("the portrait", () => {
         throw new Error("R2 is down");
       };
       assert.strictEqual(
-        yield* run(portraitOf("Alice"), broken),
-        yield* run(portraitOf("Alice")),
+        yield* withCards(portraitOf("Alice"), broken),
+        yield* withCards(portraitOf("Alice")),
       );
     }),
   );
@@ -81,14 +81,14 @@ describe("the portrait", () => {
   it.effect("is of someone else when theirs takes too long to read", () =>
     Effect.gen(function* () {
       const portrait = yield* Effect.forkChild(
-        run(portraitOf("Alice"), async () => ({
+        withCards(portraitOf("Alice"), async () => ({
           arrayBuffer: () => Promise.race([]),
         })),
       );
       yield* TestClock.adjust("3 seconds");
       assert.strictEqual(
         yield* Fiber.join(portrait),
-        yield* run(portraitOf("Alice")),
+        yield* withCards(portraitOf("Alice")),
       );
     }),
   );
@@ -101,14 +101,14 @@ describe("the portrait", () => {
   ] as const)("isn't there for a model that %s", ([, model]) =>
     Effect.gen(function* () {
       const get = async () => fileOf(new Uint8Array(model));
-      const exit = yield* Effect.exit(run(portraitOf("Alice"), get));
+      const exit = yield* Effect.exit(withCards(portraitOf("Alice"), get));
       assert.isTrue(Exit.isFailure(exit));
     }),
   );
 });
 
 it.effect("a card shows what someone did, and says it too", () =>
-  run(
+  withCards(
     Effect.gen(function* () {
       const cards = yield* Cards;
       const { png, alt } = yield* cards.draw({

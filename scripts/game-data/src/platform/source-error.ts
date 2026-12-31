@@ -14,7 +14,7 @@ export class SourceError extends Schema.TaggedError<SourceError>()(
   }
 }
 
-export const failedSource =
+export const asSourceError =
   (source: string) =>
   <A, E extends Error, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.mapError(

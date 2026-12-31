@@ -19,9 +19,11 @@ const FILE = "packages/runescape/src/drop-rates.ts";
 /** Fewer items than this share of last time means the wiki gave us bad data. */
 const MIN_COVERAGE = 0.95;
 
-export const checkDropRates = Effect.fn("checkDropRates")(function* (
-  isWriting: boolean,
-) {
+export const checkDropRates = Effect.fn("checkDropRates")(function* ({
+  isWriting,
+}: {
+  readonly isWriting: boolean;
+}) {
   const items = COLLECTION_LOG_ITEM_IDS.map((id) => ({
     id,
     name: COLLECTION_LOG_ITEMS[id] ?? "",

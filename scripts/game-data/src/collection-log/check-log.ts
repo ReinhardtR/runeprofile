@@ -13,7 +13,11 @@ import { copyPasteLog, summarizeLog } from "./summary.ts";
 
 const FILE = "packages/runescape/src/collection-log.ts";
 
-export const checkLog = Effect.fn("checkLog")(function* (isWriting: boolean) {
+export const checkLog = Effect.fn("checkLog")(function* ({
+  isWriting,
+}: {
+  readonly isWriting: boolean;
+}) {
   const changes = compareLog(
     COLLECTION_LOG_TABS,
     COLLECTION_LOG_ITEMS,

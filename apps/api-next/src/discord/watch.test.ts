@@ -18,7 +18,7 @@ const setUp = Effect.gen(function* () {
   /** As in `watch("player add", { rsn: "Alice" })`. */
   const say = (command: string, options: Watch.SubCommand["options"] = {}) => {
     const [name = "", group = ""] = command.split(" ").toReversed();
-    return watch.run({ group, name, channel: CHANNEL, options });
+    return watch.replyTo({ group, name, channel: CHANNEL, options });
   };
 
   const settings = Effect.map(

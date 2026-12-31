@@ -78,7 +78,11 @@ const describeThreshold = ([type, threshold]: readonly [string, number]) => {
   return `- ${labelOf(type)} — minimum ${minimum}`;
 };
 
-const describe = ({ mode, types, thresholds }: ChannelActivityFilters) => {
+const describeFilters = ({
+  mode,
+  types,
+  thresholds,
+}: ChannelActivityFilters) => {
   const minimums = Object.entries(thresholds);
   if (types.length === 0 && minimums.length === 0) {
     return "No activity filters set for this channel. All activity types will be sent.";
@@ -120,7 +124,7 @@ export const make = Effect.gen(function* () {
     return account.value.id;
   });
 
-  const add = Effect.fnUntraced(function* (
+  const addWatch = Effect.fnUntraced(function* (
     watch: Omit<Parameters<typeof queries.addWatch>[0], "id">,
   ) {
     const id = yield* Effect.sync(() => crypto.randomUUID());
@@ -132,7 +136,7 @@ export const make = Effect.gen(function* () {
     return yield* settingsOf(row?.settings);
   });
 
-  const save = (channel: string, settings: DiscordChannelSettings) => {
+  const saveSettings = (channel: string, settings: DiscordChannelSettings) => {
     const stored = toStored(settings);
     return stored
       ? queries.saveSettings({ channel, settings: stored })
@@ -151,14 +155,14 @@ export const make = Effect.gen(function* () {
     ) {
       yield* queries.lockSettings(channel);
       const { settings, reply } = decide(yield* readSettings(channel));
-      if (settings) yield* save(channel, settings);
+      if (settings) yield* saveSettings(channel, settings);
       return reply;
     },
     sql.withTransaction,
     Effect.orDie,
   );
 
-  const list = (mode: ChannelActivityFilters["mode"], reply: string) =>
+  const addToList = (mode: ChannelActivityFilters["mode"], reply: string) =>
     Effect.fnUntraced(function* ({ channel, options }: SubCommand) {
       const { activity } = yield* activityOf(options);
       return yield* changeSettings(channel, (before) => {
@@ -179,7 +183,7 @@ export const make = Effect.gen(function* () {
       add: Effect.fnUntraced(function* ({ channel, options }) {
         const { rsn } = yield* rsnOf(options);
         const target = yield* accountIdOf(rsn);
-        return (yield* add({ channel, type: "player", target }))
+        return (yield* addWatch({ channel, type: "player", target }))
           ? `Added player watch for: ${rsn}`
           : `Already watching player: ${rsn}`;
       }),
@@ -200,7 +204,7 @@ export const make = Effect.gen(function* () {
       add: Effect.fnUntraced(function* ({ channel, options }) {
         const { clan } = yield* clanOf(options);
         const target = clan.toLowerCase();
-        return (yield* add({ channel, type: "clan", target }))
+        return (yield* addWatch({ channel, type: "clan", target }))
           ? `Added clan watch for: ${clan}`
           : `Already watching clan: ${clan}`;
       }),
@@ -218,8 +222,8 @@ export const make = Effect.gen(function* () {
       }),
     },
     filter: {
-      allow: list("allowlist", "Added allow filter for"),
-      block: list("blocklist", "Added block filter for"),
+      allow: addToList("allowlist", "Added allow filter for"),
+      block: addToList("blocklist", "Added block filter for"),
       threshold: Effect.fnUntraced(function* ({ channel, options }) {
         const { activity, value } = yield* thresholdOf(options);
         const label = labelOf(activity);
@@ -256,7 +260,7 @@ export const make = Effect.gen(function* () {
       }),
       list: Effect.fnUntraced(function* ({ channel }) {
         const settings = yield* readSettings(channel);
-        const filters = describe(settings.filters);
+        const filters = describeFilters(settings.filters);
         return hasDefaultFilters(settings)
           ? `This channel uses the default filters.\n\n${filters}`
           : filters;
@@ -265,7 +269,7 @@ export const make = Effect.gen(function* () {
         const { filters } = DEFAULT_CHANNEL_SETTINGS;
         return yield* changeSettings(channel, (before) => ({
           settings: { ...before, filters },
-          reply: `Reset to the default filters.\n\n${describe(filters)}`,
+          reply: `Reset to the default filters.\n\n${describeFilters(filters)}`,
         }));
       }),
       clear: Effect.fnUntraced(function* ({ channel }) {
@@ -289,7 +293,7 @@ export const make = Effect.gen(function* () {
   };
 
   /** Always has a reply, or Discord shows that we didn't answer. */
-  const run = Effect.fn("Watch.run")(
+  const replyTo = Effect.fn("Watch.replyTo")(
     function* (command: SubCommand) {
       const group = Record.get(commands, command.group);
       if (Option.isNone(group)) return "Unknown sub group";
@@ -338,5 +342,5 @@ export const make = Effect.gen(function* () {
     return names.map((name): Suggestion => ({ name, value: name }));
   }, orUndefined("Suggesting"));
 
-  return { run, suggest };
+  return { replyTo, suggest };
 });

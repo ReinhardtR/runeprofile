@@ -95,7 +95,7 @@ export class BossRecords extends Context.Service<
       const activityMessages = yield* ActivityMessages;
       const kv = yield* Kv;
 
-      const save = Effect.fnUntraced(function* (
+      const saveChange = Effect.fnUntraced(function* (
         { id, clanName, bosses }: Owner,
         change: ReturnType<typeof withReported>,
       ) {
@@ -114,7 +114,7 @@ export class BossRecords extends Context.Service<
           player: Owner,
           reported: Reported,
           options: { readonly isResync: boolean },
-        ) => save(player, withReported(player.bosses, reported, options)),
+        ) => saveChange(player, withReported(player.bosses, reported, options)),
       );
 
       /**
@@ -177,7 +177,7 @@ export class BossRecords extends Context.Service<
         killCounts: Numbers,
       ) {
         const player = yield* players.lock(id);
-        const { milestones } = yield* save(
+        const { milestones } = yield* saveChange(
           player,
           withHiscores(player.bosses, killCounts),
         );

@@ -11,21 +11,21 @@ import { Names } from "../names/names.ts";
 import { Players } from "../players/players.ts";
 import {
   ago,
-  check,
+  checkNow,
+  checkRowOf,
   dayAgo,
   insertIdle,
-  later,
+  letDaysPass,
   makeDue,
-  onHold,
-  open,
-  plan,
-  queue,
+  openProfile,
+  planChecks,
   ranked,
-  rowOf,
   runMinute,
-  saved,
-  switchOn,
+  savedPlayer,
+  turnChecksOn,
   waitUntilSecond,
+  whoHasATurn,
+  whoIsOnHold,
 } from "../testing/hiscore-checks.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf } from "../testing/rows.ts";
@@ -45,10 +45,10 @@ describe("a check", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* insertIdle("Example", 3);
-      const before = yield* saved("Example");
+      const before = yield* savedPlayer("Example");
       world.hiscores = ranked({ Attack: 1_500 }, { Zulrah: 40 });
 
-      assert.deepStrictEqual(yield* check("Example"), {
+      assert.deepStrictEqual(yield* checkNow("Example"), {
         gained: 1,
         is_down: false,
       });
@@ -56,7 +56,7 @@ describe("a check", () => {
         world.lookedUp.map(({ name }) => name),
         ["Example"],
       );
-      const after = yield* saved("Example");
+      const after = yield* savedPlayer("Example");
       assert.deepInclude(after, {
         attack: 1_500,
         mining: 2_000,
@@ -70,7 +70,7 @@ describe("a check", () => {
         after.history.map(({ totals }) => totals),
         [[1_000, 2_000]],
       );
-      assert.deepInclude(yield* rowOf("Example"), {
+      assert.deepInclude(yield* checkRowOf("Example"), {
         daysUntilNext: 7,
         misses: 0,
         raisedFrom: yield* dayAgo(3),
@@ -86,12 +86,12 @@ describe("a check", () => {
       yield* insertIdle("Example", 3, ALMOST_99, { clanName: "The Pax" });
       // There is no telling when they trained a skill we have nothing of.
       world.hiscores = ranked({ ...AT_99, Sailing: 14_000_000 });
-      yield* check("Example");
+      yield* checkNow("Example");
 
-      const { events, clanEvents } = yield* saved("Example");
+      const { events, clanEvents } = yield* savedPlayer("Example");
       assert.deepStrictEqual(events, [LEVEL_99]);
       assert.strictEqual(clanEvents, 1);
-      assert.lengthOf((yield* rowOf("Example"))?.activityIds ?? [], 1);
+      assert.lengthOf((yield* checkRowOf("Example"))?.activityIds ?? [], 1);
       assert.lengthOf(world.posted, 1);
       assert.deepInclude(world.posted[0], {
         username: "Example",
@@ -114,8 +114,10 @@ describe("a check", () => {
         confirmedAt: yield* ago(7.002),
       });
       world.hiscores = ranked(AT_99);
-      yield* check("Example");
-      assert.deepStrictEqual((yield* saved("Example")).events, [LEVEL_99]);
+      yield* checkNow("Example");
+      assert.deepStrictEqual((yield* savedPlayer("Example")).events, [
+        LEVEL_99,
+      ]);
     }).pipe(Effect.provide(TestLayer)),
   );
 
@@ -138,11 +140,11 @@ describe("a check", () => {
       });
       world.hiscores = ranked(AT_99, { Zulrah: 505 });
 
-      assert.deepInclude(yield* check("Old", "Renamed", "Killer"), {
+      assert.deepInclude(yield* checkNow("Old", "Renamed", "Killer"), {
         gained: 3,
       });
       for (const name of ["Old", "Renamed", "Killer"]) {
-        assert.deepInclude(yield* saved(name), {
+        assert.deepInclude(yield* savedPlayer(name), {
           attack: 13_034_431,
           kills: { Zulrah: 505 },
           events: [],
@@ -159,7 +161,7 @@ describe("a check", () => {
       yield* insertIdle("Example", 3, ALMOST_99, {
         totalsDay: yield* dayAgo(0),
       });
-      assert.deepInclude(yield* check("Example"), { not_today: 1 });
+      assert.deepInclude(yield* checkNow("Example"), { not_today: 1 });
       assert.lengthOf(world.lookedUp, 0);
       const [row] = yield* sql`select next_check_at::text from hiscore_checks`;
       assert.deepStrictEqual(row, {
@@ -173,18 +175,23 @@ describe("a check", () => {
       const world = yield* World;
       yield* insertIdle("Example", 9, ALMOST_99);
       world.hiscores = ranked(ALMOST_99);
-      assert.deepInclude(yield* check("Example"), { same: 1 });
-      assert.strictEqual((yield* saved("Example")).totalsDay, yield* dayAgo(0));
-      assert.deepInclude(yield* rowOf("Example"), {
+      assert.deepInclude(yield* checkNow("Example"), { same: 1 });
+      assert.strictEqual(
+        (yield* savedPlayer("Example")).totalsDay,
+        yield* dayAgo(0),
+      );
+      assert.deepInclude(yield* checkRowOf("Example"), {
         raisedFrom: null,
         isConfirmed: true,
         hasGained: false,
       });
 
-      yield* later(1);
+      yield* letDaysPass(1);
       world.hiscores = ranked(AT_99);
-      yield* check("Example");
-      assert.deepStrictEqual((yield* saved("Example")).events, [LEVEL_99]);
+      yield* checkNow("Example");
+      assert.deepStrictEqual((yield* savedPlayer("Example")).events, [
+        LEVEL_99,
+      ]);
     }).pipe(Effect.provide(TestLayer)),
   );
 
@@ -200,7 +207,7 @@ describe("a check", () => {
       world.hiscoresOf.set("Less", ranked({ Attack: 5_000, Mining: 1_999 }));
       world.hiscoresOf.set("More", ranked({ Attack: 200_000_000 }));
 
-      assert.deepStrictEqual(yield* check(...names), {
+      assert.deepStrictEqual(yield* checkNow(...names), {
         less_xp: 1,
         too_much_xp: 1,
         name_contested: 2,
@@ -212,21 +219,21 @@ describe("a check", () => {
         ["Less", "More"],
       );
       for (const name of ["Less", "More", "Claimed"]) {
-        assert.deepInclude(yield* saved(name), {
+        assert.deepInclude(yield* savedPlayer(name), {
           attack: 1_000,
           totalsDay: yield* dayAgo(30),
         });
-        assert.deepInclude(yield* rowOf(name), {
+        assert.deepInclude(yield* checkRowOf(name), {
           raisedFrom: null,
           isConfirmed: false,
         });
       }
       // A name can be theirs again without a sync. Opening that page doesn't
       // make it sooner.
-      yield* open("Claimed");
-      assert.strictEqual((yield* rowOf("Claimed"))?.daysUntilNext, 7);
-      assert.deepStrictEqual(yield* queue, ["Claimed", "Claimer"]);
-      assert.deepStrictEqual(yield* onHold, ["Less", "More"]);
+      yield* openProfile("Claimed");
+      assert.strictEqual((yield* checkRowOf("Claimed"))?.daysUntilNext, 7);
+      assert.deepStrictEqual(yield* whoHasATurn, ["Claimed", "Claimer"]);
+      assert.deepStrictEqual(yield* whoIsOnHold, ["Less", "More"]);
     }).pipe(Effect.provide(TestLayer)),
   );
 
@@ -243,7 +250,7 @@ describe("a check", () => {
         )
       `;
       world.hiscores = ranked({ Attack: 1_100 });
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* makeDue("Broken", "Example");
       const { counts, lines } = yield* runMinute;
       assert.deepInclude(counts, { failed: 1, gained: 1 });
@@ -259,9 +266,9 @@ describe("a check", () => {
         accountId: accountIdOf("Example"),
         misses: 5,
       });
-      assert.deepInclude(yield* check("Example"), { synced: 1 });
+      assert.deepInclude(yield* checkNow("Example"), { synced: 1 });
       assert.lengthOf(world.lookedUp, 0);
-      assert.deepInclude(yield* rowOf("Example"), {
+      assert.deepInclude(yield* checkRowOf("Example"), {
         daysUntilNext: 7,
         misses: 0,
         isChecked: false,
@@ -274,12 +281,12 @@ describe("a check", () => {
       const world = yield* World;
       yield* insertIdle("Example", 200);
       world.hiscores = ranked({}, { Zulrah: 900 });
-      assert.deepInclude(yield* check("Example"), { same: 1 });
-      assert.deepInclude(yield* saved("Example"), {
+      assert.deepInclude(yield* checkNow("Example"), { same: 1 });
+      assert.deepInclude(yield* savedPlayer("Example"), {
         kills: { Zulrah: 900 },
         events: [],
       });
-      assert.deepInclude(yield* rowOf("Example"), {
+      assert.deepInclude(yield* checkRowOf("Example"), {
         // They are gone for too long.
         daysUntilNext: null,
         hasGained: false,
@@ -296,16 +303,18 @@ describe("a check", () => {
       world.hiscores = ranked(AT_99);
       // The level is logged after the XP is stored.
       yield* sql`alter table activities rename to activities_off`;
-      assert.deepInclude(yield* check("Example"), { failed: 1 });
+      assert.deepInclude(yield* checkNow("Example"), { failed: 1 });
       yield* sql`alter table activities_off rename to activities`;
-      assert.deepInclude(yield* saved("Example"), {
+      assert.deepInclude(yield* savedPlayer("Example"), {
         attack: 13_000_000,
         totalsDay: yield* dayAgo(3),
         history: [],
       });
 
-      assert.deepInclude(yield* check("Example"), { gained: 1 });
-      assert.deepStrictEqual((yield* saved("Example")).events, [LEVEL_99]);
+      assert.deepInclude(yield* checkNow("Example"), { gained: 1 });
+      assert.deepStrictEqual((yield* savedPlayer("Example")).events, [
+        LEVEL_99,
+      ]);
     }).pipe(Effect.provide(TestLayer)),
   );
 
@@ -323,12 +332,12 @@ describe("a check", () => {
           }),
         ),
       );
-      assert.deepInclude(yield* check("Example"), { not_today: 1 });
-      assert.deepInclude(yield* saved("Example"), {
+      assert.deepInclude(yield* checkNow("Example"), { not_today: 1 });
+      assert.deepInclude(yield* savedPlayer("Example"), {
         attack: 13_000_000,
         kills: { Zulrah: 7 },
       });
-      assert.deepStrictEqual(yield* queue, ["Example"]);
+      assert.deepStrictEqual(yield* whoHasATurn, ["Example"]);
     }).pipe(Effect.provide(TestLayer)),
   );
 
@@ -345,7 +354,7 @@ describe("a check", () => {
       world.hiscores = ranked(AT_99);
       const names = ["One", "Two", "Three"];
       for (const name of names) yield* insertIdle(name, 3, ALMOST_99);
-      yield* check(...names);
+      yield* checkNow(...names);
       assert.lengthOf(world.posted, 3);
       assert.strictEqual(most, 1);
     }).pipe(Effect.provide(TestLayer)),
@@ -357,7 +366,7 @@ describe("a check", () => {
       world.whilePosting = Effect.die(new TypeError("No channel for Example"));
       world.hiscores = ranked(AT_99);
       yield* insertIdle("Example", 3, ALMOST_99);
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* makeDue("Example");
       const { counts, lines } = yield* runMinute;
       assert.deepInclude(counts, { gained: 1 });
@@ -378,9 +387,9 @@ describe("a check", () => {
     });
     const isNoNews = Effect.gen(function* () {
       const world = yield* World;
-      assert.deepInclude(yield* check("Example"), { gained: 1 });
+      assert.deepInclude(yield* checkNow("Example"), { gained: 1 });
       assert.lengthOf(world.posted, 0);
-      assert.deepStrictEqual((yield* saved("Example")).events, []);
+      assert.deepStrictEqual((yield* savedPlayer("Example")).events, []);
     });
     const example = { id: accountIdOf("Example"), username: "Example" };
     const reportKills = Effect.flatMap(BossRecords, (bossRecords) =>
@@ -397,7 +406,7 @@ describe("a check", () => {
         yield* start();
         yield* sync({ ...example, skills: { Attack: 0 } });
         yield* reportKills;
-        yield* later(2);
+        yield* letDaysPass(2);
         yield* isNoNews;
       }).pipe(Effect.provide(TestLayer)),
     );
@@ -406,9 +415,9 @@ describe("a check", () => {
       Effect.gen(function* () {
         const world = yield* start();
         world.hiscoresOf.set("Example", null);
-        yield* check("Example");
+        yield* checkNow("Example");
         yield* reportKills;
-        yield* later(2);
+        yield* letDaysPass(2);
         world.hiscoresOf.set("Example", ranked(AT_99));
         yield* isNoNews;
       }).pipe(Effect.provide(TestLayer)),
@@ -424,7 +433,7 @@ describe("a check", () => {
         });
         const names = yield* Names;
         yield* names.sweepStaleClaims;
-        yield* later(2);
+        yield* letDaysPass(2);
         yield* isNoNews;
       }).pipe(Effect.provide(TestLayer)),
     );
@@ -434,7 +443,7 @@ describe("a check", () => {
         yield* start({ totalsDay: yield* dayAgo(0) });
         const players = yield* Players;
         yield* players.setDefaultClogPage(example.id, "Zulrah");
-        yield* later(2);
+        yield* letDaysPass(2);
         yield* isNoNews;
       }).pipe(Effect.provide(TestLayer)),
     );
@@ -443,10 +452,10 @@ describe("a check", () => {
       Effect.gen(function* () {
         const world = yield* start();
         world.hiscoresOf.set("Example", ranked(ALMOST_99));
-        yield* check("Example");
-        yield* later(2);
+        yield* checkNow("Example");
+        yield* letDaysPass(2);
         world.hiscoresOf.set("Example", ranked(AT_99));
-        yield* check("Example");
+        yield* checkNow("Example");
         assert.lengthOf(world.posted, 1);
       }).pipe(Effect.provide(TestLayer)),
     );
@@ -456,8 +465,8 @@ describe("a check", () => {
         const world = yield* start();
         yield* sync({ ...example, skills: { Attack: 0 } });
         yield* sync({ ...example, skills: ALMOST_99 });
-        yield* later(2);
-        yield* check("Example");
+        yield* letDaysPass(2);
+        yield* checkNow("Example");
         assert.lengthOf(world.posted, 1);
       }).pipe(Effect.provide(TestLayer)),
     );
@@ -472,7 +481,7 @@ describe("a check", () => {
       }
       world.hiscoresOf.set("One", ranked(AT_99));
       world.whilePosting = Effect.sleep("40 seconds");
-      yield* switchOn("3");
+      yield* turnChecksOn("3");
       yield* makeDue("One", "Two", "Three");
       return world;
     });
@@ -545,16 +554,16 @@ describe("a check", () => {
     Effect.gen(function* () {
       yield* insertIdle("Example", 9);
       for (const misses of [1, 2, 3, 4]) {
-        yield* check("Example");
-        assert.strictEqual((yield* rowOf("Example"))?.misses, misses);
-        assert.deepStrictEqual(yield* queue, ["Example"]);
+        yield* checkNow("Example");
+        assert.strictEqual((yield* checkRowOf("Example"))?.misses, misses);
+        assert.deepStrictEqual(yield* whoHasATurn, ["Example"]);
       }
-      yield* check("Example");
-      assert.strictEqual((yield* rowOf("Example"))?.misses, 5);
-      assert.deepStrictEqual(yield* queue, []);
+      yield* checkNow("Example");
+      assert.strictEqual((yield* checkRowOf("Example"))?.misses, 5);
+      assert.deepStrictEqual(yield* whoHasATurn, []);
       // Asked again, for someone who opens the page: one try is enough now.
-      yield* check("Example");
-      assert.deepStrictEqual(yield* queue, []);
+      yield* checkNow("Example");
+      assert.deepStrictEqual(yield* whoHasATurn, []);
     }).pipe(Effect.provide(TestLayer)),
   );
 });
@@ -563,7 +572,7 @@ describe("a skill that they didn't have", () => {
   const start = Effect.gen(function* () {
     const world = yield* World;
     yield* sync({ skills: { Attack: 1_000, Mining: 0 } });
-    yield* later(3);
+    yield* letDaysPass(3);
     return world;
   });
 
@@ -571,8 +580,8 @@ describe("a skill that they didn't have", () => {
     Effect.gen(function* () {
       const world = yield* start;
       world.hiscores = ranked({ Attack: 1_000, Mining: 13_034_431 });
-      assert.deepInclude(yield* check("Me"), { gained: 1 });
-      assert.deepStrictEqual((yield* saved("Me")).events, [
+      assert.deepInclude(yield* checkNow("Me"), { gained: 1 });
+      assert.deepStrictEqual((yield* savedPlayer("Me")).events, [
         { type: "level_up", data: { name: "Mining", level: 99 } },
       ]);
     }).pipe(Effect.provide(TestLayer)),
@@ -583,8 +592,8 @@ describe("a skill that they didn't have", () => {
       const world = yield* start;
       // More than anyone gains in three days, but nobody says they did.
       world.hiscores = ranked({ Attack: 1_000, Sailing: 60_000_000 });
-      assert.deepInclude(yield* check("Me"), { same: 1 });
-      const { events, xp } = yield* saved("Me");
+      assert.deepInclude(yield* checkNow("Me"), { same: 1 });
+      const { events, xp } = yield* savedPlayer("Me");
       assert.deepStrictEqual(events, []);
       assert.include(xp, 60_000_000);
     }).pipe(Effect.provide(TestLayer)),
@@ -594,7 +603,7 @@ describe("a skill that they didn't have", () => {
     Effect.gen(function* () {
       const world = yield* start;
       world.hiscores = ranked({ Attack: 1_000, Mining: 60_000_000 });
-      assert.deepInclude(yield* check("Me"), { too_much_xp: 1 });
+      assert.deepInclude(yield* checkNow("Me"), { too_much_xp: 1 });
     }).pipe(Effect.provide(TestLayer)),
   );
 });
@@ -606,18 +615,18 @@ describe("a sync while the game is loading", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* sync({ skills: ALMOST_99 });
-      yield* later(60);
+      yield* letDaysPass(60);
       yield* sync({ ...LOADING, killCounts: { zulrah: 600 } });
-      assert.deepInclude(yield* saved("Me"), {
+      assert.deepInclude(yield* savedPlayer("Me"), {
         totalsDay: yield* dayAgo(60),
         // The next sync has them again.
         kills: { Zulrah: 5 },
       });
-      yield* later(2);
+      yield* letDaysPass(2);
       // Too much for two days, but not for two months.
       world.hiscores = ranked({ Attack: 100_000_000 });
-      assert.deepInclude(yield* check("Me"), { gained: 1 });
-      assert.deepInclude(yield* saved("Me"), {
+      assert.deepInclude(yield* checkNow("Me"), { gained: 1 });
+      assert.deepInclude(yield* savedPlayer("Me"), {
         attack: 100_000_000,
         events: [],
       });
@@ -628,23 +637,23 @@ describe("a sync while the game is loading", () => {
   it.effect("doesn't end the wait for a sync", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* sync({ skills: { Attack: 1_000, Mining: 2_000 } });
-      yield* later(10);
+      yield* letDaysPass(10);
       world.hiscores = ranked({ Attack: 5_000, Mining: 10 });
-      assert.deepInclude(yield* check("Me"), { less_xp: 1 });
+      assert.deepInclude(yield* checkNow("Me"), { less_xp: 1 });
 
       yield* sync(LOADING);
-      assert.deepStrictEqual(yield* onHold, ["Me"]);
-      yield* later(10);
-      yield* plan;
-      assert.deepStrictEqual(yield* queue, []);
+      assert.deepStrictEqual(yield* whoIsOnHold, ["Me"]);
+      yield* letDaysPass(10);
+      yield* planChecks;
+      assert.deepStrictEqual(yield* whoHasATurn, []);
 
       yield* sync({ skills: { Attack: 1_000, Mining: 2_000 } });
-      assert.deepStrictEqual(yield* onHold, []);
-      yield* later(10);
-      yield* plan;
-      assert.deepStrictEqual(yield* queue, ["Me"]);
+      assert.deepStrictEqual(yield* whoIsOnHold, []);
+      yield* letDaysPass(10);
+      yield* planChecks;
+      assert.deepStrictEqual(yield* whoHasATurn, ["Me"]);
     }).pipe(Effect.provide(TestLayer)),
   );
 
@@ -652,10 +661,10 @@ describe("a sync while the game is loading", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* sync(LOADING);
-      yield* later(3);
+      yield* letDaysPass(3);
       world.hiscores = ranked({ Attack: 200_000_000, Mining: 90_000_000 });
-      assert.deepInclude(yield* check("Me"), { same: 1 });
-      assert.deepInclude(yield* saved("Me"), {
+      assert.deepInclude(yield* checkNow("Me"), { same: 1 });
+      assert.deepInclude(yield* savedPlayer("Me"), {
         attack: 200_000_000,
         events: [],
       });
@@ -676,14 +685,14 @@ describe("hiscores that are down", () => {
   it.effect("aren't asked anymore, and get a pause of 2 minutes", () =>
     Effect.gen(function* () {
       const world = yield* start(20);
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* waitUntilSecond(0);
       assert.deepStrictEqual((yield* runMinute).counts, {
         down: 5,
         is_down: true,
       });
       assert.lengthOf(world.lookedUp, 5);
-      assert.strictEqual((yield* saved("P10")).attack, 1_000);
+      assert.strictEqual((yield* savedPlayer("P10")).attack, 1_000);
 
       yield* waitUntilSecond(0);
       yield* runMinute;
@@ -708,7 +717,7 @@ describe("hiscores that are down", () => {
   it.effect("are found out by two runs together", () =>
     Effect.gen(function* () {
       const world = yield* start(20);
-      yield* switchOn("3");
+      yield* turnChecksOn("3");
       yield* waitUntilSecond(0);
       assert.deepInclude((yield* runMinute).counts, {
         down: 3,
@@ -726,7 +735,7 @@ describe("hiscores that are down", () => {
   it.effect("get no pause after four, also when there was nobody else", () =>
     Effect.gen(function* () {
       const world = yield* start(8);
-      yield* switchOn("4");
+      yield* turnChecksOn("4");
       yield* waitUntilSecond(0);
       yield* runMinute;
       assert.lengthOf(world.lookedUp, 4);
@@ -747,7 +756,7 @@ describe("hiscores that are down", () => {
         world.hiscoresOf.set(name, "down");
       }
       world.hiscoresOf.set("E", ranked({}));
-      assert.deepStrictEqual(yield* check(...names), {
+      assert.deepStrictEqual(yield* checkNow(...names), {
         down: 8,
         same: 1,
         is_down: false,
@@ -760,8 +769,8 @@ describe("hiscores that are down", () => {
       const world = yield* World;
       yield* insertIdle("Example", 9);
       world.hiscores = { skills: { Attack: 5_000 } };
-      assert.deepInclude(yield* check("Example"), { down: 1 });
-      assert.strictEqual((yield* saved("Example")).attack, 1_000);
+      assert.deepInclude(yield* checkNow("Example"), { down: 1 });
+      assert.strictEqual((yield* savedPlayer("Example")).attack, 1_000);
     }).pipe(Effect.provide(TestLayer)),
   );
 });
@@ -769,7 +778,7 @@ describe("hiscores that are down", () => {
 describe("a minute", () => {
   const run = Effect.fnUntraced(function* (second: number, speed = "10") {
     const world = yield* World;
-    yield* switchOn(speed);
+    yield* turnChecksOn(speed);
     yield* waitUntilSecond(second);
     const start = yield* Clock.currentTimeMillis;
     world.lookedUp.length = 0;
@@ -822,7 +831,7 @@ describe("the queue", () => {
       const world = yield* World;
       yield* insertIdle("Example", 9);
       world.hiscores = ranked({});
-      yield* check("Example");
+      yield* checkNow("Example");
       yield* runMinute;
       assert.lengthOf(world.lookedUp, 1);
     }).pipe(Effect.provide(TestLayer)),
@@ -832,13 +841,13 @@ describe("the queue", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* insertIdle("Example", 9);
-      yield* plan;
-      yield* open("Example");
-      assert.deepStrictEqual(yield* queue, []);
+      yield* planChecks;
+      yield* openProfile("Example");
+      assert.deepStrictEqual(yield* whoHasATurn, []);
       yield* makeDue("Example");
       yield* runMinute;
       assert.lengthOf(world.lookedUp, 0);
-      yield* switchOn("fast");
+      yield* turnChecksOn("fast");
       yield* runMinute;
       assert.lengthOf(world.lookedUp, 0);
     }).pipe(Effect.provide(TestLayer)),
@@ -846,7 +855,7 @@ describe("the queue", () => {
 
   it.effect("has supporters, their clan, and who stopped syncing", () =>
     Effect.gen(function* () {
-      yield* switchOn();
+      yield* turnChecksOn();
       const inClan = (clanName: string) => ({ clanName });
       yield* insertIdle("Supporter", 200);
       yield* insertIdle("Early", 200);
@@ -868,8 +877,8 @@ describe("the queue", () => {
         accountId: accountIdOf("Clan supporter"),
         hasFreeClanPerks: true,
       });
-      yield* plan;
-      assert.deepStrictEqual(yield* queue, [
+      yield* planChecks;
+      assert.deepStrictEqual(yield* whoHasATurn, [
         "Clan supporter",
         "Early",
         "Member",
@@ -882,48 +891,48 @@ describe("the queue", () => {
   it.effect("ends 90 days after a sync, also for who just stopped", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* insertIdle("Example", 89.9);
-      yield* plan;
-      const row = yield* rowOf("Example");
+      yield* planChecks;
+      const row = yield* checkRowOf("Example");
       assert.isAtMost(row?.daysUntilNext ?? 90, 0.1);
 
       world.hiscores = ranked({});
       yield* insertIdle("Other", 65);
-      yield* check("Other");
-      assert.strictEqual((yield* rowOf("Other"))?.daysUntilNext, null);
+      yield* checkNow("Other");
+      assert.strictEqual((yield* checkRowOf("Other"))?.daysUntilNext, null);
     }).pipe(Effect.provide(TestLayer)),
   );
 
   it.effect("doesn't change by checks before a turn", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      yield* switchOn();
+      yield* turnChecksOn();
       world.hiscores = ranked({});
       yield* insertIdle("Example", 10);
       yield* insert("supporters", {
         accountId: accountIdOf("Example"),
         patreonTier: "supporter",
       });
-      yield* check("Example");
-      assert.strictEqual((yield* rowOf("Example"))?.daysUntilNext, 7);
+      yield* checkNow("Example");
+      assert.strictEqual((yield* checkRowOf("Example"))?.daysUntilNext, 7);
       for (const daysUntilNext of [5, 3, 1]) {
-        yield* later(1);
-        yield* plan;
-        assert.isBelow((yield* rowOf("Example"))?.daysUntilNext ?? 9, 1);
-        yield* check("Example");
-        yield* later(1);
-        yield* open("Example");
+        yield* letDaysPass(1);
+        yield* planChecks;
+        assert.isBelow((yield* checkRowOf("Example"))?.daysUntilNext ?? 9, 1);
+        yield* checkNow("Example");
+        yield* letDaysPass(1);
+        yield* openProfile("Example");
         yield* runMinute;
         assert.strictEqual(
-          (yield* rowOf("Example"))?.daysUntilNext,
+          (yield* checkRowOf("Example"))?.daysUntilNext,
           daysUntilNext,
         );
       }
       // Its turn, and there was still nothing.
-      yield* later(1);
-      yield* check("Example");
-      assert.strictEqual((yield* rowOf("Example"))?.daysUntilNext, 14);
+      yield* letDaysPass(1);
+      yield* checkNow("Example");
+      assert.strictEqual((yield* checkRowOf("Example"))?.daysUntilNext, 14);
       assert.lengthOf(world.lookedUp, 8);
     }).pipe(Effect.provide(TestLayer)),
   );
@@ -931,17 +940,17 @@ describe("the queue", () => {
   it.effect("has nobody with numbers of someone else, but for a visitor", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* insertIdle("Example", 10);
       yield* insert("supporters", {
         accountId: accountIdOf("Example"),
         patreonTier: "supporter",
       });
       world.hiscores = ranked({ Mining: 1 });
-      yield* check("Example");
+      yield* checkNow("Example");
       for (const days of [1, 1, 1]) {
-        yield* later(days);
-        yield* plan;
+        yield* letDaysPass(days);
+        yield* planChecks;
         yield* runMinute;
       }
       assert.lengthOf(world.lookedUp, 1);
@@ -952,15 +961,18 @@ describe("the queue", () => {
         ranked({ Attack: 1_100 }),
       ] as const) {
         world.hiscores = hiscores;
-        yield* later(1);
-        yield* open("Example");
-        yield* plan;
+        yield* letDaysPass(1);
+        yield* openProfile("Example");
+        yield* planChecks;
         yield* runMinute;
-        assert.deepStrictEqual(yield* onHold, ["Example"]);
-        assert.strictEqual((yield* rowOf("Example"))?.misses, SOMEONE_ELSE);
+        assert.deepStrictEqual(yield* whoIsOnHold, ["Example"]);
+        assert.strictEqual(
+          (yield* checkRowOf("Example"))?.misses,
+          SOMEONE_ELSE,
+        );
       }
       assert.lengthOf(world.lookedUp, 4);
-      assert.strictEqual((yield* saved("Example")).attack, 1_100);
+      assert.strictEqual((yield* savedPlayer("Example")).attack, 1_100);
     }).pipe(Effect.provide(TestLayer)),
   );
 
@@ -969,8 +981,8 @@ describe("the queue", () => {
       const world = yield* World;
       yield* insertIdle("Example", 10);
       world.hiscoresOf.set("Example", ranked({ Mining: 1 }));
-      yield* check("Example");
-      yield* later(1);
+      yield* checkNow("Example");
+      yield* letDaysPass(1);
       return world;
     });
     const syncExample = (skills: { readonly [name: string]: number }) =>
@@ -982,10 +994,13 @@ describe("the queue", () => {
         for (const hiscores of ["down", null] as const) {
           world.hiscoresOf.set("Example", hiscores);
           world.lookedUp.length = 0;
-          yield* later(1);
-          yield* Effect.repeat(Effect.andThen(open("Example"), runMinute), {
-            times: 2,
-          });
+          yield* letDaysPass(1);
+          yield* Effect.repeat(
+            Effect.andThen(openProfile("Example"), runMinute),
+            {
+              times: 2,
+            },
+          );
           assert.lengthOf(world.lookedUp, 1);
         }
       }).pipe(Effect.provide(TestLayer)),
@@ -995,9 +1010,9 @@ describe("the queue", () => {
       Effect.gen(function* () {
         const world = yield* start;
         yield* insertIdle("Other", 10);
-        yield* switchOn("1");
+        yield* turnChecksOn("1");
         yield* makeDue("Other");
-        yield* open("Example");
+        yield* openProfile("Example");
         yield* runMinute;
         assert.strictEqual(world.lookedUp.at(-1)?.name, "Other");
       }).pipe(Effect.provide(TestLayer)),
@@ -1007,24 +1022,24 @@ describe("the queue", () => {
       Effect.gen(function* () {
         yield* start;
         const sql = yield* SqlClient.SqlClient;
-        yield* open("Example");
+        yield* openProfile("Example");
         // Someone took the turn, and never came back.
         yield* sql`update hiscore_checks set next_check_at = now()`;
-        yield* switchOn();
+        yield* turnChecksOn();
         yield* runMinute;
-        assert.deepStrictEqual(yield* onHold, ["Example"]);
+        assert.deepStrictEqual(yield* whoIsOnHold, ["Example"]);
       }).pipe(Effect.provide(TestLayer)),
     );
 
     it.effect("a sync during the turn of a visitor ends the wait", () =>
       Effect.gen(function* () {
         const world = yield* start;
-        yield* open("Example");
+        yield* openProfile("Example");
         world.hiscoresOf.set("Example", "down");
         yield* whenAsked(syncExample({ Attack: 1_500, Mining: 2_000 }));
         yield* runMinute;
-        assert.deepStrictEqual(yield* onHold, []);
-        assert.strictEqual((yield* rowOf("Example"))?.misses, 0);
+        assert.deepStrictEqual(yield* whoIsOnHold, []);
+        assert.strictEqual((yield* checkRowOf("Example"))?.misses, 0);
       }).pipe(Effect.provide(TestLayer)),
     );
 
@@ -1032,16 +1047,16 @@ describe("the queue", () => {
       Effect.gen(function* () {
         yield* start;
         const loading = syncExample({ Attack: 0 });
-        yield* open("Example");
+        yield* openProfile("Example");
         yield* loading;
         yield* runMinute;
-        assert.deepStrictEqual(yield* onHold, ["Example"]);
+        assert.deepStrictEqual(yield* whoIsOnHold, ["Example"]);
 
-        yield* later(2);
-        yield* open("Example");
+        yield* letDaysPass(2);
+        yield* openProfile("Example");
         yield* whenAsked(loading);
         yield* runMinute;
-        assert.deepStrictEqual(yield* onHold, ["Example"]);
+        assert.deepStrictEqual(yield* whoIsOnHold, ["Example"]);
       }).pipe(Effect.provide(TestLayer)),
     );
 
@@ -1056,11 +1071,11 @@ describe("the queue", () => {
         });
         yield* insertIdle("Example", 2, all(1_000));
         world.hiscores = ranked(all(13_100_000));
-        assert.deepInclude(yield* check("Example"), { too_much_xp: 1 });
-        yield* later(4);
-        yield* open("Example");
+        assert.deepInclude(yield* checkNow("Example"), { too_much_xp: 1 });
+        yield* letDaysPass(4);
+        yield* openProfile("Example");
         assert.deepInclude((yield* runMinute).counts, { gained: 1 });
-        assert.deepStrictEqual((yield* saved("Example")).events, []);
+        assert.deepStrictEqual((yield* savedPlayer("Example")).events, []);
         assert.lengthOf(world.posted, 0);
       }).pipe(Effect.provide(TestLayer)),
     );
@@ -1069,39 +1084,39 @@ describe("the queue", () => {
   it.effect("isn't held for who synced before the turn of a visitor", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* insertIdle("Example", 10);
       world.hiscores = ranked({ Mining: 1 });
-      yield* check("Example");
-      yield* later(1);
-      yield* open("Example");
+      yield* checkNow("Example");
+      yield* letDaysPass(1);
+      yield* openProfile("Example");
       yield* sync({ id: accountIdOf("Example"), username: "Example" });
-      yield* later(2);
+      yield* letDaysPass(2);
       yield* runMinute;
       assert.lengthOf(world.lookedUp, 1);
-      assert.deepStrictEqual(yield* onHold, []);
+      assert.deepStrictEqual(yield* whoIsOnHold, []);
     }).pipe(Effect.provide(TestLayer)),
   );
 
   it.effect("tries a supporter who isn't found each day", () =>
     Effect.gen(function* () {
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* insertIdle("Example", 10);
       yield* insert("supporters", {
         accountId: accountIdOf("Example"),
         patreonTier: "supporter",
       });
-      yield* Effect.repeat(check("Example"), { times: 4 });
-      assert.deepStrictEqual(yield* onHold, ["Example"]);
-      yield* later(1);
-      yield* plan;
-      assert.deepStrictEqual(yield* queue, ["Example"]);
+      yield* Effect.repeat(checkNow("Example"), { times: 4 });
+      assert.deepStrictEqual(yield* whoIsOnHold, ["Example"]);
+      yield* letDaysPass(1);
+      yield* planChecks;
+      assert.deepStrictEqual(yield* whoHasATurn, ["Example"]);
     }).pipe(Effect.provide(TestLayer)),
   );
 
   it.effect("gives who was given up on another turn after a sync", () =>
     Effect.gen(function* () {
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* insertIdle("Synced", 9);
       yield* insertIdle("Silent", 9);
       yield* insert("hiscore_checks", {
@@ -1114,35 +1129,35 @@ describe("the queue", () => {
         checkedAt: yield* ago(1),
         misses: 5,
       });
-      yield* plan;
-      assert.deepStrictEqual(yield* queue, ["Synced"]);
-      assert.strictEqual((yield* rowOf("Synced"))?.misses, 0);
+      yield* planChecks;
+      assert.deepStrictEqual(yield* whoHasATurn, ["Synced"]);
+      assert.strictEqual((yield* checkRowOf("Synced"))?.misses, 0);
     }).pipe(Effect.provide(TestLayer)),
   );
 
   it.effect("has whose page is opened, at most once a day", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* insertIdle("Old", 200);
       yield* insertIdle("Fresh", 0.2);
-      yield* open("OLD");
-      yield* open("Fresh");
-      assert.deepStrictEqual(yield* queue, ["Old"]);
+      yield* openProfile("OLD");
+      yield* openProfile("Fresh");
+      assert.deepStrictEqual(yield* whoHasATurn, ["Old"]);
 
       world.hiscores = ranked({});
       yield* runMinute;
-      yield* open("Old");
-      assert.deepStrictEqual(yield* queue, []);
-      yield* later(1);
-      yield* open("Old");
-      assert.deepStrictEqual(yield* queue, ["Old"]);
+      yield* openProfile("Old");
+      assert.deepStrictEqual(yield* whoHasATurn, []);
+      yield* letDaysPass(1);
+      yield* openProfile("Old");
+      assert.deepStrictEqual(yield* whoHasATurn, ["Old"]);
     }).pipe(Effect.provide(TestLayer)),
   );
 
   it.effect("gives all tries again when they synced since", () =>
     Effect.gen(function* () {
-      yield* switchOn();
+      yield* turnChecksOn();
       yield* insertIdle("Synced", 200);
       yield* insertIdle("Silent", 200);
       yield* insert("hiscore_checks", {
@@ -1155,10 +1170,10 @@ describe("the queue", () => {
         checkedAt: yield* ago(100),
         misses: 5,
       });
-      yield* open("Synced");
-      yield* open("Silent");
-      assert.strictEqual((yield* rowOf("Synced"))?.misses, 0);
-      assert.strictEqual((yield* rowOf("Silent"))?.misses, 5);
+      yield* openProfile("Synced");
+      yield* openProfile("Silent");
+      assert.strictEqual((yield* checkRowOf("Synced"))?.misses, 0);
+      assert.strictEqual((yield* checkRowOf("Silent"))?.misses, 5);
     }).pipe(Effect.provide(TestLayer)),
   );
 });

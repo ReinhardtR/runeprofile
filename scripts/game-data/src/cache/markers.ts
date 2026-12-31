@@ -1,7 +1,7 @@
 import { DateTime, Effect, Option, Schema } from "effect";
 
 import { Bucket } from "../platform/bucket.ts";
-import { failedSource } from "../platform/source-error.ts";
+import { asSourceError } from "../platform/source-error.ts";
 
 const FOLDER = "meta";
 
@@ -19,7 +19,7 @@ export const readMarker = Effect.fn("readMarker")(function* (name: string) {
   const key = `${FOLDER}/${name}.json`;
   const text = yield* (yield* Bucket).get(key);
   if (Option.isNone(text)) return {};
-  return yield* fromJson(text.value).pipe(failedSource(`R2 ${key}`));
+  return yield* fromJson(text.value).pipe(asSourceError(`R2 ${key}`));
 });
 
 export const writeMarker = Effect.fn("writeMarker")(function* (

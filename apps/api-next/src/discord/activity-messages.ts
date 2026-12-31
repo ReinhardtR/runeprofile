@@ -171,12 +171,12 @@ export class ActivityMessages extends Context.Service<
           drawn: ReadonlyArray<Card | undefined>,
         ) {
           const count = drawn.filter((card) => card !== undefined).length;
-          const post = discordMessages.post(
+          const postWithCards = discordMessages.post(
             channel,
             embeds.map((embed, i) => drawn[i] ?? embed),
           );
-          if (count === 0) return yield* post;
-          yield* post.pipe(
+          if (count === 0) return yield* postWithCards;
+          yield* postWithCards.pipe(
             Effect.andThen(() => {
               cards += count;
               return refusals.accepted("images");

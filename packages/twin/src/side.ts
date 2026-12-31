@@ -83,7 +83,7 @@ const readAnswer = ({ status, headers, body }: Outcome): Answer => {
     status,
     headers: joined,
     body: TEXT.test(type)
-      ? Sites.read(bytes.toString("utf8"))
+      ? Sites.parseText(bytes.toString("utf8"))
       : Sites.hashOf(bytes),
   };
 };

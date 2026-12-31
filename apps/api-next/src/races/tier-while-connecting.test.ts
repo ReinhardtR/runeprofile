@@ -25,19 +25,19 @@ const withPlayers = <A, E, R>(test: Effect.Effect<A, E, R>) =>
     Effect.provide(TestLayer),
   );
 
-const ask = <A, E, R>(
+const askSupporters = <A, E, R>(
   what: (supporters: Supporters["Service"]) => Effect.Effect<A, E, R>,
 ) =>
   Effect.flatMap(Supporters, (supporters) =>
     Effect.map(asRequest(what(supporters)), ({ answer }) => answer),
   );
 const connect = (name: string) =>
-  ask(({ connect }) =>
-    connect(accountIdOf(name), { userId: "u1", tier: "supporter" }),
+  askSupporters((supporters) =>
+    supporters.connect(accountIdOf(name), { userId: "u1", tier: "supporter" }),
   );
 const hear = (news: Partial<PatronNews>) =>
-  ask(({ hear }) =>
-    hear({
+  askSupporters((supporters) =>
+    supporters.hear({
       userId: "u1",
       tier: "clan",
       name: null,
@@ -93,7 +93,9 @@ describe("a new tier isn't lost while a profile", () => {
       yield* connect("Bob");
       yield* makeSlow("supporters");
       const replacing = yield* Effect.forkChild(
-        ask(({ replace }) => replace(accountIdOf("Carol"), "u1", "Alice")),
+        askSupporters((supporters) =>
+          supporters.replace(accountIdOf("Carol"), "u1", "Alice"),
+        ),
       );
       yield* sleep(200);
       yield* hear({ tier: "clan" });
@@ -114,14 +116,14 @@ it.effect("the daily check doesn't undo who connects during it", () =>
     yield* makeSlow("supporters");
     const connecting = yield* Effect.forkChild(connect("Alice"));
     yield* sleep(200);
-    yield* ask(({ check }) => check);
+    yield* askSupporters((supporters) => supporters.check);
     yield* Fiber.join(connecting);
     // Who logs in at Patreon has the newest there is. The next check decides.
     assert.deepStrictEqual(yield* patreons, [
       "Alice supporter",
       "Bob supporter",
     ]);
-    yield* ask(({ check }) => check);
+    yield* askSupporters((supporters) => supporters.check);
     assert.deepStrictEqual(yield* patreons, ["Alice clan", "Bob clan"]);
   }).pipe(withPlayers),
 );

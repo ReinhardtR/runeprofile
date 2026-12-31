@@ -153,9 +153,10 @@ export class Copies extends Context.Service<
           }),
         );
         const admin = Context.get(context, SqlClient.SqlClient);
-        const run = (statement: string) => admin.unsafe(statement).unprepared;
+        const runStatement = (statement: string) =>
+          admin.unsafe(statement).unprepared;
         const drop = (name: string) =>
-          run(`drop database if exists ${name} with (force)`);
+          runStatement(`drop database if exists ${name} with (force)`);
         const databasesLike = SqlSchema.findAll({
           Request: Schema.String,
           Result: Schema.Struct({ oid: Schema.String, name: Schema.String }),
@@ -181,7 +182,7 @@ export class Copies extends Context.Service<
           // It only gets its name when it's ready.
           const making = `${name}_making`;
           yield* drop(making);
-          yield* run(
+          yield* runStatement(
             `create database ${making} template ${tables}_clean strategy file_copy`,
           );
           yield* Effect.gen(function* () {
@@ -194,7 +195,7 @@ export class Copies extends Context.Service<
               PgClient.layer({ url: Redacted.make(urlOf(making)) }),
             ),
           );
-          yield* run(`alter database ${making} rename to ${name}`);
+          yield* runStatement(`alter database ${making} rename to ${name}`);
           return name;
         });
 
@@ -226,15 +227,17 @@ export class Copies extends Context.Service<
           const n = yield* Ref.updateAndGet(count, (n) => n + 1);
           const name = `twin_run_${process.pid}_${n}`;
           yield* Effect.acquireRelease(
-            run(
+            runStatement(
               `create database ${name} template ${template} strategy file_copy`,
             ),
             () => Effect.orDie(drop(name)),
           );
-          yield* run(
+          yield* runStatement(
             `alter database ${name} set search_path = twin, pg_catalog, public`,
           );
-          yield* run(`alter database ${name} set twin.now = '${time}'`);
+          yield* runStatement(
+            `alter database ${name} set twin.now = '${time}'`,
+          );
           return yield* makeCopy(urlOf(name), name, admin);
         });
         return Copies.of({

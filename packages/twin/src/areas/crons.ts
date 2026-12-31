@@ -3,7 +3,13 @@ import { SqlClient } from "effect/sql";
 
 import type { Area } from "../area.ts";
 import * as Player from "../player.ts";
-import { DEFAULTS, PATREON, type Reply, type Stand, patron } from "../sites.ts";
+import {
+  DEFAULTS,
+  PATREON,
+  type Reply,
+  type StandIn,
+  patron,
+} from "../sites.ts";
 import { Twin } from "../twin.ts";
 
 const DAILY = { cron: "15 4 * * *" };
@@ -66,11 +72,11 @@ const daily = Effect.gen(function* () {
             },
           }
       : DEFAULTS.patreon(question);
-  yield* twin.change({ patreon });
+  yield* twin.changeSites({ patreon });
   yield* twin.send("daily", DAILY);
   yield* twin.later("1 day");
   yield* twin.send("daily, nothing new", DAILY);
-  yield* twin.change({ patreon: () => ({ status: 500, body: "" }) });
+  yield* twin.changeSites({ patreon: () => ({ status: 500, body: "" }) });
   yield* twin.send("daily, Patreon down", DAILY);
 });
 
@@ -88,7 +94,7 @@ const patreonTrouble = Effect.gen(function* () {
     `,
   );
   const members =
-    (reply: Reply): Stand =>
+    (reply: Reply): StandIn =>
     (question) =>
       question.path.endsWith("/members") ? reply : DEFAULTS.patreon(question);
   const list = (data: ReadonlyArray<unknown>, pagination = {}) => ({
@@ -98,7 +104,7 @@ const patreonTrouble = Effect.gen(function* () {
     },
   });
 
-  const troubles: ReadonlyArray<readonly [string, Stand]> = [
+  const troubles: ReadonlyArray<readonly [string, StandIn]> = [
     ["leaves someone out", members(list([], { total: 1, cursors: null }))],
     [
       "stops halfway",
@@ -118,13 +124,13 @@ const patreonTrouble = Effect.gen(function* () {
     ],
   ];
   for (const [what, patreon] of troubles) {
-    yield* twin.change({ patreon });
+    yield* twin.changeSites({ patreon });
     yield* twin.send(`daily, Patreon ${what}`, DAILY);
     yield* twin.later("1 day");
   }
 
   // The saved token is refused, so the one in our settings has to do.
-  yield* twin.change({
+  yield* twin.changeSites({
     patreon: (question) =>
       question.path.endsWith("/token") &&
       JSON.stringify(question.body).includes("refresh_token=refresh")
@@ -134,7 +140,7 @@ const patreonTrouble = Effect.gen(function* () {
   yield* twin.send("daily, a token that is refused", DAILY);
   yield* twin.later("1 day");
   const deleted = patron("gone", []);
-  yield* twin.change({
+  yield* twin.changeSites({
     patreon: members(
       list([
         {
@@ -162,7 +168,10 @@ const names = Effect.gen(function* () {
   );
   yield* twin.send(
     "sync, a taken name",
-    Player.send({ ...Player.syncOf(claimant), username: holder.username }),
+    Player.syncRequest({
+      ...Player.syncOf(claimant),
+      username: holder.username,
+    }),
   );
   yield* twin.send("daily, too soon", DAILY);
   yield* twin.later("40 days");
@@ -215,17 +224,17 @@ const hiscores = Effect.gen(function* () {
       status: 404,
       body: "",
     };
-  yield* twin.change({ hiscores: answer });
+  yield* twin.changeSites({ hiscores: answer });
   yield* twin.send("each minute", EACH_MINUTE);
   yield* twin.later("1 minute");
   yield* twin.send("each minute, who was missing", EACH_MINUTE);
   yield* twin.get("profile", `/profiles/${encodeURIComponent(gains.username)}`);
 
   // The plugin hears of it later, with fewer than the hiscores said.
-  yield* twin.send("sync, behind", Player.send(Player.syncOf(gains)));
+  yield* twin.send("sync, behind", Player.syncRequest(Player.syncOf(gains)));
   yield* twin.send(
     "sync, caught up",
-    Player.send(Player.withProgress(Player.syncOf(gains))),
+    Player.syncRequest(Player.withProgress(Player.syncOf(gains))),
   );
 
   yield* twin.arrange(
@@ -234,11 +243,11 @@ const hiscores = Effect.gen(function* () {
       where account_id <> ${isSomeoneElse.id}
     `,
   );
-  yield* twin.change({ hiscores: () => ({ status: 503, body: "" }) });
+  yield* twin.changeSites({ hiscores: () => ({ status: 503, body: "" }) });
   yield* twin.later("2 days");
   yield* twin.send("each minute, hiscores down", EACH_MINUTE);
   yield* twin.send("each minute, paused", EACH_MINUTE);
-  yield* twin.change({ hiscores: answer });
+  yield* twin.changeSites({ hiscores: answer });
   yield* twin.later("1 hour");
   yield* twin.send("each minute, back", EACH_MINUTE);
 });
@@ -301,22 +310,22 @@ const loading = Effect.gen(function* () {
       Object.keys(today.skills).map((name) => [name, 0]),
     ),
   };
-  yield* twin.send("sync", Player.send(today));
+  yield* twin.send("sync", Player.syncRequest(today));
   yield* twin.later("20 days");
-  yield* twin.send("sync, loading", Player.send(sync));
+  yield* twin.send("sync, loading", Player.syncRequest(sync));
   yield* twin.later("2 days");
   yield* checks.makeDue;
   const { skills, killCounts } = Player.withProgress(today);
   const hiscores = Player.onHiscores(skills, {
     Zulrah: killCounts?.["zulrah"] ?? 0,
   });
-  yield* twin.change({ hiscores });
+  yield* twin.changeSites({ hiscores });
   yield* twin.send("each minute, after a loading sync", EACH_MINUTE);
-  yield* twin.send("sync, loading after a check", Player.send(sync));
+  yield* twin.send("sync, loading after a check", Player.syncRequest(sync));
   yield* twin.later("1 day");
   yield* twin.send(
     "sync, after loading",
-    Player.send(Player.withProgress(today)),
+    Player.syncRequest(Player.withProgress(today)),
   );
   yield* checks.open;
 });
@@ -327,15 +336,15 @@ const strangers = Effect.gen(function* () {
   const player = yield* Player.findQuiet;
   const checks = yield* checksOf(player);
   const today = Player.syncOf(player);
-  yield* twin.send("sync", Player.send(today));
+  yield* twin.send("sync", Player.syncRequest(today));
   yield* twin.later("10 days");
-  yield* twin.change({ hiscores: Player.onHiscores({ Attack: 5 }) });
+  yield* twin.changeSites({ hiscores: Player.onHiscores({ Attack: 5 }) });
   yield* checks.makeDue;
   yield* twin.send("each minute, someone else", EACH_MINUTE);
   yield* checks.open;
   yield* twin.send("each minute, someone else again", EACH_MINUTE);
   yield* twin.send("daily, after someone else", DAILY);
-  yield* twin.send("sync, back", Player.send(today));
+  yield* twin.send("sync, back", Player.syncRequest(today));
   yield* twin.later("10 days");
   yield* twin.send("daily, after they are back", DAILY);
 });
@@ -353,20 +362,20 @@ const untrained = Effect.gen(function* () {
   };
   const trained = { ...skills, Runecraft: 5_000, Sailing: 90_000 };
   const checks = yield* checksOf(player);
-  yield* twin.send("sync, a skill at 0", Player.send(player));
+  yield* twin.send("sync, a skill at 0", Player.syncRequest(player));
   yield* checks.open;
   yield* twin.later("3 days");
   yield* checks.makeDue;
-  yield* twin.change({ hiscores: Player.onHiscores(skills) });
+  yield* twin.changeSites({ hiscores: Player.onHiscores(skills) });
   yield* twin.send("each minute, still at 0", EACH_MINUTE);
   yield* twin.later("3 days");
   yield* checks.makeDue;
-  yield* twin.change({ hiscores: Player.onHiscores(trained) });
+  yield* twin.changeSites({ hiscores: Player.onHiscores(trained) });
   yield* twin.send("each minute, trained since", EACH_MINUTE);
   yield* checks.open;
   yield* twin.send(
     "sync, trained since",
-    Player.send({ ...player, skills: trained }),
+    Player.syncRequest({ ...player, skills: trained }),
   );
   yield* checks.open;
 });
@@ -377,8 +386,8 @@ const between = Effect.gen(function* () {
   const player = yield* Player.findQuiet;
   const checks = yield* checksOf(player);
   const today = Player.syncOf(player);
-  yield* twin.change({ hiscores: Player.onHiscores(today.skills) });
-  yield* twin.send("sync", Player.send(today));
+  yield* twin.changeSites({ hiscores: Player.onHiscores(today.skills) });
+  yield* twin.send("sync", Player.syncRequest(today));
   yield* twin.later("8 days");
   yield* checks.makeDue;
   yield* twin.send("each minute, a turn", EACH_MINUTE);

@@ -23,7 +23,7 @@ export const HiscoresHttp = HttpApiBuilder.group(
     const client = yield* HttpClient.HttpClient;
 
     /** As they come. What we don't know in there goes to the website too. */
-    const read = Effect.fn("Hiscores.read")((
+    const fetchEntry = Effect.fn("Hiscores.fetchEntry")((
       leaderboard: Leaderboard,
       username: string,
     ) => {
@@ -45,7 +45,7 @@ export const HiscoresHttp = HttpApiBuilder.group(
       get: Effect.fnUntraced(function* ({ params: { leaderboard, username } }) {
         yield* addToLog({ username, leaderboard });
         return HttpServerResponse.jsonUnsafe(
-          yield* read(leaderboard, username),
+          yield* fetchEntry(leaderboard, username),
         );
       }),
 
@@ -56,7 +56,7 @@ export const HiscoresHttp = HttpApiBuilder.group(
         const found = yield* Effect.forEach(
           usernames,
           (username) =>
-            read(leaderboard, username).pipe(
+            fetchEntry(leaderboard, username).pipe(
               Effect.catchCause(() => Effect.succeed(null)),
               Effect.map((hiscores) => [username, hiscores] as const),
             ),

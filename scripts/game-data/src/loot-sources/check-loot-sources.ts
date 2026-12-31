@@ -48,9 +48,11 @@ const listSome = (all: ReadonlyArray<string>, max: number) => [
   ...(all.length > max ? [`  ...and ${all.length - max} more`] : []),
 ];
 
-export const checkLootSources = Effect.fn("checkLootSources")(function* (
-  isWriting: boolean,
-) {
+export const checkLootSources = Effect.fn("checkLootSources")(function* ({
+  isWriting,
+}: {
+  readonly isWriting: boolean;
+}) {
   const registries = yield* readRegistries();
   for (const { label, entries } of registries) {
     const { length } = JSON.stringify(Object.fromEntries(entries));

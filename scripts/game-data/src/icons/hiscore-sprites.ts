@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 
 import { GameCache } from "../cache/game-cache.ts";
-import { failedSource } from "../platform/source-error.ts";
+import { asSourceError } from "../platform/source-error.ts";
 
 /** What isn't a boss. The game doesn't have a list of these. */
 export const OTHER_SPRITES: ReadonlyArray<readonly [string, number]> = [
@@ -61,7 +61,7 @@ export const readHiscoreSprites = Effect.fn("readHiscoreSprites")(function* () {
   const rows = yield* (yield* GameCache).rows(BOSSES_TABLE);
   const bosses = yield* Schema.decodeUnknownEffect(Bosses)(
     rows.map(({ columns }) => [columns.get(0), columns.get(1)]),
-  ).pipe(failedSource("Game cache"));
+  ).pipe(asSourceError("Game cache"));
   return [
     ...OTHER_SPRITES,
     ...bosses.map(

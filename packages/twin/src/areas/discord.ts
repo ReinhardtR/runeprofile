@@ -5,7 +5,7 @@ import type { Area } from "../area.ts";
 import * as Player from "../player.ts";
 import { signLikeDiscord } from "../secrets.ts";
 import type { Request } from "../side.ts";
-import type { Stand } from "../sites.ts";
+import type { StandIn } from "../sites.ts";
 import { Twin } from "../twin.ts";
 
 const CHANNEL = "twin-channel";
@@ -80,7 +80,7 @@ const watch = Effect.fnUntraced(function* (
 type Activity = { readonly type: string; readonly data: object };
 
 /** Not a path of the API: see `worker/apps`. The syncs that lead to this are apart. */
-const tell = Effect.fnUntraced(function* (
+const tellDiscord = Effect.fnUntraced(function* (
   what: string,
   player: Pick<Player.Player, "id" | "username" | "accountType" | "clanName">,
   activities: ReadonlyArray<Activity>,
@@ -90,7 +90,7 @@ const tell = Effect.fnUntraced(function* (
   const { id, username, accountType, clanName } = player;
   yield* twin.send(
     `news: ${what}`,
-    Player.post("/news", {
+    Player.postRequest("/news", {
       accountId: id,
       username,
       accountType,
@@ -157,35 +157,39 @@ const players = Effect.gen(function* () {
   const player = yield* Player.findQuiet;
   const rsn = player.username;
   yield* watch("player", "list");
-  yield* tell("nobody listens", player, levels(1));
+  yield* tellDiscord("nobody listens", player, levels(1));
   yield* watch("player", "add", { rsn: rsn.toUpperCase() });
   yield* watch("player", "add", { rsn });
   yield* watch("player", "add", { rsn: "Nobody Here" });
   yield* watch("player", "remove", { rsn: "Nobody Here" });
   yield* watch("player", "list");
-  yield* tell("nothing", player, []);
-  yield* tell("a level", player, levels(1), 1);
+  yield* tellDiscord("nothing", player, []);
+  yield* tellDiscord("a level", player, levels(1), 1);
   yield* watch("player", "remove", { rsn });
   yield* watch("player", "remove", { rsn });
   yield* watch("player", "list");
-  yield* tell("nobody listens", player, levels(1));
+  yield* tellDiscord("nobody listens", player, levels(1));
 });
 
 const clans = Effect.gen(function* () {
   const player = yield* Player.findWatched;
   const clan = player.clanName ?? "";
   yield* watch("clan", "list");
-  yield* tell("who listened already", player, levels(1));
+  yield* tellDiscord("who listened already", player, levels(1));
   yield* watch("clan", "add", { clan });
   yield* watch("clan", "add", { clan: clan.toUpperCase() });
   yield* watch("clan", "add", { clan: "Nobody Here" });
   yield* watch("clan", "list");
-  yield* tell("one more channel", player, levels(1), 2);
-  yield* tell("another clan", { ...player, clanName: "Someone" }, levels(1));
-  yield* tell("no clan", { ...player, clanName: null }, levels(1));
+  yield* tellDiscord("one more channel", player, levels(1), 2);
+  yield* tellDiscord(
+    "another clan",
+    { ...player, clanName: "Someone" },
+    levels(1),
+  );
+  yield* tellDiscord("no clan", { ...player, clanName: null }, levels(1));
   yield* watch("clan", "remove", { clan });
   yield* watch("clan", "list");
-  yield* tell("one channel less", player, levels(1));
+  yield* tellDiscord("one channel less", player, levels(1));
 });
 
 /** A player that only the channel of `watch` hears about. */
@@ -202,7 +206,7 @@ const filters = Effect.gen(function* () {
   // Many cards take longer than we wait here, where the clock stands still.
   yield* watch(null, "format", { format: "embeds" });
   yield* watch("filter", "list");
-  yield* tell("the default filters", player, EVERYTHING, 1);
+  yield* tellDiscord("the default filters", player, EVERYTHING, 1);
   yield* watch("filter", "block", { activity: "level_up" });
   yield* watch("filter", "block", { activity: "level_up" });
   yield* threshold("valuable_drop", "2m");
@@ -212,14 +216,14 @@ const filters = Effect.gen(function* () {
   yield* threshold("quest_completed", "grandmaster");
   yield* threshold("level_up", "0");
   yield* watch("filter", "list");
-  yield* tell("only levels", player, levels(3));
-  yield* tell("too cheap", player, [drop(1_999_999)]);
-  yield* tell("just enough", player, [drop(2_000_000)], 1);
-  yield* tell("everything", player, EVERYTHING, 1);
+  yield* tellDiscord("only levels", player, levels(3));
+  yield* tellDiscord("too cheap", player, [drop(1_999_999)]);
+  yield* tellDiscord("just enough", player, [drop(2_000_000)], 1);
+  yield* tellDiscord("everything", player, EVERYTHING, 1);
   yield* watch("filter", "allow", { activity: "maxed" });
   yield* watch("filter", "allow", { activity: "pet_obtained" });
   yield* watch("filter", "list");
-  yield* tell("what is allowed", player, EVERYTHING, 1);
+  yield* tellDiscord("what is allowed", player, EVERYTHING, 1);
   yield* watch("filter", "remove", { activity: "maxed", filter: "threshold" });
   yield* watch("filter", "remove", { activity: "maxed", filter: "list" });
   yield* watch("filter", "remove", { activity: "pet_obtained" });
@@ -231,7 +235,7 @@ const filters = Effect.gen(function* () {
   yield* watch("filter", "clear");
   yield* watch("filter", "list");
   const pet = { itemId: 13322 };
-  yield* tell(
+  yield* tellDiscord(
     "a pet, and as an item",
     player,
     [
@@ -259,18 +263,18 @@ const everyActivity = Effect.gen(function* () {
   const player = yield* findOurs;
   yield* watch("filter", "clear");
   for (const some of Array.chunksOf(EVERYTHING, 10)) {
-    yield* tell("cards", player, some, 1);
+    yield* tellDiscord("cards", player, some, 1);
   }
   yield* watch(null, "format", { format: "embeds" });
-  yield* tell("embeds", player, EVERYTHING.slice(0, 45), 5);
-  yield* tell("embeds", player, EVERYTHING.slice(45), 1);
+  yield* tellDiscord("embeds", player, EVERYTHING.slice(0, 45), 5);
+  yield* tellDiscord("embeds", player, EVERYTHING.slice(45), 1);
 });
 
 const everyPlayer = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const player = yield* findOurs;
   for (const accountType of Array.range(0, 7)) {
-    yield* tell("account type", { ...player, accountType }, [drop()], 1);
+    yield* tellDiscord("account type", { ...player, accountType }, [drop()], 1);
   }
   const supporters = yield* Player.find(
     sql`exists (
@@ -281,17 +285,17 @@ const everyPlayer = Effect.gen(function* () {
   );
   for (const supporter of supporters) {
     yield* watch("player", "add", { rsn: supporter.username });
-    yield* tell("a supporter", supporter, [drop()], 1);
+    yield* tellDiscord("a supporter", supporter, [drop()], 1);
   }
 });
 
 const manyAtOnce = Effect.gen(function* () {
   const player = yield* findOurs;
-  yield* tell("ten", player, levels(10), 1);
-  yield* tell("eleven", player, levels(11), 2);
-  yield* tell("as many as we post", player, levels(50), 5);
-  yield* tell("too many", player, levels(51));
-  yield* tell("too many small ones", player, [
+  yield* tellDiscord("ten", player, levels(10), 1);
+  yield* tellDiscord("eleven", player, levels(11), 2);
+  yield* tellDiscord("as many as we post", player, levels(50), 5);
+  yield* tellDiscord("too many", player, levels(51));
+  yield* tellDiscord("too many small ones", player, [
     ...Array.makeBy(60, () => level(10)),
     drop(),
   ]);
@@ -310,7 +314,7 @@ const realChannels = Effect.gen(function* () {
   );
   for (const [i, player] of watched.entries()) {
     const some = EVERYTHING.filter((_, j) => j % 15 === i);
-    yield* tell("real channels", player, [...some, drop()]);
+    yield* tellDiscord("real channels", player, [...some, drop()]);
   }
 });
 
@@ -353,11 +357,11 @@ const models = Effect.gen(function* () {
   const put = (model: Uint8Array) =>
     twin.putFile(player.username.toLowerCase(), model, "model/ply");
   yield* put(makeModel(200));
-  yield* tell("their own model", player, levels(2), 1);
+  yield* tellDiscord("their own model", player, levels(2), 1);
   yield* put(makeModel(500));
-  yield* tell("another model", player, levels(2), 1);
+  yield* tellDiscord("another model", player, levels(2), 1);
   yield* put(Buffer.from("not a model"));
-  yield* tell("a broken model", player, levels(2), 1);
+  yield* tellDiscord("a broken model", player, levels(2), 1);
 });
 
 const inTrouble = Effect.gen(function* () {
@@ -365,68 +369,68 @@ const inTrouble = Effect.gen(function* () {
   const player = yield* findOurs;
   const ok = { body: { id: "1" } };
   const refuse = (status: number, body: unknown) =>
-    twin.change({ discord: () => ({ status, body }) });
+    twin.changeSites({ discord: () => ({ status, body }) });
 
   yield* refuse(400, { code: 50035, message: "Invalid Form Body" });
-  yield* tell("invalid", player, levels(12), 2);
+  yield* tellDiscord("invalid", player, levels(12), 2);
   yield* refuse(413, "<html>Too large</html>");
-  yield* tell("too large", player, levels(2), 2);
+  yield* tellDiscord("too large", player, levels(2), 2);
   yield* refuse(401, { code: 0, message: "401: Unauthorized" });
-  yield* tell("another token", player, levels(12), 1);
+  yield* tellDiscord("another token", player, levels(12), 1);
   yield* refuse(502, "x".repeat(2000));
-  yield* tell("down", player, levels(12), 1);
+  yield* tellDiscord("down", player, levels(12), 1);
 
   const limitOnce = (headers: { readonly [name: string]: string }) =>
-    twin.change({
+    twin.changeSites({
       discord: ({ times }) =>
         times % 2 === 1
           ? { status: 429, headers, body: { retry_after: 1 } }
           : ok,
     });
   yield* limitOnce({ "retry-after": "1" });
-  yield* tell("too often", player, levels(12), 4);
+  yield* tellDiscord("too often", player, levels(12), 4);
   yield* limitOnce({ "retry-after": "0.3" });
-  yield* tell("too often, a moment", player, levels(2), 2);
+  yield* tellDiscord("too often, a moment", player, levels(2), 2);
   yield* limitOnce({});
-  yield* tell("too often, who knows how long", player, levels(2), 2);
+  yield* tellDiscord("too often, who knows how long", player, levels(2), 2);
   yield* limitOnce({ "retry-after": "11" });
-  yield* tell("too often, for long", player, levels(12), 1);
-  yield* twin.change({
+  yield* tellDiscord("too often, for long", player, levels(12), 1);
+  yield* twin.changeSites({
     discord: () => ({ status: 429, headers: { "retry-after": "0.2" } }),
   });
-  yield* tell("too often, again and again", player, levels(12), 2);
-  yield* twin.change({ discord: () => ({ ...ok, after: "400 millis" }) });
-  yield* tell("slow", player, levels(12), 2);
+  yield* tellDiscord("too often, again and again", player, levels(12), 2);
+  yield* twin.changeSites({ discord: () => ({ ...ok, after: "400 millis" }) });
+  yield* tellDiscord("slow", player, levels(12), 2);
 });
 
 /** Refuses what it is, for more than a day, and then takes it again. */
-const refusedFor = (what: string, stand: Stand) =>
+const refusedFor = (what: string, stand: StandIn) =>
   Effect.gen(function* () {
     const twin = yield* Twin;
     const player = yield* findOurs;
-    yield* twin.change({ discord: stand });
-    yield* tell(what, player, levels(12), 1);
+    yield* twin.changeSites({ discord: stand });
+    yield* tellDiscord(what, player, levels(12), 1);
     yield* twin.later("10 hours");
-    yield* tell(`${what}, later`, player, levels(1), 1);
+    yield* tellDiscord(`${what}, later`, player, levels(1), 1);
     yield* twin.later("15 hours");
-    yield* tell(`${what}, after a day`, player, levels(1), 1);
-    yield* tell(`${what}, given up`, player, levels(1));
+    yield* tellDiscord(`${what}, after a day`, player, levels(1), 1);
+    yield* tellDiscord(`${what}, given up`, player, levels(1));
     yield* twin.later("59 minutes");
-    yield* tell(`${what}, given up`, player, levels(1));
+    yield* tellDiscord(`${what}, given up`, player, levels(1));
     yield* twin.later("2 minutes");
-    yield* tell(`${what}, once an hour`, player, levels(1), 1);
-    yield* twin.change({ discord: () => ({ body: { id: "1" } }) });
-    yield* tell(`${what}, given up`, player, levels(1));
+    yield* tellDiscord(`${what}, once an hour`, player, levels(1), 1);
+    yield* twin.changeSites({ discord: () => ({ body: { id: "1" } }) });
+    yield* tellDiscord(`${what}, given up`, player, levels(1));
     yield* twin.later("1 hour");
-    yield* tell(`${what}, not anymore`, player, levels(12), 2);
-    yield* tell(`${what}, not anymore`, player, levels(1), 1);
+    yield* tellDiscord(`${what}, not anymore`, player, levels(12), 2);
+    yield* tellDiscord(`${what}, not anymore`, player, levels(1), 1);
   });
 
 const refusing =
-  (code: number, status = 403): Stand =>
+  (code: number, status = 403): StandIn =>
   () => ({ status, body: { code, message: "No" } });
 
-const refusingImages: Stand = (question) =>
+const refusingImages: StandIn = (question) =>
   globalThis.Array.isArray(question.body)
     ? refusing(50013)(question)
     : { body: { id: "1" } };
@@ -469,7 +473,7 @@ const notFromDiscord = Effect.gen(function* () {
     { ...request, body: '{"type":2}' },
     { status: 401 },
   );
-  yield* twin.send("unsigned", Player.post("/discord", { type: 1 }), {
+  yield* twin.send("unsigned", Player.postRequest("/discord", { type: 1 }), {
     status: 401,
   });
   yield* twin.get("someone who comes to look", "/discord");
@@ -488,12 +492,15 @@ const notFromDiscord = Effect.gen(function* () {
   const simulated = { rsn: "Example", activities: [drop()] };
   yield* twin.send(
     "simulate",
-    Player.post("/simulate/discord", { ...simulated, channelId: CHANNEL }),
+    Player.postRequest("/simulate/discord", {
+      ...simulated,
+      channelId: CHANNEL,
+    }),
     { status: 403 },
   );
   yield* twin.send(
     "preview a card",
-    Player.post("/simulate/discord/card-preview", simulated),
+    Player.postRequest("/simulate/discord/card-preview", simulated),
     { status: 403 },
   );
 });

@@ -49,13 +49,13 @@ const inDatabase = <A, E, R>(
 ) =>
   effect.pipe(Effect.provide(Database.layer(Redacted.make(urlOf(database)))));
 
-const run = (statement: string) =>
+const runStatement = (statement: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     return yield* sql.unsafe(statement).unprepared;
   });
 
-const load = Effect.fn("load")(function* (
+const loadTables = Effect.fn("load")(function* (
   directory: string,
   tables: ReadonlyArray<string>,
 ) {
@@ -74,7 +74,7 @@ const load = Effect.fn("load")(function* (
     const all = columns.map((column) => `${column} text`).join(", ");
     const kept = columns.filter((column) => names.has(column));
     if (kept.length === columns.length) {
-      yield* run(
+      yield* runStatement(
         `copy ${table} (${header}) from '${file}' with (format csv, header)`,
       );
       continue;
@@ -82,8 +82,10 @@ const load = Effect.fn("load")(function* (
     // The new tables miss a column that nobody uses.
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        yield* run(`create temp table loaded (${all}) on commit drop`);
-        yield* run(`copy loaded from '${file}' with (format csv, header)`);
+        yield* runStatement(`create temp table loaded (${all}) on commit drop`);
+        yield* runStatement(
+          `copy loaded from '${file}' with (format csv, header)`,
+        );
         const types = yield* sql`
           select column_name, udt_name from information_schema.columns
           where table_name = ${table}
@@ -92,7 +94,7 @@ const load = Effect.fn("load")(function* (
           types.map(([name, type]) => [String(name), String(type)]),
         );
         const values = kept.map((column) => `${column}::${typeOf.get(column)}`);
-        yield* run(
+        yield* runStatement(
           `insert into ${table} (${kept.join(", ")}) select ${values.join(", ")} from loaded`,
         );
       }),
@@ -103,7 +105,7 @@ const load = Effect.fn("load")(function* (
     delete from clan_activities c
     where not exists (select 1 from activities a where a.id = c.activity_id)
   `;
-  yield* run("vacuum analyze");
+  yield* runStatement("vacuum analyze");
 });
 
 const runOldMigrations = Effect.gen(function* () {
@@ -114,7 +116,7 @@ const runOldMigrations = Effect.gen(function* () {
   for (const file of files.filter((name) => name.endsWith(".sql")).sort()) {
     const text = yield* fs.readFileString(path.join(directory, file));
     for (const statement of text.split("--> statement-breakpoint")) {
-      yield* run(statement);
+      yield* runStatement(statement);
     }
   }
 });
@@ -173,8 +175,8 @@ const command = Command.make(
             yield* inDatabase(
               "postgres",
               Effect.andThen(
-                run(`create database ${name}`),
-                run(
+                runStatement(`create database ${name}`),
+                runStatement(
                   `alter database ${name} set session_replication_role = replica`,
                 ),
               ),
@@ -184,17 +186,19 @@ const command = Command.make(
             "old_clean",
             Effect.andThen(
               runOldMigrations,
-              load(tables, [...TABLES, ...OLD_TABLES]),
+              loadTables(tables, [...TABLES, ...OLD_TABLES]),
             ),
           );
           yield* inDatabase(
             "new_clean",
-            Effect.andThen(Migrations.run, load(tables, TABLES)),
+            Effect.andThen(Migrations.run, loadTables(tables, TABLES)),
           );
           for (const name of ["old_clean", "new_clean"]) {
             yield* inDatabase(
               "postgres",
-              run(`alter database ${name} reset session_replication_role`),
+              runStatement(
+                `alter database ${name} reset session_replication_role`,
+              ),
             );
           }
         }
@@ -203,8 +207,8 @@ const command = Command.make(
           yield* inDatabase(
             "postgres",
             Effect.andThen(
-              run(`drop database if exists ${name} with (force)`),
-              run(
+              runStatement(`drop database if exists ${name} with (force)`),
+              runStatement(
                 `create database ${name} template ${name}_clean strategy file_copy`,
               ),
             ),

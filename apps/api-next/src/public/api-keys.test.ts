@@ -13,7 +13,7 @@ import { ApiKeys } from "./api-keys.ts";
 const ADDRESS = "192.0.2.1";
 
 /** Knows "a-key", and has room for one key that isn't in KV. */
-const run = <A, E>(
+const withApiKeys = <A, E>(
   test: Effect.Effect<A, E, ApiKeys>,
   { namespace } = memoryKv(),
 ) => {
@@ -42,7 +42,7 @@ const run = <A, E>(
   );
 };
 
-const find = (key: string) =>
+const findKey = (key: string) =>
   Effect.gen(function* () {
     const keys = yield* ApiKeys;
     const { answer } = yield* asRequest(keys.find(key, ADDRESS));
@@ -53,9 +53,9 @@ describe("a key", () => {
   it.effect.each([{ isFull: true }, { isDown: true }])(
     "is known without KV: %o",
     (problem) =>
-      run(
+      withApiKeys(
         Effect.gen(function* () {
-          assert.isTrue(Option.isSome(yield* find("a-key")));
+          assert.isTrue(Option.isSome(yield* findKey("a-key")));
           assert.isNotEmpty(yield* TestConsole.errorLines);
         }),
         memoryKv(problem),
@@ -63,19 +63,19 @@ describe("a key", () => {
   );
 
   it.effect("only counts as unknown until it is in KV", () =>
-    run(
+    withApiKeys(
       Effect.gen(function* () {
-        yield* find("a-key");
-        assert.isTrue(Option.isSome(yield* find("a-key")));
+        yield* findKey("a-key");
+        assert.isTrue(Option.isSome(yield* findKey("a-key")));
       }),
     ),
   );
 
   it.effect("can't be guessed without end", () =>
-    run(
+    withApiKeys(
       Effect.gen(function* () {
-        assert.isTrue(Option.isNone(yield* find("guess-1")));
-        const error = yield* Effect.flip(find("guess-2"));
+        assert.isTrue(Option.isNone(yield* findKey("guess-1")));
+        const error = yield* Effect.flip(findKey("guess-2"));
         assert.strictEqual(error._tag, "RATE_LIMIT_EXCEEDED");
       }),
     ),

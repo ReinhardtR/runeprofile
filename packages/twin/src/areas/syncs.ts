@@ -41,16 +41,16 @@ const progress = Effect.gen(function* () {
   const twin = yield* Twin;
   const player = yield* Player.findWatched;
   const sync = Player.syncOf(player);
-  yield* twin.send("sync, nothing new", Player.send(sync));
-  yield* twin.send("sync, again", Player.send(sync));
+  yield* twin.send("sync, nothing new", Player.syncRequest(sync));
+  yield* twin.send("sync, again", Player.syncRequest(sync));
   const later = Player.withProgress(sync);
-  yield* twin.send("sync, progress", Player.send(later));
+  yield* twin.send("sync, progress", Player.syncRequest(later));
   yield* visit(player.username);
 
   yield* twin.later("25 hours");
   yield* twin.send(
     "sync, the next day",
-    Player.send({
+    Player.syncRequest({
       ...later,
       eventSource: "LOGOUT",
       skills: { ...later.skills, Fishing: (later.skills["Fishing"] ?? 0) + 5 },
@@ -64,10 +64,19 @@ const olderPlugins = Effect.gen(function* () {
   const player = yield* Player.findWatched;
   const sync = Player.syncOf(player);
   const later = Player.withProgress(sync);
-  yield* twin.send("sync, older", Player.send(Player.inOlderFormat(sync)));
-  yield* twin.send("sync, older", Player.send(Player.inOlderFormat(later)));
+  yield* twin.send(
+    "sync, older",
+    Player.syncRequest(Player.inOlderFormat(sync)),
+  );
+  yield* twin.send(
+    "sync, older",
+    Player.syncRequest(Player.inOlderFormat(later)),
+  );
   yield* visit(player.username);
-  yield* twin.send("sync, oldest", Player.send(Player.inOldestFormat(later)));
+  yield* twin.send(
+    "sync, oldest",
+    Player.syncRequest(Player.inOldestFormat(later)),
+  );
   yield* visit(player.username);
 });
 
@@ -79,15 +88,19 @@ const pickedUp = Effect.gen(function* () {
   const pet = 12921;
   yield* twin.send(
     "sync, items picked up",
-    Player.send({ ...sync, items: {}, itemDeltas: { [item]: 3, 4151: 1 } }),
+    Player.syncRequest({
+      ...sync,
+      items: {},
+      itemDeltas: { [item]: 3, 4151: 1 },
+    }),
   );
   yield* twin.send(
     "sync, a pet",
-    Player.send({ ...sync, items: { ...sync.items, [pet]: 1 } }),
+    Player.syncRequest({ ...sync, items: { ...sync.items, [pet]: 1 } }),
   );
   yield* twin.send(
     "sync, the pet again",
-    Player.send({ ...sync, items: {}, itemDeltas: { [pet]: 1 } }),
+    Player.syncRequest({ ...sync, items: {}, itemDeltas: { [pet]: 1 } }),
   );
   yield* visit(player.username);
 });
@@ -95,9 +108,12 @@ const pickedUp = Effect.gen(function* () {
 const newProfile = Effect.gen(function* () {
   const twin = yield* Twin;
   const sync = yield* newPlayer;
-  yield* twin.send("sync, new", Player.send(sync));
+  yield* twin.send("sync, new", Player.syncRequest(sync));
   yield* visit(NEW_NAME);
-  yield* twin.send("sync, progress", Player.send(Player.withProgress(sync)));
+  yield* twin.send(
+    "sync, progress",
+    Player.syncRequest(Player.withProgress(sync)),
+  );
   yield* visit(NEW_NAME);
   yield* twin.send("delete", {
     method: "DELETE",
@@ -111,20 +127,20 @@ const fakeProfile = Effect.gen(function* () {
   const twin = yield* Twin;
   const sync = yield* newPlayer;
   const at99 = getLevelXpThreshold(99);
-  const fake = Player.send({
+  const fake = Player.syncRequest({
     ...sync,
     skills: Object.fromEntries(
       Object.keys(sync.skills).map((skill) => [skill, at99]),
     ),
   });
-  yield* twin.change({ hiscores: DOWN });
+  yield* twin.changeSites({ hiscores: DOWN });
   yield* twin.send("fake, hiscores down", fake, { status: 500 });
-  yield* twin.change({ hiscores: NOT_FOUND });
+  yield* twin.changeSites({ hiscores: NOT_FOUND });
   for (const time of ["first", "second", "third", "fourth"]) {
     yield* twin.send(`fake, the ${time} time`, fake, { status: 403 });
     yield* twin.later("3 days");
   }
-  yield* twin.send("fake, banned", Player.send(sync), { status: 403 });
+  yield* twin.send("fake, banned", Player.syncRequest(sync), { status: 403 });
 });
 
 const names = Effect.gen(function* () {
@@ -135,7 +151,7 @@ const names = Effect.gen(function* () {
   yield* twin.putFile(one.username.toLowerCase(), Buffer.from("one"), "a/b");
   yield* twin.putFile(two.username.toLowerCase(), Buffer.from("two"), "a/b");
   const sync = (player: Player.Player, username: string) =>
-    Player.send({ ...Player.syncOf(player), username });
+    Player.syncRequest({ ...Player.syncOf(player), username });
 
   // Everybody was here just now, so nobody loses a name.
   yield* twin.arrange(
@@ -148,7 +164,7 @@ const names = Effect.gen(function* () {
   yield* visit(one.username);
   yield* visit(two.username);
 
-  yield* twin.change({
+  yield* twin.changeSites({
     hiscores: Player.onHiscores(Player.syncOf(three).skills),
     wiseOldMan: () => ({
       body: [
@@ -174,17 +190,17 @@ const together = Effect.gen(function* () {
   const sync = Player.syncOf(player);
   const later = Player.withProgress(sync);
   yield* twin.sendTogether("the first sync of the day twice", player.id, [
-    Player.send(sync),
-    Player.send(sync),
+    Player.syncRequest(sync),
+    Player.syncRequest(sync),
   ]);
   yield* twin.sendTogether("the same sync twice", player.id, [
-    Player.send(later),
-    Player.send(later),
+    Player.syncRequest(later),
+    Player.syncRequest(later),
   ]);
   yield* visit(player.username);
   yield* twin.sendTogether("a sync and a drop", player.id, [
-    Player.send(Player.withProgress(later)),
-    Player.post("/profiles/activities", {
+    Player.syncRequest(Player.withProgress(later)),
+    Player.postRequest("/profiles/activities", {
       id: player.id,
       activities: [
         { type: "valuable_drop", data: { itemId: 20997, value: 1.5e9 } },
@@ -195,8 +211,8 @@ const together = Effect.gen(function* () {
 
   const someoneNew = yield* newPlayer;
   yield* twin.sendTogether("a new player twice", someoneNew.id, [
-    Player.send(someoneNew),
-    Player.send(someoneNew),
+    Player.syncRequest(someoneNew),
+    Player.syncRequest(someoneNew),
   ]);
 });
 
@@ -208,34 +224,34 @@ const sitesInTrouble = Effect.gen(function* () {
     (sql) =>
       sql`update boss_records set kill_counts = '{}' where account_id = ${player.id}`,
   );
-  yield* twin.change({ hiscores: DOWN });
-  yield* twin.send("hiscores down", Player.send(sync));
-  yield* twin.send("hiscores down, again", Player.send(sync));
+  yield* twin.changeSites({ hiscores: DOWN });
+  yield* twin.send("hiscores down", Player.syncRequest(sync));
+  yield* twin.send("hiscores down, again", Player.syncRequest(sync));
   yield* twin.later("1 hour");
-  yield* twin.change({ hiscores: NOT_FOUND });
-  yield* twin.send("hiscores, not ranked", Player.send(sync));
+  yield* twin.changeSites({ hiscores: NOT_FOUND });
+  yield* twin.send("hiscores, not ranked", Player.syncRequest(sync));
   yield* twin.later("1 hour");
-  yield* twin.change({
+  yield* twin.changeSites({
     hiscores: Player.onHiscores(sync.skills, { Zulrah: 1234, Vorkath: 7 }),
   });
-  yield* twin.send("hiscores back", Player.send(sync));
-  yield* twin.change({
+  yield* twin.send("hiscores back", Player.syncRequest(sync));
+  yield* twin.changeSites({
     hiscores: Player.onHiscores(sync.skills, { Zulrah: 1500, Vorkath: 8 }),
   });
-  yield* twin.send("hiscores, a milestone", Player.send(sync));
+  yield* twin.send("hiscores, a milestone", Player.syncRequest(sync));
 
-  const drop = Player.post("/profiles/activities", {
+  const drop = Player.postRequest("/profiles/activities", {
     id: player.id,
     activities: [
       { type: "valuable_drop", data: { itemId: 20997, value: 1.5e9 } },
     ],
   });
   const ok = { body: { id: "1" } };
-  yield* twin.change({
+  yield* twin.changeSites({
     discord: () => ({ status: 403, body: { code: 50013, message: "No" } }),
   });
   yield* twin.send("discord refuses", drop, { calls: 1 });
-  yield* twin.change({
+  yield* twin.changeSites({
     discord: () => ({ status: 404, body: { code: 10003, message: "Gone" } }),
   });
   yield* twin.send("discord, no channel", drop, { calls: 1 });
@@ -243,7 +259,7 @@ const sitesInTrouble = Effect.gen(function* () {
   yield* twin.send("discord, still no channel", drop, { calls: 1 });
   yield* twin.send("discord, given up", drop);
   yield* twin.later("2 hours");
-  yield* twin.change({
+  yield* twin.changeSites({
     discord: ({ times }) =>
       times === 1
         ? {
@@ -254,7 +270,7 @@ const sitesInTrouble = Effect.gen(function* () {
         : ok,
   });
   yield* twin.send("discord, too many", drop, { calls: 4 });
-  yield* twin.change({ discord: () => ({ ...ok, after: "300 millis" }) });
+  yield* twin.changeSites({ discord: () => ({ ...ok, after: "300 millis" }) });
   yield* twin.send("discord, slow", drop, { calls: 1 });
   yield* visit(player.username);
 });
@@ -266,7 +282,7 @@ const otherWrites = Effect.gen(function* () {
   const kills = killCounts["zulrah"] ?? 0;
   yield* twin.send(
     "boss records",
-    Player.post("/profiles/boss-records", {
+    Player.postRequest("/profiles/boss-records", {
       id,
       killCounts: { zulrah: (Math.floor(kills / 1000) + 1) * 1000, junk: -5 },
       personalBests: { zulrah: 40.2, "the gauntlet": 500 },
@@ -278,14 +294,17 @@ const otherWrites = Effect.gen(function* () {
   });
   yield* twin.send(
     "drops",
-    Player.post("/profiles/activities", {
+    Player.postRequest("/profiles/activities", {
       id,
       activities: [drop(20997, 1.5e9), drop(4151, 1_600_000)],
     }),
   );
   yield* twin.send(
     "default page",
-    Player.post("/profiles/set-default-clog-page", { id, page: "Zulrah" }),
+    Player.postRequest("/profiles/set-default-clog-page", {
+      id,
+      page: "Zulrah",
+    }),
   );
   const { body } = yield* twin.get(
     "own activities",
@@ -315,7 +334,7 @@ const otherWrites = Effect.gen(function* () {
  */
 const syncBeforeBan = (sync: Player.Sync) =>
   Effect.flatMap(Twin, (twin) =>
-    twin.send("sync, before a ban", Player.send(sync)),
+    twin.send("sync, before a ban", Player.syncRequest(sync)),
   );
 
 const refused = Effect.gen(function* () {
@@ -323,16 +342,22 @@ const refused = Effect.gen(function* () {
   const player = yield* Player.findQuiet;
   const sync = Player.syncOf(player);
   const wrong = { status: 400 };
-  yield* twin.send("no body", Player.send({}), wrong);
-  yield* twin.send("short id", Player.send({ ...sync, id: "short" }), wrong);
+  yield* twin.send("no body", Player.syncRequest({}), wrong);
+  yield* twin.send(
+    "short id",
+    Player.syncRequest({ ...sync, id: "short" }),
+    wrong,
+  );
   yield* twin.send(
     "too much xp",
-    Player.send({ ...sync, skills: { Attack: 200_000_001 } }),
+    Player.syncRequest({ ...sync, skills: { Attack: 200_000_001 } }),
     wrong,
   );
   yield* twin.send(
     "someone unknown",
-    Player.post("/profiles/boss-records", { id: Player.accountId("nobody") }),
+    Player.postRequest("/profiles/boss-records", {
+      id: Player.accountId("nobody"),
+    }),
     { status: 404 },
   );
   yield* syncBeforeBan(sync);
@@ -340,7 +365,7 @@ const refused = Effect.gen(function* () {
     (sql) =>
       sql`insert into bans (account_id, username, reason) values (${player.id}, ${player.username}, 'test')`,
   );
-  yield* twin.send("banned", Player.send(sync), { status: 403 });
+  yield* twin.send("banned", Player.syncRequest(sync), { status: 403 });
 });
 
 const fullResync = Effect.gen(function* () {
@@ -351,7 +376,7 @@ const fullResync = Effect.gen(function* () {
       sql`update accounts set force_resync = true, force_resync_items = true where id = ${player.id}`,
   );
   const sync = Player.withProgress(Player.syncOf(player));
-  yield* twin.send("sync, all of it", Player.send(sync));
+  yield* twin.send("sync, all of it", Player.syncRequest(sync));
   yield* visit(player.username);
 });
 
@@ -359,10 +384,10 @@ const fullResync = Effect.gen(function* () {
 const play = Effect.fnUntraced(function* (kind: string, player: Player.Player) {
   const twin = yield* Twin;
   const sync = Player.syncOf(player);
-  yield* twin.send(`${kind}, nothing new`, Player.send(sync));
+  yield* twin.send(`${kind}, nothing new`, Player.syncRequest(sync));
   const later = Player.withProgress(sync);
-  yield* twin.send(`${kind}, progress`, Player.send(later));
-  yield* twin.send(`${kind}, again`, Player.send(later));
+  yield* twin.send(`${kind}, progress`, Player.syncRequest(later));
+  yield* twin.send(`${kind}, again`, Player.syncRequest(later));
   yield* visit(player.username);
 });
 
@@ -425,19 +450,31 @@ const littleKnown = Effect.gen(function* () {
   const nothing = { items: {}, quests: {}, skills: {}, varps: {}, varbits: {} };
   yield* twin.send(
     "sync, nothing at all",
-    Player.send({ ...sync, ...nothing, killCounts: {}, personalBests: {} }),
+    Player.syncRequest({
+      ...sync,
+      ...nothing,
+      killCounts: {},
+      personalBests: {},
+    }),
   );
   yield* twin.send(
     "sync, only loot",
-    Player.send({ ...sync, ...nothing, itemDeltas: { 4151: 2, 20997: 1 } }),
+    Player.syncRequest({
+      ...sync,
+      ...nothing,
+      itemDeltas: { 4151: 2, 20997: 1 },
+    }),
   );
-  yield* twin.send("sync, everything", Player.send(sync));
+  yield* twin.send("sync, everything", Player.syncRequest(sync));
   yield* twin.send(
     "sync, without a clan",
-    Player.send({ ...sync, clan: { name: "", rank: -1, icon: -1, title: "" } }),
+    Player.syncRequest({
+      ...sync,
+      clan: { name: "", rank: -1, icon: -1, title: "" },
+    }),
   );
   const { clan: _, ...clanless } = sync;
-  yield* twin.send("sync, no word of a clan", Player.send(clanless));
+  yield* twin.send("sync, no word of a clan", Player.syncRequest(clanless));
   yield* visit(player.username);
 });
 
@@ -447,7 +484,7 @@ const badInput = Effect.gen(function* () {
   const sync = Player.syncOf({ id, ...player });
   const nobody = Player.accountId("nobody");
   const wrong = { status: 400 };
-  const sending = (body: object) => Player.send({ ...sync, ...body });
+  const sending = (body: object) => Player.syncRequest({ ...sync, ...body });
   for (const [kind, body] of Object.entries({
     "a long name": { username: "thirteenchars" },
     "a name of markup": { username: "<img=2>" },
@@ -491,20 +528,26 @@ const badInput = Effect.gen(function* () {
   );
   yield* twin.send(
     "too large, records",
-    Player.post("/profiles/boss-records", { id, extra: "x".repeat(33 * 1024) }),
+    Player.postRequest("/profiles/boss-records", {
+      id,
+      extra: "x".repeat(33 * 1024),
+    }),
     { status: 413 },
   );
   yield* twin.send(
     "default page, someone unknown",
-    Player.post("/profiles/set-default-clog-page", { id: nobody, page: "Nex" }),
+    Player.postRequest("/profiles/set-default-clog-page", {
+      id: nobody,
+      page: "Nex",
+    }),
   );
   yield* twin.send(
     "no drops",
-    Player.post("/profiles/activities", { id, activities: [] }),
+    Player.postRequest("/profiles/activities", { id, activities: [] }),
   );
   yield* twin.send(
     "another activity",
-    Player.post("/profiles/activities", {
+    Player.postRequest("/profiles/activities", {
       id,
       activities: [{ type: "level_up", data: { name: "Attack", level: 99 } }],
     }),
@@ -567,7 +610,7 @@ const banned = Effect.gen(function* () {
     (sql) =>
       sql`insert into bans (account_id, username, reason) values (${id}, ${player.username}, 'test')`,
   );
-  yield* twin.send("banned, sync", Player.send(sync), no);
+  yield* twin.send("banned, sync", Player.syncRequest(sync), no);
   for (const [path, body] of [
     ["boss-records", { killCounts: { zulrah: 500_000 } }],
     ["activities", { activities: [] }],
@@ -575,7 +618,7 @@ const banned = Effect.gen(function* () {
   ] as const) {
     yield* twin.send(
       `banned, ${path}`,
-      Player.post(`/profiles/${path}`, { id, ...body }),
+      Player.postRequest(`/profiles/${path}`, { id, ...body }),
       no,
     );
   }
@@ -586,7 +629,7 @@ const banned = Effect.gen(function* () {
       where id = ${id}
     `,
   );
-  yield* twin.send("no longer banned", Player.send(sync));
+  yield* twin.send("no longer banned", Player.syncRequest(sync));
   yield* visit(player.username);
 });
 
@@ -609,13 +652,13 @@ const nameCircle = Effect.gen(function* () {
     yield* twin.putFile(`${username.toLowerCase()}-pet`, file, "a/b");
   }
   const take = (kind: string, player: Player.Player, username: string) =>
-    twin.send(kind, Player.send({ ...Player.syncOf(player), username }));
+    twin.send(kind, Player.syncRequest({ ...Player.syncOf(player), username }));
   yield* take("circle, the first", one, two.username);
   yield* take("circle, the second", two, three.username);
   yield* take("circle, the last", three, one.username);
   yield* take("the same name, in capitals", one, two.username.toUpperCase());
   yield* twin.send("sync, a new player with a taken name", {
-    ...Player.send({
+    ...Player.syncRequest({
       ...Player.syncOf(one),
       id: Player.accountId("twin/new"),
       username: three.username,

@@ -47,7 +47,7 @@ const insertOwner = Effect.fnUntraced(function* (
   });
 });
 
-const read = Effect.gen(function* () {
+const countAndRead = Effect.gen(function* () {
   const eventLeaderboards = yield* EventLeaderboards;
   yield* eventLeaderboards.count;
   const { answer } = yield* asRequest(eventLeaderboards.get);
@@ -69,7 +69,7 @@ describe("the leaderboards of the event", () => {
         reason: "Cheating",
       });
 
-      const { clog, purples } = yield* read;
+      const { clog, purples } = yield* countAndRead;
       assert.deepStrictEqual(
         clog.map(({ username, obtained }) => [username, obtained]),
         [
@@ -103,7 +103,7 @@ describe("the leaderboards of the event", () => {
     Effect.gen(function* () {
       yield* insertOwner("Late", { [BOW]: 1 }, "2026-11-02 00:00:00");
       yield* insertOwner("Zeroth", { [BOW]: 1 }, "2026-11-01 00:00:00");
-      const { clog, purples } = yield* read;
+      const { clog, purples } = yield* countAndRead;
       for (const board of [clog, purples]) {
         assert.deepStrictEqual(
           board.map(({ username }) => username),

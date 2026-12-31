@@ -19,9 +19,11 @@ import { rewriteAchievements } from "./rewrite-achievements.ts";
 
 const FILE = "packages/runescape/src/combat-achievements.ts";
 
-export const checkAchievements = Effect.fn("checkAchievements")(function* (
-  isWriting: boolean,
-) {
+export const checkAchievements = Effect.fn("checkAchievements")(function* ({
+  isWriting,
+}: {
+  readonly isWriting: boolean;
+}) {
   const cached = yield* readCachedAchievements();
   const { tasks, varps } = cached;
   const last = tasks.at(-1);

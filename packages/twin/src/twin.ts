@@ -15,7 +15,7 @@ import { Copies, type Tables } from "./copies.ts";
 import { NewIds, differences, errorsOf } from "./differences.ts";
 import * as Side from "./side.ts";
 import type { Answer, Happened, Play, Request } from "./side.ts";
-import type { Stands } from "./sites.ts";
+import type { StandIns } from "./sites.ts";
 
 export interface Visit {
   readonly kind: string;
@@ -78,7 +78,7 @@ export class Twin extends Context.Service<
     readonly later: (time: Duration.Input) => Effect.Effect<void>;
     readonly now: Effect.Effect<DateTime.Utc>;
     /** Lets other sites answer something else from now on. */
-    readonly change: (stands: Partial<Stands>) => Effect.Effect<void>;
+    readonly changeSites: (stands: Partial<StandIns>) => Effect.Effect<void>;
     /** Changes the data of both without comparing it. */
     readonly arrange: <A, E>(
       change: (sql: SqlClient.SqlClient) => Effect.Effect<A, E>,
@@ -352,7 +352,7 @@ export const layer = (sides: {
           yield* move(time);
         }),
         now: Ref.get(clock),
-        change: (stands) =>
+        changeSites: (stands) =>
           Effect.asVoid(both(({ sites }) => sites.change(stands))),
         arrange: (change) =>
           both(({ copy }) =>

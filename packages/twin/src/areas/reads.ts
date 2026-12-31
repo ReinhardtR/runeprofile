@@ -449,7 +449,7 @@ const ask = (body: string, type = "application/json"): Request => ({
 const hiscores = Effect.gen(function* () {
   const twin = yield* Twin;
   const good = Player.onHiscores({ Attack: 500 }, { Zulrah: 5 });
-  yield* twin.change({
+  yield* twin.changeSites({
     hiscores: (question) => {
       const player = question.query.get("player");
       if (player === "down") return { status: 503, body: "" };

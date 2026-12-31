@@ -48,8 +48,8 @@ export interface Question extends Omit<Call, "status"> {
   readonly times: number;
 }
 /** What a site answers. It has to be the same for both sides. */
-export type Stand = (question: Question) => Reply;
-export type Stands = { readonly [site in Site]: Stand };
+export type StandIn = (question: Question) => Reply;
+export type StandIns = { readonly [site in Site]: StandIn };
 
 export const PATREON = {
   campaign: "14724665",
@@ -77,7 +77,7 @@ const ICON = Buffer.from(
 const NOT_FOUND: Reply = { status: 404, body: "" };
 
 /** What the sites answer when nothing is wrong. */
-export const DEFAULTS: Stands = {
+export const DEFAULTS: StandIns = {
   discord: () => ({ body: { id: "1" } }),
   hiscores: () => NOT_FOUND,
   wiseOldMan: () => ({ body: [] }),
@@ -122,7 +122,7 @@ export const hashOf = (bytes: Uint8Array) =>
   `${bytes.byteLength} bytes ${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}`;
 
 /** JSON as what it says, and other text as it is. */
-export const read = (text: string): unknown => {
+export const parseText = (text: string): unknown => {
   if (!/^\s*[[{]/.test(text)) return text;
   try {
     return JSON.parse(text);
@@ -144,7 +144,7 @@ const readForm = Effect.fnUntraced(function* (body: ArrayBuffer, type: string) {
   );
   return yield* Effect.forEach([...form], ([name, value]) =>
     typeof value === "string"
-      ? Effect.succeed<Part>({ name, type: "text", value: read(value) })
+      ? Effect.succeed<Part>({ name, type: "text", value: parseText(value) })
       : Effect.map(
           Effect.promise(() => value.arrayBuffer()),
           (bytes): Part => ({
@@ -175,7 +175,7 @@ const describe = Effect.fnUntraced(function* (request: Incoming) {
     headers,
     body: isForm
       ? yield* readForm(bytes, type)
-      : read(new TextDecoder().decode(bytes)),
+      : parseText(new TextDecoder().decode(bytes)),
   };
 });
 
@@ -183,7 +183,7 @@ const isKnown = (host: string): host is keyof typeof HOSTS => host in HOSTS;
 
 /** The sites as one side sees them. */
 export const make = Effect.gen(function* () {
-  const stands = yield* Ref.make<Stands>(DEFAULTS);
+  const standIns = yield* Ref.make<StandIns>(DEFAULTS);
   const calls = yield* Ref.make<ReadonlyArray<Call>>([]);
   const times = yield* Ref.make<{ readonly [address: string]: number }>({});
 
@@ -200,7 +200,7 @@ export const make = Effect.gen(function* () {
       ...all,
       [address]: (all[address] ?? 0) + 1,
     }));
-    const reply = (yield* Ref.get(stands))[site]({
+    const reply = (yield* Ref.get(standIns))[site]({
       ...call,
       path: url.pathname,
       query: url.searchParams,
@@ -228,9 +228,9 @@ export const make = Effect.gen(function* () {
   return {
     ask,
     /** Other answers from now on. The other sites go on as before. */
-    change: (changed: Partial<Stands>) =>
+    change: (changed: Partial<StandIns>) =>
       Effect.andThen(
-        Ref.update(stands, (known) => ({ ...known, ...changed })),
+        Ref.update(standIns, (known) => ({ ...known, ...changed })),
         Ref.set(times, {}),
       ),
     /** All calls since the last time this was asked. */

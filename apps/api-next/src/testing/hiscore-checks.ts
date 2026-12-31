@@ -6,7 +6,7 @@ import { insert } from "@runeprofile/database/testing";
 import { xpListOf } from "@runeprofile/domain/player-state";
 import { SKILLS } from "@runeprofile/runescape/skills";
 
-import { HiscoreChecks, SPEED_KEY } from "../hiscores/hiscore-checks.ts";
+import { HiscoreChecks, PER_MINUTE_KEY } from "../hiscores/hiscore-checks.ts";
 import { asRequest } from "./request.ts";
 import { accountIdOf } from "./rows.ts";
 import { World, sleep } from "./world.ts";
@@ -22,9 +22,9 @@ export const ranked = (skills: Numbers, kills: Numbers = {}) => ({
   kills,
 });
 
-export const switchOn = Effect.fnUntraced(function* (perMinute = "240") {
+export const turnChecksOn = Effect.fnUntraced(function* (perMinute = "240") {
   const world = yield* World;
-  world.kv.set(SPEED_KEY, perMinute);
+  world.kv.set(PER_MINUTE_KEY, perMinute);
 });
 
 /** For a column. Days can be parts of one. */
@@ -58,7 +58,7 @@ export const insertIdle = Effect.fnUntraced(function* (
 });
 
 /** As if this much time went by for everything about players but history. */
-export const later = Effect.fnUntraced(function* (days: number) {
+export const letDaysPass = Effect.fnUntraced(function* (days: number) {
   const sql = yield* SqlClient.SqlClient;
   const time = sql`make_interval(secs => ${days * 86_400})`;
   yield* sql`
@@ -126,22 +126,22 @@ export const runMinute = Effect.gen(function* () {
 });
 
 /** Checks them now, whoever else has to wait. */
-export const check = Effect.fnUntraced(function* (
+export const checkNow = Effect.fnUntraced(function* (
   ...names: ReadonlyArray<string>
 ) {
-  yield* switchOn();
+  yield* turnChecksOn();
   yield* makeDue(...names);
   return (yield* runMinute).counts;
 });
 
-export const plan = Effect.flatMap(HiscoreChecks, ({ plan }) => plan);
+export const planChecks = Effect.flatMap(HiscoreChecks, ({ plan }) => plan);
 
-export const open = Effect.fnUntraced(function* (username: string) {
+export const openProfile = Effect.fnUntraced(function* (username: string) {
   const hiscoreChecks = yield* HiscoreChecks;
   yield* asRequest(hiscoreChecks.request(username));
 });
 
-export interface Row {
+export interface CheckRow {
   readonly username: string;
   /** Null when they have no turn. */
   readonly daysUntilNext: number | null;
@@ -154,9 +154,9 @@ export interface Row {
   readonly hasGained: boolean;
 }
 
-export const rows = Effect.gen(function* () {
+export const checkRows = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  return yield* sql<Row>`
+  return yield* sql<CheckRow>`
     select
       username,
       case when isfinite(next_check_at)
@@ -174,23 +174,25 @@ export const rows = Effect.gen(function* () {
   `;
 });
 
-export const rowOf = (username: string) =>
-  Effect.map(rows, (rows) => rows.find((row) => row.username === username));
+export const checkRowOf = (username: string) =>
+  Effect.map(checkRows, (rows) =>
+    rows.find((row) => row.username === username),
+  );
 
 /** Who has a turn, sorted by name. */
-export const queue = Effect.map(rows, (rows) =>
+export const whoHasATurn = Effect.map(checkRows, (rows) =>
   rows.flatMap(({ username, daysUntilNext }) =>
     daysUntilNext === null ? [] : [username],
   ),
 );
 
 /** Who has to sync first, sorted by name. */
-export const onHold = Effect.map(rows, (rows) =>
+export const whoIsOnHold = Effect.map(checkRows, (rows) =>
   rows.flatMap(({ username, isOnHold }) => (isOnHold ? [username] : [])),
 );
 
 /** Everything about a player that a check can change. */
-export const saved = Effect.fnUntraced(function* (username: string) {
+export const savedPlayer = Effect.fnUntraced(function* (username: string) {
   const sql = yield* SqlClient.SqlClient;
   const id = accountIdOf(username);
   const [player] = yield* sql<{

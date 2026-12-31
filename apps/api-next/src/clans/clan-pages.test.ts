@@ -39,7 +39,7 @@ const withClan = <A, E, R>(test: Effect.Effect<A, E, R>) =>
     return yield* test;
   }).pipe(Effect.provide(TestLayer));
 
-const change = Effect.fnUntraced(function* (
+const changeRows = Effect.fnUntraced(function* (
   table: "accounts" | "supporters" | "clan_pages",
   columns: Record<string, unknown>,
   name?: Name,
@@ -50,14 +50,14 @@ const change = Effect.fnUntraced(function* (
   yield* sql`update ${sql(table)} set ${sql.update(columns)}${of}`;
 });
 const setTier = (patreonTier: SupportTier | null) =>
-  change("supporters", { patreonTier });
+  changeRows("supporters", { patreonTier });
 const setStatus = (status: "approved" | "blocked") =>
-  change("clan_pages", { status });
+  changeRows("clan_pages", { status });
 
-const read = (name: Name) =>
+const readPage = (name: Name) =>
   Effect.flatMap(ClanPages, (pages) => pages.customization(accountIdOf(name)));
 
-const save = Effect.fnUntraced(function* (
+const savePage = Effect.fnUntraced(function* (
   name: Name,
   changes: Partial<Changes> = {},
 ) {
@@ -65,7 +65,7 @@ const save = Effect.fnUntraced(function* (
   yield* asRequest(
     pages.save(accountIdOf(name), { links: {}, moves: false, ...changes }),
   );
-  return yield* read(name);
+  return yield* readPage(name);
 });
 
 const publicPage = (clan = "The Pax") =>
@@ -76,8 +76,8 @@ const DISCORD: ClanLinks = { discord: "https://discord.gg/pax" };
 describe("who can change a clan's page", () => {
   it.effect("is only the owner", () =>
     Effect.gen(function* () {
-      assert.strictEqual(yield* tagOf(save("Deputy")), "NotClanEditor");
-      assert.strictEqual((yield* save("Owner")).status, "pending");
+      assert.strictEqual(yield* tagOf(savePage("Deputy")), "NotClanEditor");
+      assert.strictEqual((yield* savePage("Owner")).status, "pending");
     }).pipe(withClan),
   );
 
@@ -89,28 +89,31 @@ describe("who can change a clan's page", () => {
           profiles.account(accountIdOf(name)),
           ({ canCustomizeClan }) => canCustomizeClan,
         );
-      const setEditor = (isClanEditor: boolean) =>
-        change("supporters", { isClanEditor }, "Deputy");
+      const changeDeputy = (columns: { readonly isClanEditor: boolean }) =>
+        changeRows("supporters", columns, "Deputy");
       assert.isTrue(yield* canCustomize("Owner"));
       assert.isFalse(yield* canCustomize("Deputy"));
 
-      yield* setEditor(true);
+      yield* changeDeputy({ isClanEditor: true });
       assert.isTrue(yield* canCustomize("Deputy"));
-      yield* save("Deputy");
+      yield* savePage("Deputy");
       yield* setStatus("approved");
       assert.isNotNull(yield* publicPage());
 
       // It isn't the perks, and it needs a clan.
       yield* setTier(null);
-      assert.strictEqual(yield* tagOf(save("Deputy")), "ClanSupportRequired");
+      assert.strictEqual(
+        yield* tagOf(savePage("Deputy")),
+        "ClanSupportRequired",
+      );
       yield* setTier("clan");
-      yield* setEditor(false);
+      yield* changeDeputy({ isClanEditor: false });
       assert.isNull(yield* publicPage());
-      yield* setEditor(true);
-      yield* change("accounts", { clanName: null });
+      yield* changeDeputy({ isClanEditor: true });
+      yield* changeRows("accounts", { clanName: null });
       assert.isFalse(yield* canCustomize("Deputy"));
-      assert.strictEqual(yield* tagOf(save("Deputy")), "NotClanEditor");
-      assert.isNull((yield* read("Deputy")).clan);
+      assert.strictEqual(yield* tagOf(savePage("Deputy")), "NotClanEditor");
+      assert.isNull((yield* readPage("Deputy")).clan);
     }).pipe(withClan),
   );
 
@@ -120,13 +123,13 @@ describe("who can change a clan's page", () => {
       for (const tier of ["supporter", null] as const) {
         yield* setTier(tier);
         assert.strictEqual(
-          yield* tagOf(save("Owner", { logo: png() })),
+          yield* tagOf(savePage("Owner", { logo: png() })),
           "ClanSupportRequired",
         );
       }
       assert.strictEqual(files.size, 0);
-      yield* change("supporters", { hasFreeClanPerks: true });
-      assert.strictEqual((yield* save("Owner")).status, "pending");
+      yield* changeRows("supporters", { hasFreeClanPerks: true });
+      assert.strictEqual((yield* savePage("Owner")).status, "pending");
     }).pipe(withClan),
   );
 
@@ -145,8 +148,8 @@ describe("who can change a clan's page", () => {
 describe("our approval", () => {
   it.effect("is needed once, and later changes show right away", () =>
     Effect.gen(function* () {
-      assert.isNull((yield* read("Owner")).status);
-      yield* save("Owner", { links: DISCORD });
+      assert.isNull((yield* readPage("Owner")).status);
+      yield* savePage("Owner", { links: DISCORD });
       assert.isNull(yield* publicPage());
 
       yield* setStatus("approved");
@@ -156,7 +159,7 @@ describe("our approval", () => {
         links: DISCORD,
       });
       const links = { twitch: "https://twitch.tv/pax" };
-      const { status } = yield* save("Owner", { links });
+      const { status } = yield* savePage("Owner", { links });
       assert.strictEqual(status, "approved");
       assert.deepStrictEqual((yield* publicPage("the pax"))?.links, links);
     }).pipe(withClan),
@@ -165,12 +168,12 @@ describe("our approval", () => {
   it.effect("is asked for in our Discord once for each clan", () =>
     Effect.gen(function* () {
       const { news } = yield* World;
-      yield* save("Owner");
-      yield* save("Owner");
+      yield* savePage("Owner");
+      yield* savePage("Owner");
       yield* setStatus("approved");
-      yield* save("Owner");
-      yield* change("accounts", { clanName: "Other" });
-      yield* save("Owner");
+      yield* savePage("Owner");
+      yield* changeRows("accounts", { clanName: "Other" });
+      yield* savePage("Owner");
       assert.deepStrictEqual(
         news.map(({ fields }) => fields.map(({ value }) => value)),
         [
@@ -184,49 +187,49 @@ describe("our approval", () => {
   it.effect("doesn't come after we blocked the page", () =>
     Effect.gen(function* () {
       const { files } = yield* World;
-      yield* save("Owner");
+      yield* savePage("Owner");
       yield* setStatus("blocked");
       assert.isNull(yield* publicPage());
       assert.strictEqual(
-        yield* tagOf(save("Owner", { logo: png() })),
+        yield* tagOf(savePage("Owner", { logo: png() })),
         "ClanPageBlocked",
       );
       assert.strictEqual(files.size, 0);
 
       // Not by moving to another clan either.
-      yield* change("accounts", { clanName: "Other" });
-      assert.strictEqual(yield* tagOf(save("Owner")), "ClanPageBlocked");
-      assert.strictEqual((yield* read("Owner")).status, "blocked");
+      yield* changeRows("accounts", { clanName: "Other" });
+      assert.strictEqual(yield* tagOf(savePage("Owner")), "ClanPageBlocked");
+      assert.strictEqual((yield* readPage("Owner")).status, "blocked");
     }).pipe(withClan),
   );
 
   it.effect("is for one clan, so another one needs it again", () =>
     Effect.gen(function* () {
-      yield* save("Owner");
+      yield* savePage("Owner");
       yield* setStatus("approved");
-      yield* change("accounts", { clanName: "THE PAX" });
-      assert.strictEqual((yield* save("Owner")).status, "approved");
+      yield* changeRows("accounts", { clanName: "THE PAX" });
+      assert.strictEqual((yield* savePage("Owner")).status, "approved");
 
-      yield* change("accounts", { clanName: "Other" });
+      yield* changeRows("accounts", { clanName: "Other" });
       assert.isNull(yield* publicPage("Other"));
       assert.isNull(yield* publicPage("The Pax"));
-      assert.isNull((yield* read("Owner")).status);
-      assert.strictEqual((yield* save("Owner")).status, "pending");
+      assert.isNull((yield* readPage("Owner")).status);
+      assert.strictEqual((yield* savePage("Owner")).status, "pending");
       assert.isNull(yield* publicPage("Other"));
     }).pipe(withClan),
   );
 
   it.effect("stays when support or ownership ends and comes back", () =>
     Effect.gen(function* () {
-      yield* save("Owner");
+      yield* savePage("Owner");
       yield* setStatus("approved");
       yield* setTier("supporter");
       assert.isNull(yield* publicPage());
       yield* setTier("clan");
       assert.isNotNull(yield* publicPage());
-      yield* change("accounts", { clanRank: 0 }, "Owner");
+      yield* changeRows("accounts", { clanRank: 0 }, "Owner");
       assert.isNull(yield* publicPage());
-      yield* change("accounts", { clanRank: 126 }, "Owner");
+      yield* changeRows("accounts", { clanRank: 126 }, "Owner");
       assert.isNotNull(yield* publicPage());
     }).pipe(withClan),
   );
@@ -249,9 +252,9 @@ describe("our approval", () => {
 describe("two profiles on one Patreon", () => {
   // The deputy has a clan of their own.
   const withShared = <A, E, R>(test: Effect.Effect<A, E, R>) =>
-    change("supporters", { patreonUserId: "u1" }).pipe(
+    changeRows("supporters", { patreonUserId: "u1" }).pipe(
       Effect.andThen(
-        change("accounts", { clanName: "Second", clanRank: 126 }, "Deputy"),
+        changeRows("accounts", { clanName: "Second", clanRank: 126 }, "Deputy"),
       ),
       Effect.andThen(test),
       withClan,
@@ -291,22 +294,22 @@ describe("two profiles on one Patreon", () => {
   it.effect("get one clan page, which can move", () =>
     Effect.gen(function* () {
       const { files } = yield* World;
-      const start = yield* read("Deputy");
+      const start = yield* readPage("Deputy");
       assert.isTrue(start.hasClanPerks);
       assert.isNull(start.elsewhere);
       assert.deepStrictEqual(start.patreon?.otherProfiles, ["Owner"]);
-      assert.isTrue((yield* save("Owner", { links: DISCORD })).isCovered);
+      assert.isTrue((yield* savePage("Owner", { links: DISCORD })).isCovered);
       yield* setStatus("approved");
 
-      assert.strictEqual((yield* read("Deputy")).elsewhere, "Owner");
+      assert.strictEqual((yield* readPage("Deputy")).elsewhere, "Owner");
       assert.strictEqual(
-        yield* tagOf(save("Deputy", { logo: png() })),
+        yield* tagOf(savePage("Deputy", { logo: png() })),
         "ClanPageElsewhere",
       );
       assert.strictEqual(files.size, 0);
       assert.isNotNull(yield* publicPage());
 
-      const moved = yield* save("Deputy", { moves: true });
+      const moved = yield* savePage("Deputy", { moves: true });
       assert.deepStrictEqual(
         [moved.status, moved.elsewhere],
         ["pending", null],
@@ -316,7 +319,7 @@ describe("two profiles on one Patreon", () => {
       assert.isNotNull(yield* publicPage("Second"));
 
       // And back. It was approved before, so it shows right away.
-      const { status, isCovered, elsewhere } = yield* read("Owner");
+      const { status, isCovered, elsewhere } = yield* readPage("Owner");
       assert.deepStrictEqual(
         { status, isCovered, elsewhere },
         {
@@ -325,7 +328,7 @@ describe("two profiles on one Patreon", () => {
           elsewhere: "Deputy",
         },
       );
-      yield* save("Owner", { links: DISCORD, moves: true });
+      yield* savePage("Owner", { links: DISCORD, moves: true });
       assert.isNotNull(yield* publicPage());
       assert.isNull(yield* publicPage("Second"));
     }).pipe(withShared),
@@ -344,12 +347,12 @@ describe("two profiles on one Patreon", () => {
       assert.isNotNull(yield* publicPage());
       yield* disconnect("Owner");
       assert.isNull(yield* publicPage());
-      const { isCovered, elsewhere } = yield* read("Deputy");
+      const { isCovered, elsewhere } = yield* readPage("Deputy");
       assert.deepStrictEqual([isCovered, elsewhere], [false, null]);
-      yield* save("Deputy");
+      yield* savePage("Deputy");
       assert.isNotNull(yield* publicPage("Second"));
       // The database holds the line too.
-      const both = change("supporters", {
+      const both = changeRows("supporters", {
         patreonUserId: "u1",
         hasPatreonClanPage: true,
       });
@@ -359,24 +362,24 @@ describe("two profiles on one Patreon", () => {
 
   it.effect("leave it for the other one with free clan perks", () =>
     Effect.gen(function* () {
-      const setFree = (hasFreeClanPerks: boolean) =>
-        change("supporters", { hasFreeClanPerks }, "Owner");
+      const changeOwner = (columns: { readonly hasFreeClanPerks: boolean }) =>
+        changeRows("supporters", columns, "Owner");
       const bothShow = Effect.gen(function* () {
         assert.isNotNull(yield* publicPage());
         assert.isNotNull(yield* publicPage("Second"));
       });
       yield* insertPages;
-      yield* setFree(true);
+      yield* changeOwner({ hasFreeClanPerks: true });
       yield* connect("Owner");
       yield* connect("Deputy");
       yield* bothShow;
 
       // Or don't keep it, when they were given later.
       yield* disconnect("Deputy");
-      yield* setFree(false);
+      yield* changeOwner({ hasFreeClanPerks: false });
       yield* connect("Owner");
       assert.deepStrictEqual(yield* covered, ["Owner"]);
-      yield* setFree(true);
+      yield* changeOwner({ hasFreeClanPerks: true });
       yield* connect("Deputy");
       yield* bothShow;
     }).pipe(withShared),
@@ -384,10 +387,10 @@ describe("two profiles on one Patreon", () => {
 
   it.effect("can each save one when one of them has it for free", () =>
     Effect.gen(function* () {
-      yield* save("Owner");
-      yield* change("supporters", { hasFreeClanPerks: true }, "Owner");
-      assert.isNull((yield* read("Deputy")).elsewhere);
-      yield* save("Deputy");
+      yield* savePage("Owner");
+      yield* changeRows("supporters", { hasFreeClanPerks: true }, "Owner");
+      assert.isNull((yield* readPage("Deputy")).elsewhere);
+      yield* savePage("Deputy");
       yield* setStatus("approved");
       assert.isNotNull(yield* publicPage());
       assert.isNotNull(yield* publicPage("Second"));
@@ -400,7 +403,7 @@ describe("pictures", () => {
   it.effect("are saved, kept, replaced and taken off", () =>
     Effect.gen(function* () {
       const { files } = yield* World;
-      const first = yield* save("Owner", { logo: png(), banner: jpeg() });
+      const first = yield* savePage("Owner", { logo: png(), banner: jpeg() });
       const { logo, banner } = first.page;
       assert.match(String(logo), /^[\da-f-]{36}\.png$/);
       assert.match(String(banner), /^[\da-f-]{36}\.jpg$/);
@@ -408,9 +411,9 @@ describe("pictures", () => {
         [...files.keys()],
         [`clan-images/${logo}`, `clan-images/${banner}`],
       );
-      assert.deepStrictEqual((yield* save("Owner")).page, first.page);
+      assert.deepStrictEqual((yield* savePage("Owner")).page, first.page);
 
-      const second = yield* save("Owner", { logo: png(), banner: null });
+      const second = yield* savePage("Owner", { logo: png(), banner: null });
       assert.isNull(second.page.banner);
       assert.notStrictEqual(second.page.logo, logo);
       assert.deepStrictEqual(
@@ -435,9 +438,12 @@ describe("pictures", () => {
   ])("that are %s are refused, and leave nothing behind", ([, changes]) =>
     Effect.gen(function* () {
       const { files } = yield* World;
-      assert.strictEqual(yield* tagOf(save("Owner", changes)), "InvalidImage");
+      assert.strictEqual(
+        yield* tagOf(savePage("Owner", changes)),
+        "InvalidImage",
+      );
       assert.strictEqual(files.size, 0);
-      assert.isNull((yield* read("Owner")).status);
+      assert.isNull((yield* readPage("Owner")).status);
     }).pipe(withClan),
   );
 
@@ -446,7 +452,7 @@ describe("pictures", () => {
       const { files } = yield* World;
       const sql = yield* SqlClient.SqlClient;
       const players = yield* Players;
-      yield* save("Owner", { logo: png(), banner: jpeg() });
+      yield* savePage("Owner", { logo: png(), banner: jpeg() });
       yield* asRequest(players.remove(accountIdOf("Owner")));
       assert.strictEqual(files.size, 0);
       assert.deepStrictEqual(yield* sql`select from clan_pages`, []);

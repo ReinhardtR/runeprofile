@@ -28,7 +28,7 @@ const etagOf = (bytes: Uint8Array) =>
 
 const sync = Effect.fnUntraced(function* (
   bucket: Layer.Layer<Bucket>,
-  isForced = false,
+  { isForced = false } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -66,7 +66,7 @@ describe("syncItemIcons", () => {
       const bucket = makeTestBucket({
         [`item/${ABYSSAL_WHIP}.png`]: yield* etagOf(whip),
       });
-      yield* sync(bucket.layer, true);
+      yield* sync(bucket.layer, { isForced: true });
       assert.strictEqual(bucket.uploads.length, 4);
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );

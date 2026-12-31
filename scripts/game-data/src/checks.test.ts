@@ -25,7 +25,7 @@ describe("comparing our data with the game", () => {
     it.effect(`${name}: writes nothing when nothing changed`, () =>
       Effect.gen(function* () {
         const checkout = yield* makeTestCheckout;
-        yield* check(true).pipe(
+        yield* check({ isWriting: true }).pipe(
           Effect.provide(Layer.merge(checkout.layer, layerGame(ourGame()))),
         );
         assert.strictEqual(checkout.written.size, 0);
@@ -36,7 +36,7 @@ describe("comparing our data with the game", () => {
     it.effect(`${name}: fails when the game can't be read`, () =>
       Effect.gen(function* () {
         const checkout = yield* makeTestCheckout;
-        const error = yield* check(true).pipe(
+        const error = yield* check({ isWriting: true }).pipe(
           Effect.provide(Layer.merge(checkout.layer, layerGameDown)),
           Effect.flip,
         );
@@ -50,7 +50,7 @@ describe("comparing our data with the game", () => {
       Effect.gen(function* () {
         const checkout = yield* makeTestCheckout;
         const empty = { enums: new Map(), structs: new Map(), quests: [] };
-        const error = yield* check(true).pipe(
+        const error = yield* check({ isWriting: true }).pipe(
           Effect.provide(Layer.merge(checkout.layer, layerGame(empty))),
           Effect.flip,
         );
@@ -73,7 +73,7 @@ describe("comparing our data with the game", () => {
       );
       findStruct(game, "Vorkath").set(689, "Vorkath the second");
 
-      yield* checkLog(true).pipe(
+      yield* checkLog({ isWriting: true }).pipe(
         Effect.provide(Layer.merge(checkout.layer, layerGame(game))),
       );
 
@@ -93,7 +93,7 @@ describe("comparing our data with the game", () => {
       const game = ourGame();
       findStruct(game, "Noxious Foe").set(1309, "Kill two.");
 
-      yield* checkAchievements(true).pipe(
+      yield* checkAchievements({ isWriting: true }).pipe(
         Effect.provide(Layer.merge(checkout.layer, layerGame(game))),
       );
 
@@ -126,7 +126,7 @@ describe("comparing our data with the game", () => {
         },
       ];
 
-      yield* checkQuests(true).pipe(
+      yield* checkQuests({ isWriting: true }).pipe(
         Effect.provide(
           Layer.merge(checkout.layer, layerGame({ ...game, quests })),
         ),
@@ -150,7 +150,7 @@ describe("comparing our data with the game", () => {
         id,
         columns: new Map(columns).set(6, 12),
       }));
-      const error = yield* checkQuests(true).pipe(
+      const error = yield* checkQuests({ isWriting: true }).pipe(
         Effect.provide(
           Layer.merge(checkout.layer, layerGame({ ...game, quests })),
         ),

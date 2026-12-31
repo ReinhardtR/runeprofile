@@ -12,7 +12,7 @@ import {
 } from "effect";
 import { HttpClient } from "effect/http";
 
-import { SourceError, failedSource } from "./source-error.ts";
+import { SourceError, asSourceError } from "./source-error.ts";
 
 export interface BucketFile {
   readonly key: string;
@@ -71,7 +71,7 @@ export class Bucket extends Context.Service<
           const text = yield* Stream.mkString(Stream.decodeText(body));
           return Option.liftPredicate(text, (text) => text !== "");
         },
-        (effect) => effect.pipe(failedSource("R2"), Effect.provide(context)),
+        (effect) => effect.pipe(asSourceError("R2"), Effect.provide(context)),
       );
 
       const put = Effect.fn("Bucket.put")(
@@ -86,7 +86,7 @@ export class Bucket extends Context.Service<
         (effect) =>
           effect.pipe(
             Effect.asVoid,
-            failedSource("R2"),
+            asSourceError("R2"),
             Effect.provide(context),
           ),
       );
@@ -98,7 +98,7 @@ export class Bucket extends Context.Service<
             .pipe(Stream.runCollect),
         (effect) =>
           effect.pipe(
-            failedSource("R2"),
+            asSourceError("R2"),
             Effect.map((pages) => {
               const files = pages.flatMap(({ Contents = [] }) => Contents);
               return new Map(

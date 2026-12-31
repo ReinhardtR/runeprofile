@@ -108,7 +108,7 @@ export class Supporters extends Context.Service<
       });
 
       /** For a transaction that has the Patreon locked. */
-      const put = Effect.fnUntraced(function* (
+      const putPatreonOn = Effect.fnUntraced(function* (
         accountId: AccountId,
         userId: string,
         tier: SupportTier | null,
@@ -126,12 +126,14 @@ export class Supporters extends Context.Service<
         return { replaceOneOf: null, isNew: before !== userId };
       });
 
-      const full = (others: ReadonlyArray<SupportersSql.Other>) => ({
+      const askWhichToReplace = (
+        others: ReadonlyArray<SupportersSql.Other>,
+      ) => ({
         replaceOneOf: others.map(({ username }) => username),
         isNew: false,
       });
 
-      const answer = Effect.fnUntraced(function* (
+      const showOutcome = Effect.fnUntraced(function* (
         accountId: AccountId,
         userId: string,
         {
@@ -175,13 +177,13 @@ export class Supporters extends Context.Service<
             const others = yield* queries.findOthers({ accountId, userId });
             const outcome =
               others.length < MAX_PATREON_PROFILES
-                ? yield* put(accountId, userId, tier, others)
-                : full(others);
+                ? yield* putPatreonOn(accountId, userId, tier, others)
+                : askWhichToReplace(others);
             return { ...outcome, began };
           }),
         );
         yield* tellWhoBegan(userId, tier, began);
-        return yield* answer(accountId, userId, outcome);
+        return yield* showOutcome(accountId, userId, outcome);
       });
 
       const replace = Effect.fn("Supporters.replace")(function* (
@@ -197,19 +199,30 @@ export class Supporters extends Context.Service<
             // Taken off all of them meanwhile, so we can't know the tier.
             if (first === undefined) return yield* new PatreonStateMismatch();
             if (others.length < MAX_PATREON_PROFILES) {
-              const done = yield* put(accountId, userId, first.tier, others);
+              const done = yield* putPatreonOn(
+                accountId,
+                userId,
+                first.tier,
+                others,
+              );
               return { ...done, replaced: null };
             }
             const replaced = others.find(({ username }) => username === name);
-            if (!replaced) return { ...full(others), replaced: null };
+            if (!replaced)
+              return { ...askWhichToReplace(others), replaced: null };
             yield* queries.disconnect(replaced.accountId);
             const kept = others.filter((other) => other !== replaced);
-            const done = yield* put(accountId, userId, first.tier, kept);
+            const done = yield* putPatreonOn(
+              accountId,
+              userId,
+              first.tier,
+              kept,
+            );
             return { ...done, replaced: replaced.username };
           }),
         );
         if (replaced !== null) yield* purgeImage(replaced);
-        return yield* answer(accountId, userId, outcome);
+        return yield* showOutcome(accountId, userId, outcome);
       });
 
       const disconnect = Effect.fn("Supporters.disconnect")(function* (

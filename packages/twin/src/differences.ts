@@ -2,7 +2,7 @@ import { Array, Order, Predicate, Record } from "effect";
 
 import type { Change } from "./copies.ts";
 import type { Answer, Happened } from "./side.ts";
-import { hashOf, read } from "./sites.ts";
+import { hashOf, parseText } from "./sites.ts";
 
 /** The runtime sets these, not our code. */
 const IGNORED_HEADERS = new Set([
@@ -90,7 +90,7 @@ const compare = (
   after: unknown,
   path: string,
   ids: NewIds,
-  isSorted = false,
+  { isSorted = false } = {},
 ): ReadonlyArray<string> => {
   // Written in another way now. Following them shows if they mean the same.
   if (path.endsWith("Cursor") && before !== null && after !== null) return [];
@@ -108,7 +108,7 @@ const compare = (
       const [a, b] = [before, after].map((tiers) =>
         Array.sortWith(tiers, canonical, Order.String),
       );
-      return compare(a, b, path, ids, true);
+      return compare(a, b, path, ids, { isSorted: true });
     }
     const shared = Math.min(before.length, after.length);
     const rest = before.length > shared ? before[shared] : after[shared];
@@ -277,7 +277,7 @@ const storageOf = (happened: Happened): ReadonlyArray<Thing> => [
       ({ key }) => key,
       (note) =>
         note.kind === "kv put"
-          ? { ...note, value: read(note.value) }
+          ? { ...note, value: parseText(note.value) }
           : note.kind,
     ),
   ),

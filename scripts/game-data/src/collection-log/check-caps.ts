@@ -34,7 +34,11 @@ const printChanges = Effect.fn("printChanges")(function* (
  * The game's server decides how far the log counts an item. Nothing in the
  * cache says so, only what players' logs show.
  */
-export const checkCaps = Effect.fn("checkCaps")(function* (isWriting: boolean) {
+export const checkCaps = Effect.fn("checkCaps")(function* ({
+  isWriting,
+}: {
+  readonly isWriting: boolean;
+}) {
   const logItems = new Set(COLLECTION_LOG_ITEM_IDS);
   const counts = (yield* sampleProfiles).filter(({ item }) =>
     logItems.has(item),

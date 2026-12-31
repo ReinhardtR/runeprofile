@@ -55,7 +55,7 @@ const setUp = Effect.gen(function* () {
   return { add, drop, read };
 });
 
-const run = <A, E>(
+const withClanMoments = <A, E>(
   test: Effect.Effect<A, E, ClanMoments | SqlClient.SqlClient>,
   { namespace } = memoryKv(),
 ) =>
@@ -69,7 +69,7 @@ const run = <A, E>(
 
 describe("the winners", () => {
   it.effect("can win more than once, with what they did this week", () =>
-    run(
+    withClanMoments(
       Effect.gen(function* () {
         const { add, drop, read } = yield* setUp;
         yield* add("Alice", drop(900));
@@ -104,7 +104,7 @@ describe("the winners", () => {
   );
 
   it.effect("are still in the clan", () =>
-    run(
+    withClanMoments(
       Effect.gen(function* () {
         const { add, drop, read } = yield* setUp;
         yield* add("Alice", drop(100));
@@ -115,7 +115,7 @@ describe("the winners", () => {
   );
 
   it.effect("don't win with levels and XP", () =>
-    run(
+    withClanMoments(
       Effect.gen(function* () {
         const { add, read } = yield* setUp;
         const data = { name: "Attack" };
@@ -133,7 +133,7 @@ describe("the winners", () => {
 describe("the cache", () => {
   it.effect("answers first, and reads only what is new after that", () => {
     const kv = memoryKv();
-    return run(
+    return withClanMoments(
       Effect.gen(function* () {
         const { add, drop, read } = yield* setUp;
         yield* add("Alice", drop(100));
@@ -166,7 +166,7 @@ describe("the cache", () => {
   it.effect(
     "waits for new moments when the old ones are over an hour old",
     () =>
-      run(
+      withClanMoments(
         Effect.gen(function* () {
           const { add, drop, read } = yield* setUp;
           yield* add("Alice", drop(900), Duration.minutes(7 * 24 * 60 - 1));
@@ -182,7 +182,7 @@ describe("the cache", () => {
   );
 
   it.effect("notices a deleted activity after a day", () =>
-    run(
+    withClanMoments(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         const { add, drop, read } = yield* setUp;
@@ -199,7 +199,7 @@ describe("the cache", () => {
 
   it.effect("doesn't keep names that aren't a clan", () => {
     const kv = memoryKv();
-    return run(
+    return withClanMoments(
       Effect.gen(function* () {
         const { read } = yield* setUp;
         const clanMoments = yield* ClanMoments;
@@ -215,7 +215,7 @@ describe("the cache", () => {
   it.effect.each([{ isFull: true }, { isDown: true }])(
     "isn't needed for an answer: %o",
     (problem) =>
-      run(
+      withClanMoments(
         Effect.gen(function* () {
           const { add, drop, read } = yield* setUp;
           yield* add("Alice", drop(100));

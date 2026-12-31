@@ -114,12 +114,12 @@ export class GameCache extends Context.Service<
     Layer.effect(
       GameCache,
       Effect.gen(function* () {
-        const run = Effect.runPromiseWith(yield* Effect.context());
+        const runPromise = Effect.runPromiseWith(yield* Effect.context());
         const provider = new Provider({
           getFile: (name) =>
-            run(files(name).pipe(Effect.map(Option.getOrUndefined))),
+            runPromise(files(name).pipe(Effect.map(Option.getOrUndefined))),
         });
-        const use = <A>(
+        const readCache = <A>(
           what: string,
           read: (provider: cache.CacheProvider) => Promise<A>,
         ) =>
@@ -136,7 +136,7 @@ export class GameCache extends Context.Service<
           });
 
         const sprites = (id: number) =>
-          use(`sprite ${id}`, (from) => cache.Sprites.load(from, id));
+          readCache(`sprite ${id}`, (from) => cache.Sprites.load(from, id));
 
         const readTexture = Effect.fnUntraced(function* (
           file: cache.ArchiveFile,
@@ -161,15 +161,17 @@ export class GameCache extends Context.Service<
 
         return GameCache.of({
           enum: (id) =>
-            use(`enum ${id}`, (from) => cache.Enum.load(from, id)).pipe(
+            readCache(`enum ${id}`, (from) => cache.Enum.load(from, id)).pipe(
               Effect.map((found) => Option.fromUndefinedOr(found?.map)),
             ),
           struct: (id) =>
-            use(`struct ${id}`, (from) => cache.Struct.load(from, id)).pipe(
+            readCache(`struct ${id}`, (from) =>
+              cache.Struct.load(from, id),
+            ).pipe(
               Effect.map((found) => Option.fromUndefinedOr(found?.params)),
             ),
           rows: (table) =>
-            use(`table ${table}`, (from) =>
+            readCache(`table ${table}`, (from) =>
               cache.DBTable.loadRows(from, table),
             ).pipe(
               Effect.map((rows = []) =>
@@ -179,7 +181,9 @@ export class GameCache extends Context.Service<
                 })),
               ),
             ),
-          varplayerNames: use("names", (from) => cache.GameVal.all(from)).pipe(
+          varplayerNames: readCache("names", (from) =>
+            cache.GameVal.all(from),
+          ).pipe(
             Effect.map(
               (all: ReadonlyMap<number, Map<number, cache.GameVal>>) =>
                 new Map(
@@ -190,25 +194,25 @@ export class GameCache extends Context.Service<
             ),
           ),
           item: (id) =>
-            use(`item ${id}`, (from) => cache.Item.load(from, id)).pipe(
+            readCache(`item ${id}`, (from) => cache.Item.load(from, id)).pipe(
               Effect.map(Option.fromUndefinedOr),
             ),
-          items: use("items", (from) => cache.Item.all(from)),
-          npcs: use("npcs", (from) => cache.NPC.all(from)),
-          objects: use("objects", (from) => cache.Obj.all(from)),
+          items: readCache("items", (from) => cache.Item.all(from)),
+          npcs: readCache("npcs", (from) => cache.NPC.all(from)),
+          objects: readCache("objects", (from) => cache.Obj.all(from)),
           sprite: (id) =>
             Effect.map(sprites(id), (found) =>
               Option.fromUndefinedOr(found && toImage(found)),
             ),
           model: (id) =>
-            use(`model ${id}`, (from) =>
+            readCache(`model ${id}`, (from) =>
               from.getArchive(MODELS_INDEX, id),
             ).pipe(
               Effect.map((model) =>
                 Option.fromUndefinedOr(model?.getFile(0)?.data),
               ),
             ),
-          textures: use("textures", (from) =>
+          textures: readCache("textures", (from) =>
             from.getArchive(TEXTURES_INDEX, 0),
           ).pipe(
             Effect.flatMap((archive) =>

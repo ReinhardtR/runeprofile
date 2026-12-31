@@ -29,7 +29,7 @@ const withOwners = <A, E, R>(test: Effect.Effect<A, E, R>) =>
     Effect.provide(TestLayer),
   );
 
-const save = Effect.fnUntraced(function* (name: string) {
+const savePage = Effect.fnUntraced(function* (name: string) {
   const pages = yield* ClanPages;
   yield* asRequest(
     pages.save(accountIdOf(name), {
@@ -61,9 +61,12 @@ const assertNothingLeft = Effect.gen(function* () {
 it.effect("two saves of one page leave no pictures, and tell us once", () =>
   Effect.gen(function* () {
     const { news } = yield* World;
-    yield* Effect.all([save("First"), save("First"), save("First")], {
-      concurrency: "unbounded",
-    });
+    yield* Effect.all(
+      [savePage("First"), savePage("First"), savePage("First")],
+      {
+        concurrency: "unbounded",
+      },
+    );
     assert.lengthOf(yield* pictures, 2);
     yield* assertNothingLeft;
     assert.lengthOf(news, 1);
@@ -73,7 +76,7 @@ it.effect("two saves of one page leave no pictures, and tell us once", () =>
 it.effect("one Patreon can't get a page for two clans", () =>
   Effect.gen(function* () {
     const exits = yield* Effect.all(
-      [Effect.exit(save("First")), Effect.exit(save("Second"))],
+      [Effect.exit(savePage("First")), Effect.exit(savePage("Second"))],
       { concurrency: "unbounded" },
     );
     assert.lengthOf(exits.filter(Exit.isSuccess), 1);
@@ -85,7 +88,7 @@ it.effect("one Patreon can't get a page for two clans", () =>
 it.effect("a profile that is removed during a save leaves no pictures", () =>
   Effect.gen(function* () {
     const players = yield* Players;
-    const saving = yield* Effect.forkChild(Effect.exit(save("First")));
+    const saving = yield* Effect.forkChild(Effect.exit(savePage("First")));
     yield* sleep(200);
     yield* asRequest(players.remove(accountIdOf("First")));
     yield* Fiber.join(saving);
@@ -101,7 +104,7 @@ it.effect("someone who loses the clan during a save doesn't change it", () =>
       update accounts set clan_rank = 1 where id = ${accountIdOf("First")}
     `.pipe(Effect.andThen(sleep(500)), sql.withTransaction, Effect.forkChild);
     yield* sleep(100);
-    const { _tag } = yield* Effect.flip(save("First"));
+    const { _tag } = yield* Effect.flip(savePage("First"));
     yield* Fiber.join(leaving);
     assert.strictEqual(_tag, "NotClanEditor");
     yield* assertNothingLeft;

@@ -14,9 +14,11 @@ import {
 
 const FILE = "packages/runescape/src/quests.ts";
 
-export const checkQuests = Effect.fn("checkQuests")(function* (
-  isWriting: boolean,
-) {
+export const checkQuests = Effect.fn("checkQuests")(function* ({
+  isWriting,
+}: {
+  readonly isWriting: boolean;
+}) {
   const quests = yield* readCachedQuests();
   yield* Console.log(`Loaded ${quests.length} quests from the game cache.`);
 

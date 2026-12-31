@@ -32,10 +32,10 @@ const layerOutputs = (file: string) =>
   ConfigProvider.layer(ConfigProvider.fromUnknown({ GITHUB_OUTPUT: file }));
 
 /** Gives what the later steps of a GitHub workflow would see. */
-const check = Effect.fnUntraced(function* (
+const checkWithMarkers = Effect.fnUntraced(function* (
   answer: () => Response,
   markers: Readonly<Record<string, string>> = {},
-  isForced = false,
+  { isForced = false } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
   const file = yield* fs.makeTempFileScoped();
@@ -63,7 +63,7 @@ describe("looking for a new cache", () => {
 
   it.effect("finds the newest live one with a disk store", () =>
     Effect.gen(function* () {
-      const { outputs } = yield* check(list);
+      const { outputs } = yield* checkWithMarkers(list);
       assert.strictEqual(outputs, "new=true\ncache_id=2\ncache_dir=\n");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
@@ -71,8 +71,14 @@ describe("looking for a new cache", () => {
   it.effect("skips one that was handled, unless forced", () =>
     Effect.gen(function* () {
       const marker = diskMarker(`{"id":2}`);
-      assert.include((yield* check(list, marker)).outputs, "new=false");
-      assert.include((yield* check(list, marker, true)).outputs, "new=true");
+      assert.include(
+        (yield* checkWithMarkers(list, marker)).outputs,
+        "new=false",
+      );
+      assert.include(
+        (yield* checkWithMarkers(list, marker, { isForced: true })).outputs,
+        "new=true",
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -87,7 +93,7 @@ describe("looking for a new cache", () => {
       `fails, without telling the workflow anything, when OpenRS2 ${what}`,
       () =>
         Effect.gen(function* () {
-          const { result, outputs } = yield* check(answer);
+          const { result, outputs } = yield* checkWithMarkers(answer);
           assert.match(
             result._tag === "Failure" ? result.failure.message : "",
             /^OpenRS2: /,
@@ -99,7 +105,7 @@ describe("looking for a new cache", () => {
 
   it.effect("fails on a marker it doesn't understand", () =>
     Effect.gen(function* () {
-      const { result } = yield* check(list, diskMarker("nope"));
+      const { result } = yield* checkWithMarkers(list, diskMarker("nope"));
       assert.strictEqual(result._tag, "Failure");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );

@@ -3,7 +3,7 @@ import { HttpClient } from "effect/http";
 
 import { NewIds, differences } from "./differences.ts";
 import type { Answer, Happened, Request } from "./side.ts";
-import { read } from "./sites.ts";
+import { parseText } from "./sites.ts";
 import { NOTHING, type Path, Twin, type Visit, visitor } from "./twin.ts";
 
 const askOnly = Effect.die(
@@ -35,7 +35,7 @@ export const layer = (urls: {
           status: response.status,
           headers: response.headers,
           // Links in an answer have the address of the side that gave it.
-          body: read(text.replaceAll(new URL(url).origin, "")),
+          body: parseText(text.replaceAll(new URL(url).origin, "")),
         };
         return {
           answers: [answer],
@@ -85,7 +85,7 @@ export const layer = (urls: {
         sendTogether: () => askOnly,
         later: () => askOnly,
         now: DateTime.now,
-        change: () => askOnly,
+        changeSites: () => askOnly,
         arrange: () => askOnly,
         putKv: () => askOnly,
         putFile: () => askOnly,

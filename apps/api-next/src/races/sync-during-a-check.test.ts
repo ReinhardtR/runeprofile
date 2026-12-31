@@ -3,11 +3,11 @@ import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 
 import {
-  check,
+  checkNow,
+  checkRowOf,
   ranked,
-  rowOf,
   runMinute,
-  saved,
+  savedPlayer,
 } from "../testing/hiscore-checks.ts";
 import {
   TestLayer,
@@ -36,12 +36,12 @@ describe("a sync during a check", () => {
       yield* whenAsked(
         sync({ username: "New name", skills: { Attack: 13_000_100 } }),
       );
-      assert.deepInclude(yield* check("Me"), { synced: 1 });
-      assert.deepInclude(yield* saved("Me"), {
+      assert.deepInclude(yield* checkNow("Me"), { synced: 1 });
+      assert.deepInclude(yield* savedPlayer("Me"), {
         attack: 13_000_100,
         events: [],
       });
-      assert.deepInclude(yield* rowOf("New name"), {
+      assert.deepInclude(yield* checkRowOf("New name"), {
         daysUntilNext: 10,
         raisedFrom: null,
       });
@@ -55,16 +55,16 @@ describe("a sync during a check", () => {
       yield* makeSlow("player_history");
       yield* Effect.all(
         [
-          check("Me"),
+          checkNow("Me"),
           Effect.andThen(sleep(250), sync({ skills: { Attack: 13_034_500 } })),
         ],
         { concurrency: "unbounded" },
       );
-      const { attack, events } = yield* saved("Me");
+      const { attack, events } = yield* savedPlayer("Me");
       assert.strictEqual(attack, 13_034_500);
       assert.lengthOf(events, 1);
       assert.lengthOf(world.posted, 1);
-      assert.deepInclude(yield* rowOf("Me"), {
+      assert.deepInclude(yield* checkRowOf("Me"), {
         raisedFrom: null,
         activityIds: [],
       });
@@ -75,18 +75,18 @@ describe("a sync during a check", () => {
     Effect.gen(function* () {
       const world = yield* start;
       world.hiscores = ranked({ Attack: 13_010_000 });
-      yield* check("Me");
+      yield* checkNow("Me");
       yield* TestClock.adjust("1 day");
       world.hiscores = ranked(AT_99);
       yield* makeSlow("player_history");
       yield* Effect.all(
         [
-          check("Me"),
+          checkNow("Me"),
           Effect.andThen(sleep(250), sync({ skills: { Attack: 13_034_500 } })),
         ],
         { concurrency: "unbounded" },
       );
-      assert.lengthOf((yield* saved("Me")).events, 1);
+      assert.lengthOf((yield* savedPlayer("Me")).events, 1);
       assert.lengthOf(world.posted, 1);
     }).pipe(Effect.provide(TestLayer)),
   );
@@ -98,13 +98,13 @@ describe("a sync during a check", () => {
       yield* makeSlow("player_history");
       yield* Effect.all(
         [
-          check("Me"),
+          checkNow("Me"),
           Effect.andThen(sleep(250), sync({ skills: { Attack: 13_000_100 } })),
         ],
         { concurrency: "unbounded" },
       );
       assert.lengthOf(world.lookedUp, 1);
-      assert.deepInclude(yield* saved("Me"), {
+      assert.deepInclude(yield* savedPlayer("Me"), {
         attack: 13_000_100,
         kills: { Zulrah: 5 },
         events: [],
@@ -118,12 +118,12 @@ describe("a sync during a check", () => {
       yield* makeSlow("player_history");
       yield* whenAsked(sleep(100));
       yield* Effect.all(
-        [sync({ skills: AT_99 }), Effect.andThen(sleep(100), check("Me"))],
+        [sync({ skills: AT_99 }), Effect.andThen(sleep(100), checkNow("Me"))],
         { concurrency: "unbounded" },
       );
-      assert.lengthOf((yield* saved("Me")).events, 1);
+      assert.lengthOf((yield* savedPlayer("Me")).events, 1);
       assert.lengthOf(world.posted, 1);
-      assert.strictEqual((yield* rowOf("Me"))?.raisedFrom, null);
+      assert.strictEqual((yield* checkRowOf("Me"))?.raisedFrom, null);
       yield* runMinute;
     }).pipe(Effect.provide(TestLayer)),
   );
