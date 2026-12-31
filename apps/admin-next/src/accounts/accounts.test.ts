@@ -114,7 +114,7 @@ describe("finding accounts", () => {
     withWorker(() =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
-        const { find } = yield* AccountsSql.make;
+        const queries = yield* AccountsSql.make;
         const read = sql<{ rows: number }>`
           select seq_tup_read::int as rows from pg_stat_xact_user_tables
           where relname = 'accounts'
@@ -131,7 +131,7 @@ describe("finding accounts", () => {
             `;
             yield* sql`analyze accounts`;
             const before = yield* read;
-            const found = yield* find("example 7");
+            const found = yield* queries.find("example 7");
             assert.strictEqual(Option.getOrThrow(found).username, "Example 7");
             assert.strictEqual(yield* read, before);
           }),

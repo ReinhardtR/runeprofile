@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { FetchHttpClient, HttpBody, HttpClient } from "effect/http";
 import { join } from "node:path";
 import { createServer } from "vite";
 import { vi } from "vitest";
@@ -32,22 +33,17 @@ it.live("local development never uses another database", () =>
     );
     yield* Effect.promise(() => vite.listen());
     const [url = ""] = vite.resolvedUrls?.local ?? [];
-    const ask = (path: string, init?: RequestInit) =>
-      Effect.promise(async () => {
-        const response = await fetch(new URL(path, url), init);
-        return [response.status, await response.json()];
-      });
-    assert.deepStrictEqual(yield* ask("/api/bans"), [200, []]);
+    const { origin } = new URL(url);
+    const bans = yield* HttpClient.get(`${origin}/api/bans`);
+    assert.deepStrictEqual([bans.status, yield* bans.json], [200, []]);
     // The API that runs next to it.
-    const [status, answer] = yield* ask("/api/names/check", {
-      method: "POST",
-      headers: {
-        origin: new URL(url).origin,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ accountId: accountIdOf("nobody") }),
+    const checked = yield* HttpClient.post(`${origin}/api/names/check`, {
+      headers: { origin },
+      body: HttpBody.jsonUnsafe({ accountId: accountIdOf("nobody") }),
     });
-    assert.strictEqual(status, 409);
-    assert.strictEqual(answer.message, "Account not found.");
-  }).pipe(Effect.scoped),
+    assert.deepStrictEqual(
+      [checked.status, yield* checked.json],
+      [409, { _tag: "NotDone", message: "Account not found." }],
+    );
+  }).pipe(Effect.scoped, Effect.provide(FetchHttpClient.layer)),
 );
