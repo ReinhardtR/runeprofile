@@ -71,10 +71,11 @@ export class OwnerNews extends Context.Service<
       readonly name: string | null;
       readonly tier: SupportTier | null;
     }) => Effect.Effect<void>;
+    /** Says whether we heard it. */
     readonly patreonConnected: (
       username: string,
       tier: SupportTier,
-    ) => Effect.Effect<void>;
+    ) => Effect.Effect<boolean>;
     readonly refusedProfile: (
       username: string,
       profile: FakeProfile,
@@ -174,13 +175,11 @@ export class OwnerNews extends Context.Service<
             }),
           ),
         patreonConnected: (username, tier) =>
-          Effect.asVoid(
-            tellOwner({
-              title: "Patreon connected to a profile",
-              url: profileUrl(username),
-              fields: { Profile: username, Tier: TIER_NAMES[tier] },
-            }),
-          ),
+          tellOwner({
+            title: "Patreon connected to a profile",
+            url: profileUrl(username),
+            fields: { Profile: username, Tier: TIER_NAMES[tier] },
+          }),
         refusedProfile: Effect.fn("OwnerNews.refusedProfile")(
           function* (username, profile, next) {
             const now = yield* DateTime.nowAsDate;

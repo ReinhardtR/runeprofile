@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { Cause, Effect, Option, Schema } from "effect";
 
 import type { AccountId } from "@runeprofile/domain/account";
 import type { SupportTier } from "@runeprofile/domain/perks";
@@ -33,10 +33,14 @@ export const make = Effect.gen(function* () {
   const queries = yield* SupportersSql.make;
 
   const remember = Effect.catch((error) =>
-    Effect.logError("Remembering supporter news failed", error),
+    Effect.logError("Remembering supporter news failed", Cause.fail(error)),
   );
 
-  /** One at a time, as Patreon can send it twice at the same moment. */
+  /**
+   * One at a time, as Patreon can send it twice at the same moment. Remembered
+   * before Discord has it: Patreon got its answer, so nothing asks again when
+   * Discord is down.
+   */
   const isRepeated = ({ userId, memberSince: since }: PatreonEvent) =>
     transaction(
       Effect.gen(function* () {
@@ -73,7 +77,8 @@ export const make = Effect.gen(function* () {
     userId,
     tier,
   }: ConnectedProfile) {
-    yield* ownerNews.patreonConnected(username, tier);
+    // Without a note, we tell it when they begin to pay again.
+    if (!(yield* ownerNews.patreonConnected(username, tier))) return;
     yield* remember(
       kv.mark(connectedKey(accountId, userId), "told", {
         expiresIn: "365 days",
