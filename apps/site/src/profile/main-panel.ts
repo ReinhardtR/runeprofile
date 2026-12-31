@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import { Profile } from "@runeprofile/contract/site/profiles";
 import { getCombatAchievementTierReached } from "@runeprofile/runescape";
 
+import { PressAgain } from "../browser/early-press.ts";
 import { LogCount } from "../collection-log/log-count.ts";
 import {
   logProgress,
@@ -64,55 +65,58 @@ export const MainPanel = Html.component({
     const progress = logProgress(ownedItems(profile.items));
     const isClog = panel === "clog";
 
-    return h.div.class("relative lg:w-full").children(
-      isClog
-        ? Panel(h, { name: "clog", theme, title: [LogCount(h, progress)] })
-            .key("clog")
-            .class(
-              "@container text-osrs-orange max-lg:flex max-lg:h-auto max-lg:min-h-[353px] lg:h-[480px] lg:w-full",
-            )
-            .children(
-              PlayerLog(h, {
-                props: { profile, pageName },
-                onEmit: (event) => event,
-              }),
-            )
-        : Panel(h, { name: "cas", theme, title: [CaCount(h, profile)] })
-            .key("cas")
-            .class("@container text-osrs-orange lg:h-[480px] lg:w-full")
-            .children(
-              CombatAchievements(h, {
-                props: { profile, filters },
-                onEmit: (event) => event,
-              }),
-            ),
-      h.button
-        .attrs({
-          type: "button",
-          "aria-label": isClog
-            ? "View combat achievements"
-            : "View collection log",
-        })
-        .on(
-          "click",
-          MainPanelEvents.SwitchedPanel({ panel: isClog ? "cas" : "clog" }),
-        )
-        .class(
-          "absolute -top-[14px] left-4 z-30 flex h-7 cursor-pointer items-center gap-1 px-1.5 font-runescape text-sm text-osrs-orange brightness-75 drop-shadow-solid solid-text-shadow hover:brightness-100 lg:left-auto lg:right-4",
-        )
-        .children(
-          h.span
-            .class("hidden lg:inline")
-            .children(isClog ? "View CAs" : "View Clog"),
-          h.img
-            .attrs({
-              src: isClog
-                ? combatAchievementsIcon
-                : clogRankIcon(clogRankAt(progress.obtained)),
-              alt: "",
-            })
-            .class("size-6 object-contain"),
-        ),
-    );
+    return h.div
+      .class("relative lg:w-full")
+      .onMount(PressAgain())
+      .children(
+        isClog
+          ? Panel(h, { name: "clog", theme, title: [LogCount(h, progress)] })
+              .key("clog")
+              .class(
+                "@container text-osrs-orange max-lg:flex max-lg:h-auto max-lg:min-h-[353px] lg:h-[480px] lg:w-full",
+              )
+              .children(
+                PlayerLog(h, {
+                  props: { profile, pageName },
+                  onEmit: (event) => event,
+                }),
+              )
+          : Panel(h, { name: "cas", theme, title: [CaCount(h, profile)] })
+              .key("cas")
+              .class("@container text-osrs-orange lg:h-[480px] lg:w-full")
+              .children(
+                CombatAchievements(h, {
+                  props: { profile, filters },
+                  onEmit: (event) => event,
+                }),
+              ),
+        h.button
+          .attrs({
+            type: "button",
+            "aria-label": isClog
+              ? "View combat achievements"
+              : "View collection log",
+          })
+          .on(
+            "click",
+            MainPanelEvents.SwitchedPanel({ panel: isClog ? "cas" : "clog" }),
+          )
+          .class(
+            "absolute -top-[14px] left-4 z-30 flex h-7 cursor-pointer items-center gap-1 px-1.5 font-runescape text-sm text-osrs-orange brightness-75 drop-shadow-solid solid-text-shadow hover:brightness-100 lg:left-auto lg:right-4",
+          )
+          .children(
+            h.span
+              .class("hidden lg:inline")
+              .children(isClog ? "View CAs" : "View Clog"),
+            h.img
+              .attrs({
+                src: isClog
+                  ? combatAchievementsIcon
+                  : clogRankIcon(clogRankAt(progress.obtained)),
+                alt: "",
+              })
+              .class("size-6 object-contain"),
+          ),
+      );
   },
 });
