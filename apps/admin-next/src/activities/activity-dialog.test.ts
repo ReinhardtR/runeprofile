@@ -29,7 +29,8 @@ const pick = Effect.fnUntraced(function* (
 });
 
 const savedWith =
-  (steps: (play: Play) => Effect.Effect<void, unknown>) => (kind: string) =>
+  <E>(steps: (play: Play) => Effect.Effect<void, E>) =>
+  (kind: string) =>
     withApp({ url: "/player/Example" }, ({ asked, play }) =>
       Effect.gen(function* () {
         yield* play.click(button("Add one"));
