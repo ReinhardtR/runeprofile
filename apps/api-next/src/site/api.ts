@@ -17,29 +17,40 @@ import { Issues, answerFailures } from "../platform/failures.ts";
 import { RateLimiters, addressOf } from "../platform/rate-limiters.ts";
 import { PatreonGroup } from "../supporters/patreon-api.ts";
 
+const message = Schema.String.pipe(
+  Schema.withConstructorDefault(
+    Effect.succeed("Something unexpected went wrong."),
+  ),
+);
+
 class UnexpectedError extends Schema.TaggedError<UnexpectedError>()(
   "UnexpectedError",
-  {
-    message: Schema.String.pipe(
-      Schema.withConstructorDefault(
-        Effect.succeed("Something unexpected went wrong."),
-      ),
-    ),
-  },
+  { message },
   { httpApiStatus: 500 },
 ) {}
+
+/**
+ * Without a code, which tells the plugin that nothing was saved. It sends the
+ * loot of a sync again then, and that would count twice.
+ */
+const MaybeSaved = Schema.Struct({ message }).annotate({ httpApiStatus: 500 });
 
 export class Failures extends HttpApiMiddleware.Service<Failures>()(
   "runeprofile/site/Failures",
   {
-    error: [Issues.annotate({ httpApiStatus: 400 }), withCode(UnexpectedError)],
+    error: [
+      Issues.annotate({ httpApiStatus: 400 }),
+      withCode(UnexpectedError),
+      MaybeSaved,
+    ],
   },
 ) {
   static readonly layer = Layer.succeed(
     Failures,
     answerFailures({
       invalid: (issues) => issues,
-      unexpected: () => new UnexpectedError(),
+      unexpected: ({ mayBeSaved }) =>
+        mayBeSaved ? MaybeSaved.make({}) : new UnexpectedError(),
     }),
   );
 }

@@ -13,6 +13,7 @@ import { TimeLimit } from "@runeprofile/contract/time-limit";
 
 import * as Site from "../site/api.ts";
 import { asRequest } from "../testing/request.ts";
+import { OnSaving } from "./transactions.ts";
 
 class Api extends HttpApi.make("test")
   .add(
@@ -21,6 +22,7 @@ class Api extends HttpApi.make("test")
         success: Schema.Struct({ xp: Schema.Finite }),
       }),
       HttpApiEndpoint.get("hang", "/hang", { success: Schema.String }),
+      HttpApiEndpoint.get("save", "/save", { success: Schema.String }),
       HttpApiEndpoint.get("upload", "/upload", {
         success: Schema.String,
       }).annotate(TimeLimit, Duration.minutes(2)),
@@ -39,6 +41,9 @@ const Routes = HttpApiBuilder.layer(Api).pipe(
       handlers
         .handle("get", () => Effect.succeed({ xp: Number.NaN }))
         .handle("hang", () => Effect.never)
+        .handle("save", () =>
+          Effect.andThen(Effect.flatten(OnSaving), Effect.never),
+        )
         .handle("upload", () => Effect.as(Effect.sleep("1 minute"), "saved"))
         .handle("stop", () => Effect.interrupt)
         .handle("account", ({ params }) => Effect.succeed(params.item)),
@@ -86,6 +91,19 @@ it.effect("an answer that never comes is an error after a while", () =>
     const { answer, logged } = yield* Fiber.join(sent);
     assert.deepStrictEqual(answer, failed);
     assert.include(JSON.stringify(logged), "No answer in 30s");
+  }),
+);
+
+it.effect("the plugin can tell when something was saved, maybe", () =>
+  Effect.gen(function* () {
+    const sent = yield* Effect.forkChild(send("/save"));
+    yield* TestClock.withLive(Effect.sleep("50 millis"));
+    yield* TestClock.adjust("30 seconds");
+    const { answer } = yield* Fiber.join(sent);
+    assert.deepStrictEqual(answer, {
+      status: 500,
+      body: { message: "Something unexpected went wrong." },
+    });
   }),
 );
 
