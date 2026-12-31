@@ -1,7 +1,9 @@
+// @vitest-environment happy-dom
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Effect, Schedule, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Html, HtmlServer } from "effect/ui/html";
+import { BrowserHost, Html, HtmlServer } from "effect/ui/html";
+import { vi } from "vitest";
 
 import { ItemGrid } from "./item-grid.ts";
 import { findPage, ownedItems } from "./owned-items.ts";
@@ -33,15 +35,58 @@ const Grid = Html.component({
   },
 });
 
+const names = [
+  { quantity: 0, name: "Abyssal orphan, missing" },
+  { quantity: 1, name: "Abyssal orphan" },
+  { quantity: 3, name: "Abyssal orphan, 3" },
+];
+
 describe("the items of a log", () => {
-  it.effect.each([
-    [0, "Abyssal orphan, missing"],
-    [1, "Abyssal orphan"],
-    [3, "Abyssal orphan, 3"],
-  ])("say what they are without their picture: %d", ([quantity, name]) =>
+  it.effect.each(names)(
+    "say what they are without their picture: $name",
+    ({ quantity, name }) =>
+      Effect.gen(function* () {
+        const { html } = yield* HtmlServer.renderToHtml(Grid, { quantity });
+        assert.include(html, `aria-label="${name}"`);
+      }),
+  );
+});
+
+const eventually = <A>(read: () => A | null | undefined) =>
+  Effect.suspend(() => Effect.fromNullishOr(read())).pipe(
+    Effect.retry(Schedule.spaced("10 millis")),
+    Effect.timeout("3 seconds"),
+  );
+
+const pointAtOrphan = Effect.gen(function* () {
+  const container = document.createElement("div");
+  document.body.replaceChildren(container);
+  yield* BrowserHost.mountEffect(Grid, { quantity: 1 }, container);
+  const item = yield* eventually(() =>
+    document.querySelector("[aria-label='Abyssal orphan']"),
+  );
+  for (const type of ["pointerover", "pointerenter", "pointermove"]) {
+    item.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, pointerType: "mouse" }),
+    );
+  }
+  return (text: string) =>
+    eventually(
+      () =>
+        document.querySelector(".tip[data-open]")?.textContent.includes(text) ||
+        null,
+    );
+});
+
+describe("the tooltip of an item", () => {
+  it.live("says so when it can't get the drop rates, and tries again", () =>
     Effect.gen(function* () {
-      const { html } = yield* HtmlServer.renderToHtml(Grid, { quantity });
-      assert.include(html, `aria-label="${name}"`);
+      vi.doMock("./drop-rates.ts", () => Promise.reject(new Error("gone")));
+      const before = yield* pointAtOrphan;
+      yield* before("Couldn't load the drop rates.");
+      vi.doUnmock("./drop-rates.ts");
+      const after = yield* pointAtOrphan;
+      yield* after("1/25.6");
     }),
   );
 });

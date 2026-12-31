@@ -1,9 +1,9 @@
-import type { Html } from "effect/ui/html";
+import { Schema } from "effect";
+import { Html } from "effect/ui/html";
 
 import {
   type DropLuck,
   type DropSource,
-  type KillCounts,
   getDropLuck,
   getItemDropRates,
 } from "@runeprofile/runescape";
@@ -19,12 +19,7 @@ const formatOneIn = (oneIn: number) =>
     maximumFractionDigits: oneIn < 100 ? 1 : 0,
   });
 
-export const formatRate = ({
-  oneIn,
-  oneInMax,
-  rolls,
-  perUnique,
-}: DropSource) => {
+const formatRate = ({ oneIn, oneInMax, rolls, perUnique }: DropSource) => {
   if (oneIn === 1 && !oneInMax) return "Always";
   const best = oneIn === 1 ? "always" : `1/${formatOneIn(oneIn)}`;
   const rate = oneInMax ? `1/${formatOneIn(oneInMax)} to ${best}` : best;
@@ -32,7 +27,7 @@ export const formatRate = ({
 };
 
 /** Never rounds to 0% or 100%, which would claim certainty. */
-export const formatShare = (share: number) => {
+const formatShare = (share: number) => {
   if (share < 0.01) return "<1%";
   if (share > 0.999) return ">99.9%";
   if (share > 0.99) return `${(Math.floor(share * 1000) / 10).toFixed(1)}%`;
@@ -88,40 +83,50 @@ const Obtained = <M>(
 };
 
 /** An item's drop rates, plus the player's luck when kill counts are given. */
-export const DropRates = <M>(
-  h: Html.H<M>,
-  options: {
-    readonly itemId: number;
-    readonly quantity: number;
-    readonly killCounts: KillCounts | undefined;
-  },
-) => {
-  const { itemId, quantity, killCounts } = options;
-  const rates = getItemDropRates(itemId);
-  if (!rates) return undefined;
-  const luck = killCounts && getDropLuck(itemId, quantity, killCounts);
-
-  return h.div.class("mt-2 min-w-[180px] space-y-0.5 text-xs").children(
-    rates.sources.map((source) =>
-      h.div
-        .key(source.name)
-        .class("flex flex-row items-baseline justify-between gap-x-6")
-        .children(
-          h.span.class("text-muted-foreground").children(source.name),
-          h.span.class("text-right").children(formatRate(source)),
-        ),
+export const DropRates = Html.component({
+  name: "DropRates",
+  props: Schema.Struct({
+    itemId: Schema.Finite,
+    quantity: Schema.Finite,
+    killCounts: Schema.optional(
+      Schema.ReadonlyMap(Schema.String, Schema.Finite),
     ),
-    rates.more !== undefined &&
-      h.p
-        .class("text-muted-foreground")
-        .children(
-          `+${rates.more} more ${rates.more === 1 ? "source" : "sources"}`,
-        ),
-    luck &&
-      h.div
-        .class("mt-2")
-        .children(
-          luck.type === "unobtained" ? Unobtained(h, luck) : Obtained(h, luck),
-        ),
-  );
-};
+  }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => {
+    const { itemId, quantity, killCounts } = h.props;
+    const rates = getItemDropRates(itemId);
+    if (!rates) return h.div;
+    const luck = killCounts && getDropLuck(itemId, quantity, killCounts);
+
+    return h.div.class("mt-2 min-w-[180px] space-y-0.5 text-xs").children(
+      rates.sources.map((source) =>
+        h.div
+          .key(source.name)
+          .class("flex flex-row items-baseline justify-between gap-x-6")
+          .children(
+            h.span.class("text-muted-foreground").children(source.name),
+            h.span.class("text-right").children(formatRate(source)),
+          ),
+      ),
+      rates.more !== undefined &&
+        h.p
+          .class("text-muted-foreground")
+          .children(
+            `+${rates.more} more ${rates.more === 1 ? "source" : "sources"}`,
+          ),
+      luck &&
+        h.div
+          .class("mt-2")
+          .children(
+            luck.type === "unobtained"
+              ? Unobtained(h, luck)
+              : Obtained(h, luck),
+          ),
+    );
+  },
+});
