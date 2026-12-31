@@ -4,8 +4,8 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { CachePolicy } from "@runeprofile/contract/cache-policy";
 import { WholeNumberParam } from "@runeprofile/contract/paging";
 
-import { parameters } from "../public/documentation.ts";
-import { BadRequest, NotFound, withCode } from "../public/errors.ts";
+import { details } from "../public/documentation.ts";
+import { lookupErrors } from "../public/errors.ts";
 
 export const ItemDropRates = Schema.Struct({
   itemId: Schema.Finite.annotate({ description: "Collection log item ID" }),
@@ -19,18 +19,24 @@ export const ItemDropRates = Schema.Struct({
       oneIn: Schema.Finite.annotate({
         description: "The chance per roll is 1 in this number; 1 is always",
       }),
-      oneInMax: Schema.optional(Schema.Finite).annotate({
-        description:
-          "The worst rate, when the rate varies within the source (e.g. per wave)",
-      }),
-      rolls: Schema.optional(Schema.Finite).annotate({
-        description:
-          "Rolls per kill, when more than one. An average for clue caskets.",
-      }),
-      perUnique: Schema.optional(Schema.Boolean).annotate({
-        description:
-          "Set when the rate only applies once the kill has given a unique",
-      }),
+      oneInMax: Schema.optionalKey(
+        Schema.Finite.annotate({
+          description:
+            "The worst rate, when the rate varies within the source (e.g. per wave)",
+        }),
+      ),
+      rolls: Schema.optionalKey(
+        Schema.Finite.annotate({
+          description:
+            "Rolls per kill, when more than one. An average for clue caskets.",
+        }),
+      ),
+      perUnique: Schema.optionalKey(
+        Schema.Boolean.annotate({
+          description:
+            "Set when the rate only applies once the kill has given a unique",
+        }),
+      ),
     }),
   ),
   moreSources: Schema.Finite.annotate({
@@ -46,6 +52,7 @@ export class PublicDropRatesGroup extends HttpApiGroup.make("dropRates")
     HttpApiEndpoint.get("all", "/drop-rates", {
       success: Schema.Struct({ data: Schema.Array(ItemDropRates) }).annotate({
         identifier: "DropRatesResponse",
+        description: "Drop rates of all items",
       }),
     }).annotateMerge(
       OpenApi.annotations({
@@ -57,7 +64,7 @@ export class PublicDropRatesGroup extends HttpApiGroup.make("dropRates")
     HttpApiEndpoint.get("ofItem", "/drop-rates/:itemId", {
       params: { itemId: WholeNumberParam },
       success: ItemDropRates,
-      error: [withCode(BadRequest), withCode(NotFound)],
+      error: lookupErrors("No known drop rates for this item"),
     })
       .annotateMerge(
         OpenApi.annotations({
@@ -67,14 +74,17 @@ export class PublicDropRatesGroup extends HttpApiGroup.make("dropRates")
         }),
       )
       .annotateMerge(
-        parameters({
-          itemId: {
-            schema: {
-              type: "integer",
-              description: "Collection log item ID",
-              examples: [12922],
+        details({
+          parameters: {
+            itemId: {
+              schema: {
+                type: "integer",
+                description: "Collection log item ID",
+                examples: [12922],
+              },
             },
           },
+          answer: "Drop rates of the item",
         }),
       ),
   )

@@ -52,7 +52,7 @@ export class Failures extends HttpApiMiddleware.Service<Failures>()(
   static readonly layer = Layer.succeed(
     Failures,
     answerFailures({
-      invalid: (issues) => issues,
+      invalid: Effect.fail,
       unexpected: ({ mayBeSaved }) =>
         mayBeSaved ? MaybeSaved.make({}) : new UnexpectedError(),
     }),

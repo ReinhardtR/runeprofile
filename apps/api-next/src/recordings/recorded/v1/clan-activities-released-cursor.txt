@@ -1,0 +1,27 @@
+GET /v1/clans/the%20pax/activities?direction=prev&cursor=t-het8dlxxc0_i-000006e9qgIBwlETwRC4yO
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "activities": [
+    {
+      "account": {
+        "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+        "username": "Alice"
+      }
+      "createdAt": "2026-01-14 12:00:00"
+      "data": {"level": 99, "name": "Attack"}
+      "type": "level_up"
+    }
+  ]
+  "hasMore": true
+  "hasPrev": false
+  "nextCursor": "eyJhdCI6MTc2ODM5MjAwMDAwMDAwMCwiaWQiOiIwMDAwMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ"
+  "prevCursor": null
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

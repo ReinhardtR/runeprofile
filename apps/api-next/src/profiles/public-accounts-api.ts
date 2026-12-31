@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Context, Schema } from "effect";
 import {
   HttpApiEndpoint,
   HttpApiGroup,
@@ -16,11 +16,12 @@ import {
 
 import {
   PlayerActivity,
+  activitiesDetails,
   activitiesPage,
-  activitiesParameters,
   activitiesQuery,
 } from "../activities/public-activities.ts";
-import { BadRequest, NotFound, withCode } from "../public/errors.ts";
+import { details } from "../public/documentation.ts";
+import { lookupErrors } from "../public/errors.ts";
 import {
   AccountSummary,
   AchievementDiaryArea,
@@ -64,7 +65,7 @@ const pageParams = {
   }),
 };
 
-const error = [withCode(BadRequest), withCode(NotFound)] as const;
+const error = lookupErrors("Account not found");
 
 const Model = HttpApiSchema.StreamUint8Array({
   contentType: ["model/gltf-binary", "model/ply", "application/octet-stream"],
@@ -79,11 +80,16 @@ const modelNote =
 const docs = (summary: string, description: string) =>
   OpenApi.annotations({ summary, description });
 
+const modelDocs = (summary: string, description: string) =>
+  docs(summary, `${description} ${modelNote}`).pipe(
+    Context.merge(details({ answer: "The 3D model file" })),
+  );
+
 export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
   .add(
     HttpApiEndpoint.get("summary", "/accounts/:username", {
       params,
-      success: AccountSummary,
+      success: AccountSummary.annotate({ description: "Account summary" }),
       error,
     }).annotateMerge(
       docs(
@@ -95,6 +101,7 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
       params,
       success: Schema.Struct({ data: Schema.Array(Skill) }).annotate({
         identifier: "SkillsResponse",
+        description: "Account skills",
       }),
       error,
     }).annotateMerge(
@@ -104,6 +111,7 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
       params,
       success: Schema.Struct({ data: Schema.Array(Quest) }).annotate({
         identifier: "QuestsResponse",
+        description: "Account quests",
       }),
       error,
     }).annotateMerge(
@@ -116,7 +124,10 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
         params,
         success: Schema.Struct({
           data: Schema.Array(AchievementDiaryArea),
-        }).annotate({ identifier: "AchievementDiariesResponse" }),
+        }).annotate({
+          identifier: "AchievementDiariesResponse",
+          description: "Account achievement diaries",
+        }),
         error,
       },
     ).annotateMerge(
@@ -134,7 +145,10 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
           totalPoints: points,
           tierReached,
           data: Schema.Array(CombatAchievementTier),
-        }).annotate({ identifier: "CombatAchievementsResponse" }),
+        }).annotate({
+          identifier: "CombatAchievementsResponse",
+          description: "Account combat achievements",
+        }),
         error,
       },
     ).annotateMerge(
@@ -156,7 +170,10 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
             description: "Highest tier name where points threshold is met",
           }),
           data: Schema.Array(CombatAchievementTask),
-        }).annotate({ identifier: "CombatAchievementTasksResponse" }),
+        }).annotate({
+          identifier: "CombatAchievementTasksResponse",
+          description: "Account combat achievement tasks",
+        }),
         error,
       },
     ).annotateMerge(
@@ -169,6 +186,7 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
       params,
       success: CollectionLog.annotate({
         identifier: "CollectionLogResponse",
+        description: "Collection log data",
       }),
       error,
     }).annotateMerge(
@@ -184,8 +202,9 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
         params: tabParams,
         success: CollectionLogTab.annotate({
           identifier: "CollectionLogTabResponse",
+          description: "Collection log tab data",
         }),
-        error,
+        error: lookupErrors("Account or tab not found"),
       },
     ).annotateMerge(
       docs(
@@ -200,8 +219,9 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
         params: pageParams,
         success: CollectionLogPage.annotate({
           identifier: "CollectionLogPageResponse",
+          description: "Collection log page data",
         }),
-        error,
+        error: lookupErrors("Account, tab, or page not found"),
       },
     ).annotateMerge(
       docs("Collection log page", "Returns a single collection log page."),
@@ -213,7 +233,10 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
         tables: Schema.Array(PersonalBestTable).annotate({
           description: "Breakdowns of a page's times, for example by team size",
         }),
-      }).annotate({ identifier: "PersonalBestsResponse" }),
+      }).annotate({
+        identifier: "PersonalBestsResponse",
+        description: "Account personal bests",
+      }),
       error,
     }).annotateMerge(
       docs(
@@ -225,6 +248,7 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
       params,
       success: Schema.Struct({ data: Schema.Array(KillCount) }).annotate({
         identifier: "KillCountsResponse",
+        description: "Account kill counts",
       }),
       error,
     }).annotateMerge(
@@ -238,6 +262,7 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
       query: activitiesQuery,
       success: activitiesPage(PlayerActivity).annotate({
         identifier: "ActivitiesResponse",
+        description: "Activity feed",
       }),
       error,
     })
@@ -247,30 +272,30 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
           "Returns a paginated feed of recent account activities.",
         ),
       )
-      .annotateMerge(activitiesParameters),
+      .annotateMerge(activitiesDetails),
     HttpApiEndpoint.get("model", "/accounts/:username/model", {
       params,
       success: [Model, NotModified],
-      error,
+      error: lookupErrors("Player has no model"),
     }).annotateMerge(
-      docs(
+      modelDocs(
         "Player model",
-        `Returns the 3D model of the player's character as a file. ${modelNote}`,
+        "Returns the 3D model of the player's character as a file.",
       ),
     ),
     HttpApiEndpoint.get("petModel", "/accounts/:username/model/pet", {
       params,
       success: [Model, NotModified],
-      error,
+      error: lookupErrors("Player has no pet model"),
     }).annotateMerge(
-      docs(
+      modelDocs(
         "Pet model",
-        `Returns the 3D model of the pet that followed the player when they last updated their model. ${modelNote}`,
+        "Returns the 3D model of the pet that followed the player when they last updated their model.",
       ),
     ),
     HttpApiEndpoint.get("full", "/accounts/:username/full", {
       params,
-      success: FullProfile,
+      success: FullProfile.annotate({ description: "Full account profile" }),
       error,
     }).annotateMerge(
       docs(

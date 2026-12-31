@@ -13,8 +13,8 @@ const SCRIPT = {
 const configuration = {
   url: "/v1/openapi.json",
   servers: [
-    { url: "https://api.runeprofile.com", description: "Production" },
-    { url: "http://localhost:8787", description: "Local development" },
+    { url: "https://api.runeprofile.com/v1", description: "Production" },
+    { url: "http://localhost:8787/v1", description: "Local development" },
   ],
   authentication: { preferredSecurityScheme: "apiKey" },
   forceDarkModeState: "dark",

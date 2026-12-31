@@ -1,0 +1,24 @@
+GET /v1/accounts/alice/activities?limit=2&cursor=t-hes4opm2o0_i-000003K4w5zDJw8ckBKoMK
+200
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+cache-control: public, max-age=60
+content-type: application/json
+
+{
+  "activities": [
+    {
+      "createdAt": "2026-01-12 12:00:00"
+      "data": {"itemId": 12921}
+      "enriched": {"itemName": "Pet Snakeling"}
+      "type": "new_item_obtained"
+    }
+  ]
+  "hasMore": false
+  "hasPrev": true
+  "nextCursor": null
+  "prevCursor": "eyJhdCI6MTc2ODIxOTIwMDAwMDAwMCwiaWQiOiIwMDAwMDAwMS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ"
+}
+
+edge cache put v1-api
+rate limit v1 for 192.0.2.1

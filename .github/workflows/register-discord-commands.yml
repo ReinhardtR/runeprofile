@@ -8,8 +8,12 @@ name: Register Discord Commands
 on:
   push:
     branches: [main]
+    # apps/api is always the app that is live. The first path is of the old one,
+    # the second of apps/api-next once it has taken over that folder. Until then
+    # its commands aren't registered, as both have the same bot.
     paths:
       - apps/api/src/internal/discord/**
+      - apps/api/src/discord/**
       - packages/runescape/src/activity-filters.ts
   workflow_dispatch:
 
@@ -37,8 +41,7 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      # No build step — @runeprofile/runescape exports source TypeScript, and
-      # tsx reads the command definitions straight from it.
+      # No build step: the command definitions are read from the TypeScript.
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

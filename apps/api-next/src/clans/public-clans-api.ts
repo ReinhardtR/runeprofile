@@ -2,22 +2,19 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 
 import { CachePolicy } from "@runeprofile/contract/cache-policy";
-import {
-  isStorable,
-  pageFields,
-  pageQuery,
-} from "@runeprofile/contract/paging";
+import { isStorable, pageFields } from "@runeprofile/contract/paging";
 import { AccountType } from "@runeprofile/domain/account";
 import { ClanLinks } from "@runeprofile/domain/clan";
 
 import {
   MemberActivity,
+  activitiesDetails,
   activitiesPage,
-  activitiesParameters,
   activitiesQuery,
 } from "../activities/public-activities.ts";
-import { page, parameters } from "../public/documentation.ts";
-import { BadRequest, NotFound, withCode } from "../public/errors.ts";
+import { details, page } from "../public/documentation.ts";
+import { lookupErrors } from "../public/errors.ts";
+import { publicPageQuery } from "../public/released-cursors.ts";
 
 const params = {
   name: Schema.String.check(
@@ -27,7 +24,7 @@ const params = {
   ).annotate({ description: "The clan name", examples: ["The Pax"] }),
 };
 
-const errors = [withCode(BadRequest), withCode(NotFound)] as const;
+const error = lookupErrors("Clan not found");
 
 export const ClanMember = Schema.Struct({
   username: Schema.String,
@@ -61,7 +58,7 @@ export const Clan = Schema.Struct({
   }),
   members: Schema.Array(ClanMember),
   ...pageFields("members"),
-}).annotate({ identifier: "ClanResponse" });
+}).annotate({ identifier: "ClanResponse", description: "Clan information" });
 
 const item = {
   id: Schema.Finite,
@@ -69,44 +66,47 @@ const item = {
 };
 const Item = Schema.Struct(item).annotate({ identifier: "ClanHighlightItem" });
 
-export const ClanHighlight = Schema.Union([
-  Schema.Struct({
-    kind: Schema.tag("biggest_drop"),
-    member: ClanMember,
-    item: Item,
-    value: Schema.Finite.annotate({ description: "Value in gold pieces" }),
-  }),
-  Schema.Struct({
-    kind: Schema.tag("rarest_drop"),
-    member: ClanMember,
-    item: Item,
-    oneIn: Schema.Finite.annotate({
-      description: "The drop chance was 1 in this number, at its best source",
+export const ClanHighlight = Schema.Union(
+  [
+    Schema.Struct({
+      kind: Schema.tag("biggest_drop"),
+      member: ClanMember,
+      item: Item,
+      value: Schema.Finite.annotate({ description: "Value in gold pieces" }),
     }),
-  }),
-  Schema.Struct({
-    kind: Schema.tag("new_pet"),
-    member: ClanMember,
-    item: Item,
-  }),
-  Schema.Struct({
-    kind: Schema.tag("most_money"),
-    member: ClanMember,
-    totalValue: Schema.Finite.annotate({
-      description: "Value of all their valuable drops in gold pieces",
+    Schema.Struct({
+      kind: Schema.tag("rarest_drop"),
+      member: ClanMember,
+      item: Item,
+      oneIn: Schema.Finite.annotate({
+        description: "The drop chance was 1 in this number, at its best source",
+      }),
     }),
-    drops: Schema.Array(
-      Schema.Struct({ ...item, value: Schema.Finite }),
-    ).annotate({ description: "Highest value first" }),
-  }),
-  Schema.Struct({
-    kind: Schema.tag("most_log_slots"),
-    member: ClanMember,
-    items: Schema.Array(Item).annotate({
-      description: "The new collection log items, rarest first",
+    Schema.Struct({
+      kind: Schema.tag("new_pet"),
+      member: ClanMember,
+      item: Item,
     }),
-  }),
-])
+    Schema.Struct({
+      kind: Schema.tag("most_money"),
+      member: ClanMember,
+      totalValue: Schema.Finite.annotate({
+        description: "Value of all their valuable drops in gold pieces",
+      }),
+      drops: Schema.Array(
+        Schema.Struct({ ...item, value: Schema.Finite }),
+      ).annotate({ description: "Highest value first" }),
+    }),
+    Schema.Struct({
+      kind: Schema.tag("most_log_slots"),
+      member: ClanMember,
+      items: Schema.Array(Item).annotate({
+        description: "The new collection log items, rarest first",
+      }),
+    }),
+  ],
+  { mode: "oneOf" },
+)
   .annotate({ identifier: "ClanHighlight" })
   .pipe(Schema.toTaggedUnion("kind"));
 export type ClanHighlight = typeof ClanHighlight.Type;
@@ -117,9 +117,9 @@ export class PublicClansGroup extends HttpApiGroup.make("clans")
   .add(
     HttpApiEndpoint.get("get", "/clans/:name", {
       params,
-      query: pageQuery(membersLimit),
+      query: publicPageQuery(membersLimit),
       success: Clan,
-      error: errors,
+      error,
     })
       .annotateMerge(
         OpenApi.annotations({
@@ -127,28 +127,14 @@ export class PublicClansGroup extends HttpApiGroup.make("clans")
           description: "Returns clan details and a paginated member list.",
         }),
       )
-      .annotateMerge(parameters(page(membersLimit))),
-    HttpApiEndpoint.get("activities", "/clans/:name/activities", {
-      params,
-      query: activitiesQuery,
-      success: activitiesPage(MemberActivity).annotate({
-        identifier: "ClanActivitiesResponse",
-      }),
-      error: errors,
-    })
-      .annotateMerge(
-        OpenApi.annotations({
-          summary: "Activity feed",
-          description: "Returns a paginated feed of recent clan activities.",
-        }),
-      )
-      .annotateMerge(activitiesParameters),
+      .annotateMerge(details({ parameters: page(membersLimit) })),
     HttpApiEndpoint.get("highlights", "/clans/:name/highlights", {
       params,
       success: Schema.Struct({ data: Schema.Array(ClanHighlight) }).annotate({
         identifier: "ClanHighlightsResponse",
+        description: "Clan highlights",
       }),
-      error: withCode(NotFound),
+      error,
     }).annotateMerge(
       OpenApi.annotations({
         summary: "Highlights",
@@ -156,6 +142,22 @@ export class PublicClansGroup extends HttpApiGroup.make("clans")
           "Returns the clan's standouts of the last 7 days: the biggest drop, the rarest drop, the newest pet, and who made the most money and got the most collection log items. Kinds nobody qualifies for are left out. Can be up to an hour old.",
       }),
     ),
+    HttpApiEndpoint.get("activities", "/clans/:name/activities", {
+      params,
+      query: activitiesQuery,
+      success: activitiesPage(MemberActivity).annotate({
+        identifier: "ClanActivitiesResponse",
+        description: "Clan activity feed",
+      }),
+      error,
+    })
+      .annotateMerge(
+        OpenApi.annotations({
+          summary: "Activity feed",
+          description: "Returns a paginated feed of recent clan activities.",
+        }),
+      )
+      .annotateMerge(activitiesDetails),
   )
   .annotateEndpoints(CachePolicy, {
     cache: "v1-api",

@@ -146,11 +146,12 @@ jobs:
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # The API's recorded answers contain this data.
+      # The API's recorded answers contain this data. The filter is for both
+      # apps/api and apps/api-next, as long as there are two.
       - name: Record the API's new answers
         if: steps.summary.outputs.has_changes == 'true'
         continue-on-error: true
-        run: pnpm --filter @runeprofile/api test:record
+        run: pnpm --filter "@runeprofile/api*" --no-bail test:record
 
       - name: Create Pull Request
         if: steps.cache.outputs.new == 'true' && steps.summary.outputs.has_changes == 'true'
@@ -280,11 +281,12 @@ jobs:
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # The API's recorded answers contain this data.
+      # The API's recorded answers contain this data. The filter is for both
+      # apps/api and apps/api-next, as long as there are two.
       - name: Record the API's new answers
         if: steps.summary.outputs.has_changes == 'true'
         continue-on-error: true
-        run: pnpm --filter @runeprofile/api test:record
+        run: pnpm --filter "@runeprofile/api*" --no-bail test:record
 
       - name: Create Pull Request
         if: steps.summary.outputs.has_changes == 'true'
