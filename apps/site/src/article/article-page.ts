@@ -2,6 +2,8 @@ import { Effect, Queue, Schema, Stream } from "effect";
 import { Mount, UiSchema, type View } from "effect/ui";
 import { Html, type HtmlHead } from "effect/ui/html";
 
+import { ChevronDownIcon } from "@runeprofile/ui/icons";
+
 import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { Header } from "../layout/header.ts";
@@ -54,13 +56,18 @@ const Contents = (
   sections: ReadonlyArray<ArticleSection>,
 ) =>
   h.details
-    .class("mb-10 rounded-box border bg-card px-4 lg:hidden")
+    .class("group mb-10 rounded-box border bg-card px-4 lg:hidden")
     .children(
       h.summary
         .class(
-          "cursor-pointer list-none py-3 text-title [&::-webkit-details-marker]:hidden",
+          "flex cursor-pointer list-none items-center justify-between py-3 text-title [&::-webkit-details-marker]:hidden",
         )
-        .children("Table of Contents"),
+        .children(
+          "On this page",
+          ChevronDownIcon(h).class(
+            "size-4 text-muted-foreground transition-transform group-open:rotate-180",
+          ),
+        ),
       h.ul
         .class("mb-3 space-y-2")
         .children(

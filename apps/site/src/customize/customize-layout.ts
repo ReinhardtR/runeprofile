@@ -55,7 +55,7 @@ export const CustomizeLayout = <
     }),
     h.aside
       .class(
-        "flex shrink-0 flex-col gap-y-6 bg-card p-5 max-lg:order-2 lg:sticky lg:top-0 lg:h-svh lg:w-80 lg:overflow-y-auto lg:border-r",
+        "flex shrink-0 flex-col gap-y-6 bg-card p-5 max-lg:order-2 max-lg:has-[[data-save-bar]]:pb-24 lg:sticky lg:top-0 lg:h-svh lg:w-80 lg:overflow-y-auto lg:border-r",
       )
       .children(
         TopRow(h, { key: "aside", props: { class: "max-lg:hidden" } }),

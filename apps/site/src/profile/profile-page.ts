@@ -77,7 +77,7 @@ export const ProfilePage = Html.component({
       const profile = AsyncResult.getOrElse(h.queries.profile, () => undefined);
       const panels = profile
         ? ProfileView(h, {
-            props: { profile, search, isScaled: true },
+            props: { profile, search, isWholePage: true },
             onEmit: (event) => event,
           })
         : ProfileSkeleton(h);

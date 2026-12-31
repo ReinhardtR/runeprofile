@@ -203,8 +203,11 @@ export const HiscoresList = <M>(h: Html.H<M>, hiscores: Hiscores) => {
         );
 
       return h.div
-        .class("flex flex-col gap-y-4 p-1 pr-2 pt-4")
+        .class("flex flex-col gap-y-3 p-3 sm:p-4")
         .children(
+          h.p
+            .class("flex h-control-small items-center text-title")
+            .children("Hiscores"),
           Section(h, "Skills", [
             Grid("grid-cols-3", skills),
             Grid("grid-cols-2", summary),

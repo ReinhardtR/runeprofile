@@ -144,6 +144,7 @@ const Row = <M>(
 ) => {
   const { board, barWidth, place, isLoading } = options;
   const { id, rank, entry } = place;
+  const hasBar = board.name === "clog";
   const row =
     "flex min-h-12 flex-row items-center gap-x-3 rounded-control px-4 py-2";
   const number = "w-7 shrink-0 font-runescape text-game-lg font-bold";
@@ -156,7 +157,7 @@ const Row = <M>(
         Bar(h, isLoading)
           .class("h-4")
           .style({ width: `${barWidth}%` }),
-        Bar(h, isLoading).class("ml-auto h-1.5 w-28"),
+        Bar(h, isLoading).class("ml-auto h-1.5 w-16 sm:w-28"),
       );
   }
   return EntryLink(h, tips, { id, entry })
@@ -166,10 +167,13 @@ const Row = <M>(
       h.span.class(number).children(`${rank}.`),
       Username(h, { entry, class: "text-game-xl" }),
       h.div
-        .class("ml-auto flex w-28 shrink-0 flex-col items-end gap-y-1")
+        .class(
+          "ml-auto flex shrink-0 flex-col items-end gap-y-1",
+          hasBar && "w-16 sm:w-28",
+        )
         .children(
           Score(h, { board, entry }),
-          board.name === "clog" && ObtainedBar(h, { board, entry }),
+          hasBar && ObtainedBar(h, { board, entry }),
         ),
     );
 };

@@ -121,7 +121,7 @@ export const GroupLog = Html.component({
       title: [LogCount(h, logProgress(owned))],
     })
       .class(
-        "@container text-osrs-orange max-lg:mx-auto max-lg:flex max-lg:h-auto max-lg:min-h-[353px] lg:h-[480px] lg:w-full",
+        "@container flex text-osrs-orange max-md:mx-auto max-md:h-auto max-md:min-h-[353px] md:h-[480px] md:w-full",
       )
       .children(
         LogView(h, {

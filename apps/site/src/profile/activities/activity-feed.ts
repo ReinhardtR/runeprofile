@@ -13,7 +13,7 @@ import { TimeAgo } from "@runeprofile/ui/time-ago";
 import { TryAgainButton } from "@runeprofile/ui/try-again";
 
 import { FeedPicture } from "../../activities/activity-picture.ts";
-import { PhraseText } from "../../activities/phrases.ts";
+import { Sentence } from "../../activities/phrases.ts";
 import { storyOf } from "../../activities/stories.ts";
 import { itemAtlasQuery } from "../../api/item-atlas.ts";
 import { ListActivities } from "../queries.ts";
@@ -72,7 +72,7 @@ export const ActivityFeed = Html.component({
 
     const isLoadingMore = loaded?.more._tag === "Loading";
 
-    return h.div.class("flex flex-col gap-y-3 p-4").children(
+    return h.div.class("flex flex-col gap-y-3 p-3 sm:p-4").children(
       h.div.class("flex items-center justify-between").children(
         h.p.class("text-title").children("Activities"),
         TypeFilter(h, {
@@ -112,13 +112,9 @@ export const ActivityFeed = Html.component({
                 h.div
                   .class("flex min-w-0 flex-1 flex-col gap-y-0.5")
                   .children(
-                    h.div
-                      .class(
-                        "flex flex-wrap items-center gap-x-1 font-runescape text-game leading-tight",
-                      )
-                      .children(
-                        sentence.map((phrase) => PhraseText(h, phrase)),
-                      ),
+                    h.p
+                      .class("font-runescape text-game leading-tight")
+                      .children(Sentence(h, sentence)),
                     TimeAgo(h, activity.createdAt).class(
                       "text-xs text-muted-foreground",
                     ),

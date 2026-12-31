@@ -93,7 +93,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
     content: (h) => [
       Paragraph(h).children(
         "The RuneProfile plugin sends your in-game data - skills, quests, collection log and more - to ",
-        TextLink(h, "https://runeprofile.com").children("RuneProfile"),
+        TextLink(h, "https://runeprofile.com").children("runeprofile.com"),
         ", giving you a shareable page for your account. This guide covers installing the plugin and everything it can do.",
       ),
       Paragraph(h).children(

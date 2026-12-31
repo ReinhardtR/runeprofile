@@ -274,8 +274,19 @@ export const CustomizeSession = Component.define({
   ],
 });
 
+export type SharedSession = Component.SharedValues<{
+  session: typeof CustomizeSession;
+}>["session"];
+
 /** The one thing it is doing, if anything. */
-export const runningIn = ({
-  action,
-}: Component.SharedValues<{ session: typeof CustomizeSession }>["session"]) =>
+export const runningIn = ({ action }: SharedSession) =>
   action._tag === "Running" ? action.name : undefined;
+
+/** What went wrong with the last thing it did, if it was one of these. */
+export const failureOf = (
+  { action }: SharedSession,
+  ...names: ReadonlyArray<typeof ActionName.Type>
+) =>
+  action._tag === "Failed" && names.includes(action.name)
+    ? action.message
+    : undefined;

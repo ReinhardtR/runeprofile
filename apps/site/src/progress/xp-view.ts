@@ -73,7 +73,9 @@ export const XpView = (
               }),
               idle > 0 &&
                 h.p
-                  .class("mx-3 mb-2 mt-1 text-xs text-muted-foreground")
+                  .class(
+                    "mx-2.5 mb-2 mt-1 text-xs sm:mx-3.5 text-muted-foreground",
+                  )
                   .children(`${plural(idle, "skill")} not trained`),
             )
           : EmptyRows(h, nothingIn(progress.xp, range, "XP")),

@@ -22,11 +22,11 @@ export const PlayerNotFound = <M>(
         h.span.class("text-mark").children(options.username),
         ". Make sure you have updated your profile using the plugin.",
         h.br,
-        "If needed you can follow the guide ",
+        "If needed you can follow ",
         h.a
           .attr("href", AppRoute.Guide.href())
           .class(linkClass)
-          .children("here"),
+          .children("the guide"),
         ".",
       ),
       h.p.children(

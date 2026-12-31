@@ -70,11 +70,11 @@ export const Footer = <M>(h: Html.H<M>) =>
     h.div
       .class(
         containerClass,
-        "grid grid-cols-2 gap-x-6 gap-y-8 pt-12 lg:grid-cols-6",
+        "grid grid-cols-2 gap-x-6 gap-y-8 pt-12 sm:grid-cols-3 lg:grid-cols-6",
       )
       .children(
         h.div
-          .class("col-span-2 flex flex-col items-start lg:col-span-3")
+          .class("col-span-2 flex flex-col items-start sm:col-span-3")
           .children(
             h.a
               .attr("href", AppRoute.Home.href())

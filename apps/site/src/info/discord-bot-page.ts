@@ -58,7 +58,7 @@ const DiscordPreview = <M>(h: Html.H<M>) =>
         h.div
           .class("flex flex-wrap items-baseline gap-x-2")
           .children(
-            h.span.class("font-medium text-[#ad1457]").children("RuneProfile"),
+            h.span.class("font-medium text-[#f06292]").children("RuneProfile"),
             h.span
               .class(
                 "rounded-tag bg-[#5865f2] px-1 py-px text-xs font-semibold text-white",

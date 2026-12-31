@@ -13,7 +13,7 @@ import { TimeAgo } from "@runeprofile/ui/time-ago";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { FeedPicture } from "../activities/activity-picture.ts";
-import { PhraseText } from "../activities/phrases.ts";
+import { Sentence } from "../activities/phrases.ts";
 import { sentenceAfterName } from "../activities/stories.ts";
 import { type ItemAtlasResult, itemAtlasQuery } from "../api/item-atlas.ts";
 import { AppRoute } from "../routes.ts";
@@ -59,29 +59,26 @@ const Row = <M>(
                 "flex min-w-0 flex-1 flex-col gap-x-3 lg:flex-row lg:items-center",
               )
               .children(
-                h.div
-                  .class(
-                    "flex flex-wrap items-center gap-x-1 font-runescape text-game",
-                  )
-                  .children(
-                    h.div
-                      .class("flex flex-row items-center gap-x-1.5")
-                      .children(
-                        GameIcon(h, {
-                          src: accountTypeIcon(accountType.key),
-                          alt: accountType.name,
-                          size: 16,
-                          class: "drop-shadow-game",
-                        }),
-                        SupporterName(h, {
-                          username,
-                          perks,
-                          class: "font-bold solid-text-shadow",
-                          key: activity.id,
-                        }),
-                      ),
-                    sentence.map((phrase) => PhraseText(h, phrase)),
-                  ),
+                h.p.class("font-runescape text-game").children(
+                  h.span
+                    .class("inline-flex items-center gap-x-1.5 align-bottom")
+                    .children(
+                      GameIcon(h, {
+                        src: accountTypeIcon(accountType.key),
+                        alt: accountType.name,
+                        size: 16,
+                        class: "drop-shadow-game",
+                      }),
+                      SupporterName(h, {
+                        username,
+                        perks,
+                        class: "font-bold solid-text-shadow",
+                        key: activity.id,
+                      }),
+                    ),
+                  " ",
+                  Sentence(h, sentence),
+                ),
                 TimeAgo(h, activity.createdAt).class(
                   "text-xs text-muted-foreground lg:ml-auto",
                 ),
