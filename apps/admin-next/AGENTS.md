@@ -37,10 +37,17 @@ there.
   endpoint, with ids. What is posted and where comes from the database. After a
   merge a new method can be missing for a minute: `ApiRpc` makes that an error to
   read, not a crash.
+- **The API offers the methods of `AdminRpc` only through that binding.** Never
+  give one of them a normal address in `apps/api-next`: nothing there checks who
+  asks.
+- **No `DATABASE_URL`, and no real secrets in `vars`** of `wrangler.jsonc`. The
+  database comes from the `HYPERDRIVE` binding.
 - **A decision sends along what was on the screen**, and nothing happens when
   that changed since.
 - **Production is never used while developing**: no `remote` bindings, and only
-  a database on this computer.
+  a database on this computer. `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`
+  and the older name with `WRANGLER_` would replace that one, so `vite.config.ts`
+  overrules them. Don't use them, also not in a `.env`.
 - **Access** has one Allow policy with one email. Never add `Bypass`,
   `Service Auth` or `Everyone`, or another way to log in. Another email changes
   in the policy and in `ADMIN_EMAIL` together.
@@ -50,7 +57,7 @@ there.
 | Command           | Fails when                                                                                                                                                                                                                             |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm test`       | an endpoint, page, file or other path answers without the right token; another site can make the browser do or load something; `wrangler.jsonc` opens another way in; a token or key is logged; an action touches rows of someone else |
-| `pnpm test:built` | the same login doesn't hold for what `vite build` made, with the settings it is deployed with; the way in for local development is in it                                                                                               |
+| `pnpm test:built` | the same login doesn't hold for what `vite build` made, with the settings it is deployed with; the way in for local development is in it; local development uses another database                                                      |
 | `pnpm build`      | code for the server or for local development would end up where it shouldn't                                                                                                                                                           |
 
 Run all three after any change here, and `pnpm exec wrangler deploy --dry-run`
