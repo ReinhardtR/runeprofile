@@ -67,13 +67,12 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** For the player it's about, before they get the name they asked for. */
   const rename = flow(
     SqlSchema.void({
       Request: Schema.Struct({ id: AccountId, username: Schema.String }),
       execute: ({ id, username }) => sql`
-        ${keepXpKnownAt(sql, sql`id = ${id}`)}
-        update accounts set username = ${username}, updated_at = now()
-        where id = ${id}
+        update accounts set username = ${username} where id = ${id}
       `,
     }),
     Effect.orDie,
