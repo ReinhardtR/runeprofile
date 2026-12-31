@@ -97,7 +97,9 @@ describe("the search for double activities", () => {
           yield* soon;
           assert.deepStrictEqual(steps(), [null, "a", "b"]);
           yield* play
-            .expect(Locator.text("Looked at all 1,200 players"))
+            .expect(
+              Locator.text("Looked at everyone who synced in the last 30 days"),
+            )
             .toExist();
           yield* play.expect(button("Search")).toExist();
         }),

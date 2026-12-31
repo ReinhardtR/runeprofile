@@ -7,6 +7,7 @@ import { buttonClass } from "@runeprofile/ui/button";
 import { withCommas } from "@runeprofile/ui/numbers";
 
 import { DoubleSearch, DoubleSearchMessage } from "./double-search.ts";
+import { RECENT_DAYS } from "./duplicates-api.ts";
 import { RemoveAllExtraButton } from "./remove-extra.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -51,7 +52,7 @@ export const DoubleSearchBar = Html.component({
           .class("text-muted-foreground tabular-nums")
           .children(
             isIdle && after === null
-              ? `Looked at all ${players} players`
+              ? `Looked at everyone who synced in the last ${RECENT_DAYS} days`
               : `Looked at ${players}${total > looked ? ` of about ${withCommas(total)}` : ""} players`,
           ),
       RemoveAllExtraButton(h, {

@@ -62,7 +62,7 @@ export const RemoveDifferentItemsButton = actionButton({
   ask: ({ itemIds, username }) => ({
     title: `Delete ${plural(itemIds.length, "item")} of ${username}?`,
     description:
-      "Also deletes the activities that say they got them. This can't be undone.",
+      "Also deletes the activities that say they got them. Their next full log takes away every other item that isn't in it. This can't be undone.",
     isDangerous: true,
   }),
   run: ({ accountId, detectedAt, itemIds }) =>

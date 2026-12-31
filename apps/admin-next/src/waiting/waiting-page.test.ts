@@ -198,6 +198,27 @@ describe("the front page", () => {
     );
   }
 
+  it.effect("says what the next full log does after an item is deleted", () =>
+    Effect.gen(function* () {
+      for (const [url, checkbox] of [
+        ["/?show=items", /^Select the wrong Abyssal whip/],
+        ["/player/Example?tab=items", /^Select Abyssal whip/],
+      ] as const) {
+        yield* withApp({ url }, ({ play }) =>
+          Effect.gen(function* () {
+            yield* play.click(role("checkbox", { name: checkbox }));
+            yield* play.click(button(/^Delete 1 item/));
+            yield* play
+              .expect(
+                Locator.text(/log.* takes away every other item that isn't in/),
+              )
+              .toExist();
+          }),
+        );
+      }
+    }),
+  );
+
   it.effect("counts only what happens, and calls it the same all along", () =>
     withApp({ url: "/?show=items" }, ({ play }) =>
       Effect.gen(function* () {
