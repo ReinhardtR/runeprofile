@@ -31,7 +31,11 @@ const Message = UiSchema.TaggedEnum({
   MissedCode: {},
 });
 
-const Name = <M>(h: Html.H<M>, { username, accountType, perks }: Profile) =>
+const Name = <M>(
+  h: Html.H<M>,
+  { username, accountType, perks }: Profile,
+  isPageTitle: boolean,
+) =>
   h.header
     .class(
       "pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-game-lg font-bold leading-none text-osrs-white",
@@ -43,7 +47,7 @@ const Name = <M>(h: Html.H<M>, { username, accountType, perks }: Profile) =>
         size: 18,
         class: "drop-shadow-game",
       }),
-      h.h1
+      (isPageTitle ? h.h1 : h.h2)
         .class("contents")
         .children(
           StyledName(h, { username, effect: perks?.nameEffect }),
@@ -98,7 +102,11 @@ const Affiliations = <M>(
 /** The player's 3D model with their name, and links to their clan and group. */
 export const CharacterCard = Html.component({
   name: "CharacterCard",
-  props: Schema.Struct({ profile: Profile }),
+  props: Schema.Struct({
+    profile: Profile,
+    /** The name, where nothing else is the title. */
+    isPageTitle: Schema.optionalKey(Schema.Boolean),
+  }),
   model: Schema.Struct({
     isAnimating: Schema.Boolean,
     isCodeMissing: Schema.Boolean,
@@ -122,7 +130,7 @@ export const CharacterCard = Html.component({
     ),
   ],
   view: (h, { isAnimating, isCodeMissing }) => {
-    const { profile } = h.props;
+    const { profile, isPageTitle = false } = h.props;
     const animationLabel = isAnimating ? "Pause animation" : "Play animation";
     return Panel(h, { name: "character", theme: profile.perks?.panelTheme })
       .class("flex flex-col")
@@ -131,7 +139,7 @@ export const CharacterCard = Html.component({
         h.div.class(
           "absolute inset-[7px] bg-[radial-gradient(ellipse_72%_66%_at_50%_52%,rgb(255_255_255/0.0175),transparent_45%,rgb(0_0_0/0.25))]",
         ),
-        Name(h, profile),
+        Name(h, profile, isPageTitle),
         h.div.class("relative min-h-0 flex-1").children(
           isCodeMissing
             ? MissingPart(h)

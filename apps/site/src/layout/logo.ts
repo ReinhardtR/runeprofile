@@ -23,9 +23,15 @@ export const Logo = <M>(
     .class("flex w-fit shrink-0 items-center gap-2")
     .children(
       h.img
-        .attrs({ src: logo, alt: "Logo", width: picture, height: picture })
+        .attrs({
+          src: logo,
+          alt: "RuneProfile",
+          width: picture,
+          height: picture,
+        })
         .class("rounded-control"),
-      h.p
+      h.span
+        .attr("aria-hidden", "true")
         .class(
           "flex flex-col font-black tracking-wide",
           words,

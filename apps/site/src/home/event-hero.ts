@@ -55,7 +55,7 @@ export const EventHero = <M>(
         .children(
           h.div
             .class("w-fit rounded-box bg-background/80 p-4")
-            .children(Logo(h, { size: "large" })),
+            .children(h.h1.children(Logo(h, { size: "large" }))),
           h.div
             .class("flex flex-col gap-y-4")
             .children(

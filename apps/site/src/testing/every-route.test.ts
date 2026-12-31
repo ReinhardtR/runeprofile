@@ -43,6 +43,10 @@ for (const [page, [url, text]] of Object.entries(PAGES)) {
 
         const { html, adopted } = yield* ssr(App, Router.props(AppRoute));
         assert.include(html, text);
+        // Customize says "Loading" until the browser knows who it is.
+        const titles = html.match(/<h1.*?<\/h1>/gs) ?? [];
+        assert.lengthOf(titles, text === "Loading" ? 0 : 1);
+        if (page === "Home") assert.include(titles[0], "RuneProfile");
         assert.include(adopted, "/App");
       }),
     );

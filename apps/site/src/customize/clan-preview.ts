@@ -76,7 +76,7 @@ export const ClanPreview = Html.component({
                     : Option.getOrUndefined(AsyncResult.value(moments))?.moments
                   : shown?.moments,
                 branding: { logoUrl, bannerUrl, links },
-                heading: "h1",
+                heading: "h3",
               },
             }),
           ),

@@ -49,7 +49,7 @@ const Layout = <
 >(
   h: Html.H<M>,
   parts: {
-    readonly isScaled: boolean;
+    readonly isWholePage: boolean;
     readonly left: Left;
     readonly right: Right;
   },
@@ -58,7 +58,7 @@ const Layout = <
     .class(
       "flex w-full min-w-0 flex-col items-center justify-center gap-8 py-16 xl:flex-row xl:gap-4",
     )
-    .class(parts.isScaled && "profile-scale")
+    .class(parts.isWholePage && "profile-scale")
     .children(
       h.div
         .class("flex flex-wrap justify-center gap-4 xl:flex-col")
@@ -82,7 +82,7 @@ export const ProfileSkeleton = <M>(h: Html.H<M>) => {
   const Empty = (name: string, title?: string) =>
     Panel(h, { name, theme: undefined, title: [title] });
   return Layout(h, {
-    isScaled: true,
+    isWholePage: true,
     left: [LoadingNote(h), Empty("character"), Empty("stats")],
     right: [
       Empty("clog").class("lg:h-[480px] lg:w-full"),
@@ -96,15 +96,17 @@ const Panels = (
   h: Html.H<typeof Message.Type>,
   profile: Profile,
   search: ProfileSearch,
-  isScaled: boolean,
+  isWholePage: boolean,
 ) => {
   const tab = search.tab ?? "skills";
   const filters = filtersOf(search);
   const theme = profile.perks?.panelTheme;
   return Layout(h, {
-    isScaled,
+    isWholePage,
     left: [
-      CharacterCardInTurn(h, { props: { profile } }),
+      CharacterCardInTurn(h, {
+        props: { profile, isPageTitle: isWholePage },
+      }),
       StatsPanelInTurn(h, {
         props: { profile, tab, caTier: filters.tierId },
         onEmit: (event) => event,
@@ -154,8 +156,8 @@ export const ProfileView = Html.component({
   props: Schema.Struct({
     profile: Profile,
     search: ProfileSearch,
-    // Larger on a big window, for the page that is only a profile.
-    isScaled: Schema.optionalKey(Schema.Boolean),
+    /** Larger on a big window, with the name as its title. */
+    isWholePage: Schema.optionalKey(Schema.Boolean),
   }),
   model: Schema.Null,
   message: Message,
@@ -169,5 +171,5 @@ export const ProfileView = Html.component({
       }),
     ),
   view: (h) =>
-    Panels(h, h.props.profile, h.props.search, h.props.isScaled ?? false),
+    Panels(h, h.props.profile, h.props.search, h.props.isWholePage ?? false),
 });
