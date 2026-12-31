@@ -1,19 +1,15 @@
 import {
   ByteSize,
-  Clock,
-  Config,
   Context,
-  Duration,
   Effect,
   Layer,
   Option,
-  Redacted,
   Result,
   Schema,
   Stream,
 } from "effect";
 import { Mac } from "effect/crypto";
-import { Base64, Hex } from "effect/encoding";
+import { Hex } from "effect/encoding";
 import {
   HttpClient,
   type HttpClientError,
@@ -23,13 +19,11 @@ import {
 } from "effect/http";
 import { createHmac } from "node:crypto";
 
-import {
-  PatreonError,
-  PatreonStateMismatch,
-} from "@runeprofile/contract/site/errors";
+import { PatreonError } from "@runeprofile/contract/site/errors";
 import type { SupportTier } from "@runeprofile/domain/perks";
 
 import { Kv, type KvError } from "../platform/kv.ts";
+import * as PatreonSettings from "./patreon-settings.ts";
 
 const LOGIN_PAGE = "https://www.patreon.com/oauth2/authorize";
 const API = "https://www.patreon.com/api/oauth2";
@@ -40,24 +34,6 @@ const CREATOR_TOKEN_KEY = "patreon:creator-refresh-token";
 const TIME_LIMIT = "10 seconds";
 /** Ten times what a page of 500 members is. */
 const MAX_ANSWER_SIZE = ByteSize.mebibytes(5);
-
-/** Not there on your own computer. Empty is as good as not there. */
-const setting = (name: string) =>
-  Config.Redacted(name).pipe(
-    Config.option,
-    Config.map(Option.filter((value) => Redacted.value(value) !== "")),
-  );
-
-const Settings = Config.all({
-  PATREON_CLIENT_ID: setting("PATREON_CLIENT_ID"),
-  PATREON_CLIENT_SECRET: setting("PATREON_CLIENT_SECRET"),
-  PATREON_WEBHOOK_SECRET: setting("PATREON_WEBHOOK_SECRET"),
-  PATREON_CAMPAIGN_ID: setting("PATREON_CAMPAIGN_ID"),
-  PATREON_SUPPORTER_TIER_ID: setting("PATREON_SUPPORTER_TIER_ID"),
-  PATREON_CLAN_TIER_ID: setting("PATREON_CLAN_TIER_ID"),
-  /** Only the first one. The latest is in KV. */
-  PATREON_CREATOR_REFRESH_TOKEN: setting("PATREON_CREATOR_REFRESH_TOKEN"),
-});
 
 const maybe = <S extends Schema.Top>(schema: S) =>
   Schema.optional(Schema.NullOr(schema));
@@ -122,13 +98,6 @@ export interface PatronNews extends Patron {
   readonly isNew: boolean;
 }
 
-interface Choice {
-  readonly userId: string;
-  readonly sessionHash: string;
-}
-
-export const CHOICE_LIFETIME = Duration.minutes(15);
-
 const tierIdsOf = (member: Member) =>
   member.relationships.currently_entitled_tiers.data.map(({ id }) => id);
 
@@ -176,36 +145,14 @@ export class Patreon extends Context.Service<
       ReadonlyMap<string, Patron["tier"]>,
       PatreonError | KvError
     >;
-    /**
-     * For a cookie: that this session may choose which profile a Patreon leaves.
-     * Signed, so nobody can make one for the Patreon of someone else.
-     */
-    readonly allowChoice: (
-      choice: Choice,
-    ) => Effect.Effect<string, PatreonError>;
-    /** The id of the user, for 15 minutes. */
-    readonly readChoice: (
-      text: string,
-      sessionHash: string,
-    ) => Effect.Effect<string, PatreonStateMismatch | PatreonError>;
   }
 >()("runeprofile/Patreon") {
   static readonly layer = Layer.effect(
     Patreon,
     Effect.gen(function* () {
       const httpClient = yield* HttpClient.HttpClient;
-      const mac = yield* Mac.Mac;
       const kv = yield* Kv;
-      const settings = yield* Settings;
-
-      const required = Effect.fnUntraced(function* (
-        name: keyof typeof settings,
-      ) {
-        const value = settings[name];
-        if (Option.isSome(value)) return Redacted.value(value.value);
-        yield* Effect.logError("Patreon isn't set up", name);
-        return yield* new PatreonError();
-      });
+      const { isSetUp, required } = yield* PatreonSettings.make;
 
       /** Only our own paid tiers count, so free members get nothing. */
       const tierOf = Effect.fnUntraced(function* (
@@ -434,61 +381,13 @@ export class Patreon extends Context.Service<
         return tiers;
       });
 
-      const signingKey = Effect.flatMap(
-        required("PATREON_CLIENT_SECRET"),
-        (secret) =>
-          Effect.orDie(
-            Mac.key(Mac.hmacSha256, new TextEncoder().encode(secret)),
-          ),
-      );
-
-      const allowChoice = Effect.fn("Patreon.allowChoice")(function* ({
-        userId,
-        sessionHash,
-      }: Choice) {
-        const expiresAt =
-          (yield* Clock.currentTimeMillis) + Duration.toMillis(CHOICE_LIFETIME);
-        const choice = [userId, sessionHash, expiresAt].join(".");
-        const signature = yield* Effect.orDie(
-          mac.sign(yield* signingKey, new TextEncoder().encode(choice)),
-        );
-        return `${choice}.${Base64.encode(signature)}`;
-      });
-
-      const readChoice = Effect.fn("Patreon.readChoice")(function* (
-        text: string,
-        sessionHash: string,
-      ) {
-        const key = yield* signingKey;
-        const end = text.lastIndexOf(".");
-        const choice = text.slice(0, end);
-        const signature = Base64.decode(text.slice(end + 1));
-        const isOurs =
-          Result.isSuccess(signature) &&
-          (yield* Effect.orDie(
-            mac.verify(
-              key,
-              signature.success,
-              new TextEncoder().encode(choice),
-            ),
-          ));
-        const [userId = "", session, expiresAt] = choice.split(".");
-        const isValid =
-          isOurs &&
-          session === sessionHash &&
-          Number(expiresAt) > (yield* Clock.currentTimeMillis);
-        return isValid ? userId : yield* new PatreonStateMismatch();
-      });
-
       return Patreon.of({
-        isSetUp: Option.isSome(settings.PATREON_CLIENT_ID),
+        isSetUp,
         loginPage,
         whoIs,
         isSigned,
         readNews,
         members,
-        allowChoice,
-        readChoice,
       });
     }),
   );

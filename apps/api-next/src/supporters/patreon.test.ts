@@ -1,6 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Fiber, Layer, Schema } from "effect";
-import { Mac, SecureRandom } from "effect/crypto";
+import { ConfigProvider, Effect, Fiber, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock, TestConsole } from "effect/testing";
 import { createHmac } from "node:crypto";
@@ -176,51 +175,6 @@ describe("the list of members", () => {
   );
 });
 
-describe("the choice which profile a Patreon leaves", () => {
-  const SESSION = "a".repeat(64);
-
-  it.effect("is for one session, for 15 minutes", () =>
-    Effect.gen(function* () {
-      const { allowChoice, readChoice } = yield* Patreon;
-      const choice = yield* allowChoice({ userId: "u1", sessionHash: SESSION });
-      yield* TestClock.adjust("14 minutes");
-      assert.strictEqual(yield* readChoice(choice, SESSION), "u1");
-      const other = "b".repeat(64);
-      for (const [text, session] of [
-        [choice, other],
-        ["", SESSION],
-        [".", SESSION],
-        [choice.replace("u1", "u2"), SESSION],
-        [choice.replace(SESSION, other), other],
-        [choice.slice(0, -4), SESSION],
-        [choice.slice(0, choice.lastIndexOf(".")), SESSION],
-      ] as const) {
-        assert.strictEqual(
-          yield* tagOf(readChoice(text, session)),
-          "PatreonStateMismatch",
-        );
-      }
-      yield* TestClock.adjust("1 minute");
-      assert.strictEqual(
-        yield* tagOf(readChoice(choice, SESSION)),
-        "PatreonStateMismatch",
-      );
-    }).pipe(inWorld),
-  );
-
-  it.effect.prop(
-    "comes back as it was",
-    { userId: Schema.String.check(Schema.isPattern(/^\w{1,20}$/)) },
-    ({ userId }) =>
-      Effect.gen(function* () {
-        const { allowChoice, readChoice } = yield* Patreon;
-        const choice = yield* allowChoice({ userId, sessionHash: SESSION });
-        assert.strictEqual(yield* readChoice(choice, SESSION), userId);
-      }).pipe(Effect.provide(patreonThat({}))),
-    { arbitrary: { runs: 20 } },
-  );
-});
-
 describe("Patreon", () => {
   it.effect("gets 10 seconds to answer", () =>
     Effect.gen(function* () {
@@ -277,7 +231,6 @@ describe("Patreon", () => {
         tagOf(patreon.whoIs(LOGIN)),
         tagOf(patreon.isSigned("{}", "")),
         tagOf(patreon.members),
-        tagOf(patreon.readChoice("", "")),
       ]);
       assert.deepStrictEqual(new Set(errors), new Set(["PatreonError"]));
     }).pipe(
@@ -313,7 +266,6 @@ function patreonThat({
   return Patreon.layer.pipe(
     Layer.provide([
       Layer.succeed(HttpClient.HttpClient, http),
-      Mac.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)),
       Kv.layer(memoryKv().namespace),
       ConfigProvider.layer(ConfigProvider.fromUnknown(settings)),
     ]),

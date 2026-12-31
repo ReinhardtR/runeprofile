@@ -1,0 +1,85 @@
+import { Clock, Context, Duration, Effect, Layer, Result } from "effect";
+import { Mac } from "effect/crypto";
+import { Base64 } from "effect/encoding";
+
+import {
+  type PatreonError,
+  PatreonStateMismatch,
+} from "@runeprofile/contract/site/errors";
+
+import * as PatreonSettings from "./patreon-settings.ts";
+
+export const CHOICE_LIFETIME = Duration.minutes(15);
+
+/**
+ * That a session may choose which profile a Patreon leaves, for in a cookie.
+ * Signed, so nobody can make one for the Patreon of someone else.
+ */
+export class PatreonChoices extends Context.Service<
+  PatreonChoices,
+  {
+    readonly allow: (choice: {
+      readonly userId: string;
+      readonly sessionHash: string;
+    }) => Effect.Effect<string, PatreonError>;
+    /** The id of the user, for as long as it lasts. */
+    readonly read: (
+      text: string,
+      sessionHash: string,
+    ) => Effect.Effect<string, PatreonStateMismatch | PatreonError>;
+  }
+>()("runeprofile/PatreonChoices") {
+  static readonly layer = Layer.effect(
+    PatreonChoices,
+    Effect.gen(function* () {
+      const mac = yield* Mac.Mac;
+      const { required } = yield* PatreonSettings.make;
+
+      const encoder = new TextEncoder();
+      const signingKey = Effect.flatMap(
+        required("PATREON_CLIENT_SECRET"),
+        (secret) =>
+          Effect.orDie(Mac.key(Mac.hmacSha256, encoder.encode(secret))),
+      );
+
+      const allow = Effect.fn("PatreonChoices.allow")(function* ({
+        userId,
+        sessionHash,
+      }: {
+        readonly userId: string;
+        readonly sessionHash: string;
+      }) {
+        const expiresAt =
+          (yield* Clock.currentTimeMillis) + Duration.toMillis(CHOICE_LIFETIME);
+        const choice = [userId, sessionHash, expiresAt].join(".");
+        const signature = yield* Effect.orDie(
+          mac.sign(yield* signingKey, encoder.encode(choice)),
+        );
+        return `${choice}.${Base64.encode(signature)}`;
+      });
+
+      const read = Effect.fn("PatreonChoices.read")(function* (
+        text: string,
+        sessionHash: string,
+      ) {
+        const key = yield* signingKey;
+        const end = text.lastIndexOf(".");
+        const choice = text.slice(0, end);
+        const signature = Base64.decode(text.slice(end + 1));
+        const isOurs =
+          Result.isSuccess(signature) &&
+          (yield* Effect.orDie(
+            mac.verify(key, signature.success, encoder.encode(choice)),
+          ));
+        const [userId = "", session, expiresAt] = choice.split(".");
+        const isValid =
+          isOurs &&
+          session === sessionHash &&
+          Number(expiresAt) > (yield* Clock.currentTimeMillis);
+        return isValid ? userId : yield* new PatreonStateMismatch();
+      });
+
+      return PatreonChoices.of({ allow, read });
+    }),
+  );
+}

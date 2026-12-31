@@ -16,7 +16,8 @@ import { readForm } from "../platform/forms.ts";
 import { addToLog } from "../platform/request-log.ts";
 import { SESSION_LIFETIME, Sessions } from "../sessions/sessions.ts";
 import { Api } from "../site/api.ts";
-import { CHOICE_LIFETIME, Patreon } from "./patreon.ts";
+import { CHOICE_LIFETIME, PatreonChoices } from "./patreon-choices.ts";
+import { Patreon } from "./patreon.ts";
 import { Supporters } from "./supporters.ts";
 
 const SITE = "https://runeprofile.com";
@@ -76,6 +77,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
     const supporters = yield* Supporters;
     const clanPages = yield* ClanPages;
     const patreon = yield* Patreon;
+    const patreonChoices = yield* PatreonChoices;
     const random = yield* SecureRandom.SecureRandom;
 
     /** The one profile that this browser may change. */
@@ -161,7 +163,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
           const { userId } = patron;
           yield* setCookie(
             COOKIES.choice,
-            yield* patreon.allowChoice({ userId, sessionHash: hash }),
+            yield* patreonChoices.allow({ userId, sessionHash: hash }),
           );
         }
         yield* addToLog({
@@ -176,7 +178,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
         payload: { username, replace },
       }) {
         const { accountId, hash } = yield* findSessionFor(username);
-        const userId = yield* patreon.readChoice(
+        const userId = yield* patreonChoices.read(
           yield* readCookie(COOKIES.choice),
           hash,
         );
