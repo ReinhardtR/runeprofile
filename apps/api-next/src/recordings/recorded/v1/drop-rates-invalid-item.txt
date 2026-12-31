@@ -6,13 +6,7 @@ content-type: application/json
 
 {
   "error": {
-    "issues": [
-      {
-        "code": "custom"
-        "message": "Expected a string representing a finite number"
-        "path": ["itemId"]
-      }
-    ]
+    "issues": [{"code": "custom", "message": "Expected an integer", "path": ["itemId"]}]
     "name": "ZodError"
   }
   "success": false
