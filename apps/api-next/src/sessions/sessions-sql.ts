@@ -11,12 +11,19 @@ const Session = Schema.Struct({
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  const saveLink = flow(
+  const save = flow(
     SqlSchema.void({
-      Request: Schema.Struct({ accountId: AccountId, hash: Schema.String }),
-      execute: ({ accountId, hash }) => sql`
+      Request: Schema.Struct({
+        kind: Schema.Literals(["link", "session"]),
+        accountId: AccountId,
+        hash: Schema.String,
+        seconds: Schema.Finite,
+      }),
+      execute: ({ kind, accountId, hash, seconds }) => sql`
         insert into profile_tokens (token_hash, kind, account_id, expires_at)
-        values (${hash}, 'link', ${accountId}, now() + interval '5 minutes')
+        values (
+          ${hash}, ${kind}, ${accountId}, now() + ${seconds} * interval '1 second'
+        )
       `,
     }),
     Effect.orDie,
@@ -42,17 +49,6 @@ export const make = Effect.gen(function* () {
         delete from profile_tokens
         where token_hash = ${hash} and kind = 'link' and expires_at > now()
         returning account_id
-      `,
-    }),
-    Effect.orDie,
-  );
-
-  const saveSession = flow(
-    SqlSchema.void({
-      Request: Schema.Struct({ accountId: AccountId, hash: Schema.String }),
-      execute: ({ accountId, hash }) => sql`
-        insert into profile_tokens (token_hash, kind, account_id, expires_at)
-        values (${hash}, 'session', ${accountId}, now() + interval '7 days')
       `,
     }),
     Effect.orDie,
@@ -89,10 +85,9 @@ export const make = Effect.gen(function* () {
   );
 
   return {
-    saveLink,
+    save,
     removeLinks,
     takeLink,
-    saveSession,
     findSession,
     remove,
     removeExpired,

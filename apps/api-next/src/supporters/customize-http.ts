@@ -14,7 +14,7 @@ import {
 import { ClanPages } from "../clans/clan-pages.ts";
 import { readForm } from "../platform/forms.ts";
 import { addToLog } from "../platform/request-log.ts";
-import { Sessions } from "../sessions/sessions.ts";
+import { SESSION_LIFETIME, Sessions } from "../sessions/sessions.ts";
 import { Api } from "../site/api.ts";
 import { CHOICE_LIFETIME, Patreon } from "./patreon.ts";
 import { Supporters } from "./supporters.ts";
@@ -32,7 +32,7 @@ const redirectUriOf = ({ headers }: HttpServerRequest.HttpServerRequest) => {
 };
 
 const COOKIES = {
-  session: { name: "__Host-session", lifetime: Duration.days(7) },
+  session: { name: "__Host-session", lifetime: SESSION_LIFETIME },
   /** What Patreon has to send back, so nobody else can finish for them. */
   state: { name: "__Host-patreon-state", lifetime: Duration.minutes(15) },
   /** Whose Patreon it is, while they choose which profile it leaves. */
