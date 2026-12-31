@@ -13,7 +13,7 @@
     "typegen": "wrangler types --include-runtime=false",
     "typecheck": "tsc",
     "test": "vitest run",
-    "test:record": "vitest run src/recordings -u",
+    "test:record": "vitest run src/recordings -u --coverage.enabled=false",
     "discord:register": "node --env-file=.dev.vars scripts/register-commands.ts",
     "discord:register:ci": "node scripts/register-commands.ts"
   },
