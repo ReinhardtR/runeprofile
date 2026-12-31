@@ -9,6 +9,7 @@ import { ModalForm } from "@runeprofile/ui/modal-form";
 import { succeeded } from "@runeprofile/ui/toasts";
 
 import type { Question } from "./action-button.ts";
+import { yes } from "./yes.ts";
 
 /** What happened to one of them, in words. */
 export const Outcome = Schema.Struct({
@@ -156,7 +157,7 @@ export const bulkButton = <T, E, R>(options: {
           count > 0 &&
           ModalForm(h, {
             ...ask(count),
-            submit: label(count),
+            submit: yes(label(count)),
             isBusy: false,
             onSubmit: () => Message.Confirmed(),
             onClose: () => Message.Cancelled(),

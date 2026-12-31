@@ -199,7 +199,7 @@ export const WaitingPage = Html.component({
               ),
           problems.map(({ problem, queue }) =>
             h.div
-              .key(queue)
+              .key(`failed ${queue}`)
               .class(
                 "flex items-center justify-between gap-3 border-b border-line px-5 py-2.5",
               )

@@ -13,6 +13,7 @@ import { ModalForm } from "@runeprofile/ui/modal-form";
 import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { type Failure, messageOf } from "../api/api-error.ts";
+import { yes } from "./yes.ts";
 
 export interface Question {
   readonly title: string;
@@ -111,7 +112,7 @@ export const actionButton = <P extends object, E, A, R>(options: {
         question !== null &&
           ModalForm(h, {
             ...question,
-            submit: label(h.props),
+            submit: yes(label(h.props)),
             isBusy,
             onSubmit: () => Message.Confirmed(),
             onClose: () => Message.Cancelled(),

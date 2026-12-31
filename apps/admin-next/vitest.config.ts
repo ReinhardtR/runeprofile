@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config";
 
 const pathOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
+const CHECKS = pathOf("../../packages/ui/src/testing/check-every-view.ts");
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -12,6 +14,9 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     silent: "passed-only",
+    setupFiles: [CHECKS],
+    // A failure is about the test, not about the checks around it.
+    onStackTrace: (_, { file }) => file !== CHECKS,
     globalSetup: [
       pathOf("../../packages/database/src/testing/global-setup.ts"),
     ],

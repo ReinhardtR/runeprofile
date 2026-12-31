@@ -23,7 +23,7 @@ export const DifferencesTable = <M>(
         h.th.class("w-8").children(
           h.input
             .class(checkboxClass)
-            .attrs({ type: "checkbox", "aria-label": "Select all items" })
+            .attrs({ type: "checkbox", "aria-label": "Select all wrong items" })
             .checked(selected.length === items.length)
             .on("click", () => options.onSelectAll()),
         ),
@@ -46,7 +46,7 @@ export const DifferencesTable = <M>(
                 .class(checkboxClass)
                 .attrs({
                   type: "checkbox",
-                  "aria-label": `Select ${name} (${itemId})`,
+                  "aria-label": `Select the wrong ${name} (${itemId})`,
                 })
                 .checked(selected.includes(itemId))
                 .on("click", ({ shift }) => options.onSelect(itemId, shift)),
