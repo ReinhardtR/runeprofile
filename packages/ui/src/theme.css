@@ -1,0 +1,132 @@
+/*
+ * The whole look, as tokens. Parts only use these, so another look is another
+ * set of values here. Anything else that Tailwind has isn't there.
+ */
+@import "tailwindcss";
+@source "./";
+
+@theme static {
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+
+  --color-background: oklch(0.18 0 0);
+  --color-foreground: oklch(0.95 0 0);
+  --color-card: oklch(0.21 0 0);
+  --color-popover: oklch(0.21 0 0);
+  --color-popover-foreground: oklch(0.95 0 0);
+  --color-primary: oklch(0.51 0.196 275.23);
+  --color-primary-foreground: oklch(1 0 0);
+  --color-secondary: oklch(0.33 0.02 92.98);
+  --color-secondary-foreground: oklch(0.96 0.06 94.68);
+  --color-muted: oklch(0.25 0 0);
+  --color-muted-foreground: oklch(0.77 0 0);
+  --color-accent: oklch(0.29 0 0);
+  --color-accent-foreground: oklch(0.95 0 0);
+  --color-destructive: oklch(0.63 0.19 33.34);
+  --color-destructive-foreground: oklch(1 0 0);
+  --color-warning: oklch(0.77 0.16 70);
+  --color-success: oklch(0.73 0.17 150);
+  --color-border: oklch(0.24 0.01 91.75);
+  --color-input: oklch(0.4 0 0);
+  --color-ring: oklch(0.92 0.05 66.17);
+  --color-chart: #7b7ff2;
+  --color-osrs-white: oklch(0.9 0 0);
+  --color-osrs-yellow: oklch(0.97 0.18 100);
+
+  --radius-*: initial;
+  --radius-tag: 4px;
+  --radius-control: 6px;
+  --radius-box: 8px;
+
+  --spacing-control: 2.25rem;
+  --spacing-control-small: 1.75rem;
+  --spacing-row: 0.5rem;
+  --spacing-box: 1rem;
+  --container-page: 71.25rem;
+
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.5;
+  --text-title--font-weight: 600;
+
+  --shadow-popup: 0 8px 24px -4px rgb(0 0 0 / 0.5);
+  --drop-shadow-solid: 1px 1px 0 black;
+
+  --font-runescape: "RuneScape";
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --animate-appear: appear 120ms ease-out;
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  * {
+    @apply border-border;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  body {
+    @apply bg-background font-sans text-sm text-foreground;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* The kit only does this for a dialog that blocks everything else. */
+html:has(.holds-page[data-open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Or the second click of a double click is for the page behind the dialog. */
+[data-dialog-backdrop][data-closed] {
+  pointer-events: auto !important;
+}
+
+.solid-text-shadow {
+  text-shadow:
+    1px 1px black,
+    1.5px 1.5px black,
+    2px 2px black;
+}
+
+/* The letters are the gradient, so their shadow has to be a filter. */
+.name-effect {
+  background-image: var(--name-gradient);
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(1px 1px 0 black) drop-shadow(1px 1px 0 black)
+    drop-shadow(0 0 5px var(--name-glow));
+}
+
+/* The files of the site, until it uses this theme too. */
+@font-face {
+  font-family: "Inter";
+  src: url("../../../apps/site/src/assets/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+}
+
+@font-face {
+  font-family: "RuneScape";
+  src: url("../../../apps/site/src/assets/fonts/runescape.woff2")
+    format("woff2");
+  font-weight: normal;
+}
+
+@font-face {
+  font-family: "RuneScape";
+  src: url("../../../apps/site/src/assets/fonts/runescape-bold.woff2")
+    format("woff2");
+  font-weight: bold;
+}

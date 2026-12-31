@@ -16,6 +16,7 @@
     "@runeprofile/domain": "workspace:*",
     "@runeprofile/model-renderer": "workspace:*",
     "@runeprofile/runescape": "workspace:*",
+    "@runeprofile/ui": "workspace:*",
     "effect": "catalog:",
     "three": "^0.174.0"
   },
