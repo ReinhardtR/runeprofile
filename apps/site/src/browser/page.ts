@@ -1,6 +1,6 @@
 import { Cause, Data, Effect } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { type Component, Mount } from "effect/ui";
+import { type Component, Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { ErrorPage, NoConnection } from "../layout/error-page.ts";
@@ -40,9 +40,13 @@ export const page = <const C extends Component.Mountable.Any>(
  * deploy asks for code that is gone, and gets the new code by reloading.
  */
 export const brokenPage =
-  <M>(h: Html.H<M>) =>
+  <M>(
+    h: Html.H<M>,
+    /** For as long as the code is on its way. */
+    waiting?: View.Content<M>,
+  ) =>
   (result: Component.Lazy.Result) => {
-    if (!AsyncResult.isFailure(result)) return h.div;
+    if (!AsyncResult.isFailure(result)) return h.div.children(waiting);
     return Cause.squash(result.cause) instanceof CodeMissing
       ? h.div.onMount(ReloadForCode()).children(NoConnection(h))
       : ErrorPage(h);

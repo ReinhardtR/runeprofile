@@ -14,6 +14,7 @@ import {
 } from "./group/queries.ts";
 import { GetEventLeaderboards, GetMetrics } from "./home/queries.ts";
 import { siteHead } from "./layout/head.ts";
+import { LoadingPage } from "./layout/loading-page.ts";
 import { PageNotFound } from "./layout/page-not-found.ts";
 import { GetProfile } from "./profile/queries.ts";
 import { GetProgress } from "./progress/queries.ts";
@@ -114,7 +115,7 @@ export const App = Html.component({
     ],
     head: () => siteHead,
     view: (h, { route }) => {
-      const fallback = brokenPage(h);
+      const fallback = brokenPage(h, LoadingPage(h));
       return h.div.children(
         AlertBanner(h, {}),
         AppRoute.match(route, {

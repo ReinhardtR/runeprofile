@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Router, UiSchema } from "effect/ui";
+import { Command, Component, Router, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import type { Group } from "@runeprofile/contract/site/groups";
@@ -8,6 +8,7 @@ import type { Group } from "@runeprofile/contract/site/groups";
 import { Models } from "../api/models.ts";
 import { inTurn } from "../browser/in-turn.ts";
 import { GameIcon } from "../components/game-icon.ts";
+import { LoadingNote, Skeleton } from "../components/skeleton.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
@@ -75,6 +76,50 @@ const Title = <M>(h: Html.H<M>, { name, members }: Group) => {
   );
 };
 
+type Part<R> = View.Input<typeof Message.Type, R>;
+
+const Layout = <Scene, Log, Activities>(
+  h: Html.H<typeof Message.Type>,
+  parts: {
+    /** Only of a group that is there: its parts arrive in turn. */
+    readonly id?: string;
+    readonly title: Part<never>;
+    readonly scene: Part<Scene>;
+    readonly log: Part<Log>;
+    readonly activities: Part<Activities>;
+  },
+) =>
+  h.div.children(
+    Header(h, {}),
+    h.div
+      .attr("id", parts.id)
+      .class(
+        "container relative mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-8",
+      )
+      .children(
+        parts.title,
+        h.div.class("my-4 h-px w-full shrink-0 bg-border"),
+        h.div
+          .class("flex flex-col gap-y-8")
+          .children(
+            h.div
+              .class(
+                "h-[400px] w-full overflow-hidden rounded-lg border border-border bg-card",
+              )
+              .children(parts.scene),
+            h.div
+              .class("flex flex-col gap-x-8 gap-y-8 lg:flex-row")
+              .children(
+                h.div.class("w-full lg:max-w-[680px]").children(parts.log),
+                h.div
+                  .class("flex-1 lg:min-w-[400px]")
+                  .children(parts.activities),
+              ),
+          ),
+      ),
+    Footer(h),
+  );
+
 const GroupFailure = pageFailureFor(GetGroup);
 
 export const GroupPage = Html.component({
@@ -116,51 +161,33 @@ export const GroupPage = Html.component({
       if (!isGroupName(params.name)) return GroupNotFound(h);
       return AsyncResult.builder(h.queries.group)
         .onSuccess((group) =>
-          h.div.children(
-            Header(h, {}),
-            h.div
-              .id(PAGE_ID)
-              .class(
-                "container relative mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-8",
-              )
-              .children(
-                Title(h, group),
-                h.div.class("my-4 h-px w-full shrink-0 bg-border"),
-                h.div.class("flex flex-col gap-y-8").children(
-                  h.div
-                    .class(
-                      "h-[400px] w-full overflow-hidden rounded-lg border border-border bg-card",
-                    )
-                    .children(GroupScene(h, group.members)),
-                  h.div
-                    .class("flex flex-col gap-x-8 gap-y-8 lg:flex-row")
-                    .children(
-                      h.div.class("w-full lg:max-w-[680px]").children(
-                        GroupLogInTurn(h, {
-                          props: {
-                            members: group.members,
-                            pageName: search.page,
-                          },
-                        }),
-                      ),
-                      h.div.class("flex-1 lg:min-w-[400px]").children(
-                        GroupActivitiesInTurn(h, {
-                          props: {
-                            name: params.name,
-                            page: search.activityPage ?? 1,
-                          },
-                          onEmit: ({ page }) => Message.PickedPage({ page }),
-                        }),
-                      ),
-                    ),
-                ),
-              ),
-            Footer(h),
-          ),
+          Layout(h, {
+            id: PAGE_ID,
+            title: Title(h, group),
+            scene: GroupScene(h, group.members),
+            log: GroupLogInTurn(h, {
+              props: { members: group.members, pageName: search.page },
+            }),
+            activities: GroupActivitiesInTurn(h, {
+              props: { name: params.name, page: search.activityPage ?? 1 },
+              onEmit: ({ page }) => Message.PickedPage({ page }),
+            }),
+          }),
         )
         .onErrorTag("AccountNotFound", () => GroupNotFound(h))
         .onFailure((_, failure) => GroupFailure(h, failure))
-        .orElse(() => h.div.class("min-h-screen"));
+        .orElse(() =>
+          Layout(h, {
+            title: h.div.children(
+              LoadingNote(h),
+              Skeleton(h).class("h-10 w-64 max-w-full"),
+              Skeleton(h).class("mt-2 h-5 w-36"),
+            ),
+            scene: Skeleton(h).class("size-full"),
+            log: Skeleton(h).class("h-[480px]"),
+            activities: Skeleton(h).class("h-[480px]"),
+          }),
+        );
     },
   })
   .pipe(Component.provide([Models.layer]));
