@@ -1,11 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Option, Schema } from "effect";
 
-import {
-  CLAN_LINK_KINDS,
-  ClanLinksSchema,
-} from "@runeprofile/runescape/clan-page";
-
 import { TypedClanLinks } from "./clan.ts";
 
 const decode = Schema.decodeUnknownOption(TypedClanLinks);
@@ -23,14 +18,44 @@ describe("links that someone typed", () => {
       ),
       { discord: "https://discord.gg/pax", website: "https://example.com/" },
     );
+    assert.deepStrictEqual(
+      Option.getOrNull(
+        decode({
+          discord: "https://discord.com/invite/pax",
+          youtube: "https://www.youtube.com/@pax",
+        }),
+      ),
+      {
+        discord: "https://discord.com/invite/pax",
+        youtube: "https://www.youtube.com/@pax",
+      },
+    );
+  });
+
+  it("are accepted again the way they were saved", () => {
+    const saved = decode({ website: `example.com/${"é".repeat(30)}` });
+    assert.isTrue(Option.isSome(saved));
+    assert.deepStrictEqual(Option.flatMap(saved, decode), saved);
   });
 
   it("only go where they say", () => {
     for (const links of [
       { discord: "evil.example" },
       { discord: "https://discord.gg@evil.example/pax" },
+      { discord: "https://discord.gg.evil.example/pax" },
+      { discord: "https://evil.example/discord.gg/pax" },
+      { discord: "https://discord.gg" },
+      { discord: "https://discord.com/channels/1" },
       { twitch: "twitch.tv" },
+      { twitch: "https://nottwitch.tv/pax" },
       { website: "javascript:alert(1)" },
+      { website: "javascript://example.com/%0aalert(1)" },
+      { website: "data:text/html,hi" },
+      { website: "https://user:pass@example.com" },
+      { website: "https://example.com:8443" },
+      { website: "http://127.0.0.1/" },
+      { website: "localhost" },
+      { website: "not a site" },
       { website: `example.com/${"a".repeat(200)}` },
       { website: `example.com/${"é".repeat(60)}` },
       { website: 1 },
@@ -39,45 +64,4 @@ describe("links that someone typed", () => {
       assert.isTrue(Option.isNone(decode(links)), JSON.stringify(links));
     }
   });
-
-  const Piece = Schema.Literals([
-    "http://",
-    "HTTPS://",
-    "www.",
-    "m.",
-    "discord.gg",
-    "discord.com",
-    "/invite/",
-    "youtube.com",
-    "/@pax",
-    "twitch.tv",
-    "example.com",
-    "/",
-    ":80",
-    "a@",
-    " ",
-    "é",
-    "?a=b",
-    "#",
-    "%",
-    "\\",
-    "a".repeat(180),
-  ]);
-  const Text = Schema.Union([
-    Schema.String,
-    Schema.Array(Piece).pipe(Schema.check(Schema.isMaxLength(5))),
-  ]);
-
-  it.prop(
-    "are what the website thinks they are",
-    { kind: Schema.Literals(CLAN_LINK_KINDS), text: Text },
-    ({ kind, text }) => {
-      const links = { [kind]: typeof text === "string" ? text : text.join("") };
-      const old = ClanLinksSchema.safeParse(links);
-      assert.deepStrictEqual(
-        Option.getOrNull(decode(links)),
-        old.success ? JSON.parse(JSON.stringify(old.data)) : null,
-      );
-    },
-  );
 });

@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import { getAchievementDiaryTierName } from "./achievement-diaries.ts";
 import type { ActivityEvent } from "./activities.ts";
 import {
@@ -261,46 +259,34 @@ export const THRESHOLD_ACTIVITY_TYPES = FILTERABLE_ACTIVITY_TYPES.filter(
  * strings so settings written by a newer deploy (with new activity types)
  * still parse on older code.
  */
-export const ChannelActivityFiltersSchema = z.object({
-  mode: z.enum(["blocklist", "allowlist"]),
-  types: z.array(z.string()),
-  thresholds: z.record(z.string(), z.number()),
-});
-export type ChannelActivityFilters = z.infer<
-  typeof ChannelActivityFiltersSchema
->;
+export type ChannelActivityFilters = {
+  mode: "blocklist" | "allowlist";
+  types: string[];
+  thresholds: Record<string, number>;
+};
 
 /** How a channel gets its activities: drawn as images, or as plain embeds. */
-export const ActivityFormatSchema = z.enum(["cards", "embeds"]);
-export type ActivityFormat = z.infer<typeof ActivityFormatSchema>;
-
-const DiscordChannelSettingsV1Schema = z.object({
-  version: z.literal(1),
-  filters: ChannelActivityFiltersSchema,
-});
+export type ActivityFormat = "cards" | "embeds";
 
 /**
  * Per-channel Discord bot settings, stored as a single JSONB document. What
  * a channel left at the default is not stored, so it follows the defaults
  * when those change.
  *
- * Bump `version` (and migrate in `parseDiscordChannelSettings`) when the
+ * Bump `version` (and migrate the older ones where they are read) when the
  * shape — or the meaning of an absent key — changes.
  */
-export const DiscordChannelSettingsSchema = z.object({
-  version: z.literal(2),
-  filters: ChannelActivityFiltersSchema.default((): ChannelActivityFilters =>
-    structuredClone(DEFAULT_CHANNEL_SETTINGS.filters),
-  ),
-  format: ActivityFormatSchema.default("cards"),
-});
-export type DiscordChannelSettings = z.infer<
-  typeof DiscordChannelSettingsSchema
->;
+export type DiscordChannelSettings = {
+  version: 2;
+  filters: ChannelActivityFilters;
+  format: ActivityFormat;
+};
 /** The document as stored, with the defaults left out. */
-export type StoredDiscordChannelSettings = z.input<
-  typeof DiscordChannelSettingsSchema
->;
+export type StoredDiscordChannelSettings = Pick<
+  DiscordChannelSettings,
+  "version"
+> &
+  Partial<DiscordChannelSettings>;
 
 /**
  * Default tier threshold for individual combat achievement task activities —
@@ -308,41 +294,6 @@ export type StoredDiscordChannelSettings = z.input<
  * tasks unless they change or remove the threshold.
  */
 export const CA_TASK_DEFAULT_TIER_THRESHOLD = 5;
-
-/**
- * Parses a stored channel settings document, migrating older versions
- * forward. Returns `undefined` for unrecognizable documents.
- *
- * v1 -> v2: v1 documents predate the `combat_achievement_task_completed`
- * activity type, so they get the default Master+ task threshold — otherwise
- * every pre-existing customized channel would receive low-tier task spam.
- * The migrated document is only persisted on the channel's next settings
- * save; from then on an explicit threshold removal sticks.
- */
-export function parseDiscordChannelSettings(
-  doc: unknown,
-): DiscordChannelSettings | undefined {
-  const v2 = DiscordChannelSettingsSchema.safeParse(doc);
-  if (v2.success) return v2.data;
-
-  const v1 = DiscordChannelSettingsV1Schema.safeParse(doc);
-  if (v1.success) {
-    return {
-      version: 2,
-      filters: {
-        ...v1.data.filters,
-        thresholds: {
-          [ActivityEventType.COMBAT_ACHIEVEMENT_TASK_COMPLETED]:
-            CA_TASK_DEFAULT_TIER_THRESHOLD,
-          ...v1.data.filters.thresholds,
-        },
-      },
-      format: "cards",
-    };
-  }
-
-  return undefined;
-}
 
 /**
  * The default ("Light") settings. Channels without a settings row use these —
