@@ -13,7 +13,7 @@ type Serve = (
   headers: Headers.Headers,
 ) => Effect.Effect<Option.Option<HttpServerResponse.HttpServerResponse>>;
 
-const playerKey = (username: string) => username.toLowerCase();
+export const playerKey = (username: string) => username.toLowerCase();
 const petKey = (username: string) => `${username.toLowerCase()}-pet`;
 
 /** The 3D models that players upload. They are filed under their name. */

@@ -16,6 +16,11 @@
       "types": "./src/rasterizer/index.ts",
       "import": "./src/rasterizer/index.ts",
       "require": "./src/rasterizer/index.ts"
+    },
+    "./palette": {
+      "types": "./src/rasterizer/palette.ts",
+      "import": "./src/rasterizer/palette.ts",
+      "require": "./src/rasterizer/palette.ts"
     }
   },
   "scripts": {

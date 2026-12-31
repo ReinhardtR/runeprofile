@@ -11,29 +11,33 @@ import { NotLoaded, tryAgainFor } from "../components/try-again.ts";
 import { MemberName } from "./member-name.ts";
 import { GetClanMembers } from "./queries.ts";
 
+/** Beside the icons a long name doesn't fit. Under them it is as high as a face. */
+const UNDER_THE_ICONS =
+  "grid! grid-cols-[repeat(4,auto)_1fr] text-lg leading-none [&>:first-child]:row-span-2 [&>.truncate]:col-[2/-1] [&>.truncate]:row-start-2";
+
 const Rank = <M>(
   h: Html.H<M>,
   options: { readonly title: string; readonly members: ReadonlyArray<Member> },
 ) =>
-  h.section
-    .class("flex gap-x-6 gap-y-2 px-4 py-3 max-sm:flex-col sm:items-baseline")
-    .children(
-      h.h3
-        .class("w-32 shrink-0 text-xs text-muted-foreground")
-        .children(options.title),
-      h.ul
-        .class(
-          "grid flex-1 grid-cols-2 gap-x-4 gap-y-2.5 md:grid-cols-4 lg:grid-cols-5",
-        )
-        .children(
-          options.members.map((member) =>
-            h.li
-              .key(member.username)
-              .class("flex min-w-0")
-              .children(MemberName(h, member).class("text-lg leading-none")),
-          ),
+  h.section.class("flex gap-x-6 gap-y-2 px-4 py-3 max-sm:flex-col").children(
+    h.h3
+      .class("w-32 shrink-0 text-xs text-muted-foreground sm:leading-[34px]")
+      .children(options.title),
+    h.ul
+      .class(
+        "grid flex-1 grid-cols-2 gap-x-4 gap-y-2.5 md:grid-cols-4 lg:grid-cols-5",
+      )
+      .children(
+        options.members.map((member) =>
+          h.li
+            .key(member.username)
+            .class("flex min-w-0")
+            .children(
+              MemberName(h, member, { hasFace: true }).class(UNDER_THE_ICONS),
+            ),
         ),
-    );
+      ),
+  );
 
 const TryAgain = tryAgainFor(GetClanMembers);
 

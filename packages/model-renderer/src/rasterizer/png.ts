@@ -1,19 +1,32 @@
+const RGBA = 6;
+
 /**
  * Minimal PNG encoder (8-bit RGBA, no filtering). The IDAT zlib stream is
  * produced by the standard CompressionStream API, available in Workers,
  * Node >= 18, and modern browsers.
  */
-export async function encodePng(
+export function encodePng(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
 ): Promise<Uint8Array> {
+  return encode({ width, height, colorType: RGBA, pixels: rgba });
+}
+
+export async function encode(image: {
+  width: number;
+  height: number;
+  colorType: number;
+  pixels: Uint8Array | Uint8ClampedArray;
+  chunks?: Uint8Array[];
+}): Promise<Uint8Array> {
+  const { width, height, colorType, pixels, chunks = [] } = image;
   // Prefix every scanline with filter byte 0 (none).
-  const stride = width * 4;
+  const stride = pixels.length / height;
   const raw = new Uint8Array((stride + 1) * height);
   for (let y = 0; y < height; y++) {
     raw.set(
-      rgba.subarray(y * stride, (y + 1) * stride),
+      pixels.subarray(y * stride, (y + 1) * stride),
       y * (stride + 1) + 1,
     );
   }
@@ -25,11 +38,12 @@ export async function encodePng(
   ihdrView.setUint32(0, width);
   ihdrView.setUint32(4, height);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // color type: RGBA
+  ihdr[9] = colorType;
 
   return concat([
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", ihdr),
+    ...chunks,
     chunk("IDAT", compressed),
     chunk("IEND", new Uint8Array(0)),
   ]);
@@ -67,7 +81,11 @@ export async function decodePng(
       const depth = body[8]!;
       const colorType = body[9]!;
       const interlace = body[12]!;
-      if (depth !== 8 || interlace !== 0 || (colorType !== 6 && colorType !== 2)) {
+      if (
+        depth !== 8 ||
+        interlace !== 0 ||
+        (colorType !== 6 && colorType !== 2)
+      ) {
         throw new Error(
           `Unsupported PNG: depth ${depth}, color type ${colorType}, interlace ${interlace}`,
         );
@@ -149,7 +167,7 @@ async function deflate(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-function chunk(type: string, data: Uint8Array): Uint8Array {
+export function chunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length);
   const view = new DataView(out.buffer);
   view.setUint32(0, data.length);

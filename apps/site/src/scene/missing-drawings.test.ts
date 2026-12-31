@@ -52,7 +52,7 @@ it.live("a page outlives a group whose code is gone", () =>
 );
 
 it.live("a page outlives a portrait whose code is gone", () =>
-  outlives(DrawPortrait, { username: "Example", cropTop: 0.34 }),
+  outlives(DrawPortrait, { username: "Example", yaw: 3.14 }),
 );
 
 it.live("a page outlives a frame whose code is gone", () =>

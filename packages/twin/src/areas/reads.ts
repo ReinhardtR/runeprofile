@@ -235,7 +235,14 @@ const models = Effect.gen(function* () {
   for (const { username } of [one, two]) {
     const site = `/profiles/models/${encodeURIComponent(username)}`;
     const v1 = `/v1/accounts/${encodeURIComponent(username)}/model`;
-    for (const path of [site, `${site}/pet`, v1, `${v1}/pet`]) {
+    for (const path of [
+      site,
+      `${site}/pet`,
+      `${site}/face`,
+      `${site}/portrait`,
+      v1,
+      `${v1}/pet`,
+    ]) {
       yield* twin.get("model", path);
       yield* twin.get("model again", path);
       const { headers } = yield* twin.get("model, new address", `${path}?new`);
@@ -329,6 +336,7 @@ const strange = Effect.gen(function* () {
     "/profiles/:name/collection-log/zulrah",
     "/profiles/models/:name",
     "/profiles/models/:name/pet",
+    "/profiles/models/:name/face",
     "/groups/:name",
     "/groups/:name/activities",
     ...PARTS.map((part) => `/v1/accounts/:name${part}`),
