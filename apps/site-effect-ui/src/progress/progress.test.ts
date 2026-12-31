@@ -4,6 +4,7 @@ import type { Progress as ProgressData } from "@runeprofile/contract/site/profil
 
 import { dayLabels, pickApart, roundUp, splitRange } from "./chart-shape.ts";
 import { formatFullRange, formatRange } from "./days.ts";
+import { toEvents } from "./events.ts";
 import { emptyText } from "./graph.ts";
 import { periodOf, stepsBackTo } from "./periods.ts";
 import { lateGainIn, nextLevelOf, progressOf } from "./progress.ts";
@@ -38,8 +39,6 @@ const example: ProgressData = {
   ],
   events: [],
 };
-const withEvents = (events: ProgressData["events"]) =>
-  progressOf({ ...example, events }).events;
 
 describe("progress", () => {
   const progress = progressOf(example);
@@ -122,7 +121,7 @@ describe("events", () => {
   const day = JANUARY;
 
   it("shows a pet that is also a valuable drop once", () => {
-    const events = withEvents([
+    const events = toEvents([
       { type: "valuable_drop", data: { itemId: 11995, value: 5e6 }, day },
       { type: "pet_obtained", data: { itemId: 11995, count: 1 }, day },
     ]);
@@ -137,13 +136,13 @@ describe("events", () => {
       data: { itemId: 4151, value: 1e6 },
       day,
     } as const;
-    assert.lengthOf(withEvents([drop, drop]), 2);
+    assert.lengthOf(toEvents([drop, drop]), 2);
   });
 
   it("only lists the highest level of a skill", () => {
     const level = (name: string, level: number) =>
       ({ type: "level_up", data: { name, level }, day }) as const;
-    const events = withEvents([
+    const events = toEvents([
       level("Attack", 71),
       level("Attack", 70),
       level("Mining", 99),
