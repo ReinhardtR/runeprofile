@@ -17,6 +17,7 @@ import {
   describeFakeProfile,
 } from "@runeprofile/runescape/fake-profile-report";
 
+import { NO_MENTIONS } from "../discord/no-mentions.ts";
 import { RateLimiters } from "../platform/rate-limiters.ts";
 import { profileUrl } from "../platform/site.ts";
 
@@ -112,8 +113,7 @@ export class OwnerNews extends Context.Service<
           if (url === "") return false;
           const { status } = yield* HttpClientRequest.post(url).pipe(
             HttpClientRequest.bodyJsonUnsafe({
-              // Nor do they get to ping anyone.
-              allowed_mentions: { parse: [] },
+              ...NO_MENTIONS,
               embeds: [
                 {
                   title: news.title,
