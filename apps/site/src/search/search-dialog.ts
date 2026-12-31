@@ -172,6 +172,7 @@ export const SearchDialog = Html.component({
                         ),
                         search
                           .list(h.div)
+                          .attr("aria-label", "Players")
                           .class(
                             "max-h-[300px] overflow-y-auto overflow-x-hidden",
                           )

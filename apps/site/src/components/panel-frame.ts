@@ -4,8 +4,8 @@ import type { Html } from "effect/ui/html";
 
 import type { PanelTheme } from "@runeprofile/runescape";
 
-import { nextTurn } from "../browser/in-turn.ts";
 import { observeSize } from "../browser/observe.ts";
+import { nextTurn } from "../browser/turns.ts";
 import * as Cosmetics from "../supporter/cosmetics.ts";
 
 export const DrawFrame = Mount.make(

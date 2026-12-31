@@ -64,17 +64,19 @@ export const ROWS = {
 };
 export const LINES = { class: "grid gap-y-2", buttonClass: "mt-3" };
 
+const ExpandableMessage = UiSchema.TaggedEnum({ Toggled: {} });
+
 const Expandable = Html.component({
   name: "Expandable",
   model: Schema.Boolean,
-  message: UiSchema.TaggedEnum({ Toggled: {} }),
+  message: ExpandableMessage,
 }).make({
   init: () => false,
   update: ($) => !$.model,
   parts: (p, isOpen) => ({
     isOpen,
     toggle: p.part("button", (button) =>
-      button.attr("type", "button").on("click", { _tag: "Toggled" }),
+      button.attr("type", "button").on("click", ExpandableMessage.Toggled()),
     ),
   }),
 });

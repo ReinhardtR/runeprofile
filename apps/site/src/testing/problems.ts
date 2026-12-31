@@ -11,24 +11,6 @@ const CONTROLS = new Set(
   ).split(" "),
 );
 
-/** Site code to fix. An entry goes out with its fix. */
-const KNOWN = [
-  // The results of a search have no name: search-dialog.ts and page-select.ts.
-  'a listbox has no name. Give it text or an aria-label: <div class="max-h-[300px] overflow-y-auto overflow-x-hidden">',
-  // An open filter: components/game-select.ts.
-  'a listbox has no name. Give it text or an aria-label: <div class="">',
-  // Which items a page still needs: progress/log-view.ts.
-  'a button has no name. Give it text or an aria-label: <button class="text-left',
-  // Leaderboards that couldn't be loaded: home/leaderboards.ts.
-  'nothing is loading, but this says so: <div class="animate-pulse rounded-full bg-white/[0.07]',
-  // Each list of icons and colors starts with one: customize/choices.ts.
-  'a small screen shows more than one button "None"',
-  'a large screen shows more than one button "None"',
-  // Each player's day in the feed of a clan: clan/player-day.ts.
-  'a small screen shows more than one button "Show 4 more"',
-  'a large screen shows more than one button "Show 4 more"',
-];
-
 const describe = (node: Node) =>
   `<${node.tag} class="${classesOf(node).join(" ")}">`;
 
@@ -113,7 +95,5 @@ export const problemsIn = (
       );
     }
   }
-  return [...new Set(problems)].filter(
-    (problem) => !KNOWN.some((known) => problem.startsWith(known)),
-  );
+  return [...new Set(problems)];
 };

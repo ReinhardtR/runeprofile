@@ -148,6 +148,7 @@ const PageSearch = (
           ),
         search
           .list(h.div)
+          .attr("aria-label", "Pages")
           .class("max-h-[300px] overflow-y-auto overflow-x-hidden")
           .children(
             search.groups.map(({ key = "", items }) =>

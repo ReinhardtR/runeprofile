@@ -13,6 +13,7 @@ import { itemAtlasQuery } from "../api/item-atlas.ts";
 import { clock } from "../browser/clock.ts";
 import { LockIcon } from "../components/icons.ts";
 import { type TipParts, Tips } from "../components/tips.ts";
+import { tryAgainFor } from "../components/try-again.ts";
 import { formatRelativeTime } from "../format/dates.ts";
 import { PlayerPortrait } from "../scene/player-portrait.ts";
 import {
@@ -38,7 +39,9 @@ type Spot = (typeof PODIUM)[number];
 /** Of the bars in the other places, about as long as a name. */
 const BAR_WIDTHS = [46, 34, 52, 40, 30, 48, 38];
 
-const PULSE = "animate-pulse rounded-full bg-white/[0.07]";
+/** In place of a name or a score. */
+const Bar = <M>(h: Html.H<M>, isLoading: boolean) =>
+  h.div.class("rounded-full bg-white/[0.07]", isLoading && "animate-pulse");
 
 interface Place {
   readonly id: string;
@@ -92,9 +95,10 @@ const PodiumSpot = <M>(
     readonly spot: Spot;
     readonly place: Place | undefined;
     readonly board: Board;
+    readonly isLoading: boolean;
   },
 ) => {
-  const { spot, place, board } = options;
+  const { spot, place, board, isLoading } = options;
   const { rank, color } = spot;
   const entry = place?.entry;
   return h.div
@@ -125,8 +129,8 @@ const PodiumSpot = <M>(
             .children(
               Frame(h, spot, null),
               RankBadge(h, spot),
-              h.div.class(PULSE, "mt-2 h-4 w-20"),
-              h.div.class(PULSE, "mt-1.5 h-3 w-10"),
+              Bar(h, isLoading).class("mt-2 h-4 w-20"),
+              Bar(h, isLoading).class("mt-1.5 h-3 w-10"),
             ),
     );
 };
@@ -138,9 +142,10 @@ const Row = <M>(
     readonly place: Place;
     readonly barWidth: number;
     readonly board: Board;
+    readonly isLoading: boolean;
   },
 ) => {
-  const { board, barWidth, place } = options;
+  const { board, barWidth, place, isLoading } = options;
   const { id, rank, entry } = place;
   const row =
     "flex min-h-12 flex-row items-center gap-x-3 rounded-lg px-4 py-2";
@@ -151,8 +156,10 @@ const Row = <M>(
       .class(row, "bg-background/45")
       .children(
         h.span.class(number, "text-muted-foreground/60").children(`${rank}.`),
-        h.div.class(PULSE, "h-4").style({ width: `${barWidth}%` }),
-        h.div.class(PULSE, "ml-auto h-1.5 w-28"),
+        Bar(h, isLoading)
+          .class("h-4")
+          .style({ width: `${barWidth}%` }),
+        Bar(h, isLoading).class("ml-auto h-1.5 w-28"),
       );
   }
   return EntryLink(h, tips, { id, entry })
@@ -211,6 +218,8 @@ const LockedNotice = <M>(h: Html.H<M>, event: FrontpageEvent, board: Board) =>
         : "Who will pull the most purples?",
   });
 
+const TryAgain = tryAgainFor(GetEventLeaderboards);
+
 const BoardNames = Schema.Literals(["purples", "clog"]);
 const Message = UiSchema.TaggedEnum({
   Picked: { board: BoardNames },
@@ -265,6 +274,7 @@ export const Leaderboards = Html.component({
     const { atlas, leaderboards } = h.queries;
     const isLive = isFrontpageEventLive(event);
     const board = boardOf(event, name);
+    const isLoading = isLive && leaderboards.waiting;
     const loaded = isLive
       ? Option.getOrUndefined(AsyncResult.value(leaderboards))
       : undefined;
@@ -324,6 +334,7 @@ export const Leaderboards = Html.component({
                         spot,
                         place: places[spot.rank - 1],
                         board,
+                        isLoading,
                       }),
                     ),
                   ),
@@ -333,10 +344,21 @@ export const Leaderboards = Html.component({
                     .children(
                       Array.zip(places.slice(PODIUM.length), BAR_WIDTHS).map(
                         ([place, barWidth]) =>
-                          Row(h, tips, { place, barWidth, board }),
+                          Row(h, tips, { place, barWidth, board, isLoading }),
                       ),
                     ),
                   !isLive && LockedNotice(h, event, board),
+                  isLive &&
+                    !loaded &&
+                    AsyncResult.isFailure(leaderboards) &&
+                    Notice(h, {
+                      title: "Couldn't load the leaderboards",
+                      text: "The race itself goes on.",
+                    }).children(
+                      TryAgain(h, {
+                        props: { isAsking: leaderboards.waiting },
+                      }),
+                    ),
                   loaded?.[name].length === 0 &&
                     Notice(h, {
                       title: "Nobody's on the board yet",

@@ -26,6 +26,8 @@ export const NotLoaded = <M, R = never>(
     )
     .children(text, tryAgain);
 
+const Message = UiSchema.TaggedEnum({ Clicked: {} });
+
 /**
  * Asks again for what a query couldn't load. The page stays, as reloading it
  * without a connection would lose it.
@@ -36,10 +38,10 @@ export const tryAgainFor = (query: Query.Query.Any) => {
     name: "TryAgain",
     props: Schema.Struct({ isAsking: Schema.Boolean }),
     model: Schema.Null,
-    message: UiSchema.TaggedEnum({ Clicked: {} }),
+    message: Message,
   }).make({
     init: () => null,
     update: ($) => $.run(AskAgain.make().pipe(Command.asNoop)),
-    view: (h) => TryAgainButton(h, h.props).on("click", { _tag: "Clicked" }),
+    view: (h) => TryAgainButton(h, h.props).on("click", Message.Clicked()),
   });
 };

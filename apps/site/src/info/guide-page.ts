@@ -72,7 +72,7 @@ const FAQ_ITEMS: ReadonlyArray<Question> = [
     question: "What is the command for a specific collection log page?",
     answer: (h) => [
       "Every page name and alias is listed on the ",
-      TextLink(h, "/info/alias").children("Aliases"),
+      TextLink(h, AppRoute.Aliases.href()).children("Aliases"),
       " page. You can use the full name or any listed alias.",
     ],
   },
@@ -321,7 +321,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         "Supporters on ",
         TextLink(h, PATREON_URL).children("Patreon"),
         " can give their profile a backdrop, a name effect and a panel theme, and get a badge next to their name. Anyone can ",
-        TextLink(h, "/customize").children("try the looks out"),
+        TextLink(h, AppRoute.Customize.href()).children("try the looks out"),
         " first.",
       ),
       Steps(h).children(
@@ -361,7 +361,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         "With the Clan Supporter tier on ",
         TextLink(h, PATREON_URL).children("Patreon"),
         ", the owner of a clan can add a logo, a banner and links to its page. Anyone can ",
-        TextLink(h, "/customize/clan").children("try it out"),
+        TextLink(h, AppRoute.CustomizeClan.href()).children("try it out"),
         " first.",
       ),
       Steps(h).children(
@@ -436,7 +436,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         "Page aliases work too - e.g. ",
         Code(h).children("!log cox"),
         ". See the full list on the ",
-        TextLink(h, "/info/alias").children("Aliases"),
+        TextLink(h, AppRoute.Aliases.href()).children("Aliases"),
         " page.",
       ),
       Image(h, {
