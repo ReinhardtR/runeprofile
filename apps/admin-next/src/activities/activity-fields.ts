@@ -8,10 +8,8 @@ import { TextField } from "@runeprofile/ui/text-field";
 import { type TypedActivity, fieldsOf } from "./activity-form.ts";
 import { typeLabel } from "./describe-activity.ts";
 
-const TYPES = ActivityType.literals.map((value) => ({
-  value,
-  label: typeLabel(value),
-}));
+/** Only for the ones that have it since long ago. */
+const OLD_TYPE = "combat_achievement_tier_completed";
 
 const LABELS: Readonly<Record<string, string>> = {
   name: "Skill, or Overall for the total",
@@ -43,10 +41,13 @@ export const ActivityFields = <M>(
 ) => {
   const { errors, typed } = options;
   const names = Record.keys(fieldsOf(typed.type));
+  const items = ActivityType.literals
+    .filter((type) => type !== OLD_TYPE || type === typed.type)
+    .map((value) => ({ value, label: typeLabel(value) }));
   return h.div.class("flex flex-col gap-4").children(
     SelectField(h, {
       key: "type",
-      props: { label: "Kind", value: typed.type, items: TYPES },
+      props: { label: "Kind", value: typed.type, items },
       onEmit: {
         Picked: ({ value }) =>
           isType(value) ? options.onPickType(value) : undefined,

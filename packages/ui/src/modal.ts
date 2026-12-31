@@ -49,7 +49,9 @@ export const Modal = <M, C extends View.Children<M>>(
                     .children(options.title),
                   options.description !== undefined &&
                     dialog
-                      .description(h.p.class("text-muted-foreground"))
+                      .description(
+                        h.p.class("whitespace-pre-line text-muted-foreground"),
+                      )
                       .children(options.description),
                   h.div.class("flex flex-col gap-4").children(options.children),
                   dialog

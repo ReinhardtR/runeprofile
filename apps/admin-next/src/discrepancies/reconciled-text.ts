@@ -1,3 +1,5 @@
+import { plural } from "@runeprofile/ui/numbers";
+
 import type { Reconciled } from "./discrepancies-api.ts";
 
 export const reconciledText = ({
@@ -5,4 +7,12 @@ export const reconciledText = ({
   itemsChanged,
   itemsRemoved,
 }: Reconciled): string =>
-  `${itemsRemoved} items deleted, ${itemsChanged} changed, ${activitiesRemoved} activities deleted`;
+  [
+    itemsRemoved > 0 && `${plural(itemsRemoved, "item")} deleted`,
+    itemsChanged > 0 &&
+      `${plural(itemsChanged, "quantity", "quantities")} changed`,
+    activitiesRemoved > 0 &&
+      `${plural(activitiesRemoved, "activity", "activities")} deleted`,
+  ]
+    .filter((part) => part !== false)
+    .join(", ") || "nothing changed";

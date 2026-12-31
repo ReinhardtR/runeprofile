@@ -25,7 +25,7 @@ const Selected = Schema.Struct({
   last: Schema.NullOr(Schema.String),
 });
 
-/** What someone did more than once, with the ones that are too many selected. */
+/** What someone did more than once, with the double ones selected. */
 export const DuplicatesPanel = Html.component({
   name: "DuplicatesPanel",
   props: Schema.Struct({ accountId: AccountId }),
@@ -68,7 +68,7 @@ export const DuplicatesPanel = Html.component({
         const marked = markDuplicates(activities);
         const selected = selection?.selected ?? marked;
         if (activities.length === 0) {
-          return Nothing(h, "Nothing is there twice").key("nothing");
+          return Nothing(h, "Nothing is double").key("nothing");
         }
         return h.div
           .key("activities")
@@ -91,7 +91,7 @@ export const DuplicatesPanel = Html.component({
                 : h.span
                     .key("none")
                     .class("text-muted-foreground")
-                    .children("Select what is too many."),
+                    .children("Select what to delete."),
             ),
             ActivitiesTable(h, {
               activities,

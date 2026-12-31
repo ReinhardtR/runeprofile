@@ -1,6 +1,8 @@
 import { Array, Order } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
+import { plural } from "@runeprofile/ui/numbers";
+
 import { knownAs } from "../accounts/known-as.ts";
 import type { Failure } from "../api/api-error.ts";
 import { toSecond } from "../api/timestamp.ts";
@@ -57,9 +59,6 @@ export interface Found {
   readonly activities: Listed<DuplicatesAccount>;
 }
 
-const plural = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
-
 const valueOf = <A>(listed: Listed<A>): ReadonlyArray<A> =>
   AsyncResult.isSuccess(listed) ? listed.value : [];
 
@@ -106,14 +105,14 @@ export const entriesOf = (
         queue: "items" as const,
         of,
         id: of.username,
-        text: `${of.username} has ${plural(of.toRemove + of.toChange, "wrong item", "wrong items")}`,
+        text: `${of.username} has ${plural(of.toRemove + of.toChange, "wrong item")}`,
         time: of.detectedAt,
       })),
     ...valueOf(found.activities).map((of) => ({
       queue: "activities" as const,
       of,
       id: knownAs(of),
-      text: `${knownAs(of)} has ${plural(of.extra, "activity", "activities")} too many`,
+      text: `${knownAs(of)} has ${plural(of.extra, "double activity", "double activities")}`,
       time: of.latestAt,
     })),
   ];

@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { AccountId } from "@runeprofile/domain/account";
+import { plural } from "@runeprofile/ui/numbers";
 
 import { actionButton } from "../components/action-button.ts";
 import { ItemId } from "../items/items-api.ts";
@@ -24,16 +25,20 @@ export const ReconcileButton = actionButton({
     isKnownBug: Schema.Boolean,
   }),
   variant: ({ isKnownBug }) => (isKnownBug ? "primary" : "danger"),
-  label: () => "Take over the game's items",
-  ask: ({ falseActivities, isKnownBug, toChange, toRemove, username }) => ({
-    title: `Give ${username} the items that the game says?`,
-    description: `Deletes ${toRemove} items and ${falseActivities} activities, and changes ${toChange} quantities. This can't be undone.`,
-    isDangerous: !isKnownBug,
+  label: () => "Use the game's items",
+  ask: ({ falseActivities, toChange, toRemove, username }) => ({
+    title: `Use the game's items for ${username}?`,
+    description: `What happens: ${reconciledText({
+      itemsRemoved: toRemove,
+      itemsChanged: toChange,
+      activitiesRemoved: falseActivities,
+    })}. This can't be undone.`,
+    isDangerous: true,
   }),
   run: ({ accountId, detectedAt }) =>
     Reconcile.make({ payload: { accountId, detectedAt } }),
   done: ({ username }, reconciled) =>
-    `Fixed ${username}: ${reconciledText(reconciled)}`,
+    `Used the game's items for ${username}: ${reconciledText(reconciled)}`,
 });
 
 export const DismissButton = actionButton({
@@ -53,15 +58,17 @@ export const RemoveDifferentItemsButton = actionButton({
     itemIds: Schema.NonEmptyArray(ItemId),
   }),
   variant: "danger",
-  label: ({ itemIds }) => `Only delete the ${itemIds.length} selected`,
+  label: ({ itemIds }) => `Delete ${plural(itemIds.length, "item")}`,
+  fullLabel: ({ itemIds, username }) =>
+    `Delete ${plural(itemIds.length, "item")} of ${username}`,
   ask: ({ itemIds, username }) => ({
-    title: `Delete ${itemIds.length} items of ${username}?`,
+    title: `Delete ${plural(itemIds.length, "item")} of ${username}?`,
     description:
       "Also deletes the activities that say they got them. This can't be undone.",
     isDangerous: true,
   }),
   run: ({ accountId, detectedAt, itemIds }) =>
     RemoveDifferentItems.make({ payload: { accountId, detectedAt, itemIds } }),
-  done: ({ username }, reconciled) =>
-    `${username}: ${reconciledText(reconciled)}`,
+  done: ({ itemIds, username }, { activitiesRemoved }) =>
+    `Deleted ${plural(itemIds.length, "item")} of ${username}${activitiesRemoved > 0 ? `, and ${plural(activitiesRemoved, "activity", "activities")} about that` : ""}`,
 });

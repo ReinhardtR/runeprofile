@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { Command } from "effect/ui";
 
 import { STALE_HOLDER_DAYS } from "@runeprofile/runescape/usernames";
+import { plural } from "@runeprofile/ui/numbers";
 
 import type { WantedName } from "../accounts/account.ts";
 import { AccountsTag } from "../accounts/account.ts";
@@ -45,7 +46,7 @@ export class GiveFreeName extends Command.Service<GiveFreeName>()(
           Effect.match({
             onSuccess: () => ({
               isDone: true,
-              text: `${username} is ${wantedName.name} now`,
+              text: `Gave ${wantedName.name} to ${username}`,
             }),
             onFailure: (failure) => ({
               isDone: false,
@@ -64,9 +65,10 @@ export const GiveFreeNamesButton = bulkButton({
   keyOf: ({ accountId }) => accountId,
   label: (count) => `Give ${count} free names`,
   ask: (count) => ({
-    title: `Give ${count} names?`,
+    title: `Give ${count} free names?`,
     description: `Nobody has them, or only someone who hasn't synced for ${STALE_HOLDER_DAYS} days or more. Those players get a placeholder name.`,
   }),
+  done: (count) => `Gave ${plural(count, "free name")}`,
   run: (claim) => GiveFreeName.make(claim),
   refreshes: [AccountsTag, NamesTag],
 });

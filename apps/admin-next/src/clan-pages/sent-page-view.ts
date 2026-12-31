@@ -5,6 +5,7 @@ import { boxClass } from "@runeprofile/ui/box";
 import { linkClass } from "@runeprofile/ui/button";
 import { Facts } from "@runeprofile/ui/facts";
 import { WarningIcon } from "@runeprofile/ui/icons";
+import { plural } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
@@ -82,7 +83,7 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
           .class("flex flex-wrap items-center gap-x-2")
           .children(Person(h, page), TimeAgo(h, updatedAt)),
       ],
-      ["Clan", `${memberCount} ${memberCount === 1 ? "member" : "members"}`],
+      ["Clan", plural(memberCount, "member")],
       ["Support", supportText(page)],
       ...linksOf(h, page),
     ]),

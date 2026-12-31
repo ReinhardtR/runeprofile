@@ -5,7 +5,6 @@ import { Html } from "effect/ui/html";
 
 import { BAN_REASONS } from "@runeprofile/runescape";
 import { SearchIcon } from "@runeprofile/ui/icons";
-import { inputClass } from "@runeprofile/ui/input";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { TabLinks } from "@runeprofile/ui/tabs";
 
@@ -16,6 +15,7 @@ import { RefusedRow } from "../bans/refused-row.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
 import { SentPageBox } from "../clan-pages/sent-page-view.ts";
 import { Loaded } from "../components/loaded.ts";
+import { SearchField } from "../components/search-field.ts";
 import { AppRoute } from "../routes.ts";
 
 const Message = UiSchema.TaggedEnum({ UpdatedSearch: { q: Schema.String } });
@@ -24,16 +24,19 @@ const TABS = [
   {
     tab: undefined,
     label: "Banned",
+    find: "Find a banned player",
     hint: "The API refuses these players, and their profile is off the site. Ban someone on their own page.",
   },
   {
     tab: "refused",
     label: "Refused",
-    hint: "New profiles with data that the real game can't produce. They get their profile once they sync normal data. Who keeps trying for a week, with a name that the hiscores never knew, is banned.",
+    find: "Find a refused player",
+    hint: "New profiles with data that the real game can't produce. They get their profile once they sync normal data. Whoever keeps trying for a week with a name the hiscores don't know gets banned.",
   },
   {
     tab: "clan-pages",
     label: "Clan pages",
+    find: "Find a clan page",
     hint: "What clan supporters put on the page of their clan. A clan is approved once: later changes show right away, until you take the page down.",
   },
 ] as const;
@@ -67,6 +70,7 @@ export const PlayersPage = Html.component({
   head: () => [Head.title("Players")],
   view: (h) => {
     const { q = "", tab: open } = h.props.route.search;
+    const { find, hint } = TABS.find(({ tab }) => tab === open) ?? TABS[0];
     const { bans, pages, refused } = h.queries;
     const counts = [countOf(bans), countOf(refused), countOf(pages)];
     const term = q.trim().toLowerCase();
@@ -89,18 +93,12 @@ export const PlayersPage = Html.component({
         })),
       }),
       h.div.class("flex items-start justify-between gap-6").children(
-        h.p
-          .class("max-w-3xl text-muted-foreground")
-          .children(TABS.find(({ tab }) => tab === open)?.hint),
-        h.input
-          .class(inputClass, "max-w-64")
-          .attrs({
-            type: "search",
-            "aria-label": "Search in this list",
-            placeholder: "Search in this list",
-          })
-          .value(q)
-          .on("input", ({ value }) => Message.UpdatedSearch({ q: value })),
+        h.p.class("max-w-3xl text-muted-foreground").children(hint),
+        SearchField(h, {
+          label: find,
+          value: q,
+          onUpdate: (q) => Message.UpdatedSearch({ q }),
+        }),
       ),
       open === undefined &&
         Loaded(h, bans, (bans) => {

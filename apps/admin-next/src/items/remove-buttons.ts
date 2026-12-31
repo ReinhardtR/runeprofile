@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { AccountId } from "@runeprofile/domain/account";
+import { plural } from "@runeprofile/ui/numbers";
 
 import { actionButton } from "../components/action-button.ts";
 import { ItemId } from "./items-api.ts";
@@ -9,8 +10,6 @@ import { ClearItems, RemoveItems } from "./queries.ts";
 const description =
   "The activities about them stay. A full sync brings back what they have in the game. This can't be undone.";
 
-const count = (items: number) => `${items} ${items === 1 ? "item" : "items"}`;
-
 export const RemoveItemsButton = actionButton({
   name: "RemoveItemsButton",
   props: Schema.Struct({
@@ -18,26 +17,26 @@ export const RemoveItemsButton = actionButton({
     itemIds: Schema.NonEmptyArray(ItemId),
   }),
   variant: "danger",
-  label: ({ itemIds }) => `Delete ${count(itemIds.length)}`,
+  label: ({ itemIds }) => `Delete ${plural(itemIds.length, "item")}`,
   ask: ({ itemIds }) => ({
-    title: `Delete ${count(itemIds.length)}?`,
+    title: `Delete ${plural(itemIds.length, "item")}?`,
     description,
     isDangerous: true,
   }),
   run: (payload) => RemoveItems.make({ payload }),
-  done: ({ itemIds }) => `Deleted ${count(itemIds.length)}`,
+  done: ({ itemIds }) => `Deleted ${plural(itemIds.length, "item")}`,
 });
 
 export const ClearItemsButton = actionButton({
   name: "ClearItemsButton",
   props: Schema.Struct({ accountId: AccountId, count: Schema.Finite }),
-  variant: "ghost",
+  variant: "quietDanger",
   label: () => "Delete all",
   ask: (props) => ({
-    title: `Delete all ${count(props.count)}?`,
+    title: `Delete all ${plural(props.count, "item")}?`,
     description,
     isDangerous: true,
   }),
   run: ({ accountId }) => ClearItems.make({ payload: { accountId } }),
-  done: (props) => `Deleted all ${count(props.count)}`,
+  done: (props) => `Deleted all ${plural(props.count, "item")}`,
 });

@@ -1,6 +1,8 @@
 import { Array, Effect } from "effect";
 import { Command } from "effect/ui";
 
+import { plural } from "@runeprofile/ui/numbers";
+
 import { knownAs } from "../accounts/known-as.ts";
 import {
   ActivitiesTag,
@@ -43,7 +45,7 @@ export class RemoveExtra extends Command.Service<RemoveExtra>()(
           yield* api.activities.remove({ payload: { accountId, activityIds } });
           return {
             isDone: true,
-            text: `Deleted ${activityIds.length} of ${username}`,
+            text: `Deleted ${plural(activityIds.length, "double activity", "double activities")} of ${username}`,
           };
         },
         (effect, player) =>
@@ -62,13 +64,15 @@ export const RemoveAllExtraButton = bulkButton({
   name: "RemoveAllExtraButton",
   item: DuplicatesAccount,
   keyOf: ({ accountId }) => accountId,
-  label: (count) => `Clean up all ${count}`,
+  label: (count) => `Delete the double activities of ${count} players`,
   ask: (count) => ({
     title: `Delete the double activities of ${count} players?`,
     description:
       "The oldest of each stays. Someone who was maxed is left alone, and you hear who. This can't be undone.",
     isDangerous: true,
   }),
+  done: (count) =>
+    `Deleted the double activities of ${plural(count, "player")}`,
   run: (account) => RemoveExtra.make(account),
   refreshes: [ActivitiesTag],
 });

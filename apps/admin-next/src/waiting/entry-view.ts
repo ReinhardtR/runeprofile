@@ -24,7 +24,7 @@ const questionOf = (entry: Entry): string => {
     case "items":
       return `What does ${entry.of.username} have?`;
     case "activities":
-      return `What did ${knownAs(entry.of)} do twice?`;
+      return `Which activities of ${knownAs(entry.of)} are double?`;
   }
 };
 

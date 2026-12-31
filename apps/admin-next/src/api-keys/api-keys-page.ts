@@ -74,9 +74,7 @@ export const ApiKeysPage = Html.component({
                               key.tier === "partner" ? "success" : "plain",
                             ),
                           ),
-                          h.td(
-                            key.isActive ? "Works" : Tag(h, "Off", "warning"),
-                          ),
+                          h.td(key.isActive ? "On" : Tag(h, "Off", "warning")),
                           h.td
                             .class("text-muted-foreground")
                             .children(TimeAgo(h, key.createdAt)),

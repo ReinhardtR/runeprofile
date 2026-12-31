@@ -47,6 +47,8 @@ const ResultText = <M>(h: Html.H<M>, { detail, player, text }: Result) => [
       .children(detail),
 ];
 
+const FIND = "Find a player, clan, page or account ID";
+
 /** Goes to any player, clan or page, from anywhere. */
 export const Search = Html.component({
   name: "Search",
@@ -118,7 +120,7 @@ export const Search = Html.component({
         .on("click", Message.Toggled())
         .children(
           SearchIcon(h).class("size-4"),
-          "Find anything",
+          "Find a player or clan",
           h.kbd
             .class(
               "ml-auto rounded-tag border border-border-strong px-1.5 font-sans text-[0.6875rem] font-semibold",
@@ -185,9 +187,8 @@ export const Search = Html.component({
                             search
                               .input(h.input)
                               .attrs({
-                                placeholder: "Player, clan, account ID or page",
-                                "aria-label":
-                                  "Player, clan, account ID or page",
+                                placeholder: FIND,
+                                "aria-label": FIND,
                               })
                               .class("h-12 w-full bg-transparent outline-none"),
                           ),

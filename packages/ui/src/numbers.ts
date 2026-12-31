@@ -1,6 +1,10 @@
 export const withCommas = (n: number) =>
   n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
+/** 1 item, 2 items. */
+export const plural = (count: number, one: string, many = `${one}s`) =>
+  `${withCommas(count)} ${count === 1 ? one : many}`;
+
 const UNITS = [
   { size: 1e9, suffix: "B" },
   { size: 1e6, suffix: "M" },

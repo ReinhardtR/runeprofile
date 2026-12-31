@@ -1,6 +1,7 @@
 import { AsyncResult } from "effect/reactivity";
 
 import { perksOf } from "@runeprofile/domain/perks";
+import { plural } from "@runeprofile/ui/numbers";
 
 import type { Account } from "../accounts/account.ts";
 import { knownAs } from "../accounts/known-as.ts";
@@ -102,7 +103,7 @@ export const resultsFor = <E>(
       group: "Clans",
       key: `clan:${name}`,
       text: name,
-      detail: `${memberCount} ${memberCount === 1 ? "member" : "members"}`,
+      detail: plural(memberCount, "member"),
       route: AppRoute.Clan({ params: { name } }),
     })),
     ...pages,

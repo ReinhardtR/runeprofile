@@ -80,7 +80,7 @@ describe("the front page", () => {
       Effect.gen(function* () {
         yield* play.click(button(/^Ex Two wants/));
         answers.set("/names", json([CLAIMS[0], CLAIMS[2]]));
-        yield* play.click(button("Leave it"));
+        yield* play.click(button("Second keeps it"));
         yield* soon;
         assert.deepStrictEqual(done(), ["/accounts/clear-name"]);
         assert.deepStrictEqual(
@@ -89,7 +89,11 @@ describe("the front page", () => {
         );
         yield* play.expect(question("Who is Third?")).toExist();
         yield* play
-          .expect(Locator.text("Ex Two doesn't wait for Second anymore"))
+          .expect(
+            Locator.text(
+              "Second keeps it, and Ex Two doesn't wait for it anymore",
+            ),
+          )
           .toExist();
       }),
     ),
@@ -156,7 +160,7 @@ describe("the front page", () => {
 
   const evidence = [
     ["match", "mismatch", "Give it to Ex One"],
-    ["mismatch", "match", "Leave it"],
+    ["mismatch", "match", "First keeps it"],
     ["close", "mismatch", null],
     ["match", "match", null],
   ] as const;
@@ -178,7 +182,7 @@ describe("the front page", () => {
           },
           ({ play }) =>
             Effect.gen(function* () {
-              for (const name of ["Give it to Ex One", "Leave it"]) {
+              for (const name of ["Give it to Ex One", "First keeps it"]) {
                 const look = name === filled ? "bg-primary" : "bg-secondary";
                 yield* play
                   .expect(button(name))
@@ -188,6 +192,33 @@ describe("the front page", () => {
         ),
     );
   }
+
+  it.effect("counts only what happens, and calls it the same all along", () =>
+    withApp({ url: "/?show=items" }, ({ play }) =>
+      Effect.gen(function* () {
+        yield* play.click(button("Use the game's items"));
+        yield* play
+          .expect(role("dialog", { name: "Use the game's items for Example?" }))
+          .toExist();
+        yield* play
+          .expect(
+            Locator.text(
+              "What happens: 1 item deleted, 1 quantity changed. This can't be undone.",
+            ),
+          )
+          .toExist();
+        yield* play.click(button("Yes, use the game's items"));
+        yield* soon;
+        yield* play
+          .expect(
+            Locator.text(
+              "Used the game's items for Example: 1 item deleted, 1 quantity changed",
+            ),
+          )
+          .toExist();
+      }),
+    ),
+  );
 
   it.effect("is calm when nothing waits", () =>
     withApp(

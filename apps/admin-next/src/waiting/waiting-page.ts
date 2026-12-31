@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import { linkClass } from "@runeprofile/ui/button";
 import { CheckIcon } from "@runeprofile/ui/icons";
 import { Loading, Nothing } from "@runeprofile/ui/nothing";
+import { plural } from "@runeprofile/ui/numbers";
 import { TabLinks } from "@runeprofile/ui/tabs";
 
 import type { Failure } from "../api/api-error.ts";
@@ -59,7 +60,7 @@ const isNewAndAutomatic = (ban: Ban) =>
     );
 
 const bannedText = (count: number) =>
-  `${count} ${count === 1 ? "player was" : "players were"} banned automatically in the last 7 days.`;
+  `${plural(count, "player was", "players were")} banned automatically in the last 7 days.`;
 
 const Props = Schema.Struct({
   route: AppRoute.subset(["Waiting"]),

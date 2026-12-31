@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html";
 import { FAKE_SIGNS } from "@runeprofile/runescape";
 import { boxClass } from "@runeprofile/ui/box";
 import { Facts } from "@runeprofile/ui/facts";
+import { plural } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
@@ -19,7 +20,7 @@ export const RefusedView = <M>(h: Html.H<M>, profile: RefusedProfile) => {
     h.p
       .class("text-muted-foreground")
       .children(
-        "They have no profile yet. They get one by themselves once they sync normal data. Who keeps trying for a week, with a name that the hiscores never knew, is banned.",
+        "They have no profile yet. They get one by themselves once they sync normal data. Whoever keeps trying for a week with a name the hiscores don't know gets banned.",
       ),
     h.section.class(boxClass, "flex flex-col items-start gap-3").children(
       Person(h, { username }),
@@ -28,7 +29,7 @@ export const RefusedView = <M>(h: Html.H<M>, profile: RefusedProfile) => {
         [
           "Tried",
           h.span.children(
-            `On ${days} ${days === 1 ? "day" : "days"}, last `,
+            `On ${plural(days, "day")}, last `,
             TimeAgo(h, profile.lastRefusedAt),
           ),
         ],

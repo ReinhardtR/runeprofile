@@ -7,13 +7,13 @@ export const ActiveButton = actionButton({
   props: ApiKey,
   variant: "ghost",
   size: "small",
-  label: ({ isActive }) => (isActive ? "Deactivate" : "Activate"),
+  label: ({ isActive }) => (isActive ? "Turn off" : "Turn on"),
   fullLabel: ({ isActive, name }) =>
-    `${isActive ? "Deactivate" : "Activate"} ${name}`,
+    `${isActive ? "Turn off" : "Turn on"} ${name}`,
   run: ({ id, isActive }) =>
     SetKeyActive.make({ payload: { id, isActive: !isActive } }),
   done: ({ isActive, name }) =>
-    `${name} ${isActive ? "doesn't work anymore" : "works again"}`,
+    `${isActive ? "Turned off" : "Turned on"} ${name}`,
 });
 
 const otherTier = ({ tier }: ApiKey) =>

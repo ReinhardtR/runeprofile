@@ -76,7 +76,7 @@ export const ActivitiesTable = <M, R = never>(
                       : ItemIcon(h, itemId),
                     h.span.class("min-w-0 break-words").children(title),
                     marked?.includes(id) === true &&
-                      Tag(h, "Too many", "warning").key("marked"),
+                      Tag(h, "Double", "warning").key("marked"),
                   ),
               ),
               h.td.class("text-muted-foreground").children(typeLabel(type)),
