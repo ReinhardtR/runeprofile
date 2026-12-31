@@ -1,17 +1,18 @@
 // @vitest-environment happy-dom
 import { assert, it } from "@effect/vitest";
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { Component, UiSchema } from "effect/ui";
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html";
-import { vi } from "vitest";
+import { beforeEach, vi } from "vitest";
 
 import { PressAgain } from "./early-press.ts";
 import { whenNear } from "./when-near.ts";
 
 const Message = UiSchema.TaggedEnum({ Pressed: {} });
 
-const Part = Html.component({
-  name: "Part",
+const Counter = Html.component({
+  name: "Counter",
+  props: Schema.Struct({ name: Schema.String }),
   model: Schema.Finite,
   message: Message,
 }).make({
@@ -20,65 +21,101 @@ const Part = Html.component({
   view: (h, count) =>
     h.div
       .onMount(PressAgain())
-      .children(h.button.on("click", Message.Pressed()).children(`${count}`)),
+      .children(
+        h.button
+          .id(h.props.name)
+          .on("click", Message.Pressed())
+          .children(`${count}`),
+      ),
 });
 
-/** A page of which one part waits for its code. */
+/** A page with two counters that wait for their code, and a way to restart. */
 const pageWhere = (code: Promise<unknown>) => {
-  const LatePart = Component.lazy("LatePart", () =>
+  const Late = Component.lazy("Late", () =>
     whenNear("part", "0px")
       .then(() => code)
-      .then(() => Part),
+      .then(() => Counter),
   );
   return Html.component({
     name: "Page",
-    model: Schema.Null,
-    message: Schema.Never,
+    model: Schema.Finite,
+    message: Message,
   }).make({
-    init: () => null,
-    update: ($) => $.model,
-    view: (h) => h.div.id("part").children(LatePart(h, {})),
+    init: () => 0,
+    update: ($) => $.model + 1,
+    view: (h, restarts) =>
+      h.div.children(
+        h.button.id("restart").on("click", Message.Pressed()),
+        h.div
+          .id("part")
+          .children(
+            ["one", "two"].map((name) =>
+              Late(h, { key: `${name} ${restarts}`, props: { name } }),
+            ),
+          ),
+      ),
   });
 };
 
-it.live("presses a button again whose code wasn't there yet", () =>
-  Effect.gen(function* () {
-    // Without it everything is on the screen.
-    vi.stubGlobal("IntersectionObserver", undefined);
-    const { html, state } = yield* HtmlServer.renderToHtml(
-      pageWhere(Promise.resolve()),
-      {},
-    );
-    const container = document.createElement("div");
-    container.innerHTML = html;
-    document.body.append(container);
-    const button = container.querySelector("button");
-    assert(button);
+const button = (id: string) =>
+  Effect.fromNullishOr(document.getElementById(id)).pipe(Effect.orDie);
+const press = (id: string) =>
+  Effect.andThen(button(id), (button) => {
+    button.click();
+    return Effect.sleep("30 millis");
+  });
+const counts = Effect.forEach(["one", "two"], (id) =>
+  Effect.map(button(id), ({ textContent }) => textContent),
+);
 
-    const code = Promise.withResolvers<void>();
-    yield* HtmlHydrate.hydrateEffect(
-      pageWhere(code.promise),
-      {},
-      container,
-      state,
-    );
-    yield* Effect.sleep("20 millis");
-    button.click();
-    button.click();
+/** What the server sent. The code comes with `arrive`. */
+const openPage = Effect.gen(function* () {
+  const { html, state } = yield* HtmlServer.renderToHtml(
+    pageWhere(Promise.resolve()),
+    {},
+  );
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  document.body.replaceChildren(container);
+  const code = Promise.withResolvers<void>();
+  yield* HtmlHydrate.hydrateEffect(
+    pageWhere(code.promise),
+    {},
+    container,
+    state,
+  );
+  yield* Effect.sleep("30 millis");
+  const arrive = Effect.suspend(() => {
     code.resolve();
+    return Effect.sleep("100 millis");
+  });
+  return { arrive };
+});
 
-    const shown = Effect.sync(() => button.textContent);
-    yield* shown.pipe(
-      Effect.repeat({
-        until: (text) => text !== "0",
-        schedule: Schedule.spaced("10 millis"),
-      }),
-      Effect.timeout("2 seconds"),
-    );
-    yield* Effect.sleep("50 millis");
-    assert.strictEqual(yield* shown, "1");
-    button.click();
-    yield* Effect.sleep("50 millis");
-    assert.strictEqual(yield* shown, "2");
+// Without it everything is on the screen.
+beforeEach(() => vi.stubGlobal("IntersectionObserver", undefined));
+
+it.live("does the last click in each part once its code is there", () =>
+  Effect.gen(function* () {
+    const { arrive } = yield* openPage;
+    yield* press("one");
+    yield* press("one");
+    yield* press("two");
+    assert.deepStrictEqual(yield* counts, ["0", "0"]);
+    yield* arrive;
+    assert.deepStrictEqual(yield* counts, ["1", "1"]);
+  }),
+);
+
+it.live("never does a click again that worked", () =>
+  Effect.gen(function* () {
+    const { arrive } = yield* openPage;
+    yield* press("one");
+    yield* arrive;
+    yield* press("one");
+    yield* press("two");
+    assert.deepStrictEqual(yield* counts, ["2", "1"]);
+    yield* press("restart");
+    assert.deepStrictEqual(yield* counts, ["0", "0"]);
   }),
 );

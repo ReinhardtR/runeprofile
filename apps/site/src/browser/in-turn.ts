@@ -1,11 +1,6 @@
-import { Effect } from "effect";
 import { Component } from "effect/ui";
 
-let turn = Promise.resolve();
-
-/** Ends in a task of its own, after everyone who asked before. */
-export const nextTurn = () =>
-  (turn = turn.then(() => Effect.runPromise(Effect.yieldNow)));
+import { nextTurn } from "./turns.ts";
 
 /**
  * Takes over its part of what the server sent in a task of its own. The page
