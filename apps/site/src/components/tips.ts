@@ -1,16 +1,27 @@
-import { Schema } from "effect";
-import { type Component, UiSchema } from "effect/ui";
+import { Effect, Schema } from "effect";
+import { Command, type Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Tooltip, TooltipProps } from "effect/ui/kit";
 
+const Id = Schema.NullOr(Schema.String);
+
 const TipsMessage = UiSchema.TaggedEnum({
-  Showed: { id: Schema.NullOr(Schema.String) },
+  Showed: { id: Id },
+  Clicked: { id: Id },
   Closed: {},
 });
 
+/** Whatever was clicked before loses focus, which closes its tip just after. */
+const ShowAfterClosing = Command.make(
+  "ShowAfterClosing",
+  { args: { id: Id }, mode: "switch" },
+  ({ id }) => Effect.as(Effect.yieldNow, TipsMessage.Showed({ id })),
+);
+
 /**
  * One tooltip for everything that needs one in an area. Give every trigger its
- * own id, and draw what belongs to `shownId` in a single `Tip`.
+ * own id, and draw what belongs to `shownId` in a single `Tip`. With
+ * `closeOnClick: false` a click shows it too, for fingers, which can't hover.
  */
 export const Tips = Html.component({
   name: "Tips",
@@ -22,7 +33,7 @@ export const Tips = Html.component({
   model: Schema.Struct({
     isOpen: Schema.Boolean,
     // Stays after closing, for as long as the tip fades out.
-    shownId: Schema.NullOr(Schema.String),
+    shownId: Id,
   }),
   message: TipsMessage,
   restore: false,
@@ -30,13 +41,15 @@ export const Tips = Html.component({
   init: () => ({ isOpen: false, shownId: null }),
   update: {
     Showed: (_, { id }) => ({ isOpen: true, shownId: id }),
+    Clicked: ($, { id }) => $.run(ShowAfterClosing.make({ id })),
     Closed: ($) => $.evolve({ isOpen: false }),
   },
-  parts: (p, { isOpen, shownId }) =>
-    p.child(Tooltip, {
+  parts: (p, { isOpen, shownId }) => {
+    const { delay = 700, closeOnClick } = p.props;
+    return p.child(Tooltip, {
       props: {
         ...p.props,
-        delay: p.props.delay ?? 700,
+        delay,
         open: isOpen,
         triggerId: shownId,
         sideOffset: 4,
@@ -47,11 +60,20 @@ export const Tips = Html.component({
       },
       parts: ({ trigger, positioner, popup }) => ({
         shownId,
-        trigger,
+        trigger: p.part(trigger, (b) =>
+          // A link already does something else.
+          b.tag === "button" && closeOnClick === false
+            ? b.forward((element) => {
+                const { id = null } = element.elementAttrs;
+                return element.on("click", TipsMessage.Clicked({ id }));
+              })
+            : b,
+        ),
         positioner: p.part(positioner, (b) => b.class("popup-layer")),
         popup: p.part(popup, (b) => b.class("popup tip")),
       }),
-    }),
+    });
+  },
 });
 
 /** What `Tips` gives its view, for a helper that draws a part of it. */

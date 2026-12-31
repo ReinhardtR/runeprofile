@@ -1,6 +1,6 @@
 // The steps that `trace` and `look` do on a page of `pnpm dev`:
 //
-//   click: or hover:<role>=<name>      type:<role>=<name>=<text>
+//   click:, tap: or hover:<role>=<name>      type:<role>=<name>=<text>
 //   press:<key>   back   reload   wait:<milliseconds>
 //   slow:<part of a path>=<milliseconds>   fail:<part of a path>=<status>
 //
@@ -61,6 +61,7 @@ export const doSteps = Effect.fnUntraced(function* (
     const element = page.locator(selector).first();
     const actions: Partial<Record<string, Action>> = {
       click: Effect.tryPromise(() => element.click()),
+      tap: Effect.tryPromise(() => element.tap()),
       hover: Effect.tryPromise(() => element.hover()),
       type: Effect.tryPromise(() => element.pressSequentially(text)),
       press: Effect.tryPromise(() => page.keyboard.press(value)),

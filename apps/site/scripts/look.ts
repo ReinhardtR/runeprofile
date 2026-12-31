@@ -24,7 +24,9 @@ const lookAt = Effect.fnUntraced(function* (
   steps: ReadonlyArray<string>,
 ) {
   const chrome = yield* browser;
-  const page = yield* Effect.tryPromise(() => chrome.newPage({ viewport }));
+  const page = yield* Effect.tryPromise(() =>
+    chrome.newPage({ viewport, hasTouch: true }),
+  );
   const heard = new Set<string>();
   page.on("pageerror", (error) => heard.add(String(error)));
   page.on("console", (message) => {
