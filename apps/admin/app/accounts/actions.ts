@@ -10,20 +10,17 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { eq, like, sql } from "drizzle-orm";
 
 import {
-  achievementDiaryTiers,
   activities,
   bans,
   bossRecords,
   combatAchievementTiers,
   combatAchievementVarps,
-  items,
+  deleteFromOldTables,
   lower,
   playerDiaries,
   playerItems,
   playerQuests,
   playerSkills,
-  quests,
-  skills,
   supporters,
 } from "@runeprofile/db";
 import { accounts } from "@runeprofile/db";
@@ -39,10 +36,8 @@ export async function deleteAccount(id: string) {
   if (!account) {
     throw new Error("Account not found");
   }
+  await deleteFromOldTables(db, id);
   await Promise.all([
-    db
-      .delete(achievementDiaryTiers)
-      .where(eq(achievementDiaryTiers.accountId, id)),
     db.delete(playerDiaries).where(eq(playerDiaries.accountId, id)),
     db
       .delete(combatAchievementTiers)
@@ -51,11 +46,8 @@ export async function deleteAccount(id: string) {
       .delete(combatAchievementVarps)
       .where(eq(combatAchievementVarps.accountId, id)),
     db.delete(bossRecords).where(eq(bossRecords.accountId, id)),
-    db.delete(items).where(eq(items.accountId, id)),
     db.delete(playerItems).where(eq(playerItems.accountId, id)),
-    db.delete(quests).where(eq(quests.accountId, id)),
     db.delete(playerQuests).where(eq(playerQuests.accountId, id)),
-    db.delete(skills).where(eq(skills.accountId, id)),
     db.delete(playerSkills).where(eq(playerSkills.accountId, id)),
     db.delete(activities).where(eq(activities.accountId, id)),
   ]);

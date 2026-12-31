@@ -43,13 +43,6 @@ beforeEach(async () => {
       totals_day date,
       updated_at timestamp DEFAULT now() NOT NULL
     );
-    CREATE TABLE items (
-      account_id text NOT NULL REFERENCES accounts(id),
-      id integer NOT NULL,
-      quantity integer NOT NULL,
-      created_at timestamp DEFAULT now() NOT NULL,
-      PRIMARY KEY (account_id, id)
-    );
     CREATE TABLE player_items (
       account_id text PRIMARY KEY NOT NULL REFERENCES accounts(id),
       ids integer[] NOT NULL,
@@ -70,8 +63,8 @@ beforeEach(async () => {
       created_at timestamp DEFAULT now() NOT NULL
     );
     INSERT INTO accounts (id, username, account_type) VALUES ('${ID}', 'pgn', 0);
-    INSERT INTO items (account_id, id, quantity)
-      VALUES ('${ID}', ${BEAVER}, 1), ('${ID}', ${TWISTED_BOW}, 1);
+    INSERT INTO player_items VALUES
+      ('${ID}', '{${BEAVER},${TWISTED_BOW}}', '{1,1}', '{2026-01-01,2026-01-01}');
   `);
 });
 

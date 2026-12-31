@@ -36,11 +36,7 @@ export async function getGroup(db: Database, groupName: string) {
     throw RuneProfileAccountNotFoundError;
   }
 
-  const itemsOfMembers = await Promise.all(
-    members.map((member) => listItems(db, member.id, member.playerItems)),
-  );
-
-  const formattedMembers = members.map((member, i) => {
+  const formattedMembers = members.map((member) => {
     const accountType =
       AccountTypes.find((type) => type.id === member.accountType) ||
       AccountTypes[0];
@@ -60,7 +56,7 @@ export async function getGroup(db: Database, groupName: string) {
         }
       : null;
 
-    const items = itemsOfMembers[i]!.map((item) => {
+    const items = listItems(member.playerItems).map((item) => {
       const itemName = COLLECTION_LOG_ITEMS[item.id];
       return {
         id: item.id,
