@@ -12,9 +12,6 @@ import { AppRoute } from "../routes.ts";
 import { exampleSite } from "./example-site.ts";
 import { fakeApi } from "./fake-api.ts";
 
-// The render gives up on code that still has to be loaded from disk.
-import.meta.glob("../**/*-page.ts", { eager: true });
-
 /** An address of each page, and something the server has to put on it. */
 const PAGES: Record<AppRoute["_tag"], readonly [url: string, text: string]> = {
   Home: ["/", "The Fractured Archive"],
@@ -39,21 +36,23 @@ for (const [page, [url, text]] of Object.entries(PAGES)) {
     KeyValueStore.layerMemory,
   ).pipe(Layer.provideMerge(TestHost.layer()));
 
-  layer(site, { buildPerTest: true })(page, (it) => {
-    it.effect("is taken over as the server sent it", () =>
+  layer(site)(page, (it) => {
+    it.effect("is right, and taken over as the server sent it", () =>
       Effect.gen(function* () {
+        // This also loads the code of its parts. Code that arrives halfway a
+        // render on the server would be missing in what it sends.
+        const title = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+            yield* TestClock.adjust("1 second");
+            return play.root.head().title;
+          }),
+        );
+        assert.include(title, "RuneProfile");
+
         const { html, adopted } = yield* ssr(App, Router.props(AppRoute));
         assert.include(html, text);
         assert.include(adopted, "/App");
-      }),
-    );
-
-    // What it has to hold is in check-every-view.ts.
-    it.effect("is right once everything is loaded", () =>
-      Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
-        yield* TestClock.adjust("1 second");
-        assert.include(play.root.head().title, "RuneProfile");
       }),
     );
   });
