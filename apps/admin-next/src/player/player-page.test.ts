@@ -204,7 +204,7 @@ describe("the page of a player", () => {
   it.effect("keeps a kind of activity in the address", () =>
     withApp(page, ({ asked, play, url }) =>
       Effect.gen(function* () {
-        yield* play.click(role("combobox", { name: "Kind" }));
+        yield* play.click(role("combobox", { name: "Show" }));
         yield* play.click(role("option", { name: "Level (3)" }));
         yield* soon;
         assert.strictEqual(url(), "/player/Example?type=level_up");
