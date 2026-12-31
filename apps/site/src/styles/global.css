@@ -202,13 +202,6 @@
   font-style: normal;
 }
 
-.solid-text-shadow {
-  text-shadow:
-    1px 1px black,
-    1.5px 1.5px black,
-    2px 2px black;
-}
-
 /* Hide default scrollbar for Chrome, Safari and Opera */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
