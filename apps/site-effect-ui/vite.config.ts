@@ -88,6 +88,9 @@ export default defineConfig({
       },
     }),
   ],
+  // The document is read before Vite knows its prepared packages. Preparing the
+  // scripts in it that early leaves the browser waiting for them forever.
+  server: { preTransformRequests: false },
   build: {
     rolldownOptions: {
       treeshake: {
