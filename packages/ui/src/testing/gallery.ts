@@ -15,6 +15,7 @@ import { ModalForm } from "../modal-form.ts";
 import { Note } from "../note.ts";
 import { Loading, Nothing } from "../nothing.ts";
 import { Pages } from "../pages.ts";
+import { pickField } from "../pick-field.ts";
 import { PlayerName } from "../player-name.ts";
 import { SelectField } from "../select-field.ts";
 import { SwitchField } from "../switch-field.ts";
@@ -39,6 +40,8 @@ const FRUIT = ["Apple", "Pear", "Plum"].map((label) => ({
   value: label.toLowerCase(),
   label,
 }));
+
+const FruitField = pickField({ name: "FruitField", items: FRUIT });
 
 const VARIANTS = [
   "primary",
@@ -164,6 +167,11 @@ export const Gallery = Html.component({
             SelectField(h, {
               key: "fruit",
               props: { label: "Pick one", value: fruit, items: FRUIT },
+              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            }),
+            FruitField(h, {
+              key: "found",
+              props: { label: "Find one", value: fruit },
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
             }),
             SwitchField(h, {
