@@ -17,9 +17,13 @@ import {
   progressClass,
 } from "./owned-items.ts";
 
-const PAGES = COLLECTION_LOG_TABS.flatMap((tab) =>
-  tab.pages.map(({ name }) => ({ ...pickable(name), group: tab.name })),
-);
+const pagesFor = (query: string) =>
+  COLLECTION_LOG_TABS.flatMap((tab) =>
+    bestMatches(tab.pages, ({ name }) => name, query).map(({ name }) => ({
+      ...pickable(name),
+      group: tab.name,
+    })),
+  );
 
 const Message = UiSchema.TaggedEnum({
   RequestedOpen: { isOpen: Schema.Boolean },
@@ -78,7 +82,10 @@ export const PageSelect = Html.component({
               popover.positioner(h.div).children(
                 popover
                   .popup(h.div)
-                  .class(popupBox, "w-(--anchor-width) overflow-hidden")
+                  .class(
+                    popupBox,
+                    "w-(--anchor-width) overflow-hidden text-popover-foreground",
+                  )
                   .children(PageSearch(h, { query, items: h.props.items })),
               ),
             ),
@@ -103,7 +110,7 @@ const PageSearch = (
       open: false,
       inline: true,
       value: options.query,
-      items: bestMatches(PAGES, ({ value }) => value, options.query),
+      items: pagesFor(options.query),
       filter: "none",
       autoHighlight: "always",
       keepHighlight: true,
@@ -125,6 +132,8 @@ const PageSearch = (
           search
             .input(h.input)
             .attrs({
+              // A popover opened by touch doesn't focus a field by itself.
+              autofocus: "",
               placeholder: "Search page...",
               "aria-label": "Search page",
             })
