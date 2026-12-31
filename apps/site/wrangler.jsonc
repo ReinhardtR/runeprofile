@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "runeprofile-site",
+  "name": "runeprofile-web",
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat"],
   "placement": {
@@ -10,6 +10,16 @@
   "assets": {
     "run_worker_first": ["/"]
   },
+  "routes": [
+    {
+      "pattern": "runeprofile.com/*",
+      "zone_name": "runeprofile.com"
+    },
+    {
+      "pattern": "www.runeprofile.com/*",
+      "zone_name": "runeprofile.com"
+    }
+  ],
   "workers_dev": false,
   "services": [
     {
