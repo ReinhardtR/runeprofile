@@ -277,6 +277,29 @@ describe("a resync", () => {
       assert.deepStrictEqual(yield* resync, [false, false]);
     }).pipe(onOwnDatabase),
   );
+
+  for (const flag of ["force_resync", "force_resync_items"]) {
+    it.effect(`doesn't trust what KV remembers, with ${flag}`, () =>
+      Effect.gen(function* () {
+        const world = yield* World;
+        const sql = yield* SqlClient.SqlClient;
+        const log = COLLECTION_LOG_ITEM_IDS.slice(0, 40);
+        yield* sync({ items: itemsOf(log) });
+        const old = [...world.kv];
+
+        // An admin deletes them, but KV still gives what was there before.
+        yield* sql`truncate player_items`;
+        yield* sql`update accounts set ${sql(flag)} = true`;
+        for (const [key, value] of old) world.kv.set(key, value);
+        yield* sync({ items: itemsOf(log) });
+        const [saved] = yield* sql<{ readonly ids: ReadonlyArray<number> }>`
+          select ids from player_items
+        `;
+        assert.strictEqual(saved?.ids.length, log.length);
+        assert.deepStrictEqual(yield* activities, []);
+      }).pipe(onOwnDatabase),
+    );
+  }
 });
 
 describe("loot", () => {

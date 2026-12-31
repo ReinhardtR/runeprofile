@@ -152,6 +152,9 @@ export class Syncs extends Context.Service<
         const isCached = ({ updatedAt, username }: CachedProgress) =>
           updatedAt === locked.updatedAt &&
           username === locked.username &&
+          // An admin may have changed something, which `updatedAt` doesn't say.
+          !locked.forceResync &&
+          !locked.forceResyncItems &&
           !isRaised(locked);
         const { player, before, missed, wasPosted } =
           yield* hiscoreGains.confirmOrTakeBack(
