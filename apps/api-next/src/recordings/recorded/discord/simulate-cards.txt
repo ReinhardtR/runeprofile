@@ -6,6 +6,7 @@ vary: Origin
 {"sent": 1}
 
 POST https://discord.com/api/v10/channels/test-channel/messages (Bot discord-token) payload_json {
+  "allowed_mentions": {"parse": []}
   "attachments": [{"description": "Alice received a valuable drop", "filename": "activity-0.png", "id": 0}]
   "embeds": [{"color": 855308, "image": {"url": "attachment://activity-0.png"}}]
 }

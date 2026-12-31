@@ -7,3 +7,5 @@ vary: Origin
   "issues": [{"code": "custom", "message": "Expected a valid JSON body", "path": []}]
   "name": "ZodError"
 }
+
+rate limit plugin for 192.0.2.1

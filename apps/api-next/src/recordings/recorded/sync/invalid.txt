@@ -7,3 +7,5 @@ vary: Origin
   "issues": [{"code": "custom", "message": "Expected a value with a length of 28", "path": ["id"]}]
   "name": "ZodError"
 }
+
+rate limit plugin for 192.0.2.1

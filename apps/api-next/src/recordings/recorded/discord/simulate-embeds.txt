@@ -6,6 +6,7 @@ vary: Origin
 {"sent": 1}
 
 POST https://discord.com/api/v10/channels/test-channel/messages (Bot discord-token) {
+  "allowed_mentions": {"parse": []}
   "embeds": [
     {
       "color": 16711790
