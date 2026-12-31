@@ -1,4 +1,12 @@
-import { Context, Effect, Layer, Option, Schedule } from "effect";
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Record,
+  Schedule,
+} from "effect";
 
 import type {
   AccountNotFound,
@@ -9,7 +17,9 @@ import type { Activity } from "@runeprofile/domain/activity";
 import {
   type BossProgress,
   hasPluginKillCounts,
+  newKillsIn,
   withHiscores,
+  withKillReport,
   withReported,
 } from "@runeprofile/domain/boss-progress";
 import { isOnHiscores } from "@runeprofile/domain/hiscores";
@@ -19,6 +29,7 @@ import { getHiscoreBossKillCounts } from "@runeprofile/runescape/kc-milestones";
 
 import { Activities } from "../activities/activities.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
+import * as HiscoreGainsSql from "../hiscores/hiscore-gains-sql.ts";
 import { Hiscores } from "../hiscores/hiscores.ts";
 import { History, currentDay } from "../history/history.ts";
 import { Background } from "../platform/background.ts";
@@ -76,6 +87,7 @@ export class BossRecords extends Context.Service<
     Effect.gen(function* () {
       const transaction = yield* Transactions.make;
       const queries = yield* BossRecordsSql.make;
+      const gainsQueries = yield* HiscoreGainsSql.make;
       const players = yield* Players;
       const activities = yield* Activities;
       const history = yield* History;
@@ -105,6 +117,26 @@ export class BossRecords extends Context.Service<
         ) => save(player, withReported(player.bosses, reported, options)),
       );
 
+      /**
+       * On its own while the hiscores have more, as that can be of someone else:
+       * then this is what is left.
+       */
+      const keepReport = Effect.fnUntraced(function* (
+        { id, bosses, hiscores }: LockedPlayer,
+        { killCounts }: Reported,
+      ) {
+        if (hiscores === null || hiscores.raisedFrom === null) return;
+        const newKills = newKillsIn(bosses, killCounts);
+        if (Record.isEmptyRecord(newKills)) return;
+        yield* gainsQueries.saveKillReports({
+          accountId: id,
+          reports: withKillReport(hiscores.killReports ?? [], {
+            at: DateTime.formatIso(yield* DateTime.now),
+            killCounts: newKills,
+          }),
+        });
+      });
+
       const report = Effect.fn("BossRecords.report")(function* (
         id: AccountId,
         reported: Reported,
@@ -120,6 +152,7 @@ export class BossRecords extends Context.Service<
             const { milestones } = yield* add(player, reported, {
               isResync: false,
             });
+            yield* keepReport(player, reported);
             return { player, milestones };
           }),
         );

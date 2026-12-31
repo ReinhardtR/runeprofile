@@ -9,8 +9,12 @@ const Time = Schema.DateTimeUtcFromString;
 
 /** For who has to sync first. Null is for who has no turn right now. */
 export const ON_HOLD = "infinity";
-/** For one turn of who is on hold after numbers of someone else. */
-const ONCE = "-infinity";
+/**
+ * Instead of how often they were missing: the hiscores had numbers of someone
+ * else. It stays until they sync, also while they have a turn because someone
+ * opened their page.
+ */
+export const SOMEONE_ELSE = -1;
 
 const Claimed = Schema.Struct({
   id: AccountId,
@@ -28,10 +32,8 @@ const Claimed = Schema.Struct({
   confirmedAt: Schema.NullOr(Timestamp.Timestamp),
   /** The last one that found something they gained. */
   gainedAt: Schema.NullOr(Timestamp.Timestamp),
-  /** How often in a row they weren't found. */
+  /** How often in a row they weren't found, or `SOMEONE_ELSE`. */
   misses: Schema.Finite,
-  /** This is only for who opened their page. */
-  isOnHold: Schema.Boolean,
 });
 export interface Claimed extends Schema.Schema.Type<typeof Claimed> {}
 
@@ -51,18 +53,16 @@ export const make = Effect.gen(function* () {
       Request: Schema.Void,
       Result: Claimed,
       execute: () => sql`
-        with due as materialized (
-          select account_id, next_check_at = ${ONCE} as is_on_hold
-          from hiscore_checks
+        update hiscore_checks
+        set next_check_at = now() + interval '15 minutes'
+        from accounts
+        where accounts.id = account_id and account_id = (
+          select account_id from hiscore_checks
           where next_check_at <= now()
           order by next_check_at
           limit 1
           for update skip locked
         )
-        update hiscore_checks
-        set next_check_at = now() + interval '15 minutes'
-        from due join accounts on accounts.id = due.account_id
-        where hiscore_checks.account_id = due.account_id
         returning
           id,
           username,
@@ -77,8 +77,7 @@ export const make = Effect.gen(function* () {
           checked_at,
           confirmed_at,
           gained_at,
-          misses,
-          due.is_on_hold
+          misses
       `,
     }),
     Effect.orDie,
@@ -105,6 +104,19 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** For who had numbers of someone else, unless they synced since. */
+  const keepOnHold = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({ accountId: AccountId, checkedAt: Time }),
+      execute: ({ accountId, checkedAt }) => sql`
+        update hiscore_checks
+        set next_check_at = ${ON_HOLD}, checked_at = ${checkedAt}
+        where account_id = ${accountId} and misses = ${SOMEONE_ELSE}
+      `,
+    }),
+    Effect.orDie,
+  );
+
   /**
    * For someone whose page is opened. Does nothing when our numbers are recent,
    * or when they had a check today.
@@ -119,17 +131,14 @@ export const make = Effect.gen(function* () {
           and updated_at < now() - ${minAge}
           and coalesce(totals_day, updated_at::date) < current_date
         on conflict (account_id) do update set
-          next_check_at = case
-            when hiscore_checks.next_check_at = ${ON_HOLD} and hiscore_checks.misses = 0
-              then ${ONCE}::timestamp
-            else now()
-          end,
-          -- They synced since, so they get all their tries again.
+          next_check_at = now(),
           misses = case
-            when hiscore_checks.checked_at > (
-              select updated_at from accounts
-              where id = hiscore_checks.account_id
-            ) then hiscore_checks.misses
+            when hiscore_checks.misses = ${SOMEONE_ELSE}
+              or hiscore_checks.checked_at > (
+                select updated_at from accounts
+                where id = hiscore_checks.account_id
+              ) then hiscore_checks.misses
+            -- They synced since, so they get all their tries again.
             else 0
           end
         where (
@@ -193,12 +202,11 @@ export const make = Effect.gen(function* () {
         )
         on conflict (account_id) do update set
           next_check_at = least(hiscore_checks.next_check_at, excluded.next_check_at)
-        where hiscore_checks.next_check_at is distinct from ${ON_HOLD}
-          or hiscore_checks.misses > 0
+        where hiscore_checks.misses <> ${SOMEONE_ELSE}
       `,
     }),
     Effect.orDie,
   );
 
-  return { claim, save, request, planStopped, planSupporters };
+  return { claim, save, keepOnHold, request, planStopped, planSupporters };
 });

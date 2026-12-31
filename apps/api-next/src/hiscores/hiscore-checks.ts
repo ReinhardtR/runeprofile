@@ -30,7 +30,7 @@ import { ActivityMessages } from "../discord/activity-messages.ts";
 import { currentDay } from "../history/history.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as HiscoreChecksSql from "./hiscore-checks-sql.ts";
-import { type Claimed, ON_HOLD } from "./hiscore-checks-sql.ts";
+import { type Claimed, ON_HOLD, SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
 import { HiscoreGains, type Stored } from "./hiscore-gains.ts";
 import { Hiscores } from "./hiscores.ts";
 import * as Questions from "./questions.ts";
@@ -72,6 +72,8 @@ const DAY_MINUTES = 24 * 60;
 const EARLY = "1 hour";
 /** After no answer. That says nothing about the player. */
 const DOWN_RETRY_MINUTES = 30;
+
+type Theirs = Extract<Stored, { activities: unknown }>;
 
 type Result =
   | Stored["result"]
@@ -140,16 +142,15 @@ export class HiscoreChecks extends Context.Service<
         if ((yield* speed) > 0) yield* queries.request(username);
       });
 
-      /** Who is on hold stays that, whatever comes of one check. */
-      const save = (
-        { id: accountId, isOnHold }: Claimed,
+      /** After numbers of someone else, no check changes that they wait. */
+      const save = Effect.fnUntraced(function* (
+        { id: accountId, misses }: Claimed,
         check: Omit<Parameters<typeof queries.save>[0], "accountId">,
-      ) =>
-        queries.save({
-          accountId,
-          ...check,
-          ...(isOnHold && { nextCheckAt: ON_HOLD, misses: 0 }),
-        });
+      ) {
+        yield* misses === SOMEONE_ELSE
+          ? queries.keepOnHold({ accountId, checkedAt: yield* DateTime.now })
+          : queries.save({ accountId, ...check });
+      });
 
       const retry = Effect.fnUntraced(function* (
         claimed: Claimed,
@@ -165,7 +166,7 @@ export class HiscoreChecks extends Context.Service<
       /** They have to sync first, or someone has to open their page. */
       const holdOff = Effect.fnUntraced(function* (
         claimed: Claimed,
-        misses = 0,
+        misses: number,
       ) {
         yield* save(claimed, {
           nextCheckAt: ON_HOLD,
@@ -180,9 +181,8 @@ export class HiscoreChecks extends Context.Service<
       });
 
       /** The plugin was first, so there was nothing to ask. */
-      const leaveToPlugin = ({ id: accountId }: Claimed, now: DateTime.Utc) =>
-        queries.save({
-          accountId,
+      const leaveToPlugin = (claimed: Claimed, now: DateTime.Utc) =>
+        save(claimed, {
           nextCheckAt: DateTime.add(now, { days: WEEKLY }),
           misses: 0,
         });
@@ -271,10 +271,11 @@ export class HiscoreChecks extends Context.Service<
       const handle = Effect.fnUntraced(function* (
         claimed: Claimed,
         answer: Entry | "not_found" | "down",
+        post: (stored: Theirs) => Effect.Effect<unknown>,
       ) {
         if (answer === "down") {
           yield* retry(claimed, DOWN_RETRY_MINUTES);
-          return { result: answer };
+          return answer;
         }
         if (answer === "not_found") {
           const misses = claimed.misses + 1;
@@ -283,19 +284,21 @@ export class HiscoreChecks extends Context.Service<
           yield* minutes === null
             ? holdOff(claimed, misses)
             : retry(claimed, minutes, misses);
-          return { result: answer };
+          return answer;
         }
         const stored = yield* hiscoreGains.store(claimed, answer);
         if ("activities" in stored) {
+          // First, as nobody finds these again when the rest fails.
+          if (stored.activities.length > 0) yield* post(stored);
           yield* planNext(claimed, { hasGained: stored.result === "gained" });
         } else if (stored.result === "synced") {
           yield* leaveToPlugin(claimed, yield* DateTime.now);
         } else if (stored.result === "not_today") {
           yield* retryTomorrow(claimed);
         } else {
-          yield* holdOff(claimed);
+          yield* holdOff(claimed, SOMEONE_ELSE);
         }
-        return stored;
+        return stored.result;
       });
 
       const saveTrouble = Effect.fnUntraced(function* (
@@ -303,8 +306,7 @@ export class HiscoreChecks extends Context.Service<
         questions: Effect.Success<ReturnType<typeof Questions.make>>,
       ) {
         const failures = yield* questions.failures;
-        const isDown = failures >= Questions.MAX_FAILURES;
-        if (isDown) {
+        if (failures >= Questions.MAX_FAILURES) {
           const minutes = Math.min(
             Math.max(last.minutes, 1) * 2,
             MAX_PAUSE_MINUTES,
@@ -315,7 +317,7 @@ export class HiscoreChecks extends Context.Service<
             minutes,
             failures: 0,
           });
-          return isDown;
+          return;
         }
         const minutes = (yield* questions.hasAnswered) ? 0 : last.minutes;
         if (minutes + failures === 0) {
@@ -323,7 +325,6 @@ export class HiscoreChecks extends Context.Service<
         } else if (minutes !== last.minutes || failures !== last.failures) {
           yield* kv.put(PAUSE_KEY, Trouble, { until: 0, minutes, failures });
         }
-        return isDown;
       });
 
       const checkPlayers = Effect.fnUntraced(function* (
@@ -342,7 +343,7 @@ export class HiscoreChecks extends Context.Service<
         /** The numbers are stored by now, so this may fail. */
         const post = (
           { id, username, accountType }: Claimed,
-          { clanName, activities }: Extract<Stored, { activities: unknown }>,
+          { clanName, activities }: Theirs,
         ) =>
           activityMessages
             .post({
@@ -364,11 +365,10 @@ export class HiscoreChecks extends Context.Service<
             Effect.onError(() => questions.skipped),
           );
           yield* answer === "down" ? questions.failed : questions.answered;
-          const stored = yield* handle(claimed, answer);
-          yield* count(stored.result);
-          if ("activities" in stored && stored.activities.length > 0) {
-            yield* FiberSet.run(posts, post(claimed, stored));
-          }
+          const result = yield* handle(claimed, answer, (stored) =>
+            FiberSet.run(posts, post(claimed, stored)),
+          );
+          yield* count(result);
         });
 
         /** The others go on. The claim runs out, so they get another turn. */
@@ -379,28 +379,45 @@ export class HiscoreChecks extends Context.Service<
           ),
         );
 
-        const begunAt = yield* Clock.currentTimeMillis;
-        // The cron can be a bit early or late.
-        const endsAt = Math.round(begunAt / MINUTE) * MINUTE + LAST_QUESTION_AT;
-        const spreadOver = Math.min(endsAt - begunAt, SPREAD_OVER);
-        for (let turn = 0; turn < perMinute; turn++) {
-          const at = begunAt + (turn * spreadOver) / perMinute;
-          yield* Effect.sleep(at - (yield* Clock.currentTimeMillis));
-          if (!(yield* questions.begin)) break;
-          if ((yield* Clock.currentTimeMillis) > endsAt) break;
-          const claimed = yield* queries.claim();
-          if (Option.isNone(claimed)) break;
-          const obstacle = yield* findObstacle(claimed.value);
-          if (obstacle === null) {
-            yield* FiberSet.run(checks, orFail(check(claimed.value)));
-          } else {
-            yield* questions.skipped;
-            yield* count(obstacle);
+        const askAll = Effect.gen(function* () {
+          const begunAt = yield* Clock.currentTimeMillis;
+          // The cron can be a bit early or late.
+          const endsAt =
+            Math.round(begunAt / MINUTE) * MINUTE + LAST_QUESTION_AT;
+          const spreadOver = Math.min(endsAt - begunAt, SPREAD_OVER);
+          for (let turn = 0; turn < perMinute; turn++) {
+            const at = begunAt + (turn * spreadOver) / perMinute;
+            yield* Effect.sleep(at - (yield* Clock.currentTimeMillis));
+            if (!(yield* questions.begin)) break;
+            if ((yield* Clock.currentTimeMillis) > endsAt) break;
+            const claimed = yield* queries.claim();
+            if (Option.isNone(claimed)) break;
+            yield* findObstacle(claimed.value).pipe(
+              Effect.onError(() => questions.skipped),
+              Effect.flatMap((obstacle) =>
+                obstacle === null
+                  ? FiberSet.run(checks, orFail(check(claimed.value)))
+                  : Effect.andThen(questions.skipped, count(obstacle)),
+              ),
+              orFail,
+            );
           }
-        }
+        });
+
+        // Whatever breaks from here on, the news of who is stored goes out.
+        yield* askAll.pipe(
+          Effect.catchCause((cause) =>
+            Effect.logError("Picking players failed", kindOf(cause)),
+          ),
+        );
         yield* FiberSet.awaitEmpty(checks);
         // Not after the posts: the next run can start before they are done.
-        const isDown = yield* saveTrouble(trouble, questions);
+        yield* saveTrouble(trouble, questions).pipe(
+          Effect.ignoreCause({
+            log: "Error",
+            message: "Saving how the hiscores are doing failed",
+          }),
+        );
         yield* FiberSet.awaitEmpty(posts);
 
         const counts: { [result in Result]?: number } = {};
@@ -409,7 +426,7 @@ export class HiscoreChecks extends Context.Service<
         }
         yield* Effect.logInfo("Checked players on the hiscores", {
           ...counts,
-          is_down: isDown,
+          is_down: (yield* questions.failures) >= Questions.MAX_FAILURES,
         });
       }, Effect.scoped);
 

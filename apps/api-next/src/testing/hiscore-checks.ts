@@ -72,7 +72,13 @@ export const later = Effect.fnUntraced(function* (days: number) {
       checked_at = checked_at - ${time},
       confirmed_at = confirmed_at - ${time},
       gained_at = gained_at - ${time},
-      raised_from = (raised_from - ${time})::date
+      raised_from = (raised_from - ${time})::date,
+      kill_reports = (
+        select jsonb_agg(jsonb_set(
+          report, '{at}', to_jsonb((report->>'at')::timestamp - ${time})
+        ))
+        from jsonb_array_elements(kill_reports) as report
+      )
   `;
 });
 

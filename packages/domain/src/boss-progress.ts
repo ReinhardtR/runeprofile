@@ -80,10 +80,45 @@ const raise = (
   };
 };
 
-/** The milestones between what a player had and what they have. */
+/** What a plugin counted, by the names of the hiscores. */
+export const KillReport = Schema.Struct({
+  at: Schema.String,
+  killCounts: Schema.Record(Schema.String, Schema.Finite),
+});
+export interface KillReport extends Schema.Schema.Type<typeof KillReport> {}
+
+/** One for each day, with the time of the last one. */
+export const withKillReport = (
+  reports: ReadonlyArray<KillReport>,
+  { at, killCounts }: KillReport,
+): ReadonlyArray<KillReport> => {
+  const isSameDay = (report: KillReport) =>
+    report.at.slice(0, 10) === at.slice(0, 10);
+  const today = reports.find(isSameDay)?.killCounts ?? {};
+  return [
+    ...reports.filter((report) => !isSameDay(report)),
+    { at, killCounts: { ...today, ...killCounts } },
+  ];
+};
+
+/** What a plugin says that it didn't say before. */
+export const newKillsIn = (
+  saved: BossProgress | null,
+  reported: Numbers,
+): Numbers => {
+  const known = getBossKillCounts(saved?.killCounts ?? {});
+  return Record.filter(
+    getBossKillCounts(reported),
+    (kills, boss) => kills > (known[boss] ?? 0),
+  );
+};
+
+/**
+ * The milestones between what a player had and what they have. No first kills:
+ * a 1 can be years old, and nobody can tell afterwards.
+ */
 export const milestonesBetween = (before: Numbers, now: Numbers) =>
-  raise(before, now, { canBeFirstKill: !Record.isEmptyRecord(before) })
-    .milestones;
+  raise(before, now, { canBeFirstKill: false }).milestones;
 
 /**
  * What a player's plugin adds to their records, or null when that is nothing.

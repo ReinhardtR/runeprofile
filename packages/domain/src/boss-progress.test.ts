@@ -2,9 +2,12 @@ import { assert, describe, it } from "@effect/vitest";
 
 import {
   type BossProgress,
+  type KillReport,
   hasPluginKillCounts,
   milestonesBetween,
+  newKillsIn,
   withHiscores,
+  withKillReport,
   withReported,
 } from "./boss-progress.ts";
 import type { Numbers } from "./progress.ts";
@@ -210,10 +213,32 @@ it("finds the milestones that were passed since", () => {
       { Zulrah: 450, Vorkath: 90 },
       { Zulrah: 1_010, Vorkath: 95, Kraken: 700, "TzKal-Zuk": 1 },
     ),
-    [milestone("Zulrah", 1_000), milestone("TzKal-Zuk", 1)],
+    // The first count we have can be from years ago, also when it's a 1.
+    [milestone("Zulrah", 1_000)],
   );
-  // The first counts we have can be from years ago.
-  assert.deepStrictEqual(milestonesBetween({}, { "TzKal-Zuk": 1 }), []);
+});
+
+it("keeps what a plugin says of each day", () => {
+  const saved = {
+    killCounts: { zulrah: 5, vorkath: 9 },
+    personalBests: {},
+    highestKillCounts: null,
+  };
+  assert.deepStrictEqual(
+    newKillsIn(saved, { zulrah: 6, vorkath: 9, "a chair": 3 }),
+    { Zulrah: 6 },
+  );
+  assert.deepStrictEqual(newKillsIn(null, { zulrah: 1 }), { Zulrah: 1 });
+
+  const reports = [
+    { at: "2026-12-01T10:00:00Z", killCounts: { Zulrah: 6 } },
+    { at: "2026-12-02T10:00:00Z", killCounts: { Zulrah: 7, Vorkath: 10 } },
+    { at: "2026-12-02T11:00:00Z", killCounts: { Zulrah: 8 } },
+  ].reduce<ReadonlyArray<KillReport>>(withKillReport, []);
+  assert.deepStrictEqual(reports, [
+    { at: "2026-12-01T10:00:00Z", killCounts: { Zulrah: 6 } },
+    { at: "2026-12-02T11:00:00Z", killCounts: { Zulrah: 8, Vorkath: 10 } },
+  ]);
 });
 
 describe("kill counts of the plugin", () => {

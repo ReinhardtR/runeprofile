@@ -2,8 +2,10 @@ import { Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { AccountId } from "@runeprofile/domain/account";
+import { KillReport } from "@runeprofile/domain/boss-progress";
 
 const Ids = Schema.Array(Schema.String);
+const Milestone = Schema.Struct({ boss: Schema.String, kc: Schema.Finite });
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -21,7 +23,11 @@ export const make = Effect.gen(function* () {
         values (${accountId}, ${from}, ${activityIds}::text[])
         on conflict (account_id) do update set
           raised_from = coalesce(hiscore_checks.raised_from, excluded.raised_from),
-          activity_ids = hiscore_checks.activity_ids || excluded.activity_ids
+          activity_ids = hiscore_checks.activity_ids || excluded.activity_ids,
+          kill_reports = case
+            when hiscore_checks.raised_from is not null
+              then hiscore_checks.kill_reports
+          end
       `,
     }),
     Effect.orDie,
@@ -48,20 +54,46 @@ export const make = Effect.gen(function* () {
         update hiscore_checks set
           raised_from = null,
           activity_ids = '{}',
-          next_check_at = case when isfinite(next_check_at) then next_check_at end,
-          misses = case when isfinite(next_check_at) then misses else 0 end
+          kill_reports = null,
+          next_check_at = case
+            when isfinite(next_check_at) and misses >= 0 then next_check_at
+          end,
+          misses = case
+            when isfinite(next_check_at) and misses >= 0 then misses else 0
+          end
         where account_id = ${id}
       `,
     }),
     Effect.orDie,
   );
 
-  const removeActivities = flow(
+  const saveKillReports = flow(
     SqlSchema.void({
+      Request: Schema.Struct({
+        accountId: AccountId,
+        reports: Schema.fromJsonString(Schema.Array(KillReport)),
+      }),
+      execute: ({ accountId, reports }) => sql`
+        update hiscore_checks set kill_reports = ${reports}
+        where account_id = ${accountId}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** Gives the kill milestones among them. */
+  const removeActivities = flow(
+    SqlSchema.findAll({
       Request: Schema.Struct({ accountId: AccountId, ids: Ids }),
+      Result: Milestone,
       execute: ({ accountId, ids }) => sql`
-        delete from activities
-        where id = any(${ids}::text[]) and account_id = ${accountId}
+        with removed as (
+          delete from activities
+          where id = any(${ids}::text[]) and account_id = ${accountId}
+          returning type, data
+        )
+        select data->>'boss' as boss, (data->>'kc')::int as kc
+        from removed where type = 'kc_milestone'
       `,
     }),
     Effect.orDie,
@@ -102,13 +134,9 @@ export const make = Effect.gen(function* () {
   const findKillMilestones = flow(
     SqlSchema.findAll({
       Request: Schema.Struct({ accountId: AccountId, since: Schema.String }),
-      Result: Schema.Struct({
-        id: Schema.String,
-        boss: Schema.String,
-        kc: Schema.Finite,
-      }),
+      Result: Milestone,
       execute: ({ accountId, since }) => sql`
-        select id, data->>'boss' as boss, (data->>'kc')::int as kc
+        select data->>'boss' as boss, (data->>'kc')::int as kc
         from activities
         where account_id = ${accountId}
           and type = 'kc_milestone'
@@ -123,6 +151,7 @@ export const make = Effect.gen(function* () {
     saveRaised,
     findRaisedFrom,
     settle,
+    saveKillReports,
     removeActivities,
     replaceXp,
     replaceHighestKillCounts,

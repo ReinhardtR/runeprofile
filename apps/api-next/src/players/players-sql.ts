@@ -3,7 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
-import { BossProgress } from "@runeprofile/domain/boss-progress";
+import { BossProgress, KillReport } from "@runeprofile/domain/boss-progress";
 import { SavedXp } from "@runeprofile/domain/player-state";
 
 export const Player = Schema.Struct({
@@ -19,6 +19,8 @@ const HiscoreState = Schema.Struct({
   raisedFrom: Schema.NullOr(Schema.String),
   /** Those that came with it. */
   activityIds: Schema.Array(Schema.String),
+  /** What the plugin sent since that day. */
+  killReports: Schema.NullOr(Schema.Array(KillReport)),
 });
 export interface HiscoreState extends Schema.Schema.Type<typeof HiscoreState> {}
 
@@ -121,11 +123,16 @@ export const make = Effect.gen(function* () {
         ) as bosses, (
           select json_build_object(
             'raisedFrom', raised_from,
-            'activityIds', activity_ids
+            'activityIds', activity_ids,
+            'killReports', kill_reports
           )
           from hiscore_checks
           where account_id = ${id}
-            and (raised_from is not null or not isfinite(next_check_at))
+            and (
+              raised_from is not null
+              or not isfinite(next_check_at)
+              or misses < 0
+            )
         ) as hiscores
       `,
     }),

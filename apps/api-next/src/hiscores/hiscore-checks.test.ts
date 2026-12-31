@@ -28,6 +28,7 @@ import {
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf } from "../testing/rows.ts";
 import { TestLayer, World, sleep, sync, whenAsked } from "../testing/world.ts";
+import { SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
 import { PAUSE_KEY } from "./hiscore-checks.ts";
 
 const ALMOST_99 = { Attack: 13_000_000 };
@@ -364,6 +365,84 @@ describe("a check", () => {
       ]);
     }).pipe(Effect.provide(TestLayer)),
   );
+
+  describe("still posts what it stored", () => {
+    /** One reaches 99, and telling Discord takes most of the minute. */
+    const start = Effect.gen(function* () {
+      const world = yield* World;
+      for (const name of ["One", "Two", "Three"]) {
+        yield* insertIdle(name, 3, ALMOST_99);
+      }
+      world.hiscoresOf.set("One", ranked(AT_99));
+      world.whilePosting = Effect.sleep("40 seconds");
+      yield* switchOn("3");
+      yield* makeDue("One", "Two", "Three");
+      return world;
+    });
+    /** Runs a minute in which the database refuses these changes of turns. */
+    const runWithout = Effect.fnUntraced(function* (changes: string) {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        create function refuse() returns trigger language plpgsql
+        as $$ begin raise exception 'gone'; end $$
+      `;
+      yield* sql`
+        create trigger refuse before update on hiscore_checks for each row
+        when (${sql.literal(changes)}) execute function refuse()
+      `;
+      return yield* runMinute;
+    });
+
+    it.effect("when the next one can't be picked", () =>
+      Effect.gen(function* () {
+        const world = yield* start;
+        const { counts, lines } = yield* runWithout(
+          "old.next_check_at = timestamp '2020-01-01 00:00:01'",
+        );
+        assert.lengthOf(world.posted, 1);
+        assert.deepInclude(counts, { gained: 1 });
+        assert.deepInclude(lines, ["Picking players failed", "UnknownError"]);
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("when their own next turn can't be saved", () =>
+      Effect.gen(function* () {
+        const world = yield* start;
+        const { counts } = yield* runWithout("new.gained_at is not null");
+        assert.lengthOf(world.posted, 1);
+        assert.deepInclude(counts, { failed: 1, not_found: 2 });
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("when someone who isn't asked about breaks it", () =>
+      Effect.gen(function* () {
+        const world = yield* start;
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          update accounts set username = ${placeholderUsername()}
+          where username = 'Two'
+        `;
+        const { counts } = yield* runWithout("new.next_check_at is null");
+        assert.lengthOf(world.posted, 1);
+        assert.deepInclude(counts, { gained: 1, failed: 1, not_found: 1 });
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("when KV doesn't take how the hiscores are doing", () =>
+      Effect.gen(function* () {
+        const world = yield* start;
+        world.hiscoresOf.set("Three", "down");
+        const set = world.kv.set.bind(world.kv);
+        world.kv.set = (key, value) => {
+          if (key === PAUSE_KEY) throw new Error("KV is down");
+          return set(key, value);
+        };
+        const { counts } = yield* runMinute;
+        assert.lengthOf(world.posted, 1);
+        assert.deepInclude(counts, { gained: 1, down: 1 });
+      }).pipe(Effect.provide(TestLayer)),
+    );
+  });
 
   it.effect("doesn't believe right away that a player is gone", () =>
     Effect.gen(function* () {
@@ -781,12 +860,114 @@ describe("the queue", () => {
         yield* plan;
         yield* runMinute;
         assert.deepStrictEqual(yield* onHold, ["Example"]);
-        assert.strictEqual((yield* rowOf("Example"))?.misses, 0);
+        assert.strictEqual((yield* rowOf("Example"))?.misses, SOMEONE_ELSE);
       }
       assert.lengthOf(world.lookedUp, 4);
       assert.strictEqual((yield* saved("Example")).attack, 1_100);
     }).pipe(Effect.provide(TestLayer)),
   );
+
+  describe("after numbers of someone else", () => {
+    const start = Effect.gen(function* () {
+      const world = yield* World;
+      yield* insertIdle("Example", 10);
+      world.hiscoresOf.set("Example", ranked({ Mining: 1 }));
+      yield* check("Example");
+      yield* later(1);
+      return world;
+    });
+    const syncExample = (skills: { readonly [name: string]: number }) =>
+      sync({ id: accountIdOf("Example"), username: "Example", skills });
+
+    it.effect("a page gives one turn a day, whatever comes of it", () =>
+      Effect.gen(function* () {
+        const world = yield* start;
+        for (const hiscores of ["down", null] as const) {
+          world.hiscoresOf.set("Example", hiscores);
+          world.lookedUp.length = 0;
+          yield* later(1);
+          yield* Effect.repeat(Effect.andThen(open("Example"), runMinute), {
+            times: 2,
+          });
+          assert.lengthOf(world.lookedUp, 1);
+        }
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("a page doesn't go before who waited longer", () =>
+      Effect.gen(function* () {
+        const world = yield* start;
+        yield* insertIdle("Other", 10);
+        yield* switchOn("1");
+        yield* makeDue("Other");
+        yield* open("Example");
+        yield* runMinute;
+        assert.strictEqual(world.lookedUp.at(-1)?.name, "Other");
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("a run that stopped halfway doesn't end the wait", () =>
+      Effect.gen(function* () {
+        yield* start;
+        const sql = yield* SqlClient.SqlClient;
+        yield* open("Example");
+        // Someone took the turn, and never came back.
+        yield* sql`update hiscore_checks set next_check_at = now()`;
+        yield* switchOn();
+        yield* runMinute;
+        assert.deepStrictEqual(yield* onHold, ["Example"]);
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("a sync during the turn of a visitor ends the wait", () =>
+      Effect.gen(function* () {
+        const world = yield* start;
+        yield* open("Example");
+        world.hiscoresOf.set("Example", "down");
+        yield* whenAsked(syncExample({ Attack: 1_500, Mining: 2_000 }));
+        yield* runMinute;
+        assert.deepStrictEqual(yield* onHold, []);
+        assert.strictEqual((yield* rowOf("Example"))?.misses, 0);
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("a loading game before or during it doesn't", () =>
+      Effect.gen(function* () {
+        yield* start;
+        const loading = syncExample({ Attack: 0 });
+        yield* open("Example");
+        yield* loading;
+        yield* runMinute;
+        assert.deepStrictEqual(yield* onHold, ["Example"]);
+
+        yield* later(2);
+        yield* open("Example");
+        yield* whenAsked(loading);
+        yield* runMinute;
+        assert.deepStrictEqual(yield* onHold, ["Example"]);
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("the same numbers are no news when they pass later", () =>
+      Effect.gen(function* () {
+        const world = yield* World;
+        const all = (xp: number) => ({
+          Attack: xp,
+          Mining: xp,
+          Cooking: xp,
+          Fishing: xp,
+        });
+        yield* insertIdle("Example", 2, all(1_000));
+        world.hiscores = ranked(all(13_100_000));
+        assert.deepInclude(yield* check("Example"), { too_much_xp: 1 });
+        yield* later(4);
+        yield* open("Example");
+        assert.deepInclude((yield* runMinute).counts, { gained: 1 });
+        assert.deepStrictEqual((yield* saved("Example")).events, []);
+        assert.lengthOf(world.posted, 0);
+      }).pipe(Effect.provide(TestLayer)),
+    );
+  });
 
   it.effect("isn't held for who synced before the turn of a visitor", () =>
     Effect.gen(function* () {

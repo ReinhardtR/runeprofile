@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { DateTime, Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { insert } from "@runeprofile/database/testing";
@@ -22,6 +23,9 @@ const EXAMPLE = {
   username: "Example",
   killCounts: { zulrah: 10 },
 };
+
+const COOKS_ASSISTANT = 17;
+const TWISTED_BOW = 20997;
 
 describe("the first sync after the hiscores had more", () => {
   /** They had 1000 in Attack, 2000 in Mining and 10 kills. */
@@ -243,6 +247,67 @@ describe("what the hiscores had of someone else", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("leaves the kills of each day where they were", () =>
+    Effect.gen(function* () {
+      const { world, report } = yield* withKills;
+      const sql = yield* SqlClient.SqlClient;
+      const dayOf = Effect.map(DateTime.now, DateTime.formatIsoDateUtc);
+      const days: Array<string> = [];
+      for (const kills of [505, 700, 1_010]) {
+        days.push(yield* dayOf);
+        yield* report(kills);
+        yield* TestClock.adjust("5 days");
+      }
+      yield* theirSync(1_020);
+
+      assert.deepStrictEqual(
+        yield* sql`
+          select created_at::date::text as day, (data->>'kc')::int as kc
+          from activities order by created_at
+        `,
+        [
+          { day: days[0], kc: 500 },
+          { day: days[2], kc: 1_000 },
+        ],
+      );
+      const { history } = yield* saved("Example");
+      const zulrah = history.flatMap(({ month, days, totals }) =>
+        days.flatMap((day, i) =>
+          day > 0 && [505, 700, 1_010].includes(totals[i] ?? 0)
+            ? [`${month.slice(0, 8)}${String(day).padStart(2, "0")}`]
+            : [],
+        ),
+      );
+      assert.deepStrictEqual(zulrah, days);
+      // The first is too old to tell, and the hiscores' own was in time.
+      assert.deepStrictEqual(
+        world.posted.flatMap(({ activities }) => activities),
+        [kc(2_500), kc(1_000)],
+      );
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("makes no first kill of the first count", () =>
+    Effect.gen(function* () {
+      const { world } = yield* withKills;
+      const bossRecords = yield* BossRecords;
+      const first = { "tzkal-zuk": 1 };
+      yield* asRequest(
+        bossRecords.report(EXAMPLE.id, {
+          killCounts: first,
+          personalBests: {},
+        }),
+      );
+      const posted = world.posted.length;
+      yield* sync({
+        ...EXAMPLE,
+        skills: { Attack: 1_050, Mining: 2_000 },
+        killCounts: first,
+      });
+      assert.lengthOf(world.posted, posted);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("doesn't make a milestone twice", () =>
     Effect.gen(function* () {
       const { world, report } = yield* withKills;
@@ -255,14 +320,22 @@ describe("what the hiscores had of someone else", () => {
   );
 });
 
-it.effect("a resync waits until the game is loaded", () =>
+it.effect("a resync waits until the game is loaded, without news", () =>
   Effect.gen(function* () {
+    const world = yield* World;
     yield* insertIdle("Example", 3, undefined, { forceResync: true });
-    yield* sync({ ...EXAMPLE, skills: { Attack: 0, Mining: 0 } });
+    yield* sync({
+      ...EXAMPLE,
+      skills: { Attack: 0, Mining: 0 },
+      quests: { [COOKS_ASSISTANT]: 2 },
+      items: { [TWISTED_BOW]: 1 },
+    });
     assert.deepInclude(yield* saved("Example"), {
       attack: 1_000,
+      events: [],
       forceResync: true,
     });
+    assert.lengthOf(world.posted, 0);
     yield* sync({ ...EXAMPLE, skills: { Attack: 900, Mining: 2_000 } });
     assert.deepInclude(yield* saved("Example"), {
       attack: 900,

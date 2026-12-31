@@ -176,6 +176,7 @@ export class Syncs extends Context.Service<
         );
 
         const hasNumbers = !isLoading(report.skills);
+        // Until then it waits, and nothing is news.
         const isResync = player.forceResync && hasNumbers;
         // A few items say nothing of the ones that aren't among them.
         const areItemsReplaced =
@@ -230,7 +231,7 @@ export class Syncs extends Context.Service<
         yield* saveChanges(id, changes);
 
         const added: ReadonlyArray<Activity> = [
-          ...(isNew || isResync
+          ...(isNew || player.forceResync
             ? []
             : activitiesIn(
                 before,
@@ -245,7 +246,6 @@ export class Syncs extends Context.Service<
                 { areItemsReplaced },
               )),
           ...petsAmong(loot),
-          ...missed,
         ];
         yield* activities.add({
           accountId: id,
@@ -263,7 +263,7 @@ export class Syncs extends Context.Service<
 
         return {
           isNew,
-          isResync,
+          isResyncing: player.forceResync,
           isSettled: !isRaised(player),
           before,
           progress: {
@@ -274,7 +274,7 @@ export class Syncs extends Context.Service<
           resolution,
           formerName: player.username,
           bosses,
-          activities: [...added, ...milestones],
+          activities: [...missed, ...added, ...milestones],
         };
       });
 
@@ -384,7 +384,7 @@ export class Syncs extends Context.Service<
             saveDiscrepancy(report, before),
           );
         }
-        if (!saved.isResync) {
+        if (!saved.isResyncing) {
           const known = saved.bosses?.killCounts ?? {};
           yield* background.run(
             "Looking up kill counts",
