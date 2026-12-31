@@ -71,7 +71,8 @@ describe("a player", () => {
       const players = yield* Players;
       yield* sync();
       yield* players.setDefaultClogPage(ME, "Vorkath");
-      yield* players.setDefaultClogPage(OTHER, "Zulrah");
+      const nobody = players.setDefaultClogPage(OTHER, "Zulrah");
+      assert.strictEqual((yield* Effect.flip(nobody))._tag, "AccountNotFound");
       assert.deepStrictEqual(
         yield* sql`select default_clog_page from accounts`,
         [{ defaultClogPage: "Vorkath" }],

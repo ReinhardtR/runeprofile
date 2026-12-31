@@ -201,7 +201,7 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
     {
       payload: Schema.Struct({ id: AccountIdParam, page: Text }),
       success: answer("Default collection log page set successfully"),
-      error: withCode(Banned),
+      error: [withCode(Banned), withCode(AccountNotFound)],
     },
   ),
 

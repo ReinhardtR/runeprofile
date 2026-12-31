@@ -53,7 +53,7 @@ describe("a page of their log that they choose", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
-  it.effect("while they delete their profile, breaks nothing", () =>
+  it.effect("while they delete their profile, finds no profile", () =>
     Effect.gen(function* () {
       const players = yield* Players;
       const sql = yield* SqlClient.SqlClient;
@@ -63,9 +63,11 @@ describe("a page of their log that they choose", () => {
         create trigger slow_too before delete on activities
         for each statement execute function slow()
       `;
-      yield* Effect.all([asRequest(players.remove(EXAMPLE)), choosePage], {
-        concurrency: "unbounded",
-      });
+      const [, error] = yield* Effect.all(
+        [asRequest(players.remove(EXAMPLE)), Effect.flip(choosePage)],
+        { concurrency: "unbounded" },
+      );
+      assert.strictEqual(error._tag, "AccountNotFound");
     }).pipe(Effect.provide(TestLayer)),
   );
 });

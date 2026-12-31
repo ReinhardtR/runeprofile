@@ -46,7 +46,7 @@ export class Players extends Context.Service<
     readonly setDefaultClogPage: (
       id: AccountId,
       page: string,
-    ) => Effect.Effect<void, Banned>;
+    ) => Effect.Effect<void, Banned | AccountNotFound>;
     /** Everything we have of them. */
     readonly remove: (id: AccountId) => Effect.Effect<void, AccountNotFound>;
   }
@@ -82,9 +82,9 @@ export class Players extends Context.Service<
 
       const setDefaultClogPage = Effect.fn("Players.setDefaultClogPage")(
         function* (id: AccountId, page: string) {
-          const { isBanned } = yield* queries.find(id);
-          if (isBanned) return yield* new Banned();
-          yield* queries.setDefaultClogPage({ id, page });
+          yield* transaction(
+            Effect.andThen(lock(id), queries.setDefaultClogPage({ id, page })),
+          );
         },
       );
 
