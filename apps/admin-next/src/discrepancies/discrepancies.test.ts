@@ -18,14 +18,17 @@ const DETECTED_AT = "2026-01-15T12:00:00.000Z";
 const SEEN = { accountId: ALICE, detectedAt: DETECTED_AT };
 const KEY = `item-discrepancy:${ALICE}`;
 
-/** Never got item 10, and has two of pet 30 instead of three. */
+/** What they never got, and a pet of which they have two and not three. */
+const [WRONG_10, WRONG_20, ONLY_A_COUNT] = [
+  { itemId: 10, realQuantity: 0, storedQuantity: 1 },
+  { itemId: 20, realQuantity: 0, storedQuantity: 5 },
+  { itemId: 30, realQuantity: 2, storedQuantity: 3 },
+];
+
 const discrepancyOf = (username: string, detectedAt = DETECTED_AT) => ({
   accountId: accountIdOf(username),
   username,
-  items: [
-    { itemId: 10, realQuantity: 0, storedQuantity: 1 },
-    { itemId: 30, realQuantity: 2, storedQuantity: 3 },
-  ],
+  items: [WRONG_10, WRONG_20, ONLY_A_COUNT],
   detectedAt,
   inputItemCount: 2,
   storedItemCount: 3,
@@ -84,11 +87,30 @@ describe("the discrepancies", () => {
             accountId: BOB,
             username: "Bob",
             detectedAt: "2026-01-16T12:00:00.000Z",
-            toRemove: 1,
-            toChange: 1,
+            itemCount: 2,
           },
-          { ...SEEN, username: "Alice", toRemove: 1, toChange: 1 },
+          { ...SEEN, username: "Alice", itemCount: 2 },
         ]);
+      }),
+    ),
+  );
+
+  it.live("are only about items that aren't in the log", () =>
+    withWorker(({ client, outside: { kv } }) =>
+      Effect.gen(function* () {
+        for (let i = 0; i < 150; i++) {
+          kv.set(
+            `item-discrepancy:${i}`,
+            JSON.stringify({ ...discrepancyOf("Bob"), items: [ONLY_A_COUNT] }),
+          );
+        }
+        assert.deepStrictEqual(yield* client.discrepancies.list(), []);
+        kv.set(KEY, JSON.stringify(discrepancyOf("Alice")));
+        const listed = yield* client.discrepancies.list();
+        assert.deepStrictEqual(
+          listed.map(({ username }) => username),
+          ["Alice"],
+        );
       }),
     ),
   );
@@ -103,7 +125,7 @@ describe("the discrepancies", () => {
         });
         assert.deepStrictEqual(
           found?.items.map((item) => `${item.itemId}: ${item.announcedAt}`),
-          ["10: 2026-01-20 00:00:00", "30: null"],
+          ["10: 2026-01-20 00:00:00", "20: 2026-01-01 00:00:00"],
         );
         assert.strictEqual(found?.falseActivities, 3);
         assert.isTrue(found?.hasAccount);
@@ -122,7 +144,7 @@ describe("the discrepancies", () => {
 });
 
 describe("reconciling", () => {
-  it.live("makes the items and the activities what the plugin said", () =>
+  it.live("takes away what isn't in their log, and no counts", () =>
     withWorker(({ client, outside }) =>
       Effect.gen(function* () {
         yield* setUp(outside);
@@ -130,25 +152,27 @@ describe("reconciling", () => {
           client.discrepancies.reconcile({ payload: SEEN }),
         );
         assert.deepStrictEqual(result, {
-          itemsRemoved: 1,
-          itemsChanged: 1,
+          itemsRemoved: 2,
           activitiesRemoved: 3,
         });
-        const { activities, player_items, ...others } = changes;
+        const { accounts, activities, player_items, ...others } = changes;
         assert.deepStrictEqual(others, {});
         assert.deepStrictEqual(player_items?.came, [
           {
             account_id: ALICE,
-            ids: [20, 30],
-            quantities: [5, 2],
-            logged_at: ["2026-01-27T12:00:00", "2026-01-26T12:00:00"],
+            ids: [30],
+            quantities: [3],
+            logged_at: ["2026-01-26T12:00:00"],
           },
+        ]);
+        assert.deepStrictEqual(accounts?.came, [
+          { ...accounts?.went[0], force_resync_items: true },
         ]);
         assert.deepStrictEqual(activities?.came, []);
         assert.sameMembers(activities?.went.map(({ id }) => id) ?? [], [
           uuid(1),
           uuid(2),
-          uuid(6),
+          uuid(3),
         ]);
         assert.deepStrictEqual([...outside.kv.keys()], []);
       }),
@@ -200,27 +224,25 @@ it.live("removing one item keeps the rest of the discrepancy", () =>
       yield* setUp(outside);
       const { changes, result } = yield* changesOf(
         client.discrepancies.removeItems({
-          payload: { ...SEEN, itemIds: [30, 20] },
+          payload: { ...SEEN, itemIds: [20, 30] },
         }),
       );
-      // Item 20 isn't in the discrepancy.
+      // Item 30 is in their log.
       assert.deepStrictEqual(result, {
         itemsRemoved: 1,
-        itemsChanged: 0,
-        activitiesRemoved: 4,
+        activitiesRemoved: 1,
       });
       assert.deepStrictEqual(
         changes["player_items"]?.came[0]?.["ids"],
-        [10, 20],
+        [10, 30],
       );
-      assert.sameMembers(
-        changes["activities"]?.went.map(({ id }) => id) ?? [],
-        [uuid(4), uuid(5), uuid(6), uuid(7)],
+      assert.deepStrictEqual(
+        changes["activities"]?.went.map(({ id }) => id),
+        [uuid(3)],
       );
-      const [first] = discrepancyOf("Alice").items;
       assert.deepStrictEqual(JSON.parse(outside.kv.get(KEY) ?? ""), {
         ...discrepancyOf("Alice"),
-        items: [first],
+        items: [WRONG_10],
       });
       yield* client.discrepancies.removeItems({
         payload: { ...SEEN, itemIds: [10] },

@@ -54,7 +54,6 @@ export const DiscrepancyPanel = Html.component({
     const { discrepancy } = h.props;
     const { accountId, detectedAt, falseActivities, items, username } =
       discrepancy;
-    const toRemove = items.filter((item) => item.realQuantity === 0).length;
     const seen = { accountId, detectedAt, username };
     const reason = needsALook(discrepancy);
     return h.div.class("flex flex-col gap-4").children(
@@ -73,8 +72,7 @@ export const DiscrepancyPanel = Html.component({
           props: {
             ...seen,
             falseActivities,
-            toRemove,
-            toChange: items.length - toRemove,
+            itemCount: items.length,
             isKnownBug: reason === null,
           },
           onEmit: { Done: () => Message.Handled() },

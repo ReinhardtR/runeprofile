@@ -30,12 +30,16 @@ export const bindingsOf = (
     get: async (key) => outside.kv.get(key) ?? null,
     put: async (key, value) => void outside.kv.set(key, value),
     delete: async (key) => void outside.kv.delete(key),
-    list: async ({ prefix, limit }) => ({
-      keys: [...outside.kv.keys()]
-        .filter((name) => name.startsWith(prefix))
-        .slice(0, limit)
-        .map((name) => ({ name })),
-    }),
+    list: async ({ prefix, limit, cursor = "0" }) => {
+      const names = [...outside.kv.keys()].filter((name) =>
+        name.startsWith(prefix),
+      );
+      const end = Number(cursor) + limit;
+      return {
+        keys: names.slice(Number(cursor), end).map((name) => ({ name })),
+        ...(end < names.length && { cursor: `${end}` }),
+      };
+    },
   };
   const BUCKET = {
     // Nobody has a model that can be drawn.

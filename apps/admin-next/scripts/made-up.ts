@@ -162,7 +162,7 @@ export const makeUp = Effect.fn("makeUp")(function* (admin: string) {
         username,
         items: items.map(({ itemId, quantity }, i) => ({
           itemId,
-          realQuantity: i === 0 ? 0 : quantity + i,
+          realQuantity: i < 2 ? 0 : quantity + 1,
           storedQuantity: quantity,
         })),
         detectedAt,

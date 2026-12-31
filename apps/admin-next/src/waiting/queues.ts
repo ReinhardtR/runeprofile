@@ -40,7 +40,7 @@ export const QUEUES: Record<
   items: {
     title: "Items",
     kind: "Items",
-    hint: "Their collection log in the game has other items than here. The first hundred.",
+    hint: "They have items here that aren't in their collection log in the game. The first hundred.",
     icon: CubeIcon,
   },
   activities: {

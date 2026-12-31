@@ -13,7 +13,7 @@ const PAGES: ReadonlyArray<readonly [url: string, text: string | RegExp]> = [
   ["/?show=names", "Who is Ex Old?"],
   ["/?show=clan-pages", "Is this fine for The Pax?"],
   ["/?show=refused", "Does Ex Refused play the real game?"],
-  ["/?show=items", "Change to 2"],
+  ["/?show=items", "Last announced"],
   ["/?show=activities", "Press Search to look for what is double"],
   ["/player/Example", "Newest in the log"],
   ["/player/Example?tab=items", "2 different items, 2 in total"],

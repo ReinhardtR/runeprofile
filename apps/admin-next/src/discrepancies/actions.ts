@@ -18,19 +18,17 @@ export const ReconcileButton = actionButton({
   name: "ReconcileButton",
   props: Schema.Struct({
     ...seen,
-    toRemove: Schema.Finite,
-    toChange: Schema.Finite,
+    itemCount: Schema.Finite,
     falseActivities: Schema.Finite,
     /** All of it comes from an old bug of ours. */
     isKnownBug: Schema.Boolean,
   }),
   variant: ({ isKnownBug }) => (isKnownBug ? "primary" : "danger"),
   label: () => "Use the game's items",
-  ask: ({ falseActivities, toChange, toRemove, username }) => ({
+  ask: ({ falseActivities, itemCount, username }) => ({
     title: `Use the game's items for ${username}?`,
     description: `What happens: ${reconciledText({
-      itemsRemoved: toRemove,
-      itemsChanged: toChange,
+      itemsRemoved: itemCount,
       activitiesRemoved: falseActivities,
     })}. This can't be undone.`,
     isDangerous: true,

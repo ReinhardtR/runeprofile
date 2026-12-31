@@ -112,22 +112,21 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
   "/clan-pages": [sentPage],
   "/bans": [ban],
   "/bans/refused": [refusedProfile],
-  "/discrepancies": [{ ...wrongItems, toRemove: 1, toChange: 1 }],
+  "/discrepancies": [{ ...wrongItems, itemCount: 2 }],
   "/discrepancies/find": {
     ...wrongItems,
     items: [
-      { itemId: 4151, realQuantity: 0, storedQuantity: 1, announcedAt: null },
-      { itemId: 11920, realQuantity: 2, storedQuantity: 1, announcedAt: null },
+      { itemId: 4151, storedQuantity: 1, announcedAt: null },
+      { itemId: 11920, storedQuantity: 1, announcedAt: null },
     ],
     inputItemCount: 1,
     storedItemCount: 2,
     hasAccount: true,
-    falseActivities: 0,
+    falseActivities: 1,
   },
   "/discrepancies/reconcile": {
-    itemsRemoved: 1,
-    itemsChanged: 1,
-    activitiesRemoved: 0,
+    itemsRemoved: 2,
+    activitiesRemoved: 1,
   },
   "/duplicates/search": {
     found: [

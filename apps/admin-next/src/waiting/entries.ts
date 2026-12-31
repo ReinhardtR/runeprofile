@@ -108,7 +108,7 @@ export const entriesOf = (
         queue: "items" as const,
         of,
         id: of.username,
-        text: `${of.username} has ${plural(of.toRemove + of.toChange, "wrong item")}`,
+        text: `${of.username} has ${plural(of.itemCount, "wrong item")}`,
         time: of.detectedAt,
       })),
   ];

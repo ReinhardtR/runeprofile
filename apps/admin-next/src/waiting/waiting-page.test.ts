@@ -203,7 +203,7 @@ describe("the front page", () => {
         yield* play
           .expect(
             Locator.text(
-              "What happens: 1 item deleted, 1 quantity changed. This can't be undone.",
+              "What happens: 2 items deleted, 1 activity deleted. This can't be undone.",
             ),
           )
           .toExist();
@@ -212,7 +212,7 @@ describe("the front page", () => {
         yield* play
           .expect(
             Locator.text(
-              "Used the game's items for Example: 1 item deleted, 1 quantity changed",
+              "Used the game's items for Example: 2 items deleted, 1 activity deleted",
             ),
           )
           .toExist();

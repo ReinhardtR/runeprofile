@@ -2,11 +2,11 @@ import {
   Array,
   Context,
   Effect,
-  Function,
   Layer,
   Option,
   Order,
   Schema,
+  Stream,
 } from "effect";
 import { SqlClient } from "effect/sql";
 
@@ -24,12 +24,24 @@ import {
   type Reconciled,
 } from "./discrepancies-api.ts";
 import * as DiscrepanciesSql from "./discrepancies-sql.ts";
-import { isFalseActivity } from "./is-false-activity.ts";
 
 const PREFIX = "item-discrepancy:";
 const MAX_LISTED = 100;
+/** Each one that is saved is a request, and a Worker has only so many. */
+const MAX_READ = 5 * MAX_LISTED;
 
-const Stored = Schema.fromJsonString(Discrepancy);
+/** Old ones also have items of which only the quantity is different. */
+const Saved = Schema.fromJsonString(
+  Schema.Struct({
+    ...Discrepancy.fields,
+    items: Schema.Array(
+      Schema.Struct({
+        ...Discrepancy.fields.items.value.fields,
+        realQuantity: Schema.Finite,
+      }),
+    ),
+  }),
+);
 
 const newestFirst = Order.mapInput(
   Order.flip(Order.String),
@@ -69,11 +81,19 @@ export class Discrepancies extends Context.Service<
       const read = Effect.fnUntraced(function* (key: string) {
         const saved = yield* Effect.promise(() => KV.get(key));
         if (saved === null) return Option.none();
-        return yield* Schema.decodeEffect(Stored)(saved).pipe(
+        const found = yield* Schema.decodeEffect(Saved)(saved).pipe(
           Effect.tapCause((cause) =>
             Effect.logError("A discrepancy can't be read", cause),
           ),
           Effect.option,
+        );
+        return found.pipe(
+          Option.map(({ items, ...discrepancy }) => ({
+            ...discrepancy,
+            items: items.filter((item) => item.realQuantity === 0),
+          })),
+          // A full log corrects quantities by itself.
+          Option.filter(({ items }) => items.length > 0),
         );
       });
 
@@ -109,28 +129,17 @@ export class Discrepancies extends Context.Service<
       });
 
       /** In one transaction, after waiting for a sync that is going on. */
-      const change = Effect.fnUntraced(function* (
+      const remove = Effect.fnUntraced(function* (
         accountId: AccountId,
-        items: Discrepancy["items"],
-        isFalse: (activity: DiscrepanciesSql.ItemActivity) => boolean,
+        itemIds: ReadonlyArray<number>,
       ) {
-        const removed = items.filter((item) => item.realQuantity === 0);
-        const changed = items.filter((item) => item.realQuantity > 0);
-        const falseActivities = yield* Effect.gen(function* () {
+        const activities = yield* Effect.gen(function* () {
           yield* itemsQueries.lock(accountId);
-          const activities = (yield* queries.listItemActivities({
+          const activities = yield* queries.listItemActivities({
             accountId,
-            itemIds: items.map(({ itemId }) => itemId),
-          })).filter(isFalse);
-          yield* itemsQueries.remove({
-            accountId,
-            itemIds: removed.map(({ itemId }) => itemId),
+            itemIds,
           });
-          yield* itemsQueries.setQuantities({
-            accountId,
-            itemIds: changed.map(({ itemId }) => itemId),
-            quantities: changed.map(({ realQuantity }) => realQuantity),
-          });
+          yield* itemsQueries.remove({ accountId, itemIds });
           yield* activitiesQueries.remove({
             accountId,
             activityIds: activities.map(({ id }) => id),
@@ -139,22 +148,33 @@ export class Discrepancies extends Context.Service<
         }).pipe(transaction(sql));
         yield* profileCache.forget(accountId);
         return {
-          itemsRemoved: removed.length,
-          itemsChanged: changed.length,
-          activitiesRemoved: falseActivities.length,
+          itemsRemoved: itemIds.length,
+          activitiesRemoved: activities.length,
         };
       });
 
       return Discrepancies.of({
-        list: Effect.gen(function* () {
-          const { keys } = yield* Effect.promise(() =>
-            KV.list({ prefix: PREFIX, limit: MAX_LISTED }),
-          );
-          const found = yield* Effect.forEach(keys, ({ name }) => read(name), {
-            concurrency: 6,
-          });
-          return Array.sort(Array.getSomes(found), newestFirst);
-        }).pipe(Effect.withSpan("Discrepancies.list")),
+        list: Stream.paginate(undefined, (cursor: string | undefined) =>
+          Effect.map(
+            Effect.promise(() =>
+              KV.list({
+                prefix: PREFIX,
+                limit: MAX_LISTED,
+                ...(cursor !== undefined && { cursor }),
+              }),
+            ),
+            ({ cursor, keys }) => [keys, Option.fromUndefinedOr(cursor)],
+          ),
+        ).pipe(
+          Stream.take(MAX_READ),
+          Stream.mapEffect(({ name }) => read(name), { concurrency: 6 }),
+          Stream.filter(Option.isSome),
+          Stream.map(({ value }) => value),
+          Stream.take(MAX_LISTED),
+          Stream.runCollect,
+          Effect.map(Array.sort(newestFirst)),
+          Effect.withSpan("Discrepancies.list"),
+        ),
 
         find: Effect.fn("Discrepancies.find")(function* (accountId) {
           const found = yield* read(PREFIX + accountId);
@@ -171,24 +191,20 @@ export class Discrepancies extends Context.Service<
             items: discrepancy.items.map((item) => ({
               ...item,
               announcedAt:
-                item.realQuantity > 0
-                  ? null
-                  : (activities.find(
-                      ({ itemId, type }) =>
-                        itemId === item.itemId && type === "new_item_obtained",
-                    )?.createdAt ?? null),
+                activities.find(
+                  ({ itemId, type }) =>
+                    itemId === item.itemId && type === "new_item_obtained",
+                )?.createdAt ?? null,
             })),
-            falseActivities: activities.filter(isFalseActivity(discrepancy))
-              .length,
+            falseActivities: activities.length,
           };
         }),
 
         reconcile: Effect.fn("Discrepancies.reconcile")(function* (seen) {
-          const discrepancy = yield* findSeen(seen);
-          const reconciled = yield* change(
+          const { items } = yield* findSeen(seen);
+          const reconciled = yield* remove(
             seen.accountId,
-            discrepancy.items,
-            isFalseActivity(discrepancy),
+            items.map(({ itemId }) => itemId),
           );
           yield* save(seen, []);
           return reconciled;
@@ -199,17 +215,15 @@ export class Discrepancies extends Context.Service<
           ...seen
         }) {
           const { items } = yield* findSeen(seen);
-          const chosen = new Set(itemIds);
-          const reconciled = yield* change(
+          const isChosen = ({ itemId }: Discrepancy["items"][number]) =>
+            itemIds.includes(itemId);
+          const reconciled = yield* remove(
             seen.accountId,
-            items
-              .filter((item) => chosen.has(item.itemId))
-              .map((item) => ({ ...item, realQuantity: 0 })),
-            Function.constTrue,
+            items.filter(isChosen).map(({ itemId }) => itemId),
           );
           yield* save(
             seen,
-            items.filter((item) => !chosen.has(item.itemId)),
+            items.filter((item) => !isChosen(item)),
           );
           return reconciled;
         }),
