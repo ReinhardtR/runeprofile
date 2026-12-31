@@ -6,7 +6,7 @@ import { SKILLS } from "@runeprofile/runescape/skills";
 
 /** The time in every recording. */
 export const NOW = new Date("2026-01-15T12:00:00Z");
-const ago = (days: number) =>
+export const ago = (days: number) =>
   new Date(NOW.getTime() - days * 86_400_000).toISOString();
 
 export const sha = (value: string | Uint8Array) =>

@@ -8,8 +8,8 @@ import {
   Schema,
 } from "effect";
 
+/** Without the key, as that can have the id of a player. This gets logged. */
 export class KvError extends Schema.TaggedError<KvError>()("KvError", {
-  key: Schema.String,
   cause: Schema.Defect(),
 }) {}
 
@@ -24,7 +24,8 @@ export const orMiss = Effect.catch((error: KvError) =>
 const READ_LIMIT = "2 seconds";
 
 interface PutOptions {
-  readonly expiresIn: Duration.Input;
+  /** Kept forever without it. */
+  readonly expiresIn?: Duration.Input;
 }
 
 /** Cloudflare's key-value storage. A change can take a minute to arrive. */
@@ -40,28 +41,51 @@ export class Kv extends Context.Service<
       key: string,
       schema: Schema.Codec<A, I>,
       value: A,
-      options: PutOptions,
+      options?: PutOptions,
     ) => Effect.Effect<void, KvError>;
     readonly remove: (key: string) => Effect.Effect<void, KvError>;
+    /** Leaves a note, to not do something again for a while. */
+    readonly mark: (
+      key: string,
+      why: string,
+      options: Required<PutOptions>,
+    ) => Effect.Effect<void, KvError>;
+    readonly isMarked: (key: string) => Effect.Effect<boolean, KvError>;
   }
 >()("runeprofile/Kv") {
-  static readonly layer = (kv: KVNamespace) =>
-    Layer.succeed(Kv, {
+  static readonly layer = (kv: KVNamespace) => {
+    const attempt = <A>(run: () => Promise<A>) =>
+      Effect.tryPromise({
+        try: run,
+        catch: (cause) => new KvError({ cause }),
+      });
+
+    const read = (key: string) =>
+      attempt(() => kv.get(key)).pipe(
+        Effect.timeout(READ_LIMIT),
+        Effect.catchTag("TimeoutError", (cause) =>
+          Effect.fail(new KvError({ cause })),
+        ),
+      );
+
+    const write = (key: string, text: string, { expiresIn }: PutOptions = {}) =>
+      attempt(() =>
+        kv.put(
+          key,
+          text,
+          expiresIn === undefined
+            ? undefined
+            : { expirationTtl: Duration.toSeconds(expiresIn) },
+        ),
+      );
+
+    return Layer.succeed(Kv, {
       get: Effect.fn("Kv.get")(function* <A, I>(
         key: string,
         schema: Schema.Codec<A, I>,
       ) {
-        const text = yield* Effect.tryPromise({
-          try: () => kv.get(key),
-          catch: (cause) => new KvError({ key, cause }),
-        }).pipe(
-          Effect.timeout(READ_LIMIT),
-          Effect.catchTag("TimeoutError", (cause) =>
-            Effect.fail(new KvError({ key, cause })),
-          ),
-        );
         return Option.flatMap(
-          Option.fromNullOr(text),
+          Option.fromNullOr(yield* read(key)),
           Schema.decodeUnknownOption(Schema.fromJsonString(schema)),
         );
       }),
@@ -69,24 +93,20 @@ export class Kv extends Context.Service<
         key: string,
         schema: Schema.Codec<A, I>,
         value: A,
-        options: PutOptions,
+        options?: PutOptions,
       ) {
         const text = yield* Schema.encodeEffect(Schema.fromJsonString(schema))(
           value,
         ).pipe(Effect.orDie);
-        yield* Effect.tryPromise({
-          try: () =>
-            kv.put(key, text, {
-              expirationTtl: Duration.toSeconds(options.expiresIn),
-            }),
-          catch: (cause) => new KvError({ key, cause }),
-        });
+        yield* write(key, text, options);
       }),
       remove: Effect.fn("Kv.remove")((key: string) =>
-        Effect.tryPromise({
-          try: () => kv.delete(key),
-          catch: (cause) => new KvError({ key, cause }),
-        }),
+        attempt(() => kv.delete(key)),
+      ),
+      mark: Effect.fn("Kv.mark")(write),
+      isMarked: Effect.fn("Kv.isMarked")((key: string) =>
+        Effect.map(read(key), (note) => note !== null),
       ),
     });
+  };
 }

@@ -1,0 +1,6 @@
+POST /profiles/set-default-clog-page
+200
+content-type: application/json
+vary: Origin
+
+{"message": "Default collection log page set successfully"}

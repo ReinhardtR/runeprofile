@@ -1,0 +1,29 @@
+POST /profiles
+200
+content-type: application/json
+vary: Origin
+
+{"created": false, "message": "Profile updated"}
+
+~ accounts <id of dan> username: "Dan" -> "Danny"
+~ accounts <id of dan> totals_day: null -> "2026-01-15"
+~ accounts <id of dan> updated_at: "2026-01-12T12:00:00" -> "2026-01-15T12:00:00"
+~ accounts <id of dan> reported_name: null -> "Danny"
++ activities 00000901-0000-4000-8000-000000000000 {"account_id": "<id of dan>", "created_at": "2026-01-15T12:00:00", "data": {"level": 70, "name": "Attack"}, "type": "level_up"}
++ boss_records <id of dan> {"highest_kill_counts": {"Zulrah": 5}, "kill_counts": {"zulrah": 5}, "personal_bests": {}, "updated_at": "2026-01-15T12:00:00"}
++ name_changes <id of dan> 2026-01-15 12:00:00 {"new_name": "Danny", "old_name": "Dan"}
++ player_history <id of dan> 2026-01-01 {"days": [12], "metrics": [1], "totals": [500000]}
+~ player_skills <id of dan> xp: [500000] -> [1000000]
+
+bucket delete dan
+bucket put danny model/gltf-binary <3 bytes, ec4f2dbb3b14>
+kv put diff:<id of dan> for 86400s {
+  "achievementDiaryTiers": []
+  "combatAchievementTiers": []
+  "combatAchievementVarps": null
+  "items": []
+  "quests": []
+  "skills": [{"name": "Attack", "xp": 1000000}]
+  "updatedAt": "2026-01-15 12:00:00"
+  "username": "Danny"
+}

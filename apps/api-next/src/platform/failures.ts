@@ -54,6 +54,19 @@ const loggable = ({ path, message }: Issue) => {
     : { path: field, message };
 };
 
+/** For a handler that decodes what it gets by itself. */
+export const describeInvalid = Effect.fnUntraced(function* (
+  error: HttpApiError.HttpApiSchemaError,
+) {
+  const log = yield* RequestLog;
+  const invalid = issuesOf(error);
+  yield* log.add({
+    invalid: error.kind,
+    issues: invalid.issues.map(loggable),
+  });
+  return invalid;
+});
+
 /** The path, with the name of a parameter where someone's secret was. */
 const loggablePath = (url: string, route: string) => {
   const parts = route.split("/");
@@ -110,12 +123,8 @@ export const answerFailures =
               return yield* Effect.fail(error);
             }
             if (isInvalidAnswer(error)) return yield* Effect.die(error.cause);
-            const { name, issues } = issuesOf(error);
-            yield* log.add({
-              invalid: error.kind,
-              issues: issues.map(loggable),
-            });
-            return yield* Effect.fail(answers.invalid({ name, issues }));
+            const issues = yield* describeInvalid(error);
+            return yield* Effect.fail(answers.invalid(issues));
           }),
         ),
         Effect.catchCauseIf(Predicate.not(Cause.hasFails), (cause) =>

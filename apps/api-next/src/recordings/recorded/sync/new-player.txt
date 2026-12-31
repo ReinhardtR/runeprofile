@@ -1,0 +1,22 @@
+POST /profiles
+200
+content-type: application/json
+vary: Origin
+
+{"created": true, "message": "Profile updated"}
+
++ accounts <id of erin> {"account_type": 0, "clan_icon": 1, "clan_name": "The Pax", "clan_rank": 10, "clan_title": "Member", "created_at": "2026-01-15T12:00:00", "default_clog_page": null, "force_resync": false, "force_resync_items": false, "gim_group_size": null, "group_name": null, "pending_username": null, "reported_name": "Erin", "totals_day": "2026-01-15", "updated_at": "2026-01-15T12:00:00", "username": "Erin"}
++ boss_records <id of erin> {"highest_kill_counts": {"Zulrah": 5}, "kill_counts": {"zulrah": 5}, "personal_bests": {}, "updated_at": "2026-01-15T12:00:00"}
++ player_items <id of erin> {"ids": [12921], "logged_at": ["2026-01-15T12:00:00"], "quantities": [1]}
++ player_skills <id of erin> {"xp": [1000000]}
+
+kv put diff:<id of erin> for 86400s {
+  "achievementDiaryTiers": []
+  "combatAchievementTiers": []
+  "combatAchievementVarps": null
+  "items": [{"id": 12921, "quantity": 1}]
+  "quests": []
+  "skills": [{"name": "Attack", "xp": 1000000}]
+  "updatedAt": "2026-01-15 12:00:00"
+  "username": "Erin"
+}

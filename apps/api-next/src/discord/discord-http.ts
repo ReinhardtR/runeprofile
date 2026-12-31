@@ -1,33 +1,14 @@
-import { ByteSize, Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { SecureRandom, Signature } from "effect/crypto";
 import { Hex } from "effect/encoding";
-import {
-  HttpIncomingMessage,
-  type HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import { type HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-
-import { RequestTooLarge } from "@runeprofile/contract/site/errors";
 
 import { RequestLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { DiscordBot } from "./discord-bot.ts";
 import { SUB_COMMAND, SUB_COMMAND_GROUP } from "./option-types.ts";
 import * as Watch from "./watch.ts";
-
-/** A few times what Discord sends. */
-const MAX_BODY = ByteSize.kibibytes(128);
-
-const readBody = ({ text }: HttpServerRequest.HttpServerRequest) =>
-  text.pipe(
-    Effect.provideService(HttpIncomingMessage.MaxBodySize, MAX_BODY),
-    Effect.catch(({ reason }) =>
-      reason._tag === "RequestParseError" && reason.reason === "BodyTooLarge"
-        ? Effect.fail(new RequestTooLarge())
-        : Effect.die(reason),
-    ),
-  );
 
 const Loggable = Schema.fromJsonString(
   Schema.Struct({
@@ -169,7 +150,7 @@ export const DiscordHttp = HttpApiBuilder.group(
       .handleRaw(
         "interact",
         Effect.fnUntraced(function* ({ request }) {
-          const body = yield* readBody(request);
+          const body = yield* Effect.orDie(request.text);
           yield* logInteraction(body);
           if (!(yield* isFromDiscord(request.headers, body))) {
             return badSignature;

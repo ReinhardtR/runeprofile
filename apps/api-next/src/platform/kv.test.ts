@@ -1,8 +1,23 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Fiber, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
+import { inspect } from "node:util";
 
 import { Kv, orMiss } from "./kv.ts";
+
+it.effect("an error doesn't say whose key it was", () =>
+  Effect.gen(function* () {
+    const kv = yield* Kv;
+    const error = yield* Effect.flip(kv.put("diff:an-id", Schema.String, ""));
+    assert.notInclude(inspect(error), "an-id");
+  }).pipe(
+    Effect.provide(
+      Kv.layer({
+        put: () => Promise.reject(new Error("KV PUT failed")),
+      } as unknown as KVNamespace),
+    ),
+  ),
+);
 
 it.effect("a KV that never answers is an empty one", () =>
   Effect.gen(function* () {

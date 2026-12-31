@@ -1,0 +1,9 @@
+POST /profiles
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [{"code": "custom", "message": "Expected a valid JSON body", "path": []}]
+  "name": "ZodError"
+}

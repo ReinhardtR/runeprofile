@@ -741,6 +741,9 @@ importers:
       '@runeprofile/domain':
         specifier: workspace:*
         version: link:../domain
+      '@runeprofile/runescape':
+        specifier: workspace:*
+        version: link:../runescape
       effect:
         specifier: 'catalog:'
         version: 4.2.3

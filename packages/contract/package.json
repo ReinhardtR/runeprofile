@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@runeprofile/domain": "workspace:*",
+    "@runeprofile/runescape": "workspace:*",
     "effect": "catalog:"
   }
 }

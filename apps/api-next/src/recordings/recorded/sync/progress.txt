@@ -1,0 +1,121 @@
+POST /profiles
+200
+content-type: application/json
+vary: Origin
+
+{"created": false, "message": "Profile updated"}
+
+~ accounts <id of alice> totals_day: null -> "2026-01-15"
+~ accounts <id of alice> updated_at: "2026-01-15T00:00:00" -> "2026-01-15T12:00:00"
+~ accounts <id of alice> reported_name: null -> "Alice"
+~ accounts <id of alice> gim_group_size: 2 -> 3
++ activities 00000901-0000-4000-8000-000000000000 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"level": 90, "name": "Slayer"}, "type": "level_up"}
++ activities 00000902-0000-4000-8000-000000000000 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"itemId": 20997}, "type": "new_item_obtained"}
++ activities 00000903-0000-4000-8000-000000000000 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"areaId": 1, "tier": 0}, "type": "achievement_diary_tier_completed"}
++ activities 00000904-0000-4000-8000-000000000000 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"taskIndex": 2}, "type": "combat_achievement_task_completed"}
++ activities 00000905-0000-4000-8000-000000000000 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"questId": 10}, "type": "quest_completed"}
++ activities 00000906-0000-4000-8000-000000000000 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"count": 2, "itemId": 12921}, "type": "pet_obtained"}
++ activities 00000907-0000-4000-8000-000000000000 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"boss": "Zulrah", "kc": 500}, "type": "kc_milestone"}
+~ boss_records <id of alice> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
+~ boss_records <id of alice> kill_counts: {"hunter rumours": 12, "rude name": 5, "zulrah": 499} -> {"hunter rumours": 12, "rude name": 5, "zulrah": 500}
+~ boss_records <id of alice> personal_bests: {"nightmare 3 players": 900, "zulrah": 55.2} -> {"nightmare 3 players": 900, "zulrah": 54}
+~ boss_records <id of alice> highest_kill_counts: null -> {"Zulrah": 500}
++ clan_activities 00000901-0000-4000-8000-000000000000 {"activity_type": "level_up", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
++ clan_activities 00000902-0000-4000-8000-000000000000 {"activity_type": "new_item_obtained", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
++ clan_activities 00000903-0000-4000-8000-000000000000 {"activity_type": "achievement_diary_tier_completed", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
++ clan_activities 00000904-0000-4000-8000-000000000000 {"activity_type": "combat_achievement_task_completed", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
++ clan_activities 00000905-0000-4000-8000-000000000000 {"activity_type": "quest_completed", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
++ clan_activities 00000906-0000-4000-8000-000000000000 {"activity_type": "pet_obtained", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
++ clan_activities 00000907-0000-4000-8000-000000000000 {"activity_type": "kc_milestone", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
+~ combat_achievement_tiers <id of alice> 1 completed_count: 2 -> 3
+~ combat_achievement_varps <id of alice> varps: {"3116": 3} -> {"3116": 7}
+~ player_diaries <id of alice> tiers: [0, 1] -> [0, 1, 10, 11]
+~ player_diaries <id of alice> counts: [10, 3] -> [10, 3, 10, 4]
+~ player_items <id of alice> ids: [12921, 12922] -> [12921, 12922, 20997]
+~ player_items <id of alice> logged_at: ["2026-01-12T12:00:00", "2025-12-26T12:00:00"] -> ["2026-01-12T12:00:00", "2025-12-26T12:00:00", "2026-01-15T12:00:00"]
+~ player_items <id of alice> quantities: [1, 2] -> [2, 2, 1]
+~ player_quests <id of alice> started: [10] -> []
+~ player_quests <id of alice> finished: [6] -> [6, 10]
+~ player_skills <id of alice> xp: [13034431, -1, … 22 more <84 characters, 1de7c89554c4>] -> [13034431, -1, … 22 more <84 characters, 673a5be5102e>]
+
+kv put diff:<id of alice> for 86400s {
+  "achievementDiaryTiers": [
+    {"areaId": 0, "completedCount": 10, "tierIndex": 0}
+    {"areaId": 0, "completedCount": 3, "tierIndex": 1}
+    {"areaId": 1, "completedCount": 10, "tierIndex": 0}
+    {"areaId": 1, "completedCount": 4, "tierIndex": 1}
+  ]
+  "combatAchievementTiers": [{"completedCount": 3, "id": 1}]
+  "combatAchievementVarps": {"3116": 7}
+  "items": [{"id": 12921, "quantity": 2}, {"id": 12922, "quantity": 2}, {"id": 20997, "quantity": 1}]
+  "quests": [{"id": 6, "state": 2}, {"id": 10, "state": 2}]
+  "skills": [{"name": "Attack", "xp": 13034431}, {"name": "Slayer", "xp": 5500000}]
+  "updatedAt": "2026-01-15 12:00:00"
+  "username": "Alice"
+}
+
+POST https://discord.com/api/v10/channels/clan-channel/messages (Bot discord-token) payload_json {
+  "attachments": [
+    {"description": "Alice reached a new level", "filename": "activity-0.png", "id": 0}
+    {"description": "Alice filled a collection log slot", "filename": "activity-1.png", "id": 1}
+    {"description": "Alice completed a diary tier", "filename": "activity-2.png", "id": 2}
+    {"description": "Alice received a duplicate pet", "filename": "activity-3.png", "id": 3}
+    {"description": "Alice hit a KC milestone", "filename": "activity-4.png", "id": 4}
+  ]
+  "embeds": [
+    {"color": 855308, "image": {"url": "attachment://activity-0.png"}}
+    {"color": 855308, "image": {"url": "attachment://activity-1.png"}}
+    {"color": 855308, "image": {"url": "attachment://activity-2.png"}}
+    {"color": 855308, "image": {"url": "attachment://activity-3.png"}}
+    {"color": 855308, "image": {"url": "attachment://activity-4.png"}}
+  ]
+}
+files[0] image/png <4930 bytes, 0b0590efadb6>
+files[1] image/png <4802 bytes, f548ef488bce>
+files[2] image/png <4761 bytes, ddd047ed342b>
+files[3] image/png <5571 bytes, 20ba77c7c9d1>
+files[4] image/png <4938 bytes, 97f92cc0a51b>
+POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
+  "embeds": [
+    {
+      "color": 65280
+      "description": "Reached level **90** in **Slayer**"
+      "footer": {"text": "Level Up"}
+      "thumbnail": {"url": "https://oldschool.runescape.wiki/images/Slayer_icon.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?tab=skills"
+    }
+    {
+      "color": 65280
+      "description": "**Twisted bow**"
+      "footer": {"text": "Collection Log"}
+      "thumbnail": {"url": "https://cdn.runeprofile.com/item/20997.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?page=chambers%20of%20xeric&n=1"
+    }
+    {
+      "color": 16096779
+      "description": "Completed the **Easy** diary in **Ardougne**"
+      "footer": {"text": "Achievement Diary"}
+      "thumbnail": {"url": "https://oldschool.runescape.wiki/images/Achievement_Diaries_icon.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?tab=diaries&n=2"
+    }
+    {
+      "color": 4906624
+      "description": "**Pet Snakeling** (duplicate, x2)"
+      "footer": {"text": "Pet"}
+      "thumbnail": {"url": "https://cdn.runeprofile.com/item/12921.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?page=zulrah&n=3"
+    }
+    {
+      "color": 3003583
+      "description": "Reached **500 KC** at **Zulrah**"
+      "footer": {"text": "KC Milestone"}
+      "thumbnail": {"url": "https://cdn.runeprofile.com/item/12921.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?page=zulrah&n=4"
+    }
+  ]
+}

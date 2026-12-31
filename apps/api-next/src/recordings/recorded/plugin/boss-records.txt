@@ -1,0 +1,31 @@
+POST /profiles/boss-records
+200
+content-type: application/json
+vary: Origin
+
+{"message": "Boss records updated"}
+
++ activities 00000901-0000-4000-8000-000000000000 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"boss": "Zulrah", "kc": 500}, "type": "kc_milestone"}
+~ boss_records <id of alice> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
+~ boss_records <id of alice> kill_counts: {"hunter rumours": 12, "rude name": 5, "zulrah": 499} -> {"hunter rumours": 12, "rude name": 5, "vorkath": 3, "zulrah": 500}
+~ boss_records <id of alice> personal_bests: {"nightmare 3 players": 900, "zulrah": 55.2} -> {"nightmare 3 players": 900, "zulrah": 50.4}
+~ boss_records <id of alice> highest_kill_counts: null -> {"Vorkath": 3, "Zulrah": 500}
++ clan_activities 00000901-0000-4000-8000-000000000000 {"activity_type": "kc_milestone", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
+
+POST https://discord.com/api/v10/channels/clan-channel/messages (Bot discord-token) payload_json {
+  "attachments": [{"description": "Alice hit a KC milestone", "filename": "activity-0.png", "id": 0}]
+  "embeds": [{"color": 855308, "image": {"url": "attachment://activity-0.png"}}]
+}
+files[0] image/png <4938 bytes, 97f92cc0a51b>
+POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
+  "embeds": [
+    {
+      "color": 3003583
+      "description": "Reached **500 KC** at **Zulrah**"
+      "footer": {"text": "KC Milestone"}
+      "thumbnail": {"url": "https://cdn.runeprofile.com/item/12921.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?page=zulrah"
+    }
+  ]
+}

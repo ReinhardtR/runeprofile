@@ -1,0 +1,62 @@
+import { Schema } from "effect";
+
+import type { Numbers } from "./progress.ts";
+
+/** What the official hiscores say about a name. */
+export const Hiscores = Schema.Struct({
+  /** Unranked ones have -1. */
+  skills: Schema.Array(
+    Schema.Struct({ name: Schema.String, xp: Schema.Finite }),
+  ),
+  activities: Schema.Array(
+    Schema.Struct({ name: Schema.String, score: Schema.Finite }),
+  ),
+});
+export interface Hiscores extends Schema.Schema.Type<typeof Hiscores> {}
+
+const byLowerCase = (xp: Numbers) =>
+  new Map(
+    Object.entries(xp).map(([name, value]) => [name.toLowerCase(), value]),
+  );
+
+/** How far someone's XP is from the hiscores, as a part of all XP there. */
+const differenceOf = (hiscores: Hiscores, player: Numbers) => {
+  const xp = byLowerCase(player);
+  let total = 0;
+  let difference = 0;
+  let more = 0;
+  for (const skill of hiscores.skills) {
+    if (skill.name === "Overall" || skill.xp <= 0) continue;
+    const theirs = xp.get(skill.name.toLowerCase()) ?? 0;
+    total += skill.xp;
+    difference += Math.abs(theirs - skill.xp);
+    more += Math.max(0, theirs - skill.xp);
+  }
+  return total === 0
+    ? null
+    : { difference: difference / total, more: more / total };
+};
+
+const MAX_DIFFERENCE = 0.02;
+const MIN_MISMATCH = 0.1;
+
+/** They are a bit behind on someone who is playing. */
+export const isOnHiscores = (hiscores: Hiscores, player: Numbers) =>
+  (differenceOf(hiscores, player)?.difference ?? 1) <= MAX_DIFFERENCE;
+
+/** If a name has this player's XP, and not that of who has the name with us. */
+export const compareOwners = (
+  hiscores: Hiscores,
+  claimant: Numbers,
+  holder: Numbers,
+) => {
+  const theirs = differenceOf(hiscores, holder);
+  return (
+    theirs && {
+      claimantMatches: isOnHiscores(hiscores, claimant),
+      holderMismatches: theirs.difference >= MIN_MISMATCH,
+      /** XP never goes down, so then the name can't be theirs. */
+      holderHasMore: theirs.more >= MIN_MISMATCH,
+    }
+  );
+};

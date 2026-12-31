@@ -93,6 +93,38 @@ describe("what Postgres can't read", () => {
   }
 });
 
+describe("numbers that would break the page of a clan", () => {
+  const post = (path: string, body: object) =>
+    send(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: ID.alice, ...body }),
+    });
+
+  it("are refused as a rank", async () => {
+    const { status, body } = await post("/profiles", {
+      username: "Example",
+      accountType: 0,
+      items: {},
+      quests: {},
+      skills: {},
+      clan: { name: "The Pax", rank: -2_147_483_648, icon: 1, title: "" },
+    });
+    assert.strictEqual(status, 400);
+    assert.nestedPropertyVal(body, "issues[0].path[1]", "rank");
+  });
+
+  it.each([1.7e308, -1])(
+    "are refused as the value of a drop: %d",
+    async (value) => {
+      const { status } = await post("/profiles/activities", {
+        activities: [{ type: "valuable_drop", data: { itemId: 4151, value } }],
+      });
+      assert.strictEqual(status, 400);
+    },
+  );
+});
+
 describe("a path that isn't exactly ours", () => {
   for (const path of [
     "/v1/docs/",

@@ -1,8 +1,9 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { vi } from "vitest";
 
+import { DEFAULT_MODEL } from "../../discord/cards/draw.ts";
 import { show, summary } from "./describe.ts";
-import { BANNER, LOGO, NOW, sha, uuid } from "./seed.ts";
+import { BANNER, LOGO, NOW, ago, sha, uuid } from "./seed.ts";
 
 /** Stand-ins for all that is outside our code and our database. */
 
@@ -20,9 +21,15 @@ const file = (text: string, type: string): File => ({
   type,
 });
 
+const GLB = "model/gltf-binary";
+
 const newWorld = () => ({
   kv: new Map<string, string>(),
   bucket: new Map([
+    // One that can be drawn on a card.
+    ["alice", { bytes: new Uint8Array(DEFAULT_MODEL), type: GLB }],
+    ["alice-pet", file("pet", GLB)],
+    ["dan", file("dan", GLB)],
     [`clan-images/${LOGO}`, file("logo", "image/png")],
     [`clan-images/${BANNER}`, file("banner", "image/jpeg")],
   ]),
@@ -30,6 +37,8 @@ const newWorld = () => ({
   isRateLimited: false,
   ids: 0,
   log: new Array<Note>(),
+  /** Calls to other sites. */
+  calls: new Array<Note>(),
 });
 
 let world = newWorld();
@@ -41,7 +50,11 @@ export const hitRateLimit = () => {
 };
 
 /** Which things happened since the last time. */
-export const takeNotes = () => describeNotes(world.log.splice(0));
+export const takeNotes = () =>
+  [world.log, world.calls]
+    .map((notes) => describeNotes(notes.splice(0)))
+    .filter(Boolean)
+    .join("\n\n");
 
 /**
  * Things that happen at the same time have no order worth recording. Two of the
@@ -83,6 +96,7 @@ const BUCKET = {
       httpEtag: etagOf(file.bytes),
       httpMetadata: { contentType: file.type },
       body: new Response(file.bytes).body,
+      arrayBuffer: async () => file.bytes.buffer,
     };
   },
   put: async (
@@ -95,6 +109,65 @@ const BUCKET = {
     note(`bucket put ${key} ${type} ${summary(bytes)}`);
     world.bucket.set(key, { bytes, type });
   },
+  delete: async (keys: string | ReadonlyArray<string>) => {
+    for (const key of [keys].flat()) {
+      note(`bucket delete ${key}`);
+      world.bucket.delete(key);
+    }
+  },
+};
+
+/** What other sites answer. Nothing for one that isn't expected. */
+const answerFrom = (url: URL): Response | undefined => {
+  switch (url.hostname) {
+    case "services.runescape.com":
+    case "secure.runescape.com": {
+      const player = url.searchParams.get("player");
+      if (player === "Nobody") return new Response("", { status: 404 });
+      if (player === "Broken") return new Response("", { status: 503 });
+      return Response.json({
+        skills: [{ id: 1, name: "Attack", rank: 9, level: 73, xp: 1_000_000 }],
+        activities: [{ id: 1, name: "Zulrah", rank: 9, score: 510 }],
+      });
+    }
+    case "api.wiseoldman.net":
+      return Response.json([
+        { oldName: "Carol", newName: "Dan", resolvedAt: ago(1) },
+      ]);
+    case "discord.com":
+      return Response.json({});
+    case "api.cloudflare.com":
+      return Response.json({ success: true });
+  }
+};
+
+const describeBody = async (body: unknown) => {
+  if (body instanceof Uint8Array) return show(new TextDecoder().decode(body));
+  if (!(body instanceof FormData)) return "";
+  const parts = [...body].map(async ([name, value]) =>
+    typeof value === "string"
+      ? `${name} ${show(value)}`
+      : `${name} ${value.type} ${summary(new Uint8Array(await value.arrayBuffer()))}`,
+  );
+  return (await Promise.all(parts)).join("\n");
+};
+
+const callElsewhere = async (input: string | URL, init: RequestInit = {}) => {
+  const url = new URL(input);
+  const answer = answerFrom(url);
+  const auth = new Headers(init.headers).get("authorization");
+  const what = [
+    init.method ?? "GET",
+    url,
+    auth && `(${auth})`,
+    !answer && "UNEXPECTED",
+  ];
+  world.calls.push({
+    what: what.filter(Boolean).join(" "),
+    detail: await describeBody(init.body),
+  });
+  if (!answer) throw new Error(`Unexpected call to ${url.href}`);
+  return answer;
 };
 
 const limiter = (name: string) => ({
@@ -119,32 +192,6 @@ export const signLikeDiscord = (
   ).toString("hex"),
 });
 
-const describeBody = async (body: unknown) => {
-  if (body instanceof Uint8Array) return show(new TextDecoder().decode(body));
-  if (!(body instanceof FormData)) return "";
-  const parts = [...body].map(async ([name, value]) =>
-    typeof value === "string"
-      ? `${name} ${show(value)}`
-      : `${name} ${value.type} ${summary(new Uint8Array(await value.arrayBuffer()))}`,
-  );
-  return (await Promise.all(parts)).join("\n");
-};
-
-const callElsewhere = async (input: URL, init: RequestInit) => {
-  const url = String(input);
-  const isExpected = url.startsWith("https://discord.com/");
-  const auth = new Headers(init.headers).get("authorization");
-  const what = [
-    init.method,
-    url,
-    auth && `(${auth})`,
-    !isExpected && "UNEXPECTED",
-  ];
-  note(what.filter(Boolean).join(" "), await describeBody(init.body));
-  if (!isExpected) throw new Error(`Unexpected call to ${url}`);
-  return Response.json({});
-};
-
 /** Only what our code uses of it. */
 export const envOf = (databaseUrl: string, discordBot = "test-bot") =>
   ({
@@ -160,6 +207,9 @@ export const envOf = (databaseUrl: string, discordBot = "test-bot") =>
     V1_RATE_LIMIT: limiter("v1"),
     V1_RATE_LIMIT_KEYED: limiter("v1 keyed"),
     V1_RATE_LIMIT_PARTNER: limiter("v1 partner"),
+    CLOUDFLARE_ZONE_ID: "zone",
+    CLOUDFLARE_API_TOKEN: "cloudflare-token",
+    CLAN_REVIEW_WEBHOOK_URL: "https://discord.com/api/webhooks/owner",
   }) as unknown as Env;
 
 export const standIn = () => {

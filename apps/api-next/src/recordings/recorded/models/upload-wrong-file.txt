@@ -1,0 +1,9 @@
+POST /profiles/models
+400
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [{"code": "custom", "message": "Invalid file type", "path": ["model", "name"]}]
+  "name": "ZodError"
+}

@@ -71,12 +71,16 @@ export const describeAnswer = (headers: Headers, bytes: Uint8Array) => {
     : summary(bytes);
 };
 
-export const describeError = (error: unknown) =>
-  error instanceof Error
-    ? String(error).split("\n")[0]
-    : typeof error === "string"
-      ? error.split("\n")[0]
-      : JSON.stringify(error);
+/** A line of the logger, or an error itself. */
+export const describeError = (error: unknown) => {
+  const [line = ""] = (
+    error instanceof Error || typeof error === "string"
+      ? String(error)
+      : JSON.stringify(error)
+  ).split("\n");
+  const { message, cause } = line.startsWith("{") ? JSON.parse(line) : {};
+  return [message ?? line, cause].filter(Boolean).join(": ");
+};
 
 type Rows = ReadonlyMap<string, Readonly<Record<string, unknown>>>;
 
@@ -95,15 +99,11 @@ export const describeChanges = (before: Rows, after: Rows) => {
   });
 };
 
-const HOUR = 3_600_000;
+const TODAY = new Date().toISOString().slice(0, 10);
 
-/** Postgres has a clock of its own, which can't stand still. */
-const stopClock = (time: string) => {
-  const now = performance.timeOrigin + performance.now();
-  return Math.abs(Date.parse(`${time}Z`) - now) < HOUR
-    ? NOW.toISOString().slice(0, 19)
-    : time;
-};
+/** The clock of the database is the only one that isn't ours. */
+const TIMES = /\b(\d{4}-\d\d-\d\d)([T ])\d\d:\d\d:\d\d(\.\d+)?\b/g;
+const [DAY, TIME] = NOW.toISOString().slice(0, 19).split("T");
 
 /** Hides what is random or secret, and says whose account an id is. */
 export const tidy = (text: string) => {
@@ -113,7 +113,9 @@ export const tidy = (text: string) => {
       (text, [player, id]) => text.replaceAll(id, `<id of ${player}>`),
       text,
     )
-    .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:[\d.]+/g, stopClock)
+    .replace(TIMES, (time, day: string, separator: string) =>
+      day < TODAY ? time : `${DAY}${separator}${TIME}`,
+    )
     .replace(/\b[0-9a-f]{64}\b/g, (value) => {
       if (!seen.includes(value)) seen.push(value);
       return `<token ${seen.indexOf(value) + 1}>`;
