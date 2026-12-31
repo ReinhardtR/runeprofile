@@ -119,5 +119,35 @@
         "period": 60,
       },
     },
+    {
+      // Per-IP limit on what the plugin sends. A player sends a few a minute at
+      // most, but many can share an address.
+      "name": "PLUGIN_RATE_LIMIT",
+      "namespace_id": "1006",
+      "simple": {
+        "limit": 120,
+        "period": 60,
+      },
+    },
+    {
+      // Per-IP limit on asking the hiscores through us. They have a limit of
+      // their own, for all of us together. A page of the website asks once.
+      "name": "HISCORES_RATE_LIMIT",
+      "namespace_id": "1007",
+      "simple": {
+        "limit": 30,
+        "period": 60,
+      },
+    },
+    {
+      // Anyone can make profiles that look fake. Our own Discord takes 30
+      // messages a minute, and there has to be room for the other news.
+      "name": "FAKE_PROFILE_NEWS_RATE_LIMIT",
+      "namespace_id": "1008",
+      "simple": {
+        "limit": 10,
+        "period": 60,
+      },
+    },
   ],
 }

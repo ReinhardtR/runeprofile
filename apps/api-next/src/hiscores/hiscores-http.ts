@@ -1,45 +1,41 @@
-import { Effect, Predicate } from "effect";
-import {
-  HttpClient,
-  HttpClientResponse,
-  HttpServerResponse,
-} from "effect/http";
+import { Effect, Option, Predicate, Schema } from "effect";
+import { HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { HiscoresError } from "@runeprofile/contract/site/errors";
 import type { Leaderboard } from "@runeprofile/contract/site/hiscores";
 
+import { OtherSites } from "../platform/other-sites.ts";
 import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { hiscoresUrl } from "./hiscores.ts";
 
-/** The hiscores can hang, and there has to be time left to answer. */
+/** Someone is looking at a page, and can wait longer than a sync can. */
 const TIME_LIMIT = "20 seconds";
 
 export const HiscoresHttp = HttpApiBuilder.group(
   Api,
   "hiscores",
   Effect.fnUntraced(function* (handlers) {
-    const client = yield* HttpClient.HttpClient;
+    const otherSites = yield* OtherSites;
 
     /** As they come. What we don't know in there goes to the website too. */
-    const fetchEntry = Effect.fn("Hiscores.fetchEntry")((
-      leaderboard: Leaderboard,
-      username: string,
-    ) => {
-      return client.get(hiscoresUrl(leaderboard, username)).pipe(
-        Effect.orDie,
-        Effect.flatMap(HttpClientResponse.filterStatusOk),
-        Effect.mapError(() => new HiscoresError()),
-        Effect.flatMap(({ json }) => Effect.orDie(json)),
-        // What an empty answer is read as.
-        Effect.filterOrFail(Predicate.isNotNull, () => new HiscoresError()),
-        Effect.timeoutOrElse({
-          duration: TIME_LIMIT,
-          orElse: () => Effect.die(new Error("The hiscores are silent")),
-        }),
-      );
-    });
+    const fetchEntry = Effect.fn("Hiscores.fetchEntry")(
+      (leaderboard: Leaderboard, username: string) =>
+        otherSites
+          .get(hiscoresUrl(leaderboard, username), Schema.Unknown, {
+            timeLimit: TIME_LIMIT,
+          })
+          .pipe(
+            Effect.tapError(({ cause }) =>
+              addToLog({ hiscores_error: String(cause) }),
+            ),
+            // What an empty answer is read as.
+            Effect.map(Option.filter(Predicate.isNotNull)),
+            Effect.flatMap(Effect.fromOption),
+            Effect.mapError(() => new HiscoresError()),
+          ),
+    );
 
     return handlers.handleAll({
       get: Effect.fnUntraced(function* ({ params: { leaderboard, username } }) {
@@ -57,7 +53,7 @@ export const HiscoresHttp = HttpApiBuilder.group(
           usernames,
           (username) =>
             fetchEntry(leaderboard, username).pipe(
-              Effect.catchCause(() => Effect.succeed(null)),
+              Effect.orElseSucceed(() => null),
               Effect.map((hiscores) => [username, hiscores] as const),
             ),
           { concurrency: "unbounded" },

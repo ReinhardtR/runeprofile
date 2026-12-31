@@ -15,13 +15,19 @@ import { SearchLauncher } from "./search-launcher.ts";
 
 const { username, accountType, perks } = exampleProfile;
 
-const Site = Layer.mergeAll(
-  Router.memory({ routes: AppRoute, url: "/Example" }),
-  FakeAnswers((url) =>
-    url.pathname === "/profiles"
-      ? Effect.sync(() => Response.json([{ username, accountType, perks }]))
-      : undefined,
-  ).pipe(Layer.provideMerge(ApiFake([]))),
+const siteWhere = (found: Effect.Effect<Response>) =>
+  Layer.mergeAll(
+    Router.memory({ routes: AppRoute, url: "/Example" }),
+    FakeAnswers((url) =>
+      url.pathname === "/profiles" ? found : undefined,
+    ).pipe(Layer.provideMerge(ApiFake([]))),
+  );
+
+const Site = siteWhere(
+  Effect.sync(() => Response.json([{ username, accountType, perks }])),
+);
+const BrokenSite = siteWhere(
+  Effect.sync(() => new Response(null, { status: 500 })),
 );
 
 const Page = Html.component({
@@ -70,6 +76,12 @@ const openSearch = Effect.gen(function* () {
   return opener;
 });
 
+const typeName = Effect.gen(function* () {
+  const input = yield* eventually(() => find<HTMLInputElement>("input"));
+  input.value = username;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
 layer(Site, { excludeTestServices: true })("the search", (it) => {
   it.effect("gives the focus back to the button that opened it", () =>
     Effect.gen(function* () {
@@ -83,13 +95,25 @@ layer(Site, { excludeTestServices: true })("the search", (it) => {
   it.effect("doesn't open again when Enter is pressed twice", () =>
     Effect.gen(function* () {
       const opener = yield* openSearch;
-      const input = yield* eventually(() => find<HTMLInputElement>("input"));
-      input.value = username;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
+      yield* typeName;
       yield* eventually(() => find("[role=option][data-highlighted]"));
       yield* press("Enter");
       yield* eventually(isGone);
       assert.notStrictEqual(document.activeElement, opener);
+    }),
+  );
+});
+
+layer(BrokenSite, { excludeTestServices: true })("a failed search", (it) => {
+  it.effect("doesn't say that nobody has that name", () =>
+    Effect.gen(function* () {
+      yield* openSearch;
+      yield* typeName;
+      yield* eventually(
+        () =>
+          dialog()?.textContent.includes("Couldn't search for players.") ||
+          null,
+      );
     }),
   );
 });

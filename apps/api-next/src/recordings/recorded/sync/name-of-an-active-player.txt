@@ -24,3 +24,4 @@ kv put diff:<id of carol> for 86400s {
   "updatedAt": "2026-01-15 12:00:00"
   "username": "Carol"
 }
+rate limit plugin for 192.0.2.1

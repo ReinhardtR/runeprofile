@@ -71,6 +71,9 @@ describe("a command", () => {
     );
     assert.strictEqual(status, 200);
     assert.include(text, "An unknown error occurred.");
+    assert.deepStrictEqual(JSON.parse(text).data.allowed_mentions, {
+      parse: [],
+    });
   });
 
   it("can be 128 KB and not one byte more", async () => {

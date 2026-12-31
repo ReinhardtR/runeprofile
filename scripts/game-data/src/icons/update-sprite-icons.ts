@@ -10,7 +10,10 @@ import {
 } from "./sprite-sheets.ts";
 
 const WEB = "apps/web/src/core/assets";
-const DISCORD_CARDS = "apps/api/src/internal/discord/cards";
+const DISCORD_CARDS = [
+  "apps/api/src/internal/discord/cards",
+  "apps/api-next/src/discord/cards",
+];
 
 const readSheet = Schema.decodeEffect(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
@@ -56,7 +59,7 @@ export const updateSpriteIcons = Effect.fn("updateSpriteIcons")(function* () {
   const summary = [
     ...(yield* update("Hiscore icons", yield* drawHiscoreIcons, [
       `${WEB}/hiscore-icons.json`,
-      `${DISCORD_CARDS}/hiscore-icons.json`,
+      ...DISCORD_CARDS.map((cards) => `${cards}/hiscore-icons.json`),
     ])),
     ...(yield* update("Clan rank icons", yield* drawClanRankIcons, [
       `${WEB}/clan-rank-icons.json`,

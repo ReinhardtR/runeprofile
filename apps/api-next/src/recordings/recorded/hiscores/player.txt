@@ -10,5 +10,6 @@ vary: Origin
 }
 
 edge cache put hiscores
+rate limit hiscores for 192.0.2.1
 
 GET https://services.runescape.com/m=hiscore_oldschool/index_lite.json?player=Alice

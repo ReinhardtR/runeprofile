@@ -8,6 +8,7 @@ import {
   LightbulbIcon,
   WarningIcon,
 } from "../components/icons.ts";
+import { reachable } from "../components/scroll-area.ts";
 
 export const Subheading = <M>(h: Html.H<M>) =>
   h.h3.class("mb-2 mt-8 text-lg font-semibold text-secondary-foreground");
@@ -100,9 +101,14 @@ export const Callout = <M, C extends View.Children<M> | string>(
 
 export const Table = <M, C extends View.Children<M>>(
   h: Html.H<M>,
-  options: { readonly headers: ReadonlyArray<string>; readonly children: C },
+  options: {
+    readonly label: string;
+    readonly headers: ReadonlyArray<string>;
+    readonly children: C;
+  },
 ) =>
   h.div
+    .attrs(reachable(options.label))
     .class("mt-4 overflow-x-auto rounded-lg border border-border bg-card")
     .children(
       h.table

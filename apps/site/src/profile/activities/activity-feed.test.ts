@@ -85,12 +85,12 @@ layer(
   );
 });
 
-layer(
+const feedWhereOlder = (older: Effect.Effect<Response>) =>
   FakeAnswers((url) =>
     !url.pathname.endsWith("/activities")
       ? undefined
       : url.searchParams.has("cursor")
-        ? failedAnswer
+        ? older
         : Effect.sync(() =>
             Response.json({
               activities: [pet],
@@ -98,17 +98,26 @@ layer(
               hasMore: true,
             }),
           ),
-  ).pipe(Layer.provideMerge(ApiFake([])), Layer.provideMerge(TestHost.layer())),
-)("when older ones can't be loaded", (it) => {
+  ).pipe(Layer.provideMerge(ApiFake([])), Layer.provideMerge(TestHost.layer()));
+
+const button = (name: string) => HtmlLocator.role("button", { name });
+
+layer(feedWhereOlder(Effect.never))("while older ones load", (it) => {
+  it.effect("the button keeps its name", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Feed, { username: "Example" });
+      yield* play.click(button("Load more"));
+      yield* play.expect(button("Load more")).toBeDisabled();
+    }),
+  );
+});
+
+layer(feedWhereOlder(failedAnswer))("when older ones can't be loaded", (it) => {
   it.effect("says so on the button, and keeps the list", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Feed, { username: "Example" });
-      yield* play.click(HtmlLocator.role("button", { name: "Load more" }));
-      yield* play
-        .expect(
-          HtmlLocator.role("button", { name: "Couldn't load more. Try again" }),
-        )
-        .toExist();
+      yield* play.click(button("Load more"));
+      yield* play.expect(button("Couldn't load more. Try again")).toExist();
       yield* play.expect(petLine).toExist();
     }),
   );

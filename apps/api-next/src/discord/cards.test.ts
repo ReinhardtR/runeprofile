@@ -14,22 +14,43 @@ vi.mock("@runeprofile/image-renderer", () => ({
   renderPng: async (html: string) => new TextEncoder().encode(html),
 }));
 
-/** A small file with a model in it that never ends. */
+/** A file with only this description of a model in it, and no numbers. */
 const glbOf = (model: object) => {
   const json = JSON.stringify(model);
-  const text = new TextEncoder().encode(json.padEnd(json.length + 3));
-  const length = text.length - (text.length % 4);
-  const header = Uint32Array.of(0x46546c67, 2, 20 + length, length, 0x4e4f534a);
-  return Uint8Array.of(
-    ...new Uint8Array(header.buffer),
-    ...text.subarray(0, length),
+  const text = new TextEncoder().encode(
+    json.padEnd(Math.ceil(json.length / 4) * 4),
   );
+  const file = new Uint8Array(20 + text.length);
+  const header = [0x46546c67, 2, file.length, text.length, 0x4e4f534a];
+  file.set(new Uint8Array(Uint32Array.from(header).buffer));
+  file.set(text, 20);
+  return file;
 };
 /** Each part has the next one twice, which makes a billion. */
 const NESTED = glbOf({
   scenes: [{ nodes: [0] }],
   nodes: Array.from({ length: 30 }, (_, i) => ({ children: [i + 1, i + 1] })),
 });
+/** A million parts, none of which is anything to draw. */
+const nothingOften = (
+  part: { readonly children: number[] } | { readonly mesh: number },
+) =>
+  glbOf({
+    scenes: [{ nodes: [0] }],
+    nodes: [{ children: Array.from({ length: 200 }, () => 1) }, part],
+    meshes: [
+      {
+        primitives: Array.from({ length: 5_000 }, () => ({
+          attributes: {},
+          mode: 0,
+        })),
+      },
+    ],
+  });
+const MISSING_PARTS = nothingOften({
+  children: Array.from({ length: 5_000 }, () => 9),
+});
+const PARTS_WITHOUT_FACES = nothingOften({ mesh: 0 });
 const HUGE = glbOf({
   scenes: [{ nodes: [0] }],
   nodes: [{ mesh: 0 }],
@@ -96,6 +117,8 @@ describe("the portrait", () => {
   it.effect.each([
     ["is broken", Uint8Array.of(1, 2, 3)],
     ["repeats itself without end", NESTED],
+    ["repeats parts that aren't there", MISSING_PARTS],
+    ["repeats parts that we don't draw", PARTS_WITHOUT_FACES],
     ["has more numbers than the file has room for", HUGE],
     ["is an old one that says it is huge", HUGE_PLY],
   ] as const)("isn't there for a model that %s", ([, model]) =>

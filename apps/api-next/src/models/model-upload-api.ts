@@ -2,6 +2,7 @@ import { ByteSize, Schema } from "effect";
 import { HttpIncomingMessage } from "effect/http";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
+import { RateLimitPolicy } from "@runeprofile/contract/rate-limit-policy";
 import {
   AccountNotFound,
   Banned,
@@ -52,5 +53,7 @@ export class ModelUploadGroup extends HttpApiGroup.make("modelUpload").add(
     ],
   })
     .annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE)
-    .annotate(TimeLimit, UPLOAD_TIME_LIMIT),
+    .annotate(TimeLimit, UPLOAD_TIME_LIMIT)
+    // Shown to who pressed the button. The one after a first sync is lost.
+    .annotate(RateLimitPolicy, "plugin"),
 ) {}

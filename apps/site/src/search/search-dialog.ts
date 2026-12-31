@@ -9,6 +9,7 @@ import type { ProfileSearchResult } from "@runeprofile/contract/site/profiles";
 import { bestMatches } from "../components/best-matches.ts";
 import { CloseIcon, LoaderIcon, SearchIcon } from "../components/icons.ts";
 import { pickable, pickedName } from "../components/pickable.ts";
+import { tryAgainFor } from "../components/try-again.ts";
 import { AppRoute } from "../routes.ts";
 import { BadgeImage, badgeSpace } from "../supporter/badge-image.ts";
 import { StyledName } from "../supporter/styled-name.ts";
@@ -30,6 +31,8 @@ const Result = <M>(h: Html.H<M>, { username, perks }: ProfileSearchResult) => [
       .style({ width: "14px" })
       .children(BadgeImage(h, { badge: perks.badge, size: 14 })),
 ];
+
+const TryAgain = tryAgainFor(SearchPlayers);
 
 /** Finds a player from any page. */
 export const SearchDialog = Html.component({
@@ -149,15 +152,24 @@ export const SearchDialog = Html.component({
                                 "flex h-12 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground",
                               ),
                           ),
-                        search
-                          .empty(h.div)
-                          .children(
-                            h.p
-                              .class("pb-8 pt-6 text-center text-sm")
-                              .children(
-                                isSearching ? "Searching" : "No results found.",
-                              ),
-                          ),
+                        search.empty(h.div).children(
+                          h.div
+                            .class(
+                              "flex flex-col items-center gap-y-3 pb-8 pt-6 text-sm",
+                            )
+                            .children(
+                              ...(isSearching
+                                ? ["Searching"]
+                                : AsyncResult.isFailure(results)
+                                  ? [
+                                      "Couldn't search for players.",
+                                      TryAgain(h, {
+                                        props: { isAsking: false },
+                                      }),
+                                    ]
+                                  : ["No results found."]),
+                            ),
+                        ),
                         search
                           .list(h.div)
                           .class(

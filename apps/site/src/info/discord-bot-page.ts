@@ -443,6 +443,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         "Thresholds can be set on these activity types (other types, like new collection log items, support allow/block only):",
       ),
       Table(h, {
+        label: "Thresholds",
         headers: ["Activity", "Threshold", "Example values"],
         children: THRESHOLD_ROWS.map((row) =>
           h.tr
