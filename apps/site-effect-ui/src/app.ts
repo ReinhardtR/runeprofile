@@ -4,6 +4,8 @@ import { Html } from "effect/ui/html";
 
 import { AlertBanner } from "./alerts/alert-banner.ts";
 import { SiteClient } from "./api/site-client.ts";
+import { GetClan, GetClanMoments } from "./clan/queries.ts";
+import { GetEventLeaderboards, GetMetrics } from "./home/queries.ts";
 import { siteHead } from "./layout/head.ts";
 import { PageNotFound } from "./layout/page-not-found.ts";
 import { GetProfile } from "./profile/queries.ts";
@@ -28,6 +30,9 @@ const DiscordBotPage = Component.lazy("DiscordBotPage", () =>
 const AliasesPage = Component.lazy("AliasesPage", () =>
   import("./info/aliases-page.ts").then((module) => module.AliasesPage),
 );
+const ClanPage = Component.lazy("ClanPage", () =>
+  import("./clan/clan-page.ts").then((module) => module.ClanPage),
+);
 const TermsPage = Component.lazy("TermsPage", () =>
   import("./legal/terms-page.ts").then((module) => module.TermsPage),
 );
@@ -36,10 +41,16 @@ const PrivacyPage = Component.lazy("PrivacyPage", () =>
 );
 
 /**
- * What pages show in their first HTML is asked for as soon as someone points at
- * a link to them, so it can't wait for the code of the page.
+ * What pages load themselves is asked for as soon as someone points at a link
+ * to them, so it can't wait for the code of the page.
  */
-const pageQueries = GetProfile.layer.pipe(Layer.provideMerge(SiteClient.layer));
+const pageQueries = Layer.mergeAll(
+  GetProfile.layer,
+  GetClan.layer,
+  GetClanMoments.layer,
+  GetMetrics.layer,
+  GetEventLeaderboards.layer,
+).pipe(Layer.provideMerge(SiteClient.layer));
 
 const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
@@ -66,7 +77,7 @@ export const App = Html.component({
         Privacy: () => [Router.page(PrivacyPage)],
         Customize: () => [],
         CustomizeClan: () => [],
-        Clan: () => [],
+        Clan: (route) => [Router.page(ClanPage, { route })],
         Group: () => [],
         Progress: () => [],
         NotFound: () => [],
@@ -90,7 +101,8 @@ export const App = Html.component({
           Privacy: () => PrivacyPage(h, { key: "privacy" }),
           Customize: () => PageNotFound(h),
           CustomizeClan: () => PageNotFound(h),
-          Clan: () => PageNotFound(h),
+          Clan: (route) =>
+            ClanPage(h, { key: AppRoute.printPath(route), props: { route } }),
           Group: () => PageNotFound(h),
           Progress: () => PageNotFound(h),
           NotFound: () => PageNotFound(h),

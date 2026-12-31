@@ -24,10 +24,10 @@ const RADIUS = 2.6;
 /** Just above the ground, under the player's soles. */
 const LIFT = 0.01;
 /**
- * The camera is so close that the front of the circle would fall off the card,
- * so it is drawn as if seen from lower down.
+ * The camera of a profile is so close that the front of the circle would fall
+ * off the card, so there it is drawn as if seen from lower down.
  */
-const DEPTH = 0.45;
+const CLOSE_UP_DEPTH = 0.45;
 const LIGHT_SPEED = 0.5;
 /** One breath of the glow takes about three seconds. */
 const BREATH_SPEED = (Math.PI * 2) / 3;
@@ -75,7 +75,7 @@ const createLight = (geometry: CircleGeometry) => {
   };
 };
 
-const createCircle = (colors: Colors, design: CircleDesign) => {
+const createCircle = (colors: Colors, design: CircleDesign, depth: number) => {
   const ground = createGround(drawFloor(colors, design));
   ground.material.vertexColors = true;
   const light = createLight(ground.geometry);
@@ -86,7 +86,7 @@ const createCircle = (colors: Colors, design: CircleDesign) => {
 
   const sparks = createSparks(MOTES, colors);
   const object = new Group();
-  object.scale.z = DEPTH;
+  object.scale.z = depth;
   object.add(ground.object, sparks.object);
 
   return {
@@ -104,9 +104,9 @@ const createCircle = (colors: Colors, design: CircleDesign) => {
   };
 };
 
-const createFire = (colors: Colors) => {
+const createFire = (colors: Colors, depth: number) => {
   const ground = createGround(drawFloor(colors));
-  ground.object.scale.y = DEPTH;
+  ground.object.scale.y = depth;
 
   const glow = createDecal(new PlaneGeometry(10, 6), drawFireGlow(colors));
   glow.object.position.z = -2.6;
@@ -134,9 +134,14 @@ const createFire = (colors: Colors) => {
  * fire with embers drifting up. Part of the 3D scene, so it's always under the
  * player whatever their size, and the sparks pass in front and behind.
  */
-export const createFloor = (backdrop: Backdrop) => {
+export const createFloor = (
+  backdrop: Backdrop,
+  options: { readonly isWide: boolean },
+) => {
   const scene = BACKDROP_SCENES[backdrop];
+  const depth = options.isWide ? 1 : CLOSE_UP_DEPTH;
   return scene.kind === "fire"
-    ? createFire(scene.colors)
-    : createCircle(scene.colors, scene.design);
+    ? createFire(scene.colors, depth)
+    : createCircle(scene.colors, scene.design, depth);
 };
+export type Floor = ReturnType<typeof createFloor>;

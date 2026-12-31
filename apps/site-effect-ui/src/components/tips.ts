@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { UiSchema } from "effect/ui";
+import { type Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Tooltip, TooltipProps } from "effect/ui/kit";
 
@@ -53,3 +53,6 @@ export const Tips = Html.component({
       }),
     }),
 });
+
+/** What `Tips` gives its view, for a helper that draws a part of it. */
+export type TipParts = Component.Headless.Parts<typeof Tips>;

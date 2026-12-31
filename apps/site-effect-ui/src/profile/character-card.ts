@@ -3,27 +3,22 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
-import { SUPPORTER_BADGES, type SupporterBadge } from "@runeprofile/runescape";
 
-import { DetailList } from "../../components/detail-list.ts";
-import { GameIcon } from "../../components/game-icon.ts";
-import { InfoIcon, PauseIcon, PlayIcon } from "../../components/icons.ts";
-import { Panel } from "../../components/panel.ts";
-import { Popup, popupBox } from "../../components/popup.ts";
-import { accountTypeIcon, clanRankIcon } from "../../components/sprites.ts";
-import { Tips } from "../../components/tips.ts";
-import { formatDate, formatRelativeTime } from "../../format/dates.ts";
-import { SaveFlag, savedFlag } from "../../settings/flags.ts";
-import { BadgeImage, badgeSpace } from "../../supporter/badge-image.ts";
-import { StyledName } from "../../supporter/styled-name.ts";
-import { PlayerScene } from "./scene/player-scene.ts";
+import { DetailList } from "../components/detail-list.ts";
+import { GameIcon } from "../components/game-icon.ts";
+import { InfoIcon, PauseIcon, PlayIcon } from "../components/icons.ts";
+import { Panel } from "../components/panel.ts";
+import { Popup, popupBox } from "../components/popup.ts";
+import { accountTypeIcon, clanRankIcon } from "../components/sprites.ts";
+import { Tips } from "../components/tips.ts";
+import { formatDate, formatRelativeTime } from "../format/dates.ts";
+import { AppRoute } from "../routes.ts";
+import { PlayerScene } from "../scene/player-scene.ts";
+import { SaveFlag, savedFlag } from "../settings/flags.ts";
+import { Badge } from "../supporter/badge.ts";
+import { StyledName } from "../supporter/styled-name.ts";
 
 const ANIMATION = "character-animation";
-
-const BADGE_MEANINGS: Record<SupporterBadge, string> = {
-  supporter: "Supports RuneProfile on Patreon",
-  "early-supporter": "Supported RuneProfile before it was on Patreon",
-};
 
 const OVERLAY =
   "rounded-md border border-border bg-background/80 text-osrs-orange transition-colors hover:border-primary";
@@ -34,48 +29,25 @@ const Message = UiSchema.TaggedEnum({
 });
 
 const Name = <M>(h: Html.H<M>, { username, accountType, perks }: Profile) =>
-  Tips(h, {
-    key: "name",
-    props: {},
-    view: (tips) =>
-      h.header
-        .class(
-          "pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-xl font-bold leading-none text-osrs-white",
-        )
+  h.header
+    .class(
+      "pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-xl font-bold leading-none text-osrs-white",
+    )
+    .children(
+      GameIcon(h, {
+        src: accountTypeIcon(accountType.key),
+        alt: accountType.name,
+        size: 18,
+        class: "drop-shadow-solid",
+      }),
+      h.h1
+        .class("contents")
         .children(
-          GameIcon(h, {
-            src: accountTypeIcon(accountType.key),
-            alt: accountType.name,
-            size: 18,
-            class: "drop-shadow-solid",
-          }),
-          h.h1.class("contents").children(
-            StyledName(h, { username, effect: perks?.nameEffect }),
-            perks &&
-              tips
-                .trigger(h.button.id(h.id("badge")))
-                .attr("type", "button")
-                .class("pointer-events-auto", badgeSpace)
-                .style({ width: "18px" })
-                .children(BadgeImage(h, { badge: perks.badge, size: 18 })),
-          ),
+          StyledName(h, { username, effect: perks?.nameEffect }),
           perks &&
-            tips
-              .positioner(h.div)
-              .children(
-                tips
-                  .popup(h.div)
-                  .children(
-                    h.p
-                      .class("text-sm font-semibold")
-                      .children(SUPPORTER_BADGES[perks.badge]),
-                    h.p
-                      .class("text-muted-foreground")
-                      .children(BADGE_MEANINGS[perks.badge]),
-                  ),
-              ),
+            Badge(h, { key: "badge", props: { badge: perks.badge, size: 18 } }),
         ),
-  });
+    );
 
 const Affiliation = <M>(
   h: Html.H<M>,
@@ -108,14 +80,14 @@ const Affiliations = <M>(
         Affiliation(h, {
           name: groupName,
           title: "Group",
-          href: `/group/${encodeURIComponent(groupName)}`,
+          href: AppRoute.Group.href({ params: { name: groupName } }),
           icon: accountTypeIcon(accountType.key),
         }),
       clan &&
         Affiliation(h, {
           name: clan.name,
           title: clan.title,
-          href: `/clan/${encodeURIComponent(clan.name)}`,
+          href: AppRoute.Clan.href({ params: { name: clan.name } }),
           icon: clanRankIcon(`${clan.icon}`),
         }),
     );
@@ -161,6 +133,7 @@ export const CharacterCard = Html.component({
               username: profile.username,
               backdrop: profile.perks?.backdrop,
               isAnimating,
+              framing: "card",
             }),
           ),
         ),

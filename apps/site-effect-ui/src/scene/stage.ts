@@ -10,19 +10,13 @@ import {
   WebGLRenderer,
 } from "three";
 
-import { ModelAnimator } from "@runeprofile/model-renderer";
-import type { Backdrop } from "@runeprofile/runescape";
+import { ModelAnimator, disposeModel } from "@runeprofile/model-renderer";
 
 import { createDecal } from "./decal.ts";
 import { drawShadow } from "./drawings.ts";
-import { createFloor } from "./floor.ts";
-
-export { disposeModel, loadModel } from "@runeprofile/model-renderer";
 
 const MODEL_ROTATION = new Euler(-1.55, 0, 0.1);
 const MODEL_SCALE = 0.028;
-const PLAYER_POSITION: Vector3Tuple = [0, -3, 0];
-const PET_POSITION: Vector3Tuple = [2.5, -3.3, -3];
 
 /** Phones report 3, for nine times the pixels and no visible difference. */
 const MAX_PIXEL_RATIO = 2;
@@ -30,8 +24,6 @@ const MAX_PIXEL_RATIO = 2;
 const FRAME_MS = 1000 / 30;
 /** So the model doesn't jump ahead after being off screen. */
 const MAX_FRAME_SECONDS = 0.1;
-/** Starts late, so the first frame already has sparks in the air. */
-const FLOOR_HEAD_START = 20;
 
 const createRenderer = (canvas: HTMLCanvasElement) => {
   const renderer = new WebGLRenderer({
@@ -49,51 +41,36 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
   return renderer;
 };
 
-/** The player on their floor with their pet, drawn on a canvas. */
+/** Someone standing on the stage, with a shadow under them. */
+export interface Figure {
+  /** Both of them. Move this. */
+  readonly object: Object3D;
+  readonly model: Object3D;
+}
+
+/** Characters on a canvas, drawn when asked to or all the time. */
 export const createStage = (
   canvas: HTMLCanvasElement,
-  backdrop: Backdrop | undefined,
+  view: { readonly fov: number; readonly distance: number },
+  update: (time: number) => void = () => undefined,
 ) => {
   const renderer = createRenderer(canvas);
   const scene = new Scene();
-  const camera = new PerspectiveCamera(75, 1, 0.1, 1000);
-  camera.position.z = 5;
+  const camera = new PerspectiveCamera(view.fov, 1, 0.1, 1000);
+  camera.position.z = view.distance;
 
   const animator = new ModelAnimator();
   const shadow = createDecal(new CircleGeometry(1, 32), drawShadow());
-  const floor = backdrop && createFloor(backdrop);
+  const figures = new Set<Figure>();
   const loop = { frame: 0, last: 0, time: 0 };
-  const turning: Array<{ model: Object3D; speed: number }> = [];
 
-  const draw = (seconds: number) => {
+  const draw = (seconds = 0) => {
     loop.time += seconds;
-    const turn = Math.sin(loop.time);
-    turning.forEach(({ model, speed }) => {
-      model.rotation.z = turn * speed;
-    });
-    floor?.update(FLOOR_HEAD_START + loop.time, turn);
+    update(loop.time);
     scene.updateMatrixWorld();
     // After the turning, since it sorts by where the triangles ended up.
     animator.update(camera, seconds);
     renderer.render(scene, camera);
-  };
-
-  const place = (model: Object3D, position: Vector3Tuple, speed: number) => {
-    model.position.set(...position);
-    model.rotation.copy(MODEL_ROTATION);
-    model.scale.setScalar(MODEL_SCALE);
-
-    const blob = shadow.object.clone();
-    blob.renderOrder = -1;
-    blob.rotation.x = -Math.PI / 2;
-    blob.scale.setScalar(1.4);
-    blob.position.set(...position);
-    blob.position.y -= 0.01;
-
-    scene.add(new Group().add(model, blob));
-    animator.track(model);
-    turning.push({ model, speed });
-    draw(0);
   };
 
   const tick = (now: number) => {
@@ -106,35 +83,56 @@ export const createStage = (
     draw(Math.min(elapsed / 1000, MAX_FRAME_SECONDS));
   };
 
+  const pause = () => cancelAnimationFrame(loop.frame);
+  const play = () => {
+    pause();
+    loop.frame = requestAnimationFrame(tick);
+  };
+
   return {
-    showPlayer(model: Object3D) {
-      if (floor) {
-        floor.object.position.set(...PLAYER_POSITION);
-        scene.add(floor.object);
-      }
-      place(model, PLAYER_POSITION, 1);
+    canvas,
+    scene,
+    draw,
+    pause,
+    play,
+    add(model: Object3D, position: Vector3Tuple): Figure {
+      model.rotation.copy(MODEL_ROTATION);
+      model.scale.setScalar(MODEL_SCALE);
+      const blob = shadow.object.clone();
+      blob.renderOrder = -1;
+      blob.rotation.x = -Math.PI / 2;
+      blob.scale.setScalar(1.4);
+      blob.position.y = -0.01;
+      const object = new Group().add(model, blob);
+      object.position.set(...position);
+      const figure = { object, model };
+      figures.add(figure);
+      animator.track(model);
+      return figure;
     },
-    showPet(model: Object3D) {
-      place(model, PET_POSITION, 1 / 1.5);
+    remove(figure: Figure) {
+      if (!figures.delete(figure)) return;
+      figure.object.removeFromParent();
+      animator.clear();
+      figures.forEach(({ model }) => animator.track(model));
+      disposeModel(figure.model);
+    },
+    /** How much of the ground fits, in the units of the scene. */
+    get width() {
+      const height = 2 * Math.tan((view.fov * Math.PI) / 360) * view.distance;
+      return height * camera.aspect;
     },
     resize(width: number, height: number) {
       if (!width || !height) return;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
-      draw(0);
-    },
-    play() {
-      cancelAnimationFrame(loop.frame);
-      loop.frame = requestAnimationFrame(tick);
-    },
-    pause() {
-      cancelAnimationFrame(loop.frame);
+      draw();
     },
     dispose() {
-      cancelAnimationFrame(loop.frame);
+      pause();
       animator.clear();
-      floor?.dispose();
+      figures.forEach(({ model }) => disposeModel(model));
       shadow.dispose();
       renderer.dispose();
       // Browsers only allow about 16 of these, and free them late.
@@ -142,3 +140,4 @@ export const createStage = (
     },
   };
 };
+export type Stage = ReturnType<typeof createStage>;

@@ -1,5 +1,5 @@
 import defaultModelUrl from "#assets/default-player-model.glb?url";
-import { Context, Effect, Layer, Option } from "effect";
+import { Cache, Context, Effect, Exit, Layer, Option } from "effect";
 import {
   HttpClient,
   type HttpClientError,
@@ -12,6 +12,9 @@ type Model = Effect.Effect<
   Option.Option<ArrayBuffer>,
   HttpClientError.HttpClientError
 >;
+
+/** A model is about 100 KB, so only the latest few are kept. */
+const KEPT = 24;
 
 /** The 3D models. They are files, so the contract of the API leaves them out. */
 export class Models extends Context.Service<
@@ -43,12 +46,21 @@ export class Models extends Context.Service<
         return Option.some(yield* ok.arrayBuffer);
       });
 
+      const files = yield* Cache.makeWith(modelOf, {
+        capacity: KEPT,
+        // Short, so a player who has synced since doesn't show in old gear.
+        timeToLive: Exit.match({
+          onSuccess: () => "1 minute",
+          onFailure: () => 0,
+        }),
+      });
+
       return Models.of({
         player: Effect.fn("Models.player")((username) =>
-          modelOf(encodeURIComponent(username)),
+          Cache.get(files, encodeURIComponent(username)),
         ),
         pet: Effect.fn("Models.pet")((username) =>
-          modelOf(`${encodeURIComponent(username)}/pet`),
+          Cache.get(files, `${encodeURIComponent(username)}/pet`),
         ),
         fallback: http.get(defaultModelUrl).pipe(
           Effect.flatMap(HttpClientResponse.filterStatusOk),

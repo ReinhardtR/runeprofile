@@ -6,7 +6,7 @@ import {
   PlaneGeometry,
 } from "three";
 
-import { Dice } from "../../../supporter/dice.ts";
+import { Dice } from "../supporter/dice.ts";
 import type { Colors } from "./backdrops.ts";
 
 type Range = readonly [min: number, max: number];

@@ -28,3 +28,21 @@ export const SITE_URL = "https://runeprofile.com";
 /** Which of the addresses of a page is the one to list. */
 export const canonical = (path: string) =>
   HtmlHead.link({ rel: "canonical", href: SITE_URL + path, key: "canonical" });
+
+/** For a page about someone, that is shared with its own title. */
+export const sharedHead = (page: {
+  readonly title: string;
+  readonly description: string;
+  readonly path: string;
+}) => {
+  const { title, description, path } = page;
+  return [
+    Head.title(title),
+    canonical(path),
+    HtmlHead.meta({ name: "description", content: description }),
+    HtmlHead.meta({ property: "og:title", content: title }),
+    HtmlHead.meta({ property: "og:description", content: description }),
+    HtmlHead.meta({ name: "twitter:title", content: title }),
+    HtmlHead.meta({ name: "twitter:description", content: description }),
+  ];
+};

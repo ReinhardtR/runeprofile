@@ -1,0 +1,26 @@
+import type { Html } from "effect/ui/html";
+
+import type { NamePerks } from "@runeprofile/domain/perks";
+
+import { Badge } from "./badge.ts";
+import { StyledName } from "./styled-name.ts";
+
+/** A name with everything a supporter gets on it. Goes in a flex row. */
+export const SupporterName = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly username: string;
+    readonly perks: NamePerks | null;
+    readonly class?: string;
+  },
+) => {
+  const { username, perks } = options;
+  return [
+    StyledName(h, { username, effect: perks?.nameEffect }).class(options.class),
+    perks &&
+      Badge(h, {
+        key: `badge-${username}`,
+        props: { badge: perks.badge, size: 14 },
+      }),
+  ];
+};
