@@ -3,11 +3,11 @@ import { SecureRandom, Signature } from "effect/crypto";
 import { Jwks, Jwt } from "effect/jose";
 
 import { Env } from "../platform/env.ts";
-import { AccessConfig } from "./access-config.ts";
+import { AccessConfig, Email } from "./access-config.ts";
 import { AccessKeys } from "./access-keys.ts";
 import { Forbidden } from "./forbidden.ts";
 
-const Claims = Schema.Struct({ email: Schema.String });
+const Claims = Schema.Struct({ email: Email });
 
 /** Whose token it is that Cloudflare Access sent along. */
 export class Login extends Context.Service<
