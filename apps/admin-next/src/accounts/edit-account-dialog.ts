@@ -10,7 +10,7 @@ import { ModalForm } from "@runeprofile/ui/modal-form";
 import { TextField } from "@runeprofile/ui/text-field";
 import { failed, succeeded } from "@runeprofile/ui/toasts";
 
-import { messageOf } from "../api/api-error.ts";
+import { whatFailed } from "../api/api-error.ts";
 import { readFields } from "../components/read-fields.ts";
 import { Account } from "./account.ts";
 import { knownAs } from "./known-as.ts";
@@ -31,7 +31,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedArchive: { archivedName: Schema.String },
   Submitted: {},
   Succeeded: { username: Schema.String },
-  Failed: { reason: Schema.String },
+  Failed: { title: Schema.String, reason: Schema.String },
   RequestedClose: {},
 });
 
@@ -93,7 +93,12 @@ export const EditAccountDialog = Html.component({
                     username: changes.username ?? account.username,
                   }),
                 onFailure: (failure) =>
-                  Message.Failed({ reason: messageOf(failure) }),
+                  Message.Failed(
+                    whatFailed(failure, {
+                      failed: "Could not save this account",
+                      unsure: "This account may be saved",
+                    }),
+                  ),
               }),
             ),
           );
@@ -104,11 +109,8 @@ export const EditAccountDialog = Html.component({
           ? Events.Closed()
           : Events.Renamed({ username }),
       ).send(ToastProvider, succeeded(`Saved ${username}`)),
-    Failed: ($, { reason }) =>
-      $.evolve({ isBusy: false }).send(
-        ToastProvider,
-        failed("Could not save this account", reason),
-      ),
+    Failed: ($, { reason, title }) =>
+      $.evolve({ isBusy: false }).send(ToastProvider, failed(title, reason)),
     RequestedClose: ($) => $.emit(Events.Closed()),
   },
   view: (h, { errors, isBusy, typed }) =>

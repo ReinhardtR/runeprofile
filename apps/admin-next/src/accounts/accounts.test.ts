@@ -414,10 +414,16 @@ describe("deleting an account", () => {
         yield* insertEverything("Alice", 1);
         outside.losesAnswers = true;
         const lost = yield* Effect.flip(remove(client));
-        assert.deepInclude(lost, { message: "Network connection lost." });
+        assert.deepInclude(lost, {
+          _tag: "MaybeDone",
+          message: "Network connection lost.",
+        });
         outside.losesAnswers = false;
         const again = yield* Effect.flip(remove(client));
-        assert.deepInclude(again, { message: "Account not found." });
+        assert.deepInclude(again, {
+          _tag: "NotDone",
+          message: "Account not found.",
+        });
         assert.deepStrictEqual(yield* usernames, {});
       }),
     ),
@@ -500,7 +506,8 @@ describe("giving a name", () => {
         yield* insertClaim;
         const seen = yield* find(client, "Alice");
         outside.losesAnswers = true;
-        yield* Effect.flip(give(client, seen));
+        const lost = yield* Effect.flip(give(client, seen));
+        assert.strictEqual(lost._tag, "MaybeDone");
         outside.losesAnswers = false;
         const names = yield* usernames;
         assert.strictEqual(names[ALICE], "Bob");

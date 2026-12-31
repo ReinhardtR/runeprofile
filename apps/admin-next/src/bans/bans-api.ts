@@ -6,6 +6,7 @@ import { NewBan } from "@runeprofile/contract/admin-rpc";
 import { AccountId } from "@runeprofile/domain/account";
 import { BanReason, FakeSign } from "@runeprofile/domain/bans";
 
+import { MaybeDone } from "../api/maybe-done.ts";
 import { NotDone } from "../api/not-done.ts";
 import { Timestamp } from "../api/timestamp.ts";
 
@@ -47,7 +48,7 @@ export class BansApi extends HttpApiGroup.make("bans")
     HttpApiEndpoint.post("ban", "/ban", {
       payload: NewBan,
       success,
-      error: NotDone,
+      error: [NotDone, MaybeDone],
     }),
     HttpApiEndpoint.post("unban", "/unban", {
       payload: Schema.Struct({ accountId: AccountId }),

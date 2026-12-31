@@ -328,7 +328,10 @@ describe("posting to Discord again", () => {
         outside.answer = () => Response.json({});
         outside.losesAnswers = true;
         const lost = yield* Effect.flip(resend(client));
-        assert.deepInclude(lost, { message: "Network connection lost." });
+        assert.deepInclude(lost, {
+          _tag: "MaybeDone",
+          message: "Network connection lost.",
+        });
         assert.strictEqual(outside.requests.length, 2);
       }),
     ),

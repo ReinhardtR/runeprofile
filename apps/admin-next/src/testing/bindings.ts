@@ -58,7 +58,9 @@ export const bindingsOf = (
   const api = adminRpc(connectionString, { KV, BUCKET });
   const recorded = async <A>(name: keyof AdminRpc, done: Promise<A>) => {
     outside.asked.push(name);
-    const answer = await done;
+    const answer = await done.catch((error: unknown) =>
+      Promise.reject(Object.assign(Object(error), { remote: true })),
+    );
     if (outside.losesAnswers) throw new Error("Network connection lost.");
     return answer;
   };

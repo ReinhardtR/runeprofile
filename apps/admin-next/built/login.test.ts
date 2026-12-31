@@ -104,6 +104,33 @@ describe("the built admin", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.live("knows a refusal of the API from an answer that got lost", () =>
+    Effect.gen(function* () {
+      const keys = yield* newKeys("one");
+      const token = yield* sign(keys, yield* claims());
+      const { send } = yield* builtAdmin({ keys });
+      const ban = Effect.fnUntraced(function* (note: string | null) {
+        const { status, text } = yield* send("/api/bans/ban", token, {
+          method: "POST",
+          body: {
+            accountId: "0123456789abcdef",
+            reason: "abuse",
+            note,
+            deletesProfile: false,
+          },
+        });
+        return [status, JSON.parse(text)];
+      });
+      assert.deepStrictEqual(yield* ban(null), [
+        409,
+        { _tag: "NotDone", message: "Account not found." },
+      ]);
+      const [status, lost] = yield* ban("Never answers");
+      assert.strictEqual(status, 500);
+      assert.strictEqual(lost._tag, "MaybeDone");
+    }).pipe(Effect.scoped),
+  );
+
   it.live("refuses the admin too when it can't check who it is", () =>
     Effect.gen(function* () {
       const keys = yield* newKeys("one");

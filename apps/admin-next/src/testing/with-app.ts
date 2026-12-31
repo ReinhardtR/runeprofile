@@ -20,8 +20,10 @@ type Answer =
 
 const open = HtmlPlay.make(App, Router.props(AppRoute));
 
+export type Play = Effect.Success<typeof open>;
+
 interface Admin {
-  readonly play: Effect.Success<typeof open>;
+  readonly play: Play;
   /** By path, without `/api`. Can be changed on the way. */
   readonly answers: Map<string, Answer>;
   /** What was asked, with what was sent along. */
@@ -34,6 +36,11 @@ interface Admin {
 export const json = (json: unknown, status = 200): Answer => ({ json, status });
 export const refused = (message: string): Answer =>
   json({ _tag: "NotDone", message }, 409);
+/** The API may have done it, and the server never heard. */
+export const lost: Answer = json(
+  { _tag: "MaybeDone", message: "Network connection lost." },
+  500,
+);
 /** Comes this long after it was asked for. */
 export const later = (seconds: number, answer: unknown): Answer => ({
   json: answer,

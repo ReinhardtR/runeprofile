@@ -12,7 +12,7 @@ import type { TrashIcon } from "@runeprofile/ui/icons";
 import { ModalForm } from "@runeprofile/ui/modal-form";
 import { failed, succeeded } from "@runeprofile/ui/toasts";
 
-import { type Failure, messageOf } from "../api/api-error.ts";
+import { type Failure, whatFailed } from "../api/api-error.ts";
 import { yes } from "./yes.ts";
 
 export interface Question {
@@ -26,7 +26,7 @@ const Message = UiSchema.TaggedEnum({
   Cancelled: {},
   Confirmed: {},
   Succeeded: { title: Schema.String },
-  Failed: { reason: Schema.String },
+  Failed: { title: Schema.String, reason: Schema.String },
 });
 
 const Events = UiSchema.TaggedEnum({ Done: {} });
@@ -51,13 +51,19 @@ export const actionButton = <P extends object, E, A, R>(options: {
   const { done, fullLabel, icon, isDisabled, label, name, props, run } =
     options;
   const ask = (props: P) => options.ask?.(props) ?? null;
+  const nameOf = fullLabel ?? label;
   const send = (props: P) =>
     run(props).pipe(
       Command.match({
         onSuccess: (answer: A) =>
           Message.Succeeded({ title: done(props, answer) }),
         onFailure: (failure: Failure) =>
-          Message.Failed({ reason: messageOf(failure) }),
+          Message.Failed(
+            whatFailed(failure, {
+              failed: `Not done: ${nameOf(props)}`,
+              unsure: `Maybe done: ${nameOf(props)}`,
+            }),
+          ),
       }),
     );
   return Html.component({
@@ -84,10 +90,10 @@ export const actionButton = <P extends object, E, A, R>(options: {
         $.set({ isAsking: false, isBusy: false })
           .emit(Events.Done())
           .send(ToastProvider, succeeded(title)),
-      Failed: ($, { reason }) =>
+      Failed: ($, { reason, title }) =>
         $.set({ isAsking: false, isBusy: false }).send(
           ToastProvider,
-          failed(`Not done: ${(fullLabel ?? label)($.props)}`, reason),
+          failed(title, reason),
         ),
     },
     view: (h, { isAsking, isBusy }) => {
