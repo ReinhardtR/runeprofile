@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Layer, Option } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 
 import {
   AccountNotFound,
@@ -54,6 +54,8 @@ export class Activities extends Context.Service<
       readonly accountId: AccountId;
       readonly clanName: string | null;
       readonly activities: ReadonlyArray<Activity>;
+      /** Now without it. */
+      readonly at?: string | null;
     }) => Effect.Effect<ReadonlyArray<string>>;
     /** For what only the plugin knows of. */
     readonly report: (
@@ -140,25 +142,23 @@ export class Activities extends Context.Service<
         accountId,
         clanName,
         activities,
+        at = null,
       }: {
         readonly accountId: AccountId;
         readonly clanName: string | null;
         readonly activities: ReadonlyArray<Activity>;
+        readonly at?: string | null;
       }) {
-        const rows = yield* Effect.forEach(activities, ({ type, data }) =>
-          Effect.map(newId, (id) => ({ id, accountId, type, data })),
-        );
-        if (!Array.isReadonlyArrayNonEmpty(rows)) return [];
-        yield* queries.insert(rows);
-        const ids = rows.map(({ id }) => id);
-        if (!clanName) return ids;
-        yield* queries.insertInClan(
-          Array.map(rows, ({ id, type }) => ({
-            activityId: id,
-            clanName: clanName.toLowerCase(),
-            activityType: type,
-          })),
-        );
+        if (activities.length === 0) return [];
+        const ids = yield* Effect.forEach(activities, () => newId);
+        yield* queries.insert({
+          accountId,
+          clanName: clanName?.toLowerCase() || null,
+          at,
+          ids,
+          types: activities.map(({ type }) => type),
+          data: activities.map(({ data }) => data),
+        });
         return ids;
       });
 

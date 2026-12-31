@@ -1,11 +1,12 @@
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect } from "effect";
+import { Array, DateTime, Effect } from "effect";
 
 import {
   AccountNotFound,
   InvalidCursor,
 } from "@runeprofile/contract/site/errors";
 
+import { Clans } from "../clans/clans.ts";
 import { readBothWays } from "../testing/pages.ts";
 import {
   accountIdOf,
@@ -13,7 +14,7 @@ import {
   insertMember,
   uuid,
 } from "../testing/rows.ts";
-import { TestLayer } from "../testing/world.ts";
+import { TestLayer, sync } from "../testing/world.ts";
 import { Activities, type FeedItem } from "./activities.ts";
 
 const onOwnDatabase = Effect.provide(TestLayer);
@@ -49,6 +50,43 @@ const setUp = Effect.gen(function* () {
 });
 
 describe("a feed", () => {
+  it.effect("has the milestone after the level of the same sync", () =>
+    Effect.gen(function* () {
+      const activities = yield* Activities;
+      const clans = yield* Clans;
+      // Ids are random, so one player says little.
+      const names = Array.makeBy(12, (i) => `Example ${i + 10}`);
+      for (const username of names) {
+        const player = {
+          id: accountIdOf(username),
+          username,
+          clan: { name: username, rank: 1, icon: 1, title: "Owner" },
+          groupName: username,
+        };
+        yield* sync({
+          ...player,
+          skills: { Attack: 1_000 },
+          killCounts: { zulrah: 1 },
+        });
+        yield* sync({
+          ...player,
+          skills: { Attack: 13_034_431 },
+          killCounts: { zulrah: 500 },
+        });
+        for (const { rows } of [
+          yield* activities.ofPlayer(username, FIRST),
+          yield* activities.ofGroup(username, FIRST),
+          yield* clans.activities(username, FIRST),
+        ]) {
+          assert.deepStrictEqual(
+            rows.map(({ activity }) => activity.type),
+            ["kc_milestone", "level_up"],
+          );
+        }
+      }
+    }).pipe(onOwnDatabase),
+  );
+
   it.effect("goes both ways, also through a sync", () =>
     Effect.gen(function* () {
       yield* setUp;

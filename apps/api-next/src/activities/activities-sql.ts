@@ -120,33 +120,40 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /**
+   * Also for their clan. The time isn't that of the transaction, which has more
+   * than one of these when a sync brings levels and then kills: what comes
+   * later is newer.
+   */
   const insert = flow(
     SqlSchema.void({
-      Request: Schema.NonEmptyArray(
-        Schema.Struct({
-          id: Schema.String,
-          accountId: AccountId,
-          type: ActivityType,
-          data: Schema.fromJsonString(Schema.Unknown),
-        }),
-      ),
-      execute: (activities) =>
-        sql`insert into activities ${sql.insert(activities)}`,
-    }),
-    Effect.orDie,
-  );
-
-  const insertInClan = flow(
-    SqlSchema.void({
-      Request: Schema.NonEmptyArray(
-        Schema.Struct({
-          activityId: Schema.String,
-          clanName: Schema.String,
-          activityType: ActivityType,
-        }),
-      ),
-      execute: (activities) =>
-        sql`insert into clan_activities ${sql.insert(activities)}`,
+      Request: Schema.Struct({
+        accountId: AccountId,
+        clanName: Schema.NullOr(Schema.String),
+        /** Null for now. */
+        at: Schema.NullOr(Schema.String),
+        ids: Schema.Array(Schema.String),
+        types: Schema.Array(ActivityType),
+        data: Schema.Array(Schema.fromJsonString(Schema.Unknown)),
+      }),
+      execute: ({ accountId, clanName, at, ids, types, data }) => sql`
+        with added as (
+          insert into activities (id, account_id, type, data, created_at)
+          select
+            id,
+            ${accountId},
+            type,
+            data::json,
+            coalesce(${at}::timestamp, statement_timestamp())
+          from unnest(${ids}::text[], ${types}::text[], ${data}::text[])
+            as activity(id, type, data)
+          returning id, type, created_at
+        )
+        insert into clan_activities
+          (activity_id, clan_name, activity_type, created_at)
+        select id, ${clanName}, type, created_at from added
+        where ${clanName}::text is not null
+      `,
     }),
     Effect.orDie,
   );
@@ -164,5 +171,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { find, count, exist, insert, insertInClan, remove };
+  return { find, count, exist, insert, remove };
 });
