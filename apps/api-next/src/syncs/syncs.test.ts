@@ -215,18 +215,28 @@ describe("a sync", () => {
     }).pipe(onOwnDatabase),
   );
 
-  it.effect("notes items that our log has too many of", () =>
+  it.effect("notes items that aren't in the log, until it has them", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      const log = COLLECTION_LOG_ITEM_IDS.slice(0, 40);
-      const [first = 0] = log;
-      yield* sync({ items: { ...itemsOf(log), [first]: 3 } });
-      yield* sync({ items: itemsOf(log) });
-      const found = JSON.parse(world.kv.get(`item-discrepancy:${ME}`) ?? "");
+      const [first = 0, extra = 0, ...log] = COLLECTION_LOG_ITEM_IDS.slice(
+        0,
+        42,
+      );
+      const key = `item-discrepancy:${ME}`;
+      const both = { ...itemsOf([...log, extra]), [first]: 3 };
+      yield* sync({ items: both });
+      yield* sync({ items: { ...itemsOf(log), [first]: 1 } });
+      const found = JSON.parse(world.kv.get(key) ?? "");
       assert.deepStrictEqual(found.items, [
-        { itemId: first, realQuantity: 1, storedQuantity: 3 },
+        { itemId: extra, realQuantity: 0, storedQuantity: 1 },
       ]);
       assert.strictEqual(found.username, "Me");
+
+      // A few items say nothing about the others.
+      yield* sync({ items: { [extra]: 1 } });
+      assert.isTrue(world.kv.has(key));
+      yield* sync({ items: both });
+      assert.isFalse(world.kv.has(key));
     }).pipe(onOwnDatabase),
   );
 });

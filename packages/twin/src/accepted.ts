@@ -179,6 +179,11 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     path: /^DELETE \/profiles\//,
     what: /^kv: extra "item-discrepancy:[^"]+" "kv delete"/,
   },
+  {
+    reason: "Admin no longer hears of a count that the log corrects by itself",
+    path: /^POST \/profiles$/,
+    what: /^kv: missing "item-discrepancy:[^"]+" (?!.*"realQuantity":0\b).*"kind":"kv put"/,
+  },
 
   // Reads
   {

@@ -333,16 +333,18 @@ export const withChanges = (saved: Progress, changes: Changes): Progress => ({
   ),
 });
 
-/** Items we have more of than the log says. Nothing without a whole log. */
+/**
+ * Items we have that aren't in the log. Nothing without a whole log. That one
+ * corrects a count that is too high by itself.
+ */
 export const itemDiscrepancies = (saved: Progress, items: Numbers) =>
   isWholeLog(items)
     ? {
-        items: saved.items.flatMap(({ id, quantity: storedQuantity }) => {
-          const realQuantity = Math.max(items[id] ?? 0, 0);
-          return realQuantity < storedQuantity
-            ? [{ itemId: id, realQuantity, storedQuantity }]
-            : [];
-        }),
+        items: saved.items.flatMap(({ id, quantity: storedQuantity }) =>
+          storedQuantity > 0 && (items[id] ?? 0) <= 0
+            ? [{ itemId: id, realQuantity: 0, storedQuantity }]
+            : [],
+        ),
         inputItemCount: loggedIn(items),
         storedItemCount: saved.items.length,
       }

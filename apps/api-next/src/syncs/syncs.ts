@@ -279,8 +279,15 @@ export class Syncs extends Context.Service<
         before: Progress,
       ) {
         const found = itemDiscrepancies(before, items);
-        if (found === null || found.items.length === 0) return;
-        yield* kv.put(discrepancyKey(id), Discrepancy, {
+        if (found === null) return;
+        const key = discrepancyKey(id);
+        if (found.items.length === 0) {
+          // It can be from before they got the items.
+          const old = yield* kv.get(key, Discrepancy).pipe(orMiss);
+          if (Option.isSome(old)) yield* kv.remove(key);
+          return;
+        }
+        yield* kv.put(key, Discrepancy, {
           accountId: id,
           username,
           ...found,
