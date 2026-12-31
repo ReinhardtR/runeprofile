@@ -38,4 +38,5 @@ const Main = Layer.effectDiscard(
   ]),
 );
 
-Layer.launch(Main).pipe(Effect.runFork);
+// In a task of its own: the code itself keeps a slow phone busy long enough.
+Effect.yieldNow.pipe(Effect.andThen(Layer.launch(Main)), Effect.runFork);

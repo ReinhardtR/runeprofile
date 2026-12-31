@@ -38,6 +38,8 @@ export class Models extends Context.Service<
       );
 
       const modelOf = Effect.fnUntraced(function* (path: string) {
+        // Not while the page is still starting.
+        yield* Effect.yieldNow;
         const response = yield* http.get(`${url}/profiles/models/${path}`);
         if (response.status === 204 || response.status === 404) {
           return Option.none<ArrayBuffer>();
