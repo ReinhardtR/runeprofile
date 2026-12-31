@@ -78,6 +78,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         " command, the bot stores:",
       ),
       Table(h, {
+        label: "Discord bot data",
         headers: ["Data", "Why it is stored"],
         children: [
           h.tr.children(

@@ -110,6 +110,10 @@ const DriveScrollbar = Mount.make(
   }),
 );
 
+/** Lets the keyboard scroll something that has nothing to focus in it. */
+export const reachable = (label: string) =>
+  ({ role: "group", "aria-label": label, tabindex: "0" }) as const;
+
 /**
  * A native scroll container with the in-game scrollbar drawn beside it. The
  * scrollbar is always there, so the layout stays the same whatever the content;
@@ -118,6 +122,11 @@ const DriveScrollbar = Mount.make(
 export const ScrollArea = <M, C extends View.Children<M>>(
   h: Html.H<M>,
   options: {
+    /**
+     * For content without links or buttons. In Safari only those take the
+     * keyboard somewhere, so it stops at the area itself then.
+     */
+    readonly label?: string;
     readonly class?: string;
     readonly contentClass?: string;
     readonly children: C;
@@ -133,6 +142,7 @@ export const ScrollArea = <M, C extends View.Children<M>>(
           options.contentClass,
         )
         .attr("data-scroll", "content")
+        .attrs(options.label === undefined ? {} : reachable(options.label))
         .children(options.children),
       // Mouse affordances only: the content itself scrolls natively by wheel,
       // touch and keyboard, so none of this is announced or tabbable.

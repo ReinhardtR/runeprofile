@@ -147,7 +147,7 @@
     filter: brightness(1.2);
   }
 
-  :is(.osrs-button, .osrs-plate):focus-visible {
+  :is(.osrs-button, .osrs-plate, .osrs-scroll-content):focus-visible {
     outline: 1px solid var(--osrs-orange);
     outline-offset: -1px;
   }

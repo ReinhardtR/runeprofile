@@ -47,6 +47,7 @@ export const QuestList = <M>(h: Html.H<M>, progress: Profile["quests"]) => {
         h.span(`${finished.length}/${quests.length}`),
       ),
     ScrollArea(h, {
+      label: "Quests",
       class: "min-h-0 rounded-xs border-2 border-osrs-groove",
       contentClass: "flex flex-col gap-y-4 p-1.5",
       children: SECTIONS.map(({ type, label }) =>

@@ -52,6 +52,7 @@ export const AchievementDiaries = <M>(
   progress: Profile["achievementDiaryTiers"],
 ) =>
   ScrollArea(h, {
+    label: "Achievement diaries",
     class: "h-full border-2 border-osrs-groove",
     contentClass: "flex flex-col gap-y-0.5 p-1 text-lg leading-tight",
     children: toAreas(progress).map((area) =>
