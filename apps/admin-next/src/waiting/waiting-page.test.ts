@@ -264,8 +264,8 @@ describe("the front page", () => {
 });
 
 describe("doing the same to all of them", () => {
-  const start = button("Give 3 free names");
-  const confirm = button("Yes, give 3 free names");
+  const start = button("Give free names");
+  const confirm = button("Give 3 names");
 
   it.effect("goes one by one, and says who was left out and why", () =>
     withApp(
@@ -280,6 +280,7 @@ describe("doing the same to all of them", () => {
         Effect.gen(function* () {
           yield* play.click(start);
           assert.deepStrictEqual(done(), []);
+          yield* soon;
           yield* play.click(confirm);
           yield* soon;
           assert.deepStrictEqual(
@@ -319,6 +320,7 @@ describe("doing the same to all of them", () => {
       ({ play }) =>
         Effect.gen(function* () {
           yield* play.click(start);
+          yield* soon;
           yield* play.click(confirm);
           yield* soon;
           yield* play
@@ -339,6 +341,7 @@ describe("doing the same to all of them", () => {
       ({ done, play }) =>
         Effect.gen(function* () {
           yield* play.click(start);
+          yield* soon;
           yield* play.click(confirm);
           yield* play.click(button("Stop"));
           yield* play.expect(button("Stop")).toBeDisabled();
