@@ -8,7 +8,7 @@ import { nextTurn } from "../browser/in-turn.ts";
 import { observeSize } from "../browser/observe.ts";
 import * as Cosmetics from "../supporter/cosmetics.ts";
 
-const DrawFrame = Mount.make(
+export const DrawFrame = Mount.make(
   "DrawFrame",
   { args: { theme: Cosmetics.PanelTheme, seed: Schema.String } },
   Effect.fnUntraced(
@@ -16,7 +16,7 @@ const DrawFrame = Mount.make(
       const panel = canvas.parentElement;
       if (!panel) return yield* Effect.never;
 
-      const { drawPanelFrame } = yield* Effect.promise(
+      const { drawPanelFrame } = yield* Effect.tryPromise(
         () => import("../supporter/panel-frames/draw.ts"),
       );
       // Drawing them all at once blocks a slow phone for 0.1 s.
@@ -51,11 +51,12 @@ const DrawFrame = Mount.make(
     },
     // Without a canvas the panel has its default frame.
     (effect, canvas) =>
-      Effect.onError(effect, () =>
-        Effect.sync(() => {
-          canvas.className = "hidden";
-        }),
-      ),
+      Effect.catchCause(effect, (cause) => {
+        canvas.className = "hidden";
+        return Effect.logWarning("Showing the default frame", cause).pipe(
+          Effect.andThen(Effect.never),
+        );
+      }),
   ),
 );
 

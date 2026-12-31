@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 import { AlertBanner } from "./alerts/alert-banner.ts";
 import { GetItemAtlas } from "./api/item-atlas.ts";
 import { SiteClient } from "./api/site-client.ts";
+import { brokenPage, page } from "./browser/page.ts";
 import { GetClan, GetClanMoments } from "./clan/queries.ts";
 import {
   GetGroup,
@@ -21,45 +22,45 @@ import { PlayerSearch } from "./search/player-search.ts";
 import { SearchLauncher } from "./search/search-launcher.ts";
 import { settings } from "./settings/flags.ts";
 
-const HomePage = Component.lazy("HomePage", () =>
+const HomePage = page("HomePage", () =>
   import("./home/home-page.ts").then((module) => module.HomePage),
 );
-const ProfilePage = Component.lazy("ProfilePage", () =>
+const ProfilePage = page("ProfilePage", () =>
   import("./profile/profile-page.ts").then((module) => module.ProfilePage),
 );
 
-const GuidePage = Component.lazy("GuidePage", () =>
+const GuidePage = page("GuidePage", () =>
   import("./info/guide-page.ts").then((module) => module.GuidePage),
 );
-const DiscordBotPage = Component.lazy("DiscordBotPage", () =>
+const DiscordBotPage = page("DiscordBotPage", () =>
   import("./info/discord-bot-page.ts").then((module) => module.DiscordBotPage),
 );
-const AliasesPage = Component.lazy("AliasesPage", () =>
+const AliasesPage = page("AliasesPage", () =>
   import("./info/aliases-page.ts").then((module) => module.AliasesPage),
 );
-const ClanPage = Component.lazy("ClanPage", () =>
+const ClanPage = page("ClanPage", () =>
   import("./clan/clan-page.ts").then((module) => module.ClanPage),
 );
-const GroupPage = Component.lazy("GroupPage", () =>
+const GroupPage = page("GroupPage", () =>
   import("./group/group-page.ts").then((module) => module.GroupPage),
 );
-const ProgressPage = Component.lazy("ProgressPage", () =>
+const ProgressPage = page("ProgressPage", () =>
   import("./progress/progress-page.ts").then((module) => module.ProgressPage),
 );
-const CustomizePage = Component.lazy("CustomizePage", () =>
+const CustomizePage = page("CustomizePage", () =>
   import("./customize/customize-page.ts").then(
     (module) => module.CustomizePage,
   ),
 );
-const CustomizeClanPage = Component.lazy("CustomizeClanPage", () =>
+const CustomizeClanPage = page("CustomizeClanPage", () =>
   import("./customize/customize-clan-page.ts").then(
     (module) => module.CustomizeClanPage,
   ),
 );
-const TermsPage = Component.lazy("TermsPage", () =>
+const TermsPage = page("TermsPage", () =>
   import("./legal/terms-page.ts").then((module) => module.TermsPage),
 );
-const PrivacyPage = Component.lazy("PrivacyPage", () =>
+const PrivacyPage = page("PrivacyPage", () =>
   import("./legal/privacy-page.ts").then((module) => module.PrivacyPage),
 );
 
@@ -112,35 +113,48 @@ export const App = Html.component({
       }),
     ],
     head: () => siteHead,
-    view: (h, { route }) =>
-      h.div.children(
+    view: (h, { route }) => {
+      const fallback = brokenPage(h);
+      return h.div.children(
         AlertBanner(h, {}),
         AppRoute.match(route, {
-          Home: () => HomePage(h, { key: "home" }),
+          Home: () => HomePage(h, { key: "home", fallback }),
           Profile: (route) =>
             ProfilePage(h, {
               key: AppRoute.printPath(route),
               props: { route },
+              fallback,
             }),
-          Guide: () => GuidePage(h, { key: "guide" }),
-          DiscordBot: () => DiscordBotPage(h, { key: "discord-bot" }),
-          Aliases: () => AliasesPage(h, { key: "aliases" }),
-          Terms: () => TermsPage(h, { key: "terms" }),
-          Privacy: () => PrivacyPage(h, { key: "privacy" }),
-          Customize: () => CustomizePage(h, { key: "customize" }),
-          CustomizeClan: () => CustomizeClanPage(h, { key: "customize-clan" }),
+          Guide: () => GuidePage(h, { key: "guide", fallback }),
+          DiscordBot: () => DiscordBotPage(h, { key: "discord-bot", fallback }),
+          Aliases: () => AliasesPage(h, { key: "aliases", fallback }),
+          Terms: () => TermsPage(h, { key: "terms", fallback }),
+          Privacy: () => PrivacyPage(h, { key: "privacy", fallback }),
+          Customize: () => CustomizePage(h, { key: "customize", fallback }),
+          CustomizeClan: () =>
+            CustomizeClanPage(h, { key: "customize-clan", fallback }),
           Clan: (route) =>
-            ClanPage(h, { key: AppRoute.printPath(route), props: { route } }),
+            ClanPage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+              fallback,
+            }),
           Group: (route) =>
-            GroupPage(h, { key: AppRoute.printPath(route), props: { route } }),
+            GroupPage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+              fallback,
+            }),
           Progress: (route) =>
             ProgressPage(h, {
               key: AppRoute.printPath(route),
               props: { route },
+              fallback,
             }),
           NotFound: () => PageNotFound(h),
         }),
         SearchLauncher(h, {}),
-      ),
+      );
+    },
   })
   .pipe(Component.provide([PlayerSearch, pageQueries, settings]));

@@ -1,0 +1,41 @@
+import { Cause, Data, Effect } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Component, Mount } from "effect/ui";
+import type { Html } from "effect/ui/html";
+
+import { ErrorPage } from "../layout/error-page.ts";
+
+class CodeMissing extends Data.TaggedError("CodeMissing")<{
+  readonly cause: unknown;
+}> {}
+
+/** Heard by the script in `index.html`, which reloads at most once a minute. */
+export const ReloadForCode = Mount.make("ReloadForCode", {}, () =>
+  Effect.sync(() => window.dispatchEvent(new Event("code-missing"))).pipe(
+    Effect.andThen(Effect.never),
+  ),
+);
+
+/** A page whose code is loaded when someone goes there. */
+export const page = <const C extends Component.Mountable.Any>(
+  name: string,
+  load: () => Promise<C>,
+) =>
+  Component.lazy(name, () =>
+    load().catch((cause: unknown) => {
+      throw new CodeMissing({ cause });
+    }),
+  );
+
+/**
+ * What stands in for a page that can't be shown. A tab that was open during a
+ * deploy asks for code that is gone, and gets the new code by reloading.
+ */
+export const brokenPage =
+  <M>(h: Html.H<M>) =>
+  (result: Component.Lazy.Result) => {
+    if (!AsyncResult.isFailure(result)) return h.div;
+    return Cause.squash(result.cause) instanceof CodeMissing
+      ? h.div.onMount(ReloadForCode()).children(ErrorPage(h))
+      : ErrorPage(h);
+  };

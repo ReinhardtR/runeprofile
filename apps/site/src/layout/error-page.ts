@@ -5,7 +5,11 @@ import { DISCORD_INVITE_URL, newTab } from "../components/external-links.ts";
 import { HomeLink } from "./home-link.ts";
 import { markStatus } from "./page-status.ts";
 
-/** For unexpected errors. What went wrong isn't shown to the player. */
+/**
+ * For unexpected errors. What went wrong isn't shown to the player. Both links
+ * load a page anew: nothing in here runs when the root failed (Effect bug
+ * 12454).
+ */
 export const ErrorPage = <M>(h: Html.H<M>) =>
   markStatus(h, 500)
     .class(
@@ -25,7 +29,7 @@ export const ErrorPage = <M>(h: Html.H<M>) =>
           .children("Discord"),
         ".",
       ),
-      HomeLink(h),
+      HomeLink(h).attr("rel", "external"),
       h.a
         .attrs({ href: "", rel: "external" })
         .class(buttonClass({ variant: "ghost" }))

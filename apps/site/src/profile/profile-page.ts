@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -17,7 +17,7 @@ import {
   GetHiscores,
   GetProfile,
   ListActivities,
-  isUsername,
+  playerIn,
 } from "./queries.ts";
 import { SideRail } from "./side-rail/side-rail.ts";
 
@@ -31,10 +31,10 @@ export const ProfilePage = Html.component({
   queries: {
     profile: {
       query: GetProfile,
-      args: ({ props }) => {
-        const { username } = props.route.params;
-        return isUsername(username) ? { params: { username } } : undefined;
-      },
+      args: ({ props }) =>
+        Option.getOrUndefined(
+          Option.map(playerIn(props.route.params), (params) => ({ params })),
+        ),
       // Otherwise every tab the player opens saves the profile in history.
       restore: false,
     },
@@ -58,7 +58,7 @@ export const ProfilePage = Html.component({
     view: (h) => {
       const { params, search } = h.props.route;
       const { username } = params;
-      if (!isUsername(username)) {
+      if (Option.isNone(playerIn(params))) {
         return PlayerNotFound(h, { username });
       }
       return AsyncResult.builder(h.queries.profile)

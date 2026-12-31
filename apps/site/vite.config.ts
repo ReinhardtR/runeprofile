@@ -50,6 +50,17 @@ const serverOnly: Plugin = {
   },
 };
 
+/** Fails the build when it isn't one for production, see Effect issue 11411. */
+const noDevChecks: Plugin = {
+  name: "no-dev-checks",
+  apply: "build",
+  load(id) {
+    if (/\/effect\/.*\/(dev|hot)On\./.test(id)) {
+      this.error("Effect's checks for development would be shipped");
+    }
+  },
+};
+
 /**
  * Tells the page where the devtools are. They do so themselves too, but only
  * once they run, and Cloudflare's plugin has read the document by then.
@@ -78,6 +89,7 @@ export default defineConfig({
     tailwindcss(),
     pagePreloads,
     serverOnly,
+    noDevChecks,
     devtoolsAddress,
     DevToolsVite.plugin({
       port: Number(DEVTOOLS_PORT),

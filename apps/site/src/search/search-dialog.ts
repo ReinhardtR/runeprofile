@@ -12,7 +12,6 @@ import { pickable, pickedName } from "../components/pickable.ts";
 import { AppRoute } from "../routes.ts";
 import { BadgeImage, badgeSpace } from "../supporter/badge-image.ts";
 import { StyledName } from "../supporter/styled-name.ts";
-import { HoldPage } from "./hold-page.ts";
 import { PlayerSearch, PlayerSearchMessage } from "./player-search.ts";
 import { SearchPlayers } from "./search-players.ts";
 
@@ -97,10 +96,9 @@ export const SearchDialog = Html.component({
                 ),
               dialog
                 .popup(h.div)
-                .onMount(HoldPage())
                 .attr("aria-label", "Search for a player")
                 .class(
-                  "fixed left-1/2 top-1/2 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-hidden border bg-popover text-popover-foreground shadow-lg duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:rounded-lg",
+                  "holds-page fixed left-1/2 top-1/2 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-hidden border bg-popover text-popover-foreground shadow-lg duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:rounded-lg",
                 )
                 .children(
                   Autocomplete(h, {

@@ -1,6 +1,12 @@
+import { Schema } from "effect";
 import { UiHttpApi } from "effect/ui";
 
+import { GroupName } from "@runeprofile/contract/site/groups";
+
 import { fromSite } from "../api/site-client.ts";
+
+/** Whether a group could have it. */
+export const isGroupName = Schema.is(GroupName);
 
 export class GetGroup extends UiHttpApi.QueryService<GetGroup>()("GetGroup", {
   ...fromSite,

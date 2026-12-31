@@ -42,7 +42,7 @@ const drawPortrait = Effect.fnUntraced(function* (
   const [bytes, { parseModel, renderScene }] = yield* Effect.all(
     [
       loadBytes(username),
-      Effect.promise(() => import("@runeprofile/model-renderer/rasterizer")),
+      Effect.tryPromise(() => import("@runeprofile/model-renderer/rasterizer")),
     ],
     { concurrency: "unbounded" },
   );
@@ -78,12 +78,14 @@ const drawPortrait = Effect.fnUntraced(function* (
   });
 });
 
-const DrawPortrait = Mount.make(
+export const DrawPortrait = Mount.make(
   "DrawPortrait",
   { args: PortraitArgs },
   (canvas: HTMLCanvasElement, args) =>
     drawPortrait(canvas, args).pipe(
-      Effect.catch((error) => Effect.logWarning("Showing no portrait", error)),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Showing no portrait", cause),
+      ),
       Effect.andThen(Effect.never),
     ),
 );
