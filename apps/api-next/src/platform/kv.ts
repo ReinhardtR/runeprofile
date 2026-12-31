@@ -28,6 +28,14 @@ interface PutOptions {
   readonly expiresIn?: Duration.Input;
 }
 
+interface GetOptions {
+  /**
+   * How long Cloudflare may give what it read before. A minute without it, and
+   * it can't be less than half of that.
+   */
+  readonly maxAge?: Duration.Input;
+}
+
 /** Cloudflare's key-value storage. A change can take a minute to arrive. */
 export class Kv extends Context.Service<
   Kv,
@@ -36,6 +44,7 @@ export class Kv extends Context.Service<
     readonly get: <A, I>(
       key: string,
       schema: Schema.Codec<A, I>,
+      options?: GetOptions,
     ) => Effect.Effect<Option.Option<A>, KvError>;
     readonly put: <A, I>(
       key: string,
@@ -68,8 +77,12 @@ export class Kv extends Context.Service<
         catch: (cause) => new KvError({ cause }),
       });
 
-    const read = (key: string) =>
-      attempt(() => kv.get(key)).pipe(
+    const read = (key: string, { maxAge }: GetOptions = {}) =>
+      attempt(() =>
+        maxAge === undefined
+          ? kv.get(key)
+          : kv.get(key, { cacheTtl: Duration.toSeconds(maxAge) }),
+      ).pipe(
         Effect.timeout(READ_LIMIT),
         Effect.catchTag("TimeoutError", (cause) =>
           Effect.fail(new KvError({ cause })),
@@ -91,9 +104,10 @@ export class Kv extends Context.Service<
       get: Effect.fn("Kv.get")(function* <A, I>(
         key: string,
         schema: Schema.Codec<A, I>,
+        options?: GetOptions,
       ) {
         return Option.flatMap(
-          Option.fromNullOr(yield* read(key)),
+          Option.fromNullOr(yield* read(key, options)),
           Schema.decodeUnknownOption(Schema.fromJsonString(schema)),
         );
       }),
