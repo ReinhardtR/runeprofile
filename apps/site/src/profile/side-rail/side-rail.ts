@@ -1,5 +1,5 @@
 import hiscoresIcon from "#assets/icons/hiscores.png";
-import logo from "#assets/misc/logo.png";
+import logo from "#assets/misc/logo.webp";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";

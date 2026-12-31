@@ -1,7 +1,7 @@
 import levelUpCard from "#assets/discord-cards/level-up.webp";
 import questCard from "#assets/discord-cards/quest.webp";
 import valuableDropCard from "#assets/discord-cards/valuable-drop.webp";
-import logo from "#assets/misc/logo.png";
+import logo from "#assets/misc/logo.webp";
 import { Array, Predicate } from "effect";
 import type { Html } from "effect/ui/html";
 

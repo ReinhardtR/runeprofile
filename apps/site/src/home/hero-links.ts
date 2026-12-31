@@ -1,4 +1,4 @@
-import runeLiteLogo from "#assets/misc/runelite-logo.png";
+import runeLiteLogo from "#assets/misc/runelite-logo.webp";
 import type { Html } from "effect/ui/html";
 
 import { PATREON_URL, newTab } from "../components/external-links.ts";

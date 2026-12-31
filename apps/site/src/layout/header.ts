@@ -1,4 +1,4 @@
-import logo from "#assets/misc/logo.png";
+import logo from "#assets/misc/logo.webp";
 import { Effect, Schema, Stream } from "effect";
 import { Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
