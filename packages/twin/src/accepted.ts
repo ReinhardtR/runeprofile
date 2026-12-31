@@ -104,12 +104,6 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
 
   // Reads
   {
-    reason: "A number with spaces around it is refused",
-    kind: /^strange (question|name), /,
-    path: /[/=]%20/,
-    what: /^(status: (200|404) -> 400|header\.cache-control: .* -> nothing|body\.)/,
-  },
-  {
     reason: "A body that isn't JSON is the asker's mistake, not ours",
     kind: /^(batch|link), (not JSON|empty)$/,
     what: /^(status: 500 -> 400|body\.|errors in the log: 1 -> 0 )/,

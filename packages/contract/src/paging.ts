@@ -1,9 +1,20 @@
-import { DateTime, Effect, Schema, SchemaGetter } from "effect";
+import {
+  DateTime,
+  Effect,
+  Schema,
+  SchemaGetter,
+  SchemaTransformation,
+} from "effect";
 
 import { ActivityType } from "@runeprofile/domain/activity";
 
 export const Direction = Schema.Literals(["next", "prev"]);
 export type Direction = typeof Direction.Type;
+
+/** The public API has always read " 5" and "5." as 5, Effect refuses them. */
+export const WholeNumberParam = Schema.String.pipe(
+  Schema.decodeTo(Schema.Int, SchemaTransformation.numberFromString),
+);
 
 /** What to ask for a page. The cursor comes from the page before or after. */
 export const pageQuery = (limit: {
@@ -14,7 +25,7 @@ export const pageQuery = (limit: {
   direction: Direction.pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed("next" as const)),
   ),
-  limit: Schema.Int.check(
+  limit: WholeNumberParam.check(
     Schema.isBetween({ minimum: 1, maximum: limit.max }),
   ).pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(limit.default))),
 });
