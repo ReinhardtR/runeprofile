@@ -1,3 +1,4 @@
+import { Cause } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { MessageLog } from "effect/ui";
 import { TestHost } from "effect/ui/testing";
@@ -21,18 +22,32 @@ const shorten = (line: string) =>
     "…",
   );
 
-/** Whether it worked. Effect wraps that and leaves it out of the timeline. */
+/** Effect wraps this and leaves it out of the timeline. */
 const answerOf = ({ result }: MessageLog.QueryChanged) =>
   Object.values(Object(result))
     .map((inside) => Reflect.get(Object(inside), "result"))
-    .find(AsyncResult.isAsyncResult)?._tag;
+    .find(AsyncResult.isAsyncResult);
+
+/** Queries with an answer that isn't what the contract says. */
+export const misfits = (log: ReadonlyArray<MessageLog.Entry>) => {
+  const names = log.flatMap((entry) => {
+    if (entry._tag !== "QueryChanged") return [];
+    const answer = answerOf(entry);
+    if (!answer || !AsyncResult.isFailure(answer)) return [];
+    const error: unknown = Cause.squash(answer.cause);
+    return Reflect.get(Object(error), "kind") === "SchemaError"
+      ? [entry.name]
+      : [];
+  });
+  return [...new Set(names)];
+};
 
 /** What happened last, without what every render does. */
 export const shortTimeline = (log: ReadonlyArray<MessageLog.Entry>) => {
   const answers = new Map<string, string>();
   for (const entry of log) {
     if (entry._tag !== "QueryChanged") continue;
-    answers.set(`#${entry.seq}`, ` ${entry.name}: ${answerOf(entry)}`);
+    answers.set(`#${entry.seq}`, ` ${entry.name}: ${answerOf(entry)?._tag}`);
   }
   const lines = TestHost.formatTimeline(
     log.filter(({ _tag }) => TOLD.has(_tag)),

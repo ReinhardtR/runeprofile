@@ -4,7 +4,7 @@ import { type Locator, TestHost } from "effect/ui/testing";
 import { vi } from "vitest";
 
 import { problemsIn } from "./problems.ts";
-import { shortTimeline } from "./timeline.ts";
+import { misfits, shortTimeline } from "./timeline.ts";
 
 /** What someone does, or what they wait for. The view can be another after it. */
 const STEPS =
@@ -75,7 +75,13 @@ vi.mock("effect/ui/html/testing", async (load) => {
       const host = yield* TestHost.TestHost;
       const { root } = play;
       const checkAll = () =>
-        failOn(lookAt(root.container, host.pending().length === 0));
+        failOn([
+          ...misfits(root.log()).map(
+            (name) =>
+              `the answer to \`${name}\` isn't what the contract says, so this only shows what a broken API does`,
+          ),
+          ...lookAt(root.container, host.pending().length === 0),
+        ]);
       yield* Effect.addFinalizer((exit) =>
         Effect.sync(() => {
           if (Exit.isSuccess(exit)) return checkAll();

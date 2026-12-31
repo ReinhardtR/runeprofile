@@ -12,7 +12,12 @@ const answering = (answer: unknown) =>
   queriesOn(Layer.mergeAll(ListClanActivities.layer, GetItemAtlas.layer), {
     "/clans/The%20Pax/activities": answer,
   });
-const page = { nextCursor: null, prevCursor: null, hasMore: false };
+const page = {
+  nextCursor: null,
+  prevCursor: null,
+  hasMore: false,
+  hasPrev: false,
+};
 
 export const FeedCases = Case.make(Feed, {
   /** More on a day than fits in a row. */

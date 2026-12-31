@@ -1,9 +1,14 @@
 import { assert, layer } from "@effect/vitest";
-import { Cause, Effect, Exit, Schema } from "effect";
-import { UiSchema, type View } from "effect/ui";
+import { Cause, Effect, Exit, Layer, Schema } from "effect";
+import { Component, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlPlay, HtmlScene } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
+
+import { GetItemAtlas } from "../api/item-atlas.ts";
+import { ActivityFeed } from "../profile/activities/activity-feed.ts";
+import { ListActivities } from "../profile/queries.ts";
+import { queriesOn } from "./fake-api.ts";
 
 const Message = UiSchema.TaggedEnum({ Toggled: {} });
 type Message = typeof Message.Type;
@@ -83,6 +88,26 @@ layer(TestHost.layer(), { buildPerTest: true })("every step", (it) => {
         {},
       );
       yield* play.click("Open");
+    }),
+  );
+
+  it.effect("finds a made-up answer the API would never give", () =>
+    Effect.gen(function* () {
+      const Feed = ActivityFeed.pipe(
+        Component.provide(
+          queriesOn(Layer.mergeAll(ListActivities.layer, GetItemAtlas.layer), {
+            "/profiles/Example/activities": { activities: [] },
+          }),
+        ),
+      );
+      const exit = yield* HtmlPlay.make(Feed, { username: "Example" }).pipe(
+        Effect.scoped,
+        Effect.exit,
+      );
+      assert.include(
+        Exit.isFailure(exit) && Cause.pretty(exit.cause),
+        "the answer to `activities` isn't what the contract says",
+      );
     }),
   );
 

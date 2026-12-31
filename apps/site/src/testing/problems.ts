@@ -24,6 +24,9 @@ const KNOWN = [
   // Each list of icons and colors starts with one: customize/choices.ts.
   'a small screen shows more than one button "None"',
   'a large screen shows more than one button "None"',
+  // Each player's day in the feed of a clan: clan/player-day.ts.
+  'a small screen shows more than one button "Show 4 more"',
+  'a large screen shows more than one button "Show 4 more"',
 ];
 
 const describe = (node: Node) =>
