@@ -43,8 +43,11 @@ const GroupNotFound = <M>(h: Html.H<M>) =>
       h.br,
       "Make sure group members have updated their profiles using the plugin.",
       h.br,
-      "If needed you can follow the guide ",
-      h.a.attr("href", AppRoute.Guide.href()).class(linkClass).children("here"),
+      "If needed you can follow ",
+      h.a
+        .attr("href", AppRoute.Guide.href())
+        .class(linkClass)
+        .children("the guide"),
       ".",
     ),
     actions: HomeLink(h),
@@ -62,9 +65,11 @@ const Title = <M>(h: Html.H<M>, { name, members }: Group) => {
           src: accountTypeIcon(accountType.key),
           alt: accountType.name,
           size: 28,
-          class: "drop-shadow-game",
+          class: "shrink-0 drop-shadow-game",
         }),
-      h.h1.class("text-page text-mark").children(name),
+      h.h1
+        .class("min-w-0 text-page text-mark [overflow-wrap:anywhere]")
+        .children(name),
     ),
     h.p
       .class("text-muted-foreground")

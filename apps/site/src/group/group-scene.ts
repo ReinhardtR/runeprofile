@@ -96,7 +96,7 @@ export const GroupScene = Html.component({
               .key(username)
               .attr("href", AppRoute.Profile.href({ params: { username } }))
               .class(
-                "flex cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-control border border-border bg-background/80 px-3 py-1.5 font-runescape text-game font-bold solid-text-shadow hover:underline",
+                "flex shrink-0 cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-control border border-border bg-background/80 px-3 py-1.5 font-runescape text-game font-bold solid-text-shadow hover:underline",
               )
               .style({ transform: `translateX(${shift}%)` })
               .children(
