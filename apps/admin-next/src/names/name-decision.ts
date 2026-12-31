@@ -10,6 +10,7 @@ import { withCommas } from "@runeprofile/ui/numbers";
 import { Tag, type TagColor } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
+import { CopyName } from "../components/copy-name.ts";
 import { HiscoresLink } from "../components/hiscores-link.ts";
 import { problemOf } from "../components/loaded.ts";
 import { Person } from "../components/person.ts";
@@ -124,7 +125,12 @@ export const NameDecision = Html.component({
                 .key("holder")
                 .class("flex flex-col items-start gap-3")
                 .children(
-                  Person(h, holder),
+                  h.div
+                    .class("flex items-center gap-1")
+                    .children(
+                      Person(h, holder),
+                      CopyName(h, { key: "holder", player: holder }),
+                    ),
                   factsOf(
                     "holder",
                     TimeAgo(
@@ -141,7 +147,12 @@ export const NameDecision = Html.component({
           .class(boxClass, "flex flex-col items-start gap-3")
           .children(
             h.h3.class("text-title").children("Wants it"),
-            Person(h, h.props),
+            h.div
+              .class("flex items-center gap-1")
+              .children(
+                Person(h, h.props),
+                CopyName(h, { key: "claimant", player: h.props }),
+              ),
             factsOf("claimant", TimeAgo(h, updatedAt)),
           ),
       ),
