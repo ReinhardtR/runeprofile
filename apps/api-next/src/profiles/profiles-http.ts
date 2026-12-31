@@ -8,7 +8,7 @@ import { Activities, type FeedItem } from "../activities/activities.ts";
 import { HiscoreChecks } from "../hiscores/hiscore-checks.ts";
 import type { Page } from "../paging/page.ts";
 import { runInBackground } from "../platform/background.ts";
-import { addToLog } from "../platform/request-log.ts";
+import { addAccountToLog, addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { Profiles } from "./profiles.ts";
 
@@ -89,7 +89,7 @@ export const ProfilesHttp = HttpApiBuilder.group(
       }),
 
       account: Effect.fnUntraced(function* ({ params: { id } }) {
-        yield* addToLog({ account_id: id });
+        yield* addAccountToLog(id);
         return yield* profiles.accountInfo(id);
       }),
 
@@ -97,7 +97,7 @@ export const ProfilesHttp = HttpApiBuilder.group(
         params: { id },
         query,
       }) {
-        yield* addToLog({ account_id: id });
+        yield* addAccountToLog(id);
         return toActivities(
           yield* activities.ofAccount(id, { ...query, ...NEWEST_FIRST }),
         );
