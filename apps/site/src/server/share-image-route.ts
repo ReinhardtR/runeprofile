@@ -65,4 +65,4 @@ export const shareImageRoute = HttpRouter.use(
       ),
     );
   }),
-).pipe(Layer.provide([Models.layer, SiteClient.layer]));
+).pipe(Layer.provide([Models.layerWithoutCache, SiteClient.layer]));

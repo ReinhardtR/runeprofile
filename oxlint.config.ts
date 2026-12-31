@@ -16,6 +16,20 @@ const EDGES = [
 const BLOCKED_STORAGE =
   "A browser can block or fill it up, and then this throws. Only src/browser/storage.ts may touch it.";
 
+const SHARED_WORK =
+  "On Cloudflare a request can't wait for what another one started. Fine in what only the browser runs.";
+
+/** All of these let several fibers wait for the same work. */
+const SHARES_WORK = [
+  ["Cache", "make"],
+  ["Cache", "makeWith"],
+  ["ScopedCache", "make"],
+  ["ScopedCache", "makeWith"],
+  ["Effect", "cached"],
+  ["Effect", "cachedWithTTL"],
+  ["Effect", "cachedInvalidateWithTTL"],
+].map(([object, property]) => ({ object, property, message: SHARED_WORK }));
+
 export default defineConfig({
   extends: [recommended],
   // The old code, until it is deleted.
@@ -116,6 +130,7 @@ export default defineConfig({
             message:
               "The server has to load every part before its first visitor. Use `page` or `lazyPart` of src/browser.",
           },
+          ...SHARES_WORK,
         ],
       },
     },

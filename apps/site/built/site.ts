@@ -64,8 +64,12 @@ export const freshSite = Effect.fnUntraced(function* (other: Answers = {}) {
   return {
     logged,
     get: (path: string) =>
-      Effect.promise(() =>
-        site.dispatchFetch(`https://site.test${path}`, { redirect: "manual" }),
-      ),
+      Effect.promise(async () => {
+        const url = `https://site.test${path}`;
+        const response = await site.dispatchFetch(url, { redirect: "manual" });
+        const { status, headers } = response;
+        // The worker only stops once every answer is read.
+        return { status, headers, body: await response.text() };
+      }),
   };
 });
