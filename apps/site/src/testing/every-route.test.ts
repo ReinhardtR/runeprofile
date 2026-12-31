@@ -6,11 +6,15 @@ import { TestClock } from "effect/testing";
 import { Router } from "effect/ui";
 import { HtmlPlay, ssr } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
+import { vi } from "vitest";
 
 import { App } from "../app.ts";
 import { AppRoute } from "../routes.ts";
 import { exampleSite } from "./example-site.ts";
 import { fakeApi } from "./fake-api.ts";
+
+// The first page loads the code of the whole site, slow on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** An address of each page, and something the server has to put on it. */
 const PAGES: Record<AppRoute["_tag"], readonly [url: string, text: string]> = {

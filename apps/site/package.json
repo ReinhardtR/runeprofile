@@ -13,7 +13,7 @@
     "trace": "node scripts/trace.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:timings": "for flush in first last 1 2 3; do echo EFFECT_UI_TEST_FLUSH=$flush; EFFECT_UI_TEST_FLUSH=$flush vitest run || exit 1; done"
+    "test:timings": "for flush in first last 1 2 3; do echo EFFECT_UI_TEST_FLUSH=$flush; EFFECT_UI_TEST_FLUSH=$flush vitest run --maxWorkers=2 || exit 1; done"
   },
   "dependencies": {
     "@runeprofile/contract": "workspace:*",
