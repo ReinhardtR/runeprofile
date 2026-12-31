@@ -4,7 +4,7 @@ import { CLAN_LINKS, CLAN_LINK_KINDS } from "@runeprofile/runescape/clan-page";
 import { boxClass } from "@runeprofile/ui/box";
 import { linkClass } from "@runeprofile/ui/button";
 import { Facts } from "@runeprofile/ui/facts";
-import { WarningIcon } from "@runeprofile/ui/icons";
+import { Note } from "@runeprofile/ui/note";
 import { plural } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
@@ -90,17 +90,10 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
       ...linksOf(h, page),
     ]),
     notices.length > 0 &&
-      h.div
-        .key("notices")
-        .class(
-          "flex items-start gap-3 rounded-box border border-warning/30 bg-warning/10 px-4 py-3",
-        )
-        .children(
-          WarningIcon(h).class("mt-0.5 size-4 shrink-0 text-warning"),
-          h.div.children(
-            notices.map((notice) => h.p.key(notice).children(notice)),
-          ),
-        ),
+      Note(h, {
+        variant: "warning",
+        children: notices.map((notice) => h.p.key(notice).children(notice)),
+      }).key("notices"),
     h.div.class("flex flex-wrap items-center gap-2").children(
       status === "pending" &&
         ApproveButton(h, { key: `approve ${accountId}`, props: seen }),

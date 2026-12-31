@@ -25,6 +25,13 @@ const LAYER_STORAGE = {
 const SHARED_WORK =
   "On Cloudflare a request can't wait for what another one started. Fine in what only the browser runs.";
 
+/** They look like the game, or like Discord. */
+const OWN_LOOK = [
+  "apps/site/src/{profile,collection-log}/**",
+  "apps/site/src/components/{game-select,progress-bar}.ts",
+  "apps/site/src/info/discord-bot-page.ts",
+];
+
 /** All of these let several fibers wait for the same work. */
 const SHARES_WORK = [
   ["Cache", "make"],
@@ -149,6 +156,11 @@ export default defineConfig({
           ...SHARES_WORK,
         ],
       },
+    },
+    {
+      files: ["apps/site/src/**", "apps/admin-next/src/**"],
+      excludeFiles: OWN_LOOK,
+      rules: { "runeprofile/only-theme-look": "error" },
     },
     {
       files: ["apps/site/src/browser/{storage,lazy-part}.ts"],
