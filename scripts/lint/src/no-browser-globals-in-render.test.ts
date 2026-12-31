@@ -42,6 +42,10 @@ new RuleTester().run("no-browser-globals-in-render", noBrowserGlobalsInRender, {
         `,
     },
     {
+      name: "in a function that is handed over while the file loads",
+      code: `const store = storedIn(() => localStorage);`,
+    },
+    {
       name: "names of our own",
       code: `
           import { document } from "virtual:document";

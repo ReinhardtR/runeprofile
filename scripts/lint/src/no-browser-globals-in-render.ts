@@ -40,6 +40,7 @@ export const noBrowserGlobalsInRender = defineRule({
     /** Where it runs, if that is while a page is drawn. */
     const renderOf = (node: ESTree.Node): string | undefined => {
       let inner = node;
+      let isInFunction = false;
       for (let at = node.parent; at; inner = at, at = at.parent) {
         if (at.type === "CallExpression" && inner !== at.callee) {
           const first = chainOf(at).at(-1)?.object;
@@ -53,9 +54,10 @@ export const noBrowserGlobalsInRender = defineRule({
           const [h] = at.params;
           if (h?.type === "Identifier" && h.name === "h") return "a view";
           if (!isPartOfOther(at)) return undefined;
+          isInFunction = true;
         }
       }
-      return isTested(node) ? undefined : "the file itself";
+      return isInFunction || isTested(node) ? undefined : "the file itself";
     };
 
     const check = ({ identifier }: Reference) => {
