@@ -30,3 +30,4 @@ bucket delete alice-pet
 bucket delete clan-images/10000000-0000-4000-8000-000000000001.png
 bucket delete clan-images/10000000-0000-4000-8000-000000000002.jpg
 kv delete diff:<id of alice>
+kv delete item-discrepancy:<id of alice>

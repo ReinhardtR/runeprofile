@@ -40,6 +40,7 @@ describe("a player", () => {
         for (const file of [username.toLowerCase(), `clan-images/${logo}`]) {
           files.set(file, "file");
         }
+        kv.set(`item-discrepancy:${id}`, "{}");
       }
       yield* asRequest(players.remove(ME));
 
@@ -58,7 +59,10 @@ describe("a player", () => {
         { username: "Other" },
       ]);
       assert.deepStrictEqual([...files.keys()], ["other", "clan-images/b.png"]);
-      assert.deepStrictEqual([...kv.keys()], [`diff:${OTHER}`]);
+      assert.deepStrictEqual([...kv.keys()].sort(), [
+        `diff:${OTHER}`,
+        `item-discrepancy:${OTHER}`,
+      ]);
 
       const gone = yield* Effect.flip(asRequest(players.remove(ME)));
       assert.strictEqual(gone._tag, "AccountNotFound");
