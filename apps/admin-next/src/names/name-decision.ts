@@ -98,7 +98,7 @@ export const NameDecision = Html.component({
       ]);
     };
 
-    return h.div.class("flex flex-col gap-4.5").children(
+    return h.div.class("flex flex-col gap-4").children(
       h.p
         .class("text-muted-foreground")
         .children(
@@ -112,7 +112,7 @@ export const NameDecision = Html.component({
           .class("text-danger")
           .attr("role", "alert")
           .children(`Could not check the hiscores. ${problem}`),
-      h.div.class("grid gap-4.5 md:grid-cols-2").children(
+      h.div.class("grid grid-cols-1 gap-4 md:grid-cols-2").children(
         h.section.class(boxClass, "flex flex-col items-start gap-3").children(
           h.h3.class("text-title").children("Has the name now"),
           holder === null

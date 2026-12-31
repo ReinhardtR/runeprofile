@@ -45,7 +45,7 @@ const bodyOf = <M>(
     case "refused":
       return RefusedView(h, entry.of);
     case "items":
-      return h.div.class("flex flex-col items-stretch gap-4.5").children(
+      return h.div.class("flex flex-col items-stretch gap-4").children(
         h.div.children(Person(h, entry.of)),
         DiscrepancyDecision(h, {
           key: entry.of.detectedAt,
@@ -54,7 +54,7 @@ const bodyOf = <M>(
         }),
       );
     case "activities":
-      return h.div.class("flex flex-col items-stretch gap-4.5").children(
+      return h.div.class("flex flex-col items-stretch gap-4").children(
         h.div.children(Person(h, entry.of)),
         DuplicatesPanel(h, {
           key: "double",
@@ -75,10 +75,10 @@ export const EntryView = <M>(
   const { entry, onHandledItems } = options;
   return h.article
     .key(entry.id)
-    .class("flex flex-col gap-4.5")
+    .class("flex flex-col gap-4")
     .children(
       h.header
-        .class("flex items-center gap-3.5")
+        .class("flex items-center gap-3")
         .children(
           h.h2.class("text-heading").children(questionOf(entry)),
           Tag(h, QUEUES[entry.queue].kind, "mark"),

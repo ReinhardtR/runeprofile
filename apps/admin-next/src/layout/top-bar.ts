@@ -45,22 +45,23 @@ export const TopBar = Html.component({
     const isAboutPlayers = ["Players", "Player", "Clan"].includes(route._tag);
     return h.header
       .class(
-        "sticky top-0 z-10 flex h-13 items-center gap-4.5 border-b bg-background px-5",
+        "sticky top-0 z-10 flex h-13 items-center gap-3 border-b bg-background px-6 sm:gap-4",
       )
       .children(
-        h.div
-          .class("flex items-center gap-2")
+        h.a
+          .class("flex shrink-0 items-center gap-2")
+          .attrs({ href: AppRoute.Waiting.href(), "aria-label": "RuneProfile" })
           .children(
             h.img.class("size-6.5 rounded-tag").attrs({ src: logo, alt: "" }),
             h.strong
-              .class("text-[0.8125rem] leading-none font-extrabold uppercase")
+              .class("text-logo font-extrabold uppercase max-sm:hidden")
               .children(
                 h.span.class("block text-link").children("Rune"),
                 h.span.class("block text-mark").children("Profile"),
               ),
           ),
         h.nav
-          .class("flex items-center gap-4.5")
+          .class("flex items-center gap-3 sm:gap-4")
           .attr("aria-label", "Pages")
           .children(
             h.a
@@ -81,7 +82,7 @@ export const TopBar = Html.component({
               })
               .children("Players"),
             // The button has room around its label, unlike the links.
-            h.div.class("-ml-2.5").children(
+            h.div.class("-ml-2").children(
               MenuButton(h, {
                 key: "tools",
                 props: {

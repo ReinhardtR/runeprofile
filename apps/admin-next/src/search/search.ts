@@ -35,7 +35,7 @@ const ResultText = <M>(h: Html.H<M>, { detail, player, text }: Result) => [
     ? h.span.key("text").children(text)
     : h.span
         .key("player")
-        .class("flex min-w-0 items-center gap-2.5")
+        .class("flex min-w-0 items-center gap-2")
         .children(
           PlayerFace(h, player, "small"),
           PlayerName(h, { ...player, username: text }),
@@ -114,16 +114,16 @@ export const Search = Html.component({
       h.button
         .class(
           inputClass,
-          "flex w-62 items-center gap-2.5 text-faint-foreground",
+          "flex w-64 items-center gap-2 text-faint-foreground max-sm:w-control max-sm:justify-center max-sm:px-0",
         )
         .attrs({ type: "button", "aria-keyshortcuts": "Control+K Meta+K" })
         .on("click", Message.Toggled())
         .children(
           SearchIcon(h).class("size-4"),
-          "Find a player or clan",
+          h.span.class("max-sm:sr-only").children("Find a player or clan"),
           h.kbd
             .class(
-              "ml-auto rounded-tag border border-border-strong px-1.5 font-sans text-[0.6875rem] font-semibold",
+              "ml-auto rounded-tag border border-border-strong px-1.5 font-sans text-xs font-semibold max-sm:hidden",
             )
             .children("⌘K"),
         ),
@@ -224,7 +224,7 @@ export const Search = Html.component({
                                   search
                                     .groupLabel({
                                       element: h.div.class(
-                                        "px-2.5 pt-2 pb-1 text-xs font-semibold text-faint-foreground",
+                                        "px-2 pt-2 pb-1 text-xs font-semibold text-faint-foreground",
                                       ),
                                       group: `${key}`,
                                     })

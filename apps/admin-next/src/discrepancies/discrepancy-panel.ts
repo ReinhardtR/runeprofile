@@ -57,7 +57,7 @@ export const DiscrepancyPanel = Html.component({
     const toRemove = items.filter((item) => item.realQuantity === 0).length;
     const seen = { accountId, detectedAt, username };
     const reason = needsALook(discrepancy);
-    return h.div.class("flex flex-col gap-4.5").children(
+    return h.div.class("flex flex-col gap-4").children(
       h.p
         .class("text-muted-foreground")
         .children(

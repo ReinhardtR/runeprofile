@@ -95,9 +95,9 @@ export const ItemsList = Html.component({
       const quantity = Array.reduce(all, 0, (sum, one) => sum + one.quantity);
       return h.div
         .key("list")
-        .class("flex flex-col gap-3.5")
+        .class("flex flex-col gap-4")
         .children(
-          h.div.class("flex items-center gap-2").children(
+          h.div.class("flex flex-wrap items-center gap-2").children(
             SearchField(h, {
               label: "Find an item by name or ID",
               value: search.item ?? "",
@@ -125,7 +125,7 @@ export const ItemsList = Html.component({
               .children(
                 `${withCommas(all.length)} different items, ${withCommas(quantity)} in total`,
               ),
-            h.div.class("ml-auto flex items-center gap-2").children(
+            h.div.class("-mr-4 ml-auto flex items-center gap-2").children(
               Array.isReadonlyArrayNonEmpty(selected) &&
                 RemoveItemsButton(h, {
                   key: "delete",

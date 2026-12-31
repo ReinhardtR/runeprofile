@@ -129,7 +129,7 @@ export const FromAccount = Html.component({
     }
   },
   view: (h, { account, selected, term }) =>
-    h.div.class("flex flex-col gap-3.5").children(
+    h.div.class("flex flex-col gap-4").children(
       SearchField(h, {
         label: "Find a player",
         value: term,
@@ -179,7 +179,7 @@ export const FromAccount = Html.component({
             );
             return h.div
               .key("activities")
-              .class("flex flex-col gap-3.5")
+              .class("flex flex-col gap-4")
               .children(
                 h.div.class("flex items-center gap-2").children(
                   h.button

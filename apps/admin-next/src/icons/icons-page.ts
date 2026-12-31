@@ -101,7 +101,7 @@ export const IconsPage = Html.component({
     ] as const;
     return h.div
       .key("icons")
-      .class("grid grid-cols-[15rem_minmax(0,1fr)] gap-6")
+      .class("grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]")
       .children(
         h.nav
           .class("flex flex-col gap-0.5")
@@ -145,10 +145,10 @@ export const IconsPage = Html.component({
           children: [
             h.div
               .key("bar")
-              .class("flex items-center gap-2")
+              .class("flex flex-wrap items-center gap-2")
               .children(
                 h.button
-                  .class(buttonClass({ variant: "ghost" }))
+                  .class(buttonClass({ variant: "ghost" }), "-ml-4")
                   .attr("type", "button")
                   .on(
                     "click",
@@ -171,7 +171,7 @@ export const IconsPage = Html.component({
                       ),
                     )
                     .children(`Download the ${selected.length} picked`),
-                h.label.class("ml-auto flex items-center gap-2.5").children(
+                h.label.class("ml-auto flex items-center gap-2").children(
                   h.span.class(labelClass).children("Size"),
                   h.input
                     .class("accent-mark")
@@ -189,7 +189,7 @@ export const IconsPage = Html.component({
               ),
             h.ul
               .key("icons")
-              .class("flex flex-wrap gap-2.5")
+              .class("flex flex-wrap gap-3")
               .children(
                 icons.map((icon) =>
                   IconCard(h, {

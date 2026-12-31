@@ -72,7 +72,7 @@ export const DuplicatesPanel = Html.component({
         }
         return h.div
           .key("activities")
-          .class("flex flex-col gap-4.5")
+          .class("flex flex-col gap-4")
           .children(
             hasMaxed(activities) &&
               h.p

@@ -39,20 +39,26 @@ export const Modal = <M, C extends View.Children<M>>(
               dialog
                 .popup(
                   h.div.class(
-                    "holds-page relative flex w-full animate-appear flex-col gap-3 rounded-box border border-border-strong bg-popover p-box shadow-popup",
+                    "holds-page relative flex w-full animate-appear flex-col gap-4 rounded-box border border-border-strong bg-popover p-box shadow-popup",
                     options.isWide === true ? "max-w-4xl" : "max-w-lg",
                   ),
                 )
                 .children(
-                  dialog
-                    .title(h.h2.class("pr-8 text-title"))
-                    .children(options.title),
-                  options.description !== undefined &&
-                    dialog
-                      .description(
-                        h.p.class("whitespace-pre-line text-muted-foreground"),
-                      )
-                      .children(options.description),
+                  h.div
+                    .class("flex flex-col gap-2")
+                    .children(
+                      dialog
+                        .title(h.h2.class("pr-8 text-title"))
+                        .children(options.title),
+                      options.description !== undefined &&
+                        dialog
+                          .description(
+                            h.p.class(
+                              "whitespace-pre-line text-muted-foreground",
+                            ),
+                          )
+                          .children(options.description),
+                    ),
                   h.div.class("flex flex-col gap-4").children(options.children),
                   dialog
                     .close(

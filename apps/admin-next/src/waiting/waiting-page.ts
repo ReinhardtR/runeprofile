@@ -206,12 +206,12 @@ export const WaitingPage = Html.component({
 
     return h.div
       .class(
-        "grid min-h-[calc(100dvh-3.25rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]",
+        "grid grid-cols-1 lg:min-h-[calc(100dvh-3.25rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]",
       )
       .children(
-        h.section.class("min-w-0 border-r").children(
+        h.section.class("min-w-0 border-b lg:border-r lg:border-b-0").children(
           h.h1.class("sr-only").children("What waits for you"),
-          h.div.class("px-5 pt-2").children(
+          h.div.class("px-6 pt-6").children(
             TabLinks(h, {
               label: "What waits",
               tabs: [
@@ -235,7 +235,7 @@ export const WaitingPage = Html.component({
           show !== undefined &&
             h.div
               .key(show)
-              .class("flex flex-col gap-3 border-b border-line px-5 py-3.5")
+              .class("flex flex-col gap-3 border-b border-line px-6 py-3")
               .children(
                 h.p.class("text-muted-foreground").children(QUEUES[show].hint),
                 BulkActions(h, {
@@ -282,7 +282,7 @@ export const WaitingPage = Html.component({
           banned > 0 &&
             h.p
               .key("banned")
-              .class("px-5 py-3.5 text-muted-foreground")
+              .class("px-6 py-3 text-muted-foreground")
               .children(
                 `${bannedText(banned)} `,
                 h.a
@@ -294,7 +294,7 @@ export const WaitingPage = Html.component({
         h.section
           .attrs({ id: OPEN, "aria-label": "What is open" })
           .class(
-            "min-w-0 px-6 py-5.5 lg:sticky lg:top-13 lg:max-h-[calc(100dvh-3.25rem)] lg:self-start lg:overflow-y-auto",
+            "min-w-0 p-6 lg:sticky lg:top-13 lg:max-h-[calc(100dvh-3.25rem)] lg:self-start lg:overflow-y-auto",
           )
           .on("keydown", ({ key }) =>
             key === "Escape" ? Message.LeftOpen() : undefined,

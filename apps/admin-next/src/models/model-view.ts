@@ -24,34 +24,36 @@ export const ModelView = <M, R = never>(
   const { controls, key, onShown, pet, player, shown, spins } = options;
   const refused = shown?.refusals ?? [];
   const isEmpty = shown?.player === null;
-  return h.div.class("grid grid-cols-[minmax(0,1fr)_16rem] gap-6").children(
-    h.div.class("relative flex flex-col gap-3").children(
-      refused.length > 0 &&
-        h.div
-          .key("refused")
-          .class(
-            "flex flex-col gap-3 text-center text-danger",
-            isEmpty && "absolute inset-0 m-auto h-fit max-w-md",
-          )
-          .attr("role", "alert")
-          .children(refused.map((refusal) => h.p(refusal))),
-      h.canvas
-        .key(key)
-        .class("h-140 w-full touch-none rounded-box border bg-sunken")
-        .attr("aria-label", "The model")
-        .onMount(ShowModel({ player, pet, spins }).pipe(Mount.map(onShown))),
-    ),
-    h.div.class("flex flex-col gap-6").children(
-      h.div.class("flex flex-col items-start gap-3").children(
-        SwitchField(h, {
-          label: "Spin",
-          isOn: spins,
-          onToggle: options.onSpin,
-        }),
-        controls,
+  return h.div
+    .class("grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]")
+    .children(
+      h.div.class("relative flex flex-col gap-3").children(
+        refused.length > 0 &&
+          h.div
+            .key("refused")
+            .class(
+              "flex flex-col gap-3 text-center text-danger",
+              isEmpty && "absolute inset-0 m-auto h-fit max-w-md",
+            )
+            .attr("role", "alert")
+            .children(refused.map((refusal) => h.p(refusal))),
+        h.canvas
+          .key(key)
+          .class("h-140 w-full touch-none rounded-box border bg-sunken")
+          .attr("aria-label", "The model")
+          .onMount(ShowModel({ player, pet, spins }).pipe(Mount.map(onShown))),
       ),
-      shown?.player && ModelFactsList(h, "Model", shown.player).key("player"),
-      shown?.pet && ModelFactsList(h, "Pet", shown.pet).key("pet"),
-    ),
-  );
+      h.div.class("flex flex-col gap-6").children(
+        h.div.class("flex flex-col items-start gap-3").children(
+          SwitchField(h, {
+            label: "Spin",
+            isOn: spins,
+            onToggle: options.onSpin,
+          }),
+          controls,
+        ),
+        shown?.player && ModelFactsList(h, "Model", shown.player).key("player"),
+        shown?.pet && ModelFactsList(h, "Pet", shown.pet).key("pet"),
+      ),
+    );
 };

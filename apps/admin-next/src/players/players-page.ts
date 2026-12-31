@@ -81,7 +81,7 @@ export const PlayersPage = Html.component({
       term === "" ? "Nobody" : "Nobody here matches that",
       { icon: SearchIcon },
     ).key("nobody");
-    return h.div.class("flex flex-col gap-4.5").children(
+    return h.div.class("flex flex-col gap-4").children(
       h.h1.class("sr-only").children("Players"),
       TabLinks(h, {
         label: "Lists",
@@ -92,14 +92,16 @@ export const PlayersPage = Html.component({
           isOpen: open === tab,
         })),
       }),
-      h.div.class("flex items-start justify-between gap-6").children(
-        h.p.class("max-w-3xl text-muted-foreground").children(hint),
-        SearchField(h, {
-          label: find,
-          value: q,
-          onUpdate: (q) => Message.UpdatedSearch({ q }),
-        }),
-      ),
+      h.div
+        .class("flex items-start justify-between gap-4 max-lg:flex-col")
+        .children(
+          h.p.class("max-w-3xl text-muted-foreground").children(hint),
+          SearchField(h, {
+            label: find,
+            value: q,
+            onUpdate: (q) => Message.UpdatedSearch({ q }),
+          }),
+        ),
       open === undefined &&
         Loaded(h, bans, (bans) => {
           const shown = bans.filter(({ note, reason, username }) =>
@@ -127,7 +129,7 @@ export const PlayersPage = Html.component({
             ? nobody
             : h.div
                 .key("pages")
-                .class("grid items-start gap-4.5 lg:grid-cols-2")
+                .class("grid grid-cols-1 items-start gap-4 lg:grid-cols-2")
                 .children(shown.map((page) => SentPageBox(h, page)));
         }),
     );

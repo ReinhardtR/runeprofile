@@ -16,7 +16,7 @@ import { RefusedActions } from "./refused-actions.ts";
 /** What speaks against someone whose first sync can't be from the real game. */
 export const RefusedView = <M>(h: Html.H<M>, profile: RefusedProfile) => {
   const { accountId, days, isAllowed, isOnHiscores, sign, username } = profile;
-  return h.div.class("flex flex-col gap-4.5").children(
+  return h.div.class("flex flex-col gap-4").children(
     h.p
       .class("text-muted-foreground")
       .children(

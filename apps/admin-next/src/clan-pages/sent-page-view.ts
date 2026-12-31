@@ -69,12 +69,16 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
   const { accountId, clanName, memberCount, status, updatedAt } = page;
   const seen = { accountId, clanName, updatedAt };
   const notices = noticesOf(page);
-  return h.div.class("flex flex-col gap-4.5").children(
+  return h.div.class("flex flex-col gap-4").children(
     h.div
       .class("flex gap-3")
       .children(
         Picture(h, { file: page.logo, label: "logo", size: "size-28" }),
-        Picture(h, { file: page.banner, label: "banner", size: "h-28 grow" }),
+        Picture(h, {
+          file: page.banner,
+          label: "banner",
+          size: "h-28 min-w-0 grow",
+        }),
       ),
     Facts(h, [
       [
@@ -99,7 +103,7 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
             notices.map((notice) => h.p.key(notice).children(notice)),
           ),
         ),
-    h.div.class("flex items-center gap-2").children(
+    h.div.class("flex flex-wrap items-center gap-2").children(
       status === "pending" &&
         ApproveButton(h, { key: `approve ${accountId}`, props: seen }),
       status === "blocked"
@@ -119,7 +123,7 @@ export const SentPageBox = <M>(h: Html.H<M>, page: SentPage) => {
     .key(accountId)
     .class(boxClass, "flex flex-col gap-4")
     .children(
-      h.h2.class("flex items-center gap-2.5 text-title").children(
+      h.h2.class("flex items-center gap-2 text-title").children(
         h.a
           .class("underline-offset-4 hover:underline")
           .attr("href", AppRoute.Clan.href({ params: { name: clanName } }))

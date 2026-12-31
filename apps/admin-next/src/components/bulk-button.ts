@@ -174,7 +174,7 @@ export const bulkButton = <T, E, R>(options: {
             onClose: () => Message.ClosedReport(),
             children: [
               h.ul
-                .class("flex max-h-96 flex-col gap-1.5 overflow-y-auto")
+                .class("flex max-h-96 flex-col gap-2 overflow-y-auto")
                 .children(
                   problems.map((problem) =>
                     h.li.key(problem).children(problem),

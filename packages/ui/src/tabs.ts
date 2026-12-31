@@ -18,14 +18,16 @@ export const TabLinks = <M>(
   },
 ) =>
   h.nav
-    .class("flex gap-5.5 border-b")
+    .class(
+      "flex gap-6 overflow-x-auto shadow-[inset_0_-1px_var(--color-border)] [scrollbar-width:none]",
+    )
     .attr("aria-label", options.label)
     .children(
       options.tabs.map(({ count, href, isOpen, label, todo }) =>
         h.a
           .key(label)
           .class(
-            "-mb-px flex h-control items-center gap-2 border-b-2 border-transparent font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-mark aria-[current=page]:text-foreground",
+            "flex h-control items-center gap-2 border-b-2 border-transparent font-semibold whitespace-nowrap text-muted-foreground -outline-offset-2 hover:text-foreground aria-[current=page]:border-mark aria-[current=page]:text-foreground",
           )
           .attrs({ href, "aria-current": isOpen ? "page" : undefined })
           .children(

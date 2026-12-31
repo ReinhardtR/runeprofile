@@ -6,5 +6,5 @@ import { type AnyPlayer, PlayerLink } from "./player-link.ts";
 /** Someone's face and name, to their page. */
 export const Person = <M>(h: Html.H<M>, player: AnyPlayer) =>
   h.span
-    .class("inline-flex max-w-full min-w-0 items-center gap-2.5")
+    .class("inline-flex max-w-full min-w-0 items-center gap-2")
     .children(PlayerFace(h, player, "small"), PlayerLink(h, player));
