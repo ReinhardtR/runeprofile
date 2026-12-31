@@ -102,12 +102,12 @@ describe("the leaderboards of the event", () => {
   it.effect("put who was there first above the others", () =>
     Effect.gen(function* () {
       yield* insertOwner("Late", { [BOW]: 1 }, "2026-11-02 00:00:00");
-      yield* insertOwner("Early", { [BOW]: 1 }, "2026-11-01 00:00:00");
+      yield* insertOwner("Zeroth", { [BOW]: 1 }, "2026-11-01 00:00:00");
       const { clog, purples } = yield* read;
       for (const board of [clog, purples]) {
         assert.deepStrictEqual(
           board.map(({ username }) => username),
-          ["Early", "Late"],
+          ["Zeroth", "Late"],
         );
       }
     }).pipe(onOwnDatabase),

@@ -165,6 +165,27 @@ describe("the profile of a player", () => {
     }).pipe(onOwnDatabase),
   );
 
+  it.effect("has the items of one sync in a fixed order", () =>
+    Effect.gen(function* () {
+      yield* insertMember("Alice");
+      for (const n of [2, 3, 1]) {
+        yield* insertActivity({
+          id: uuid(n),
+          by: "Alice",
+          at: "2026-12-02 00:00:00",
+          type: "new_item_obtained",
+          data: { itemId: n },
+        });
+      }
+      const profiles = yield* Profiles;
+      const { recentItems } = yield* profiles.get("Alice");
+      assert.deepStrictEqual(
+        recentItems.map(({ data }) => data.itemId),
+        [3, 2, 1],
+      );
+    }).pipe(onOwnDatabase),
+  );
+
   it.effect("counts the combat tiers of old plugins, without points", () =>
     Effect.gen(function* () {
       yield* insertMember("Alice");
@@ -315,13 +336,22 @@ describe("progress", () => {
         quantities: [1],
         loggedAt: ["2026-12-20 10:00:00"],
       });
-      yield* insert("player_history", {
-        accountId,
-        month: "2026-12-01",
-        days: [10, 20],
-        metrics: [1, 1],
-        totals: [4_000_000, 4_500_000],
-      });
+      yield* insert("player_history", [
+        {
+          accountId,
+          month: "2026-12-01",
+          days: [10, 20],
+          metrics: [1, 1],
+          totals: [4_000_000, 4_500_000],
+        },
+        {
+          accountId,
+          month: "2026-11-01",
+          days: [30],
+          metrics: [1],
+          totals: [3_000_000],
+        },
+      ]);
       const activity = { by: "Alice", at: "2026-12-20 10:00:00" };
       yield* insertActivity({
         ...activity,
@@ -340,6 +370,17 @@ describe("progress", () => {
       const progress = yield* profiles.progress("alice");
       const day = toDayNumber("2026-12-20");
       assert.strictEqual(progress.today, toDayNumber(NOW));
+      assert.strictEqual(progress.trackedSince, toDayNumber("2026-11-30"));
+      assert.deepStrictEqual(
+        progress.skills.map(({ gains }) => gains),
+        [
+          [
+            [toDayNumber("2026-12-10"), 1_000_000],
+            [day, 500_000],
+            [toDayNumber(NOW), 500_000],
+          ],
+        ],
+      );
       assert.deepStrictEqual(progress.collectionLog, [
         { day, isOld: false, itemIds: [PET_SNAKELING] },
       ]);
