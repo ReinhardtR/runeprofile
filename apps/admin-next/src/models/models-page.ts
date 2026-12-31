@@ -9,6 +9,7 @@ import { inputClass } from "@runeprofile/ui/input";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { failed } from "@runeprofile/ui/toasts";
 
+import { isPartOfId } from "../accounts/account.ts";
 import { Section } from "../components/section.ts";
 import { AppRoute } from "../routes.ts";
 import { ModelView } from "./model-view.ts";
@@ -38,6 +39,9 @@ const ReadModel = Command.make(
     ),
 );
 
+/** Or an id that someone pasted would be in the address. */
+const canBeName = (text: string) => text !== "" && !isPartOfId(text);
+
 /** Goes to the model of a name, or shows a file from this computer. */
 export const ModelsPage = Html.component({
   name: "ModelsPage",
@@ -66,9 +70,8 @@ export const ModelsPage = Html.component({
     UpdatedName: ($, { name }) => $.evolve({ name }),
     SubmittedName: ($) => {
       const username = $.model.name.trim();
-      return username === ""
-        ? $.model
-        : $.run(
+      return canBeName(username)
+        ? $.run(
             Router.push(
               AppRoute,
               AppRoute.Player({
@@ -76,7 +79,8 @@ export const ModelsPage = Html.component({
                 search: { tab: "model" },
               }),
             ).pipe(Command.asNoop),
-          );
+          )
+        : $.model;
     },
     ToggledSpin: ($, { spins }) => $.evolve({ spins }),
     Showed: ($, { shown }) => $.evolve({ shown }),
@@ -107,7 +111,7 @@ export const ModelsPage = Html.component({
               h.button
                 .class(buttonClass())
                 .attr("type", "submit")
-                .disabled(name.trim() === "")
+                .disabled(!canBeName(name.trim()))
                 .children("Show their model"),
             ),
         }),

@@ -449,6 +449,9 @@ describe("the model of a name", () => {
       ({ asked, play, url }) =>
         Effect.gen(function* () {
           yield* play.expect(button("Show their model")).toBeDisabled();
+          // An address is no place for an id.
+          yield* play.type(label("Name of a player"), accountId);
+          yield* play.expect(button("Show their model")).toBeDisabled();
           yield* play.type(label("Name of a player"), " Ex Nobody ");
           yield* play.click(button("Show their model"));
           yield* soon;
