@@ -6,7 +6,7 @@ import { AlertBanner } from "./alerts/alert-banner.ts";
 import { GetItemAtlas } from "./api/item-atlas.ts";
 import { SiteClient } from "./api/site-client.ts";
 import { brokenPage, page } from "./browser/page.ts";
-import { GetClan, GetClanMoments } from "./clan/queries.ts";
+import { GetClan, GetClanMoments, ListClanActivities } from "./clan/queries.ts";
 import {
   GetGroup,
   GetGroupActivities,
@@ -75,6 +75,7 @@ const pageQueries = Layer.mergeAll(
   GetProgress.layer,
   GetClan.layer,
   GetClanMoments.layer,
+  ListClanActivities.layer,
   GetGroup.layer,
   GetGroupActivities.layer,
   GetGroupHiscores.layer,
