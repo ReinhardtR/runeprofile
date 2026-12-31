@@ -24,6 +24,7 @@ import { Players } from "./players/players.ts";
 import { Profiles } from "./profiles/profiles.ts";
 import { ApiKeys } from "./public/api-keys.ts";
 import { Sessions } from "./sessions/sessions.ts";
+import { PatreonChoices } from "./supporters/patreon-choices.ts";
 import { Patreon } from "./supporters/patreon.ts";
 import { Supporters } from "./supporters/supporters.ts";
 import { Syncs } from "./syncs/syncs.ts";
@@ -50,6 +51,7 @@ export const Services = Layer.mergeAll(
   ClanMoments.layer,
   ApiKeys.layer,
   ClanPages.layer,
+  PatreonChoices.layer,
   Sessions.layer.pipe(Layer.provideMerge(Sync)),
   Supporters.layer.pipe(
     Layer.provideMerge(Layer.mergeAll(Patreon.layer, ShareImages.layer)),

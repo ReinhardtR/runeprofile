@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Layer, Option, Predicate } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 
 import { AccountNotFound, Banned } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
@@ -6,6 +6,7 @@ import type { BossProgress } from "@runeprofile/domain/boss-progress";
 import { skillsOf } from "@runeprofile/domain/player-state";
 import type { Progress } from "@runeprofile/domain/progress";
 
+import { removePictures } from "../clans/clan-pictures.ts";
 import { Models } from "../models/models.ts";
 import * as Background from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
@@ -99,7 +100,7 @@ export class Players extends Context.Service<
               images: Option.match(page, {
                 onNone: () => [],
                 onSome: ({ logo, banner }) => [logo, banner],
-              }).filter(Predicate.isNotNull),
+              }),
             };
           }),
         );
@@ -108,16 +109,7 @@ export class Players extends Context.Service<
           log: "Error",
           message: "Removing models failed",
         });
-        if (Array.isArrayNonEmpty(images)) {
-          yield* bucket
-            .remove(Array.map(images, (name) => `clan-images/${name}`))
-            .pipe(
-              Effect.ignore({
-                log: "Error",
-                message: "Removing clan images failed",
-              }),
-            );
-        }
+        yield* removePictures(bucket, images);
         yield* background.run(
           "Forgetting progress",
           kv.remove(progressKey(id)),

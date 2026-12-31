@@ -50,6 +50,7 @@ export const patreonMember = (
   attributes: object | null = null,
 ) => ({
   type: "member",
+  id: `member of ${userId}`,
   attributes,
   relationships: {
     currently_entitled_tiers: { data: tiers.map((id) => ({ id })) },
@@ -65,11 +66,13 @@ const newPatreon = () => ({
   patron: null as null | {
     readonly userId: string;
     readonly tiers: ReadonlyArray<string>;
+    /** Says that they are a member, but not of what. */
+    readonly isCutShort?: boolean;
   },
   /** The list of members, where null is a page that fails. */
   pages: [[]] as ReadonlyArray<null | ReadonlyArray<object>>,
-  /** How many members it says there are. */
-  total: undefined as undefined | number,
+  /** How many members it says there are, if that isn't who is on the pages. */
+  total: null as null | undefined | number,
   tiers: Object.values(TIER) as ReadonlyArray<string>,
   /** Tokens that don't work anymore. */
   refused: [] as ReadonlyArray<string>,
@@ -92,17 +95,26 @@ const answerOfPatreon = (
         });
   }
   if (pathname.endsWith("/identity") && patreon.patron) {
-    const { userId, tiers } = patreon.patron;
+    const { userId, tiers, isCutShort = false } = patreon.patron;
+    const { id, type, ...details } = patreonMember(userId, tiers);
+    const memberships = { data: [{ id, type }] };
     return Response.json({
-      data: { id: userId },
-      included: [patreonMember(userId, tiers), { type: "tier", id: "3" }],
+      data: { id: userId, relationships: { memberships } },
+      included: [
+        { id, type, ...(!isCutShort && details) },
+        { type: "tier", id: "3" },
+      ],
     });
   }
   if (pathname.endsWith("/members")) {
     const page = Number(searchParams.get("page[cursor]") ?? 0);
     const data = patreon.pages[page];
     const next = page + 1 < patreon.pages.length ? String(page + 1) : null;
-    const pagination = { cursors: { next }, total: patreon.total };
+    const total =
+      patreon.total === null
+        ? patreon.pages.flatMap((page) => page ?? []).length
+        : patreon.total;
+    const pagination = { cursors: { next }, total };
     if (data) return Response.json({ data, meta: { pagination } });
   }
   if (pathname.endsWith("/campaigns/77")) {

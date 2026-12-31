@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Layer, Option, Predicate } from "effect";
+import { Context, Effect, Layer, Option, Predicate } from "effect";
 
 import type { ClanCustomization } from "@runeprofile/contract/site/customize";
 import {
@@ -23,7 +23,7 @@ import * as Transactions from "../platform/transactions.ts";
 import * as PlayersSql from "../players/players-sql.ts";
 import * as SupportersSql from "../supporters/supporters-sql.ts";
 import * as ClanPagesSql from "./clan-pages-sql.ts";
-import { isOurs } from "./clan-pictures.ts";
+import { isOurs, pictureKey, removePictures } from "./clan-pictures.ts";
 
 type Picture = { readonly bytes: Uint8Array };
 
@@ -133,17 +133,6 @@ export class ClanPages extends Context.Service<
         return { ...editor, clanName };
       });
 
-      /** Nothing points to these, so it does no harm when they stay. */
-      const removeFiles = (names: ReadonlyArray<string>) => {
-        const keys = names.map((name) => `clan-images/${name}`);
-        return Array.isReadonlyArrayNonEmpty(keys)
-          ? Effect.ignore(bucket.remove(keys), {
-              log: "Error",
-              message: "Removing clan images failed",
-            })
-          : Effect.void;
-      };
-
       const toUpload = Effect.fnUntraced(function* (
         kind: ClanImageKind,
         { bytes }: Picture,
@@ -171,7 +160,7 @@ export class ClanPages extends Context.Service<
 
         const before = yield* Effect.forEach(
           uploads,
-          ({ name, ...file }) => bucket.put(`clan-images/${name}`, file),
+          ({ name, ...file }) => bucket.put(pictureKey(name), file),
           { concurrency: "unbounded", discard: true },
         ).pipe(
           Effect.orDie,
@@ -200,15 +189,19 @@ export class ClanPages extends Context.Service<
               }),
             ),
           ),
-          Effect.onError(() => removeFiles(uploads.map(({ name }) => name))),
+          Effect.onError(() =>
+            removePictures(bucket, [logo?.name, banner?.name]),
+          ),
         );
 
         const background = yield* Background;
-        const replaced = [
-          logo === undefined ? null : before.page?.logo,
-          banner === undefined ? null : before.page?.banner,
-        ].filter(Predicate.isNotNullish);
-        yield* background.run("Removing clan images", removeFiles(replaced));
+        yield* background.run(
+          "Removing clan images",
+          removePictures(bucket, [
+            logo === undefined ? null : before.page?.logo,
+            banner === undefined ? null : before.page?.banner,
+          ]),
+        );
         // Not for each change that they make while it waits.
         if (!isForTheirClan(before)) {
           yield* background.run(

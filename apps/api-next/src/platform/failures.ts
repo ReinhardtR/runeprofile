@@ -1,5 +1,7 @@
 import {
   Cause,
+  Context,
+  Duration,
   Effect,
   Predicate,
   Schema,
@@ -8,6 +10,8 @@ import {
 } from "effect";
 import { HttpServerRequest, type HttpServerResponse } from "effect/http";
 import { type HttpApiEndpoint, HttpApiError } from "effect/http-api";
+
+import { TimeLimit } from "@runeprofile/contract/time-limit";
 
 import { RequestLog } from "./request-log.ts";
 
@@ -85,9 +89,6 @@ const loggablePath = (url: string, route: string) => {
 const isInvalidAnswer = ({ kind }: HttpApiError.HttpApiSchemaError) =>
   kind === "Body" || kind === "ResponseHeaders";
 
-/** A query that hangs would otherwise never get an answer or a log line. */
-const TIME_LIMIT = "30 seconds";
-
 /**
  * For the outermost middleware of an API. Answers a request that is invalid, or
  * that we failed on, in the shape of that API.
@@ -112,10 +113,12 @@ export const answerFailures =
         route: endpoint.path,
         path: loggablePath(originalUrl, endpoint.path),
       });
+      const duration = Context.get(endpoint.annotations, TimeLimit);
       return yield* answer.pipe(
         Effect.timeoutOrElse({
-          duration: TIME_LIMIT,
-          orElse: () => Effect.die(new Error(`No answer in ${TIME_LIMIT}`)),
+          duration,
+          orElse: () =>
+            Effect.die(new Error(`No answer in ${Duration.format(duration)}`)),
         }),
         Effect.catch((error) =>
           Effect.gen(function* () {

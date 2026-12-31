@@ -9,6 +9,8 @@ import {
 } from "@runeprofile/domain/clan";
 import { Badge, Cosmetics, SupportTier } from "@runeprofile/domain/perks";
 
+import { RateLimitPolicy } from "../rate-limit-policy.ts";
+import { TimeLimit, UPLOAD_TIME_LIMIT } from "../time-limit.ts";
 import {
   AccountNotFound,
   Banned,
@@ -125,7 +127,8 @@ const otherProfile = [...noProfile, withCode(OtherProfile)] as const;
 /**
  * How someone's own profile and clan look. The plugin knows the id of a player,
  * which proves that it's theirs, and gets a link for it that works once. The
- * website never sees that id: it gets a session for this one profile.
+ * website never sees that id: it gets a session for this one profile. There is a
+ * limit on what logs someone in, or asks something of Patreon or Cloudflare.
  */
 export class CustomizeGroup extends HttpApiGroup.make("customize").add(
   HttpApiEndpoint.post("link", "/customize/link", {
@@ -138,14 +141,14 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     }),
     success: Schema.Struct({ url: Schema.String }),
     error: [withCode(AccountNotFound), withCode(Banned)],
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
   HttpApiEndpoint.post("logIn", "/customize/session", {
     payload: Schema.Struct({
       token: Schema.String.check(Schema.isBetweenLength(64, 64)),
     }),
     success: Customization,
     error: [withCode(LoginLinkExpired), withCode(AccountNotFound)],
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
   HttpApiEndpoint.get("get", "/customize/session", {
     success: Customization,
     error: noProfile,
@@ -157,14 +160,14 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     payload: Schema.Struct({ ...shownProfile, look: Cosmetics }),
     success: Customization,
     error: [...otherProfile, withCode(SupportRequired)],
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
 
   /** Gives the page of Patreon to go to. */
   HttpApiEndpoint.post("startPatreon", "/customize/patreon/start", {
     payload: Schema.Struct(shownProfile),
     success: Schema.Struct({ url: Schema.String }),
     error: [...otherProfile, withCode(PatreonError)],
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
   /** With what they come back with. */
   HttpApiEndpoint.post("finishPatreon", "/customize/patreon/finish", {
     payload: Schema.Struct({
@@ -177,7 +180,7 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
       withCode(PatreonStateMismatch),
       withCode(PatreonError),
     ],
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
   HttpApiEndpoint.post("replacePatreon", "/customize/patreon/replace", {
     payload: Schema.Struct({
       ...shownProfile,
@@ -190,12 +193,12 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
       withCode(PatreonStateMismatch),
       withCode(PatreonError),
     ],
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
   HttpApiEndpoint.post("disconnectPatreon", "/customize/patreon/disconnect", {
     payload: Schema.Struct(shownProfile),
     success: Customization,
     error: otherProfile,
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
 
   HttpApiEndpoint.get("getClan", "/customize/clan", {
     success: ClanCustomization,
@@ -212,5 +215,8 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
       withCode(ClanPageElsewhere),
       withCode(InvalidImage),
     ],
-  }).annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE),
+  })
+    .annotate(RateLimitPolicy, "customize")
+    .annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE)
+    .annotate(TimeLimit, UPLOAD_TIME_LIMIT),
 ) {}

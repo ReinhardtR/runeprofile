@@ -1,7 +1,27 @@
+import { Array, Effect, Predicate } from "effect";
+
 import {
   CLAN_IMAGES,
   type ClanImageKind,
 } from "@runeprofile/runescape/clan-page";
+
+import type { Bucket } from "../platform/bucket.ts";
+
+export const pictureKey = (name: string) => `clan-images/${name}`;
+
+/** Nothing points to these, so it does no harm when they stay. */
+export const removePictures = (
+  bucket: Bucket["Service"],
+  names: ReadonlyArray<string | null | undefined>,
+) => {
+  const keys = names.filter(Predicate.isNotNullish).map(pictureKey);
+  return Array.isReadonlyArrayNonEmpty(keys)
+    ? Effect.ignore(bucket.remove(keys), {
+        log: "Error",
+        message: "Removing clan images failed",
+      })
+    : Effect.void;
+};
 
 const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 

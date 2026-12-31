@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option } from "effect";
+import { Context, Duration, Effect, Layer, Option } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { Hex } from "effect/encoding";
 
@@ -13,6 +13,9 @@ import type { AccountId } from "@runeprofile/domain/account";
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import * as SessionsSql from "./sessions-sql.ts";
+
+export const SESSION_LIFETIME = Duration.days(7);
+const LIFETIMES = { link: Duration.minutes(5), session: SESSION_LIFETIME };
 
 export interface Session {
   readonly accountId: AccountId;
@@ -58,9 +61,18 @@ export class Sessions extends Context.Service<
       const hashOf = (token: string) =>
         digest.digestHex(Digest.sha256, new TextEncoder().encode(token));
 
-      const makeToken = Effect.gen(function* () {
+      const createToken = Effect.fnUntraced(function* (
+        kind: keyof typeof LIFETIMES,
+        accountId: AccountId,
+      ) {
         const token = Hex.encode(yield* random.randomBytes(32));
-        return { token, hash: yield* hashOf(token) };
+        yield* queries.save({
+          kind,
+          accountId,
+          hash: yield* hashOf(token),
+          seconds: Duration.toSeconds(LIFETIMES[kind]),
+        });
+        return token;
       });
 
       const createLink = Effect.fn("Sessions.createLink")(
@@ -69,10 +81,8 @@ export class Sessions extends Context.Service<
             Effect.gen(function* () {
               // A ban at the same time would miss this link.
               yield* players.lock(accountId);
-              const { token, hash } = yield* makeToken;
               yield* queries.removeLinks(accountId);
-              yield* queries.saveLink({ accountId, hash });
-              return token;
+              return yield* createToken("link", accountId);
             }),
           ),
       );
@@ -84,8 +94,7 @@ export class Sessions extends Context.Service<
             const taken = yield* queries.takeLink(linkHash);
             if (Option.isNone(taken)) return yield* new LoginLinkExpired();
             const { accountId } = taken.value;
-            const { token, hash } = yield* makeToken;
-            yield* queries.saveSession({ accountId, hash });
+            const token = yield* createToken("session", accountId);
             return { token, accountId };
           }),
         );

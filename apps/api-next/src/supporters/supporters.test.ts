@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit } from "effect";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
@@ -152,20 +152,15 @@ describe("a look", () => {
 
   it.effect("isn't there for a profile that is gone", () =>
     Effect.gen(function* () {
-      const supporters = yield* Supporters;
       const nobody = accountIdOf("Nobody");
-      assert.strictEqual(
-        yield* tagOf(supporters.customization(nobody)),
-        "AccountNotFound",
-      );
-      assert.isTrue(
-        Exit.isFailure(
-          yield* Effect.exit(
-            ask(({ connect }) =>
-              connect(nobody, { userId: "u1", tier: "clan" }),
-            ),
-          ),
-        ),
+      const patron = { userId: "u1", tier: "clan" } as const;
+      assert.deepStrictEqual(
+        [
+          yield* tagOf(ask(({ customization }) => customization(nobody))),
+          // Deleted while Patreon was answering.
+          yield* tagOf(ask(({ connect }) => connect(nobody, patron))),
+        ],
+        ["AccountNotFound", "AccountNotFound"],
       );
     }).pipe(withPlayers),
   );

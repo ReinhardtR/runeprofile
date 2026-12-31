@@ -1,0 +1,21 @@
+POST /customize/look
+429
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{"code": "RateLimitExceeded", "message": "Too many requests"}
+
+rate limit customize for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+POST /customize/patreon/disconnect
+429
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{"code": "RateLimitExceeded", "message": "Too many requests"}
+
+rate limit customize for 192.0.2.1

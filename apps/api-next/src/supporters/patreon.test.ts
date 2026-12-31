@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ConfigProvider, Effect, Fiber, Layer, Schema } from "effect";
-import { Mac, SecureRandom } from "effect/crypto";
+import { ConfigProvider, Effect, Fiber, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock, TestConsole } from "effect/testing";
 import { createHmac } from "node:crypto";
+import { vi } from "vitest";
 
 import { Kv } from "../platform/kv.ts";
 import { memoryKv } from "../testing/request.ts";
@@ -52,6 +52,15 @@ describe("who logs in", () => {
           client_secret: "client-secret",
         },
       );
+    }).pipe(inWorld),
+  );
+
+  it.effect("isn't known when Patreon leaves out what they pay for", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      world.patreon.patron = { userId: "u1", tiers: [], isCutShort: true };
+      const patreon = yield* Patreon;
+      assert.strictEqual(yield* tagOf(patreon.whoIs(LOGIN)), "PatreonError");
     }).pipe(inWorld),
   );
 
@@ -132,7 +141,6 @@ describe("the list of members", () => {
         [member("u1", [TIER.supporter]), member(null, [TIER.supporter])],
         [member("u2", [TIER.clan]), member("u3", [])],
       ];
-      world.patreon.total = 4;
       assert.deepStrictEqual(
         [...(yield* readAll)],
         [
@@ -162,9 +170,42 @@ describe("the list of members", () => {
     }).pipe(inWorld),
   );
 
+  it.effect("doesn't lose the next token when KV fails for a moment", () => {
+    const { namespace, saved } = memoryKv();
+    vi.spyOn(namespace, "put")
+      .mockRejectedValueOnce(new Error("KV is down"))
+      .mockRejectedValueOnce(new Error("KV is down"));
+    const answers = Effect.sync(() =>
+      Response.json({ access_token: "access", refresh_token: "next-refresh" }),
+    );
+    return Effect.gen(function* () {
+      // Patreon has nothing else to say here.
+      assert.strictEqual(yield* tagOf(readAll), "PatreonError");
+      assert.strictEqual(saved.get(TOKEN_KEY), "next-refresh");
+    }).pipe(
+      Effect.provide(
+        patreonThat({
+          answers,
+          kv: namespace,
+          settings: {
+            PATREON_CLIENT_ID: "client",
+            PATREON_CLIENT_SECRET: "secret",
+            PATREON_CAMPAIGN_ID: "77",
+            PATREON_CREATOR_REFRESH_TOKEN: "first-refresh",
+          },
+        }),
+      ),
+    );
+  });
+
   it.effect.each([
     ["fails halfway", { pages: [[member("u1", [])], null] }],
     ["leaves someone out", { total: 40 }],
+    ["doesn't say how many there are", { total: undefined }],
+    [
+      "has someone twice, and so misses someone else",
+      { pages: [[member("u1", [])], [member("u1", [])]] },
+    ],
     ["has other tiers than ours", { tiers: ["3", "7"] }],
     ["refuses every token", { refused: ["first-refresh"] }],
   ] as const)("is nothing when Patreon %s", ([, changes]) =>
@@ -173,51 +214,6 @@ describe("the list of members", () => {
       Object.assign(world.patreon, changes);
       assert.strictEqual(yield* tagOf(readAll), "PatreonError");
     }).pipe(inWorld),
-  );
-});
-
-describe("the choice which profile a Patreon leaves", () => {
-  const SESSION = "a".repeat(64);
-
-  it.effect("is for one session, for 15 minutes", () =>
-    Effect.gen(function* () {
-      const { allowChoice, readChoice } = yield* Patreon;
-      const choice = yield* allowChoice({ userId: "u1", sessionHash: SESSION });
-      yield* TestClock.adjust("14 minutes");
-      assert.strictEqual(yield* readChoice(choice, SESSION), "u1");
-      const other = "b".repeat(64);
-      for (const [text, session] of [
-        [choice, other],
-        ["", SESSION],
-        [".", SESSION],
-        [choice.replace("u1", "u2"), SESSION],
-        [choice.replace(SESSION, other), other],
-        [choice.slice(0, -4), SESSION],
-        [choice.slice(0, choice.lastIndexOf(".")), SESSION],
-      ] as const) {
-        assert.strictEqual(
-          yield* tagOf(readChoice(text, session)),
-          "PatreonStateMismatch",
-        );
-      }
-      yield* TestClock.adjust("1 minute");
-      assert.strictEqual(
-        yield* tagOf(readChoice(choice, SESSION)),
-        "PatreonStateMismatch",
-      );
-    }).pipe(inWorld),
-  );
-
-  it.effect.prop(
-    "comes back as it was",
-    { userId: Schema.String.check(Schema.isPattern(/^\w{1,20}$/)) },
-    ({ userId }) =>
-      Effect.gen(function* () {
-        const { allowChoice, readChoice } = yield* Patreon;
-        const choice = yield* allowChoice({ userId, sessionHash: SESSION });
-        assert.strictEqual(yield* readChoice(choice, SESSION), userId);
-      }).pipe(Effect.provide(patreonThat({}))),
-    { arbitrary: { runs: 20 } },
   );
 });
 
@@ -277,7 +273,6 @@ describe("Patreon", () => {
         tagOf(patreon.whoIs(LOGIN)),
         tagOf(patreon.isSigned("{}", "")),
         tagOf(patreon.members),
-        tagOf(patreon.readChoice("", "")),
       ]);
       assert.deepStrictEqual(new Set(errors), new Set(["PatreonError"]));
     }).pipe(
@@ -300,9 +295,11 @@ describe("Patreon", () => {
 /** One that isn't what it should be. */
 function patreonThat({
   answers = Effect.never,
+  kv = memoryKv().namespace,
   settings = { PATREON_CLIENT_ID: "client", PATREON_CLIENT_SECRET: "secret" },
 }: {
   readonly answers?: Effect.Effect<Response>;
+  readonly kv?: KVNamespace;
   readonly settings?: Readonly<Record<string, string>>;
 }) {
   const http = HttpClient.make((request) =>
@@ -313,8 +310,7 @@ function patreonThat({
   return Patreon.layer.pipe(
     Layer.provide([
       Layer.succeed(HttpClient.HttpClient, http),
-      Mac.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)),
-      Kv.layer(memoryKv().namespace),
+      Kv.layer(kv),
       ConfigProvider.layer(ConfigProvider.fromUnknown(settings)),
     ]),
   );

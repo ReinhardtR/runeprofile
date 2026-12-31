@@ -109,6 +109,11 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
 
   // Supporters
   {
+    reason: "What makes us purge a picture has a rate limit",
+    path: /^POST \/customize\/(look|patreon\/disconnect)$/,
+    what: /^rate limit: extra "CUSTOMIZE_RATE_LIMIT"/,
+  },
+  {
     reason: "A question that Patreon doesn't answer is logged once, not twice",
     what: /^errors in the log: 2 -> 1 \[\["\{\\"event\\":\\"patreon_request_failed\\"/,
   },

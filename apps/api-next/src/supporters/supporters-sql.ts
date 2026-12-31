@@ -120,7 +120,7 @@ export const make = Effect.gen(function* () {
   );
 
   const findOwn = flow(
-    SqlSchema.findOne({
+    SqlSchema.findOneOption({
       Request: AccountId,
       Result: Schema.Struct({
         userId: Schema.NullOr(Schema.String),
@@ -176,7 +176,7 @@ export const make = Effect.gen(function* () {
       Request: Schema.Struct({ accountId: AccountId, userId: Schema.String }),
       execute: ({ accountId, userId }) =>
         // Separately, as the database allows only one at any moment.
-        Effect.andThen(
+        sql.batch([
           sql`
             update supporters
             set has_patreon_clan_page = false, updated_at = now()
@@ -187,7 +187,7 @@ export const make = Effect.gen(function* () {
             set has_patreon_clan_page = true, updated_at = now()
             where patreon_user_id = ${userId} and account_id = ${accountId}
           `,
-        ),
+        ]),
     }),
     Effect.orDie,
   );

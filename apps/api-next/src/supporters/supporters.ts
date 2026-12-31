@@ -115,12 +115,15 @@ export class Supporters extends Context.Service<
         others: ReadonlyArray<SupportersSql.Other>,
       ) {
         const own = yield* queries.findOwn(accountId);
+        // Deleted while Patreon was answering.
+        if (Option.isNone(own)) return yield* new AccountNotFound();
+        const { needsCover, userId: before } = own.value;
         yield* queries.connect({ accountId, userId, tier });
         // A clan page from before comes back, unless another profile has one.
-        if (own.needsCover && !others.some(({ hasClanPage }) => hasClanPage)) {
+        if (needsCover && !others.some(({ hasClanPage }) => hasClanPage)) {
           yield* queries.coverClanPage({ accountId, userId });
         }
-        return { replaceOneOf: null, isNew: own.userId !== userId };
+        return { replaceOneOf: null, isNew: before !== userId };
       });
 
       const full = (others: ReadonlyArray<SupportersSql.Other>) => ({

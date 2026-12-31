@@ -14,6 +14,7 @@ import { NamePerks, Perks } from "@runeprofile/domain/perks";
 
 import { CachePolicy } from "../cache-policy.ts";
 import { ActivityTypes, isStorable, pageFields, pageQuery } from "../paging.ts";
+import { RateLimitPolicy } from "../rate-limit-policy.ts";
 import {
   AccountNotFound,
   Banned,
@@ -209,13 +210,16 @@ const byName = { username: Username };
 const byId = { id: AccountIdParam };
 
 export class ProfilesGroup extends HttpApiGroup.make("profiles").add(
+  // Every letter that someone types is a search.
   HttpApiEndpoint.get("search", "/profiles", {
     query: { q: Schema.String.check(isStorable) },
     success: Schema.Array(Found),
-  }).annotate(CachePolicy, {
-    cache: "profile-search",
-    control: "public, max-age=30, s-maxage=60",
-  }),
+  })
+    .annotate(RateLimitPolicy, "search")
+    .annotate(CachePolicy, {
+      cache: "profile-search",
+      control: "public, max-age=30, s-maxage=60",
+    }),
   HttpApiEndpoint.get("get", "/profiles/:username", {
     params: byName,
     success: Profile,

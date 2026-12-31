@@ -1,7 +1,8 @@
-import { Effect, Layer, Schema } from "effect";
+import { Context, Effect, Layer, Schema } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 
+import { RateLimitPolicy } from "@runeprofile/contract/rate-limit-policy";
 import { RateLimitExceeded, withCode } from "@runeprofile/contract/site/errors";
 import { SiteApi } from "@runeprofile/contract/site/site-api";
 
@@ -43,24 +44,7 @@ export class Failures extends HttpApiMiddleware.Service<Failures>()(
   );
 }
 
-/** Those that log someone in, or ask something of Patreon or our storage. */
-const CUSTOMIZE_LIMITED = new Set([
-  "link",
-  "logIn",
-  "startPatreon",
-  "finishPatreon",
-  "replacePatreon",
-  "saveClan",
-]);
-
-const limiterOf = (group: string, endpoint: string) => {
-  // Every letter that someone types is a search.
-  if (group === "profiles" && endpoint === "search") return "search";
-  return group === "customize" && CUSTOMIZE_LIMITED.has(endpoint)
-    ? "customize"
-    : null;
-};
-
+/** An endpoint with a limit is annotated with its `RateLimitPolicy`. */
 export class RateLimits extends HttpApiMiddleware.Service<RateLimits>()(
   "runeprofile/site/RateLimits",
   { error: withCode(RateLimitExceeded) },
@@ -69,8 +53,8 @@ export class RateLimits extends HttpApiMiddleware.Service<RateLimits>()(
     RateLimits,
     Effect.gen(function* () {
       const limiters = yield* RateLimiters;
-      return RateLimits.of((answer, { group, endpoint }) => {
-        const limiter = limiterOf(group.identifier, endpoint.identifier);
+      return RateLimits.of((answer, { endpoint }) => {
+        const limiter = Context.get(endpoint.annotations, RateLimitPolicy);
         if (limiter === null) return answer;
         return Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
