@@ -34,7 +34,6 @@
     "@effect/ui-devtools": "4.2.3",
     "@effect/vitest": "catalog:",
     "@types/three": "^0.174.0",
-    "happy-dom": "^21.0.4",
     "playwright-core": "^1.66.1",
     "vite": "^8.1.7",
     "vitest": "catalog:",

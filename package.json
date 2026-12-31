@@ -23,6 +23,7 @@
     "@trivago/prettier-plugin-sort-imports": "^5.2.2",
     "@types/node": "^24.19.5",
     "effect": "catalog:",
+    "happy-dom": "^21.0.4",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "prettier": "^3.5.2",
