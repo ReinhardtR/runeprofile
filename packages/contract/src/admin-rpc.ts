@@ -4,6 +4,9 @@ import { AccountId } from "@runeprofile/domain/account";
 import { BanReason } from "@runeprofile/domain/bans";
 import { HiscoresFit } from "@runeprofile/domain/hiscores";
 
+/** What the API says when it doesn't know itself whether something was done. */
+export const UNEXPECTED = "Something unexpected went wrong. The log says what.";
+
 /** A couple of messages. */
 export const MAX_RESENT_ACTIVITIES = 25;
 
