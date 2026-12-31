@@ -1,22 +1,36 @@
 import { Effect } from "effect";
 import { Mount } from "effect/ui";
 
-let pressed: HTMLButtonElement | null = null;
+const READY = "part-ready";
 
-/** For a part that waits for its code: Effect drops the clicks on it. */
-export const rememberPress = (part: HTMLElement) =>
-  part.addEventListener("click", ({ target }) => {
-    pressed = target instanceof Element ? target.closest("button") : null;
+const buttonAt = ({ target }: Event) =>
+  target instanceof Element ? target.closest("button") : null;
+
+/**
+ * Effect drops the clicks on what waits for its code. This remembers them, for
+ * the parts of the element with `PressAgain`.
+ */
+export const rememberPresses = (element: HTMLElement) => {
+  const waiting = new Set<HTMLButtonElement>();
+  const ready = new WeakSet<EventTarget>();
+  element.addEventListener("click", (event) => {
+    const button = buttonAt(event);
+    if (!button || event.composedPath().some((part) => ready.has(part))) return;
+    waiting.delete(button);
+    waiting.add(button);
   });
+  element.addEventListener(READY, ({ target: part }) => {
+    if (!(part instanceof Element)) return;
+    ready.add(part);
+    const pressed = [...waiting].filter((button) => part.contains(button));
+    pressed.forEach((button) => waiting.delete(button));
+    pressed.at(-1)?.click();
+  });
+};
 
-/** Presses the last button again, if that was in this part of the page. */
-export const PressAgain = Mount.make(
-  "PressAgain",
-  {},
-  Effect.fnUntraced(function* (part: HTMLElement) {
-    // What is in the part has to be there too.
-    yield* Effect.yieldNow;
-    if (pressed && part.contains(pressed)) pressed.click();
-    return yield* Effect.never;
-  }),
+/** On a part of the page: does the last click that came too early after all. */
+export const PressAgain = Mount.make("PressAgain", {}, (part: HTMLElement) =>
+  Effect.sync(() =>
+    part.dispatchEvent(new CustomEvent(READY, { bubbles: true })),
+  ).pipe(Effect.andThen(Effect.never)),
 );

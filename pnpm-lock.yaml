@@ -703,6 +703,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
+      '@runeprofile/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@types/three':
         specifier: ^0.174.0
         version: 0.174.0

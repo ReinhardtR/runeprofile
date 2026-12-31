@@ -1,4 +1,4 @@
-import { Effect, Layer, Option } from "effect";
+import { Cause, Effect, Layer, Option } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { Models } from "../api/models.ts";
@@ -58,7 +58,7 @@ export const shareImageRoute = HttpRouter.use(
           Effect.succeed(HttpServerResponse.text("Not found", { status: 404 })),
         ),
         Effect.catch((error) =>
-          Effect.logError("No image to share", error).pipe(
+          Effect.logError("No image to share", Cause.fail(error)).pipe(
             Effect.as(HttpServerResponse.empty({ status: 500 })),
           ),
         ),

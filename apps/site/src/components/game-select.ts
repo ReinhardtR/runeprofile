@@ -82,16 +82,19 @@ export const GameSelect = Html.component({
                   ScrollArea(h, {
                     class: "max-h-[220px]",
                     children: [
-                      select.list(h.div).children(
-                        options.map(({ value, label }) =>
-                          select
-                            .item({ element: h.div.key(value), value })
-                            .class(
-                              "cursor-pointer px-2 py-[3px] outline-none data-highlighted:bg-white/15 data-selected:text-osrs-white",
-                            )
-                            .children(select.itemText(h.div).children(label)),
+                      select
+                        .list(h.div)
+                        .attr("aria-label", label)
+                        .children(
+                          options.map(({ value, label }) =>
+                            select
+                              .item({ element: h.div.key(value), value })
+                              .class(
+                                "cursor-pointer px-2 py-[3px] outline-none data-highlighted:bg-white/15 data-selected:text-osrs-white",
+                              )
+                              .children(select.itemText(h.div).children(label)),
+                          ),
                         ),
-                      ),
                     ],
                   }),
                 ),

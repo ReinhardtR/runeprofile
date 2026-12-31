@@ -6,7 +6,7 @@ import { makeTestCheckout } from "../testing/checkout.ts";
 import { renderSheet } from "./sprite-sheets.ts";
 import { updateSpriteIcons } from "./update-sprite-icons.ts";
 
-const WEB = "apps/web/src/core/assets";
+const SITE = "apps/site/src/assets";
 const CARDS = [
   "apps/api/src/internal/discord/cards",
   "apps/api-next/src/discord/cards",
@@ -51,11 +51,11 @@ describe("updateSpriteIcons", () => {
       assert.include(summary, "### Hiscore icons\n");
       assert.include(summary, "- Changed: Overall, Defence");
       assert.include(summary, "- Removed: Attack");
-      assert.isDefined(checkout.written.get(`${WEB}/hiscore-icons.json`));
+      assert.isDefined(checkout.written.get(`${SITE}/hiscore-icons.json`));
       for (const cards of CARDS) {
         assert.strictEqual(
           checkout.written.get(`${cards}/hiscore-icons.json`),
-          checkout.written.get(`${WEB}/hiscore-icons.json`),
+          checkout.written.get(`${SITE}/hiscore-icons.json`),
         );
       }
       const added = /Added: (.*)/.exec(summary)?.[1]?.split(", ") ?? [];

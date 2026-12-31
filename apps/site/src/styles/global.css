@@ -149,16 +149,43 @@
 
 /* Custom Styles */
 
+/* What English needs, and apart from it everything else Inter has. */
 @font-face {
   font-family: "Inter";
-  src: url("../assets/fonts/inter.ttf") format("truetype");
+  src: url("../assets/fonts/inter.woff2") format("woff2");
   font-style: normal;
+  unicode-range:
+    U+0-FF, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215, U+2318,
+    U+25B2, U+25BC, U+2764, U+FE0F, U+FEFF, U+FFFD;
 }
 
 @font-face {
   font-family: "Inter";
-  src: url("../assets/fonts/inter-italic.ttf") format("truetype");
+  src: url("../assets/fonts/inter-rest.woff2") format("woff2");
+  font-style: normal;
+  unicode-range:
+    U+100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+219A-2211, U+2213-2214,
+    U+2216-2317, U+2319-25B1, U+25B3-25BB, U+25BD-2763, U+2765-FE0E,
+    U+FE10-FEFE, U+FF00-FFFC, U+FFFE-10FFFF;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("../assets/fonts/inter-italic.woff2") format("woff2");
   font-style: italic;
+  unicode-range:
+    U+0-FF, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215, U+2318,
+    U+25B2, U+25BC, U+2764, U+FE0F, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("../assets/fonts/inter-italic-rest.woff2") format("woff2");
+  font-style: italic;
+  unicode-range:
+    U+100-1FFF, U+2070-20AB, U+20AD-2121, U+2123-218F, U+219A-2211, U+2213-2214,
+    U+2216-2317, U+2319-25B1, U+25B3-25BB, U+25BD-2763, U+2765-FE0E,
+    U+FE10-FEFE, U+FF00-FFFC, U+FFFE-10FFFF;
 }
 
 @font-face {
@@ -173,13 +200,6 @@
   src: url("../assets/fonts/runescape-bold.woff2") format("woff2");
   font-weight: bold;
   font-style: normal;
-}
-
-.solid-text-shadow {
-  text-shadow:
-    1px 1px black,
-    1.5px 1.5px black,
-    2px 2px black;
 }
 
 /* Hide default scrollbar for Chrome, Safari and Opera */

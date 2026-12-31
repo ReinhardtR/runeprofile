@@ -161,6 +161,10 @@ const AlmostFinished = (
                           missing.slice(0, MAX_MISSING).map((itemId, index) =>
                             hint(`${name} ${itemId}`)
                               .key(`${itemId}`)
+                              .attr(
+                                "aria-label",
+                                COLLECTION_LOG_ITEMS[itemId] ?? "Unknown item",
+                              )
                               .class(
                                 index >= MAX_MISSING_ON_PHONE &&
                                   "max-md:hidden",

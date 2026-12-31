@@ -13,12 +13,14 @@ import { dayEntries } from "./day-entries.ts";
 
 const MAX_ICONS = 11;
 
+const Message = UiSchema.TaggedEnum({ Expanded: {} });
+
 /** Who on the left, everything they did that day on the right. */
 export const PlayerDay = Html.component({
   name: "PlayerDay",
   props: Schema.Struct({ activities: Schema.NonEmptyArray(ClanActivity) }),
   model: Schema.Struct({ isExpanded: Schema.Boolean }),
-  message: UiSchema.TaggedEnum({ Expanded: {} }),
+  message: Message,
   queries: { atlas: itemAtlasQuery },
 }).make({
   init: () => ({ isExpanded: false }),
@@ -80,9 +82,9 @@ export const PlayerDay = Html.component({
                     h.button
                       .attrs({
                         type: "button",
-                        "aria-label": `Show ${hidden} more`,
+                        "aria-label": `Show ${hidden} more of ${account.username} on ${formatDate(createdAt)}`,
                       })
-                      .on("click", { _tag: "Expanded" })
+                      .on("click", Message.Expanded())
                       .class(
                         "h-9 min-w-[46px] cursor-pointer text-lg text-osrs-yellow hover:brightness-125",
                       )

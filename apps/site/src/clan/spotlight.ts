@@ -84,24 +84,21 @@ const ItemsTip = <M>(
               items.length > MAX_TIP_ITEMS / 3 && "grid-cols-2",
             )
             .children(
-              items.slice(0, MAX_TIP_ITEMS).map(({ id, name, value }, index) =>
-                h.li
-                  .key(`${index}`)
-                  .class("flex min-w-0 items-center gap-x-2")
-                  .children(
-                    ItemIcon(h, {
-                      atlas,
-                      id,
-                      name: "",
-                      size: 24,
-                      class: "shrink-0",
-                    }),
-                    h.span.class("truncate text-osrs-white").children(name),
-                    value &&
-                      h.span
-                        .class("ml-auto pl-3 text-osrs-yellow")
-                        .children(value),
-                  ),
+              items.slice(0, MAX_TIP_ITEMS).map(({ id, name, value }) =>
+                h.li.class("flex min-w-0 items-center gap-x-2").children(
+                  ItemIcon(h, {
+                    atlas,
+                    id,
+                    name: "",
+                    size: 24,
+                    class: "shrink-0",
+                  }),
+                  h.span.class("truncate text-osrs-white").children(name),
+                  value &&
+                    h.span
+                      .class("ml-auto pl-3 text-osrs-yellow")
+                      .children(value),
+                ),
               ),
             ),
           items.length > MAX_TIP_ITEMS &&
@@ -135,8 +132,8 @@ const StoryItems = <M>(
             "mt-2 flex cursor-pointer flex-wrap items-center gap-1.5 text-left",
           )
           .children(
-            items.slice(0, MAX_STORY_ICONS).map(({ id }, index) =>
-              h.span.key(`${index}`).children(
+            items.slice(0, MAX_STORY_ICONS).map(({ id }) =>
+              h.span.children(
                 ItemIcon(h, {
                   atlas,
                   id,

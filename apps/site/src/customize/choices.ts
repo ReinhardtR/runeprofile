@@ -25,7 +25,10 @@ export const Choices = <M, T extends string, C extends View.Children<M>>(
   return h.section.children(
     h.h2.class("mb-2 font-semibold").children(title),
     h.div.class("grid grid-cols-2 gap-1.5").children(
-      Option(h, !picked).on("click", onPick(undefined)).children("None"),
+      Option(h, !picked)
+        .attr("aria-label", `${title}: None`)
+        .on("click", onPick(undefined))
+        .children("None"),
       Struct.keys(labels).map((option) =>
         Option(h, option === picked)
           .key(option)

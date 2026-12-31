@@ -1,4 +1,4 @@
-import logo from "#assets/misc/logo.png";
+import logo from "#assets/misc/logo.webp";
 import type { Html } from "effect/ui/html";
 
 import { BigLink, JoinDiscord } from "../components/big-link.ts";

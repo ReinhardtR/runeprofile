@@ -23,7 +23,7 @@ export const ReloadForCode = Mount.make("ReloadForCode", {}, () =>
   ),
 );
 
-/** A page whose code is loaded when someone goes there. */
+/** A page, or a part of one, whose code is loaded when someone goes there. */
 export const page = <const C extends Component.Mountable.Any>(
   name: string,
   load: () => Promise<C>,
@@ -46,3 +46,16 @@ export const brokenPage =
       ? h.div.onMount(ReloadForCode()).children(NoConnection(h))
       : ErrorPage(h);
   };
+
+/** Gets the code of what someone may open next, once nothing else has to run. */
+export const preloading = (
+  name: string,
+  { preload }: { readonly preload: () => Promise<void> },
+) =>
+  Mount.make(name, {}, () =>
+    Effect.yieldNowWith(1).pipe(
+      Effect.andThen(Effect.tryPromise(preload)),
+      Effect.ignore(),
+      Effect.andThen(Effect.never),
+    ),
+  );

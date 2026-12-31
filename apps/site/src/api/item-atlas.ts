@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { AsyncResult } from "effect/reactivity";
 import { Query } from "effect/ui";
@@ -48,7 +48,7 @@ export class GetItemAtlas extends Query.Service<GetItemAtlas>()(
         http.get("https://cdn.runeprofile.com/clog-atlas.json").pipe(
           Effect.flatMap(HttpClientResponse.schemaBodyJson(ItemAtlas)),
           Effect.tapError((error) =>
-            Effect.logError("No image with the item icons", error),
+            Effect.logError("No image with the item icons", Cause.fail(error)),
           ),
           Effect.mapError(() => new ItemAtlasUnavailable()),
         );

@@ -5,7 +5,7 @@ import regularFont from "#assets/fonts/runescape.ttf?inline";
 import caIcon from "#assets/icons/combat-achievements-small.png?inline";
 import skillsIcon from "#assets/icons/skills.png?inline";
 import logoImage from "#assets/misc/logo.png?inline";
-import { Effect, Number, Result } from "effect";
+import { Cause, Effect, Number, Result } from "effect";
 import { Base64 } from "effect/encoding";
 
 import type { Profile } from "@runeprofile/contract/site/profiles";
@@ -157,7 +157,7 @@ export const drawShareImage = Effect.fn("drawShareImage")(function* (
     model &&
     (yield* drawPlayer(model).pipe(
       Effect.catch((error) =>
-        Effect.logWarning("Sharing without the player", error).pipe(
+        Effect.logWarning("Sharing without the player", Cause.fail(error)).pipe(
           Effect.as(undefined),
         ),
       ),
