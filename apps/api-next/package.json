@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./testing": {
+      "types": "./src/testing/admin-rpc-types.ts",
+      "default": "./src/testing/admin-rpc.ts"
+    }
+  },
   "scripts": {
     "typegen": "wrangler types --include-runtime=false",
     "typecheck": "tsc",

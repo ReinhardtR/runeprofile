@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer, Redacted } from "effect";
+import { Effect, Layer, Option, Redacted } from "effect";
 import { TestClock } from "effect/testing";
 import { vi } from "vitest";
 
@@ -52,6 +52,12 @@ const withWatchers = <A, E>(
         activities: ReadonlyArray<Activity>,
         news?: Partial<PlayerNews>,
       ) => Effect.Effect<void>;
+      /** What they did before, to one channel. */
+      readonly sendAgain: (
+        activities: ReadonlyArray<Activity>,
+        channel: string,
+        options?: { readonly ignoreFilters: boolean },
+      ) => Effect.Effect<object | null>;
       /** What each message had, as in ["card", "embed"]. */
       readonly looks: () => ReadonlyArray<ReadonlyArray<string>>;
     },
@@ -99,6 +105,12 @@ const withWatchers = <A, E>(
       watch("other-channel", "player", accountIdOf("Bob")),
     ]);
 
+    const alice = {
+      accountId: accountIdOf("Alice"),
+      username: "Alice",
+      accountType: accountTypeOf(1),
+      clanName: "The Pax",
+    };
     return yield* test(
       Object.assign(world, {
         posted,
@@ -108,16 +120,21 @@ const withWatchers = <A, E>(
           news: Partial<PlayerNews> = {},
         ) =>
           Effect.asVoid(
+            asRequest(activityMessages.post({ ...alice, activities, ...news })),
+          ),
+        sendAgain: (
+          activities: ReadonlyArray<Activity>,
+          channel: string,
+          { ignoreFilters } = { ignoreFilters: false },
+        ) =>
+          Effect.map(
             asRequest(
-              activityMessages.post({
-                accountId: accountIdOf("Alice"),
-                username: "Alice",
-                accountType: accountTypeOf(1),
-                clanName: "The Pax",
-                activities,
-                ...news,
-              }),
+              activityMessages.postAgain(
+                { ...alice, activities },
+                { channel, ignoreFilters },
+              ),
             ),
+            ({ answer }) => Option.getOrNull(answer),
           ),
         looks: () =>
           posted
@@ -482,6 +499,87 @@ describe("a channel that keeps refusing", () => {
       }),
     ),
   );
+});
+
+describe("what is posted again", () => {
+  it.effect("goes to that channel alone", () =>
+    withWatchers(({ sendAgain, posted }) =>
+      Effect.gen(function* () {
+        yield* watchClan;
+        const result = yield* sendAgain([levelUp()], "clan-channel");
+        assert.deepInclude(result, { wanted: 1, messages: 1 });
+        assert.deepStrictEqual(
+          posted.map(({ channel }) => channel),
+          ["clan-channel"],
+        );
+      }),
+    ),
+  );
+
+  it.effect("doesn't go to a channel that doesn't watch the player", () =>
+    withWatchers(({ sendAgain, posted }) =>
+      Effect.gen(function* () {
+        assert.isNull(yield* sendAgain([levelUp()], "other-channel"));
+        assert.isNull(yield* sendAgain([levelUp()], "clan-channel"));
+        assert.lengthOf(posted, 0);
+      }),
+    ),
+  );
+
+  it.effect("goes through the filters of the channel, unless told not to", () =>
+    withWatchers(({ sendAgain, posted }) =>
+      Effect.gen(function* () {
+        // By default a channel gets no level below 50.
+        const filtered = yield* sendAgain([levelUp(10)], "player-channel");
+        assert.deepInclude(filtered, { wanted: 0, messages: 0 });
+        assert.lengthOf(posted, 0);
+
+        const forced = yield* sendAgain([levelUp(10)], "player-channel", {
+          ignoreFilters: true,
+        });
+        assert.deepInclude(forced, { wanted: 1, messages: 1 });
+        assert.lengthOf(posted, 1);
+      }),
+    ),
+  );
+
+  it.effect("says why Discord refused it", () =>
+    withWatchers((world) =>
+      Effect.gen(function* () {
+        world.answer = () => refuse(403, 50001);
+        const result = yield* world.sendAgain([levelUp()], "player-channel");
+        assert.deepInclude(result, { wanted: 1, messages: 0 });
+        assert.nestedPropertyVal(
+          result,
+          "error.message",
+          "Discord message failed (403): refused",
+        );
+      }),
+    ),
+  );
+
+  it.effect("is tried where we stopped trying, and starts that again", () => {
+    const kv = memoryKv();
+    return withWatchers(
+      (world) =>
+        Effect.gen(function* () {
+          world.answer = () => refuse(403, 50001);
+          yield* world.send([levelUp()]);
+          yield* TestClock.adjust("24 hours");
+          yield* world.send([levelUp()]);
+          world.posted.length = 0;
+          yield* world.send([levelUp()]);
+          assert.lengthOf(world.posted, 0);
+
+          world.answer = () => accept;
+          yield* world.sendAgain([levelUp()], "player-channel");
+          yield* world.send([levelUp()]);
+          assert.lengthOf(world.posted, 2);
+          assert.strictEqual(kv.saved.size, 0);
+        }),
+      kv,
+    );
+  });
 });
 
 it.effect("a KV that is down stops nothing", () =>

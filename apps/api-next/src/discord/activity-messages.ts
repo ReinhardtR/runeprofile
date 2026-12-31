@@ -39,6 +39,8 @@ export interface PlayerNews {
 
 /** What happened in one channel. */
 interface ChannelResult {
+  /** How many the channel wants, after its filters. */
+  readonly wanted: number;
   readonly messages: number;
   readonly cards: number;
   /** We didn't try, because the channel keeps refusing us. */
@@ -47,7 +49,7 @@ interface ChannelResult {
   readonly error: unknown;
 }
 
-const NOTHING_POSTED: ChannelResult = {
+const NOTHING_POSTED = {
   messages: 0,
   cards: 0,
   isPaused: false,
@@ -69,6 +71,8 @@ const MISSING_ACCESS = 50001;
 /** To post, or only to send files. */
 const MISSING_PERMISSIONS = 50013;
 
+type CardOf = (activity: Activity) => Effect.Effect<Card | undefined>;
+
 const lacksPermission = (error: NotPosted) =>
   error._tag === "DiscordRefusal" && error.code === MISSING_PERMISSIONS;
 
@@ -88,6 +92,14 @@ export class ActivityMessages extends Context.Service<
   {
     /** Takes seconds when it draws cards, so not before the answer is sent. */
     readonly post: (news: PlayerNews) => Effect.Effect<void>;
+    /**
+     * To one channel, also when we stopped trying that one. None when it
+     * doesn't watch them.
+     */
+    readonly postAgain: (
+      news: PlayerNews,
+      options: { readonly channel: string; readonly ignoreFilters: boolean },
+    ) => Effect.Effect<Option.Option<ChannelResult>>;
   }
 >()("runeprofile/ActivityMessages") {
   static readonly layer = Layer.effect(
@@ -150,7 +162,8 @@ export class ActivityMessages extends Context.Service<
         channel: string,
         news: PlayerNews,
         format: DiscordChannelSettings["format"],
-        cardOf: (activity: Activity) => Effect.Effect<Card | undefined>,
+        cardOf: CardOf,
+        isAgain: boolean,
       ) {
         const { activities } = news;
         if (activities.length === 0) return NOTHING_POSTED;
@@ -159,11 +172,11 @@ export class ActivityMessages extends Context.Service<
           return NOTHING_POSTED;
         }
         const refusals = yield* refusalsOf(channel);
-        if (yield* refusals.isPaused("posts")) {
+        if (!isAgain && (yield* refusals.isPaused("posts"))) {
           return { ...NOTHING_POSTED, isPaused: true };
         }
 
-        let takesImages = !(yield* refusals.isPaused("images"));
+        let takesImages = isAgain || !(yield* refusals.isPaused("images"));
         let messages = 0;
         let cards = 0;
 
@@ -235,6 +248,36 @@ export class ActivityMessages extends Context.Service<
         return { messages, cards, isPaused: false, error };
       });
 
+      const tell = (
+        { channel, settings }: DiscordSql.Watcher,
+        news: PlayerNews,
+        cardOf: CardOf,
+        again?: { readonly ignoreFilters: boolean },
+      ): Effect.Effect<ChannelResult> =>
+        Effect.gen(function* () {
+          const { filters, format } = yield* parseSettings(settings);
+          const activities = again?.ignoreFilters
+            ? news.activities
+            : filterActivities(news.activities, filters);
+          const posted = yield* postTo(
+            channel,
+            { ...news, activities },
+            format,
+            cardOf,
+            again !== undefined,
+          );
+          return { ...posted, wanted: activities.length };
+        }).pipe(
+          // The other channels go on.
+          Effect.catchDefect((error) =>
+            Effect.as(
+              Effect.logError("Posting to a channel broke", Cause.die(error)),
+              { ...NOTHING_POSTED, wanted: 0, error },
+            ),
+          ),
+          Effect.annotateLogs({ channel }),
+        );
+
       const post = Effect.fn("ActivityMessages.post")(function* (
         news: PlayerNews,
       ) {
@@ -250,29 +293,7 @@ export class ActivityMessages extends Context.Service<
         const cardOf = yield* prepareCards(news);
         const results = yield* Effect.forEach(
           watchers,
-          ({ channel, settings }) =>
-            Effect.gen(function* () {
-              const { filters, format } = yield* parseSettings(settings);
-              const wanted = filterActivities(activities, filters);
-              return yield* postTo(
-                channel,
-                { ...news, activities: wanted },
-                format,
-                cardOf,
-              );
-            }).pipe(
-              // The other channels go on.
-              Effect.catchDefect((error) =>
-                Effect.as(
-                  Effect.logError(
-                    "Posting to a channel broke",
-                    Cause.die(error),
-                  ),
-                  { ...NOTHING_POSTED, error },
-                ),
-              ),
-              Effect.annotateLogs({ channel }),
-            ),
+          (watcher) => tell(watcher, news, cardOf),
           { concurrency: "unbounded" },
         );
         yield* Effect.logInfo("Told Discord what a player did").pipe(
@@ -288,7 +309,23 @@ export class ActivityMessages extends Context.Service<
         );
       });
 
-      return ActivityMessages.of({ post });
+      const postAgain = Effect.fn("ActivityMessages.postAgain")(function* (
+        news: PlayerNews,
+        options: { readonly channel: string; readonly ignoreFilters: boolean },
+      ) {
+        const watchers = yield* queries.findWatchers({
+          accountId: news.accountId,
+          clan: news.clanName,
+        });
+        const watcher = watchers.find(
+          ({ channel }) => channel === options.channel,
+        );
+        if (!watcher) return Option.none();
+        const cardOf = yield* prepareCards(news);
+        return Option.some(yield* tell(watcher, news, cardOf, options));
+      });
+
+      return ActivityMessages.of({ post, postAgain });
     }),
   );
 }
