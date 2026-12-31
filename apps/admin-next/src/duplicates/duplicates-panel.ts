@@ -30,19 +30,23 @@ const Selected = Schema.Struct({
   last: Schema.NullOr(Schema.String),
 });
 
-/** What someone did more than once, with the double ones selected. */
+/** What someone did more than once, ever, with the double ones selected. */
 export const DuplicatesPanel = Html.component({
   name: "DuplicatesPanel",
-  props: Schema.Struct({ accountId: AccountId }),
+  props: Schema.Struct({
+    accountId: AccountId,
+    /** What the search counted, to select only those. */
+    extraIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
   model: Schema.Struct({
-    /** Null for the ones that are marked. */
+    /** Null until something is clicked. */
     selection: Schema.NullOr(Selected),
   }),
   message: Message,
   queries: {
     activities: {
       query: ListPossibleDuplicates,
-      args: ({ props }) => ({ payload: props }),
+      args: ({ props: { accountId } }) => ({ payload: { accountId } }),
       onChange: () => Message.Loaded(),
     },
   },
@@ -53,7 +57,7 @@ export const DuplicatesPanel = Html.component({
     const activities = AsyncResult.isSuccess(result) ? result.value : [];
     const ids = activities.map(({ id }) => id);
     const selection = $.model.selection ?? {
-      selected: markDuplicates(activities),
+      selected: $.props.extraIds ?? markDuplicates(activities),
       last: null,
     };
     switch (message._tag) {
@@ -78,12 +82,12 @@ export const DuplicatesPanel = Html.component({
     }
   },
   view: (h, { selection }) => {
-    const { accountId } = h.props;
+    const { accountId, extraIds } = h.props;
     return h.div.children(
       Loaded(h, h.queries.activities, (activities) => {
         const marked = markDuplicates(activities);
         const sign = signsOfPrivateServer(activities);
-        const selected = selection?.selected ?? marked;
+        const selected = selection?.selected ?? extraIds ?? marked;
         if (activities.length === 0) {
           return Nothing(h, "Nothing is double").key("nothing");
         }

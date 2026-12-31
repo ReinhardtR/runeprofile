@@ -58,7 +58,10 @@ const bodyOf = <M>(
         h.div.children(Person(h, entry.of)),
         DuplicatesPanel(h, {
           key: "double",
-          props: { accountId: entry.of.accountId },
+          props: {
+            accountId: entry.of.accountId,
+            extraIds: entry.of.extraIds,
+          },
         }),
       );
   }

@@ -104,6 +104,31 @@ describe("the search for double activities", () => {
     ),
   );
 
+  it.effect("selects what it counted, and not what is longer ago", () =>
+    withApp(
+      {
+        url: page,
+        answers: {
+          [SEARCH]: json(step({ found: [found("Example", "a2")] })),
+          "/duplicates/list": json([
+            levelUp("a2", 98, 31),
+            levelUp("a1", 98, 30),
+            levelUp("old 2", 50, 11),
+            levelUp("old 1", 50, 10),
+          ]),
+        },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.click(button("Search"));
+          yield* soon;
+          yield* play.click(button(/^Example has 1 double activity/));
+          yield* soon;
+          yield* play.expect(button("Delete 1 activity")).toExist();
+        }),
+    ),
+  );
+
   it.effect("keeps what it found, and where it was, when a step fails", () =>
     withApp(
       {
