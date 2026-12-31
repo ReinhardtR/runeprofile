@@ -77,7 +77,7 @@ layer(
   it.effect("says so, and can be asked for it again", () =>
     Effect.gen(function* () {
       const play = yield* pickLevelUps;
-      yield* play.expect(Locator.text("Couldn't load the activity.")).toExist();
+      yield* play.expect(Locator.text("Couldn't load the activity")).toExist();
       yield* play.expect(Locator.text("None tracked yet")).toBeAbsent();
       yield* play.click(tryAgain);
       yield* play.expect(petLine).toExist();

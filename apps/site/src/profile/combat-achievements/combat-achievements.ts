@@ -59,10 +59,10 @@ const PointsBar = <M>(h: Html.H<M>, profile: Profile) => {
     value: points,
     max: thresholds.at(-1)?.points ?? 0,
     tone: next ? "points" : "shimmer",
-    class: "h-7 min-w-0 shrink-0 rounded-sm bg-black/60 @xl:flex-1",
+    class: "h-7 min-w-0 shrink-0 rounded-tag bg-black/60 @xl:flex-1",
     children: [
       h.span
-        .class("truncate px-2 text-lg leading-none text-osrs-white")
+        .class("truncate px-2 text-game leading-none text-osrs-white")
         .children(
           `Total Points: ${points}`,
           h.span
@@ -108,7 +108,7 @@ export const CombatAchievements = Html.component({
             }),
           )
           .class(
-            "h-7 shrink-0 cursor-pointer rounded-sm border-2 border-black bg-black/60 text-[17px] leading-none outline-none hover:text-osrs-white focus-visible:text-osrs-white @xl:w-[132px]",
+            "h-7 shrink-0 cursor-pointer rounded-tag border-2 border-black bg-black/60 text-[17px] leading-none outline-none hover:text-osrs-white focus-visible:text-osrs-white @xl:w-[132px]",
           )
           .children(isTaskView ? "Boss List" : "Task List"),
         isTaskView
@@ -122,7 +122,7 @@ export const CombatAchievements = Html.component({
               .value(bossQuery)
               .on("input", ({ value }) => Message.TypedBoss({ query: value }))
               .class(
-                "h-7 min-w-0 shrink-0 rounded-sm border-2 border-black bg-black/60 px-2 text-[17px] leading-none text-osrs-white outline-none placeholder:text-osrs-gray focus:border-osrs-orange/50 @xl:flex-1",
+                "h-7 min-w-0 shrink-0 rounded-tag border-2 border-black bg-black/60 px-2 text-[17px] leading-none text-osrs-white outline-none placeholder:text-osrs-gray focus:border-osrs-orange/50 @xl:flex-1",
               ),
       ),
       isTaskView

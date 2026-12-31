@@ -3,10 +3,10 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
+import { GameIcon } from "@runeprofile/ui/game-icon";
+import { Tips } from "@runeprofile/ui/tips";
 
 import { DetailList } from "../../components/detail-list.ts";
-import { GameIcon } from "../../components/game-icon.ts";
-import { Tips } from "../../components/tips.ts";
 import { SaveFlag, savedFlag } from "../../settings/flags.ts";
 import { type Tile, levelTiles } from "./levels.ts";
 
@@ -32,11 +32,11 @@ const TileContent = <M>(h: Html.H<M>, tile: Tile, isVirtual: boolean) => [
     src: tile.icon,
     alt: tile.name,
     size: 24,
-    class: "object-scale-down drop-shadow-solid-sm",
+    class: "object-scale-down drop-shadow-solid",
   }),
   h.span
     .class(
-      "text-center text-lg font-bold leading-none",
+      "text-center text-game font-bold leading-none",
       // Room for three digits, so the icons stay in line.
       isVirtual ? "min-w-8" : "min-w-6",
       tile.color,

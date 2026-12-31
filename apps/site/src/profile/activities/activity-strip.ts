@@ -1,12 +1,13 @@
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 
+import { Tips } from "@runeprofile/ui/tips";
+
 import { Activity } from "../../activities/activity.ts";
 import { storyOf } from "../../activities/stories.ts";
 import { StoryCell, StoryTip } from "../../activities/story-cell.ts";
 import { itemAtlasQuery } from "../../api/item-atlas.ts";
 import { Panel } from "../../components/panel.ts";
-import { Tips } from "../../components/tips.ts";
 import { PanelTheme } from "../../supporter/cosmetics.ts";
 
 /** The ten latest in a row, or all of them in a grid on a narrow screen. */
@@ -38,7 +39,7 @@ export const ActivityStrip = Html.component({
       return panel.children(
         h.p
           .class(
-            "flex h-full items-center justify-center text-xl text-osrs-gray",
+            "flex h-full items-center justify-center text-game-lg text-osrs-gray",
           )
           .children("None tracked yet"),
       );

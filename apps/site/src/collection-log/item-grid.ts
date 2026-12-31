@@ -8,6 +8,8 @@ import {
   type CollectionLogPage,
   type KillCounts,
 } from "@runeprofile/runescape";
+import { formatRelativeTime } from "@runeprofile/ui/dates";
+import { Tips } from "@runeprofile/ui/tips";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
 import { lazyPart } from "../browser/lazy-part.ts";
@@ -15,8 +17,6 @@ import { type Detail, DetailList } from "../components/detail-list.ts";
 import { newTab, wikiUrl } from "../components/external-links.ts";
 import { ItemIcon } from "../components/item-icon.ts";
 import { ScrollArea } from "../components/scroll-area.ts";
-import { Tips } from "../components/tips.ts";
-import { formatRelativeTime } from "../format/dates.ts";
 import type { OwnedItem, OwnedItems } from "./owned-items.ts";
 
 /** A lot of numbers, and nobody on a phone sees them. */
@@ -52,7 +52,7 @@ const LogIcon = <M>(h: Html.H<M>, atlas: Atlas, id: number, isOwned: boolean) =>
     id,
     name: itemName(id),
     size: 54,
-    class: isOwned ? "drop-shadow-2xl" : "drop-shadow-2xl opacity-30",
+    class: isOwned ? undefined : "opacity-30",
   });
 
 const ItemDetails = <M>(
@@ -133,7 +133,7 @@ export const ItemGrid = <M>(
                   quantity > 1 &&
                     h.span
                       .class(
-                        "absolute left-0 top-0 z-10 text-lg text-osrs-yellow",
+                        "absolute left-0 top-0 z-10 text-game text-osrs-yellow",
                       )
                       .children(`${quantity}`),
                   h.lazy(LogIcon, atlas, id, quantity > 0),

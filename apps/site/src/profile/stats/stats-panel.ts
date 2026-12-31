@@ -8,10 +8,10 @@ import { Html } from "effect/ui/html";
 import { Tabs } from "effect/ui/kit";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
+import { Tips } from "@runeprofile/ui/tips";
 
 import { PressAgain } from "../../browser/early-press.ts";
 import { Panel } from "../../components/panel.ts";
-import { Tips } from "../../components/tips.ts";
 import { ProfileTab } from "../search.ts";
 import { AchievementDiaries } from "./achievement-diaries.ts";
 import { CombatAchievementTiers } from "./combat-achievement-tiers.ts";
@@ -100,7 +100,7 @@ export const StatsPanel = Html.component({
                           )
                           .attr("aria-label", label)
                           .class(
-                            "flex size-8 cursor-pointer items-center justify-center brightness-50 drop-shadow-solid outline-none hover:brightness-100 focus-visible:brightness-100 data-active:brightness-100",
+                            "flex size-8 cursor-pointer items-center justify-center brightness-50 drop-shadow-game outline-none hover:brightness-100 focus-visible:brightness-100 data-active:brightness-100",
                           )
                           .children(
                             h.img.attrs({ src: icon, alt: "" }).class(size),

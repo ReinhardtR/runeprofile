@@ -10,6 +10,7 @@ import {
   COMBAT_ACHIEVEMENT_BOSSES,
   getHiscoreLeaderboardForAccountType,
 } from "@runeprofile/runescape";
+import { Tips } from "@runeprofile/ui/tips";
 
 import { itemAtlasQuery } from "../api/item-atlas.ts";
 import { ItemGrid } from "../collection-log/item-grid.ts";
@@ -24,7 +25,6 @@ import {
   ExtraPersonalBests,
   PersonalBests,
 } from "../collection-log/personal-bests.ts";
-import { Tips } from "../components/tips.ts";
 import type { Hiscores } from "./queries.ts";
 import { GetHiscores } from "./queries.ts";
 

@@ -5,12 +5,13 @@ import {
   COMBAT_ACHIEVEMENT_BOSSES,
   COMBAT_ACHIEVEMENT_BOSS_HISCORE_ICON_MAP,
 } from "@runeprofile/runescape";
+import { GameIcon } from "@runeprofile/ui/game-icon";
+import { hiscoreIcon } from "@runeprofile/ui/sprites";
+import { Tips } from "@runeprofile/ui/tips";
 
-import { GameIcon } from "../../components/game-icon.ts";
 import { ProgressBar } from "../../components/progress-bar.ts";
 import { ScrollArea } from "../../components/scroll-area.ts";
-import { caMonsterIcon, hiscoreIcon } from "../../components/sprites.ts";
-import { Tips } from "../../components/tips.ts";
+import { caMonsterIcon } from "../../components/sprites.ts";
 import type { CaProgress } from "./progress.ts";
 
 const bossIcon = (name: string) =>
@@ -62,7 +63,7 @@ export const BossList = <M>(
               ? [
                   h.p
                     .class(
-                      "col-span-full py-8 text-center text-lg text-osrs-gray",
+                      "col-span-full py-8 text-center text-game text-osrs-gray",
                     )
                     .children("No bosses found"),
                 ]
