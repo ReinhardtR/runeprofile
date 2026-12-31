@@ -11,6 +11,7 @@ import { AccountTypes } from "@runeprofile/runescape";
 import { boxClass } from "@runeprofile/ui/box";
 import { buttonClass } from "@runeprofile/ui/button";
 import { CloseIcon } from "@runeprofile/ui/icons";
+import { Nothing } from "@runeprofile/ui/nothing";
 import { SelectField } from "@runeprofile/ui/select-field";
 import { TabLinks } from "@runeprofile/ui/tabs";
 import { TextField } from "@runeprofile/ui/text-field";
@@ -226,175 +227,211 @@ export const SimulatorPage = Html.component({
       hint: "See what we post for an activity, or post it in a channel of your own. Nothing is saved, and nobody else gets it.",
       actions: [],
       children: [
-        h.div.class("grid max-w-3xl gap-4 sm:grid-cols-2").children(
-          TextField(h, {
-            key: "channel",
-            label: "Discord channel ID",
-            value: channelId,
-            onUpdate: (channelId) => Message.UpdatedChannel({ channelId }),
-          }),
-          SelectField(h, {
-            key: "format",
-            props: { label: "Message", value: format, items: FORMATS },
-            onEmit: {
-              Picked: ({ value }) =>
-                isFormat(value)
-                  ? Message.PickedFormat({ format: value })
-                  : undefined,
-            },
-          }),
-        ),
-        TabLinks(h, {
-          label: "What to post",
-          tabs: TABS.map((one) => ({
-            label: one.label,
-            href: AppRoute.DiscordPreview.href({ search: { tab: one.tab } }),
-            isOpen: one.tab === tab,
-          })),
-        }),
-        preview !== null &&
-          h.section
-            .key("preview")
-            .class(boxClass, "flex flex-col gap-3")
-            .children(
-              h.header.class("flex items-center justify-between").children(
-                h.h2.class("text-title").children(preview.label),
-                IconButton(h, {
-                  label: "Close the preview",
-                  icon: CloseIcon,
-                  onClick: () => Message.ClosedPreview(),
+        h.div
+          .class(
+            "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.28fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8",
+          )
+          .children(
+            h.div.class("flex flex-col gap-4").children(
+              h.div.class("grid gap-4 sm:grid-cols-2").children(
+                TextField(h, {
+                  key: "channel",
+                  label: "Discord channel ID",
+                  value: channelId,
+                  onUpdate: (channelId) =>
+                    Message.UpdatedChannel({ channelId }),
+                }),
+                SelectField(h, {
+                  key: "format",
+                  props: { label: "Message", value: format, items: FORMATS },
+                  onEmit: {
+                    Picked: ({ value }) =>
+                      isFormat(value)
+                        ? Message.PickedFormat({ format: value })
+                        : undefined,
+                  },
                 }),
               ),
-              Loaded(h, card, (png) =>
-                h.img.class("w-full max-w-2xl rounded-control").attrs({
-                  src: `data:image/png;base64,${Base64.encode(png)}`,
-                  alt: `The card for ${preview.label}`,
-                }),
-              ),
-            ),
-        tab !== undefined &&
-          h.div
-            .key("player")
-            .class("grid max-w-3xl gap-4 sm:grid-cols-2")
-            .children(
-              TextField(h, {
-                key: "rsn",
-                label: "Player, or else TestPlayer",
-                value: model.rsn,
-                error: isTooLong ? "At most 12 characters." : undefined,
-                onUpdate: (rsn) => Message.UpdatedName({ rsn }),
-              }),
-              SelectField(h, {
-                key: "account-type",
-                props: {
-                  label: "Account type",
-                  value: `${model.typeId}`,
-                  items: TYPES,
-                },
-                onEmit: {
-                  Picked: ({ value }) =>
-                    Message.PickedAccountType({ id: Number(value) }),
-                },
+              TabLinks(h, {
+                label: "What to post",
+                tabs: TABS.map((one) => ({
+                  label: one.label,
+                  href: AppRoute.DiscordPreview.href({
+                    search: { tab: one.tab },
+                  }),
+                  isOpen: one.tab === tab,
+                })),
               }),
             ),
-        tab === undefined &&
-          FromAccount(h, {
-            key: "account",
-            props: { canSend },
-            onEmit: {
-              Sent: ({ activities, player }) =>
-                Message.RequestedSend({ player, activities }),
-              Previewed: ({ activity, label, player }) =>
-                Message.RequestedPreview({
-                  preview: { activity, label, player },
-                }),
-            },
-          }),
-        tab === "manual" &&
-          Form(h, {
-            key: "manual",
-            onEmit: { Submitted: () => Message.Submitted() },
-            view: (form) =>
-              form.root(h.form.class("flex max-w-3xl flex-col gap-4")).children(
-                ActivityFields(h, {
-                  typed,
-                  errors,
-                  onPickType: (type) => Message.PickedType({ type }),
-                  onUpdate: (name, value) =>
-                    Message.UpdatedField({ name, value }),
-                }),
-                h.div.class("flex items-center gap-2").children(
-                  h.button
-                    .class(buttonClass({ variant: "primary" }))
-                    .attr("type", "submit")
-                    .disabled(!canSend)
-                    .children("Send to Discord"),
-                  h.button
-                    .class(buttonClass())
-                    .attr("type", "button")
-                    .disabled(isTooLong)
-                    .on("click", Message.ClickedPreviewTyped())
-                    .children("Preview"),
-                ),
+            h.section
+              .class(
+                boxClass,
+                "flex flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start sticky top-16",
+                preview === null && "max-lg:hidden",
+              )
+              .attr("aria-label", "Preview")
+              .children(
+                preview === null
+                  ? Nothing(h, "Nothing to look at yet", {
+                      hint: "Press Preview to see what we post.",
+                    }).key("nothing")
+                  : [
+                      h.header
+                        .key("title")
+                        .class("flex items-center justify-between")
+                        .children(
+                          h.h2.class("text-title").children(preview.label),
+                          IconButton(h, {
+                            label: "Close the preview",
+                            icon: CloseIcon,
+                            onClick: () => Message.ClosedPreview(),
+                          }),
+                        ),
+                      Loaded(h, card, (png) =>
+                        h.img
+                          .key("card")
+                          .class("w-full rounded-control")
+                          .attrs({
+                            src: `data:image/png;base64,${Base64.encode(png)}`,
+                            alt: `The card for ${preview.label}`,
+                          }),
+                      ),
+                    ],
               ),
-          }),
-        tab === "presets" &&
-          h.div
-            .key("presets")
-            .class("flex flex-col items-start gap-4")
-            .children(
-              h.button
-                .class(buttonClass({ variant: "primary" }))
-                .attr("type", "button")
-                .disabled(!canSend)
-                .on(
-                  "click",
-                  Message.RequestedSend({ player, activities: allPresets }),
-                )
-                .children(`Send all ${PRESETS.length}`),
-              h.ul.class("w-full max-w-3xl").children(
-                PRESETS.map(({ activity, label }) =>
-                  h.li
-                    .key(label)
-                    .attr("data-row", "")
-                    .class(
-                      "flex h-row items-center gap-2 border-t border-line px-3 hover:bg-muted/60",
-                    )
-                    .children(
-                      h.span.class("grow").children(label),
-                      h.button
-                        .class(buttonClass({ variant: "ghost", size: "small" }))
-                        .attrs({
-                          type: "button",
-                          "aria-label": `Preview ${label}`,
-                        })
-                        .disabled(isTooLong)
-                        .on(
-                          "click",
-                          Message.RequestedPreview({
-                            preview: { activity, label, player },
-                          }),
-                        )
-                        .children("Preview"),
-                      h.button
-                        .class(buttonClass({ size: "small" }))
-                        .attrs({
-                          type: "button",
-                          "aria-label": `Send ${label}`,
-                        })
-                        .disabled(!canSend)
-                        .on(
-                          "click",
-                          Message.RequestedSend({
-                            player,
-                            activities: [activity],
-                          }),
-                        )
-                        .children("Send"),
+            h.div.class("flex min-w-0 flex-col gap-4").children(
+              tab !== undefined &&
+                h.div
+                  .key("player")
+                  .class("grid gap-4 sm:grid-cols-2")
+                  .children(
+                    TextField(h, {
+                      key: "rsn",
+                      label: "Player, or else TestPlayer",
+                      value: model.rsn,
+                      error: isTooLong ? "At most 12 characters." : undefined,
+                      onUpdate: (rsn) => Message.UpdatedName({ rsn }),
+                    }),
+                    SelectField(h, {
+                      key: "account-type",
+                      props: {
+                        label: "Account type",
+                        value: `${model.typeId}`,
+                        items: TYPES,
+                      },
+                      onEmit: {
+                        Picked: ({ value }) =>
+                          Message.PickedAccountType({ id: Number(value) }),
+                      },
+                    }),
+                  ),
+              tab === undefined &&
+                FromAccount(h, {
+                  key: "account",
+                  props: { canSend },
+                  onEmit: {
+                    Sent: ({ activities, player }) =>
+                      Message.RequestedSend({ player, activities }),
+                    Previewed: ({ activity, label, player }) =>
+                      Message.RequestedPreview({
+                        preview: { activity, label, player },
+                      }),
+                  },
+                }),
+              tab === "manual" &&
+                Form(h, {
+                  key: "manual",
+                  onEmit: { Submitted: () => Message.Submitted() },
+                  view: (form) =>
+                    form.root(h.form.class("flex flex-col gap-4")).children(
+                      ActivityFields(h, {
+                        typed,
+                        errors,
+                        onPickType: (type) => Message.PickedType({ type }),
+                        onUpdate: (name, value) =>
+                          Message.UpdatedField({ name, value }),
+                      }),
+                      h.div.class("flex items-center gap-2").children(
+                        h.button
+                          .class(buttonClass({ variant: "primary" }))
+                          .attr("type", "submit")
+                          .disabled(!canSend)
+                          .children("Send to Discord"),
+                        h.button
+                          .class(buttonClass())
+                          .attr("type", "button")
+                          .disabled(isTooLong)
+                          .on("click", Message.ClickedPreviewTyped())
+                          .children("Preview"),
+                      ),
                     ),
-                ),
-              ),
+                }),
+              tab === "presets" &&
+                h.div
+                  .key("presets")
+                  .class("flex flex-col items-start gap-4")
+                  .children(
+                    h.button
+                      .class(buttonClass({ variant: "primary" }))
+                      .attr("type", "button")
+                      .disabled(!canSend)
+                      .on(
+                        "click",
+                        Message.RequestedSend({
+                          player,
+                          activities: allPresets,
+                        }),
+                      )
+                      .children(`Send all ${PRESETS.length}`),
+                    h.ul.class("w-full").children(
+                      PRESETS.map(({ activity, label }) =>
+                        h.li
+                          .key(label)
+                          .attr("data-row", "")
+                          .class(
+                            "flex h-row items-center gap-2 border-t border-line px-3 hover:bg-muted/60",
+                          )
+                          .children(
+                            h.span.class("grow").children(label),
+                            h.button
+                              .class(
+                                buttonClass({
+                                  variant: "ghost",
+                                  size: "small",
+                                }),
+                              )
+                              .attrs({
+                                type: "button",
+                                "aria-label": `Preview ${label}`,
+                              })
+                              .disabled(isTooLong)
+                              .on(
+                                "click",
+                                Message.RequestedPreview({
+                                  preview: { activity, label, player },
+                                }),
+                              )
+                              .children("Preview"),
+                            h.button
+                              .class(buttonClass({ size: "small" }))
+                              .attrs({
+                                type: "button",
+                                "aria-label": `Send ${label}`,
+                              })
+                              .disabled(!canSend)
+                              .on(
+                                "click",
+                                Message.RequestedSend({
+                                  player,
+                                  activities: [activity],
+                                }),
+                              )
+                              .children("Send"),
+                          ),
+                      ),
+                    ),
+                  ),
             ),
+          ),
       ],
     });
   },
