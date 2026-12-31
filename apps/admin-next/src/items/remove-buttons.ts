@@ -8,7 +8,7 @@ import { ItemId } from "./items-api.ts";
 import { ClearItems, RemoveItems } from "./queries.ts";
 
 const description =
-  "The activities about them stay. A full sync brings back what they have in the game. This can't be undone.";
+  "The activities about them stay. What they have in the game comes back with their next full log, and isn't posted as new. This can't be undone.";
 
 export const RemoveItemsButton = actionButton({
   name: "RemoveItemsButton",

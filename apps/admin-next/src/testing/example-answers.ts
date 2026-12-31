@@ -11,6 +11,7 @@ const account = (username: string, more: object = {}) => ({
   groupName: null,
   bannedName: null,
   isResyncQueued: false,
+  isLogQuiet: false,
   perks: [],
   support: null,
   createdAt: "2026-01-01 12:00:00",

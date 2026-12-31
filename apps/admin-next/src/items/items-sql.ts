@@ -39,10 +39,18 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** Or what they do have in the game is posted as new when it comes back. */
+  const comesBackQuietly = (accountId: string) => sql`
+    with asked as (
+      update accounts set force_resync_items = true where id = ${accountId}
+    )
+  `;
+
   const remove = flow(
     SqlSchema.void({
       Request: Selection,
       execute: ({ accountId, itemIds }) => sql`
+        ${comesBackQuietly(accountId)}
         update player_items set (ids, quantities, logged_at) = (
           select
             coalesce(array_agg(item.id order by place), '{}'),
@@ -96,6 +104,7 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: AccountId,
       execute: (accountId) => sql`
+        ${comesBackQuietly(accountId)}
         update player_items set ids = '{}', quantities = '{}', logged_at = '{}'
         where account_id = ${accountId}
       `,

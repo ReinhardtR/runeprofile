@@ -150,7 +150,8 @@ describe("finding accounts", () => {
           clanIcon: 1,
           clanTitle: "Member",
           groupName: null,
-          isResyncQueued: true,
+          isResyncQueued: false,
+          isLogQuiet: true,
           perks: ["isClanEditor"],
           support: {
             cosmetics: { nameEffect: "gold" },
@@ -246,7 +247,10 @@ describe("changing an account", () => {
         ]);
         assert.isTrue((yield* find(client, "Alice")).isResyncQueued);
         yield* set(false);
-        assert.isFalse((yield* find(client, "Alice")).isResyncQueued);
+        const alice = yield* find(client, "Alice");
+        assert.isFalse(alice.isResyncQueued);
+        // Items can have been deleted, and would be posted as new.
+        assert.isTrue(alice.isLogQuiet);
         assert.isFalse((yield* find(client, "Bob")).isResyncQueued);
       }),
     ),

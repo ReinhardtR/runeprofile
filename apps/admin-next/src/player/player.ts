@@ -194,6 +194,9 @@ export const Player = Html.component({
                 Tag(h, "Banned", "danger").key("banned"),
               account.isResyncQueued &&
                 Tag(h, "Next sync is a full one", "warning").key("resync"),
+              !account.isResyncQueued &&
+                account.isLogQuiet &&
+                Tag(h, "Next full log isn't posted", "warning").key("log"),
             ),
             AccountActions(h, {
               key: "actions",

@@ -58,7 +58,7 @@ export const AccountActions = Html.component({
         succeeded(
           isQueued
             ? `The next sync of ${knownAs($.props.account)} sends everything`
-            : `The next sync of ${knownAs($.props.account)} is a normal one`,
+            : `${knownAs($.props.account)} isn't asked for a full sync anymore`,
         ),
       ),
     FailedResync: ($, { reason }) =>
