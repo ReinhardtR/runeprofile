@@ -4,7 +4,12 @@ import { TestClock } from "effect/testing";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
-import { exampleAnswers, nameClaim } from "../testing/example-answers.ts";
+import {
+  example,
+  exampleAnswers,
+  nameClaim,
+} from "../testing/example-answers.ts";
+import { accountIdOf } from "../testing/rows.ts";
 import { json, later, refused, withApp } from "../testing/with-app.ts";
 
 const { role } = HtmlLocator;
@@ -272,6 +277,34 @@ describe("doing the same to all of them", () => {
               Locator.text("Ex Two didn't get Second: Something changed."),
             )
             .toExist();
+        }),
+    ),
+  );
+
+  it.effect("counts who got the name along with another one", () =>
+    withApp(
+      {
+        ...names,
+        answers: {
+          ...names.answers,
+          "/accounts/give-name": refused("Something changed."),
+          "/accounts/find": json({
+            ...example,
+            id: accountIdOf("Ex Two"),
+            username: "Second",
+          }),
+        },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.click(start);
+          yield* play.click(confirm);
+          yield* soon;
+          yield* play
+            .expect(role("dialog", { name: "1 done, 2 not" }))
+            .toExist();
+          yield* play.expect(Locator.text(/^Ex One didn't get/)).toExist();
+          yield* play.expect(Locator.text(/^Ex Two didn/)).toBeAbsent();
         }),
     ),
   );
