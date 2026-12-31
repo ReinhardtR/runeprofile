@@ -16,6 +16,7 @@ import { Mac } from "effect/crypto";
 import { Base64, Hex } from "effect/encoding";
 import {
   HttpClient,
+  type HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
   UrlParams,
@@ -38,7 +39,7 @@ const CREATOR_TOKEN_KEY = "patreon:creator-refresh-token";
 
 const TIME_LIMIT = "10 seconds";
 /** Ten times what a page of 500 members is. */
-const MAX_ANSWER_SIZE = Number(ByteSize.mebibytes(5));
+const MAX_ANSWER_SIZE = ByteSize.mebibytes(5);
 
 /** Not there on your own computer. Empty is as good as not there. */
 const setting = (name: string) =>
@@ -133,20 +134,15 @@ const tierIdsOf = (member: Member) =>
 
 class TooLarge extends Schema.TaggedError<TooLarge>()("TooLarge", {}) {}
 
-const readText = Effect.fnUntraced(function* (
-  response: HttpClientResponse.HttpClientResponse,
-) {
-  let size = 0;
-  const bytes = yield* response.stream.pipe(
-    Stream.tap((chunk) =>
-      (size += chunk.byteLength) > MAX_ANSWER_SIZE
-        ? Effect.fail(new TooLarge())
-        : Effect.void,
+const readText = ({ stream }: HttpClientResponse.HttpClientResponse) =>
+  stream.pipe(
+    Stream.limitBytes<HttpClientError.HttpClientError | TooLarge, never>(
+      MAX_ANSWER_SIZE,
+      () => Stream.fail(new TooLarge()),
     ),
-    Stream.mkUint8Array,
+    Stream.decodeText,
+    Stream.mkString,
   );
-  return new TextDecoder().decode(bytes);
-});
 
 export class Patreon extends Context.Service<
   Patreon,
