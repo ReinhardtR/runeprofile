@@ -141,6 +141,14 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     kind: /^the same twice at once$/,
     what: /^call: 2 -> 1 items, .*"POST https:\/\/discord\.com\/api\/webhooks\/owner"/,
   },
+
+  // Checks on the hiscores
+  {
+    reason:
+      "A sync ignores what it cached before a check, so that isn't removed",
+    scenario: "checking the hiscores",
+    what: /^kv: missing "diff:<account>" "kv delete"/,
+  },
 ];
 
 /** Why a difference is fine, or nothing if nobody said that it is. */

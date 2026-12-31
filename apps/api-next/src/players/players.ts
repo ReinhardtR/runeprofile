@@ -18,6 +18,8 @@ import * as PlayersSql from "./players-sql.ts";
 export interface LockedPlayer extends PlayersSql.LockedRow {
   readonly id: AccountId;
   readonly bosses: BossProgress | null;
+  /** Null when all we have is from the plugin. */
+  readonly raised: PlayersSql.Raised | null;
 }
 
 /** Whoever the plugin says something about. */
@@ -67,10 +69,10 @@ export class Players extends Context.Service<
       const lock = Effect.fn("Players.lock")(function* (id: AccountId) {
         const account = yield* queries.lock(id);
         // Whoever bans them has to wait for the lock too.
-        const { isBanned, bosses } = yield* queries.findStanding(id);
+        const { isBanned, ...standing } = yield* queries.findStanding(id);
         if (isBanned) return yield* new Banned();
         if (Option.isNone(account)) return yield* new AccountNotFound();
-        return { ...account.value, id, bosses };
+        return { ...account.value, id, ...standing };
       });
 
       const skills = Effect.fn("Players.skills")(function* (id: AccountId) {

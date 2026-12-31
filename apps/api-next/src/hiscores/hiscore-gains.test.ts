@@ -1,0 +1,173 @@
+import { assert, describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { TestClock } from "effect/testing";
+
+import { insert } from "@runeprofile/database/testing";
+
+import {
+  check,
+  insertIdle,
+  ranked,
+  rowOf,
+  saved,
+} from "../testing/hiscore-checks.ts";
+import { accountIdOf, insertActivity, uuid } from "../testing/rows.ts";
+import { TestLayer, World, sync } from "../testing/world.ts";
+import { HiscoreGains } from "./hiscore-gains.ts";
+
+const EXAMPLE = {
+  id: accountIdOf("Example"),
+  username: "Example",
+  killCounts: { zulrah: 10 },
+};
+
+describe("the first sync after the hiscores had more", () => {
+  /** They had 1000 in Attack, 2000 in Mining and 10 kills. */
+  const start = Effect.gen(function* () {
+    const world = yield* World;
+    yield* insertIdle("Example", 9);
+    yield* insert("boss_records", {
+      accountId: EXAMPLE.id,
+      killCounts: { zulrah: 10 },
+      personalBests: {},
+      highestKillCounts: { Zulrah: 10 },
+    });
+    world.hiscores = ranked(
+      { Attack: 9_000, Cooking: 500 },
+      { Zulrah: 400, Vorkath: 60 },
+    );
+    yield* check("Example");
+    assert.strictEqual((yield* saved("Example")).attack, 9_000);
+    return world;
+  });
+
+  it.effect("agrees, so everything stays", () =>
+    Effect.gen(function* () {
+      yield* start;
+      yield* sync({
+        ...EXAMPLE,
+        skills: { Attack: 9_100, Mining: 2_000, Cooking: 500 },
+      });
+      const { attack, kills } = yield* saved("Example");
+      assert.strictEqual(attack, 9_100);
+      // The plugin that counts kills can be behind.
+      assert.deepStrictEqual(kills, { Zulrah: 400, Vorkath: 60 });
+      assert.strictEqual((yield* rowOf("Example"))?.raisedFrom, null);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("has less, so it was someone else and their numbers go", () =>
+    Effect.gen(function* () {
+      const world = yield* start;
+      yield* insertActivity({
+        id: uuid(1),
+        by: "Example",
+        at: "2026-01-01",
+        type: "level_up",
+        data: { name: "Attack", level: 50 },
+      });
+      // A day with their numbers is over too, and it gives them a level.
+      yield* TestClock.adjust("1 day");
+      world.hiscores = ranked(
+        { Attack: 13_034_431, Cooking: 500 },
+        { Zulrah: 1_000, Vorkath: 60 },
+      );
+      yield* check("Example");
+      const wrong = yield* saved("Example");
+      assert.sameMembers(
+        wrong.events.map(({ type }) => type),
+        ["level_up", "level_up", "kc_milestone"],
+      );
+
+      yield* sync({
+        ...EXAMPLE,
+        skills: { Attack: 1_100, Mining: 2_000 },
+        killCounts: { zulrah: 11 },
+      });
+      const right = yield* saved("Example");
+      assert.deepInclude(right, { attack: 1_100, kills: { Zulrah: 11 } });
+      assert.deepStrictEqual(
+        right.xp.filter((xp) => xp > 0),
+        [1_100, 2_000],
+      );
+      assert.deepStrictEqual(right.events, [
+        { type: "level_up", data: { name: "Attack", level: 50 } },
+      ]);
+      assert.deepStrictEqual(
+        right.history.flatMap(({ totals }) => totals),
+        [1_000, 2_000, 10],
+      );
+      assert.deepInclude(yield* rowOf("Example"), {
+        raisedFrom: null,
+        activityIds: [],
+      });
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("has nothing in a skill they got", () =>
+    Effect.gen(function* () {
+      yield* start;
+      // Mining and Attack went up since, but they never cooked.
+      yield* sync({
+        ...EXAMPLE,
+        skills: { Attack: 9_100, Mining: 2_500, Cooking: 0 },
+      });
+      const { xp, history } = yield* saved("Example");
+      assert.deepStrictEqual(
+        xp.filter((xp) => xp > 0),
+        [9_100, 2_500],
+      );
+      assert.lengthOf(history, 1);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("settles it for the one after it", () =>
+    Effect.gen(function* () {
+      yield* start;
+      yield* sync({ ...EXAMPLE, skills: { Attack: 1_200, Mining: 2_000 } });
+      // Nothing is taken back twice.
+      yield* sync({ ...EXAMPLE, skills: { Attack: 1_100, Mining: 2_000 } });
+      assert.strictEqual((yield* saved("Example")).attack, 1_200);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("says nothing while the game is still loading", () =>
+    Effect.gen(function* () {
+      yield* start;
+      yield* sync({ ...EXAMPLE, skills: { Attack: 0, Mining: 0 } });
+      assert.strictEqual((yield* saved("Example")).attack, 9_000);
+      assert.isNotNull((yield* rowOf("Example"))?.raisedFrom);
+
+      yield* sync({ ...EXAMPLE, skills: { Attack: 1_100, Mining: 2_000 } });
+      assert.strictEqual((yield* saved("Example")).attack, 1_100);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("until then, a name is judged by what they synced", () =>
+    Effect.gen(function* () {
+      yield* start;
+      const { reportedSkills } = yield* HiscoreGains;
+      assert.deepStrictEqual(yield* reportedSkills(EXAMPLE.id), [
+        { name: "Attack", xp: 1_000 },
+        { name: "Mining", xp: 2_000 },
+      ]);
+      yield* sync({ ...EXAMPLE, skills: { Attack: 9_100, Cooking: 500 } });
+      assert.deepStrictEqual(yield* reportedSkills(EXAMPLE.id), [
+        { name: "Attack", xp: 9_100 },
+        { name: "Mining", xp: 2_000 },
+        { name: "Cooking", xp: 500 },
+      ]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+});
+
+it.effect("a first sync without any XP leaves nothing to go back to", () =>
+  Effect.gen(function* () {
+    const world = yield* World;
+    yield* insertIdle("Example", 9, {});
+    world.hiscores = ranked({ Attack: 9_000 });
+    yield* check("Example");
+    yield* sync({ ...EXAMPLE, skills: { Attack: 1_000 } });
+    assert.strictEqual((yield* saved("Example")).attack, 1_000);
+  }).pipe(Effect.provide(TestLayer)),
+);

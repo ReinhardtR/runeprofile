@@ -21,6 +21,7 @@ import { asRequest, memoryBucket, memoryKv } from "./request.ts";
 import { accountIdOf } from "./rows.ts";
 
 type Numbers = { readonly [key: string]: number };
+type Standing = "down" | null | { skills: Numbers; kills?: Numbers };
 
 const Message = Schema.Struct({
   embeds: Schema.Tuple([
@@ -131,12 +132,18 @@ const newWorld = (kv: Map<string, string>, files: Map<string, string>) => ({
   brokenFile: null as null | string,
   /** What is posted to Discord channels. */
   posted: new Array<PlayerNews>(),
+  /** What happens while something is posted there. */
+  whilePosting: Effect.void as Effect.Effect<unknown>,
   /** What we heard about ourselves. */
   news: new Array<(typeof Message.Type.embeds)[0]>(),
   /** Requests to other sites that know players, by host. */
   asked: new Array<string>(),
   /** What the hiscores have for every name, if anything. */
-  hiscores: null as "down" | null | { skills: Numbers; kills?: Numbers },
+  hiscores: null as Standing,
+  /** What they have for only this name. */
+  hiscoresOf: new Map<string, Standing>(),
+  /** The names they were asked for, and when. */
+  lookedUp: new Array<{ readonly name: string; readonly at: number }>(),
   /** What happens before they answer. */
   meanwhile: Effect.void as Effect.Effect<unknown>,
   /** What Wise Old Man has for every name. */
@@ -178,16 +185,21 @@ const Outside = Layer.unwrap(
     const { files, bucket } = memoryBucket((key) => key === world.brokenFile);
     const world = newWorld(kv.saved, files);
 
-    const answer = (host: string) => {
+    const answer = ({ hostname, searchParams }: URL) => {
+      const own = world.hiscoresOf.get(searchParams.get("player") ?? "");
       const found =
-        host === "api.wiseoldman.net" ? world.nameChanges : world.hiscores;
+        hostname === "api.wiseoldman.net"
+          ? world.nameChanges
+          : own === undefined
+            ? world.hiscores
+            : own;
       if (found === "down") return new Response("", { status: 503 });
       if (found === null) return new Response("", { status: 404 });
       return Response.json("skills" in found ? entry(found) : found);
     };
     const http = HttpClient.make(
       Effect.fnUntraced(function* (request, url) {
-        const { hostname } = url;
+        const { hostname, searchParams } = url;
         if (hostname === "webhook.test") {
           world.news.push(yield* Effect.orDie(readNews(request.body)));
           return HttpClientResponse.fromWeb(
@@ -196,6 +208,10 @@ const Outside = Layer.unwrap(
           );
         }
         world.asked.push(hostname);
+        const name = searchParams.get("player");
+        if (name !== null) {
+          world.lookedUp.push({ name, at: yield* Clock.currentTimeMillis });
+        }
         yield* world.meanwhile;
         if (hostname === "www.patreon.com") {
           return HttpClientResponse.fromWeb(
@@ -203,7 +219,7 @@ const Outside = Layer.unwrap(
             answerOfPatreon(world.patreon, url, textOf(request.body)),
           );
         }
-        return HttpClientResponse.fromWeb(request, answer(hostname));
+        return HttpClientResponse.fromWeb(request, answer(url));
       }),
     );
     return Layer.mergeAll(
@@ -212,7 +228,10 @@ const Outside = Layer.unwrap(
       Bucket.layer(bucket),
       Layer.succeed(HttpClient.HttpClient, http),
       Layer.succeed(ActivityMessages, {
-        post: (news) => Effect.sync(() => void world.posted.push(news)),
+        post: (news) =>
+          Effect.suspend(() => world.whilePosting).pipe(
+            Effect.andThen(Effect.sync(() => void world.posted.push(news))),
+          ),
       }),
       Digest.layerWebCrypto,
       Mac.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto)),

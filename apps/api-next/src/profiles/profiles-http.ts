@@ -5,7 +5,9 @@ import { AccountNotFound } from "@runeprofile/contract/site/errors";
 import { dropNameOf } from "@runeprofile/domain/activity-names";
 
 import { Activities, type FeedItem } from "../activities/activities.ts";
+import { HiscoreChecks } from "../hiscores/hiscore-checks.ts";
 import type { Page } from "../paging/page.ts";
+import { Background } from "../platform/background.ts";
 import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { Profiles } from "./profiles.ts";
@@ -36,6 +38,17 @@ export const ProfilesHttp = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const profiles = yield* Profiles;
     const activities = yield* Activities;
+    const hiscoreChecks = yield* HiscoreChecks;
+
+    /** For a page that someone opened. */
+    const requestCheck = Effect.fnUntraced(function* (username: string) {
+      const background = yield* Background;
+      yield* background.run(
+        "Asking for a check on the hiscores",
+        hiscoreChecks.request(username),
+      );
+    });
+
     return handlers.handleAll({
       search: Effect.fnUntraced(function* ({ query: { q } }) {
         const found = yield* profiles.search(q.trim());
@@ -45,12 +58,18 @@ export const ProfilesHttp = HttpApiBuilder.group(
 
       get: Effect.fnUntraced(function* ({ params: { username } }) {
         yield* addToLog({ username });
-        return yield* profiles.get(username);
+        return yield* Effect.tap(
+          profiles.get(username),
+          requestCheck(username),
+        );
       }),
 
       progress: Effect.fnUntraced(function* ({ params: { username } }) {
         yield* addToLog({ username });
-        return yield* profiles.progress(username);
+        return yield* Effect.tap(
+          profiles.progress(username),
+          requestCheck(username),
+        );
       }),
 
       collectionLogPage: Effect.fnUntraced(function* ({

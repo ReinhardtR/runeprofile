@@ -49,12 +49,12 @@ export class Activities extends Context.Service<
       readonly total: number;
       readonly rows: ReadonlyArray<FeedItem>;
     }>;
-    /** For a transaction. */
+    /** For a transaction. Gives their ids. */
     readonly add: (by: {
       readonly accountId: AccountId;
       readonly clanName: string | null;
       readonly activities: ReadonlyArray<Activity>;
-    }) => Effect.Effect<void>;
+    }) => Effect.Effect<ReadonlyArray<string>>;
     /** For what only the plugin knows of. */
     readonly report: (
       id: AccountId,
@@ -148,9 +148,10 @@ export class Activities extends Context.Service<
         const rows = yield* Effect.forEach(activities, ({ type, data }) =>
           Effect.map(newId, (id) => ({ id, accountId, type, data })),
         );
-        if (!Array.isReadonlyArrayNonEmpty(rows)) return;
+        if (!Array.isReadonlyArrayNonEmpty(rows)) return [];
         yield* queries.insert(rows);
-        if (!clanName) return;
+        const ids = rows.map(({ id }) => id);
+        if (!clanName) return ids;
         yield* queries.insertInClan(
           Array.map(rows, ({ id, type }) => ({
             activityId: id,
@@ -158,6 +159,7 @@ export class Activities extends Context.Service<
             activityType: type,
           })),
         );
+        return ids;
       });
 
       const report = Effect.fn("Activities.report")(function* (

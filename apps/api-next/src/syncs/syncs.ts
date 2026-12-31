@@ -41,6 +41,7 @@ import { FakeProfiles } from "../bans/fake-profiles.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
 import { ClanReports } from "../clans/clan-reports.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
+import { HiscoreGains } from "../hiscores/hiscore-gains.ts";
 import { History, currentDay } from "../history/history.ts";
 import { Models } from "../models/models.ts";
 import { Names, isSameName } from "../names/names.ts";
@@ -90,6 +91,7 @@ export class Syncs extends Context.Service<
       const players = yield* Players;
       const names = yield* Names;
       const history = yield* History;
+      const hiscoreGains = yield* HiscoreGains;
       const activities = yield* Activities;
       const bossRecords = yield* BossRecords;
       const fakeProfiles = yield* FakeProfiles;
@@ -153,14 +155,21 @@ export class Syncs extends Context.Service<
       ) {
         const { id, clan } = report;
         const isNew = mayCreate && (yield* createProfile(report));
-        const player = yield* players.lock(id);
+        const locked = yield* players.lock(id);
 
         const isCached = ({ updatedAt, username }: CachedProgress) =>
-          updatedAt === player.updatedAt && username === player.username;
-        const before: Progress = isNew
-          ? NO_PROGRESS
-          : (Option.getOrNull(Option.filter(cached, isCached)) ??
-            (yield* queries.findProgress(id)));
+          updatedAt === locked.updatedAt &&
+          username === locked.username &&
+          // The hiscores don't touch that.
+          locked.raised === null;
+        const { player, before } = yield* hiscoreGains.settle(
+          locked,
+          report.skills,
+          isNew
+            ? NO_PROGRESS
+            : (Option.getOrNull(Option.filter(cached, isCached)) ??
+                (yield* queries.findProgress(id))),
+        );
 
         const isResync = player.forceResync;
         // A few items say nothing of the ones that aren't among them.
@@ -244,6 +253,7 @@ export class Syncs extends Context.Service<
         return {
           isNew,
           isResync,
+          isSettled: player.raised === null,
           before,
           progress: {
             username: resolution.username,
@@ -326,12 +336,15 @@ export class Syncs extends Context.Service<
         yield* background.run(
           "Saving progress for the next sync",
           Effect.gen(function* () {
-            yield* Effect.ignore(
-              kv.put(progressKey(id), CachedProgress, progress, {
-                expiresIn: "1 day",
-              }),
-              { log: "Error", message: "Saving progress failed" },
-            );
+            // Otherwise it can still turn out to be someone else's.
+            if (saved.isSettled) {
+              yield* Effect.ignore(
+                kv.put(progressKey(id), CachedProgress, progress, {
+                  expiresIn: "1 day",
+                }),
+                { log: "Error", message: "Saving progress failed" },
+              );
+            }
             // After it, as it forgets that progress when they get the name.
             if (pendingUsername !== null && holder !== null) {
               yield* names.prove(

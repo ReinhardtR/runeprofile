@@ -30,6 +30,21 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** The last one there is of that day or before it. */
+  const findMonthOf = flow(
+    SqlSchema.findOneOption({
+      Request: Schema.Struct({ id: AccountId, day: Schema.String }),
+      Result: Month,
+      execute: ({ id, day }) => sql`
+        select month::text, days, metrics, totals from player_history
+        where account_id = ${id} and player_history.month <= ${day}::date
+        order by player_history.month desc
+        limit 1
+      `,
+    }),
+    Effect.orDie,
+  );
+
   const saveMonth = flow(
     SqlSchema.void({
       Request: Schema.Struct({ accountId: AccountId, ...Month.fields }),
@@ -48,6 +63,16 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  const removeMonthsAfter = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({ id: AccountId, month: Schema.String }),
+      execute: ({ id, month }) => sql`
+        delete from player_history where account_id = ${id} and month > ${month}
+      `,
+    }),
+    Effect.orDie,
+  );
+
   const setTotalsDay = flow(
     SqlSchema.void({
       Request: Schema.Struct({ id: AccountId, day: Schema.String }),
@@ -57,5 +82,11 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { findLastMonth, saveMonth, setTotalsDay };
+  return {
+    findLastMonth,
+    findMonthOf,
+    saveMonth,
+    removeMonthsAfter,
+    setTotalsDay,
+  };
 });

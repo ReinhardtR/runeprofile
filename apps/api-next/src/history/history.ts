@@ -2,11 +2,14 @@ import { Context, DateTime, Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
 
 import type { AccountId } from "@runeprofile/domain/account";
-import type { BossProgress } from "@runeprofile/domain/boss-progress";
-import { withDay } from "@runeprofile/domain/history";
+import {
+  type BossProgress,
+  highestOf,
+} from "@runeprofile/domain/boss-progress";
+import type { HistoryMonth } from "@runeprofile/domain/gains";
+import { until, withDay } from "@runeprofile/domain/history";
 import type { Progress } from "@runeprofile/domain/progress";
 import { getMetricTotals } from "@runeprofile/runescape/history-metrics";
-import { getBossKillCounts } from "@runeprofile/runescape/kc-milestones";
 
 import * as HistorySql from "./history-sql.ts";
 
@@ -33,6 +36,22 @@ export class History extends Context.Service<
       today: string,
       skills: Effect.Effect<Progress["skills"]>,
     ) => Effect.Effect<void>;
+    /** The same for numbers that can wait: when it fails, all of it does. */
+    readonly closeLastDayOrDie: (
+      player: LastDay,
+      today: string,
+      skills: Progress["skills"],
+    ) => Effect.Effect<void>;
+    /** The last month with something in it, up to and including a day. */
+    readonly until: (
+      id: AccountId,
+      day: string,
+    ) => Effect.Effect<Option.Option<HistoryMonth>>;
+    /** Forgets what came after a day, and gives what is left like `until`. */
+    readonly goBackTo: (
+      id: AccountId,
+      day: string,
+    ) => Effect.Effect<Option.Option<HistoryMonth>>;
   }
 >()("runeprofile/History") {
   static readonly layer = Layer.effect(
@@ -41,38 +60,69 @@ export class History extends Context.Service<
       const sql = yield* SqlClient.SqlClient;
       const queries = yield* HistorySql.make;
 
-      const closeDay = Effect.fnUntraced(
-        function* (
-          { id, totalsDay, bosses }: LastDay,
-          today: string,
-          skills: Effect.Effect<Progress["skills"]>,
-        ) {
-          const last = yield* queries.findLastMonth(id);
-          const month = withDay(Option.getOrNull(last), {
-            day: totalsDay,
-            totals: getMetricTotals({
-              skills: [...(yield* skills)],
-              killCounts:
-                bosses?.highestKillCounts ??
-                getBossKillCounts(bosses?.killCounts ?? {}),
-            }),
-          });
-          if (month) yield* queries.saveMonth({ accountId: id, ...month });
-          yield* queries.setTotalsDay({ id, day: today });
-        },
-        // Only this is undone when it fails: a day is not worth a sync.
-        sql.withTransaction,
-        Effect.ignoreCause({ log: "Error", message: "Closing a day failed" }),
-      );
+      const closeDay = Effect.fnUntraced(function* (
+        { id, totalsDay, bosses }: LastDay,
+        today: string,
+        skills: Progress["skills"],
+      ) {
+        const last = yield* queries.findLastMonth(id);
+        const month = withDay(Option.getOrNull(last), {
+          day: totalsDay,
+          totals: getMetricTotals({
+            skills: [...skills],
+            killCounts: highestOf(bosses),
+          }),
+        });
+        if (month) yield* queries.saveMonth({ accountId: id, ...month });
+        yield* queries.setTotalsDay({ id, day: today });
+      });
+
+      const untilDay = Effect.fn("History.until")(function* (
+        id: AccountId,
+        day: string,
+      ) {
+        const month = yield* queries.findMonthOf({ id, day });
+        return Option.map(month, (month) => until(month, day));
+      });
+
+      const goBackTo = Effect.fn("History.goBackTo")(function* (
+        id: AccountId,
+        day: string,
+      ) {
+        const last = yield* untilDay(id, day);
+        if (Option.isSome(last)) {
+          const { month } = last.value;
+          yield* queries.removeMonthsAfter({ id, month });
+          yield* queries.saveMonth({ accountId: id, ...last.value });
+        }
+        return last;
+      });
 
       return History.of({
         closeLastDay: Effect.fn("History.closeLastDay")(
+          function* (player, today, skills) {
+            if (player.totalsDay >= today) return;
+            yield* Effect.flatMap(skills, (skills) =>
+              closeDay(player, today, skills),
+            ).pipe(
+              // Only this is undone when it fails: a day is not worth a sync.
+              sql.withTransaction,
+              Effect.ignoreCause({
+                log: "Error",
+                message: "Closing a day failed",
+              }),
+            );
+          },
+        ),
+        closeLastDayOrDie: Effect.fn("History.closeLastDayOrDie")(
           function* (player, today, skills) {
             if (player.totalsDay < today) {
               yield* closeDay(player, today, skills);
             }
           },
         ),
+        until: untilDay,
+        goBackTo,
       });
     }),
   );

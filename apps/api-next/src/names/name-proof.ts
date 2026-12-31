@@ -14,10 +14,10 @@ import { compareOwners } from "@runeprofile/domain/hiscores";
 import type { Numbers } from "@runeprofile/domain/progress";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
 
+import { HiscoreGains } from "../hiscores/hiscore-gains.ts";
 import { Hiscores } from "../hiscores/hiscores.ts";
 import { Kv } from "../platform/kv.ts";
 import { OtherSites } from "../platform/other-sites.ts";
-import { Players } from "../players/players.ts";
 import type { Holder } from "./names-sql.ts";
 
 export interface Claimant {
@@ -69,7 +69,7 @@ export class NameProof extends Context.Service<
       const hiscores = yield* Hiscores;
       const otherSites = yield* OtherSites;
       const kv = yield* Kv;
-      const players = yield* Players;
+      const hiscoreGains = yield* HiscoreGains;
 
       const hasChangedName = Effect.fnUntraced(function* (
         name: string,
@@ -96,7 +96,8 @@ export class NameProof extends Context.Service<
       ) {
         const entry = yield* hiscores.find(name, "normal");
         if (Option.isNone(entry)) return "no-hiscores";
-        const theirs = yield* players.skills(holder.id);
+        // Their own: the hiscores can have made them look like the new owner.
+        const theirs = yield* hiscoreGains.reportedSkills(holder.id);
         const owners = compareOwners(
           entry.value,
           claimant.skills,

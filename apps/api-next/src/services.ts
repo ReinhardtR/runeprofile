@@ -11,6 +11,8 @@ import { ClanPages } from "./clans/clan-pages.ts";
 import { ClanReports } from "./clans/clan-reports.ts";
 import { Clans } from "./clans/clans.ts";
 import { Groups } from "./groups/groups.ts";
+import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
+import { HiscoreGains } from "./hiscores/hiscore-gains.ts";
 import { Hiscores } from "./hiscores/hiscores.ts";
 import { History } from "./history/history.ts";
 import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
@@ -30,13 +32,13 @@ import { Supporters } from "./supporters/supporters.ts";
 import { Syncs } from "./syncs/syncs.ts";
 
 /** Each line needs the ones below it. */
-const Sync = Syncs.layer.pipe(
+const Sync = Layer.mergeAll(Syncs.layer, HiscoreChecks.layer).pipe(
   Layer.provideMerge(Layer.mergeAll(FakeProfiles.layer, BossRecords.layer)),
-  Layer.provideMerge(
-    Layer.mergeAll(Bans.layer, Activities.layer, ClanReports.layer),
-  ),
+  Layer.provideMerge(Layer.mergeAll(Bans.layer, ClanReports.layer)),
   Layer.provideMerge(Names.layer),
   Layer.provideMerge(NameProof.layer),
+  Layer.provideMerge(HiscoreGains.layer),
+  Layer.provideMerge(Activities.layer),
   Layer.provideMerge(
     Layer.mergeAll(Players.layer, Hiscores.layer, History.layer),
   ),

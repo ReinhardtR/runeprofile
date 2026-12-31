@@ -12,6 +12,15 @@ export const Player = Schema.Struct({
 });
 export type Player = typeof Player.Type;
 
+/** What the hiscores added since the plugin last sent something. */
+const Raised = Schema.Struct({
+  /** The day of the last numbers from the plugin. */
+  from: Schema.String,
+  /** Those that came with it. */
+  activityIds: Schema.Array(Schema.String),
+});
+export interface Raised extends Schema.Schema.Type<typeof Raised> {}
+
 const LockedRow = Schema.Struct({
   ...Player.fields,
   pendingUsername: Schema.NullOr(Schema.String),
@@ -97,6 +106,7 @@ export const make = Effect.gen(function* () {
       Result: Schema.Struct({
         isBanned: Schema.Boolean,
         bosses: Schema.NullOr(BossProgress),
+        raised: Schema.NullOr(Raised),
       }),
       execute: (id) => sql`
         select ${isBanned(id)}, (
@@ -106,7 +116,11 @@ export const make = Effect.gen(function* () {
             'highestKillCounts', highest_kill_counts
           )
           from boss_records where account_id = ${id}
-        ) as bosses
+        ) as bosses, (
+          select json_build_object('from', raised_from, 'activityIds', activity_ids)
+          from hiscore_checks
+          where account_id = ${id} and raised_from is not null
+        ) as raised
       `,
     }),
     Effect.orDie,
