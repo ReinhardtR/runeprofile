@@ -11,6 +11,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
+    silent: "passed-only",
     globalSetup: [
       pathOf("../../packages/database/src/testing/global-setup.ts"),
     ],
