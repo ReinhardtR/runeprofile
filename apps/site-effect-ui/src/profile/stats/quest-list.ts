@@ -1,5 +1,6 @@
 import type { Html } from "effect/ui/html";
 
+import type { Profile } from "@runeprofile/contract/site/profiles";
 import {
   QUESTS,
   QuestState,
@@ -7,7 +8,6 @@ import {
   getQuestStateFromIndex,
 } from "@runeprofile/runescape";
 
-import type { Quest } from "../../api/profile.ts";
 import { ScrollArea } from "../../components/scroll-area.ts";
 
 const SECTIONS = [
@@ -22,7 +22,7 @@ const COLORS: Record<QuestState, string> = {
   [QuestState.FINISHED]: "text-osrs-green",
 };
 
-const toQuests = (progress: ReadonlyArray<Quest>) => {
+const toQuests = (progress: Profile["quests"]) => {
   const states = new Map(progress.map((quest) => [quest.id, quest.state]));
   return QUESTS.map((quest) => ({
     ...quest,
@@ -30,7 +30,7 @@ const toQuests = (progress: ReadonlyArray<Quest>) => {
   }));
 };
 
-export const QuestList = <M>(h: Html.H<M>, progress: ReadonlyArray<Quest>) => {
+export const QuestList = <M>(h: Html.H<M>, progress: Profile["quests"]) => {
   const quests = toQuests(progress);
   const finished = quests.filter((q) => q.state === QuestState.FINISHED);
   const points = finished.reduce((sum, quest) => sum + quest.points, 0);

@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
 
-import { PanelTheme } from "../api/profile.ts";
+import { PanelTheme } from "../supporter/cosmetics.ts";
 import { ScrollArea } from "./scroll-area.ts";
 
 const Option = Schema.Struct({ value: Schema.String, label: Schema.String });

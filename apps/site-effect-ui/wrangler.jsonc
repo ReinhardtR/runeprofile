@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "runeprofile-web-next",
+  "name": "runeprofile-site-effect-ui",
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat"],
   "placement": {

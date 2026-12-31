@@ -1,4 +1,4 @@
-import type { Profile } from "../api/profile.ts";
+import type { Profile } from "@runeprofile/contract/site/profiles";
 
 /** A made-up player with a bit of everything. */
 export const exampleProfile: Profile = {
@@ -35,6 +35,7 @@ export const exampleProfile: Profile = {
   combatAchievementTiers: [],
   combatAchievementVarps: null,
   totalCombatAchievementPoints: null,
+  combatAchievementTierReached: null,
   createdAt: "2026-01-01 10:00:00",
   updatedAt: "2026-12-01 10:00:00",
 };

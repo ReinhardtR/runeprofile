@@ -1,11 +1,10 @@
+import type { Profile } from "@runeprofile/contract/site/profiles";
 import {
   type CombatAchievementAccount,
   type CombatAchievementTask,
   decodeCombatAchievements,
   getCombatAchievementTasksForAccount,
 } from "@runeprofile/runescape";
-
-import type { Profile } from "../../api/profile.ts";
 
 export interface CaProgress {
   /** Without the ones the account is exempt from, as in-game. */

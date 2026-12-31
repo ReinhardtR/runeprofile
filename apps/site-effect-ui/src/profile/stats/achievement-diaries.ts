@@ -1,11 +1,11 @@
 import type { Html } from "effect/ui/html";
 
+import type { Profile } from "@runeprofile/contract/site/profiles";
 import {
   ACHIEVEMENT_DIARIES,
   ACHIEVEMENT_DIARY_TIER_NAMES,
 } from "@runeprofile/runescape";
 
-import type { DiaryTier } from "../../api/profile.ts";
 import {
   ProgressBar,
   type ProgressTone,
@@ -15,7 +15,7 @@ import { ScrollArea } from "../../components/scroll-area.ts";
 const sum = (numbers: ReadonlyArray<number>) =>
   numbers.reduce((total, n) => total + n, 0);
 
-const toAreas = (progress: ReadonlyArray<DiaryTier>) =>
+const toAreas = (progress: Profile["achievementDiaryTiers"]) =>
   ACHIEVEMENT_DIARIES.map((area) => {
     const tiers = area.tiers.map((total, tierIndex) => {
       const tier = progress.find(
@@ -49,7 +49,7 @@ const areaColor = (area: { completed: number; total: number }) => {
 
 export const AchievementDiaries = <M>(
   h: Html.H<M>,
-  progress: ReadonlyArray<DiaryTier>,
+  progress: Profile["achievementDiaryTiers"],
 ) =>
   ScrollArea(h, {
     class: "h-full border-2 border-osrs-groove",

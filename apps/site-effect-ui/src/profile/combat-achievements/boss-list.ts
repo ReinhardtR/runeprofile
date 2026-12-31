@@ -9,8 +9,8 @@ import {
 import { GameIcon } from "../../components/game-icon.ts";
 import { ProgressBar } from "../../components/progress-bar.ts";
 import { ScrollArea } from "../../components/scroll-area.ts";
-import { Tips } from "../../components/tips.ts";
 import { caMonsterIcon, hiscoreIcon } from "../../components/sprites.ts";
+import { Tips } from "../../components/tips.ts";
 import type { CaProgress } from "./progress.ts";
 
 const bossIcon = (name: string) =>

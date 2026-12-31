@@ -1,11 +1,10 @@
+import type { Profile } from "@runeprofile/contract/site/profiles";
 import {
   COLLECTION_LOG_ITEM_IDS,
   COLLECTION_LOG_TABS,
   type CollectionLogPage,
   type CollectionLogTab,
 } from "@runeprofile/runescape";
-
-import type { Item } from "../../api/profile.ts";
 
 export interface OwnedItem {
   readonly quantity: number;
@@ -30,7 +29,7 @@ const IMPORT_MIN_SIZE = 10;
  * sync share their `createdAt`, and a sync is an import when it is large and the
  * player had next to nothing before it.
  */
-const importTimes = (items: ReadonlyArray<Item>): ReadonlySet<string> => {
+const importTimes = (items: Profile["items"]): ReadonlySet<string> => {
   const sizes = new Map<string, number>();
   for (const { createdAt } of items) {
     if (createdAt) sizes.set(createdAt, (sizes.get(createdAt) ?? 0) + 1);
@@ -49,7 +48,7 @@ const importTimes = (items: ReadonlyArray<Item>): ReadonlySet<string> => {
 };
 
 /** The items a player actually has, by id. */
-export const ownedItems = (items: ReadonlyArray<Item>): OwnedItems => {
+export const ownedItems = (items: Profile["items"]): OwnedItems => {
   const imports = importTimes(items);
   return new Map(
     items

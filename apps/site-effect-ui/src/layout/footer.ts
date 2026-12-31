@@ -1,24 +1,20 @@
 import logo from "#assets/misc/logo.png";
-import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
+import { BigLink, JoinDiscord } from "../components/big-link.ts";
 import { buttonClass } from "../components/button.ts";
-import {
-  DISCORD_INVITE_URL,
-  PATREON_URL,
-  newTab,
-} from "../components/external-links.ts";
-import { BotIcon, DiscordIcon, PatreonIcon } from "../components/icons.ts";
+import { PATREON_URL, newTab } from "../components/external-links.ts";
+import { BotIcon, PatreonIcon } from "../components/icons.ts";
 import { AppRoute } from "../routes.ts";
 
 const LINK = `${buttonClass({ variant: "link", size: "none" })} h-auto text-primary-foreground/80 hover:text-primary-foreground`;
 
 const INFORMATION = [
-  { label: "Guide", href: "/info/guide" },
-  { label: "Discord Bot", href: "/info/discord-bot" },
-  { label: "Log Aliases", href: "/info/alias" },
-  { label: "Supporter Looks", href: "/customize" },
-  { label: "Clan Page Looks", href: "/customize/clan" },
+  { label: "Guide", href: AppRoute.Guide.href() },
+  { label: "Discord Bot", href: AppRoute.DiscordBot.href() },
+  { label: "Log Aliases", href: AppRoute.Aliases.href() },
+  { label: "Supporter Looks", href: AppRoute.Customize.href() },
+  { label: "Clan Page Looks", href: AppRoute.CustomizeClan.href() },
   { label: "Public API", href: "https://api.runeprofile.com/v1/docs" },
 ];
 
@@ -56,26 +52,6 @@ const Column = <M>(
         .children(label),
     ),
   );
-
-const BigButton = <M, C extends View.Children<M>>(
-  h: Html.H<M>,
-  options: {
-    readonly href: string;
-    readonly variant: "default" | "outline";
-    readonly children: C;
-  },
-) =>
-  h.a
-    .attrs(
-      options.href.startsWith("/")
-        ? { href: options.href }
-        : { href: options.href, ...newTab },
-    )
-    .class(
-      buttonClass({ variant: options.variant, size: "lg" }),
-      "mt-4 w-52 no-underline",
-    )
-    .children(options.children);
 
 const Trademark = <M>(
   h: Html.H<M>,
@@ -125,15 +101,8 @@ export const Footer = <M>(h: Html.H<M>) =>
                   "by pgn",
                 ),
               ),
-            BigButton(h, {
-              href: DISCORD_INVITE_URL,
-              variant: "default",
-              children: [
-                DiscordIcon(h).class("mr-2 h-5 w-5"),
-                "Join the Discord",
-              ],
-            }),
-            BigButton(h, {
+            JoinDiscord(h),
+            BigLink(h, {
               href: PATREON_URL,
               variant: "outline",
               children: [
@@ -141,8 +110,8 @@ export const Footer = <M>(h: Html.H<M>) =>
                 "Support on Patreon",
               ],
             }).class("px-4"),
-            BigButton(h, {
-              href: "/info/discord-bot",
+            BigLink(h, {
+              href: AppRoute.DiscordBot.href(),
               variant: "outline",
               children: [BotIcon(h).class("mr-2 h-5 w-5"), "Discord Bot"],
             }),

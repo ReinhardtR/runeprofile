@@ -1,4 +1,3 @@
-import type { AsyncResult } from "effect/reactivity";
 import type { Html } from "effect/ui/html";
 
 import {
@@ -7,19 +6,18 @@ import {
   type KillCounts,
 } from "@runeprofile/runescape";
 
-import type { ApiUnavailable } from "../../api/api.ts";
-import type { ItemAtlas } from "../../api/item-atlas.ts";
+import type { ItemAtlasResult } from "../../api/item-atlas.ts";
+import { newTab, wikiUrl } from "../../components/external-links.ts";
 import { ItemIcon } from "../../components/item-icon.ts";
 import { ScrollArea } from "../../components/scroll-area.ts";
 import { Tips } from "../../components/tips.ts";
-import { newTab, wikiUrl } from "../../components/external-links.ts";
 import { formatRelativeTime } from "../../format/dates.ts";
 import { DropRates } from "./drop-rates.ts";
 import type { OwnedItem, OwnedItems } from "./owned-items.ts";
 
 const itemName = (id: number) => COLLECTION_LOG_ITEMS[id] ?? "Unknown";
 
-type Atlas = AsyncResult.AsyncResult<ItemAtlas, ApiUnavailable>;
+type Atlas = ItemAtlasResult;
 
 const LogIcon = <M>(h: Html.H<M>, atlas: Atlas, id: number, isOwned: boolean) =>
   ItemIcon(h, {

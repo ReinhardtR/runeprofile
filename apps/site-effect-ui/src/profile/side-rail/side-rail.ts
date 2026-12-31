@@ -8,8 +8,6 @@ import { DialogTrigger } from "effect/ui/kit";
 
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape";
 
-import { GetHiscores } from "../../api/queries.ts";
-import { Tips } from "../../components/tips.ts";
 import { buttonClass } from "../../components/button.ts";
 import {
   DISCORD_INVITE_URL,
@@ -26,12 +24,14 @@ import {
   PatreonIcon,
   SearchIcon,
 } from "../../components/icons.ts";
+import { Tips } from "../../components/tips.ts";
 import { AppRoute } from "../../routes.ts";
 import {
   PlayerSearch,
   PlayerSearchMessage,
 } from "../../search/player-search.ts";
 import { ActivityFeed } from "../activities/activity-feed.ts";
+import { GetHiscores } from "../queries.ts";
 import { HiscoresList } from "./hiscores-list.ts";
 import { SideSheet } from "./side-sheet.ts";
 
@@ -67,8 +67,10 @@ export const SideRail = Html.component({
     hiscores: {
       query: GetHiscores,
       args: ({ props }) => ({
-        username: props.username,
-        leaderboard: getHiscoreLeaderboardForAccountType(props.accountTypeId),
+        params: {
+          username: props.username,
+          leaderboard: getHiscoreLeaderboardForAccountType(props.accountTypeId),
+        },
       }),
     },
   },
@@ -141,8 +143,7 @@ export const SideRail = Html.component({
                   h.img.attrs({ src: logo, alt: "" }).class("size-full"),
                 ),
               Link("progress", {
-                href: `/${encodeURIComponent(username)}/progress`,
-                rel: "external",
+                href: AppRoute.Progress.href({ params: { username } }),
               })
                 .class(PLAIN)
                 .children(
@@ -177,7 +178,7 @@ export const SideRail = Html.component({
                 .children(
                   SearchIcon(h).class("size-6 stroke-secondary-foreground"),
                 ),
-              Link("bot", { href: "/info/discord-bot", rel: "external" })
+              Link("bot", { href: AppRoute.DiscordBot.href() })
                 .class(PLAIN, "hover:text-secondary-foreground")
                 .children(BotIcon(h).class("size-6")),
               Link("discord", { href: DISCORD_INVITE_URL, ...newTab })

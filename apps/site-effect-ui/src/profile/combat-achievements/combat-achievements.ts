@@ -2,15 +2,15 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Profile } from "@runeprofile/contract/site/profiles";
 import { getCombatAchievementTierThresholds } from "@runeprofile/runescape";
 
-import { Profile } from "../../api/profile.ts";
 import { ProgressBar } from "../../components/progress-bar.ts";
 import { BossList } from "./boss-list.ts";
-import { TaskFilters } from "./task-filters.ts";
-import { TaskList } from "./task-list.ts";
 import { CaFilterChanges, CaFilters } from "./filters.ts";
 import { caAccount, caProgress } from "./progress.ts";
+import { TaskFilters } from "./task-filters.ts";
+import { TaskList } from "./task-list.ts";
 
 const Message = UiSchema.TaggedEnum({
   TypedBoss: { query: Schema.String },

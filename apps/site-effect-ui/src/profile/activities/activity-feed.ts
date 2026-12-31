@@ -3,6 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { ActivityType } from "@runeprofile/domain/activity";
 import {
   MAX_SKILL_XP,
   getAchievementDiaryAreaName,
@@ -12,15 +13,25 @@ import {
   getQuestById,
 } from "@runeprofile/runescape";
 
-import { Activity } from "../../api/activity.ts";
-import { ListActivities, itemAtlasQuery } from "../../api/queries.ts";
+import {
+  ActivityPicture,
+  itemName,
+  tierName,
+} from "../../activities/activity-picture.ts";
+import { Activity } from "../../activities/activity.ts";
+import {
+  type Phrase,
+  PhraseText,
+  linked,
+  thing,
+} from "../../activities/phrases.ts";
+import { itemAtlasQuery } from "../../api/item-atlas.ts";
 import { buttonClass } from "../../components/button.ts";
 import { LoaderIcon } from "../../components/icons.ts";
 import { formatRelativeTime } from "../../format/dates.ts";
 import { abbreviated, withCommas } from "../../format/numbers.ts";
-import { ActivityPicture, itemName, tierName } from "./activity-picture.ts";
+import { ListActivities } from "../queries.ts";
 import { TypeFilter } from "./type-filter.ts";
-import { type Phrase, PhraseText, linked, thing } from "./phrases.ts";
 
 const GRANDMASTER = 6;
 
@@ -101,7 +112,7 @@ const Placeholder = <M>(h: Html.H<M>, index: number) =>
     );
 
 const Message = UiSchema.TaggedEnum({
-  PickedTypes: { types: Schema.Array(Schema.String) },
+  PickedTypes: { types: Schema.Array(ActivityType) },
   RequestedMore: {},
 });
 
@@ -109,7 +120,7 @@ const Message = UiSchema.TaggedEnum({
 export const ActivityFeed = Html.component({
   name: "ActivityFeed",
   props: Schema.Struct({ username: Schema.String }),
-  model: Schema.Struct({ types: Schema.Array(Schema.String) }),
+  model: Schema.Struct({ types: Schema.Array(ActivityType) }),
   message: Message,
   queries: {
     atlas: itemAtlasQuery,
@@ -154,7 +165,7 @@ export const ActivityFeed = Html.component({
           .children("None tracked yet"),
       rows.map(({ activity, sentence }) =>
         h.div
-          .key(activity.id ?? activity.createdAt)
+          .key(activity.id)
           .class(ROW)
           .children(
             h.div

@@ -1,7 +1,7 @@
 import { Head } from "effect/ui";
 import { HtmlHead } from "effect/ui/html";
 
-const SITE_URL = "https://runeprofile.com";
+import { SITE_URL, canonical } from "../layout/head.ts";
 
 export const profileHead = (username: string) => {
   const path = encodeURIComponent(username);
@@ -10,6 +10,7 @@ export const profileHead = (username: string) => {
   const image = `${SITE_URL}/og/${path}.png`;
   return [
     Head.title(title),
+    canonical(`/${path}`),
     HtmlHead.meta({ name: "description", content: description }),
     HtmlHead.meta({ property: "og:title", content: title }),
     HtmlHead.meta({ property: "og:description", content: description }),

@@ -4,12 +4,12 @@ import type { Html } from "effect/ui/html";
 
 import type { PanelTheme } from "@runeprofile/runescape";
 
-import * as Profile from "../api/profile.ts";
 import { observeSize } from "../browser/observe.ts";
+import * as Cosmetics from "../supporter/cosmetics.ts";
 
 const DrawFrame = Mount.make(
   "DrawFrame",
-  { args: { theme: Profile.PanelTheme, seed: Schema.String } },
+  { args: { theme: Cosmetics.PanelTheme, seed: Schema.String } },
   Effect.fnUntraced(
     function* (canvas: HTMLCanvasElement, { theme, seed }) {
       const panel = canvas.parentElement;

@@ -1,7 +1,6 @@
 import diariesIcon from "#assets/icons/achievement-diaries.png";
 import questsIcon from "#assets/icons/quest.png";
 import questionMarkImage from "#assets/misc/question-mark.png";
-import type { AsyncResult } from "effect/reactivity";
 import type { Html } from "effect/ui/html";
 
 import {
@@ -11,17 +10,16 @@ import {
   getKcBossName,
 } from "@runeprofile/runescape";
 
-import { Activity } from "../../api/activity.ts";
-import type { ApiUnavailable } from "../../api/api.ts";
-import type { ItemAtlas } from "../../api/item-atlas.ts";
-import { GameIcon } from "../../components/game-icon.ts";
-import { ItemIcon } from "../../components/item-icon.ts";
+import type { ItemAtlasResult } from "../api/item-atlas.ts";
+import { GameIcon } from "../components/game-icon.ts";
+import { ItemIcon } from "../components/item-icon.ts";
 import {
   caTierIcon,
   hiscoreIcon,
   largeSkillIcon,
   miscIcon,
-} from "../../components/sprites.ts";
+} from "../components/sprites.ts";
+import { Activity } from "./activity.ts";
 
 interface Picture {
   readonly name: string;
@@ -76,10 +74,10 @@ export const ActivityPicture = <M>(
   h: Html.H<M>,
   options: {
     readonly activity: Activity;
-    readonly atlas: AsyncResult.AsyncResult<ItemAtlas, ApiUnavailable>;
+    readonly atlas: ItemAtlasResult;
     readonly itemSize: number;
     readonly iconSize: number;
-    readonly class?: string;
+    readonly class?: string | undefined;
   },
 ) => {
   const { activity, atlas, itemSize, iconSize } = options;

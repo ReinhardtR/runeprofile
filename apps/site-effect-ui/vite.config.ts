@@ -5,7 +5,7 @@ import { type Plugin, defineConfig } from "vite";
 
 /**
  * Adds a preload link to the document for each page that has its own chunk.
- * The server keeps the one for the page it renders, see src/server.ts.
+ * The server keeps the one for the page it renders, see src/server/document.ts.
  */
 const pagePreloads: Plugin = {
   name: "page-preloads",
@@ -14,7 +14,7 @@ const pagePreloads: Plugin = {
     handler: (html, { bundle = {} }) =>
       Object.values(bundle).flatMap((chunk) => {
         if (chunk.type !== "chunk" || !chunk.isDynamicEntry) return [];
-        if (!chunk.name.endsWith("Page")) return [];
+        if (!chunk.name.endsWith("-page")) return [];
         const files = [chunk.fileName, ...chunk.imports];
         return files
           .filter((file) => !html.includes(file))
@@ -31,12 +31,24 @@ const pagePreloads: Plugin = {
   },
 };
 
+/** Fails the build when the browser would get code that is for the server. */
+const serverOnly: Plugin = {
+  name: "server-only",
+  applyToEnvironment: ({ name }) => name === "client",
+  load(id) {
+    if (/\/(src\/server|packages\/image-renderer)\//.test(id)) {
+      this.error(`${id} is for the server only`);
+    }
+  },
+};
+
 export default defineConfig({
   plugins: [
-    htmlServer({ entry: "/src/server.ts", serverOutDir: "dist/server" }),
+    htmlServer({ entry: "/src/server/pages.ts", serverOutDir: "dist/server" }),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tailwindcss(),
     pagePreloads,
+    serverOnly,
   ],
   build: {
     rolldownOptions: {

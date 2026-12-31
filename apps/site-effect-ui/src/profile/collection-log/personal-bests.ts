@@ -1,8 +1,10 @@
 import type { Html } from "effect/ui/html";
 
-import type { PersonalBest, PersonalBestTable } from "../../api/profile.ts";
-import { Popup, popupBox } from "../../components/popup.ts";
+import type { PersonalBest } from "@runeprofile/domain/boss-records";
+import type { PersonalBestTable } from "@runeprofile/domain/boss-records";
+
 import { TimerIcon } from "../../components/icons.ts";
+import { Popup, popupBox } from "../../components/popup.ts";
 import { formatPersonalBest } from "../../format/numbers.ts";
 
 export const PersonalBests = <M>(

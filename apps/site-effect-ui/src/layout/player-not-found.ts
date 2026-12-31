@@ -1,5 +1,6 @@
 import type { Html } from "effect/ui/html";
 
+import { AppRoute } from "../routes.ts";
 import { HomeLink } from "./home-link.ts";
 import { markStatus } from "./page-status.ts";
 
@@ -23,7 +24,7 @@ export const PlayerNotFound = <M>(
           h.br,
           "If needed you can follow the guide ",
           h.a
-            .attr("href", "/info/guide")
+            .attr("href", AppRoute.Guide.href())
             .class("text-secondary-foreground underline")
             .children("here"),
           ".",

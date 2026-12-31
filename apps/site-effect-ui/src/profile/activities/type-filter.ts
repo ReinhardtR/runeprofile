@@ -3,9 +3,14 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 
+import { ActivityType } from "@runeprofile/domain/activity";
+
 import { CheckIcon, FilterIcon } from "../../components/icons.ts";
 
-const TYPES = [
+const TYPES: ReadonlyArray<{
+  readonly value: ActivityType;
+  readonly label: string;
+}> = [
   { value: "new_item_obtained", label: "New Item Obtained" },
   { value: "level_up", label: "Level Up" },
   { value: "xp_milestone", label: "XP Milestone" },
@@ -21,6 +26,8 @@ const TYPES = [
   { value: "pet_obtained", label: "Pet" },
   { value: "valuable_drop", label: "Valuable Drop" },
 ];
+const isActivityType = Schema.is(ActivityType);
+
 const CLEAR = { value: "clear", label: "Clear all" };
 
 const ITEM =
@@ -28,17 +35,18 @@ const ITEM =
 
 const Message = UiSchema.TaggedEnum({
   RequestedOpen: { isOpen: Schema.Boolean },
-  Picked: { value: Schema.String },
+  Picked: { type: ActivityType },
+  Cleared: {},
 });
 
 export const TypeFilterEvents = UiSchema.TaggedEnum({
-  PickedTypes: { types: Schema.Array(Schema.String) },
+  PickedTypes: { types: Schema.Array(ActivityType) },
 });
 
 /** Picks which kinds of activity to show. None picked shows all of them. */
 export const TypeFilter = Html.component({
   name: "TypeFilter",
-  props: Schema.Struct({ selected: Schema.Array(Schema.String) }),
+  props: Schema.Struct({ selected: Schema.Array(ActivityType) }),
   model: Schema.Struct({ isOpen: Schema.Boolean }),
   message: Message,
   events: TypeFilterEvents,
@@ -47,16 +55,15 @@ export const TypeFilter = Html.component({
   init: () => ({ isOpen: false }),
   update: {
     RequestedOpen: (_, { isOpen }) => ({ isOpen }),
-    Picked: ($, { value }) => {
+    Picked: ($, { type }) => {
       const { selected } = $.props;
-      const others = selected.filter((type) => type !== value);
-      const added = others.length === selected.length ? [value] : [];
+      const others = selected.filter((other) => other !== type);
+      const added = others.length === selected.length ? [type] : [];
       return $.emit(
-        TypeFilterEvents.PickedTypes({
-          types: value === CLEAR.value ? [] : [...others, ...added],
-        }),
+        TypeFilterEvents.PickedTypes({ types: [...others, ...added] }),
       );
     },
+    Cleared: ($) => $.emit(TypeFilterEvents.PickedTypes({ types: [] })),
   },
   view: (h, { isOpen }) => {
     const { selected } = h.props;
@@ -78,7 +85,10 @@ export const TypeFilter = Html.component({
       onEmit: {
         RequestedOpen: () => Message.RequestedOpen({ isOpen: true }),
         RequestedClose: () => Message.RequestedOpen({ isOpen: false }),
-        Picked: ({ value }) => Message.Picked({ value }),
+        Picked: ({ value }) =>
+          isActivityType(value)
+            ? Message.Picked({ type: value })
+            : Message.Cleared(),
         Highlighted: () => undefined,
         RequestedQuery: () => undefined,
         Settled: () => undefined,

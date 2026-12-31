@@ -4,8 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import type { ApiUnavailable } from "../api/api.ts";
-import type { ItemAtlas } from "../api/item-atlas.ts";
+import type { ItemAtlasResult } from "../api/item-atlas.ts";
 import { itemIconUrl } from "./external-links.ts";
 
 const isBroken = (image: HTMLImageElement) =>
@@ -35,11 +34,11 @@ const px = (value: number) => `${value}px`;
 export const ItemIcon = <M>(
   h: Html.H<M>,
   options: {
-    readonly atlas: AsyncResult.AsyncResult<ItemAtlas, ApiUnavailable>;
+    readonly atlas: ItemAtlasResult;
     readonly id: number;
     readonly name: string;
     readonly size: number;
-    readonly class?: string;
+    readonly class?: string | undefined;
   },
 ) => {
   const { atlas, id, name, size } = options;

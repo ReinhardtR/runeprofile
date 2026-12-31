@@ -1,10 +1,10 @@
 import type { Html } from "effect/ui/html";
 
+import type { KillCount } from "@runeprofile/domain/boss-records";
 import type { CollectionLogPage } from "@runeprofile/runescape";
 
-import type { Hiscores } from "../../api/hiscores.ts";
-import type { KillCount } from "../../api/profile.ts";
 import { withCommas } from "../../format/numbers.ts";
+import type { Hiscores } from "../queries.ts";
 
 export interface PageKillCount {
   readonly label: string;

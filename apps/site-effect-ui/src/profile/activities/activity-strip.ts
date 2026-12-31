@@ -10,16 +10,20 @@ import {
   getQuestById,
 } from "@runeprofile/runescape";
 
-import { Activity } from "../../api/activity.ts";
-import { PanelTheme } from "../../api/profile.ts";
-import { itemAtlasQuery } from "../../api/queries.ts";
+import {
+  ActivityPicture,
+  itemName,
+  tierName,
+} from "../../activities/activity-picture.ts";
+import { Activity } from "../../activities/activity.ts";
+import { type Phrase, PhraseText, thing } from "../../activities/phrases.ts";
+import { itemAtlasQuery } from "../../api/item-atlas.ts";
+import { newTab, wikiUrl } from "../../components/external-links.ts";
 import { Panel } from "../../components/panel.ts";
 import { Tips } from "../../components/tips.ts";
-import { newTab, wikiUrl } from "../../components/external-links.ts";
 import { formatRelativeTime } from "../../format/dates.ts";
 import { abbreviated, withCommas } from "../../format/numbers.ts";
-import { ActivityPicture, itemName, tierName } from "./activity-picture.ts";
-import { type Phrase, PhraseText, thing } from "./phrases.ts";
+import { PanelTheme } from "../../supporter/cosmetics.ts";
 
 interface Story {
   /** Under the picture. Left out when the picture says it all. */

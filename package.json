@@ -8,7 +8,7 @@
     "dev:admin": "pnpm --filter admin dev",
     "dev:setup": "pnpm -r dev:setup",
     "typecheck": "pnpm --filter @runeprofile/api build && pnpm -r typecheck",
-    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test:run && pnpm --filter @runeprofile/api-next test && pnpm --filter @runeprofile/game-data test",
+    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test:run && pnpm --filter @runeprofile/api-next test && pnpm --filter @runeprofile/site-effect-ui test && pnpm --filter @runeprofile/game-data test",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "clean:modules": "rm -rf node_modules && pnpm -r exec rm -rf node_modules",
     "clean:wrangler": "pnpm -r exec rm -rf .wrangler",

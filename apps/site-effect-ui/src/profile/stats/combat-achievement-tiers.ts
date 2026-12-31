@@ -1,11 +1,11 @@
 import type { Html } from "effect/ui/html";
 
+import type { Profile } from "@runeprofile/contract/site/profiles";
 import {
   COMBAT_ACHIEVEMENT_TIERS,
   getCombatAchievementTierTaskCount,
 } from "@runeprofile/runescape";
 
-import type { Profile } from "../../api/profile.ts";
 import { GameIcon } from "../../components/game-icon.ts";
 import { ProgressBar } from "../../components/progress-bar.ts";
 import { caTierIcon } from "../../components/sprites.ts";

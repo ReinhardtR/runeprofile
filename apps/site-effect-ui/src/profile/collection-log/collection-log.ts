@@ -4,21 +4,19 @@ import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Profile } from "@runeprofile/contract/site/profiles";
 import {
   COLLECTION_LOG_TO_CA_BOSS_MAP,
   COMBAT_ACHIEVEMENT_BOSSES,
   getHiscoreLeaderboardForAccountType,
 } from "@runeprofile/runescape";
 
-import type { Hiscores } from "../../api/hiscores.ts";
-import { Profile } from "../../api/profile.ts";
-import { GetHiscores, itemAtlasQuery } from "../../api/queries.ts";
+import { itemAtlasQuery } from "../../api/item-atlas.ts";
 import { Tips } from "../../components/tips.ts";
+import type { Hiscores } from "../queries.ts";
+import { GetHiscores } from "../queries.ts";
 import { ItemGrid } from "./item-grid.ts";
 import { KillCounts, pageKillCounts } from "./kill-counts.ts";
-import { PageList, TabList } from "./page-list.ts";
-import { PageSelect } from "./page-select.ts";
-import { ExtraPersonalBests, PersonalBests } from "./personal-bests.ts";
 import {
   type LogPage,
   type OwnedItems,
@@ -27,6 +25,9 @@ import {
   pageProgress,
   progressClass,
 } from "./owned-items.ts";
+import { PageList, TabList } from "./page-list.ts";
+import { PageSelect } from "./page-select.ts";
+import { ExtraPersonalBests, PersonalBests } from "./personal-bests.ts";
 
 /** With fewer items than this the log was most likely never synced. */
 const MIN_ITEMS_FOR_LUCK = 10;
@@ -145,10 +146,12 @@ export const CollectionLog = Html.component({
     hiscores: {
       query: GetHiscores,
       args: ({ props: { profile } }) => ({
-        username: profile.username,
-        leaderboard: getHiscoreLeaderboardForAccountType(
-          profile.accountType.id,
-        ),
+        params: {
+          username: profile.username,
+          leaderboard: getHiscoreLeaderboardForAccountType(
+            profile.accountType.id,
+          ),
+        },
       }),
       restore: false,
     },

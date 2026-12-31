@@ -13,6 +13,8 @@ import { Html } from "effect/ui/html";
 import { PATREON_URL, newTab } from "../components/external-links.ts";
 import { BotIcon, PatreonIcon, SearchIcon } from "../components/icons.ts";
 import { Footer } from "../layout/footer.ts";
+import { canonical } from "../layout/head.ts";
+import { AppRoute } from "../routes.ts";
 import { PlayerSearch, PlayerSearchMessage } from "../search/player-search.ts";
 
 const TRACKED = [
@@ -68,6 +70,7 @@ export const HomePage = Html.component({
 }).make({
   init: () => null,
   update: ($) => $.send(PlayerSearch, PlayerSearchMessage.OpenedSearch()),
+  head: () => [canonical(AppRoute.Home.href())],
   view: (h) =>
     h.div.children(
       h.div
@@ -90,7 +93,7 @@ export const HomePage = Html.component({
                   h.span("Search profiles"),
                 ),
               h.a
-                .attrs({ href: "/info/guide", rel: "external" })
+                .attrs({ href: AppRoute.Guide.href() })
                 .class(PILL, "border-secondary-foreground")
                 .children(
                   h.img.attrs({
@@ -102,7 +105,7 @@ export const HomePage = Html.component({
                   h.span("Plugin Guide"),
                 ),
               h.a
-                .attrs({ href: "/info/discord-bot", rel: "external" })
+                .attrs({ href: AppRoute.DiscordBot.href() })
                 .class(PILL, "border-secondary-foreground")
                 .children(BotIcon(h).class("size-5"), h.span("Discord Bot")),
               h.a

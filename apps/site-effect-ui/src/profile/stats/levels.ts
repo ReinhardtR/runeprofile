@@ -1,5 +1,6 @@
 import totalLevelIcon from "#assets/icons/skills.png";
 
+import type { Profile } from "@runeprofile/contract/site/profiles";
 import {
   MAX_COMBAT_LEVEL,
   MAX_COMBAT_XP,
@@ -15,7 +16,6 @@ import {
   getXPUntilNextLevel,
 } from "@runeprofile/runescape";
 
-import type { Skill } from "../../api/profile.ts";
 import type { Detail } from "../../components/detail-list.ts";
 import { miscIcon, skillIcon } from "../../components/sprites.ts";
 import { withCommas } from "../../format/numbers.ts";
@@ -70,7 +70,7 @@ const skillTile = (name: string, xp: number, isVirtual: boolean): Tile => {
 };
 
 export const levelTiles = (
-  progress: ReadonlyArray<Skill>,
+  progress: Profile["skills"],
   isVirtual: { readonly skills: boolean; readonly total: boolean },
 ): LevelTiles => {
   const xpByName = new Map(progress.map((skill) => [skill.name, skill.xp]));

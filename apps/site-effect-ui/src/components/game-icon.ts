@@ -8,7 +8,7 @@ export const GameIcon = <M>(
     readonly src: string | undefined;
     readonly alt: string;
     readonly size: number;
-    readonly class?: string;
+    readonly class?: string | undefined;
   },
 ) =>
   options.src &&

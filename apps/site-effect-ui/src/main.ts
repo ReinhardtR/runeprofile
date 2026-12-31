@@ -2,8 +2,8 @@ import { Layer } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
 
-import { ApiUrl } from "./api/api.ts";
-import pages from "./server.ts";
+import { ApiUrl } from "./api/api-url.ts";
+import pages from "./server/pages.ts";
 
 interface Env {
   readonly API: { readonly fetch: typeof globalThis.fetch };

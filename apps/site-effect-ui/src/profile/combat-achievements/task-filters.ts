@@ -8,9 +8,9 @@ import {
   COMBAT_ACHIEVEMENT_TIERS,
 } from "@runeprofile/runescape";
 
-import { PanelTheme } from "../../api/profile.ts";
 import { GameSelect } from "../../components/game-select.ts";
 import { FilterIcon } from "../../components/icons.ts";
+import { PanelTheme } from "../../supporter/cosmetics.ts";
 import { CaCompletion, CaTaskType } from "../search.ts";
 import {
   CaFilterChanges,

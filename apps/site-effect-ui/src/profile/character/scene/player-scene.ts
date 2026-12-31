@@ -1,14 +1,14 @@
 import { Effect, Option, Schema, Stream } from "effect";
 import { Mount } from "effect/ui";
-import type { Html } from "effect/ui/html";
+import { type Html, HtmlMount } from "effect/ui/html";
 
-import { Api } from "../../../api/api.ts";
-import * as Profile from "../../../api/profile.ts";
-import { observeSize, onScreen } from "../../../browser/observe.ts";
+import { Models } from "../../../api/models.ts";
+import { observeSize } from "../../../browser/observe.ts";
+import * as Cosmetics from "../../../supporter/cosmetics.ts";
 
 const SceneArgs = Schema.Struct({
   username: Schema.String,
-  backdrop: Schema.optionalKey(Profile.Backdrop),
+  backdrop: Schema.optional(Cosmetics.Backdrop),
   isAnimating: Schema.Boolean,
 });
 
@@ -42,9 +42,9 @@ const showPlayer = Effect.fnUntraced(function* (
   { canvas, stage, load }: OpenStage,
   username: string,
 ) {
-  const api = yield* Api;
-  const defaultModel = Effect.flatMap(api.defaultModel, load);
-  const { object } = yield* api.playerModel(username).pipe(
+  const models = yield* Models;
+  const defaultModel = Effect.flatMap(models.fallback, load);
+  const { object } = yield* models.player(username).pipe(
     Effect.flatMap(Option.match({ onNone: () => defaultModel, onSome: load })),
     Effect.tapError((error) =>
       Effect.logWarning("Showing the default player model", error),
@@ -57,7 +57,7 @@ const showPlayer = Effect.fnUntraced(function* (
 
 const showPet = Effect.fnUntraced(
   function* ({ stage, load }: OpenStage, username: string) {
-    const bytes = yield* (yield* Api).petModel(username);
+    const bytes = yield* (yield* Models).pet(username);
     if (Option.isNone(bytes)) return;
     const { object } = yield* load(bytes.value);
     stage.showPet(object);
@@ -72,7 +72,7 @@ const turn = (
 ) =>
   changes.pipe(
     Stream.zipLatestWith(
-      onScreen(canvas),
+      HtmlMount.onScreen(canvas, {}),
       ({ isAnimating }, isVisible) => isAnimating && isVisible,
     ),
     Stream.changes,

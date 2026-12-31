@@ -3,9 +3,9 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Profile } from "@runeprofile/contract/site/profiles";
 import { getCombatAchievementTierReached } from "@runeprofile/runescape";
 
-import { Profile } from "../api/profile.ts";
 import { Panel, PanelCount } from "../components/panel.ts";
 import { caTierIcon, clogRankIcon } from "../components/sprites.ts";
 import { CollectionLog } from "./collection-log/collection-log.ts";

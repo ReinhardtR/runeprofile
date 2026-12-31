@@ -593,6 +593,15 @@ importers:
 
   apps/site-effect-ui:
     dependencies:
+      '@runeprofile/contract':
+        specifier: workspace:*
+        version: link:../../packages/contract
+      '@runeprofile/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@runeprofile/image-renderer':
+        specifier: workspace:*
+        version: link:../../packages/image-renderer
       '@runeprofile/model-renderer':
         specifier: workspace:*
         version: link:../../packages/model-renderer

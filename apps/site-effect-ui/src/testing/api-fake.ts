@@ -1,8 +1,9 @@
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
-import { ApiUrl } from "../api/api.ts";
-import type { Profile } from "../api/profile.ts";
+import type { Profile } from "@runeprofile/contract/site/profiles";
+
+import { ApiUrl } from "../api/api-url.ts";
 
 /** The API with only these players on it, and nothing but their profile. */
 export const ApiFake = (profiles: ReadonlyArray<Profile>) =>
@@ -19,7 +20,10 @@ export const ApiFake = (profiles: ReadonlyArray<Profile>) =>
             request,
             profile
               ? Response.json(profile)
-              : Response.json({ code: "AccountNotFound" }, { status: 404 }),
+              : Response.json(
+                  { code: "AccountNotFound", message: "Account not found." },
+                  { status: 404 },
+                ),
           ),
         );
       }),

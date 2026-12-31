@@ -1,10 +1,12 @@
-import { Schema } from "effect";
+import { Layer, Schema } from "effect";
 import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { queries } from "./api/queries.ts";
-import { PageNotFound } from "./layout/page-not-found.ts";
+import { AlertBanner } from "./alerts/alert-banner.ts";
+import { SiteClient } from "./api/site-client.ts";
 import { siteHead } from "./layout/head.ts";
+import { PageNotFound } from "./layout/page-not-found.ts";
+import { GetProfile } from "./profile/queries.ts";
 import { AppRoute } from "./routes.ts";
 import { PlayerSearch } from "./search/player-search.ts";
 import { SearchDialog } from "./search/search-dialog.ts";
@@ -16,6 +18,28 @@ const HomePage = Component.lazy("HomePage", () =>
 const ProfilePage = Component.lazy("ProfilePage", () =>
   import("./profile/profile-page.ts").then((module) => module.ProfilePage),
 );
+
+const GuidePage = Component.lazy("GuidePage", () =>
+  import("./info/guide-page.ts").then((module) => module.GuidePage),
+);
+const DiscordBotPage = Component.lazy("DiscordBotPage", () =>
+  import("./info/discord-bot-page.ts").then((module) => module.DiscordBotPage),
+);
+const AliasesPage = Component.lazy("AliasesPage", () =>
+  import("./info/aliases-page.ts").then((module) => module.AliasesPage),
+);
+const TermsPage = Component.lazy("TermsPage", () =>
+  import("./legal/terms-page.ts").then((module) => module.TermsPage),
+);
+const PrivacyPage = Component.lazy("PrivacyPage", () =>
+  import("./legal/privacy-page.ts").then((module) => module.PrivacyPage),
+);
+
+/**
+ * What pages show in their first HTML is asked for as soon as someone points at
+ * a link to them, so it can't wait for the code of the page.
+ */
+const pageQueries = GetProfile.layer.pipe(Layer.provideMerge(SiteClient.layer));
 
 const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
@@ -35,12 +59,23 @@ export const App = Html.component({
       Router.prefetch(AppRoute, {
         Home: () => [Router.page(HomePage)],
         Profile: (route) => [Router.page(ProfilePage, { route })],
+        Guide: () => [Router.page(GuidePage)],
+        DiscordBot: () => [Router.page(DiscordBotPage)],
+        Aliases: () => [Router.page(AliasesPage)],
+        Terms: () => [Router.page(TermsPage)],
+        Privacy: () => [Router.page(PrivacyPage)],
+        Customize: () => [],
+        CustomizeClan: () => [],
+        Clan: () => [],
+        Group: () => [],
+        Progress: () => [],
         NotFound: () => [],
       }),
     ],
     head: () => siteHead,
     view: (h, { route }) =>
       h.div.children(
+        AlertBanner(h, {}),
         AppRoute.match(route, {
           Home: () => HomePage(h, { key: "home" }),
           Profile: (route) =>
@@ -48,9 +83,19 @@ export const App = Html.component({
               key: AppRoute.printPath(route),
               props: { route },
             }),
+          Guide: () => GuidePage(h, { key: "guide" }),
+          DiscordBot: () => DiscordBotPage(h, { key: "discord-bot" }),
+          Aliases: () => AliasesPage(h, { key: "aliases" }),
+          Terms: () => TermsPage(h, { key: "terms" }),
+          Privacy: () => PrivacyPage(h, { key: "privacy" }),
+          Customize: () => PageNotFound(h),
+          CustomizeClan: () => PageNotFound(h),
+          Clan: () => PageNotFound(h),
+          Group: () => PageNotFound(h),
+          Progress: () => PageNotFound(h),
           NotFound: () => PageNotFound(h),
         }),
         SearchDialog(h, {}),
       ),
   })
-  .pipe(Component.provide([PlayerSearch, queries, settings]));
+  .pipe(Component.provide([PlayerSearch, pageQueries, settings]));

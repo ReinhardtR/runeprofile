@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-import { newTab, wikiUrl } from "../../components/external-links.ts";
+import { newTab, wikiUrl } from "../components/external-links.ts";
 
 /** A piece of a sentence: plain, or something from the game that stands out. */
 export type Phrase =

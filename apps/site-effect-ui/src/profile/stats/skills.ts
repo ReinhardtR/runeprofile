@@ -2,7 +2,8 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { Skill } from "../../api/profile.ts";
+import { Profile } from "@runeprofile/contract/site/profiles";
+
 import { DetailList } from "../../components/detail-list.ts";
 import { GameIcon } from "../../components/game-icon.ts";
 import { Tips } from "../../components/tips.ts";
@@ -46,7 +47,7 @@ const TileContent = <M>(h: Html.H<M>, tile: Tile, isVirtual: boolean) => [
 
 export const Skills = Html.component({
   name: "Skills",
-  props: Schema.Struct({ skills: Schema.Array(Skill) }),
+  props: Schema.Struct({ skills: Profile.fields.skills }),
   model: Schema.Struct({ skills: Schema.Boolean, total: Schema.Boolean }),
   message: Message,
 }).make({

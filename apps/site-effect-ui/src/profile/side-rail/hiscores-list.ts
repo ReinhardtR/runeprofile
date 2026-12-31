@@ -12,15 +12,15 @@ import {
   getCombatLevelFromSkills,
 } from "@runeprofile/runescape";
 
-import type { Hiscores } from "../../api/hiscores.ts";
 import { GameIcon } from "../../components/game-icon.ts";
-import { Tips } from "../../components/tips.ts";
 import {
   clueScrollIcon,
   hiscoreIcon,
   miscIcon,
 } from "../../components/sprites.ts";
+import { Tips } from "../../components/tips.ts";
 import { abbreviated, withCommas } from "../../format/numbers.ts";
+import type { Hiscores } from "../queries.ts";
 
 /** The hiscores list every boss after this one, and everything else before. */
 const FIRST_BOSS = "Abyssal Sire";

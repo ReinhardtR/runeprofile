@@ -1,0 +1,51 @@
+import { Context, Effect, Layer } from "effect";
+import { HttpClient } from "effect/http";
+import { HttpApi, HttpApiClient } from "effect/http-api";
+
+import { ClansGroup } from "@runeprofile/contract/site/clans";
+import { GroupsGroup } from "@runeprofile/contract/site/groups";
+import { HiscoresGroup } from "@runeprofile/contract/site/hiscores";
+import { MetricsGroup } from "@runeprofile/contract/site/metrics";
+import { ProfilesGroup } from "@runeprofile/contract/site/profiles";
+
+import { ApiUrl } from "./api-url.ts";
+
+/** Without what only the plugin uses, which would be in every download. */
+export class SiteApi extends HttpApi.make("site").add(
+  ProfilesGroup,
+  ClansGroup,
+  GroupsGroup,
+  HiscoresGroup,
+  MetricsGroup,
+) {}
+
+export class SiteClient extends Context.Service<
+  SiteClient,
+  HttpApiClient.ForApi<typeof SiteApi>
+>()("runeprofile/site/SiteClient") {
+  static readonly layer = Layer.effect(
+    SiteClient,
+    Effect.gen(function* () {
+      return yield* HttpApiClient.make(SiteApi, {
+        baseUrl: yield* ApiUrl,
+        transformClient: HttpClient.timeout("10 seconds"),
+      });
+    }),
+  );
+}
+
+/**
+ * For a query of the site's API. Nothing refreshes by itself: visitors reload
+ * the page when they want to.
+ */
+export const fromSite = {
+  api: SiteApi,
+  client: SiteClient,
+  staleTime: "Infinity",
+  idleTimeToLive: "Infinity",
+  refetchOnVisibility: false,
+  refetchOnConnectivity: false,
+} as const;
+
+/** For what the first HTML can do without. */
+export const inBrowser = { server: false } as const;

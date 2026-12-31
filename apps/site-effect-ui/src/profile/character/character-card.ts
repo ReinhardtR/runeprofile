@@ -2,16 +2,16 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Profile } from "@runeprofile/contract/site/profiles";
 import { SUPPORTER_BADGES, type SupporterBadge } from "@runeprofile/runescape";
 
-import { Profile } from "../../api/profile.ts";
 import { DetailList } from "../../components/detail-list.ts";
 import { GameIcon } from "../../components/game-icon.ts";
+import { InfoIcon, PauseIcon, PlayIcon } from "../../components/icons.ts";
 import { Panel } from "../../components/panel.ts";
 import { Popup, popupBox } from "../../components/popup.ts";
-import { Tips } from "../../components/tips.ts";
-import { InfoIcon, PauseIcon, PlayIcon } from "../../components/icons.ts";
 import { accountTypeIcon, clanRankIcon } from "../../components/sprites.ts";
+import { Tips } from "../../components/tips.ts";
 import { formatDate, formatRelativeTime } from "../../format/dates.ts";
 import { SaveFlag, savedFlag } from "../../settings/flags.ts";
 import { BadgeImage, badgeSpace } from "../../supporter/badge-image.ts";

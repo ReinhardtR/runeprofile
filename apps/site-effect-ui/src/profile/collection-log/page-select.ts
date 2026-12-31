@@ -3,11 +3,11 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Autocomplete, Popover } from "effect/ui/kit";
 
+import { Profile } from "@runeprofile/contract/site/profiles";
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape";
 
-import { Item } from "../../api/profile.ts";
-import { popupBox } from "../../components/popup.ts";
 import { ChevronDownIcon, SearchIcon } from "../../components/icons.ts";
+import { popupBox } from "../../components/popup.ts";
 import {
   findPage,
   ownedItems,
@@ -34,7 +34,7 @@ export const PageSelect = Html.component({
   name: "PageSelect",
   props: Schema.Struct({
     pageName: Schema.String,
-    items: Schema.Array(Item),
+    items: Profile.fields.items,
   }),
   model: Schema.Struct({ isOpen: Schema.Boolean, query: Schema.String }),
   message: Message,
@@ -88,7 +88,7 @@ const PageSearch = (
   h: Html.H<typeof Message.Type>,
   options: {
     readonly query: string;
-    readonly items: ReadonlyArray<Item>;
+    readonly items: Profile["items"];
   },
 ) => {
   const owned = ownedItems(options.items);

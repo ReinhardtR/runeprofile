@@ -14,6 +14,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@runeprofile/contract": "workspace:*",
+    "@runeprofile/domain": "workspace:*",
+    "@runeprofile/image-renderer": "workspace:*",
     "@runeprofile/model-renderer": "workspace:*",
     "@runeprofile/runescape": "workspace:*",
     "@tailwindcss/vite": "^4.0.9",

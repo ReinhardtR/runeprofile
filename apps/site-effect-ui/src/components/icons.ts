@@ -127,3 +127,93 @@ export const PatreonIcon = <M>(h: Html.H<M>) =>
       d: "M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.231 1.093 7.391 1.046 11.54c-.039 3.411.302 12.396 5.369 12.46 3.765.047 4.326-4.804 6.068-7.141 1.24-1.662 2.836-2.132 4.801-2.618 3.376-.836 5.678-3.501 5.673-7.031Z",
     }),
   );
+
+export const AlertIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
+    h.line.attrs({ x1: "12", x2: "12", y1: "8", y2: "12" }),
+    h.line.attrs({ x1: "12", x2: "12.01", y1: "16", y2: "16" }),
+  );
+
+export const CheckCircleIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "M21.801 10A10 10 0 1 1 17 3.335" }),
+    h.path.attrs({ d: "m9 11 3 3L22 4" }),
+  );
+
+export const ChevronLeftIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(h.path.attrs({ d: "m15 18-6-6 6-6" }));
+
+export const ChevronRightIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(h.path.attrs({ d: "m9 18 6-6-6-6" }));
+
+export const ChevronsLeftIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "m11 17-5-5 5-5" }),
+    h.path.attrs({ d: "m18 17-5-5 5-5" }),
+  );
+
+export const ChevronsRightIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "m6 17 5-5-5-5" }),
+    h.path.attrs({ d: "m13 17 5-5-5-5" }),
+  );
+
+export const ClockIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
+    h.polyline.attrs({ points: "12 6 12 12 16 14" }),
+  );
+
+export const GlobeIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
+    h.path.attrs({ d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" }),
+    h.path.attrs({ d: "M2 12h20" }),
+  );
+
+export const ImagePlusIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "M16 5h6" }),
+    h.path.attrs({ d: "M19 2v6" }),
+    h.path.attrs({
+      d: "M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5",
+    }),
+    h.path.attrs({ d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" }),
+    h.circle.attrs({ cx: "9", cy: "9", r: "2" }),
+  );
+
+export const LightbulbIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({
+      d: "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5",
+    }),
+    h.path.attrs({ d: "M9 18h6" }),
+    h.path.attrs({ d: "M10 22h4" }),
+  );
+
+export const LockIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.rect.attrs({
+      width: "18",
+      height: "11",
+      x: "3",
+      y: "11",
+      rx: "2",
+      ry: "2",
+    }),
+    h.path.attrs({ d: "M7 11V7a5 5 0 0 1 10 0v4" }),
+  );
+
+export const TwitchIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "M21 2H3v16h5v4l4-4h5l4-4V2zm-10 9V7m5 4V7" }),
+  );
+
+export const YoutubeIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({
+      d: "M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17",
+    }),
+    h.path.attrs({ d: "m10 15 5-3-5-3z" }),
+  );

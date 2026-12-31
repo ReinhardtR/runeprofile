@@ -7,7 +7,8 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Tabs } from "effect/ui/kit";
 
-import { Profile } from "../../api/profile.ts";
+import { Profile } from "@runeprofile/contract/site/profiles";
+
 import { Panel } from "../../components/panel.ts";
 import { Tips } from "../../components/tips.ts";
 import { ProfileTab } from "../search.ts";

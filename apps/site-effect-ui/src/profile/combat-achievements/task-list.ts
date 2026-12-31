@@ -5,12 +5,12 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { VirtualList } from "effect/ui/kit";
 
+import { Profile } from "@runeprofile/contract/site/profiles";
 import {
   type CombatAchievementTask,
   getCombatAchievementTaskPoints,
 } from "@runeprofile/runescape";
 
-import { Profile } from "../../api/profile.ts";
 import { GameIcon } from "../../components/game-icon.ts";
 import { ScrollArea } from "../../components/scroll-area.ts";
 import { caTierIcon } from "../../components/sprites.ts";

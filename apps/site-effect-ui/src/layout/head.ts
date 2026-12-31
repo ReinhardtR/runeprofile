@@ -22,3 +22,9 @@ export const siteHead = [
   HtmlHead.meta({ name: "twitter:title", content: TITLE }),
   HtmlHead.meta({ name: "twitter:description", content: DESCRIPTION }),
 ];
+
+export const SITE_URL = "https://runeprofile.com";
+
+/** Which of the addresses of a page is the one to list. */
+export const canonical = (path: string) =>
+  HtmlHead.link({ rel: "canonical", href: SITE_URL + path, key: "canonical" });
