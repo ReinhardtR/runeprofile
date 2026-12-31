@@ -1,10 +1,12 @@
 import { Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
+import { FoundGroup } from "@runeprofile/contract/site/search";
 import { Timestamp } from "@runeprofile/database";
 import { StoredAccountType } from "@runeprofile/domain/account";
 import { PerksOfSupport } from "@runeprofile/domain/perks";
 
+import { isNotBanned } from "../bans/bans-sql.ts";
 import {
   SavedClan,
   SavedItems,
@@ -52,5 +54,20 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { findMembers };
+  /** By the whole name, as there is no index yet that finds the start of one. */
+  const search = flow(
+    SqlSchema.findAll({
+      Request: Schema.String,
+      Result: FoundGroup,
+      execute: (name) => sql`
+        select min(group_name) as name, count(*)::int as members
+        from accounts
+        where lower(group_name) = ${name.toLowerCase()} and ${isNotBanned(sql)}
+        group by lower(group_name)
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  return { findMembers, search };
 });

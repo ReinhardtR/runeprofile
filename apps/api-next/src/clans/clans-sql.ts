@@ -1,8 +1,9 @@
 import { Array, Effect, Predicate, Schema, flow } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { Direction } from "@runeprofile/contract/paging";
 import { Member } from "@runeprofile/contract/site/clans";
+import { ListedClan, SupportingClan } from "@runeprofile/contract/site/search";
 import { Timestamp, nullIfInvalid } from "@runeprofile/database";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 import { Activity } from "@runeprofile/domain/activity";
@@ -13,6 +14,7 @@ import { PerksOfSupport } from "@runeprofile/domain/perks";
 import { FeedRequest } from "../activities/feed.ts";
 import { isNotBanned } from "../bans/bans-sql.ts";
 import { MemberCursor } from "../paging/cursor.ts";
+import { startsWith } from "../search/starts-with.ts";
 import { support } from "../supporters/supporters-sql.ts";
 
 const player = {
@@ -39,13 +41,18 @@ export interface FeedRow extends Schema.Schema.Type<typeof FeedRow> {}
 
 const MOMENT_TYPES = MomentEvent.discriminants;
 
+/** Only its own name finds a smaller clan. */
+const SMALLEST_LISTED = 5;
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
   /** Some have joined a clan without a rank yet. They don't show. */
+  const hasRank = sql`
+    clan_rank is not null and clan_icon is not null and clan_title <> ''
+  `;
   const isMember = (clan: string) => sql`
-    lower(clan_name) = ${clan.toLowerCase()}
-    and clan_rank is not null and clan_icon is not null and clan_title <> ''
+    lower(clan_name) = ${clan.toLowerCase()} and ${hasRank}
   `;
   const memberColumns = sql`
     username,
@@ -109,26 +116,112 @@ export const make = Effect.gen(function* () {
   );
 
   /**
-   * Gone as soon as whoever made it leaves, may not edit it anymore or stops
-   * supporting. Coming back brings it back.
+   * The pages that show. Gone as soon as whoever made it leaves, may not edit it
+   * anymore or stops supporting. Coming back brings it back.
    */
+  const pages = sql`(
+    select lower(clan_pages.clan_name) as clan, logo, banner, links
+    from clan_pages
+    join accounts on accounts.id = clan_pages.account_id
+    join supporters on supporters.account_id = clan_pages.account_id
+    where lower(accounts.clan_name) = lower(clan_pages.clan_name)
+      and status = 'approved'
+      and (clan_rank = ${CLAN_OWNER_RANK} or is_clan_editor)
+      and (
+        has_free_clan_perks
+        or (patreon_tier = 'clan' and has_patreon_clan_page)
+      )
+  ) pages`;
+
+  /** Clans, for a list of them. A few friends aren't a clan yet. */
+  const clansWhere = (
+    where: Statement.Fragment,
+    having: Statement.Fragment = sql`true`,
+  ) => sql`
+    select
+      min(clan_name) as name,
+      count(*)::int as members,
+      count(*) filter (where updated_at >= now() - interval '7 days')::int
+        as active
+    from accounts
+    where ${where} and ${hasRank} and ${isNotBanned(sql)}
+    group by lower(clan_name)
+    having ${having}
+  `;
+  const isLarge = sql`count(*) >= ${SMALLEST_LISTED}`;
+
+  /**
+   * The first ones, and all with a page. There are few of those, so they are
+   * looked up apart.
+   */
+  const search = flow(
+    SqlSchema.findAll({
+      Request: Schema.Struct({ start: Schema.String, limit: Schema.Int }),
+      Result: Schema.Struct({
+        ...ListedClan.fields,
+        hasPage: Schema.Boolean,
+        logo: Schema.NullOr(Schema.String),
+      }),
+      execute: ({ start, limit }) => sql`
+        with found as (
+          (${clansWhere(sql`lower(clan_name) in (
+            select clan from ${pages}
+            where ${startsWith(sql, sql`clan`, start)}
+          )`)})
+          union
+          (
+            ${clansWhere(
+              startsWith(sql, sql`clan_name`, start),
+              sql`${isLarge} or lower(clan_name) = ${start.toLowerCase()}`,
+            )}
+            order by lower(clan_name) using ~<~
+            limit ${limit}
+          )
+        )
+        select name, members, active, clan is not null as has_page, logo
+        from found left join ${pages} on clan = lower(name)
+        order by lower(name) using ~<~
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const mostActiveFirst = sql`active desc, members desc, lower(name)`;
+
+  /** Reads every player. */
+  const countAll = flow(
+    SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: ListedClan,
+      execute: () => sql`
+        select * from (${clansWhere(sql`clan_name <> ''`, isLarge)}) clans
+        order by ${mostActiveFirst}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const findSupporting = flow(
+    SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: SupportingClan,
+      execute: () => sql`
+        select name, members, active, logo, banner
+        from (${clansWhere(sql`lower(clan_name) in (select clan from ${pages})`)}) clans
+        join ${pages} on clan = lower(name)
+        order by ${mostActiveFirst}
+      `,
+    }),
+    Effect.orDie,
+  );
+
   const findPage = flow(
     SqlSchema.findOneOption({
       Request: Schema.String,
       Result: ClanPage,
       execute: (clan) => sql`
-        select logo, banner, links
-        from clan_pages
-        join accounts on accounts.id = clan_pages.account_id
-        join supporters on supporters.account_id = clan_pages.account_id
-        where lower(clan_pages.clan_name) = ${clan.toLowerCase()}
-          and lower(accounts.clan_name) = ${clan.toLowerCase()}
-          and status = 'approved'
-          and (clan_rank = ${CLAN_OWNER_RANK} or is_clan_editor)
-          and (
-            has_free_clan_perks
-            or (patreon_tier = 'clan' and has_patreon_clan_page)
-          )
+        select logo, banner, links from ${pages}
+        where clan = ${clan.toLowerCase()}
       `,
     }),
     Effect.orDie,
@@ -222,6 +315,9 @@ export const make = Effect.gen(function* () {
   return {
     findMembers,
     findAllMembers,
+    search,
+    countAll,
+    findSupporting,
     countMembers,
     findPage,
     findActivities,

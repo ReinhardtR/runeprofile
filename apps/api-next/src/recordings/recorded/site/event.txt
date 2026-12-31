@@ -1,5 +1,6 @@
 CRON 0 * * * *
 
+kv put clan-list:v1 []
 kv put event-leaderboards:Test Event for 14400s {
   "clog": [
     {

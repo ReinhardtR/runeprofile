@@ -1,0 +1,21 @@
+GET /search/clans-and-groups?q=The%20Pax
+200
+cache-control: public, max-age=30, s-maxage=60
+content-type: application/json
+vary: Origin
+
+{
+  "clans": [
+    {
+      "active": 0
+      "isSupporter": true
+      "logo": "10000000-0000-4000-8000-000000000001.png"
+      "members": 2
+      "name": "The Pax"
+    }
+  ]
+  "groups": []
+}
+
+edge cache put clan-search
+rate limit clanSearch for 192.0.2.1

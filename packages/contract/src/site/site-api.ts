@@ -8,6 +8,7 @@ import { ManifestGroup } from "./manifest.ts";
 import { MetricsGroup } from "./metrics.ts";
 import { PluginGroup } from "./plugin.ts";
 import { ProfilesGroup } from "./profiles.ts";
+import { SearchGroup } from "./search.ts";
 
 /** What the website, the plugin and the Discord bot use. */
 export class SiteApi extends HttpApi.make("site").add(
@@ -19,4 +20,5 @@ export class SiteApi extends HttpApi.make("site").add(
   MetricsGroup,
   PluginGroup,
   CustomizeGroup,
+  SearchGroup,
 ) {}

@@ -15,6 +15,10 @@ export const support = (sql: SqlClient.SqlClient) => sql`(
   from supporters where account_id = accounts.id
 )`;
 
+/** Whose `Support` gives perks, in a query on `supporters`. See `perksOf`. */
+export const isSupporting = (sql: SqlClient.SqlClient) =>
+  sql`(is_early_supporter or patreon_tier is not null)`;
+
 /** A player's `PatreonConnection`, in a query on `accounts`. */
 export const patreonConnection = (sql: SqlClient.SqlClient) => sql`(
   select json_build_object(

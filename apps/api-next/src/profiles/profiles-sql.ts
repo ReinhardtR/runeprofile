@@ -11,7 +11,8 @@ import { SavedXp } from "@runeprofile/domain/player-state";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
 import { Month } from "../history/history-sql.ts";
-import { support } from "../supporters/supporters-sql.ts";
+import { startsWith } from "../search/starts-with.ts";
+import { isSupporting, support } from "../supporters/supporters-sql.ts";
 import { SavedClan, SavedItems, savedClan, savedItems } from "./player-sql.ts";
 
 const Numbers = Schema.Array(Schema.Finite);
@@ -99,9 +100,6 @@ const EVENT_TYPES: ReadonlyArray<ActivityType> = [
 const MAX_EVENTS = 5000;
 
 const RECENT = 12;
-const FOUND = 10;
-
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -256,19 +254,44 @@ export const make = Effect.gen(function* () {
     `,
   );
 
+  /**
+   * The first ones, and the first ones who support us. There are few of those,
+   * so they are looked up apart.
+   */
   const search = flow(
     SqlSchema.findAll({
-      Request: Schema.String,
-      Result: Schema.Struct({ ...player, perks: PerksOfSupport }),
-      // Only this order can use the index that finds the names.
-      execute: (start) => sql`
-        select username, account_type, ${support(sql)} as perks
-        from accounts
-        where lower(username) like ${`${escapeLike(start.toLowerCase())}%`}
-          and ${isNotBanned(sql)}
-        order by lower(username) using ~<~
-        limit ${FOUND}
-      `,
+      Request: Schema.Struct({ start: Schema.String, limit: Schema.Int }),
+      Result: Schema.Struct({
+        ...player,
+        perks: PerksOfSupport,
+        clan: SavedClan,
+        xp: PlayerRow.fields.xp,
+      }),
+      execute: ({ start, limit }) => {
+        const first = sql`
+          ${startsWith(sql, sql`username`, start)} and ${isNotBanned(sql)}
+          order by lower(username) using ~<~
+          limit ${limit}
+        `;
+        return sql`
+          with found as (
+            (
+              select id from supporters join accounts on id = account_id
+              where ${isSupporting(sql)} and ${first}
+            )
+            union
+            (select id from accounts where ${first})
+          )
+          select
+            username,
+            account_type,
+            ${support(sql)} as perks,
+            ${savedClan(sql)} as clan,
+            ${xp} as xp
+          from found join accounts using (id)
+          order by lower(username) using ~<~
+        `;
+      },
     }),
     Effect.orDie,
   );

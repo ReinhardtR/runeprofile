@@ -286,6 +286,7 @@ export const envOf = (
     KV,
     BUCKET,
     SEARCH_RATE_LIMIT: limiter("search"),
+    CLAN_SEARCH_RATE_LIMIT: limiter("clanSearch"),
     CUSTOMIZE_RATE_LIMIT: limiter("customize"),
     PLUGIN_RATE_LIMIT: limiter("plugin"),
     HISCORES_RATE_LIMIT: limiter("hiscores"),

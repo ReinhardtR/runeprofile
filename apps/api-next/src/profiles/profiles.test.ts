@@ -10,6 +10,8 @@ import {
 import { Postgres, insert } from "@runeprofile/database/testing";
 import { AccountId } from "@runeprofile/domain/account";
 import { toDayNumber } from "@runeprofile/domain/gains";
+import { xpListOf } from "@runeprofile/domain/player-state";
+import { SKILLS } from "@runeprofile/runescape/skills";
 
 import {
   accountIdOf,
@@ -236,6 +238,8 @@ describe("the profile of a player", () => {
 });
 
 describe("search", () => {
+  const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
+
   it.effect("finds names that start with it", () =>
     Effect.gen(function* () {
       yield* insertMember("Alice");
@@ -262,13 +266,92 @@ describe("search", () => {
     }).pipe(onOwnDatabase),
   );
 
-  it.effect("stops at ten", () =>
+  it.effect("tells who they are, and nothing that isn't public", () =>
     Effect.gen(function* () {
-      for (const letter of "abcdefghijkl") {
-        yield* insertMember(`Alice ${letter}`);
+      yield* insertMember("Alice", { groupName: "The Duo" });
+      yield* insertMember("Alone", { clanTitle: null });
+      yield* insert("player_skills", {
+        accountId: accountIdOf("Alice"),
+        xp: xpListOf([{ name: "Attack", xp: 13_034_431 }]),
+      });
+      const profiles = yield* Profiles;
+
+      const accountType = { id: 0, key: "normal", name: "Normal" };
+      assert.deepStrictEqual(yield* profiles.search("al"), [
+        {
+          username: "Alice",
+          accountType,
+          perks: null,
+          clanName: "The Pax",
+          totalLevel: SKILLS.length - 1 + 99,
+        },
+        {
+          username: "Alone",
+          accountType,
+          perks: null,
+          clanName: null,
+          totalLevel: null,
+        },
+      ]);
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("keeps names out that we made up", () =>
+    Effect.gen(function* () {
+      yield* insertMember("archive_0a1b2c3d");
+      yield* insertMember("Archivist");
+      const profiles = yield* Profiles;
+      const found = yield* profiles.search("archi");
+      assert.deepStrictEqual(
+        found.map(({ username }) => username),
+        ["Archivist"],
+      );
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("finds who supports us after many others", () =>
+    Effect.gen(function* () {
+      const names = ["Ann", ...LETTERS.map((letter) => `Ann ${letter}`)];
+      for (const name of names) yield* insertMember(name);
+      const supporters = {
+        "Ann zoe": { isEarlySupporter: true },
+        "Ann zz": { patreonTier: "supporter" },
+        "Ann quit": { cosmetics: { nameEffect: "gold" } },
+        "Ann with a clan": { hasFreeClanPerks: true },
+      };
+      for (const [name, columns] of Object.entries(supporters)) {
+        yield* insertMember(name);
+        yield* insert("supporters", {
+          accountId: accountIdOf(name),
+          ...columns,
+        });
       }
       const profiles = yield* Profiles;
-      assert.lengthOf(yield* profiles.search("alice"), 10);
+
+      const search = (typed: string) =>
+        Effect.map(profiles.search(typed), (found) =>
+          found.map(({ username }) => username),
+        );
+      const others = names.slice(1, 18);
+      const supporting = ["Ann zoe", "Ann zz"];
+      assert.deepStrictEqual(yield* search("an"), [
+        ...supporting,
+        "Ann",
+        ...others,
+      ]);
+      assert.deepStrictEqual(yield* search("ann"), [
+        "Ann",
+        ...supporting,
+        ...others,
+      ]);
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("stops at twenty", () =>
+    Effect.gen(function* () {
+      for (const letter of LETTERS) yield* insertMember(`Alice ${letter}`);
+      const profiles = yield* Profiles;
+      assert.lengthOf(yield* profiles.search("alice"), 20);
     }).pipe(onOwnDatabase),
   );
 });
