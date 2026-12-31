@@ -1,5 +1,5 @@
 import { Clock, ConfigProvider, Context, Effect, Layer, Schema } from "effect";
-import { Digest } from "effect/crypto";
+import { Digest, Mac, SecureRandom } from "effect/crypto";
 import { type HttpBody, HttpClient, HttpClientResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -33,13 +33,84 @@ const Message = Schema.Struct({
   ]),
 });
 
+const textOf = (body: HttpBody.HttpBody) =>
+  body._tag === "Uint8Array" ? new TextDecoder().decode(body.body) : "";
+
 const readNews = Effect.fnUntraced(function* (body: HttpBody.HttpBody) {
-  const text = body._tag === "Uint8Array" ? body.body : new Uint8Array();
   const { embeds } = yield* Schema.decodeEffect(Schema.fromJsonString(Message))(
-    new TextDecoder().decode(text),
+    textOf(body),
   );
   return embeds[0];
 });
+
+/** Someone in our campaign on Patreon, like it sends them. */
+export const patreonMember = (
+  userId: string | null,
+  tiers: ReadonlyArray<string>,
+  attributes: object | null = null,
+) => ({
+  type: "member",
+  attributes,
+  relationships: {
+    currently_entitled_tiers: { data: tiers.map((id) => ({ id })) },
+    user: { data: userId === null ? null : { id: userId } },
+  },
+});
+
+/** The ids of our tiers. */
+export const TIER = { supporter: "3", clan: "6" };
+
+const newPatreon = () => ({
+  /** Who logs in there. */
+  patron: null as null | {
+    readonly userId: string;
+    readonly tiers: ReadonlyArray<string>;
+  },
+  /** The list of members, where null is a page that fails. */
+  pages: [[]] as ReadonlyArray<null | ReadonlyArray<object>>,
+  /** How many members it says there are. */
+  total: undefined as undefined | number,
+  tiers: Object.values(TIER) as ReadonlyArray<string>,
+  /** Tokens that don't work anymore. */
+  refused: [] as ReadonlyArray<string>,
+  asked: new Array<{ readonly path: string; readonly body: string }>(),
+});
+
+const answerOfPatreon = (
+  patreon: ReturnType<typeof newPatreon>,
+  { pathname, searchParams }: URL,
+  body: string,
+) => {
+  patreon.asked.push({ path: pathname, body });
+  if (pathname.endsWith("/token")) {
+    const token = new URLSearchParams(body).get("refresh_token") ?? "";
+    return patreon.refused.includes(token)
+      ? new Response("", { status: 401 })
+      : Response.json({
+          access_token: "access",
+          refresh_token: "next-refresh",
+        });
+  }
+  if (pathname.endsWith("/identity") && patreon.patron) {
+    const { userId, tiers } = patreon.patron;
+    return Response.json({
+      data: { id: userId },
+      included: [patreonMember(userId, tiers), { type: "tier", id: "3" }],
+    });
+  }
+  if (pathname.endsWith("/members")) {
+    const page = Number(searchParams.get("page[cursor]") ?? 0);
+    const data = patreon.pages[page];
+    const next = page + 1 < patreon.pages.length ? String(page + 1) : null;
+    const pagination = { cursors: { next }, total: patreon.total };
+    if (data) return Response.json({ data, meta: { pagination } });
+  }
+  if (pathname.endsWith("/campaigns/77")) {
+    const data = patreon.tiers.map((id) => ({ id }));
+    return Response.json({ data: { relationships: { tiers: { data } } } });
+  }
+  return new Response("", { status: 500 });
+};
 
 const newWorld = (kv: Map<string, string>, files: Map<string, string>) => ({
   kv,
@@ -58,6 +129,7 @@ const newWorld = (kv: Map<string, string>, files: Map<string, string>) => ({
   meanwhile: Effect.void as Effect.Effect<unknown>,
   /** What Wise Old Man has for every name. */
   nameChanges: null as null | ReadonlyArray<object>,
+  patreon: newPatreon(),
 });
 
 const entry = ({
@@ -102,7 +174,8 @@ const Outside = Layer.unwrap(
       return Response.json("skills" in found ? entry(found) : found);
     };
     const http = HttpClient.make(
-      Effect.fnUntraced(function* (request, { hostname }) {
+      Effect.fnUntraced(function* (request, url) {
+        const { hostname } = url;
         if (hostname === "webhook.test") {
           world.news.push(yield* Effect.orDie(readNews(request.body)));
           return HttpClientResponse.fromWeb(
@@ -112,6 +185,12 @@ const Outside = Layer.unwrap(
         }
         world.asked.push(hostname);
         yield* world.meanwhile;
+        if (hostname === "www.patreon.com") {
+          return HttpClientResponse.fromWeb(
+            request,
+            answerOfPatreon(world.patreon, url, textOf(request.body)),
+          );
+        }
         return HttpClientResponse.fromWeb(request, answer(hostname));
       }),
     );
@@ -124,8 +203,10 @@ const Outside = Layer.unwrap(
         post: (news) => Effect.sync(() => void world.posted.push(news)),
       }),
       Digest.layerWebCrypto,
+      Mac.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto)),
       RateLimiters.layer({
         search: noLimit,
+        customize: noLimit,
         public: noLimit,
         publicWithKey: noLimit,
         publicPartner: noLimit,
@@ -133,6 +214,13 @@ const Outside = Layer.unwrap(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
           CLAN_REVIEW_WEBHOOK_URL: "https://webhook.test",
+          PATREON_CLIENT_ID: "client",
+          PATREON_CLIENT_SECRET: "client-secret",
+          PATREON_WEBHOOK_SECRET: "webhook-secret",
+          PATREON_CAMPAIGN_ID: "77",
+          PATREON_SUPPORTER_TIER_ID: TIER.supporter,
+          PATREON_CLAN_TIER_ID: TIER.clan,
+          PATREON_CREATOR_REFRESH_TOKEN: "first-refresh",
         }),
       ),
     );

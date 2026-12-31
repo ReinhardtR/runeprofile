@@ -1,0 +1,12 @@
+POST /customize/clan
+403
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "code": "NotClanEditor"
+  "message": "Only the owner of a clan can change its page, or someone we gave permission."
+}
+
+rate limit customize for 192.0.2.1

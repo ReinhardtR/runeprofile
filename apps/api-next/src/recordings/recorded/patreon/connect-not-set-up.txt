@@ -1,0 +1,9 @@
+POST /customize/patreon/start
+500
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{"code": "PatreonError", "message": "Could not reach Patreon. Please try again."}
+
+rate limit customize for 192.0.2.1
