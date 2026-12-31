@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import type { HistoryMonth } from "./gains.ts";
-import { withDay } from "./history.ts";
+import { totalsAfter, until, withDay } from "./history.ts";
 
 const [ATTACK, MINING, ZULRAH] = [1, 3, 173];
 
@@ -87,5 +87,25 @@ describe("history", () => {
       ),
       record(...days),
     );
+  });
+
+  it("tells what someone had on a day", () => {
+    const [november, december] = record(
+      ["2026-11-20", { [ATTACK]: 90 }],
+      ["2026-12-03", { [ATTACK]: 100, [ZULRAH]: 5 }],
+      ["2026-12-05", { [ATTACK]: 180, [ZULRAH]: 9 }],
+    );
+    assert(november && december);
+    const on = (day: string) => totalsAfter(until(december, day));
+    assert.deepStrictEqual(on("2026-12-02"), {
+      skills: [{ name: "Attack", xp: 90 }],
+      killCounts: {},
+    });
+    assert.deepStrictEqual(on("2026-12-04"), {
+      skills: [{ name: "Attack", xp: 100 }],
+      killCounts: { Zulrah: 5 },
+    });
+    assert.deepStrictEqual(until(december, "2027-01-01"), december);
+    assert.deepStrictEqual(until(november, "2026-12-01"), november);
   });
 });

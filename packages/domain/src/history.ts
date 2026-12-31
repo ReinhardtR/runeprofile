@@ -1,4 +1,8 @@
-import type { MetricTotals } from "@runeprofile/runescape/history-metrics";
+import {
+  METRIC_NAMES,
+  type MetricTotals,
+  isBossMetric,
+} from "@runeprofile/runescape/history-metrics";
 
 import type { HistoryMonth } from "./gains.ts";
 
@@ -39,5 +43,39 @@ export const withDay = (
     days: [...start.days, ...changed.map(() => dayOfMonth)],
     metrics: [...start.metrics, ...changed.map(([metric]) => metric)],
     totals: [...start.totals, ...changed.map(([, total]) => total)],
+  };
+};
+
+/** What was known of a month at the end of a day in it, or after it. */
+export const until = (month: HistoryMonth, day: string): HistoryMonth => {
+  const isOver = month.month < `${day.slice(0, 7)}-01`;
+  const isKept = (_: unknown, i: number) =>
+    isOver || (month.days[i] ?? 0) <= Number(day.slice(8));
+  return {
+    month: month.month,
+    days: month.days.filter(isKept),
+    metrics: month.metrics.filter(isKept),
+    totals: month.totals.filter(isKept),
+  };
+};
+
+/** What a player had at the end of a month. */
+export const totalsAfter = ({ metrics, totals }: HistoryMonth) => {
+  const known = [
+    ...new Map(metrics.map((metric, i) => [metric, totals[i] ?? 0])),
+  ].flatMap(([metric, total]) => {
+    const name = METRIC_NAMES.get(metric);
+    return name === undefined ? [] : [{ name, total, metric }];
+  });
+  return {
+    skills: known
+      .filter(({ metric }) => !isBossMetric(metric))
+      .map(({ name, total }) => ({ name, xp: total })),
+    /** By their name on the hiscores. */
+    killCounts: Object.fromEntries(
+      known
+        .filter(({ metric }) => isBossMetric(metric))
+        .map(({ name, total }) => [name, total]),
+    ),
   };
 };

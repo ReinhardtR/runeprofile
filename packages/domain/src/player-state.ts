@@ -10,6 +10,16 @@ export const skillsOf = (xp: ReadonlyArray<number> | null) =>
     .map(([name, number]) => ({ name, xp: xp?.[number - 1] ?? UNKNOWN_XP }))
     .filter((skill) => skill.xp !== UNKNOWN_XP);
 
+/** The list to save for these skills. */
+export const xpListOf = (
+  skills: ReadonlyArray<{ readonly name: string; readonly xp: number }>,
+) => {
+  const xp = new Map(skills.map((skill) => [skill.name, skill.xp]));
+  return Object.entries(SKILL_METRICS)
+    .sort(([, a], [, b]) => a - b)
+    .map(([name]) => xp.get(name) ?? UNKNOWN_XP);
+};
+
 /** The quests a player started or finished. The others aren't listed. */
 export const questsOf = (saved: {
   readonly started: ReadonlyArray<number>;

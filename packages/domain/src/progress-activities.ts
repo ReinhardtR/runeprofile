@@ -156,13 +156,26 @@ const questActivities = (quests: Changes["quests"]): Activities =>
 
 const isMaxed = (xp: number) => getLevelFromXP(xp) >= MAX_SKILL_LEVEL;
 
-const maxed = (saved: Progress, skills: Changes["skills"]): Activities => {
+const maxed = (
+  saved: Pick<Progress, "skills">,
+  skills: Changes["skills"],
+): Activities => {
   const xp = new Map(saved.skills.map((skill) => [skill.name, skill.xp]));
   const areAllMaxed = () => SKILLS.every((name) => isMaxed(xp.get(name) ?? 0));
   if (areAllMaxed()) return [];
   for (const { id, to } of skills) xp.set(id, to);
   return areAllMaxed() ? [{ type: "maxed", data: {} }] : [];
 };
+
+/** What a player did when only their XP is known. */
+export const skillActivitiesIn = (
+  saved: Pick<Progress, "skills">,
+  skills: Changes["skills"],
+): Activities => [
+  ...levelUps(skills),
+  ...xpMilestones(skills),
+  ...maxed(saved, skills),
+];
 
 /** What the changes of a sync say that a player did just now. */
 export const activitiesIn = (
