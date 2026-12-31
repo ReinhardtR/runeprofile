@@ -9,7 +9,7 @@ export interface Detail {
 export const DetailList = <M>(h: Html.H<M>, details: ReadonlyArray<Detail>) =>
   h.dl
     .class(
-      "flex min-w-[180px] flex-col divide-y divide-border text-sm font-semibold",
+      "flex min-w-[180px] flex-col divide-y divide-line text-sm font-semibold",
     )
     .children(
       details.map(({ label, value }) =>
@@ -18,9 +18,7 @@ export const DetailList = <M>(h: Html.H<M>, details: ReadonlyArray<Detail>) =>
           .class("flex items-center justify-between gap-x-6 py-1")
           .children(
             h.dt.class("text-foreground").children(label),
-            h.dd
-              .class("text-secondary-foreground tabular-nums")
-              .children(value),
+            h.dd.class("text-mark tabular-nums").children(value),
           ),
       ),
     );

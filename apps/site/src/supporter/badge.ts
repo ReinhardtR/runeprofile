@@ -6,9 +6,8 @@ import {
   SUPPORTER_BADGES,
   type SupporterBadge,
 } from "@runeprofile/runescape/cosmetics";
-
-import { Tips } from "../components/tips.ts";
-import { BadgeImage, badgeSpace } from "./badge-image.ts";
+import { BadgeImage, badgeSpace } from "@runeprofile/ui/badge-image";
+import { Tips } from "@runeprofile/ui/tips";
 
 const MEANINGS: Record<SupporterBadge, string> = {
   supporter: "Supports RuneProfile on Patreon",

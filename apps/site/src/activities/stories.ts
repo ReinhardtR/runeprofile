@@ -6,8 +6,8 @@ import {
   getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
+import { formatAmount, withCommas } from "@runeprofile/ui/numbers";
 
-import { formatAmount, withCommas } from "../format/numbers.ts";
 import { itemName, tierName } from "./activity-picture.ts";
 import { Activity } from "./activity.ts";
 import { type Phrase, linked, thing } from "./phrases.ts";

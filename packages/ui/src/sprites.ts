@@ -5,11 +5,17 @@ import hiscores from "../../../apps/site/src/assets/hiscore-icons.json" with { t
 import misc from "../../../apps/site/src/assets/misc-icons.json" with { type: "json" };
 import skills from "../../../apps/site/src/assets/skill-icons-large.json" with { type: "json" };
 
-/** Looks sprites up by name. Not every name the API knows has one. */
-const sheet = (icons: Readonly<Record<string, string>>) => (name: string) => {
-  const icon = icons[name];
-  return icon && `data:image/png;base64,${icon}`;
-};
+/**
+ * Looks sprites up by name. Not every name the API knows has one. The build of
+ * the site makes files of them, see `iconFiles` in its vite.config.ts.
+ */
+export const sheet =
+  (icons: Readonly<Record<string, string>>) => (name: string) => {
+    const icon = icons[name];
+    return icon?.startsWith("/assets/")
+      ? icon
+      : icon && `data:image/png;base64,${icon}`;
+  };
 
 export const accountTypeIcon = sheet(accountTypes);
 export const clanRankIcon = sheet(clanRanks);

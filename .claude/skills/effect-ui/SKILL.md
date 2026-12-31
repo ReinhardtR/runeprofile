@@ -50,6 +50,17 @@ to ours (server, API, dialogs), `routing` has pages, `auth` signing in. Their fi
 - On Cloudflare a request can't wait for what another one started. So nothing on the server outlives a
   request: no promise, cache or layer that several share.
 
+## How it looks
+
+- Colors, corners, shadows and text sizes are the names in `packages/ui/src/theme.css`. Tailwind draws
+  nothing for any other name. Only the game's panels on profiles have a look of their own.
+- Look in `packages/ui/src` before you make a part: buttons, fields, tabs, tooltips, notes, tables, pages,
+  and `Loading`, `Nothing` and `NotLoaded` for what isn't there. All of them together: `testing/gallery.ts`.
+- What only the site needs stays in `apps/site/src/components`. What the admin needs too moves over.
+- A page is `containerClass` wide, its name is `text-page text-mark`, a list is one box with lines
+  (`listClass`). A page that can't be shown is a `MessagePage`.
+- A field has 16 px text on a phone, or an iPhone zooms in on it: `text-base md:text-sm`.
+
 ## Start the site and look at it
 
 `pnpm dev` starts the site with a local API, a new Postgres and made-up players who have played for

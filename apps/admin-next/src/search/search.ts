@@ -5,7 +5,7 @@ import { Autocomplete, Dialog } from "effect/ui/kit";
 
 import { LoaderIcon, SearchIcon } from "@runeprofile/ui/icons";
 import { inputClass } from "@runeprofile/ui/input";
-import { backdropClass } from "@runeprofile/ui/modal";
+import { backdropClass } from "@runeprofile/ui/layers";
 import { optionClass } from "@runeprofile/ui/options";
 import { PlayerName } from "@runeprofile/ui/player-name";
 

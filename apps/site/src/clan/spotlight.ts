@@ -4,14 +4,15 @@ import { Html } from "effect/ui/html";
 
 import { Clan } from "@runeprofile/contract/site/clans";
 import { ClanLinks, ClanMoment } from "@runeprofile/domain/clan";
+import { LoaderIcon } from "@runeprofile/ui/icons";
+import { Skeleton } from "@runeprofile/ui/skeleton";
+import { type TipParts, Tips } from "@runeprofile/ui/tips";
 
 import { PhraseText } from "../activities/phrases.ts";
 import { type ItemAtlasResult, itemAtlasQuery } from "../api/item-atlas.ts";
 import { itemIconUrl } from "../components/external-links.ts";
-import { ClockIcon, LoaderIcon } from "../components/icons.ts";
+import { ClockIcon } from "../components/icons.ts";
 import { ItemIcon } from "../components/item-icon.ts";
-import { Skeleton } from "../components/skeleton.ts";
-import { type TipParts, Tips } from "../components/tips.ts";
 import { PlayerScene, PlayerSceneLoader } from "../scene/player-scene.ts";
 import { PreloadPlayer } from "../scene/preload-player.ts";
 import { savedFlag } from "../settings/flags.ts";
@@ -37,16 +38,16 @@ const Background = <M>(h: Html.H<M>, bannerUrl: string | undefined) =>
         // Keeps the text readable on any picture: along the left, and more so
         // in the corner with the smallest letters.
         h.div.class(
-          "absolute inset-0 bg-[linear-gradient(to_right,rgb(0_0_0/0.7),rgb(0_0_0/0.15)_50%,rgb(0_0_0/0.25))]",
+          "absolute inset-0 bg-[linear-gradient(to_right,--alpha(var(--color-background)/75%),--alpha(var(--color-background)/15%)_50%,--alpha(var(--color-background)/25%))]",
         ),
         h.div.class(
           HEIGHT,
-          "absolute inset-x-0 top-0 bg-[radial-gradient(ellipse_420px_260px_at_bottom_left,rgb(0_0_0/0.8),rgb(0_0_0/0.55)_45%,transparent)]",
+          "absolute inset-x-0 top-0 bg-[radial-gradient(ellipse_420px_260px_at_bottom_left,--alpha(var(--color-background)/85%),--alpha(var(--color-background)/60%)_45%,transparent)]",
         ),
       )
     : h.div.class(
         HEIGHT,
-        "absolute inset-x-0 top-0 bg-[radial-gradient(ellipse_at_50%_60%,rgb(255_255_255/0.07),transparent_60%)]",
+        "absolute inset-x-0 top-0 bg-[radial-gradient(ellipse_at_50%_60%,var(--color-muted),transparent_60%)]",
       );
 
 const PixelIcon = <M>(h: Html.H<M>, itemId: number) =>
@@ -55,7 +56,7 @@ const PixelIcon = <M>(h: Html.H<M>, itemId: number) =>
     .key(`${itemId}`)
     .attrs({ src: itemIconUrl(itemId), alt: "" })
     .class(
-      "shrink-0 object-contain drop-shadow-solid-sm [image-rendering:pixelated]",
+      "shrink-0 object-contain drop-shadow-solid [image-rendering:pixelated]",
     );
 
 const MAX_TIP_ITEMS = 24;
@@ -75,7 +76,7 @@ const ItemsTip = <M>(
       tips
         .popup(h.div)
         .class(
-          "max-w-[calc(100vw-16px)] px-3 py-2 font-runescape text-base leading-none solid-text-shadow",
+          "max-w-[calc(100vw-16px)] font-runescape text-game-sm leading-none solid-text-shadow",
         )
         .children(
           h.ul
@@ -139,14 +140,14 @@ const StoryItems = <M>(
                   id,
                   name: "",
                   size: 28,
-                  class: "drop-shadow-solid-sm",
+                  class: "drop-shadow-solid",
                 }),
               ),
             ),
             items.length > MAX_STORY_ICONS &&
               h.span
                 .class(
-                  "font-runescape text-lg text-osrs-yellow solid-text-shadow",
+                  "font-runescape text-game text-osrs-yellow solid-text-shadow",
                 )
                 .children(`+${items.length - MAX_STORY_ICONS}`),
           ),
@@ -166,12 +167,12 @@ const Story = <M>(
     .key("story")
     .class("absolute bottom-6 left-6 max-w-[55%] @4xl:max-w-[290px]")
     .children(
-      h.p.class("text-xs font-medium text-foreground/80").children(title),
-      MemberName(h, highlight.member).class("mt-1 max-w-full text-2xl"),
+      h.p.class("text-xs font-semibold text-muted-foreground").children(title),
+      MemberName(h, highlight.member).class("mt-1 max-w-full text-game-xl"),
       (value || detail) &&
         h.div
           .class(
-            "mt-3 flex items-center gap-x-3 font-runescape text-lg leading-tight solid-text-shadow",
+            "mt-3 flex items-center gap-x-3 font-runescape text-game leading-tight solid-text-shadow",
           )
           .children(
             itemId !== undefined &&
@@ -222,7 +223,7 @@ const HighlightCell = (
         .attr("aria-pressed", `${isPicked}`)
         .on("click", Message.Picked({ index }))
         .class(
-          "absolute inset-0 cursor-pointer border-t-2 border-transparent hover:bg-white/5 aria-pressed:border-secondary-foreground aria-pressed:bg-white/10",
+          "absolute inset-0 cursor-pointer border-t-2 border-transparent -outline-offset-2 hover:bg-muted/50 aria-pressed:border-mark aria-pressed:bg-muted",
         ),
       h.div
         .class(
@@ -242,7 +243,7 @@ const HighlightCell = (
                   text &&
                     h.p
                       .class(
-                        "truncate font-runescape text-lg leading-5 text-osrs-yellow solid-text-shadow",
+                        "truncate font-runescape text-game leading-5 text-osrs-yellow solid-text-shadow",
                       )
                       .children(text),
                 ),
@@ -251,7 +252,7 @@ const HighlightCell = (
             .class("flex min-w-0")
             .children(
               MemberName(h, member, { key: id }).class(
-                "max-w-full gap-x-1! text-lg",
+                "max-w-full gap-x-1! text-game",
               ),
             ),
         ),
@@ -283,21 +284,15 @@ const Title = <M>(
         branding?.logoUrl &&
           h.img
             .attrs({ src: branding.logoUrl, alt: "" })
-            .class("size-16 shrink-0 rounded-md object-cover shadow-md"),
+            .class("size-16 shrink-0 rounded-control object-cover"),
         h.div
           .class("min-w-0")
           .children(
-            h[heading]
-              .class(
-                "text-3xl font-bold leading-tight text-secondary-foreground [text-shadow:0_1px_6px_rgb(0_0_0/0.6)]",
-              )
-              .children(name),
+            h[heading].class("text-page text-mark").children(name),
             total === undefined
               ? Skeleton(h).class("h-5 w-20")
               : h.p
-                  .class(
-                    "text-sm text-foreground/80 [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]",
-                  )
+                  .class("mt-1 text-muted-foreground")
                   .children(`${total} ${total === 1 ? "member" : "members"}`),
             branding && BrandingLinks(h, branding.links),
           ),
@@ -367,7 +362,7 @@ export const Spotlight = Html.component({
 
     return h.section
       .class(
-        "@container relative isolate overflow-hidden rounded-lg border bg-card",
+        "@container relative isolate overflow-hidden rounded-box border bg-card",
       )
       .children(
         Background(h, bannerUrl),
@@ -402,8 +397,8 @@ export const Spotlight = Html.component({
               // The list below has it as its name.
               .attr("aria-hidden", "true")
               .class(
-                "absolute bottom-2.5 right-2.5 flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs text-foreground/80",
-                bannerUrl && "bg-black/60",
+                "absolute bottom-2.5 right-2.5 flex items-center gap-x-1.5 rounded-control px-2 py-1 text-xs text-muted-foreground",
+                bannerUrl && "bg-background/80",
               )
               .children(ClockIcon(h).class("size-3.5"), "Last 7 days"),
         ),
@@ -416,7 +411,7 @@ export const Spotlight = Html.component({
                 .attr("aria-label", isQuiet ? "Clan leadership" : "Last 7 days")
                 .class(
                   "relative flex flex-wrap",
-                  bannerUrl ? "bg-black/80" : "border-t",
+                  bannerUrl ? "bg-background/85" : "border-t",
                 )
                 .children(
                   isPending &&

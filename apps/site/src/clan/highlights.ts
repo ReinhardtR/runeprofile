@@ -1,8 +1,8 @@
 import type { ClanMember, ClanMoment } from "@runeprofile/domain/clan";
 import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
+import { formatAmount, withCommas } from "@runeprofile/ui/numbers";
 
 import { type Phrase, linked } from "../activities/phrases.ts";
-import { formatAmount, withCommas } from "../format/numbers.ts";
 
 export interface HighlightItem {
   readonly id: number;

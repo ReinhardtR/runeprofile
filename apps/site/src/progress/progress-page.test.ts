@@ -22,8 +22,17 @@ const progress: Progress = {
   perks: null,
   updatedAt: "2026-01-31 10:00:00",
   today: JANUARY + 30,
-  trackedSince: JANUARY + 20,
-  skills: [{ name: "Attack", total: 100_000, gains: [[JANUARY + 25, 10_000]] }],
+  trackedSince: JANUARY + 10,
+  skills: [
+    {
+      name: "Attack",
+      total: 100_000,
+      gains: [
+        [JANUARY + 20, 10_000],
+        [JANUARY + 25, 10_000],
+      ],
+    },
+  ],
   bosses: [],
   collectionLog: [
     { day: JANUARY - 700, isOld: true, itemIds: [13262] },
@@ -52,6 +61,16 @@ layer(pageAt("/Example/progress"))("the player", (it) => {
       yield* play
         .expect(Locator.attr("src", "/api/profiles/models/Example/portrait"))
         .toExist();
+    }),
+  );
+});
+
+layer(pageAt("/Example/progress?period=week"))("as much XP", (it) => {
+  it.effect("as in the period before is no rise", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+      const total = play.expect(button(/XP gained/));
+      yield* total.toHaveText(/same as before/);
     }),
   );
 });

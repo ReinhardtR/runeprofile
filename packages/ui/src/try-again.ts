@@ -4,6 +4,16 @@ import { Html } from "effect/ui/html";
 
 import { buttonClass } from "./button.ts";
 
+export const TryAgainButton = <M>(
+  h: Html.H<M>,
+  options: { readonly isAsking: boolean },
+) =>
+  h.button
+    .attr("type", "button")
+    .class(buttonClass())
+    .disabled(options.isAsking)
+    .children(options.isAsking ? "Loading…" : "Try again");
+
 const Message = UiSchema.TaggedEnum({ Clicked: {} });
 
 /** Asks again for what couldn't be loaded. */
@@ -19,12 +29,6 @@ export const tryAgainFor = (...targets: ReadonlyArray<Query.Target>) => {
   }).make({
     init: () => null,
     update: ($) => $.run(AskAgain.make().pipe(Command.asNoop)),
-    view: (h) =>
-      h.button
-        .attr("type", "button")
-        .class(buttonClass())
-        .disabled(h.props.isAsking)
-        .on("click", Message.Clicked())
-        .children(h.props.isAsking ? "Loading…" : "Try again"),
+    view: (h) => TryAgainButton(h, h.props).on("click", Message.Clicked()),
   });
 };

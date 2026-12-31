@@ -21,7 +21,7 @@ export const Panel = <M, C extends View.Children<M> = []>(
 ) =>
   h.section
     .class(
-      "osrs-panel relative h-[353px] w-[260px] max-w-full p-2 shadow-md solid-text-shadow",
+      "osrs-panel relative h-[353px] w-[260px] max-w-full p-2 solid-text-shadow",
     )
     .attr("data-panel-theme", options.theme)
     .children(
@@ -30,7 +30,7 @@ export const Panel = <M, C extends View.Children<M> = []>(
       options.title &&
         h.h2
           .class(
-            "pointer-events-none absolute inset-x-0 -top-4 z-30 text-center text-lg font-bold text-osrs-orange",
+            "pointer-events-none absolute inset-x-0 -top-4 z-30 text-center text-game font-bold text-osrs-orange",
           )
           .children(options.title),
     );
@@ -49,7 +49,7 @@ export const PanelCount = <M>(
     .children(
       h.img
         .attrs({ src: options.icon, alt: "" })
-        .class("size-7 object-contain drop-shadow-solid"),
+        .class("size-7 object-contain drop-shadow-game"),
       h.span
         .class(
           "absolute left-full top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap",

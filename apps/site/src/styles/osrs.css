@@ -10,6 +10,57 @@
  *
  * Kept in the components layer so utility classes can override any of it.
  */
+:root {
+  --osrs-yellow: oklch(0.97 0.18 100);
+  --osrs-orange: oklch(0.77 0.23 55);
+  --osrs-red: oklch(0.57 0.28 30);
+  --osrs-green: oklch(0.73 0.24 145);
+  --osrs-gray: oklch(0.53 0.01 85);
+  --osrs-light-gray: oklch(0.69 0 0);
+  --osrs-tab: oklch(0.2 0 0);
+  --osrs-tab-selected: oklch(0.25 0 0);
+  --osrs-border: oklch(0.4 0 0);
+  --osrs-dark-border: oklch(0.3 0 0);
+  /* Divides a panel into sections: a groove in the stone, darker than it. */
+  --osrs-groove: rgb(0 0 0 / 0.4);
+  --osrs-diary-low: oklch(0.6 0.28 35);
+  --osrs-diary-med: oklch(0.66 0.27 50);
+  --osrs-diary-high: oklch(0.72 0.25 75);
+}
+
+@theme inline {
+  --color-osrs-yellow: var(--osrs-yellow);
+  --color-osrs-orange: var(--osrs-orange);
+  --color-osrs-red: var(--osrs-red);
+  --color-osrs-green: var(--osrs-green);
+  --color-osrs-gray: var(--osrs-gray);
+  --color-osrs-light-gray: var(--osrs-light-gray);
+  --color-osrs-tab: var(--osrs-tab);
+  --color-osrs-tab-selected: var(--osrs-tab-selected);
+  --color-osrs-border: var(--osrs-border);
+  --color-osrs-dark-border: var(--osrs-dark-border);
+  --color-osrs-groove: var(--osrs-groove);
+  --color-osrs-diary-low: var(--osrs-diary-low);
+  --color-osrs-diary-med: var(--osrs-diary-med);
+  --color-osrs-diary-high: var(--osrs-diary-high);
+}
+
+/* The game's font is small for its size, so it has sizes of its own. */
+@theme {
+  --text-game-sm: 1rem;
+  --text-game-sm--line-height: 1.5;
+  --text-game: 1.125rem;
+  --text-game--line-height: calc(1.75 / 1.125);
+  --text-game-lg: 1.25rem;
+  --text-game-lg--line-height: calc(1.75 / 1.25);
+  --text-game-xl: 1.5rem;
+  --text-game-xl--line-height: calc(2 / 1.5);
+  --text-game-2xl: 1.875rem;
+  --text-game-2xl--line-height: 1.2;
+
+  --drop-shadow-game: 2px 2px 0 black;
+}
+
 @layer components {
   /* The window: a metal frame around a tiled stone fill. */
   .osrs-panel {
@@ -19,6 +70,8 @@
     background: var(--osrs-stone, url("../assets/osrs/stone.webp")) padding-box
       var(--osrs-stone-color, transparent);
     font-family: var(--font-runescape);
+    font-size: var(--text-game-sm);
+    line-height: var(--text-game-sm--line-height);
   }
 
   /* A themed frame lies over the stone and under the content. */
@@ -181,8 +234,58 @@
     }
   }
 
-  /* For the 3D canvas, which measures itself in unscaled pixels. */
+  /* For what opens over the profile, and for the 3D canvas, which measures
+     itself in unscaled pixels. */
+  .profile-scale [popover],
   .profile-unscaled {
     zoom: calc(1 / var(--profile-scale, 1));
   }
+}
+
+/* What few players reach. */
+.shimmer-text {
+  isolation: isolate;
+  background: linear-gradient(
+    120deg,
+    #ffffff,
+    #e0c3fc,
+    #8ec5fc,
+    #f9f9f9,
+    #ffdde1
+  );
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 3s infinite linear;
+  text-shadow: 0 0 5px rgba(255, 255, 255, 0.2);
+
+  filter: drop-shadow(1.5px 1.5px 0 black) /* solid black shadow */
+    drop-shadow(0 0 8px rgba(142, 197, 252, 0.4)) /* blue glow */
+    drop-shadow(0 0 16px rgba(142, 197, 252, 0.2)); /* bigger soft glow */
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.shimmer-bar {
+  background: linear-gradient(
+    120deg,
+    #ffffff,
+    #e0c3fc,
+    #8ec5fc,
+    #f9f9f9,
+    #ffdde1
+  );
+  background-size: 300% 300%;
+  animation: shimmer 3s infinite linear;
 }

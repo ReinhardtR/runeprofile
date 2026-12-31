@@ -2,8 +2,9 @@ import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { Tips } from "@runeprofile/ui/tips";
+
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
-import { Tips } from "../components/tips.ts";
 import { Message } from "./messages.ts";
 import { SeriesIcon } from "./pictures.ts";
 import type { Series } from "./series.ts";
@@ -20,7 +21,7 @@ export const FlushSection = <R = never>(
   },
 ) =>
   h.section
-    .class("min-w-0 rounded-lg border bg-card p-1.5")
+    .class("min-w-0 rounded-box border bg-card p-1.5")
     .children(Title(h, options).class("px-3 pb-2 pt-2.5"), options.children);
 
 export const Section = <R = never>(
@@ -32,7 +33,7 @@ export const Section = <R = never>(
   },
 ) =>
   h.section
-    .class("min-w-0 rounded-lg border bg-card p-4 sm:p-5")
+    .class("min-w-0 rounded-box border bg-card p-4 sm:p-5")
     .children(Title(h, options).class("mb-3.5"), options.children);
 
 const Title = (
@@ -40,12 +41,12 @@ const Title = (
   options: { readonly title: string; readonly count?: string | number },
 ) =>
   h.h2
-    .class("text-sm font-semibold")
+    .class("text-title")
     .children(
       options.title,
       options.count
         ? h.span
-            .class("ml-1.5 font-normal text-muted-foreground")
+            .class("ml-1.5 text-sm font-normal text-muted-foreground")
             .children(`${options.count}`)
         : undefined,
     );
@@ -106,7 +107,7 @@ export const LongList = <T, R = never>(
         hidden > 0 &&
         toggle(h.button)
           .class(
-            "cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground",
+            "text-xs font-semibold text-muted-foreground hover:text-foreground",
             options.buttonClass,
             className,
           )
@@ -223,7 +224,7 @@ export const SeriesRow = (
     })
     .on("click", Message.PickedSeries({ id: series.id }))
     .class(
-      "grid w-full cursor-pointer break-inside-avoid grid-cols-[24px_minmax(0,1fr)_18%_72px] items-center gap-x-3 rounded-md px-3 py-1.5 text-left text-sm hover:bg-white/[0.04] aria-pressed:bg-white/[0.08] sm:grid-cols-[24px_minmax(0,1fr)_30%_72px]",
+      "grid w-full break-inside-avoid grid-cols-[24px_minmax(0,1fr)_18%_72px] items-center gap-x-3 rounded-control px-3 py-1.5 text-left text-sm -outline-offset-2 hover:bg-muted/50 aria-pressed:bg-picked sm:grid-cols-[24px_minmax(0,1fr)_30%_72px]",
       options.class,
     )
     .children(
@@ -237,9 +238,9 @@ export const SeriesRow = (
               .class("shrink-0 text-xs text-muted-foreground")
               .children(options.detail),
         ),
-      h.span.class("h-1.5 rounded-full bg-white/[0.05]").children(
+      h.span.class("h-1.5 rounded-full bg-muted").children(
         h.span
-          .class("block h-full rounded-full bg-chart")
+          .class("block h-full rounded-full bg-link")
           // Never too short to see.
           .style({ width: share > 0 ? `${Math.max(1.5, share * 100)}%` : "0" }),
       ),
@@ -254,5 +255,5 @@ export const Levels = (
   { before, after }: { readonly before: number; readonly after: number },
 ) =>
   before < after
-    ? h.span.class("text-secondary-foreground").children(`${before} → ${after}`)
+    ? h.span.class("text-mark").children(`${before} → ${after}`)
     : `${after}`;

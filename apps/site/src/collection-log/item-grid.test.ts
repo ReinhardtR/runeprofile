@@ -73,8 +73,9 @@ const pointAtOrphan = Effect.gen(function* () {
   return (text: string) =>
     eventually(
       () =>
-        document.querySelector(".tip[data-open]")?.textContent.includes(text) ||
-        null,
+        document
+          .querySelector("[data-side][data-open]")
+          ?.textContent.includes(text) || null,
     );
 });
 

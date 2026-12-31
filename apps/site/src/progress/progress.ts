@@ -4,8 +4,8 @@ import type { Progress as ProgressData } from "@runeprofile/contract/site/profil
 import { getKcBossName } from "@runeprofile/runescape/kc-milestones";
 import { MAX_SKILL_LEVEL, SKILLS } from "@runeprofile/runescape/skills";
 import { LEVELS_XP, getLevelFromXP } from "@runeprofile/runescape/xp";
+import { formatAmount } from "@runeprofile/ui/numbers";
 
-import { formatAmount } from "../format/numbers.ts";
 import { type DayRange, formatDuration, isWithin } from "./days.ts";
 import { toEvents } from "./events.ts";
 import { toLog } from "./log.ts";

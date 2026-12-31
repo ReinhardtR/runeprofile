@@ -11,6 +11,8 @@ import {
   getActivityThresholdConfig,
   getActivityTypeLabel,
 } from "@runeprofile/runescape/activity-filters";
+import { listClass } from "@runeprofile/ui/box";
+import { CheckIcon, CloseIcon } from "@runeprofile/ui/icons";
 
 import { type ArticleSection, articlePage } from "../article/article-page.ts";
 import {
@@ -26,7 +28,7 @@ import {
 } from "../article/article.ts";
 import { BigLink, JoinDiscord } from "../components/big-link.ts";
 import { DISCORD_BOT_INVITE_URL } from "../components/external-links.ts";
-import { CheckIcon, CloseIcon, DiscordIcon } from "../components/icons.ts";
+import { DiscordIcon } from "../components/icons.ts";
 import { canonical } from "../layout/head.ts";
 import { AppRoute } from "../routes.ts";
 
@@ -45,50 +47,44 @@ const EXAMPLE_CARDS = [
 
 /** The bot's message as Discord shows it. */
 const DiscordPreview = <M>(h: Html.H<M>) =>
-  h.div
-    .class(
-      "my-6 rounded-lg border border-border bg-[#1a1a1e] px-4 py-3.5 shadow-md",
-    )
-    .children(
-      h.div.class("flex gap-3.5").children(
-        h.img
-          .attrs({ src: logo, alt: "RuneProfile bot avatar" })
-          .class(
-            "mt-0.5 size-10 shrink-0 rounded-full bg-[#242429] object-contain p-1",
+  h.div.class("my-6 rounded-box border bg-[#1a1a1e] px-4 py-3.5").children(
+    h.div.class("flex gap-3.5").children(
+      h.img
+        .attrs({ src: logo, alt: "RuneProfile bot avatar" })
+        .class(
+          "mt-0.5 size-10 shrink-0 rounded-full bg-[#242429] object-contain p-1",
+        ),
+      h.div.class("min-w-0 flex-1").children(
+        h.div
+          .class("flex flex-wrap items-baseline gap-x-2")
+          .children(
+            h.span.class("font-medium text-[#ad1457]").children("RuneProfile"),
+            h.span
+              .class(
+                "rounded-tag bg-[#5865f2] px-1 py-px text-xs font-semibold text-white",
+              )
+              .children("APP"),
+            h.span
+              .class("text-xs text-[#82838b]")
+              .children("12/07/2026, 18:24"),
           ),
-        h.div.class("min-w-0 flex-1").children(
-          h.div
-            .class("flex flex-wrap items-baseline gap-x-2")
-            .children(
-              h.span
-                .class("font-medium text-[#ad1457]")
-                .children("RuneProfile"),
-              h.span
-                .class(
-                  "rounded-sm bg-[#5865f2] px-1 py-px text-[10px] font-semibold text-white",
-                )
-                .children("APP"),
-              h.span
-                .class("text-xs text-[#82838b]")
-                .children("12/07/2026, 18:24"),
-            ),
-          h.div.class("mt-1.5 space-y-2").children(
-            EXAMPLE_CARDS.map((card) =>
-              h.div
-                .key(card.src)
-                .class(
-                  "max-w-md rounded border-l-4 border-l-[#0d0d0c] bg-[#242429] p-3",
-                )
-                .children(
-                  h.img
-                    .attrs({ ...card, width: "800", height: "231" })
-                    .class("h-auto w-full"),
-                ),
-            ),
+        h.div.class("mt-1.5 space-y-2").children(
+          EXAMPLE_CARDS.map((card) =>
+            h.div
+              .key(card.src)
+              .class(
+                "max-w-md rounded-tag border-l-4 border-l-[#0d0d0c] bg-[#242429] p-3",
+              )
+              .children(
+                h.img
+                  .attrs({ ...card, width: "800", height: "231" })
+                  .class("h-auto w-full"),
+              ),
           ),
         ),
       ),
-    );
+    ),
+  );
 
 const FILTER_EXAMPLE_OUTCOMES = [
   {
@@ -129,43 +125,37 @@ const FILTER_EXAMPLE_OUTCOMES = [
 ];
 
 const FilterExample = <M>(h: Html.H<M>) =>
-  h.div
-    .class("mt-4 overflow-hidden rounded-lg border border-border bg-card")
-    .children(
-      h.p
-        .class(
-          "border-b border-border bg-muted/40 px-4 py-2.5 text-sm font-semibold text-secondary-foreground",
-        )
-        .children("Example — a channel with the default filters"),
-      h.ul.class("divide-y divide-border").children(
-        FILTER_EXAMPLE_OUTCOMES.map((outcome) =>
-          h.li
-            .key(outcome.activity)
-            .class(
-              "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm",
-            )
-            .children(
-              h.span
-                .class(
-                  "inline-flex w-20 items-center gap-1 font-medium",
-                  outcome.sent ? "text-green-500" : "text-muted-foreground",
-                )
-                .children(
-                  outcome.sent
-                    ? CheckIcon(h).class("size-3.5")
-                    : CloseIcon(h).class("size-3.5"),
-                  outcome.sent ? "Sent" : "Hidden",
-                ),
-              h.span
-                .class("text-secondary-foreground")
-                .children(outcome.activity),
-              h.span
-                .class("text-muted-foreground")
-                .children("— ", outcome.reason),
-            ),
-        ),
+  h.div.class("mt-4 rounded-box border bg-card").children(
+    h.p
+      .class("border-b px-4 py-2.5 text-xs font-semibold text-faint-foreground")
+      .children("Example — a channel with the default filters"),
+    h.ul.class("divide-y divide-line").children(
+      FILTER_EXAMPLE_OUTCOMES.map((outcome) =>
+        h.li
+          .key(outcome.activity)
+          .class(
+            "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm",
+          )
+          .children(
+            h.span
+              .class(
+                "inline-flex w-20 items-center gap-1 font-medium",
+                outcome.sent ? "text-success" : "text-muted-foreground",
+              )
+              .children(
+                outcome.sent
+                  ? CheckIcon(h).class("size-3.5")
+                  : CloseIcon(h).class("size-3.5"),
+                outcome.sent ? "Sent" : "Hidden",
+              ),
+            h.span.children(outcome.activity),
+            h.span
+              .class("text-muted-foreground")
+              .children("— ", outcome.reason),
+          ),
       ),
-    );
+    ),
+  );
 
 const COMMAND_GROUPS = [
   {
@@ -287,9 +277,7 @@ const CommandList = <M>(
   commands: (typeof COMMAND_GROUPS)[number]["commands"],
 ) =>
   h.div
-    .class(
-      "mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card",
-    )
+    .class(listClass, "mt-3")
     .children(
       commands.map(({ command, description }) =>
         h.div
@@ -298,11 +286,7 @@ const CommandList = <M>(
             "gap-x-6 gap-y-1 px-4 py-3 sm:grid sm:grid-cols-[minmax(0,20rem)_1fr] sm:items-baseline",
           )
           .children(
-            h.code
-              .class(
-                "font-mono text-[0.85rem] font-medium text-secondary-foreground",
-              )
-              .children(command),
+            h.code.class("font-mono text-sm font-medium").children(command),
             h.p
               .class("mt-1 text-sm leading-6 text-muted-foreground sm:mt-0")
               .children(description),
@@ -451,9 +435,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
           h.tr
             .key(row.label)
             .children(
-              h.td
-                .class("font-medium text-secondary-foreground")
-                .children(row.label),
+              h.td.class("font-medium text-foreground").children(row.label),
               h.td.children("minimum ", row.unit),
               h.td.children(row.examples),
             ),
@@ -496,9 +478,8 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       ),
       BigLink(h, {
         href: DISCORD_BOT_INVITE_URL,
-        variant: "outline",
-        children: [DiscordIcon(h).class("mr-2 h-5 w-5"), "Add Discord Bot"],
-      }),
+        children: [DiscordIcon(h).class("size-5"), "Add Discord Bot"],
+      }).class("mt-4"),
       Subheading(h)
         .id("permissions")
         .class("scroll-mt-24")
@@ -531,7 +512,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       Paragraph(h).children(
         "If you have questions, run into issues or wanna provide feedback, join the Discord server.",
       ),
-      JoinDiscord(h),
+      JoinDiscord(h).class("mt-4"),
     ],
   },
   {

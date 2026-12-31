@@ -66,7 +66,7 @@ export const HomePage = Html.component({
         h.div.class("flex flex-col").children(
           h.div
             .class(
-              "relative flex min-h-[max(100vh,700px)] flex-col border-b border-primary bg-background shadow shadow-accent",
+              "relative flex min-h-[max(100vh,700px)] flex-col border-b bg-background",
             )
             .children(
               FRONTPAGE_EVENT

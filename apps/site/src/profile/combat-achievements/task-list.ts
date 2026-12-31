@@ -10,10 +10,10 @@ import {
   type CombatAchievementTask,
   getCombatAchievementTaskPoints,
 } from "@runeprofile/runescape";
+import { GameIcon } from "@runeprofile/ui/game-icon";
+import { caTierIcon } from "@runeprofile/ui/sprites";
 
-import { GameIcon } from "../../components/game-icon.ts";
 import { ScrollArea } from "../../components/scroll-area.ts";
-import { caTierIcon } from "../../components/sprites.ts";
 import { CaFilters, filterTasks } from "./filters.ts";
 import { caProgress } from "./progress.ts";
 
@@ -103,7 +103,7 @@ export const TaskList = Html.component({
       children: [
         tasks.length === 0
           ? h.p
-              .class("py-8 text-center text-lg text-osrs-gray")
+              .class("py-8 text-center text-game text-osrs-gray")
               .children("No tasks found")
           : VirtualList(h, {
               props: {

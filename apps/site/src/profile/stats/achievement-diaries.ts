@@ -54,18 +54,18 @@ export const AchievementDiaries = <M>(
   ScrollArea(h, {
     label: "Achievement diaries",
     class: "h-full border-2 border-osrs-groove",
-    contentClass: "flex flex-col gap-y-0.5 p-1 text-lg leading-tight",
+    contentClass: "flex flex-col gap-y-0.5 p-1 text-game leading-tight",
     children: toAreas(progress).map((area) =>
       h.div
         .key(area.name)
-        .class("rounded-xs border-2 border-osrs-groove p-0.5")
+        .class("rounded-tag border-2 border-osrs-groove p-0.5")
         .children(
           h.div
             .class("flex justify-between", areaColor(area))
             .children(
               h.span(area.name),
               h.span
-                .class("text-base")
+                .class("text-game-sm")
                 .children(`${area.completed}/${area.total}`),
             ),
           h.div

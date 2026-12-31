@@ -11,6 +11,7 @@ import { App } from "./app.ts";
 import { ReloadForCode } from "./browser/page.ts";
 import { DrawGroup } from "./group/group-scene.ts";
 import { AppRoute } from "./routes.ts";
+import { DrawScene } from "./scene/player-scene.ts";
 import { exampleSite } from "./testing/example-site.ts";
 import { fakeApi } from "./testing/fake-api.ts";
 
@@ -105,6 +106,21 @@ layer(appAt("/group/Example"))("a group whose code can't be loaded", (it) => {
       yield* play.expectMount(ReloadForCode());
       yield* play.expect(link("Try again")).toExist();
       yield* play.expect(link(/Example/)).toExist();
+    }),
+  );
+});
+
+layer(appAt("/Example"))("a player whose code can't be loaded", (it) => {
+  it.effect("says so, under their name", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+      yield* play.expect(link("Try again")).toHaveCount(0);
+      yield* play.mounted(DrawScene, undefined);
+      yield* play.expectMount(ReloadForCode());
+      yield* play.expect(link("Try again")).toExist();
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "Example" }))
+        .toExist();
     }),
   );
 });

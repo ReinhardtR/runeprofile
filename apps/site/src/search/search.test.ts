@@ -68,7 +68,7 @@ layer(siteWhere([]), { buildPerTest: true })("a name nobody has", (it) => {
   it.effect("is not found", () =>
     Effect.gen(function* () {
       const play = yield* searchFor("nobody");
-      yield* play.expect(Locator.text("No results found.")).toExist();
+      yield* play.expect(Locator.text("No results found")).toExist();
     }),
   );
 });

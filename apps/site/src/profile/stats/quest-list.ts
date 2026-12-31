@@ -39,7 +39,7 @@ export const QuestList = <M>(h: Html.H<M>, progress: Profile["quests"]) => {
   return h.div.class("flex h-full flex-col p-2").children(
     h.div
       .class(
-        "flex justify-between text-xl",
+        "flex justify-between text-game-lg",
         isDone ? "text-osrs-green" : "text-osrs-orange",
       )
       .children(
@@ -48,7 +48,7 @@ export const QuestList = <M>(h: Html.H<M>, progress: Profile["quests"]) => {
       ),
     ScrollArea(h, {
       label: "Quests",
-      class: "min-h-0 rounded-xs border-2 border-osrs-groove",
+      class: "min-h-0 rounded-tag border-2 border-osrs-groove",
       contentClass: "flex flex-col gap-y-4 p-1.5",
       children: SECTIONS.map(({ type, label }) =>
         h.section
@@ -65,7 +65,7 @@ export const QuestList = <M>(h: Html.H<M>, progress: Profile["quests"]) => {
                   .map((quest) =>
                     h.li
                       .key(`${quest.id}`)
-                      .class("text-lg leading-4", COLORS[quest.state])
+                      .class("text-game leading-4", COLORS[quest.state])
                       .children(quest.name),
                   ),
               ),

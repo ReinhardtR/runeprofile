@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
 import { getCombatAchievementTierReached } from "@runeprofile/runescape";
+import { caTierIcon } from "@runeprofile/ui/sprites";
 
 import { PressAgain } from "../browser/early-press.ts";
 import { brokenPart, page, preloading } from "../browser/page.ts";
@@ -16,7 +17,7 @@ import {
 } from "../collection-log/owned-items.ts";
 import { clogRankAt } from "../collection-log/ranks.ts";
 import { Panel, PanelCount } from "../components/panel.ts";
-import { caTierIcon, clogRankIcon } from "../components/sprites.ts";
+import { clogRankIcon } from "../components/sprites.ts";
 import { CaFilterChanges, CaFilters } from "./combat-achievements/filters.ts";
 import { caAccount, caProgress } from "./combat-achievements/progress.ts";
 import { PlayerLog } from "./player-log.ts";
@@ -114,7 +115,7 @@ export const MainPanel = Html.component({
             MainPanelEvents.SwitchedPanel({ panel: isClog ? "cas" : "clog" }),
           )
           .class(
-            "absolute -top-[14px] left-4 z-30 flex h-7 cursor-pointer items-center gap-1 px-1.5 font-runescape text-sm text-osrs-orange brightness-75 drop-shadow-solid solid-text-shadow hover:brightness-100 lg:left-auto lg:right-4",
+            "absolute -top-[14px] left-4 z-30 flex h-7 cursor-pointer items-center gap-1 px-1.5 font-runescape text-sm text-osrs-orange brightness-75 drop-shadow-game solid-text-shadow hover:brightness-100 lg:left-auto lg:right-4",
           )
           .children(
             h.span

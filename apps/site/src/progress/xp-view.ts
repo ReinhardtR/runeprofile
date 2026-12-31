@@ -1,9 +1,9 @@
 import type { Html } from "effect/ui/html";
 
 import { SKILLS } from "@runeprofile/runescape/skills";
+import { formatAmount, plural } from "@runeprofile/ui/numbers";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
-import { formatAmount, plural } from "../format/numbers.ts";
 import { type DayRange, formatDay, isWithin } from "./days.ts";
 import type { ProgressEvent } from "./events.ts";
 import {

@@ -6,7 +6,7 @@ import { Models } from "../api/models.ts";
 import { TabStore } from "../browser/storage.ts";
 import { GetHiscores, ListActivities } from "../profile/queries.ts";
 import { CustomizeClient } from "./api.ts";
-import { Notice } from "./customize-layout.ts";
+import { LoadingPreview } from "./customize-layout.ts";
 import { LookEditor } from "./look-editor.ts";
 import { CustomizeSession, sessionLayer } from "./session.ts";
 
@@ -36,7 +36,7 @@ export const CustomizePage = Html.component({
                 problem: session.problem,
               },
             })
-          : Notice(h, "Loading"),
+          : LoadingPreview(h),
       );
     },
   })

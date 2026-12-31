@@ -4,13 +4,15 @@ import { Command, Router, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 
 import type { Progress as ProgressData } from "@runeprofile/contract/site/profiles";
+import { formatRelativeTime } from "@runeprofile/ui/dates";
+import { Face } from "@runeprofile/ui/face";
+import { formatAmount, formatNumber } from "@runeprofile/ui/numbers";
+import { LoadingNote, Skeleton } from "@runeprofile/ui/skeleton";
+import { accountTypeIcon } from "@runeprofile/ui/sprites";
 
 import { itemAtlasQuery } from "../api/item-atlas.ts";
-import { PlayerPicture } from "../components/player-picture.ts";
-import { LoadingNote, Skeleton } from "../components/skeleton.ts";
-import { accountTypeIcon } from "../components/sprites.ts";
-import { formatRelativeTime } from "../format/dates.ts";
-import { formatAmount, formatNumber } from "../format/numbers.ts";
+import { pictureOf } from "../components/player-picture.ts";
+import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { shareImage, sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
@@ -152,9 +154,7 @@ const Layout = <const C extends View.Children<Message>>(h: H, content: C) =>
   h.div.children(
     Header(h, {}),
     h.main
-      .class(
-        "mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-4 tabular-nums",
-      )
+      .class(containerClass, "min-h-svh pt-6 pb-16 tabular-nums")
       .children(content),
     Footer(h),
   );
@@ -162,9 +162,9 @@ const Layout = <const C extends View.Children<Message>>(h: H, content: C) =>
 const Loading = (h: H) =>
   [
     LoadingNote(h),
-    Skeleton(h).class("mb-5 h-[60px] w-72 max-w-full"),
-    Skeleton(h).class("mb-5 h-10"),
-    Skeleton(h).class("h-[540px]"),
+    Skeleton(h).class("mb-5 h-15 w-72 max-w-full"),
+    Skeleton(h).class("mb-5 h-control"),
+    Skeleton(h).class("h-135"),
     Skeleton(h).class("mt-4 h-80"),
   ] as const;
 
@@ -172,15 +172,15 @@ const PlayerHeader = (h: H, data: ProgressData, progress: Progress) => {
   const { username, accountType, perks, updatedAt } = data;
   const icon = accountTypeIcon(accountType.key);
   return h.div.class("mb-5 flex items-center gap-x-3.5").children(
-    h.div
-      .class(
-        "size-[60px] shrink-0 overflow-hidden rounded-lg border bg-card bg-[radial-gradient(circle_at_50%_40%,rgb(255_255_255/0.12),transparent_75%)]",
-      )
-      .children(PlayerPicture(h, username, "portrait")),
+    Face(h, {
+      username,
+      picture: pictureOf(username, "portrait"),
+      size: "large",
+    }),
     h.div.class("min-w-0").children(
       h.h1
         .class(
-          "flex min-w-0 items-center gap-x-1.5 font-runescape text-3xl font-bold leading-none text-osrs-white solid-text-shadow",
+          "flex min-w-0 items-center gap-x-1.5 font-runescape text-game-2xl font-bold leading-none text-osrs-white solid-text-shadow",
         )
         .children(
           icon && Picture(h, { src: icon, size: 18 }),
@@ -192,7 +192,7 @@ const PlayerHeader = (h: H, data: ProgressData, progress: Progress) => {
           }),
         ),
       h.p
-        .class("mt-1 text-sm text-muted-foreground")
+        .class("mt-1 text-muted-foreground")
         .children(
           `Total level ${formatNumber(progress.totalLevel)} · ${formatAmount(progress.xp.total)} XP · `,
           h.span
@@ -229,7 +229,7 @@ const Overview = (
     TrackingNote(h, progress, period),
     h.section
       .ref(GraphCard)
-      .class("scroll-mt-20 overflow-hidden rounded-lg border bg-card")
+      .class("scroll-mt-20 overflow-hidden rounded-box border bg-card")
       .children(
         Totals(h, {
           progress,

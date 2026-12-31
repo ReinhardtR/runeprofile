@@ -1,6 +1,7 @@
 import type { Html } from "effect/ui/html";
 
-import { formatAmount, formatNumber, plural } from "../format/numbers.ts";
+import { formatAmount, formatNumber, plural } from "@runeprofile/ui/numbers";
+
 import { type DayRange, formatRange } from "./days.ts";
 import { Message } from "./messages.ts";
 import { KILLS_ICON, Picture, XP_ICON, logPicture } from "./pictures.ts";
@@ -48,18 +49,18 @@ export const Totals = (
       .attrs({ type: "button", "aria-pressed": `${view === options.view}` })
       .on("click", Message.PickedView({ view }))
       .class(
-        "flex min-w-0 cursor-pointer flex-col items-start gap-x-3.5 gap-y-2 border-t-2 border-t-transparent p-3 text-left hover:bg-white/[0.04] aria-pressed:border-t-secondary-foreground aria-pressed:bg-white/[0.08] md:flex-row md:items-center md:px-5 md:py-3.5",
+        "flex min-w-0 flex-col items-start gap-x-3.5 gap-y-2 border-t-2 border-t-transparent p-3 text-left -outline-offset-2 hover:bg-muted/50 aria-pressed:border-t-mark aria-pressed:bg-muted md:flex-row md:items-center md:px-5 md:py-3.5",
       )
       .children(
         Picture(h, { src: icon, size: 32, class: "max-md:!size-6" }),
         h.span
           .class("min-w-0")
           .children(
-            h.span.class("block text-xs text-muted-foreground").children(title),
             h.span
-              .class(
-                "block text-lg font-bold leading-tight tracking-tight md:text-2xl",
-              )
+              .class("block text-xs font-semibold text-number-label")
+              .children(title),
+            h.span
+              .class("block text-title text-number md:text-big")
               .children(
                 known ? `+${formatAmount(gainIn(series, range))}` : "–",
               ),
@@ -118,8 +119,12 @@ const Change = (
     .class("max-md:block")
     .children(
       h.span
-        .class(change >= 0 && "text-emerald-400")
-        .children(`${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}%`),
+        .class(change > 0 && "text-success")
+        .children(
+          change === 0
+            ? "same as before"
+            : `${change > 0 ? "▲" : "▼"} ${Math.abs(change)}%`,
+        ),
       h.span.class("max-md:hidden").children(" · "),
     );
 };

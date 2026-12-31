@@ -2,10 +2,10 @@ import type { Html } from "effect/ui/html";
 
 import type { PersonalBest } from "@runeprofile/domain/boss-records";
 import type { PersonalBestTable } from "@runeprofile/domain/boss-records";
+import { formatPersonalBest } from "@runeprofile/ui/numbers";
+import { Popup } from "@runeprofile/ui/popup";
 
 import { TimerIcon } from "../components/icons.ts";
-import { Popup, popupBox } from "../components/popup.ts";
-import { formatPersonalBest } from "../format/numbers.ts";
 
 export const PersonalBests = <M>(
   h: Html.H<M>,
@@ -74,26 +74,22 @@ export const ExtraPersonalBests = <M>(
           .trigger({ element: h.button })
           .attrs({ type: "button", "aria-label": "PBs: show personal bests" })
           .class(
-            "flex h-5 cursor-pointer items-center gap-x-1 bg-white/5 px-1 hover:bg-white/20",
+            "flex h-5 items-center gap-x-1 bg-white/5 px-1 hover:bg-white/20",
           )
           .children(TimerIcon(h).class("size-4"), "PBs"),
-        popup
-          .portal(h.div)
-          ?.class("popup-layer")
-          .children(
-            popup.positioner(h.div).children(
-              popup
-                .popup(h.div)
-                .class(
-                  popupBox,
-                  "w-max p-2 font-runescape text-xl leading-none text-osrs-orange solid-text-shadow",
-                )
-                .children(
-                  PersonalBests(h, personalBests),
-                  table && Table(h, table),
-                ),
-            ),
+        popup.portal(h.div)?.children(
+          popup.positioner(h.div).children(
+            popup
+              .popup(h.div)
+              .class(
+                "w-max p-2 font-runescape text-game-lg leading-none text-osrs-orange solid-text-shadow",
+              )
+              .children(
+                PersonalBests(h, personalBests),
+                table && Table(h, table),
+              ),
           ),
+        ),
       ),
   });
 };

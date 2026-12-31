@@ -5,10 +5,10 @@ import {
   COMBAT_ACHIEVEMENT_TIERS,
   getCombatAchievementTierTaskCount,
 } from "@runeprofile/runescape";
+import { GameIcon } from "@runeprofile/ui/game-icon";
+import { caTierIcon } from "@runeprofile/ui/sprites";
 
-import { GameIcon } from "../../components/game-icon.ts";
 import { ProgressBar } from "../../components/progress-bar.ts";
-import { caTierIcon } from "../../components/sprites.ts";
 import { caAccount } from "../combat-achievements/progress.ts";
 
 const toTiers = (profile: Profile) =>
@@ -57,7 +57,7 @@ export const CombatAchievementTiers = <M>(
         )
         .children(
           h.span
-            .class("text-lg leading-none text-osrs-orange", shimmer)
+            .class("text-game leading-none text-osrs-orange", shimmer)
             .children(name),
           GameIcon(h, { src: caTierIcon(`${id}`), alt: "", size: 38 }),
           h.span

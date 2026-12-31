@@ -3,8 +3,11 @@ import { AsyncResult } from "effect/reactivity";
 import { UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 
+import { CloseIcon } from "@runeprofile/ui/icons";
+import { backdropClass } from "@runeprofile/ui/layers";
+
 import { brokenPart, page } from "../browser/page.ts";
-import { CloseIcon } from "../components/icons.ts";
+import { closeClass, searchClass } from "./look.ts";
 import { PlayerSearch, PlayerSearchMessage } from "./player-search.ts";
 
 const SearchDialog = page("SearchDialog", () =>
@@ -20,27 +23,19 @@ type H = Html.H<typeof Message.Type>;
 
 /** In place of the dialog, when that can't be loaded. */
 const Overlay = (h: H, content: View.Content<typeof Message.Type>) =>
-  h.div
-    .class(
-      "fixed inset-0 z-50 flex items-start justify-center bg-black/80 pt-[12vh]",
-    )
-    .children(
-      h.div
-        .attrs({ role: "dialog", "aria-label": "Search for a player" })
-        .class(
-          "relative w-full max-w-lg border bg-popover pb-4 pt-8 shadow-lg sm:rounded-lg",
-        )
-        .children(
-          content,
-          h.button
-            .attrs({ type: "button", "aria-label": "Close" })
-            .on("click", Message.PressedClose())
-            .class(
-              "absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100",
-            )
-            .children(CloseIcon(h).class("size-4")),
-        ),
-    );
+  h.div.class(backdropClass, "z-50").children(
+    h.div
+      .attrs({ role: "dialog", "aria-label": "Search for a player" })
+      .class(searchClass, "pt-8 pb-4")
+      .children(
+        content,
+        h.button
+          .attrs({ type: "button", "aria-label": "Close" })
+          .on("click", Message.PressedClose())
+          .class(closeClass)
+          .children(CloseIcon(h).class("size-4")),
+      ),
+  );
 
 /** Opens the search of a player, with the search buttons or Ctrl+K. */
 export const SearchLauncher = Html.component({

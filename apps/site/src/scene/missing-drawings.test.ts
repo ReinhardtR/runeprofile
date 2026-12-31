@@ -44,14 +44,6 @@ const outlives = <Args, A, R>(
     expect(Option.isNone(end)).toBe(true);
   }).pipe(Effect.provide(NoModels));
 
-it.live("a page outlives a player whose code is gone", () =>
-  outlives(DrawScene, {
-    username: "Example",
-    isAnimating: true,
-    framing: "card",
-  }),
-);
-
 it.live("a page outlives a portrait whose code is gone", () =>
   outlives(DrawPortrait, { username: "Example", yaw: 3.14 }),
 );
@@ -60,9 +52,13 @@ it.live("a page outlives a frame whose code is gone", () =>
   outlives(DrawFrame, { theme: "default" as never, seed: "seed" }),
 );
 
-it.live("a group whose code is gone ends, so the page can say so", () =>
+it.live("models whose code is gone end, so the page can say so", () =>
   Effect.gen(function* () {
-    const end = yield* draw(DrawGroup, { usernames: ["Example"] });
-    expect(Option.isSome(end)).toBe(true);
+    const username = "Example";
+    const ends = [
+      yield* draw(DrawGroup, { usernames: [username] }),
+      yield* draw(DrawScene, { username, isAnimating: true, framing: "card" }),
+    ];
+    expect(ends.map(Option.isSome)).toEqual([true, true]);
   }).pipe(Effect.provide(NoModels)),
 );

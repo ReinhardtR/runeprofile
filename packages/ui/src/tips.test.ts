@@ -50,7 +50,7 @@ const tap = Effect.fnUntraced(function* (id: string) {
   element.focus();
   element.click();
   yield* Effect.sleep("30 millis");
-  return document.querySelector(".tip[data-open]")?.textContent;
+  return document.querySelector("[data-side][data-open]")?.textContent;
 });
 
 it.live("tells what a picture is after a tap", () =>

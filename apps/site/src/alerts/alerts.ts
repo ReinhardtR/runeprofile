@@ -4,7 +4,7 @@ import { Command } from "effect/ui";
 
 const SiteAlert = Schema.Struct({
   id: Schema.String,
-  variant: Schema.Literals(["info", "warning", "destructive", "success"]),
+  variant: Schema.Literals(["info", "warning", "danger", "success"]),
   title: Schema.String,
   text: Schema.String,
   firstDay: Schema.String,

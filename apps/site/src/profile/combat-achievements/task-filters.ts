@@ -54,7 +54,7 @@ const isType = Schema.is(CaTaskType);
 const isCompletion = Schema.is(CaCompletion);
 
 const BUTTON =
-  "h-7 cursor-pointer rounded-sm border-2 border-black bg-black/60 text-[17px] leading-none hover:text-osrs-white";
+  "h-7 cursor-pointer rounded-tag border-2 border-black bg-black/60 text-[17px] leading-none hover:text-osrs-white";
 
 const Message = UiSchema.TaggedEnum({
   ToggledFilters: {},

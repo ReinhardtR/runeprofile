@@ -42,7 +42,7 @@ const Unobtained = <M>(
   const isExact = !isMinimum || chanceByNow < 0.01 || chanceByNow > 0.999;
   const atLeast = isExact ? "" : isDry ? "at least " : "At least ";
   return h.p
-    .class("font-semibold", isDry && "text-red-400")
+    .class("font-semibold", isDry && "text-danger")
     .children(
       `${isDry ? "Dry: " : ""}${atLeast}${formatShare(chanceByNow)} would have it by now`,
     );
@@ -70,7 +70,7 @@ const Obtained = <M>(
     h.p
       .class(
         "font-semibold",
-        isLucky ? "text-green-400" : isUnlucky && "text-red-400",
+        isLucky ? "text-success" : isUnlucky && "text-danger",
       )
       .children(
         isLucky

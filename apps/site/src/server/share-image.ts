@@ -17,9 +17,9 @@ import { badgeHtml } from "@runeprofile/runescape/badge-art";
 import { nameEffectHtml } from "@runeprofile/runescape/name-effects";
 import { SKILLS } from "@runeprofile/runescape/skills";
 import { getLevelFromXP } from "@runeprofile/runescape/xp";
+import { withCommas } from "@runeprofile/ui/numbers";
 
 import { clogRankAt } from "../collection-log/ranks.ts";
-import { withCommas } from "../format/numbers.ts";
 
 const WIDTH = 1200;
 const HEIGHT = 630;

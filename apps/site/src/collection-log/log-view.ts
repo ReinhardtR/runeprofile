@@ -53,11 +53,13 @@ export const LogView = <M, R>(
             .children(
               h.header
                 .class(
-                  "relative border-b-2 border-osrs-groove p-1 text-xl leading-none",
+                  "relative border-b-2 border-osrs-groove p-1 text-game-lg leading-none",
                 )
                 .children(
                   h.h3
-                    .class("hidden text-2xl font-bold leading-none @xl:block")
+                    .class(
+                      "hidden text-game-xl font-bold leading-none @xl:block",
+                    )
                     .children(page.name),
                   options.counts,
                   h.div

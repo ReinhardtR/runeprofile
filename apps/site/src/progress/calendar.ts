@@ -2,6 +2,8 @@ import { Array, Effect, Option, Schema } from "effect";
 import { Mount, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 
+import { popupClass } from "@runeprofile/ui/layers";
+
 import {
   type DayRange,
   dayOfMonth,
@@ -19,13 +21,13 @@ const MAX_NAMES = 6;
 
 /** By how many new slots a day at least has. */
 const SHADES = [
-  { least: 7, class: "bg-[#b3b5ff]" },
-  { least: 4, class: "bg-[#6d71e6]" },
-  { least: 2, class: "bg-[#46489a]" },
-  { least: 1, class: "bg-[#2b2b52]" },
+  { least: 7, class: "bg-link" },
+  { least: 4, class: "bg-link/65" },
+  { least: 2, class: "bg-link/40" },
+  { least: 1, class: "bg-link/20" },
 ];
 const shadeOf = (count: number) =>
-  SHADES.find(({ least }) => count >= least)?.class ?? "bg-white/[0.045]";
+  SHADES.find(({ least }) => count >= least)?.class ?? "bg-muted/60";
 
 const Frame = Html.ref("Frame", "div");
 const Cell = Html.ref("Cell", "button");
@@ -162,10 +164,10 @@ export const Calendar = (
             const range = { from: day, to: day };
             const isSelected = isSameRange(selection, range);
             const look = [
-              "aspect-square rounded-[3px] hover:outline hover:outline-foreground",
+              "aspect-square rounded-tag hover:outline hover:outline-foreground",
               shadeOf(count),
               day < firstDay && "opacity-40",
-              isSelected && "outline-2 outline-secondary-foreground",
+              isSelected && "outline-2 outline-mark",
             ];
             if (count === 0) {
               return emptyCell(h.span, day)
@@ -236,7 +238,7 @@ export const Calendar = (
           SHADES.toReversed().map((shade) =>
             h.span
               .key(`${shade.least}`)
-              .class("size-[11px] rounded-[2px]", shade.class),
+              .class("size-3 rounded-tag", shade.class),
           ),
           "7 or more",
         ),
@@ -259,7 +261,8 @@ const Tip = (
   const slots = options.slots.toSorted(byRarity);
   return h.div
     .class(
-      "pointer-events-none absolute z-10 w-max max-w-60 rounded-md border bg-background px-3 py-2 text-xs shadow-lg",
+      popupClass,
+      "pointer-events-none absolute z-10 w-max max-w-60 px-3 py-2 text-xs",
     )
     .style({
       top: `${y + 6}px`,
@@ -272,9 +275,7 @@ const Tip = (
         .class("font-medium")
         .children(formatFullRange({ from: day, to: day })),
       slots.length > 0
-        ? h.p
-            .class("font-semibold text-secondary-foreground")
-            .children(`+${slots.length} new`)
+        ? h.p.class("font-semibold text-mark").children(`+${slots.length} new`)
         : h.p
             .class("text-muted-foreground")
             .children(isTracked ? "Nothing new" : "Not tracked yet"),

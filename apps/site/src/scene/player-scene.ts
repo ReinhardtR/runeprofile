@@ -1,9 +1,11 @@
 import { Effect, Fiber, Option, Schema, Stream, SubscriptionRef } from "effect";
-import { Mount } from "effect/ui";
+import { Component, Mount } from "effect/ui";
 import { type Html, HtmlMount } from "effect/ui/html";
 
+import { LoaderIcon } from "@runeprofile/ui/icons";
+
+import { loadCode } from "../browser/load-code.ts";
 import { observeSize } from "../browser/observe.ts";
-import { LoaderIcon } from "../components/icons.ts";
 import * as Cosmetics from "../supporter/cosmetics.ts";
 import { loadPet, loadPlayer } from "./load-models.ts";
 import type { PlayerStage } from "./player-stage.ts";
@@ -23,7 +25,7 @@ const openStage = Effect.fnUntraced(function* (
   canvas: HTMLCanvasElement,
   { framing }: SceneArgs,
 ) {
-  const { createPlayerStage } = yield* Effect.tryPromise(
+  const { createPlayerStage } = yield* loadCode(
     () => import("./player-stage.ts"),
   );
   const stage = yield* Effect.acquireRelease(
@@ -129,27 +131,37 @@ const drawScene = Effect.fnUntraced(function* (
   );
 });
 
+/** Ends when its code can't be loaded. */
 export const DrawScene = Mount.make(
   "DrawScene",
   { args: SceneArgs },
   (canvas: HTMLCanvasElement, args, changes) =>
     drawScene(canvas, args, changes).pipe(
-      Effect.catchCause((cause) => {
+      Effect.catchTag("CodeMissing", (error) => Effect.succeed(error)),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Showing no player", cause),
+      ),
+      Effect.flatMap((missing) => {
         delete canvas.dataset.loading;
-        return Effect.logWarning("Showing no player", cause);
+        return missing ? Effect.void : Effect.never;
       }),
-      Effect.andThen(Effect.never),
     ),
 );
 
 /** The player's 3D model with their pet, on their backdrop. */
-export const PlayerScene = <M>(h: Html.H<M>, options: SceneArgs) =>
+export const PlayerScene = <M>(
+  h: Html.H<M>,
+  args: SceneArgs,
+  onCodeMissing?: () => M,
+) =>
   h.canvas
     .class(
       "peer absolute inset-0 size-full opacity-0 transition-opacity duration-500 data-loaded:opacity-100",
     )
     .attr("aria-hidden", "true")
-    .onMount(DrawScene(options));
+    .onMount(
+      Mount.map(DrawScene(args), () => onCodeMissing?.() ?? Component.noop),
+    );
 
 /** Put it after the scene, which says when to show it. */
 export const PlayerSceneLoader = <M>(h: Html.H<M>) =>

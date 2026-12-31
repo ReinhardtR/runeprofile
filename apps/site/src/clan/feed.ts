@@ -3,27 +3,28 @@ import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { buttonClass } from "../components/button.ts";
-import { Skeleton } from "../components/skeleton.ts";
-import { NotLoaded, TryAgainButton } from "../components/try-again.ts";
-import { formatDay } from "../format/dates.ts";
+import { listClass } from "@runeprofile/ui/box";
+import { buttonClass } from "@runeprofile/ui/button";
+import { formatDay } from "@runeprofile/ui/dates";
+import { NotLoaded, Nothing } from "@runeprofile/ui/nothing";
+import { Skeleton } from "@runeprofile/ui/skeleton";
+import { TryAgainButton } from "@runeprofile/ui/try-again";
+
 import { dayEntries, isShown } from "./day-entries.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
 import { PlayerDay } from "./player-day.ts";
 import { ListClanActivities } from "./queries.ts";
 
-const CARD = "divide-y divide-border/60 rounded-md border bg-card";
-
 const FeedSkeleton = <M>(h: Html.H<M>) =>
   h.div.children(
     Skeleton(h).class("mb-2 h-4 w-32"),
     h.div
-      .class(CARD)
+      .class(listClass)
       .children(
         Array.range(1, 8).map((index) =>
           h.div
             .key(`${index}`)
-            .class("flex h-[60px] items-center gap-x-6 px-4")
+            .class("flex h-15 items-center gap-x-6 px-4")
             .children(
               Skeleton(h).class("h-5 w-32 sm:mr-24"),
               Skeleton(h).class("size-9 max-sm:ml-auto"),
@@ -31,9 +32,6 @@ const FeedSkeleton = <M>(h: Html.H<M>) =>
         ),
       ),
   );
-
-const Notice = <M>(h: Html.H<M>, text: string) =>
-  h.p.class("py-16 text-center text-sm text-muted-foreground").children(text);
 
 const Message = UiSchema.TaggedEnum({ RequestedMore: {}, AskedAgain: {} });
 
@@ -69,7 +67,7 @@ export const Feed = Html.component({
       return AsyncResult.isFailure(feed)
         ? NotLoaded(
             h,
-            "Couldn't load the activity.",
+            "Couldn't load the activity",
             TryAgainButton(h, { isAsking: feed.waiting }).on(
               "click",
               Message.AskedAgain(),
@@ -80,7 +78,7 @@ export const Feed = Html.component({
     const activities = loaded.items.filter(isShown);
     const hasMore = loaded.more._tag !== "End";
     if (activities.length === 0 && !hasMore) {
-      return Notice(h, "Nothing here yet.");
+      return Nothing(h, "Nothing here yet");
     }
     const days = Map.groupBy(activities, ({ createdAt }) =>
       formatDay(createdAt),
@@ -91,8 +89,10 @@ export const Feed = Html.component({
           .key(day)
           .class("mb-6")
           .children(
-            h.h3.class("mb-2 text-xs text-muted-foreground").children(day),
-            h.div.class(CARD).children(
+            h.h3
+              .class("mb-2 text-xs font-semibold text-muted-foreground")
+              .children(day),
+            h.div.class(listClass).children(
               [
                 ...Map.groupBy(activities, ({ account }) => account.username),
               ].map(
@@ -112,7 +112,7 @@ export const Feed = Html.component({
           .attr("type", "button")
           .disabled(loaded.more._tag === "Loading")
           .on("click", Message.RequestedMore())
-          .class(buttonClass({ variant: "outline" }), "w-full")
+          .class(buttonClass(), "w-full")
           .children(
             loaded.more._tag === "Loading"
               ? "Loading..."

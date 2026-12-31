@@ -4,8 +4,7 @@ import { Dialog } from "effect/ui/kit";
 
 import { buttonClass } from "./button.ts";
 import { CloseIcon } from "./icons.ts";
-
-export const backdropClass = "fixed inset-0 animate-appear bg-black/60";
+import { backdropClass } from "./layers.ts";
 
 /** Open for as long as its owner draws it. */
 export const Modal = <M, C extends View.Children<M>>(

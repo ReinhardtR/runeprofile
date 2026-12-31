@@ -3,8 +3,10 @@ import { AsyncResult } from "effect/reactivity";
 import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 
+import { buttonClass } from "@runeprofile/ui/button";
+
 import { Spotlight } from "../clan/spotlight.ts";
-import { buttonClass } from "../components/button.ts";
+import { containerClass } from "../layout/container.ts";
 import { AppRoute } from "../routes.ts";
 import { playerModels } from "../scene/preload-player.ts";
 import { GetExampleClan } from "./queries.ts";
@@ -29,38 +31,36 @@ export const ExampleClan = Html.component({
         return h.div;
       }
       const name = loaded?.clan.name ?? PLACEHOLDER_NAME;
-      return h.section
-        .class("mx-auto w-full max-w-[1140px] px-4 pb-40 pt-16")
-        .children(
-          h.div
-            .class(
-              "mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3",
-            )
-            .children(
-              h.div.children(
-                h.h2
-                  .class("text-2xl font-bold text-secondary-foreground")
-                  .children("Clans have a page too"),
-                h.p
-                  .class("mt-1 text-sm text-muted-foreground")
-                  .children(
-                    "See the week's best moments and what everyone has been up to.",
-                  ),
-              ),
-              h.a
-                .attr("href", AppRoute.Clan.href({ params: { name } }))
-                .class(buttonClass({ variant: "outline" }))
-                .children(`View ${name}`),
+      return h.section.class(containerClass, "pt-16 pb-40").children(
+        h.div
+          .class(
+            "mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3",
+          )
+          .children(
+            h.div.children(
+              h.h2
+                .class("text-page text-mark")
+                .children("Clans have a page too"),
+              h.p
+                .class("mt-1 text-muted-foreground")
+                .children(
+                  "See the week's best moments and what everyone has been up to.",
+                ),
             ),
-          Spotlight(h, {
-            props: {
-              name,
-              clan: loaded?.clan,
-              moments: loaded?.moments,
-              heading: "h3",
-            },
-          }),
-        );
+            h.a
+              .attr("href", AppRoute.Clan.href({ params: { name } }))
+              .class(buttonClass())
+              .children(`View ${name}`),
+          ),
+        Spotlight(h, {
+          props: {
+            name,
+            clan: loaded?.clan,
+            moments: loaded?.moments,
+            heading: "h3",
+          },
+        }),
+      );
     },
   })
   .pipe(Component.provide([GetExampleClan.layer, playerModels]));

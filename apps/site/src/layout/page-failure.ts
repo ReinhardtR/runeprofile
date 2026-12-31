@@ -4,7 +4,8 @@ import type { AsyncResult } from "effect/reactivity";
 import type { Query } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import { tryAgainFor } from "../components/try-again.ts";
+import { tryAgainFor } from "@runeprofile/ui/try-again";
+
 import { ErrorPage, NoConnection } from "./error-page.ts";
 
 /** Nothing came, or only half of it. */

@@ -37,7 +37,7 @@
         addEventListener("load", function () {
           loaded = true;
           var styles = getComputedStyle(document.documentElement);
-          if (!styles.getPropertyValue("--background")) recover();
+          if (!styles.getPropertyValue("--color-background")) recover();
           // Stylesheets come first in the head, so they can fail before we listen.
           document
             .querySelectorAll('link[rel="stylesheet"][href^="/assets/"]')
@@ -57,9 +57,7 @@
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="stylesheet" href="/src/styles/global.css" />
   </head>
-  <body
-    class="m-0 min-h-svh scroll-smooth bg-background font-sans text-foreground overscroll-none"
-  >
+  <body class="min-h-svh overscroll-none">
     <div id="app"><!--app-html--></div>
     <script type="module" src="/src/client.ts"></script>
   </body>

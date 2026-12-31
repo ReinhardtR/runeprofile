@@ -2,8 +2,10 @@ import { Schema, Stream } from "effect";
 import { Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { Alert } from "../components/alert.ts";
-import { CloseIcon } from "../components/icons.ts";
+import { buttonClass } from "@runeprofile/ui/button";
+import { CloseIcon } from "@runeprofile/ui/icons";
+import { Note } from "@runeprofile/ui/note";
+
 import { ALERTS, DismissAlert, SiteAlerts, openAlerts } from "./alerts.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -38,23 +40,26 @@ export const AlertBanner = Html.component({
         .class("fixed bottom-3 right-18 z-[60] flex max-w-md flex-col gap-2")
         .children(
           alerts.map(({ id, variant, title, text }) =>
-            Alert(h, {
-              variant,
-              title,
-              text,
-              children: [
+            h.div
+              .key(id)
+              .class(
+                "relative animate-appear rounded-box bg-popover shadow-popup",
+              )
+              .children(
+                Note(h, {
+                  variant,
+                  isAlert: true,
+                  title,
+                  children: text,
+                }).class("pr-12"),
                 h.button
                   .attrs({ type: "button", "aria-label": "Dismiss alert" })
                   .on("click", Message.Dismissed({ id }))
                   .class(
-                    "absolute right-2 top-2 rounded-md p-1 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+                    buttonClass({ variant: "ghost", size: "smallIcon" }),
+                    "absolute top-1.5 right-2",
                   )
-                  .children(CloseIcon(h).class("size-5")),
-              ],
-            })
-              .key(id)
-              .class(
-                "animate-in fade-in slide-in-from-top-2 duration-300 pr-10",
+                  .children(CloseIcon(h).class("size-4")),
               ),
           ),
         ),

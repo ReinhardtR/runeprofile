@@ -3,42 +3,45 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
+import { formatDate, formatRelativeTime } from "@runeprofile/ui/dates";
+import { GameIcon } from "@runeprofile/ui/game-icon";
+import { InfoIcon } from "@runeprofile/ui/icons";
+import { Popup } from "@runeprofile/ui/popup";
+import { accountTypeIcon, clanRankIcon } from "@runeprofile/ui/sprites";
+import { StyledName } from "@runeprofile/ui/styled-name";
+import { Tips } from "@runeprofile/ui/tips";
 
+import { MissingPart } from "../browser/page.ts";
 import { DetailList } from "../components/detail-list.ts";
-import { GameIcon } from "../components/game-icon.ts";
-import { InfoIcon, PauseIcon, PlayIcon } from "../components/icons.ts";
+import { PauseIcon, PlayIcon } from "../components/icons.ts";
 import { Panel } from "../components/panel.ts";
-import { Popup, popupBox } from "../components/popup.ts";
-import { accountTypeIcon, clanRankIcon } from "../components/sprites.ts";
-import { Tips } from "../components/tips.ts";
-import { formatDate, formatRelativeTime } from "../format/dates.ts";
 import { AppRoute } from "../routes.ts";
 import { PlayerScene } from "../scene/player-scene.ts";
 import { SaveFlag, savedFlag } from "../settings/flags.ts";
 import { Badge } from "../supporter/badge.ts";
-import { StyledName } from "../supporter/styled-name.ts";
 
 const ANIMATION = "character-animation";
 
 const OVERLAY =
-  "rounded-md border border-border bg-background/80 text-osrs-orange transition-colors hover:border-primary";
+  "rounded-control border bg-background/80 text-osrs-orange transition-colors hover:border-border-strong";
 
 const Message = UiSchema.TaggedEnum({
   LoadedAnimation: { isAnimating: Schema.Boolean },
   ClickedAnimation: {},
+  MissedCode: {},
 });
 
 const Name = <M>(h: Html.H<M>, { username, accountType, perks }: Profile) =>
   h.header
     .class(
-      "pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-xl font-bold leading-none text-osrs-white",
+      "pointer-events-none absolute inset-x-0 z-20 flex items-center justify-center gap-x-2 p-3 text-game-lg font-bold leading-none text-osrs-white",
     )
     .children(
       GameIcon(h, {
         src: accountTypeIcon(accountType.key),
         alt: accountType.name,
         size: 18,
-        class: "drop-shadow-solid",
+        class: "drop-shadow-game",
       }),
       h.h1
         .class("contents")
@@ -98,10 +101,11 @@ export const CharacterCard = Html.component({
   props: Schema.Struct({ profile: Profile }),
   model: Schema.Struct({
     isAnimating: Schema.Boolean,
+    isCodeMissing: Schema.Boolean,
   }),
   message: Message,
 }).make({
-  init: () => ({ isAnimating: true }),
+  init: () => ({ isAnimating: true, isCodeMissing: false }),
   update: {
     LoadedAnimation: ($, { isAnimating }) => $.evolve({ isAnimating }),
     ClickedAnimation: ($) => {
@@ -110,13 +114,14 @@ export const CharacterCard = Html.component({
         SaveFlag.make({ flag: ANIMATION, isOn: isAnimating }),
       );
     },
+    MissedCode: ($) => $.evolve({ isCodeMissing: true }),
   },
   subscriptions: () => [
     savedFlag(ANIMATION, (isAnimating) =>
       Message.LoadedAnimation({ isAnimating }),
     ),
   ],
-  view: (h, { isAnimating }) => {
+  view: (h, { isAnimating, isCodeMissing }) => {
     const { profile } = h.props;
     const animationLabel = isAnimating ? "Pause animation" : "Play animation";
     return Panel(h, { name: "character", theme: profile.perks?.panelTheme })
@@ -128,14 +133,20 @@ export const CharacterCard = Html.component({
         ),
         Name(h, profile),
         h.div.class("relative min-h-0 flex-1").children(
-          h.div.class("profile-unscaled absolute inset-0").children(
-            PlayerScene(h, {
-              username: profile.username,
-              backdrop: profile.perks?.backdrop,
-              isAnimating,
-              framing: "card",
-            }),
-          ),
+          isCodeMissing
+            ? MissingPart(h)
+            : h.div.class("profile-unscaled absolute inset-0").children(
+                PlayerScene(
+                  h,
+                  {
+                    username: profile.username,
+                    backdrop: profile.perks?.backdrop,
+                    isAnimating,
+                    framing: "card",
+                  },
+                  () => Message.MissedCode(),
+                ),
+              ),
         ),
         h.div
           .class("absolute bottom-4 left-4 z-20 flex flex-col gap-y-1")
@@ -148,7 +159,7 @@ export const CharacterCard = Html.component({
                   tips
                     .trigger(h.button.id(h.id("animation")))
                     .attrs({ type: "button", "aria-label": animationLabel })
-                    .class(OVERLAY, "cursor-pointer p-1")
+                    .class(OVERLAY, "p-1")
                     .on("click", Message.ClickedAnimation())
                     .children(
                       (isAnimating ? PauseIcon(h) : PlayIcon(h)).class(
@@ -167,30 +178,27 @@ export const CharacterCard = Html.component({
                   popover
                     .trigger({ element: h.button })
                     .attrs({ type: "button", "aria-label": "Profile dates" })
-                    .class(OVERLAY, "cursor-pointer p-1")
+                    .class(OVERLAY, "p-1")
                     .children(InfoIcon(h).class("size-4")),
-                  popover
-                    .portal(h.div)
-                    ?.class("popup-layer")
-                    .children(
-                      popover.positioner(h.div).children(
-                        popover
-                          .popup(h.div)
-                          .class(popupBox, "w-[260px] px-2.5 py-1.5")
-                          .children(
-                            DetailList(h, [
-                              {
-                                label: "Created",
-                                value: formatDate(profile.createdAt),
-                              },
-                              {
-                                label: "Updated",
-                                value: formatRelativeTime(profile.updatedAt),
-                              },
-                            ]),
-                          ),
-                      ),
+                  popover.portal(h.div)?.children(
+                    popover.positioner(h.div).children(
+                      popover
+                        .popup(h.div)
+                        .class("w-65 px-3 py-1.5")
+                        .children(
+                          DetailList(h, [
+                            {
+                              label: "Created",
+                              value: formatDate(profile.createdAt),
+                            },
+                            {
+                              label: "Updated",
+                              value: formatRelativeTime(profile.updatedAt),
+                            },
+                          ]),
+                        ),
                     ),
+                  ),
                 ),
             }),
           ),

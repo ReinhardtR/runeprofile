@@ -5,12 +5,12 @@ import {
   FRONTPAGE_EVENT_ITEM_NAMES,
   type FrontpageEvent,
 } from "@runeprofile/runescape/frontpage-event";
+import { GameIcon } from "@runeprofile/ui/game-icon";
+import { accountTypeIcon } from "@runeprofile/ui/sprites";
+import type { TipParts } from "@runeprofile/ui/tips";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
-import { GameIcon } from "../components/game-icon.ts";
 import { ItemIcon } from "../components/item-icon.ts";
-import { accountTypeIcon } from "../components/sprites.ts";
-import type { TipParts } from "../components/tips.ts";
 import { AppRoute } from "../routes.ts";
 import { SupporterName } from "../supporter/supporter-name.ts";
 
@@ -36,7 +36,7 @@ export const Username = <M>(
       src: accountTypeIcon(accountType.key),
       alt: accountType.name,
       size: 18,
-      class: "shrink-0 drop-shadow-solid",
+      class: "shrink-0 drop-shadow-game",
     }),
     SupporterName(h, {
       username,
@@ -55,8 +55,8 @@ export const Score = <M>(
   const isClog = board.name === "clog";
   return h.span
     .class(
-      "font-runescape text-lg leading-none solid-text-shadow",
-      isClog && entry.obtained >= total ? "text-osrs-green" : "text-[#C084FC]",
+      "font-runescape text-game leading-none solid-text-shadow",
+      isClog && entry.obtained >= total ? "text-osrs-green" : "text-link",
     )
     .children(
       isClog
@@ -72,12 +72,12 @@ export const ObtainedBar = <M>(
   const { obtained } = options.entry;
   const total = options.board.itemIds.length;
   return h.div
-    .class("h-1.5 w-full overflow-hidden rounded-full bg-black/60")
+    .class("h-1.5 w-full overflow-hidden rounded-full bg-sunken")
     .children(
       h.div
         .class(
           "h-full rounded-full",
-          total > 0 && obtained >= total ? "bg-osrs-green" : "bg-[#A855F7]",
+          total > 0 && obtained >= total ? "bg-osrs-green" : "bg-primary",
         )
         .style({ width: `${total ? (obtained / total) * 100 : 0}%` }),
     );
@@ -113,7 +113,7 @@ export const EntryItems = <M>(
       .children(
         h.span
           .class(
-            "truncate font-runescape text-xl text-osrs-white solid-text-shadow",
+            "truncate font-runescape text-game-lg text-osrs-white solid-text-shadow",
           )
           .children(entry.username),
         h.span
@@ -123,33 +123,33 @@ export const EntryItems = <M>(
           ),
       ),
     ObtainedBar(h, { board, entry }),
-    h.div.class("grid grid-cols-6 gap-1 rounded-md bg-black/40 p-1.5").children(
-      board.itemIds.map((id) => {
-        const name = FRONTPAGE_EVENT_ITEM_NAMES[id];
-        const quantity =
-          entry.items.find((item) => item.id === id)?.quantity ?? 0;
-        return h.div
-          .key(`${id}`)
-          .attr("title", name)
-          .class("relative flex items-center justify-center")
-          .children(
-            quantity > 1 &&
-              h.p
-                .class(
-                  "absolute -top-0.5 left-0 z-20 font-runescape text-sm text-osrs-yellow solid-text-shadow",
-                )
-                .children(`${quantity}`),
-            ItemIcon(h, {
-              atlas,
-              id,
-              name: name ?? "Unknown",
-              size: 34,
-              class: quantity
-                ? "drop-shadow-2xl"
-                : "opacity-20 drop-shadow-2xl",
-            }),
-          );
-      }),
-    ),
+    h.div
+      .class("grid grid-cols-6 gap-1 rounded-control bg-sunken p-1.5")
+      .children(
+        board.itemIds.map((id) => {
+          const name = FRONTPAGE_EVENT_ITEM_NAMES[id];
+          const quantity =
+            entry.items.find((item) => item.id === id)?.quantity ?? 0;
+          return h.div
+            .key(`${id}`)
+            .attr("title", name)
+            .class("relative flex items-center justify-center")
+            .children(
+              quantity > 1 &&
+                h.p
+                  .class(
+                    "absolute -top-0.5 left-0 z-20 font-runescape text-sm text-osrs-yellow solid-text-shadow",
+                  )
+                  .children(`${quantity}`),
+              ItemIcon(h, {
+                atlas,
+                id,
+                name: name ?? "Unknown",
+                size: 34,
+                class: quantity ? undefined : "opacity-20",
+              }),
+            );
+        }),
+      ),
   );
 };

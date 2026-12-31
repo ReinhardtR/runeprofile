@@ -24,10 +24,10 @@
     "@runeprofile/image-renderer": "workspace:*",
     "@runeprofile/model-renderer": "workspace:*",
     "@runeprofile/runescape": "workspace:*",
+    "@runeprofile/ui": "workspace:*",
     "@tailwindcss/vite": "^4.0.9",
     "effect": "catalog:",
     "tailwindcss": "^4.0.9",
-    "tailwindcss-animate": "^1.0.7",
     "three": "^0.174.0"
   },
   "devDependencies": {

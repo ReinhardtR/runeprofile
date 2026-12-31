@@ -1,9 +1,9 @@
 import type { ClanActivity } from "@runeprofile/contract/site/clans";
+import { formatAmount, withCommas } from "@runeprofile/ui/numbers";
 
 import { itemName } from "../activities/activity-picture.ts";
 import { linked, thing } from "../activities/phrases.ts";
 import { type Story, storyOf } from "../activities/stories.ts";
-import { formatAmount, withCommas } from "../format/numbers.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
 
 export interface DayEntry {

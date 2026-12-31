@@ -4,8 +4,12 @@ import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 
 import { ActivityType } from "@runeprofile/domain/activity";
+import { buttonClass } from "@runeprofile/ui/button";
+import { CheckIcon } from "@runeprofile/ui/icons";
+import { overPageClass } from "@runeprofile/ui/layers";
+import { optionClass, optionsClass } from "@runeprofile/ui/options";
 
-import { CheckIcon, FilterIcon } from "../../components/icons.ts";
+import { FilterIcon } from "../../components/icons.ts";
 
 const TYPES: ReadonlyArray<{
   readonly value: ActivityType;
@@ -30,8 +34,7 @@ const isActivityType = Schema.is(ActivityType);
 
 const CLEAR = { value: "clear", label: "Clear all" };
 
-const ITEM =
-  "relative flex cursor-default select-none items-center gap-1.5 rounded-md py-1 pl-1.5 pr-8 text-sm outline-hidden data-highlighted:bg-accent data-highlighted:text-accent-foreground";
+const ITEM = `${optionClass} relative pr-8`;
 
 export const TypeFilterMessage = UiSchema.TaggedEnum({
   RequestedOpen: { isOpen: Schema.Boolean },
@@ -68,7 +71,7 @@ export const TypeFilter = Html.component({
   view: (h, { isOpen }) => {
     const { selected } = h.props;
     const count = selected.length;
-    const Separator = h.div.class("-mx-1 my-1 h-px bg-border");
+    const Separator = h.div.class("my-1.5 h-px bg-border");
     return Menu(h, {
       props: {
         open: isOpen,
@@ -99,26 +102,22 @@ export const TypeFilter = Html.component({
           menu
             .trigger({ element: h.button })
             .attr("type", "button")
-            .class(
-              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-            )
+            .class(buttonClass({ size: "small" }))
             .children(
               FilterIcon(h).class("size-3.5"),
               count > 0 ? `${count} filter${count > 1 ? "s" : ""}` : "Filter",
             ),
           menu
             .positioner(h.div)
-            .class("popup-layer")
+            .class(overPageClass)
             .children(
               menu
                 .popup(h.div)
-                .class(
-                  "popup max-h-(--available-height) w-56 overflow-y-auto overflow-x-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md outline-none ring-1 ring-foreground/10",
-                )
+                .class(optionsClass, "max-h-(--available-height)! w-64")
                 .children(
                   h.p
                     .class(
-                      "px-1.5 py-1 text-xs font-medium text-muted-foreground",
+                      "px-2.5 py-1 text-xs font-semibold text-faint-foreground",
                     )
                     .children("Activity Types"),
                   Separator,
