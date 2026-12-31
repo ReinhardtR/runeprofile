@@ -8,12 +8,13 @@ export const Modal = <M, C extends View.Children<M>>(
   options: {
     readonly title: string;
     readonly description?: string | undefined;
-    readonly onClose: () => M;
+    readonly isWide?: boolean;
+    readonly onClose: () => M | undefined;
     readonly children: C;
   },
 ) =>
   Dialog(h, {
-    props: { open: true },
+    props: { open: true, modal: "trap-focus" },
     onEmit: {
       RequestedOpen: () => undefined,
       RequestedClose: () => options.onClose(),
@@ -31,7 +32,12 @@ export const Modal = <M, C extends View.Children<M>>(
                 .viewport(h.div.class("viewport"))
                 .children(
                   dialog
-                    .popup(h.div.class("popup"))
+                    .popup(
+                      h.div.class(
+                        "popup holds-page",
+                        options.isWide === true && "popup-wide",
+                      ),
+                    )
                     .children(
                       dialog.title(h.h2.class("title")).children(options.title),
                       options.description !== undefined &&

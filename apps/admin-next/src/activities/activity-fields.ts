@@ -1,0 +1,67 @@
+import { Record, Schema } from "effect";
+import type { Html } from "effect/ui/html";
+
+import { ActivityType } from "@runeprofile/domain/activity";
+
+import { TextField } from "../components/fields.ts";
+import { SelectField } from "../components/select-field.ts";
+import { type TypedActivity, fieldsOf } from "./activity-form.ts";
+import { typeLabel } from "./describe-activity.ts";
+
+const TYPES = ActivityType.literals.map((value) => ({
+  value,
+  label: typeLabel(value),
+}));
+
+const LABELS: Readonly<Record<string, string>> = {
+  name: "Skill, or Overall for the total",
+  level: "Level",
+  itemId: "Item ID",
+  areaId: "Area ID",
+  tier: "Tier, 0 is easy and 3 is elite",
+  tierId: "Tier ID",
+  taskIndex: "Task index",
+  questId: "Quest ID",
+  xp: "XP",
+  value: "Value in gp",
+  count: "How many they have now",
+  boss: "Boss, as on the hiscores",
+  kc: "Kill count",
+};
+
+const isType = Schema.is(ActivityType);
+
+/** The type of an activity, and what belongs to that type. */
+export const ActivityFields = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly typed: TypedActivity;
+    readonly errors: Readonly<Record<string, string>>;
+    readonly onPickType: (type: ActivityType) => M;
+    readonly onUpdate: (name: string, value: string) => M;
+  },
+) => {
+  const { errors, typed } = options;
+  const names = Record.keys(fieldsOf(typed.type));
+  return h.div.class("stack").children(
+    SelectField(h, {
+      key: "type",
+      props: { label: "Type", value: typed.type, items: TYPES },
+      onEmit: {
+        Picked: ({ value }) =>
+          isType(value) ? options.onPickType(value) : undefined,
+      },
+    }),
+    names.map((name) =>
+      TextField(h, {
+        key: `${typed.type}-${name}`,
+        label: LABELS[name] ?? name,
+        value: typed.data[name] ?? "",
+        error: errors[name],
+        onUpdate: (value) => options.onUpdate(name, value),
+      }),
+    ),
+    names.length === 0 &&
+      h.p.class("hint").children("This type has no other details."),
+  );
+};

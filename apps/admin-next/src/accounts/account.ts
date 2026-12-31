@@ -2,7 +2,8 @@ import { Schema } from "effect";
 import { Query } from "effect/ui";
 
 import { EditableAccount } from "@runeprofile/contract/admin-rpc";
-import { AccountId } from "@runeprofile/domain/account";
+import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
+import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
 
 import { Timestamp } from "../api/timestamp.ts";
 
@@ -35,6 +36,7 @@ export const Account = Schema.Struct({
   ...EditableAccount.fields,
   username: Schema.String,
   id: AccountId,
+  accountType: StoredAccountType,
   /** Of someone who is banned, and whose profile is hidden. */
   bannedName: Schema.NullOr(Schema.String),
   isResyncQueued: Schema.Boolean,
@@ -43,3 +45,9 @@ export const Account = Schema.Struct({
   wantedName: Schema.NullOr(WantedName),
 });
 export interface Account extends Schema.Schema.Type<typeof Account> {}
+
+const LONGEST_NAME = 12;
+
+/** Or else a search is for a name. */
+export const isPartOfId = (term: string): boolean =>
+  term.length > LONGEST_NAME && !isPlaceholderUsername(term);

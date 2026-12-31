@@ -104,6 +104,12 @@ describe("the discrepancies", () => {
           ["10: 2026-01-20 00:00:00", "30: null"],
         );
         assert.strictEqual(found?.falseActivities, 3);
+        assert.isTrue(found?.hasAccount);
+        yield* client.accounts.remove({ payload: { accountId: ALICE } });
+        const gone = yield* client.discrepancies.find({
+          payload: { accountId: ALICE },
+        });
+        assert.isFalse(gone?.hasAccount);
         const none = yield* client.discrepancies.find({
           payload: { accountId: BOB },
         });

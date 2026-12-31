@@ -44,5 +44,17 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { listItemActivities };
+  const hasAccount = flow(
+    SqlSchema.findOne({
+      Request: AccountId,
+      Result: Schema.Struct({ hasAccount: Schema.Boolean }),
+      execute: (accountId) => sql`
+        select exists(select from accounts where id = ${accountId})
+          as has_account
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  return { listItemActivities, hasAccount };
 });

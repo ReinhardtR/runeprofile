@@ -3,7 +3,11 @@ import { Effect, Struct } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
-import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
+import { accountTypeOf } from "@runeprofile/domain/account";
+import {
+  isPlaceholderUsername,
+  placeholderUsername,
+} from "@runeprofile/runescape/usernames";
 
 import { changesOf } from "../testing/changes.ts";
 import { accountIdOf, insertAccount, uuid } from "../testing/rows.ts";
@@ -76,6 +80,10 @@ describe("finding accounts", () => {
         assert.deepStrictEqual(yield* search("e%m"), []);
         assert.deepStrictEqual(yield* search("e_a"), []);
         assert.deepStrictEqual(yield* search("  "), []);
+
+        const placeholder = placeholderUsername();
+        yield* insertAccount(placeholder);
+        assert.deepStrictEqual(yield* search(placeholder), [placeholder]);
       }),
     ),
   );
@@ -107,6 +115,7 @@ describe("finding accounts", () => {
         assert.deepStrictEqual(alice, {
           id: ALICE,
           username: "Alice",
+          accountType: accountTypeOf(0),
           bannedName: null,
           clanName: "The Pax",
           clanRank: 1,

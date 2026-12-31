@@ -164,8 +164,10 @@ export class Discrepancies extends Context.Service<
             accountId,
             itemIds: discrepancy.items.map(({ itemId }) => itemId),
           });
+          const { hasAccount } = yield* queries.hasAccount(accountId);
           return {
             ...discrepancy,
+            hasAccount,
             items: discrepancy.items.map((item) => ({
               ...item,
               announcedAt:

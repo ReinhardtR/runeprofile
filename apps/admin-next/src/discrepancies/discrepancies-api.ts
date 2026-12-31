@@ -30,6 +30,8 @@ export interface Discrepancy extends Schema.Schema.Type<typeof Discrepancy> {}
 
 export const DiscrepancyDetails = Schema.Struct({
   ...Discrepancy.fields,
+  /** Or the account was deleted since. */
+  hasAccount: Schema.Boolean,
   items: Schema.Array(
     Schema.Struct({
       ...ItemDifference.fields,

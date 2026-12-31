@@ -5,10 +5,7 @@ import { AccountId } from "@runeprofile/domain/account";
 import { STALE_HOLDER_DAYS } from "@runeprofile/runescape/usernames";
 
 import { Timestamp } from "../api/timestamp.ts";
-import { Account, Holder, Perk } from "./account.ts";
-
-/** Longer than any name, so it is the start of an id. */
-const LONGEST_NAME = 12;
+import { Account, Holder, Perk, isPartOfId } from "./account.ts";
 
 const PERK_COLUMNS = {
   isEarlySupporter: "is_early_supporter",
@@ -47,7 +44,7 @@ export const make = Effect.gen(function* () {
 
   const select = (where: Statement.Fragment, order: Statement.Fragment) => sql`
     select
-      accounts.id, accounts.username, accounts.updated_at,
+      accounts.id, accounts.username, accounts.updated_at, account_type,
       clan_name, clan_rank, clan_icon, clan_title, group_name,
       bans.username as banned_name,
       force_resync or force_resync_items as is_resync_queued,
@@ -69,7 +66,7 @@ export const make = Effect.gen(function* () {
       Request: Schema.String,
       Result: Row,
       execute: (term) => {
-        if (term.length > LONGEST_NAME) {
+        if (isPartOfId(term)) {
           const start = `${literally(term)}%`;
           return select(sql`accounts.id like ${start}`, sql`accounts.id`);
         }

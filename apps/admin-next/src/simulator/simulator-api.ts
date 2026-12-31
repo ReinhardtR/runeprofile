@@ -10,16 +10,19 @@ import { NotDone } from "../api/not-done.ts";
 export const MAX_SIMULATED = 25;
 
 /** Who did it, that doesn't have to exist. */
-const player = {
+export const SimulatedPlayer = Schema.Struct({
   rsn: Schema.String.check(Schema.isBetweenLength(1, 12)),
   accountType: StoredAccountType,
-};
+});
+export interface SimulatedPlayer extends Schema.Schema.Type<
+  typeof SimulatedPlayer
+> {}
 
 export const Format = Schema.Literals(["embeds", "cards"]);
 export type Format = typeof Format.Type;
 
 export const Simulation = Schema.Struct({
-  ...player,
+  ...SimulatedPlayer.fields,
   channelId: Schema.NonEmptyString,
   format: Format,
   activities: Schema.NonEmptyArray(Activity).check(
@@ -28,7 +31,10 @@ export const Simulation = Schema.Struct({
 });
 export interface Simulation extends Schema.Schema.Type<typeof Simulation> {}
 
-export const CardPreview = Schema.Struct({ ...player, activity: Activity });
+export const CardPreview = Schema.Struct({
+  ...SimulatedPlayer.fields,
+  activity: Activity,
+});
 export interface CardPreview extends Schema.Schema.Type<typeof CardPreview> {}
 
 export class SimulatorApi extends HttpApiGroup.make("simulator")

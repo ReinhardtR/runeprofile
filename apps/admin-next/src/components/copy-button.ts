@@ -33,7 +33,7 @@ export const CopyButton = Html.component({
   update: {
     ClickedCopy: ($) => $.run(Copy.make({ value: $.props.value })),
     SucceededCopy: ($) =>
-      $.send(ToastProvider, succeeded(`Copied ${$.props.value}`)),
+      $.send(ToastProvider, succeeded($.props.label.replace("Copy", "Copied"))),
     FailedCopy: ($) => $.send(ToastProvider, failed("Could not copy")),
   },
   view: (h) =>

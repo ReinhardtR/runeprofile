@@ -8,6 +8,8 @@ const Message = UiSchema.TaggedEnum({
   Picked: { value: Schema.String },
 });
 
+const Events = UiSchema.TaggedEnum({ Picked: { value: Schema.String } });
+
 export const SelectField = Html.component({
   name: "SelectField",
   props: Schema.Struct({
@@ -19,7 +21,7 @@ export const SelectField = Html.component({
   }),
   model: Schema.Struct({ isOpen: Schema.Boolean }),
   message: Message,
-  events: UiSchema.TaggedEnum({ Picked: { value: Schema.String } }),
+  events: Events,
 }).make({
   init: () => ({ isOpen: false }),
   update: {

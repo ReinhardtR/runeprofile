@@ -22,7 +22,8 @@ export const ModalForm = <M, C extends View.Children<M> = readonly []>(
   Modal(h, {
     title: options.title,
     description: options.description,
-    onClose: options.onClose,
+    // Or nobody would hear how it ended.
+    onClose: () => (options.isBusy ? undefined : options.onClose()),
     children: [
       Form(h, {
         onEmit: { Submitted: () => options.onSubmit() },
@@ -33,6 +34,7 @@ export const ModalForm = <M, C extends View.Children<M> = readonly []>(
               h.button
                 .class("button")
                 .attr("type", "button")
+                .disabled(options.isBusy)
                 .on("click", options.onClose())
                 .children("Cancel"),
               h.button
