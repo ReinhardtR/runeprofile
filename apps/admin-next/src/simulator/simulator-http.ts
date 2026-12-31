@@ -12,20 +12,25 @@ import { notDone } from "../api/not-done.ts";
 import { Env } from "../platform/env.ts";
 import { CardPreview, Simulation } from "./simulator-api.ts";
 
+const Sent = Schema.Struct({ sent: Schema.Finite });
 const Refusal = Schema.Struct({ message: Schema.String });
 
 /** In the words of the API, if it gave any. */
 const whyNot = (
   error: HttpClientError.HttpClientError | Schema.SchemaError,
 ) => {
-  if (error._tag === "SchemaError" || error.response === undefined) {
+  if (error._tag === "SchemaError") {
+    return Effect.succeed("The API gave an answer that we can't use.");
+  }
+  if (error.response === undefined) {
     return Effect.succeed("The API can't be reached.");
   }
   const { response } = error;
   return HttpClientResponse.schemaBodyJson(Refusal)(response).pipe(
     Effect.match({
       onSuccess: ({ message }) => message,
-      onFailure: () => `The API answered with ${response.status}.`,
+      onFailure: () =>
+        `The API gave an answer that we can't use (${response.status}).`,
     }),
   );
 };
@@ -53,11 +58,7 @@ export const SimulatorHttp = HttpApiBuilder.group(
           HttpClientRequest.schemaBodyJson(Simulation)(payload),
           Effect.orDie,
           Effect.flatMap(client.execute),
-          Effect.flatMap(
-            HttpClientResponse.schemaBodyJson(
-              Schema.Struct({ sent: Schema.Finite }),
-            ),
-          ),
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(Sent)),
           orWhyNot,
         ),
 

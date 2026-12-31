@@ -4,7 +4,9 @@ import { Schema } from "effect";
 import text from "../../wrangler.jsonc?raw";
 import { AccessConfig } from "./access-config.ts";
 
-const config = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ""));
+const config = JSON.parse(
+  text.replace(/^\s*\/\/.*$/gm, "").replace(/,(?=\s*[}\]])/g, ""),
+);
 
 it("is only reachable at the address behind Cloudflare Access", () => {
   const { assets, preview_urls, routes, workers_dev } = config;
