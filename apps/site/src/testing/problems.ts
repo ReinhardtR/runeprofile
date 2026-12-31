@@ -19,6 +19,9 @@ const KNOWN = [
   'a button has no name. Give it text or an aria-label: <button class="text-left',
   // Leaderboards that couldn't be loaded: home/leaderboards.ts.
   'nothing is loading, but this says so: <div class="animate-pulse rounded-full bg-white/[0.07]',
+  // Each list of icons and colors starts with one: customize/choices.ts.
+  'a small screen shows more than one button "None"',
+  'a large screen shows more than one button "None"',
 ];
 
 const describe = (node: Node) =>
