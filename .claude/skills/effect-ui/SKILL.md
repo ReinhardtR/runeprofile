@@ -50,8 +50,7 @@ to ours (server, API, dialogs), `routing` has pages, `auth` signing in. Their fi
 - The whole site with a local API and made-up players, from your checkout, when these tools are there:
   `T=~/.t3/scratch/runeprofile-website/tools`, then `node $T/start.mjs` and `node $T/stop.mjs`.
   `node $T/browse.mjs open:/Example "click:tab=Quests" picture:quests` drives a real browser,
-  `answers.mjs` makes the API slow or broken, `devtools.mjs` tells what goes on inside the page. See
-  `TOOLS.md` in the folder above.
+  `answers.mjs` makes the API slow or broken. See `TOOLS.md` in the folder above.
 
 Look at a picture of what you changed, 390 and 1440 wide. Tests missed a profile 150 px too tall.
 
@@ -93,6 +92,17 @@ caused it. What is further in was caused by the line above it. Read it from belo
 - `FetchStarted` without `QueryChanged`: the answer never came. `Failure`: broken, or a fake without it.
 - All of it, renders too: `TestHost.formatTimeline(play.root.log())`.
 
+## Ask the running page
+
+`pnpm --filter @runeprofile/site trace /Example click:tab=Quests` prints the messages of a click, for one
+of the two servers above (`$T` needs `SITE=http://localhost:5520 DEVTOOLS_PORT=5524`). It helps with:
+
+- What did my click cause? `< #12` is the line it came from. One you didn't ask for stands out.
+- What was made anew? `Unmounted` and `Mounted` after the click: look for a key, or `lazy` in a view.
+- What came late? Two clicks in one trace, with `answers.mjs` making the first one slow.
+
+It doesn't help when the page or the code already shows it, and what is never asked leaves no line.
+
 ## Mistakes we made
 
 New props don't start a child again. It keeps its Model until its key changes:
@@ -109,25 +119,11 @@ activities: { query: ListActivities, args }                       // drops under
 activities: { query: ListActivities, args, dropPrevious: true }   // loading, then pets
 ```
 
-`waiting` is only about asking again. A next page has its own state, and it can fail:
-
-```ts
-button.disabled(feed.waiting); // "Show more" does nothing for 3 seconds
-button.disabled(loaded.more._tag === "Loading"); // and show `Failed`
-```
-
 Not there yet, none and broken are three things to show. `getOrElse(() => [])` makes them one:
 
 ```ts
 !moments?.length && Spinner(h)                                // forever, in a quiet week
 AsyncResult.isFailure(result) ? Sorry(h) : !moments ? Spinner(h) : moments.length === 0 ? None(h) : …
-```
-
-What changes together is set together, or a field of the old situation stays:
-
-```ts
-PickedPeriod: ($) => $.evolve({ selection: null }); // still "2 months earlier", of years
-PickedPeriod: ($) => $.set({ stepsBack: 0, selection: null });
 ```
 
 Siblings without a key are matched by place, so one that appears takes its neighbour's element:
@@ -137,6 +133,8 @@ h.div.children(story && Story(h, story), Title(h)); // the page jumps
 h.div.children(story && Story(h, story).key("story"), Title(h).key("title"));
 ```
 
+- `waiting` is only about asking again. A next page has its own state, `loaded.more._tag`, and can be `Failed`.
+- Another period also needs `stepsBack: 0`: what belongs together is set together, with `$.set`.
 - `Router.patchSearch` replaces the address. Back should undo a picked tab: `{ history: "push" }`.
 - A shortcut is silent while someone types or a dialog is open: `whileTyping`, `whileModal`.
 - A helper that takes children is `<R = never>(…)`. With only `<R>` the error shows up in `client.ts`.
