@@ -17,6 +17,8 @@ const milestone = (boss: string, kc: number) => ({
   data: { boss, kc },
 });
 
+const NO_RESYNC = { isResync: false, isLower: false };
+
 /** A player whose syncs come one after the other. */
 const player = (saved: BossProgress | null = null) => {
   let records = saved;
@@ -26,9 +28,13 @@ const player = (saved: BossProgress | null = null) => {
   };
   return {
     records: () => records,
-    sync: (killCounts: Numbers, { isResync = false } = {}) =>
+    sync: (killCounts: Numbers, { isResync = false, isLower = false } = {}) =>
       save(
-        withReported(records, { killCounts, personalBests: {} }, { isResync }),
+        withReported(
+          records,
+          { killCounts, personalBests: {} },
+          { isResync, isLower },
+        ),
       ),
     hiscores: (counts: Numbers) => save(withHiscores(records, counts)),
   };
@@ -42,12 +48,12 @@ describe("records", () => {
         killCounts: { zulrah: 10, vorkath: 3 },
         personalBests: { zulrah: 61.2 },
       },
-      { isResync: false },
+      NO_RESYNC,
     );
     const second = withReported(
       first?.records ?? null,
       { killCounts: { zulrah: 11, nex: 1 }, personalBests: {} },
-      { isResync: false },
+      NO_RESYNC,
     );
     assert.deepStrictEqual(second?.records, {
       killCounts: { zulrah: 11, vorkath: 3, nex: 1 },
@@ -81,7 +87,12 @@ describe("records", () => {
       killCounts: Numbers,
       personalBests: Numbers = {},
       isResync = false,
-    ) => withReported(saved, { killCounts, personalBests }, { isResync });
+    ) =>
+      withReported(
+        saved,
+        { killCounts, personalBests },
+        { isResync, isLower: false },
+      );
     assert.isNull(news({ zulrah: 10 }));
     assert.isNull(news({}, { nex: 5 }));
     assert.isNull(news({}, {}, true));
@@ -89,13 +100,7 @@ describe("records", () => {
     assert.isNotNull(news({ zulrah: 10 }, { nex: 4 }));
     assert.isNotNull(news({ zulrah: 10 }, {}, true));
     assert.isNull(
-      withReported(
-        null,
-        { killCounts: {}, personalBests: {} },
-        {
-          isResync: false,
-        },
-      ),
+      withReported(null, { killCounts: {}, personalBests: {} }, NO_RESYNC),
     );
   });
 });
@@ -163,13 +168,27 @@ describe("milestones", () => {
     const { sync } = player();
     sync({ zulrah: 1_000_000 });
     assert.deepStrictEqual(sync({ zulrah: 499 }), []);
-    assert.deepStrictEqual(sync({ zulrah: 499 }, { isResync: true }), []);
+    assert.deepStrictEqual(
+      sync({ zulrah: 499 }, { isResync: true, isLower: true }),
+      [],
+    );
     assert.deepStrictEqual(sync({ zulrah: 500 }), [milestone("Zulrah", 500)]);
 
     const other = player();
     other.sync({ zulrah: 499 });
     assert.deepStrictEqual(other.sync({ zulrah: 500 }, { isResync: true }), []);
     assert.deepStrictEqual(other.sync({ zulrah: 501 }), []);
+  });
+
+  it("aren't passed again when a resync has fewer kills, but not less XP", () => {
+    const { sync, hiscores, records } = player();
+    sync({ zulrah: 990 });
+    assert.deepStrictEqual(hiscores({ Zulrah: 1_010 }), [
+      milestone("Zulrah", 1_000),
+    ]);
+    assert.deepStrictEqual(sync({ zulrah: 990 }, { isResync: true }), []);
+    assert.deepStrictEqual(records()?.highestKillCounts, { Zulrah: 1_010 });
+    assert.deepStrictEqual(sync({ zulrah: 1_011 }), []);
   });
 
   it("aren't listed for someone who catches up", () => {

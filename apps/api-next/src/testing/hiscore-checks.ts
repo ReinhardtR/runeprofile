@@ -1,4 +1,4 @@
-import { Clock, DateTime, Effect, Fiber, Logger } from "effect";
+import { Clock, DateTime, type Duration, Effect, Fiber, Logger } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -106,7 +106,7 @@ export const waitUntilSecond = Effect.fnUntraced(function* (second: number) {
 });
 
 /** What the cron of every minute does. Gives the numbers that it logs. */
-export const runMinute = Effect.gen(function* () {
+export const runMinuteIn = Effect.fnUntraced(function* (step: Duration.Input) {
   const hiscoreChecks = yield* HiscoreChecks;
   const lines = new Array<unknown>();
   const logger = Logger.make(({ message }) => void lines.push(message));
@@ -117,13 +117,15 @@ export const runMinute = Effect.gen(function* () {
   while (fiber.pollUnsafe() === undefined) {
     // Gives the database a chance to answer in between.
     yield* sleep(3);
-    yield* TestClock.adjust("250 millis");
+    yield* TestClock.adjust(step);
   }
   yield* Fiber.join(fiber);
   const last = lines.at(-1);
   const counts: unknown = Array.isArray(last) ? last[1] : undefined;
   return { counts, lines };
 });
+
+export const runMinute = runMinuteIn("250 millis");
 
 /** Checks them now, whoever else has to wait. */
 export const checkNow = Effect.fnUntraced(function* (

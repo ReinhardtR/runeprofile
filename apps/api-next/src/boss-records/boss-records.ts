@@ -16,6 +16,7 @@ import type { AccountId } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
 import {
   type BossProgress,
+  type Resync,
   hasPluginKillCounts,
   newKillsIn,
   withHiscores,
@@ -72,7 +73,7 @@ export class BossRecords extends Context.Service<
     readonly add: (
       player: Owner,
       reported: ReportedRecords,
-      options: { readonly isResync: boolean },
+      options: Resync,
     ) => Effect.Effect<{
       readonly bosses: BossProgress | null;
       readonly milestones: ReadonlyArray<Activity>;
@@ -114,11 +115,8 @@ export class BossRecords extends Context.Service<
       });
 
       const add = Effect.fn("BossRecords.add")(
-        (
-          player: Owner,
-          reported: ReportedRecords,
-          options: { readonly isResync: boolean },
-        ) => saveChange(player, withReported(player.bosses, reported, options)),
+        (player: Owner, reported: ReportedRecords, options: Resync) =>
+          saveChange(player, withReported(player.bosses, reported, options)),
       );
 
       /**
@@ -155,6 +153,7 @@ export class BossRecords extends Context.Service<
             );
             const { milestones } = yield* add(player, reported, {
               isResync: false,
+              isLower: false,
             });
             yield* keepReport(player, reported);
             return { player, milestones };

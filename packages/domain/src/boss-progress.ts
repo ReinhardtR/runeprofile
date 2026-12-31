@@ -33,6 +33,13 @@ const NO_RECORDS: BossProgress = {
   highestKillCounts: null,
 };
 
+export interface Resync {
+  /** The player asked to replace what we have with what the plugin says. */
+  readonly isResync: boolean;
+  /** Their XP is lower too, so what we had was wrong. */
+  readonly isLower: boolean;
+}
+
 interface News {
   readonly records: BossProgress;
   readonly activities: ReadonlyArray<Activity>;
@@ -127,7 +134,7 @@ export const milestonesBetween = (before: Numbers, now: Numbers) =>
 export const withReported = (
   saved: BossProgress | null,
   reported: { readonly killCounts: Numbers; readonly personalBests: Numbers },
-  { isResync }: { readonly isResync: boolean },
+  { isResync, isLower }: Resync,
 ): News | null => {
   const { killCounts, personalBests } = reported;
   const isEmpty =
@@ -153,9 +160,11 @@ export const withReported = (
     records: {
       killCounts: add(before.killCounts, killCounts),
       personalBests: add(before.personalBests, personalBests),
-      highestKillCounts: isResync
-        ? { ...highestKillCountsOf(before), ...counts }
-        : highest,
+      // Otherwise the plugin is only behind, as after playing on a phone.
+      highestKillCounts:
+        isResync && isLower
+          ? { ...highestKillCountsOf(before), ...counts }
+          : highest,
     },
     activities: isResync ? [] : milestones,
   };

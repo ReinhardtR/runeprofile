@@ -12,6 +12,7 @@ import { runInBackground } from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
+import { forgetDiscrepancy } from "../syncs/item-discrepancies.ts";
 import { forgetProgress } from "../syncs/progress-cache.ts";
 import * as PlayersSql from "./players-sql.ts";
 
@@ -46,7 +47,7 @@ export class Players extends Context.Service<
     readonly setDefaultClogPage: (
       id: AccountId,
       page: string,
-    ) => Effect.Effect<void, Banned>;
+    ) => Effect.Effect<void, Banned | AccountNotFound>;
     /** Everything we have of them. */
     readonly remove: (id: AccountId) => Effect.Effect<void, AccountNotFound>;
   }
@@ -82,9 +83,9 @@ export class Players extends Context.Service<
 
       const setDefaultClogPage = Effect.fn("Players.setDefaultClogPage")(
         function* (id: AccountId, page: string) {
-          const { isBanned } = yield* queries.find(id);
-          if (isBanned) return yield* new Banned();
-          yield* queries.setDefaultClogPage({ id, page });
+          yield* transaction(
+            Effect.andThen(lock(id), queries.setDefaultClogPage({ id, page })),
+          );
         },
       );
 
@@ -112,6 +113,10 @@ export class Players extends Context.Service<
         });
         yield* removeClanImages(bucket, images);
         yield* runInBackground("Forgetting progress", forgetProgress(kv, id));
+        yield* runInBackground(
+          "Forgetting an item discrepancy",
+          forgetDiscrepancy(kv, id),
+        );
       });
 
       return Players.of({

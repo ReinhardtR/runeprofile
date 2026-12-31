@@ -24,14 +24,20 @@ const execute = (statement: string) =>
     yield* sql.unsafe(statement).unprepared;
   }).pipe(Effect.provide(clientLayer(inject("postgresUrl"))), Effect.orDie);
 
+const newDatabase = (options: string) =>
+  Effect.acquireRelease(
+    Effect.gen(function* () {
+      const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;
+      yield* execute(`create database ${name} ${options}`);
+      return name;
+    }),
+    (name) => execute(`drop database if exists ${name} with (force)`),
+  ).pipe(Effect.map((name) => urlOf(inject("postgresUrl"), name)));
+
 /** An empty database with all migrations, for one suite. */
-export const url = Effect.acquireRelease(
-  Effect.gen(function* () {
-    const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;
-    yield* execute(`create database ${name} template ${TEMPLATE}`);
-    return name;
-  }),
-  (name) => execute(`drop database if exists ${name} with (force)`),
-).pipe(Effect.map((name) => urlOf(inject("postgresUrl"), name)));
+export const url = newDatabase(`template ${TEMPLATE}`);
+
+/** One without any tables. */
+export const emptyUrl = newDatabase("");
 
 export const layer = Layer.unwrap(Effect.map(url, clientLayer));
