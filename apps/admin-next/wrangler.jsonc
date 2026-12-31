@@ -31,11 +31,7 @@
   ],
   // No binding is `remote`: while developing, all of them are on this computer.
   "hyperdrive": [
-    {
-      "binding": "HYPERDRIVE",
-      "id": "411e7ad012ac4dc99be2e779457e87fb",
-      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/admin",
-    },
+    { "binding": "HYPERDRIVE", "id": "411e7ad012ac4dc99be2e779457e87fb" },
   ],
   "r2_buckets": [
     { "binding": "BUCKET", "bucket_name": "runeprofile-player-models" },

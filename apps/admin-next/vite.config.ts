@@ -1,9 +1,51 @@
-import { cloudflare } from "@cloudflare/vite-plugin";
+import { type PluginConfig, cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { plugin as htmlServer } from "effect/ui/html/HtmlServerVite";
 import { type Plugin, defineConfig } from "vite";
 
-const LOCAL_MAIN = "src/local/main.ts";
+/** Everything is on this computer, and `src/local/main.ts` lets everyone in. */
+const local = (localConnectionString: string): PluginConfig => {
+  const hyperdrive = [
+    { binding: "HYPERDRIVE", id: "local", localConnectionString },
+  ];
+  return {
+    remoteBindings: false,
+    persistState: false,
+    config: (config) => {
+      config.main = "src/local/main.ts";
+      config.hyperdrive = hyperdrive;
+      config.services?.push({
+        binding: "LOCAL_API",
+        service: "runeprofile-api",
+      });
+      // Vite serves the browser's code from its own paths.
+      config.assets = {
+        ...config.assets,
+        run_worker_first: ["/*", "!/@*", "!/src/*", "!/node_modules/*"],
+      };
+    },
+    auxiliaryWorkers: [
+      {
+        configPath: "../api-next/wrangler.jsonc",
+        config: (config) => {
+          config.main = "../api-next/src/testing/local/worker.ts";
+          config.hyperdrive = hyperdrive;
+          Object.assign(config.vars, {
+            DISCORD_APPLICATION_ID: "1",
+            DISCORD_PUBLIC_KEY: "00",
+            DISCORD_TOKEN: "local",
+            PATREON_CLIENT_SECRET: "local",
+            PATREON_WEBHOOK_SECRET: "local",
+            PATREON_CREATOR_REFRESH_TOKEN: "local",
+          });
+        },
+      },
+    ],
+  };
+};
+
+/** Set by scripts/dev.ts. */
+const { LOCAL_DATABASE } = process.env;
 
 /** Fails the build when it would have the way in without a login. */
 const noLocalLogin: Plugin = {
@@ -38,16 +80,7 @@ export default defineConfig(({ command }) => ({
     htmlServer({ entry: "/src/main.ts", serverOutDir: "dist/server" }),
     cloudflare({
       viteEnvironment: { name: "ssr" },
-      config:
-        command === "serve"
-          ? {
-              main: LOCAL_MAIN,
-              // Vite serves the browser's code from its own paths.
-              assets: {
-                run_worker_first: ["/*", "!/@*", "!/src/*", "!/node_modules/*"],
-              },
-            }
-          : {},
+      ...(command === "serve" && local(LOCAL_DATABASE ?? "")),
     }),
     tailwindcss(),
     noLocalLogin,

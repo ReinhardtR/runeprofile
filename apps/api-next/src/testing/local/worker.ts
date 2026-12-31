@@ -14,6 +14,9 @@ globalThis.fetch = (input, init) => {
   );
 };
 
+/** For the admin's `pnpm dev`. */
+export { AdminRpc } from "../../main.ts";
+
 const app = App.make(env);
 
 const local = App.make(env, {
