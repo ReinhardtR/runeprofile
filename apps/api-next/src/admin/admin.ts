@@ -339,6 +339,13 @@ export class Admin extends Context.Service<
         };
       });
 
+      const deleteAccount = Effect.fn("Admin.deleteAccount")(function* (
+        id: AccountId,
+      ) {
+        const username = yield* players.remove(id);
+        if (!isPlaceholderUsername(username)) yield* names.grantFreed(username);
+      });
+
       const drawFace = Effect.fn("Admin.drawFace")(function* (name: string) {
         const response = yield* playerPictures.serve(
           "face",
@@ -356,7 +363,7 @@ export class Admin extends Context.Service<
         resendActivities,
         banAccount,
         updateAccount,
-        deleteAccount: players.remove,
+        deleteAccount,
         giveName,
         checkName,
         drawFace,

@@ -1,6 +1,8 @@
 import { Config, Context, Effect, Layer, Option, Redacted } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
+import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
+
 import { runInBackground } from "../platform/background.ts";
 import { SITE } from "../platform/site.ts";
 
@@ -32,6 +34,8 @@ export class ShareImages extends Context.Service<
         purge: Effect.fn("ShareImages.purge")(function* (username) {
           if (Option.isNone(zone) || Option.isNone(token)) return;
           if (Redacted.value(token.value) === "") return;
+          // Nobody shares a name that we made up.
+          if (isPlaceholderUsername(username)) return;
           const image = `${SITE}/og/${encodeURIComponent(username)}`;
           const request = HttpClientRequest.post(
             `https://api.cloudflare.com/client/v4/zones/${zone.value}/purge_cache`,

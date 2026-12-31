@@ -220,6 +220,12 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
 
   // Supporters
   {
+    reason:
+      "A name of someone else, or of nobody, doesn't keep its share image",
+    path: /^(POST \/profiles|DELETE \/profiles\/[^/]+|15 4 \* \* \*)$/,
+    what: /^call: extra "POST https:\/\/api\.cloudflare\.com\/client\/v4\/zones\/\w+\/purge_cache"/,
+  },
+  {
     reason: "What makes us purge an image has a rate limit",
     path: /^POST \/customize\/(look|patreon\/disconnect)$/,
     what: /^rate limit: extra "CUSTOMIZE_RATE_LIMIT"/,

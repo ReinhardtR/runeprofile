@@ -17,6 +17,7 @@ import {
 } from "@runeprofile/runescape/usernames";
 
 import { Models } from "../models/models.ts";
+import { ShareImages } from "../models/share-images.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { forgetProgress } from "../syncs/progress-cache.ts";
@@ -100,6 +101,7 @@ export class Names extends Context.Service<
       const transaction = yield* Transactions.make;
       const queries = yield* NamesSql.make;
       const models = yield* Models;
+      const shareImages = yield* ShareImages;
       const kv = yield* Kv;
       const nameProof = yield* NameProof;
 
@@ -208,8 +210,8 @@ export class Names extends Context.Service<
         (moves: ReadonlyArray<Move>) =>
           Effect.forEach(
             moves,
-            ({ id, from, to }) =>
-              Effect.all(
+            Effect.fnUntraced(function* ({ id, from, to }) {
+              yield* Effect.all(
                 [
                   // Otherwise their next sync thinks that they have the old
                   // name, and takes the files of who has it now.
@@ -220,7 +222,11 @@ export class Names extends Context.Service<
                   }),
                 ],
                 { concurrency: "unbounded" },
-              ),
+              );
+              if (from === to) return;
+              yield* shareImages.purge(from);
+              yield* shareImages.purge(to);
+            }),
             { discard: true },
           ),
       );
