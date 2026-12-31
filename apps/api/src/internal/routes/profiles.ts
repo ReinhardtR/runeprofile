@@ -18,6 +18,7 @@ import { addActivities } from "~/lib/activity-log/add-activities";
 import { checkActivityEvents } from "~/lib/activity-log/check-activity-events";
 import { deleteActivity } from "~/lib/activity-log/delete-activity";
 import { getActivities } from "~/lib/activity-log/get-activities";
+import { requestActivityIds } from "~/lib/activity-log/request-activity-ids";
 import { assertNotBanned } from "~/lib/bans/bans";
 import { refuseFakeProfile } from "~/lib/bans/fake-profiles";
 import {
@@ -707,17 +708,29 @@ export const profilesRouter = newRouter()
       z.object({
         id: accountIdSchema,
         activities: z.array(ValuableDropEventSchema), // currently only allow ValuableDropEventSchema
+        // The same when the plugin sends a request again. Older versions have none
+        requestId: z.string().uuid().optional(),
       }),
     ),
     async (c) => {
       const db = drizzle(c.env.HYPERDRIVE);
-      const { id, activities } = c.req.valid("json");
+      const { id, activities: sent, requestId } = c.req.valid("json");
 
       await assertNotBanned(db, id);
-      await addActivities(db, {
+      const ids = requestId
+        ? await requestActivityIds(id, requestId, sent.length)
+        : undefined;
+      const added = await addActivities(db, {
         accountId: id,
-        activities,
+        activities: sent,
+        ids,
       });
+      const activities = ids
+        ? sent.filter((_, i) => added.includes(ids[i]!))
+        : sent;
+      if (activities.length === 0) {
+        return c.json({ message: "Activities added successfully" });
+      }
 
       c.executionCtx.waitUntil(
         (async () => {

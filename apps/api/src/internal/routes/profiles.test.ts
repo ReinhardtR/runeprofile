@@ -3,6 +3,7 @@ import { drizzle as pgliteDrizzle } from "drizzle-orm/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { z } from "zod";
 
 import * as schema from "@runeprofile/db";
 import {
@@ -528,4 +529,64 @@ test("a sync that fails doesn't lose the new name", async () => {
 
   await syncAs("Wanted");
   expect(await getNameChanges(ME)).toEqual(["Me > Wanted"]);
+});
+
+test("a drop request that arrives twice is stored and posted once", async () => {
+  await sync();
+  await client.exec("UPDATE accounts SET clan_name = 'The Pax'");
+  const drop = (itemId: number) => ({
+    type: "valuable_drop",
+    data: { itemId, value: 5_000_000 },
+  });
+  const drops = async (body: object) => {
+    mocks.send.mockClear();
+    const { status, background } = await post("/activities", body);
+    await background;
+    const count = async (table: string) =>
+      (
+        await client.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM ${table}`,
+        )
+      ).rows[0]!.n;
+    return {
+      status,
+      stored: await count("activities"),
+      inClan: await count("clan_activities"),
+      posts: mocks.send.mock.calls.length,
+    };
+  };
+
+  // Two of the same item in one kill are two drops
+  const kill = {
+    activities: [drop(24777), drop(24777)],
+    requestId: "7f1f6a0e-2f0e-4c39-9d8b-0d8a3f1f3c11",
+  };
+  const once = { status: 200, stored: 2, inClan: 2, posts: 1 };
+  expect(await drops(kill)).toEqual(once);
+  expect(await drops(kill)).toEqual({ ...once, posts: 0 });
+
+  // The same loot from the next kill is new
+  expect(
+    await drops({
+      ...kill,
+      requestId: "7f1f6a0e-2f0e-4c39-9d8b-0d8a3f1f3c12",
+    }),
+  ).toEqual({ status: 200, stored: 4, inClan: 4, posts: 1 });
+
+  // Older plugin versions send no id
+  const old = { activities: [drop(24777)] };
+  expect((await drops(old)).stored).toBe(5);
+  expect((await drops(old)).stored).toBe(6);
+
+  // Another player can't take the ids of this request
+  await client.exec(
+    `INSERT INTO accounts (id, username, account_type) VALUES ('${HOLDER}', 'Other', 0)`,
+  );
+  expect((await drops({ ...kill, id: HOLDER })).stored).toBe(8);
+
+  // The plugin deletes a drop by its id, which has to be a UUID
+  const { rows } = await client.query<{ id: string }>(
+    "SELECT id FROM activities",
+  );
+  for (const { id } of rows) expect(z.string().uuid().parse(id)).toBe(id);
 });

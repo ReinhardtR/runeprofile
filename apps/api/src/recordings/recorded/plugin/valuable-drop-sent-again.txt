@@ -1,0 +1,53 @@
+POST /profiles/activities
+200
+content-type: application/json
+vary: Origin
+
+{"message": "Activities added successfully"}
+
++ activities 00dd4f80-9d9f-8ea9-a2f7-b3b1c17e375a {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"itemId": 20997, "value": 1400000000}, "type": "valuable_drop"}
++ activities 1280fc36-21af-8c0b-ae92-71129c7e0d09 {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "data": {"itemId": 20997, "value": 1400000000}, "type": "valuable_drop"}
++ clan_activities 00dd4f80-9d9f-8ea9-a2f7-b3b1c17e375a {"activity_type": "valuable_drop", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
++ clan_activities 1280fc36-21af-8c0b-ae92-71129c7e0d09 {"activity_type": "valuable_drop", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
+
+POST https://discord.com/api/v10/channels/clan-channel/messages (Bot discord-token) payload_json {
+  "attachments": [
+    {"description": "Alice received a valuable drop", "filename": "activity-0.png", "id": 0}
+    {"description": "Alice received a valuable drop", "filename": "activity-1.png", "id": 1}
+  ]
+  "embeds": [
+    {"color": 855308, "image": {"url": "attachment://activity-0.png"}}
+    {"color": 855308, "image": {"url": "attachment://activity-1.png"}}
+  ]
+}
+files[0] image/png <9526 bytes, d9519ed56006>
+files[1] image/png <9526 bytes, d9519ed56006>
+POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
+  "embeds": [
+    {
+      "color": 16711790
+      "description": "**Twisted bow** (1,400,000,000 gp)"
+      "footer": {"text": "Valuable Drop"}
+      "thumbnail": {"url": "https://cdn.runeprofile.com/item/20997.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?page=chambers%20of%20xeric"
+    }
+    {
+      "color": 16711790
+      "description": "**Twisted bow** (1,400,000,000 gp)"
+      "footer": {"text": "Valuable Drop"}
+      "thumbnail": {"url": "https://cdn.runeprofile.com/item/20997.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?page=chambers%20of%20xeric&n=1"
+    }
+  ]
+}
+
+--------------------------------------------------------------------------------
+
+POST /profiles/activities
+200
+content-type: application/json
+vary: Origin
+
+{"message": "Activities added successfully"}

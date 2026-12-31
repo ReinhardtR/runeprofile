@@ -243,6 +243,16 @@ record(
   "plugin/valuable drop",
   post("/profiles/activities", { id: ID.alice, activities: [drop] }),
 );
+const dropRequest = {
+  id: ID.alice,
+  activities: [drop, drop],
+  requestId: uuid(900),
+};
+record(
+  "plugin/valuable drop sent again",
+  post("/profiles/activities", dropRequest),
+  post("/profiles/activities", dropRequest),
+);
 record(
   "plugin/valuable drop unknown account",
   post("/profiles/activities", { id: ID.erin, activities: [drop] }),
