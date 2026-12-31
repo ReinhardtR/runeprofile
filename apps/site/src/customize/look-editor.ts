@@ -9,7 +9,6 @@ import {
   NAME_EFFECTS,
   PANEL_THEMES,
 } from "@runeprofile/runescape/cosmetics";
-import { buttonClass } from "@runeprofile/ui/button";
 import { StyledName } from "@runeprofile/ui/styled-name";
 
 import { TabStore } from "../browser/storage.ts";
@@ -20,10 +19,13 @@ import { AccountTitle, JoinLink, PageLink, PatreonAccount } from "./account.ts";
 import { Choices } from "./choices.ts";
 import { CustomizeLayout } from "./customize-layout.ts";
 import { LookPreview } from "./look-preview.ts";
+import { SaveButton } from "./save-button.ts";
 import {
   Change,
   CustomizeSession,
   SessionMessage,
+  type SharedSession,
+  failureOf,
   runningIn,
 } from "./session.ts";
 import { takeDraft } from "./tab-storage.ts";
@@ -60,12 +62,13 @@ const Account = (
   options: {
     readonly customization: Customization;
     readonly look: Cosmetics;
-    readonly running: ReturnType<typeof runningIn>;
+    readonly session: SharedSession;
   },
 ) => {
-  const { customization, look, running } = options;
+  const { customization, look, session } = options;
   const { username, badge, patreon, cosmetics } = customization;
   const isSaved = isSameLook(look, cosmetics);
+  const running = runningIn(session);
   return h.section.class("flex flex-col gap-y-3").children(
     AccountTitle(h, [
       PageLink(h, {
@@ -74,14 +77,13 @@ const Account = (
       }),
     ]),
     badge &&
-      h.button
-        .attr("type", "button")
-        .disabled(running !== undefined || isSaved)
-        .on("click", Message.ClickedSave())
-        .class(buttonClass({ variant: "primary" }))
-        .children(
+      SaveButton(h, {
+        label:
           running === "SaveLook" ? "Saving" : isSaved ? "Saved" : "Save look",
-        ),
+        isDisabled: running !== undefined || isSaved,
+        onSave: Message.ClickedSave(),
+        problem: failureOf(session, "SaveLook"),
+      }),
     !badge &&
       patreon &&
       h.p
@@ -227,7 +229,7 @@ export const LookEditor = Html.component({
           ? Account(h, {
               customization,
               look,
-              running: runningIn(h.reads.session),
+              session: h.reads.session,
             })
           : LoggedOut(h),
         ...LookChoices(h, look),

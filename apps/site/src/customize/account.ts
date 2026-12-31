@@ -14,6 +14,7 @@ import {
   Change,
   CustomizeSession,
   SessionMessage,
+  failureOf,
   runningIn,
 } from "./session.ts";
 
@@ -195,10 +196,15 @@ export const PatreonAccount = Html.component({
   },
   view: (h) => {
     const { username, patreon, isNeeded, joinLabel, connectNote } = h.props;
-    const { session, action } = h.reads.session;
+    const { session } = h.reads.session;
     const isBusy = runningIn(h.reads.session) !== undefined;
-    const failure = action._tag === "Failed" ? action : undefined;
-    const isReplaceFailure = failure?.name === "Replace";
+    // One of saving is beside its button.
+    const failure = failureOf(
+      h.reads.session,
+      "Connect",
+      "Disconnect",
+      "LogOut",
+    );
     const replaceOneOf = session?.replaceOneOf;
 
     return h.div.class("contents").children(
@@ -207,7 +213,7 @@ export const PatreonAccount = Html.component({
           username,
           profiles: replaceOneOf,
           isBusy,
-          error: isReplaceFailure ? failure.message : undefined,
+          error: failureOf(h.reads.session, "Replace"),
         }),
       !patreon &&
         !replaceOneOf &&
@@ -227,7 +233,7 @@ export const PatreonAccount = Html.component({
         ],
       isNeeded && !replaceOneOf && JoinLink(h, joinLabel),
       patreon && Connected(h, { username, patreon, isBusy }),
-      failure && !isReplaceFailure && ErrorText(h, failure.message),
+      failure && ErrorText(h, failure),
     );
   },
 });

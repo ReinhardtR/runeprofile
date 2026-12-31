@@ -4,7 +4,6 @@ import { Html } from "effect/ui/html";
 
 import { ClanCustomization } from "@runeprofile/contract/site/customize";
 import { CLAN_LINKS } from "@runeprofile/runescape/clan-page";
-import { buttonClass } from "@runeprofile/ui/button";
 import { inputClass, labelClass } from "@runeprofile/ui/input";
 
 import { brandingOf } from "../clan/branding.ts";
@@ -16,8 +15,15 @@ import { canSave, explanationOf, saveLabelOf } from "./clan-status.ts";
 import { CustomizeLayout } from "./customize-layout.ts";
 import { PictureKind } from "./fit-picture.ts";
 import { PictureField } from "./picture-field.ts";
+import { SaveButton } from "./save-button.ts";
 import { NewPicture, SaveClanPage } from "./save-clan-page.ts";
-import { CustomizeSession, SessionMessage, runningIn } from "./session.ts";
+import {
+  CustomizeSession,
+  SessionMessage,
+  type SharedSession,
+  failureOf,
+  runningIn,
+} from "./session.ts";
 
 const JOIN_LABEL = "Become a clan supporter";
 
@@ -58,13 +64,14 @@ const Account = (
   options: {
     readonly customization: ClanCustomization;
     readonly draft: Model;
-    readonly running: ReturnType<typeof runningIn>;
+    readonly session: SharedSession;
   },
 ) => {
-  const { customization, draft, running } = options;
+  const { customization, draft, session } = options;
   const { username, clan, hasClanPerks, isCovered, patreon, status, page } =
     customization;
   const { links } = readLinks(draft.links);
+  const running = runningIn(session);
   const isChanged =
     draft.logo !== undefined ||
     draft.banner !== undefined ||
@@ -84,16 +91,15 @@ const Account = (
     ]),
     explanation && h.p.class("text-muted-foreground").children(explanation),
     canSave(customization) &&
-      h.button
-        .attr("type", "button")
-        .disabled(running !== undefined || !links || isSaved)
-        .on("click", Message.ClickedSave())
-        .class(buttonClass({ variant: "primary" }))
-        .children(
+      SaveButton(h, {
+        label:
           running === "SaveClan"
             ? "Saving"
             : saveLabelOf(customization, isChanged),
-        ),
+        isDisabled: running !== undefined || !links || isSaved,
+        onSave: Message.ClickedSave(),
+        problem: failureOf(session, "SaveClan"),
+      }),
     PatreonAccount(h, {
       props: {
         username,
@@ -204,7 +210,7 @@ export const ClanEditor = Html.component({
       problem,
       sidebar: [
         customization
-          ? Account(h, { customization, draft, running })
+          ? Account(h, { customization, draft, session: h.reads.session })
           : LoggedOut(h),
         customization?.status !== "blocked" &&
           h.fieldset
