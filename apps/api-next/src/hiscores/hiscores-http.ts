@@ -31,7 +31,10 @@ export const HiscoresHttp = HttpApiBuilder.group(
         if (response.status < 200 || response.status >= 300) {
           return yield* new HiscoresError();
         }
-        return yield* Effect.orDie(response.json);
+        const hiscores = yield* Effect.orDie(response.json);
+        // What an empty answer is read as.
+        if (hiscores === null) return yield* new HiscoresError();
+        return hiscores;
       },
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
     );

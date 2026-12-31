@@ -95,6 +95,21 @@ layer(Layer.mergeAll(RequestDatabase.layer, Layer.effect(Url, Postgres.url)))(
       }),
     );
 
+    it.effect("connects again when the server hangs up", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const { url, refuse } = yield* stallable(yield* Url);
+        const query = sql`select 1 as one`;
+        const twice = Effect.all([query, query], { concurrency: "unbounded" });
+
+        yield* refuse(3);
+        const rows = yield* inRequest(twice).pipe(
+          Effect.provideService(Url, url),
+        );
+        assert.deepStrictEqual(rows, [[{ one: 1 }], [{ one: 1 }]]);
+      }).pipe(TestClock.withLive),
+    );
+
     it.effect(
       "stops a transaction that can't begin",
       () =>
