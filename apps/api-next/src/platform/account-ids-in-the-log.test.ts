@@ -9,7 +9,7 @@ import { Postgres, insert } from "@runeprofile/database/testing";
 import { ID, seed, token } from "../recordings/testing/seed.ts";
 import { type Init, startApi } from "../recordings/testing/whole-api.ts";
 import { startOver } from "../recordings/testing/world.ts";
-import { hideAccountIds } from "./hide-account-ids.ts";
+import * as LogLine from "./log-line.ts";
 
 /** Like the plugin makes them, with what has to be encoded in a path. */
 const REAL = "Example/of+an/id0123456789a=";
@@ -144,7 +144,7 @@ layer(Logged.layer, { excludeTestServices: true })("the log", (it) => {
   it.effect("has none from an error or a list", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(
-        hideAccountIds({
+        LogLine.make({})({
           message: [`Key (id)=(${REAL}) exists`, 5, null],
           cause: { path: `/a/${id}` },
         }),

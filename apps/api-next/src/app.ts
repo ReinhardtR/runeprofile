@@ -161,6 +161,7 @@ export const make = (env: Env, jobs: Jobs<AppServices> = JOBS) => {
     UnknownRoutes,
   ).pipe(Layer.provide(HttpServer.layerServices), Layer.provideMerge(services));
 
+  const logs = Logs.make(env);
   const runtime = ManagedRuntime.make(services);
   const { handler } = HttpRouter.toWebHandler(app, {
     memoMap: runtime.memoMap,
@@ -195,9 +196,9 @@ export const make = (env: Env, jobs: Jobs<AppServices> = JOBS) => {
   });
 
   const serve = Effect.fnUntraced(function* (request: IncomingRequest) {
-    const log = yield* RequestLog.make(request);
+    const log = yield* RequestLog.make(request, logs.toSafeLine);
     const { context, end } = yield* begin(
-      Context.add(Logs.forRequest(request), RequestLog.RequestLog, log),
+      Context.add(logs.forRequest(request), RequestLog.RequestLog, log),
     );
     const response = yield* Effect.promise(() => handler(request, context));
     yield* log.write(response.status);
@@ -205,7 +206,7 @@ export const make = (env: Env, jobs: Jobs<AppServices> = JOBS) => {
   });
 
   const runJobs = Effect.fnUntraced(function* (cron: string) {
-    const { context, end } = yield* begin(Logs.forCron(cron));
+    const { context, end } = yield* begin(logs.forCron(cron));
     yield* Effect.forEach(
       jobs[cron] ?? [{ what: "A cron without jobs", run: Effect.die(cron) }],
       ({ what, run }) =>

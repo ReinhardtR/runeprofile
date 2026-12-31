@@ -11,12 +11,14 @@ import { RequestLog } from "../platform/request-log.ts";
 export const asRequest = <A, E, R>(handle: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const logged: Record<string, unknown> = {};
-    const context = Logs.forRequest(new Request("https://test")).pipe(
-      Context.add(RequestLog, {
-        add: (fields) => Effect.sync(() => Object.assign(logged, fields)),
-        write: () => Effect.void,
-      }),
-    );
+    const context = Logs.make({})
+      .forRequest(new Request("https://test"))
+      .pipe(
+        Context.add(RequestLog, {
+          add: (fields) => Effect.sync(() => Object.assign(logged, fields)),
+          write: () => Effect.void,
+        }),
+      );
     const background = yield* Effect.provide(Background.make, context);
     const answer = yield* handle.pipe(
       Effect.provide(Context.add(context, Background.Background, background)),

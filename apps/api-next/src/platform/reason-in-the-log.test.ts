@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { assert, it, vi } from "vitest";
 
-import { forCron } from "./logs.ts";
+import * as Logs from "./logs.ts";
 import { orUndefined } from "./or-undefined.ts";
 
 it("says why something failed that we can do without", async () => {
@@ -9,7 +9,7 @@ it("says why something failed that we can do without", async () => {
   const mistake = new TypeError("Cannot read properties of null");
   await Effect.die(mistake).pipe(
     orUndefined("Suggesting"),
-    Effect.provide(forCron("* * * * *")),
+    Effect.provide(Logs.make({}).forCron("* * * * *")),
     Effect.runPromise,
   );
   // Cloudflare keeps a line as JSON.
