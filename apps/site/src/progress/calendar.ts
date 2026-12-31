@@ -2,7 +2,7 @@ import { Array, Effect, Option, Schema } from "effect";
 import { Mount, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 
-import { popupClass } from "@runeprofile/ui/popup";
+import { popupClass } from "@runeprofile/ui/layers";
 
 import {
   type DayRange,

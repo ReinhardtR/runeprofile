@@ -3,7 +3,7 @@ import { Command, type Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Tooltip, TooltipProps } from "effect/ui/kit";
 
-import { overPageClass, popupClass } from "./popup.ts";
+import { overPageClass, popupClass } from "./layers.ts";
 
 const Id = Schema.NullOr(Schema.String);
 

@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
 
-import { overPageClass } from "@runeprofile/ui/popup";
+import { overPageClass } from "@runeprofile/ui/layers";
 
 import { PanelTheme } from "../supporter/cosmetics.ts";
 import { ScrollArea } from "./scroll-area.ts";

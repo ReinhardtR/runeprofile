@@ -6,8 +6,8 @@ import { Autocomplete, Popover } from "effect/ui/kit";
 import { Profile } from "@runeprofile/contract/site/profiles";
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape";
 import { ChevronDownIcon, SearchIcon } from "@runeprofile/ui/icons";
+import { overPageClass, popupClass } from "@runeprofile/ui/layers";
 import { optionClass } from "@runeprofile/ui/options";
-import { overPageClass, popupClass } from "@runeprofile/ui/popup";
 
 import { bestMatches } from "../components/best-matches.ts";
 import { pickable, pickedName } from "../components/pickable.ts";

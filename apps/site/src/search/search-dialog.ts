@@ -12,7 +12,7 @@ import {
   SearchIcon,
   UserIcon,
 } from "@runeprofile/ui/icons";
-import { backdropClass } from "@runeprofile/ui/modal";
+import { backdropClass } from "@runeprofile/ui/layers";
 import { Loading, NotLoaded, Nothing } from "@runeprofile/ui/nothing";
 import { optionClass } from "@runeprofile/ui/options";
 import { StyledName } from "@runeprofile/ui/styled-name";

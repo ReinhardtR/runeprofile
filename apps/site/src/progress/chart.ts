@@ -2,8 +2,8 @@ import { Option, Schema, type Scope } from "effect";
 import { Mount, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlMount } from "effect/ui/html";
 
+import { popupClass } from "@runeprofile/ui/layers";
 import { formatAmount, formatNumber } from "@runeprofile/ui/numbers";
-import { popupClass } from "@runeprofile/ui/popup";
 
 import {
   BAR_BOTTOM,

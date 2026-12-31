@@ -6,8 +6,8 @@ import { Menu } from "effect/ui/kit";
 import { ActivityType } from "@runeprofile/domain/activity";
 import { buttonClass } from "@runeprofile/ui/button";
 import { CheckIcon } from "@runeprofile/ui/icons";
+import { overPageClass } from "@runeprofile/ui/layers";
 import { optionClass, optionsClass } from "@runeprofile/ui/options";
-import { overPageClass } from "@runeprofile/ui/popup";
 
 import { FilterIcon } from "../../components/icons.ts";
 

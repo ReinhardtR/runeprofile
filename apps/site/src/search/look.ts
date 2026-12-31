@@ -1,5 +1,5 @@
 import { buttonClass } from "@runeprofile/ui/button";
-import { popupClass } from "@runeprofile/ui/popup";
+import { popupClass } from "@runeprofile/ui/layers";
 
 export const searchClass = `${popupClass} fixed top-24 left-1/2 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden`;
 

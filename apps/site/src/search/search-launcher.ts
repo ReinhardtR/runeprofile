@@ -4,7 +4,7 @@ import { UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 
 import { CloseIcon } from "@runeprofile/ui/icons";
-import { backdropClass } from "@runeprofile/ui/modal";
+import { backdropClass } from "@runeprofile/ui/layers";
 
 import { brokenPart, page } from "../browser/page.ts";
 import { closeClass, searchClass } from "./look.ts";
