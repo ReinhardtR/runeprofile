@@ -28,7 +28,10 @@ export class SaveClanPage extends Command.Service<SaveClanPage>()(
     },
     success: ClanCustomization,
     error: ActionFailed,
-    invalidates: () => [GetClan],
+    invalidates: ({ username }) => [
+      GetClan,
+      GetClanCustomization.entry({ username }),
+    ],
     writes: (saved, { username }) => [
       GetClanCustomization.set({ username }, saved),
     ],
