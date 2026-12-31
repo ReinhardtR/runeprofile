@@ -9,6 +9,7 @@ import {
   withCode,
 } from "@runeprofile/contract/site/errors";
 import { AccountIdParam } from "@runeprofile/contract/site/players";
+import { TimeLimit, UPLOAD_TIME_LIMIT } from "@runeprofile/contract/time-limit";
 
 /** Four times what a large model of the future would be. Now it is 128 KB. */
 const MAX_MODEL_SIZE = ByteSize.kibibytes(512);
@@ -49,5 +50,7 @@ export class ModelUploadGroup extends HttpApiGroup.make("modelUpload").add(
       withCode(AccountNotFound),
       withCode(FailedToUploadFile),
     ],
-  }).annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE),
+  })
+    .annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE)
+    .annotate(TimeLimit, UPLOAD_TIME_LIMIT),
 ) {}

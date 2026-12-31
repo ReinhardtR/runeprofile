@@ -10,6 +10,7 @@ import {
 import { Badge, Cosmetics, SupportTier } from "@runeprofile/domain/perks";
 
 import { RateLimitPolicy } from "../rate-limit-policy.ts";
+import { TimeLimit, UPLOAD_TIME_LIMIT } from "../time-limit.ts";
 import {
   AccountNotFound,
   Banned,
@@ -216,5 +217,6 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     ],
   })
     .annotate(RateLimitPolicy, "customize")
-    .annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE),
+    .annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE)
+    .annotate(TimeLimit, UPLOAD_TIME_LIMIT),
 ) {}
