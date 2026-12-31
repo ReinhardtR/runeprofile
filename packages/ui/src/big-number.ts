@@ -12,7 +12,7 @@ export const BigNumber = <M, R = never>(
 ) =>
   h.div
     .key(options.label)
-    .class("flex items-center gap-3.5 rounded-box border bg-card px-4 py-3.5")
+    .class("flex items-center gap-3 rounded-box border bg-card px-4 py-3")
     .children(
       options.icon,
       h.dl
