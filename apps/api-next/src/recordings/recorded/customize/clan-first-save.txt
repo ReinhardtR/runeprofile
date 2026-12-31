@@ -19,7 +19,6 @@ vary: Origin
 ~ supporters <id of alice> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
 ~ supporters <id of bob> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
 
-kv delete clan-page-told:<id of alice>
 kv put clan-page-told:<id of alice> for 7776000s "the pax"
 rate limit customize for 192.0.2.1
 

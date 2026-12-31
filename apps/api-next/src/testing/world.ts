@@ -1,4 +1,12 @@
-import { Clock, ConfigProvider, Context, Effect, Layer, Schema } from "effect";
+import {
+  Clock,
+  ConfigProvider,
+  Context,
+  Effect,
+  Fiber,
+  Layer,
+  Schema,
+} from "effect";
 import { Digest, Mac, SecureRandom } from "effect/crypto";
 import { type HttpBody, HttpClient, HttpClientResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -326,3 +334,18 @@ export const makeSlow = Effect.fnUntraced(function* (table: string) {
 
 /** Waits for real: what runs at the same time gets this far first. */
 export const sleep = (ms: number) => TestClock.withLive(Effect.sleep(ms));
+
+/** Our own Discord takes nothing until this is done, or gave up. */
+export const whileNewsIsDown = Effect.fnUntraced(function* <A, E, R>(
+  work: Effect.Effect<A, E, R>,
+) {
+  const world = yield* World;
+  world.isNewsDown = true;
+  const working = yield* Effect.forkChild(work);
+  while (working.pollUnsafe() === undefined) {
+    yield* sleep(3);
+    yield* TestClock.adjust("250 millis");
+  }
+  yield* Fiber.join(working);
+  world.isNewsDown = false;
+});
