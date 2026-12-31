@@ -28,6 +28,7 @@ export default defineConfig({
   jsPlugins: ["./scripts/lint/src/plugin.ts"],
   rules: {
     "runeprofile/keep-service-name": "error",
+    "runeprofile/log-causes": "error",
     "eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
     "eslint/no-warning-comments": "error",
     // The Migrator wants its files as 0001_name.

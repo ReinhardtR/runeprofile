@@ -1,4 +1,4 @@
-import { Effect, Option, Record, Schema, flow } from "effect";
+import { Cause, Effect, Option, Record, Schema, flow } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { ActivityType } from "@runeprofile/domain/activity";
@@ -309,7 +309,7 @@ export const make = Effect.gen(function* () {
     ),
     Effect.catchDefect((defect) =>
       Effect.as(
-        Effect.logError("A Discord command failed", defect),
+        Effect.logError("A Discord command failed", Cause.die(defect)),
         "An unknown error occurred.",
       ),
     ),

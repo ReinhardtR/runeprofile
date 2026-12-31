@@ -1,4 +1,13 @@
-import { Clock, Duration, Effect, Option, Ref, Schema, Struct } from "effect";
+import {
+  Cause,
+  Clock,
+  Duration,
+  Effect,
+  Option,
+  Ref,
+  Schema,
+  Struct,
+} from "effect";
 
 import { Kv, orMiss } from "../platform/kv.ts";
 
@@ -68,7 +77,7 @@ export const make = Effect.gen(function* () {
         : kv.put(key, Streaks, latest, { expiresIn: "7 days" });
     }).pipe(
       Effect.catch((error) =>
-        Effect.logError("Saving who refuses us failed", error),
+        Effect.logError("Saving who refuses us failed", Cause.fail(error)),
       ),
     );
 
