@@ -4,17 +4,17 @@ import skillsIcon from "#assets/icons/skills.png";
 import questionMarkImage from "#assets/misc/question-mark.png";
 import type { Html } from "effect/ui/html";
 
+import {
+  caTierIcon,
+  hiscoreIcon,
+  miscIcon,
+  skillIcon,
+} from "@runeprofile/ui/sprites";
+
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
 import { clogRankAt } from "../collection-log/ranks.ts";
 import { ItemIcon } from "../components/item-icon.ts";
-import {
-  caTierIcon,
-  clogRankIcon,
-  clueScrollIcon,
-  hiscoreIcon,
-  largeSkillIcon,
-  miscIcon,
-} from "../components/sprites.ts";
+import { clogRankIcon, clueScrollIcon } from "../components/sprites.ts";
 import type { EventIcon } from "./events.ts";
 import { ALL, type Series } from "./series.ts";
 
@@ -29,7 +29,7 @@ export const Picture = <M>(
 ) =>
   h.img
     .attrs({ src: options.src ?? questionMarkImage, alt: "" })
-    .class("shrink-0 object-contain drop-shadow-solid-sm", options.class)
+    .class("shrink-0 object-contain drop-shadow-solid", options.class)
     .style({ width: `${options.size}px`, height: `${options.size}px` });
 
 export const SmallItem = <M>(
@@ -45,13 +45,12 @@ export const SmallItem = <M>(
     id: options.itemId,
     name: "",
     size: options.size ?? 24,
-    class: "shrink-0 drop-shadow-solid-sm",
+    class: "shrink-0 drop-shadow-solid",
   });
 
 export const KILLS_ICON = miscIcon("combat");
 export const XP_ICON = skillsIcon;
-export const skillPicture = (name: string) =>
-  largeSkillIcon(name.toLowerCase());
+export const skillPicture = (name: string) => skillIcon(name.toLowerCase());
 export const logPicture = (slots: number) => clogRankIcon(clogRankAt(slots));
 
 /** An item that says something for each part of the log. Clues have their own. */

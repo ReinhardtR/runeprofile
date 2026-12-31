@@ -1,11 +1,15 @@
 import { Struct } from "effect";
 import type { Html } from "effect/ui/html";
 
+import { buttonClass } from "@runeprofile/ui/button";
+import { ChoiceRow } from "@runeprofile/ui/choice-row";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
-} from "../components/icons.ts";
+} from "@runeprofile/ui/icons";
+import { tabClass, tabsClass } from "@runeprofile/ui/tabs";
+
 import { AppRoute } from "../routes.ts";
 import {
   type DayRange,
@@ -19,9 +23,6 @@ import { PERIODS, type PeriodKind, periodOf } from "./periods.ts";
 import { type Progress, lateGainIn } from "./progress.ts";
 
 type H = Html.H<Message>;
-
-const TAB_CLASS =
-  "-mb-px border-b-2 border-transparent pb-3 font-semibold text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground";
 
 export const Toolbar = (
   h: H,
@@ -42,69 +43,58 @@ export const Toolbar = (
       .attrs({ type: "button", "aria-label": label })
       .disabled(isDisabled)
       .on("click", Message.Stepped({ steps }))
-      .class(
-        "flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-white/[0.07] hover:text-foreground disabled:cursor-default disabled:bg-transparent disabled:opacity-25",
-      )
+      .class(buttonClass({ variant: "ghost", size: "smallIcon" }))
       .children(
         (steps > 0 ? ChevronLeftIcon : ChevronRightIcon)(h).class("size-4"),
       );
 
   return h.div
     .class(
-      "mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b",
+      "mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 sm:border-b",
     )
     .children(
-      h.nav.class("flex gap-x-6").children(
+      h.nav.class(tabsClass, "max-sm:w-full sm:border-b-0").children(
         h.a
           .attr("href", AppRoute.Profile.href({ params: { username } }))
-          .class(TAB_CLASS)
+          .class(tabClass)
           .children("Profile"),
         h.span
           .attr("aria-current", "page")
-          .class(TAB_CLASS)
+          .class(tabClass)
           .children("Progress"),
       ),
-      h.div
-        .class("flex flex-wrap items-center gap-x-3.5 gap-y-1 pb-2")
-        .children(
-          selection &&
-            h.button
-              .attrs({
-                type: "button",
-                "aria-label": "Show the whole period again",
-              })
-              .on("click", Message.ClearedDays())
-              .class(
-                "flex cursor-pointer items-center gap-x-1.5 rounded-md bg-secondary-foreground px-2.5 py-1.5 text-xs font-semibold text-background",
-              )
-              .children(formatRange(selection), CloseIcon(h).class("size-3.5")),
-          h.div.class("flex").children(
-            Struct.keys(PERIODS).map((key) =>
-              h.button
-                .key(key)
-                .attrs({ type: "button", "aria-pressed": `${key === kind}` })
-                .on(
-                  "click",
-                  Message.PickedPeriod({
-                    period: key === "month" ? undefined : key,
-                  }),
-                )
-                .class(
-                  "cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-secondary aria-pressed:text-secondary-foreground",
-                )
-                .children(PERIODS[key].label),
-            ),
+      h.div.class("flex flex-wrap items-center gap-x-3 gap-y-1").children(
+        selection &&
+          h.button
+            .attrs({
+              type: "button",
+              "aria-label": "Show the whole period again",
+            })
+            .on("click", Message.ClearedDays())
+            .class(
+              "flex h-control-small items-center gap-1.5 rounded-control bg-mark px-2.5 text-xs font-semibold text-mark-foreground",
+            )
+            .children(formatRange(selection), CloseIcon(h).class("size-3.5")),
+        ChoiceRow(h, {
+          label: "Period",
+          choices: Struct.keys(PERIODS).map((key) => ({
+            label: PERIODS[key].label,
+            isPicked: key === kind,
+            onPick: Message.PickedPeriod({
+              period: key === "month" ? undefined : key,
+            }),
+          })),
+        }),
+        h.div
+          .class("flex items-center font-medium")
+          .children(
+            step("Earlier", 1, !hasEarlier),
+            h.span
+              .class("min-w-32 text-center")
+              .children(nameOf(progress, kind, stepsBack)),
+            step("Later", -1, stepsBack === 0),
           ),
-          h.div
-            .class("flex items-center text-[13px] font-medium")
-            .children(
-              step("Earlier", 1, !hasEarlier),
-              h.span
-                .class("min-w-32 text-center")
-                .children(nameOf(progress, kind, stepsBack)),
-              step("Later", -1, stepsBack === 0),
-            ),
-        ),
+      ),
     );
 };
 
@@ -137,8 +127,6 @@ export const TrackingNote = (h: H, progress: Progress, period: DayRange) => {
   ].filter(Boolean);
   return (
     notes.length > 0 &&
-    h.p
-      .class("mb-4 text-[13px] text-muted-foreground")
-      .children(notes.join(" "))
+    h.p.class("mb-4 text-muted-foreground").children(notes.join(" "))
   );
 };

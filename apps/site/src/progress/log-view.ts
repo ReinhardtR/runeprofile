@@ -1,9 +1,9 @@
 import type { Html } from "effect/ui/html";
 
 import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
+import { formatNumber } from "@runeprofile/ui/numbers";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
-import { formatNumber } from "../format/numbers.ts";
 import { Calendar } from "./calendar.ts";
 import { type DayRange, formatDay, formatFullDay, isWithin } from "./days.ts";
 import {
@@ -82,9 +82,7 @@ const Sections = (h: H, options: ViewOptions) => {
           atlas,
           detail:
             gain > 0 &&
-            h.span
-              .class("text-secondary-foreground")
-              .children(`+${formatNumber(gain)}`),
+            h.span.class("text-mark").children(`+${formatNumber(gain)}`),
           value: [
             `${total}`,
             h.span
@@ -274,9 +272,7 @@ const FinishedPages = (
                     text: name,
                     detail: isOld ? "before we tracked" : formatFullDay(day),
                     detailClass:
-                      !isOld &&
-                      isWithin({ day }, range) &&
-                      "text-secondary-foreground",
+                      !isOld && isWithin({ day }, range) && "text-mark",
                   }),
                 ),
           })

@@ -1,6 +1,7 @@
 import { Array } from "effect";
 
-import { formatAmount } from "../format/numbers.ts";
+import { formatAmount } from "@runeprofile/ui/numbers";
+
 import {
   type DayRange,
   dayOfMonth,

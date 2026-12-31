@@ -7,8 +7,7 @@ import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
 import { getCombatAchievementTierName } from "@runeprofile/runescape/combat-achievements";
 import { getKcBossName } from "@runeprofile/runescape/kc-milestones";
 import { QuestDifficulty, getQuestById } from "@runeprofile/runescape/quests";
-
-import { formatAmount, plural } from "../format/numbers.ts";
+import { formatAmount, plural } from "@runeprofile/ui/numbers";
 
 type ApiEvent = ProgressData["events"][number];
 
