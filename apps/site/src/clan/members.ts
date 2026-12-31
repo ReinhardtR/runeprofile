@@ -4,16 +4,19 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import type { Member } from "@runeprofile/contract/site/clans";
+import { listClass } from "@runeprofile/ui/box";
+import { SearchIcon } from "@runeprofile/ui/icons";
+import { NotLoaded, Nothing } from "@runeprofile/ui/nothing";
+import { Skeleton } from "@runeprofile/ui/skeleton";
+import { tryAgainFor } from "@runeprofile/ui/try-again";
 
-import { SearchIcon } from "../components/icons.ts";
-import { Skeleton } from "../components/skeleton.ts";
-import { NotLoaded, tryAgainFor } from "../components/try-again.ts";
+import { SearchField } from "../components/search-field.ts";
 import { MemberName } from "./member-name.ts";
 import { GetClanMembers } from "./queries.ts";
 
 /** Beside the icons a long name doesn't fit. Under them it is as high as a face. */
 const UNDER_THE_ICONS =
-  "grid! grid-cols-[repeat(4,auto)_1fr] text-lg leading-none [&>:first-child]:row-span-2 [&>.truncate]:col-[2/-1] [&>.truncate]:row-start-2";
+  "grid! grid-cols-[repeat(4,auto)_1fr] text-game leading-none [&>:first-child]:row-span-2 [&>.truncate]:col-[2/-1] [&>.truncate]:row-start-2";
 
 const Rank = <M>(
   h: Html.H<M>,
@@ -21,7 +24,7 @@ const Rank = <M>(
 ) =>
   h.section.class("flex gap-x-6 gap-y-2 px-4 py-3 max-sm:flex-col").children(
     h.h3
-      .class("w-32 shrink-0 text-xs text-muted-foreground sm:leading-[34px]")
+      .class("w-32 shrink-0 text-xs text-muted-foreground sm:leading-8.5")
       .children(options.title),
     h.ul
       .class(
@@ -70,40 +73,24 @@ export const Members = Html.component({
           ({ clan }) => clan.title,
         );
         return h.div.children(
-          h.label
-            .class(
-              "mb-4 flex h-9 items-center gap-x-2 rounded-md border px-3 text-muted-foreground focus-within:border-primary sm:max-w-xs",
-            )
-            .children(
-              SearchIcon(h).class("size-4 shrink-0"),
-              h.input
-                .attrs({
-                  placeholder: "Find a member",
-                  "aria-label": "Find a member",
-                })
-                .prop("value", search)
-                .on("input", ({ value }) => Message.Typed({ search: value }))
-                .class(
-                  "w-full bg-transparent text-sm text-foreground outline-none",
-                ),
+          SearchField(h, {
+            label: "Find a member",
+            value: search,
+            onType: (value) => Message.Typed({ search: value }),
+          }).class("mb-4"),
+          h.div.class(listClass).children(
+            ranks.size === 0 &&
+              Nothing(h, "No member by that name", { icon: SearchIcon }),
+            [...ranks].map(([title, members]) =>
+              Rank(h, { title, members }).key(title),
             ),
-          h.div
-            .class("divide-y divide-border/60 rounded-md border bg-card")
-            .children(
-              ranks.size === 0 &&
-                h.p
-                  .class("py-10 text-center text-sm text-muted-foreground")
-                  .children("No member by that name."),
-              [...ranks].map(([title, members]) =>
-                Rank(h, { title, members }).key(title),
-              ),
-            ),
+          ),
         );
       })
       .onFailure((_, { waiting }) =>
         NotLoaded(
           h,
-          "Couldn't load the members.",
+          "Couldn't load the members",
           TryAgain(h, { props: { isAsking: waiting } }),
         ),
       )

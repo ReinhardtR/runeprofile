@@ -3,13 +3,18 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { Skeleton } from "../components/skeleton.ts";
+import { ChoiceRow } from "@runeprofile/ui/choice-row";
+import { UsersIcon } from "@runeprofile/ui/icons";
+import { Skeleton } from "@runeprofile/ui/skeleton";
+import { tabClass, tabCountClass, tabsClass } from "@runeprofile/ui/tabs";
+
+import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
 import { HomeLink } from "../layout/home-link.ts";
+import { MessagePage } from "../layout/message-page.ts";
 import { pageFailureFor } from "../layout/page-failure.ts";
-import { markStatus } from "../layout/page-status.ts";
 import { AppRoute, ClanRoute } from "../routes.ts";
 import { playerModels } from "../scene/preload-player.ts";
 import { brandingOf } from "./branding.ts";
@@ -27,27 +32,22 @@ const Message = UiSchema.TaggedEnum({ Picked: clanSearch });
 type Message = typeof Message.Type;
 
 const ClanNotFound = <M>(h: Html.H<M>) =>
-  markStatus(h, 404)
-    .class("flex min-h-screen flex-col items-center justify-center gap-y-4")
-    .children(
-      h.p.class("text-2xl text-primary-foreground").children("Clan not found"),
-      h.p
-        .class("text-center text-muted-foreground")
-        .children(
-          "Nobody in this clan has a profile yet.",
-          h.br,
-          "Members show up here once they update their profile with the plugin.",
-        ),
-      HomeLink(h),
-    );
+  MessagePage(h, {
+    status: 404,
+    icon: UsersIcon,
+    title: "Clan not found",
+    text: h.p.children(
+      "Nobody in this clan has a profile yet.",
+      h.br,
+      "Members show up here once they update their profile with the plugin.",
+    ),
+    actions: HomeLink(h),
+  });
 
-const Tab = <M>(h: Html.H<M>, isActive: boolean) =>
+const Tab = <M>(h: Html.H<M>, isOpen: boolean) =>
   h.button
-    .attrs({ type: "button", role: "tab" })
-    .attr("aria-selected", `${isActive}`)
-    .class(
-      "-mb-px cursor-pointer border-b-2 border-transparent pb-3 font-semibold text-muted-foreground hover:text-foreground aria-selected:border-primary aria-selected:text-foreground",
-    );
+    .attrs({ type: "button", role: "tab", "aria-selected": `${isOpen}` })
+    .class(tabClass);
 
 const Choices = (
   h: Html.H<Message>,
@@ -60,37 +60,30 @@ const Choices = (
   const filters = [undefined, ...Struct.keys(FEED_FILTERS)];
   return h.div
     .class(
-      "mb-5 mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b",
+      "mt-8 mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 sm:border-b",
     )
     .children(
       h.div
         .attr("role", "tablist")
-        .class("flex gap-x-6")
+        .class(tabsClass, "max-sm:w-full sm:border-b-0")
         .children(
           Tab(h, !tab).on("click", Message.Picked({})).children("Activity"),
           Tab(h, tab === "members")
             .on("click", Message.Picked({ tab: "members" }))
             .children(
               "Members ",
-              h.span
-                .class("ml-1 text-xs tabular-nums text-muted-foreground")
-                .children(`${options.total}`),
+              h.span.class(tabCountClass).children(`${options.total}`),
             ),
         ),
       !tab &&
-        h.div.class("flex overflow-x-auto pb-2").children(
-          filters.map((filter) =>
-            h.button
-              .key(filter ?? "all")
-              .attr("type", "button")
-              .attr("aria-pressed", `${activity === filter}`)
-              .on("click", Message.Picked({ activity: filter }))
-              .class(
-                "cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-secondary aria-pressed:text-secondary-foreground",
-              )
-              .children(filter ? FEED_FILTERS[filter].label : "All"),
-          ),
-        ),
+        ChoiceRow(h, {
+          label: "Kind of activity",
+          choices: filters.map((filter) => ({
+            label: filter ? FEED_FILTERS[filter].label : "All",
+            isPicked: activity === filter,
+            onPick: Message.Picked({ activity: filter }),
+          })),
+        }),
     );
 };
 
@@ -159,30 +152,28 @@ export const ClanPage = Html.component({
       const loaded = Option.getOrUndefined(AsyncResult.value(clan));
       return h.div.children(
         Header(h, {}),
-        h.main
-          .class("mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-6")
-          .children(
-            Spotlight(h, {
-              props: {
-                name,
-                clan: loaded,
-                moments: AsyncResult.isFailure(moments)
-                  ? []
-                  : Option.getOrUndefined(AsyncResult.value(moments))?.moments,
-                branding: loaded?.page ? brandingOf(loaded.page) : undefined,
-                heading: "h1",
-              },
-            }),
-            loaded
-              ? Choices(h, { search, total: loaded.total })
-              : Skeleton(h).class("mb-9 mt-8 h-7 w-48"),
-            // The feed doesn't wait for the clan, so a link to it loads both.
-            search.tab === "members"
-              ? loaded
-                ? Members(h, { props: { name } })
-                : Skeleton(h).class("h-64 w-full")
-              : Feed(h, { props: { name, filter: search.activity } }),
-          ),
+        h.main.class(containerClass, "min-h-svh pt-6 pb-16").children(
+          Spotlight(h, {
+            props: {
+              name,
+              clan: loaded,
+              moments: AsyncResult.isFailure(moments)
+                ? []
+                : Option.getOrUndefined(AsyncResult.value(moments))?.moments,
+              branding: loaded?.page ? brandingOf(loaded.page) : undefined,
+              heading: "h1",
+            },
+          }),
+          loaded
+            ? Choices(h, { search, total: loaded.total })
+            : Skeleton(h).class("mt-8 mb-5 h-control w-48"),
+          // The feed doesn't wait for the clan, so a link to it loads both.
+          search.tab === "members"
+            ? loaded
+              ? Members(h, { props: { name } })
+              : Skeleton(h).class("h-64 w-full")
+            : Feed(h, { props: { name, filter: search.activity } }),
+        ),
         Footer(h),
       );
     },

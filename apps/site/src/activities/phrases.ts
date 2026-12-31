@@ -21,11 +21,9 @@ export const PhraseText = <M>(h: Html.H<M>, phrase: Phrase) => {
   return isLinked
     ? h.a
         .attrs({ href: wikiUrl(thing), ...newTab })
-        .class("text-secondary-foreground hover:underline")
+        .class("text-mark hover:underline")
         .children(thing)
-    : h.span
-        .class("text-secondary-foreground", isMilestone && "shimmer-text")
-        .children(thing);
+    : h.span.class("text-mark", isMilestone && "shimmer-text").children(thing);
 };
 
 /** A whole sentence without links, for inside one. */
@@ -37,7 +35,7 @@ export const PlainSentence = <M>(
     index > 0 && " ",
     typeof phrase === "string"
       ? phrase
-      : h.span.class("text-secondary-foreground").children(phrase.thing),
+      : h.span.class("text-mark").children(phrase.thing),
   ]);
 
 export const thingsIn = (sentence: ReadonlyArray<Phrase>) =>

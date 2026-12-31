@@ -1,9 +1,10 @@
 import type { Html } from "effect/ui/html";
 
+import { formatRelativeTime } from "@runeprofile/ui/dates";
+import type { TipParts } from "@runeprofile/ui/tips";
+
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
 import { newTab, wikiUrl } from "../components/external-links.ts";
-import type { TipParts } from "../components/tips.ts";
-import { formatRelativeTime } from "../format/dates.ts";
 import { ActivityPicture } from "./activity-picture.ts";
 import type { Activity } from "./activity.ts";
 import { PlainSentence, thingsIn } from "./phrases.ts";
@@ -33,7 +34,7 @@ export const StoryCell = <M>(
   const isMilestone = things.some(({ isMilestone }) => isMilestone);
   const content = [
     h.span
-      .class("flex items-center justify-center drop-shadow-solid-sm")
+      .class("flex items-center justify-center drop-shadow-solid")
       .children(
         ActivityPicture(h, { activity, atlas, itemSize, iconSize: 36 }),
       ),

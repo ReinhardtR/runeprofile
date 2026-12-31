@@ -3,13 +3,9 @@ import type { Html } from "effect/ui/html";
 
 import type { ClanLinks, ClanPage } from "@runeprofile/domain/clan";
 import { CLAN_LINKS } from "@runeprofile/runescape/clan-page";
+import { GlobeIcon } from "@runeprofile/ui/icons";
 
-import {
-  DiscordIcon,
-  GlobeIcon,
-  TwitchIcon,
-  YoutubeIcon,
-} from "../components/icons.ts";
+import { DiscordIcon, TwitchIcon, YoutubeIcon } from "../components/icons.ts";
 
 /** What the owner added to the page, with pictures that can be shown. */
 export interface Branding {
@@ -53,10 +49,10 @@ export const BrandingLinks = <M>(h: Html.H<M>, links: ClanLinks) => {
                 rel: "noopener noreferrer nofollow ugc",
               })
               .class(
-                "flex items-center gap-x-1.5 rounded-md border bg-background/80 px-2 py-1 text-xs font-medium hover:border-primary max-sm:p-2",
+                "flex h-control-small items-center gap-1.5 rounded-control bg-secondary px-2.5 text-xs font-semibold hover:bg-secondary-hover max-sm:px-2",
               )
               .children(
-                ICONS[kind](h).class("size-3.5"),
+                ICONS[kind](h).class("size-4"),
                 h.span.class("max-sm:sr-only").children(CLAN_LINKS[kind].label),
               ),
           ),

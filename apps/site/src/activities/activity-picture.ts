@@ -9,16 +9,16 @@ import {
   getCombatAchievementTierName,
   getKcBossName,
 } from "@runeprofile/runescape";
-
-import type { ItemAtlasResult } from "../api/item-atlas.ts";
-import { GameIcon } from "../components/game-icon.ts";
-import { ItemIcon } from "../components/item-icon.ts";
+import { GameIcon } from "@runeprofile/ui/game-icon";
 import {
   caTierIcon,
   hiscoreIcon,
-  largeSkillIcon,
   miscIcon,
-} from "../components/sprites.ts";
+  skillIcon,
+} from "@runeprofile/ui/sprites";
+
+import type { ItemAtlasResult } from "../api/item-atlas.ts";
+import { ItemIcon } from "../components/item-icon.ts";
 import { Activity } from "./activity.ts";
 
 interface Picture {
@@ -40,7 +40,7 @@ const item = (itemId: number, name = itemName(itemId)): Picture => ({
 });
 const skill = (name: string): Picture => ({
   name,
-  src: largeSkillIcon(name.toLowerCase()),
+  src: skillIcon(name.toLowerCase()),
 });
 const tier = (tierId: number | undefined): Picture => ({
   name: tierId === undefined ? "Combat Achievement" : tierName(tierId),
@@ -118,11 +118,10 @@ export const FeedPicture = <M>(
   options: { readonly activity: Activity; readonly atlas: ItemAtlasResult },
 ) => {
   const { activity } = options;
-  const isItem = pictureOf(activity).itemId !== undefined;
   return ActivityPicture(h, {
     ...options,
     itemSize: 36,
     iconSize: SMALLER.has(activity.type) ? 26 : 28,
-    class: isItem ? "drop-shadow-2xl" : "drop-shadow-solid-sm",
+    class: "drop-shadow-solid",
   });
 };
