@@ -12,6 +12,9 @@ const EDGES = [
   "{apps,packages}/*/scripts/**",
 ];
 
+const BLOCKED_STORAGE =
+  "A browser can block or fill it up, and then this throws. Only src/browser/storage.ts may touch it.";
+
 export default defineConfig({
   extends: [recommended],
   // The old code, until it is deleted.
@@ -72,6 +75,45 @@ export default defineConfig({
         "effecttsgo/global-console-in-effect": "off",
         "effecttsgo/process-env": "off",
         "effecttsgo/process-env-in-effect": "off",
+      },
+    },
+    {
+      files: ["apps/site/src/**"],
+      rules: {
+        "runeprofile/keyed-child-in-list": "error",
+        "runeprofile/nested-list-key": "error",
+        "runeprofile/no-browser-globals-in-render": "error",
+        "runeprofile/no-dangling-expect": "error",
+        "runeprofile/no-duplicate-mount": "error",
+        "runeprofile/no-hardcoded-route": "error",
+        "runeprofile/no-index-key": "error",
+        "runeprofile/no-model-spread": "error",
+        "runeprofile/no-module-level-mutable-state": "error",
+        "runeprofile/no-noop-message": "error",
+        "runeprofile/no-overridden-kit-attributes": "error",
+        "runeprofile/no-raw-event-attribute": "error",
+        "runeprofile/pointer-leaves": "error",
+        "runeprofile/prefer-message-constructor": "error",
+        "eslint/no-restricted-globals": [
+          "error",
+          { name: "localStorage", message: BLOCKED_STORAGE },
+          { name: "sessionStorage", message: BLOCKED_STORAGE },
+        ],
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            object: "KeyValueStore",
+            property: "layerStorage",
+            message: BLOCKED_STORAGE,
+          },
+        ],
+      },
+    },
+    {
+      files: ["apps/site/src/browser/storage.ts"],
+      rules: {
+        "eslint/no-restricted-globals": "off",
+        "eslint/no-restricted-properties": "off",
       },
     },
     {
