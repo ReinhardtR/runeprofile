@@ -1,4 +1,8 @@
-import { FAKE_SIGNS, FakeSign, SupportTier } from "@runeprofile/runescape";
+import {
+  FakeProfile,
+  SupportTier,
+  describeFakeProfile,
+} from "@runeprofile/runescape";
 
 /**
  * A webhook in our own Discord server, for what we want to hear about. The URL
@@ -13,6 +17,10 @@ const TIER_NAMES: Record<SupportTier, string> = {
 
 const BANS_PAGE = "https://admin.runeprofile.com/bans";
 
+/** Discord ends a link at the first bracket. */
+const link = (text: string, url: string) =>
+  `[${text}](${url.replace(/[()]/g, (bracket) => (bracket === "(" ? "%28" : "%29"))})`;
+
 const profileUrl = (username: string) =>
   `https://runeprofile.com/${encodeURIComponent(username)}`;
 
@@ -20,12 +28,18 @@ const profileUrl = (username: string) =>
 const plain = (text: string) =>
   text
     .trim()
-    .slice(0, 100)
+    .slice(0, 200)
     .replace(/[\\*_~`|<>[\]()#:]/g, "\\$&");
 
 async function tellOwner(
   env: OwnerNewsEnv,
-  news: { title: string; url?: string; fields: Record<string, string> },
+  news: {
+    title: string;
+    url?: string;
+    /** Sent as it is, so never with text of others. */
+    description?: string;
+    fields: Record<string, string>;
+  },
 ) {
   if (!env.CLAN_REVIEW_WEBHOOK_URL) return;
   try {
@@ -39,6 +53,7 @@ async function tellOwner(
           {
             title: news.title,
             url: news.url,
+            description: news.description,
             fields: Object.entries(news.fields).map(([name, value]) => ({
               name,
               value: plain(value),
@@ -93,29 +108,40 @@ export const announcePatreonConnected = (
     fields: { Profile: username, Tier: TIER_NAMES[tier] },
   });
 
+const linksOf = (username: string, profile: FakeProfile) =>
+  [
+    link(
+      "Hiscores",
+      `https://secure.runescape.com/m=hiscore_oldschool/hiscorepersonal?user1=${encodeURIComponent(username)}`,
+    ),
+    ...(profile.sameNameSyncedAt
+      ? [link("Profile with this name", profileUrl(username))]
+      : []),
+  ].join(" · ");
+
 /** Nothing to do, unless the player turns out to be real. */
 export const announceRefusedProfile = (
   env: OwnerNewsEnv,
   username: string,
-  { sign, isOnHiscores }: { sign: FakeSign; isOnHiscores: boolean },
+  profile: FakeProfile,
+  next: string,
 ) =>
   tellOwner(env, {
     title: "New profile refused, it looks fake",
     url: BANS_PAGE,
-    fields: {
-      Name: username,
-      Sign: FAKE_SIGNS[sign],
-      Hiscores: isOnHiscores ? "Known, with other XP" : "Unknown name",
-    },
+    description: `${linksOf(username, profile)}\n${next}`,
+    fields: { Name: username, ...describeFakeProfile(profile, new Date()) },
   });
 
 export const announceAutomaticBan = (
   env: OwnerNewsEnv,
   username: string,
-  sign: FakeSign,
+  profile: FakeProfile,
+  daysRefused: number,
 ) =>
   tellOwner(env, {
     title: "Account banned, it kept looking fake",
     url: BANS_PAGE,
-    fields: { Name: username, Sign: FAKE_SIGNS[sign] },
+    description: `${linksOf(username, profile)}\nRefused on ${daysRefused} different days. Can be undone on the bans page.`,
+    fields: { Name: username, ...describeFakeProfile(profile, new Date()) },
   });

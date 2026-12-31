@@ -12,6 +12,7 @@ export * from "./combat-achievements";
 export * from "./cosmetics";
 export * from "./drop-luck";
 export * from "./drop-rates";
+export * from "./fake-profile-report";
 export * from "./frontpage-event";
 export * from "./hiscores";
 export * from "./history-metrics";
