@@ -12,11 +12,29 @@ import {
   ItemDiscrepancyWithDetails,
 } from "@/types/item-discrepancies";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { accounts, activities, items } from "@runeprofile/db";
+import { accounts, activities, playerItems } from "@runeprofile/db";
 import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape";
+
+// Not exported: every export of this file can be called from outside.
+async function readItems(accountId: string) {
+  const [row] = await db
+    .select({
+      ids: playerItems.ids,
+      quantities: playerItems.quantities,
+      loggedAt: playerItems.loggedAt,
+    })
+    .from(playerItems)
+    .where(eq(playerItems.accountId, accountId));
+  if (!row) return [];
+  return row.ids.map((id, i) => ({
+    id,
+    quantity: row.quantities[i]!,
+    createdAt: row.loggedAt[i]!,
+  }));
+}
 
 export async function getAccountItems(
   accountId: string,
@@ -41,44 +59,18 @@ export async function getAccountItems(
     throw new Error(`Account not found with ID: ${accountId}`);
   }
 
-  // Build where conditions
-  const whereConditions = [eq(items.accountId, accountId)];
-  if (searchItemId) {
-    const itemIdNum = parseInt(searchItemId, 10);
-    if (!isNaN(itemIdNum)) {
-      whereConditions.push(eq(items.id, itemIdNum));
-    }
-  }
-
-  // Get items with pagination
-  const orderByColumn = sortBy === "createdAt" ? items.createdAt : items.id;
-  const itemsQuery = db
-    .select({
-      id: items.id,
-      quantity: items.quantity,
-      createdAt: items.createdAt,
-    })
-    .from(items)
-    .where(and(...whereConditions))
-    .orderBy(desc(orderByColumn)) // Order by selected column descending
-    .limit(pageSize + 1) // Fetch one extra to check if there are more
-    .offset(offset);
-
-  const results = await itemsQuery;
-
-  // Check if there are more results
-  const hasMore = results.length > pageSize;
-  const itemsPage = hasMore ? results.slice(0, pageSize) : results;
-
-  // Get total count for the first page
-  let totalCount = 0;
-  if (page === 1) {
-    const countResult = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(items)
-      .where(and(...whereConditions));
-    totalCount = countResult[0]?.count || 0;
-  }
+  const itemIdNum = parseInt(searchItemId ?? "", 10);
+  const found = (await readItems(accountId))
+    .filter((item) => isNaN(itemIdNum) || item.id === itemIdNum)
+    .sort((a, b) =>
+      sortBy === "createdAt"
+        ? b.createdAt.localeCompare(a.createdAt) || b.id - a.id
+        : b.id - a.id,
+    );
+  const itemsPage = found.slice(offset, offset + pageSize);
+  const hasMore = found.length > offset + pageSize;
+  // Only the first page shows it.
+  const totalCount = page === 1 ? found.length : 0;
 
   return {
     account,
@@ -97,12 +89,8 @@ export async function deleteAccountItems(accountId: string, itemIds: number[]) {
   }
 
   // Verify all items belong to the account (security check)
-  const itemCheck = await db
-    .select({ id: items.id })
-    .from(items)
-    .where(and(eq(items.accountId, accountId), inArray(items.id, itemIds)));
-
-  const validItemIds = itemCheck.map((i) => i.id);
+  const owned = new Set((await readItems(accountId)).map(({ id }) => id));
+  const validItemIds = itemIds.filter((id) => owned.has(id));
 
   if (validItemIds.length !== itemIds.length) {
     throw new Error("Some items do not belong to this account");
@@ -154,18 +142,10 @@ export async function clearAllAccountItems(accountId: string) {
 export async function getItemStats(accountId: string) {
   await requireAdmin();
 
-  // Get total items and total quantity
-  const statsResult = await db
-    .select({
-      totalItems: sql<number>`count(*)`,
-      totalQuantity: sql<number>`sum(${items.quantity})`,
-    })
-    .from(items)
-    .where(eq(items.accountId, accountId));
-
+  const items = await readItems(accountId);
   return {
-    totalItems: statsResult[0]?.totalItems || 0,
-    totalQuantity: statsResult[0]?.totalQuantity || 0,
+    totalItems: items.length,
+    totalQuantity: items.reduce((sum, { quantity }) => sum + quantity, 0),
   };
 }
 

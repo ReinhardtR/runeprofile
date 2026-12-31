@@ -25,8 +25,6 @@ export const accounts = t.pgTable(
     // it here. Null until the first sync since we keep track of it.
     reportedName: t.text(),
     accountType: t.integer().notNull(),
-    // Unused, `bans` took over. Can be dropped.
-    banned: t.boolean().notNull().default(false),
     clanName: t.text(),
     clanRank: t.integer(),
     clanIcon: t.integer(),
@@ -66,16 +64,12 @@ export const accounts = t.pgTable(
   ],
 );
 export const accountsRelations = relations(accounts, ({ many, one }) => ({
-  achievementDiaryTiers: many(achievementDiaryTiers),
   playerDiaries: one(playerDiaries),
   combatAchievementTiers: many(combatAchievementTiers),
   combatAchievementVarps: one(combatAchievementVarps),
   bossRecords: one(bossRecords),
-  items: many(items),
   playerItems: one(playerItems),
-  quests: many(quests),
   playerQuests: one(playerQuests),
-  skills: many(skills),
   playerSkills: one(playerSkills),
   hiscoreCheck: one(hiscoreChecks),
   activities: many(activities),
@@ -85,33 +79,9 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
 
 const account = () => accounts.id;
 
-export const achievementDiaryTiers = t.pgTable(
-  "achievement_diary_tiers",
-  {
-    accountId: t.text().notNull().references(account),
-    areaId: t.integer().notNull(),
-    tier: t.integer().notNull(),
-    completedCount: t.integer().notNull(),
-  },
-  (table) => [
-    t.primaryKey({ columns: [table.accountId, table.areaId, table.tier] }),
-  ],
-);
-export const achievementDiariesRelations = relations(
-  achievementDiaryTiers,
-  ({ one }) => ({
-    account: one(accounts, {
-      fields: [achievementDiaryTiers.accountId],
-      references: [accounts.id],
-    }),
-  }),
-);
-
 /**
  * A player's achievement diaries in one row: `counts[i]` tasks are done of
  * `tiers[i]`, which is the area id * 10 + the tier. Not listed means none done.
- * Took over from `achievement_diary_tiers`, which has a row per tier. That one is
- * still written, so we can go back, but nothing reads it.
  */
 export const playerDiaries = t.pgTable("player_diaries", {
   accountId: t
@@ -183,34 +153,10 @@ export const bossRecordsRelations = relations(bossRecords, ({ one }) => ({
   }),
 }));
 
-export const items = t.pgTable(
-  "items",
-  {
-    accountId: t.text().notNull().references(account),
-    id: t.integer().notNull(),
-    quantity: t.integer().notNull(),
-    createdAt,
-  },
-  (table) => [
-    t.primaryKey({ columns: [table.accountId, table.id] }),
-    // Item-first lookups (event leaderboards): the primary key leads with
-    // account_id, so "who owns these items" otherwise walks all of it.
-    t.index("items_id_index").on(table.id),
-  ],
-);
-export const itemsRelations = relations(items, ({ one }) => ({
-  account: one(accounts, {
-    fields: [items.accountId],
-    references: [accounts.id],
-  }),
-}));
-
 /**
  * A player's collection log in one row, as three lists by item id: the i-th id,
- * quantity and first logged date belong together. Took over from `items`, which
- * has a row per item. That one is still written, so we can go back, and read for
- * players without a row here and by the admin app. Only write it with the
- * functions in `player-items.ts`.
+ * quantity and first logged date belong together. No row is an empty log.
+ * Only write it with the functions in `player-items.ts`.
  */
 export const playerItems = t.pgTable(
   "player_items",
@@ -238,26 +184,8 @@ export const playerItemsRelations = relations(playerItems, ({ one }) => ({
   }),
 }));
 
-export const quests = t.pgTable(
-  "quests",
-  {
-    accountId: t.text().notNull().references(account),
-    id: t.integer().notNull(),
-    state: t.integer().notNull(),
-  },
-  (table) => [t.primaryKey({ columns: [table.accountId, table.id] })],
-);
-export const questsRelations = relations(quests, ({ one }) => ({
-  account: one(accounts, {
-    fields: [quests.accountId],
-    references: [accounts.id],
-  }),
-}));
-
 /**
  * A player's quests in one row, by quest id. In neither list means not started.
- * Took over from `quests`, which has a row per quest. That one is still written,
- * so we can go back, but nothing reads it.
  */
 export const playerQuests = t.pgTable("player_quests", {
   accountId: t
@@ -275,27 +203,9 @@ export const playerQuestsRelations = relations(playerQuests, ({ one }) => ({
   }),
 }));
 
-export const skills = t.pgTable(
-  "skills",
-  {
-    accountId: t.text().notNull().references(account),
-    name: t.text().notNull(),
-    xp: t.integer().notNull(),
-  },
-  (table) => [t.primaryKey({ columns: [table.accountId, table.name] })],
-);
-export const skillsRelations = relations(skills, ({ one }) => ({
-  account: one(accounts, {
-    fields: [skills.accountId],
-    references: [accounts.id],
-  }),
-}));
-
 /**
  * A player's XP in one row. A skill's place in the list is its number in
  * `SKILL_METRICS` (@runeprofile/runescape), and -1 means there is no XP known.
- * Took over from `skills`, which has a row per skill. That one is still written,
- * so we can go back, but nothing reads it.
  */
 export const playerSkills = t.pgTable("player_skills", {
   accountId: t
