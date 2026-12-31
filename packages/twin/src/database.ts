@@ -3,9 +3,9 @@ import { Config, Effect, FileSystem, Path, Redacted } from "effect";
 import { Command, Flag } from "effect/cli";
 import { SqlClient } from "effect/sql";
 import EmbeddedPostgres from "embedded-postgres";
-import { fileURLToPath } from "node:url";
 
 import { Database, Migrations } from "@runeprofile/database";
+import * as OldTables from "@runeprofile/database/testing/old-tables";
 
 /**
  * One Postgres with two copies of the same players: `old` has the tables of the
@@ -106,24 +106,6 @@ const loadTables = Effect.fn("load")(function* (
   yield* runStatement("vacuum analyze");
 });
 
-const runOldMigrations = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const sql = yield* SqlClient.SqlClient;
-  const directory = fileURLToPath(new URL("../../db/drizzle", import.meta.url));
-  const files = yield* fs.readDirectory(directory);
-  for (const file of files.filter((name) => name.endsWith(".sql")).sort()) {
-    const text = yield* fs.readFileString(path.join(directory, file));
-    const run = Effect.forEach(
-      text.split("--> statement-breakpoint"),
-      runStatement,
-      { discard: true },
-    );
-    // An index can't be made concurrently in a transaction, a lock needs one.
-    yield* /concurrently/i.test(text) ? run : sql.withTransaction(run);
-  }
-});
-
 const command = Command.make(
   "database",
   { fresh: Flag.Boolean("fresh").pipe(Flag.withDefault(false)) },
@@ -187,7 +169,7 @@ const command = Command.make(
           }
           yield* inDatabase(
             "old_clean",
-            Effect.andThen(runOldMigrations, loadTables(tables, TABLES)),
+            Effect.andThen(OldTables.make, loadTables(tables, TABLES)),
           );
           yield* inDatabase(
             "new_clean",
