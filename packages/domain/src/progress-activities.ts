@@ -19,6 +19,7 @@ import {
 import { getLevelFromXP } from "@runeprofile/runescape/xp";
 
 import type { Activity } from "./activity.ts";
+import { isLogOpened } from "./opened-log.ts";
 import type { Change, Changes, Numbers, Progress } from "./progress.ts";
 
 type Activities = ReadonlyArray<Activity>;
@@ -46,16 +47,8 @@ const xpMilestones = (skills: Changes["skills"]): Activities =>
       : [];
   });
 
-/**
- * Many items for someone with only a few is someone who opened their log for
- * the first time. The website dates their items the same way: see
- * `getBulkImportTimestamps` there.
- */
-const MIN_ITEMS_BEFORE = 10;
-const MAX_NEW_ITEMS = 10;
-
 const newItems = (saved: Progress, items: Changes["items"]) =>
-  saved.items.length < MIN_ITEMS_BEFORE && items.length > MAX_NEW_ITEMS
+  isLogOpened({ itemsBefore: saved.items.length, newItems: items.length })
     ? []
     : items.filter(({ from, to }) => from <= 0 && to > 0);
 
