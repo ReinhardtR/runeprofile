@@ -2,7 +2,7 @@ import type { FakeSign } from "@runeprofile/runescape/bans";
 import { QUESTS, QuestState } from "@runeprofile/runescape/quests";
 import { getLevelXpThreshold } from "@runeprofile/runescape/xp";
 
-import type { Report } from "./progress.ts";
+import type { ProgressReport } from "./progress.ts";
 
 const MIN_SKILLS_SET_TO_99 = 10;
 const XP_AT_99 = getLevelXpThreshold(99);
@@ -17,7 +17,7 @@ const TEMPLE_OF_IKOV = questIdOf("Temple of Ikov");
 export const fakeSignOf = ({
   skills,
   quests,
-}: Pick<Report, "skills" | "quests">): FakeSign | null => {
+}: Pick<ProgressReport, "skills" | "quests">): FakeSign | null => {
   const setTo99 = Object.values(skills).filter((xp) => xp === XP_AT_99);
   if (setTo99.length >= MIN_SKILLS_SET_TO_99) return "skills_set_to_99";
 

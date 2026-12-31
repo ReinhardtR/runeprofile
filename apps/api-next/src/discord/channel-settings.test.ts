@@ -10,11 +10,11 @@ import {
 } from "@runeprofile/runescape/activity-filters";
 
 import {
+  addTypeToList,
   filterActivities,
-  listType,
+  parseSettings,
   removeFilter,
   setThreshold,
-  settingsOf,
 } from "./channel-settings.ts";
 
 const levelUp = (level: number): Activity => ({
@@ -156,9 +156,9 @@ describe("a channel gets", () => {
 
 describe("listing a type", () => {
   it("happens once", () => {
-    const { settings } = listType(settingsWith(), "maxed", "blocklist");
+    const { settings } = addTypeToList(settingsWith(), "maxed", "blocklist");
     assert.deepStrictEqual(settings, settingsWith({ types: ["maxed"] }));
-    assert.deepStrictEqual(listType(settings, "maxed", "blocklist"), {
+    assert.deepStrictEqual(addTypeToList(settings, "maxed", "blocklist"), {
       settings,
     });
   });
@@ -166,7 +166,7 @@ describe("listing a type", () => {
   it("the other way starts a new list, and says so", () => {
     const thresholds = { level_up: 50 };
     const blocked = settingsWith({ types: ["maxed", "level_up"], thresholds });
-    const { settings, notice } = listType(
+    const { settings, notice } = addTypeToList(
       blocked,
       "valuable_drop",
       "allowlist",
@@ -182,7 +182,11 @@ describe("listing a type", () => {
   });
 
   it("the other way says nothing when the list was empty", () => {
-    const { settings, notice } = listType(settingsWith(), "maxed", "allowlist");
+    const { settings, notice } = addTypeToList(
+      settingsWith(),
+      "maxed",
+      "allowlist",
+    );
     assert.strictEqual(settings.filters.mode, "allowlist");
     assert.isUndefined(notice);
   });
@@ -238,7 +242,7 @@ describe("saved settings", () => {
   it.effect("are read as they are", () =>
     Effect.gen(function* () {
       const settings = settingsWith({ thresholds: { level_up: 70 } });
-      assert.deepStrictEqual(yield* settingsOf(settings), settings);
+      assert.deepStrictEqual(yield* parseSettings(settings), settings);
     }),
   );
 
@@ -249,7 +253,7 @@ describe("saved settings", () => {
         thresholds: { level_up: 70 },
       });
       assert.deepStrictEqual(
-        yield* settingsOf({ version: 1, filters }),
+        yield* parseSettings({ version: 1, filters }),
         settingsWith({
           ...filters,
           thresholds: {
@@ -264,7 +268,10 @@ describe("saved settings", () => {
   for (const stored of [{ version: 99 }, null, "nonsense"]) {
     it.effect(`count as none when they are ${JSON.stringify(stored)}`, () =>
       Effect.gen(function* () {
-        assert.strictEqual(yield* settingsOf(stored), DEFAULT_CHANNEL_SETTINGS);
+        assert.strictEqual(
+          yield* parseSettings(stored),
+          DEFAULT_CHANNEL_SETTINGS,
+        );
       }),
     );
   }

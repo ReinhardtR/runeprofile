@@ -11,7 +11,7 @@ import {
 } from "@runeprofile/runescape/activity-filters";
 
 /** The defaults for a channel without settings, or with ones we can't read. */
-export const settingsOf = Effect.fnUntraced(function* (stored: unknown) {
+export const parseSettings = Effect.fnUntraced(function* (stored: unknown) {
   if (Predicate.isNullish(stored)) return DEFAULT_CHANNEL_SETTINGS;
   const settings = parseDiscordChannelSettings(stored);
   if (settings) return settings;
@@ -55,7 +55,7 @@ const withFilters = (
 });
 
 /** A channel has a list of what it wants or of what it doesn't, never both. */
-export const listType = (
+export const addTypeToList = (
   settings: DiscordChannelSettings,
   type: ActivityType,
   mode: ChannelActivityFilters["mode"],
@@ -86,7 +86,7 @@ export const setThreshold = (
     thresholds: { ...settings.filters.thresholds, [type]: threshold },
   });
 
-const unlistType = (
+const removeTypeFromList = (
   settings: DiscordChannelSettings,
   type: ActivityType,
 ): Change => {
@@ -113,7 +113,7 @@ export const removeFilter = (
   const isListed = kind !== "threshold" && types.includes(type);
   const hasThreshold = kind !== "list" && type in thresholds;
   if (!isListed && !hasThreshold) return null;
-  const change = isListed ? unlistType(settings, type) : { settings };
+  const change = isListed ? removeTypeFromList(settings, type) : { settings };
   return hasThreshold
     ? {
         ...change,

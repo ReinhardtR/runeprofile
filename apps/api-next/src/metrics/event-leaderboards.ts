@@ -26,7 +26,7 @@ export class EventLeaderboards extends Context.Service<
       /** None until the first time after the event started. */
       readonly counted: Option.Option<Counted>;
     }>;
-    readonly count: Effect.Effect<void>;
+    readonly recount: Effect.Effect<void>;
   }
 >()("runeprofile/EventLeaderboards") {
   static readonly layer = (event: FrontpageEvent | null) =>
@@ -36,21 +36,21 @@ export class EventLeaderboards extends Context.Service<
         if (event === null || !isFrontpageEventLive(event)) {
           return EventLeaderboards.of({
             get: Effect.succeed({ isLive: false, counted: Option.none() }),
-            count: Effect.void,
+            recount: Effect.void,
           });
         }
         const kv = yield* Kv;
         const queries = yield* MetricsSql.make;
         const { clogItemIds, purpleItemIds } = event;
 
-        const boardOf = (
+        const leaderboardOf = (
           places: ReadonlyArray<Place>,
-          name: Place["board"],
+          name: Place["leaderboard"],
           rankedBy: (place: Place) => number,
           itemIds: ReadonlyArray<number>,
         ) =>
           Array.sortWith(
-            places.filter(({ board }) => board === name),
+            places.filter(({ leaderboard }) => leaderboard === name),
             rankedBy,
             highestFirst,
           ).map((place) => ({
@@ -60,14 +60,14 @@ export class EventLeaderboards extends Context.Service<
             ),
           }));
 
-        const count = Effect.gen(function* () {
+        const recount = Effect.gen(function* () {
           const places = yield* queries.findBest({
             clogItemIds,
             purpleItemIds,
           });
           const counted: Counted = {
-            clog: boardOf(places, "clog", (p) => p.obtained, clogItemIds),
-            purples: boardOf(
+            clog: leaderboardOf(places, "clog", (p) => p.obtained, clogItemIds),
+            purples: leaderboardOf(
               places,
               "purples",
               (p) => p.quantity,
@@ -79,14 +79,14 @@ export class EventLeaderboards extends Context.Service<
           yield* kv.put(keyOf(event), Counted, counted, {
             expiresIn: "4 hours",
           });
-        }).pipe(Effect.orDie, Effect.withSpan("EventLeaderboards.count"));
+        }).pipe(Effect.orDie, Effect.withSpan("EventLeaderboards.recount"));
 
         return EventLeaderboards.of({
           get: kv.get(keyOf(event), Counted).pipe(
             Effect.orDie,
             Effect.map((counted) => ({ isLive: true, counted })),
           ),
-          count,
+          recount,
         });
       }),
     );

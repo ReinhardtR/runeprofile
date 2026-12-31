@@ -16,7 +16,7 @@ export const ON_HOLD = "infinity";
  */
 export const SOMEONE_ELSE = -1;
 
-const Claimed = Schema.Struct({
+const ClaimedCheck = Schema.Struct({
   id: AccountId,
   username: Schema.String,
   pendingUsername: Schema.NullOr(Schema.String),
@@ -35,7 +35,7 @@ const Claimed = Schema.Struct({
   /** How often in a row they weren't found, or `SOMEONE_ELSE`. */
   misses: Schema.Finite,
 });
-export interface Claimed extends Schema.Schema.Type<typeof Claimed> {}
+export interface ClaimedCheck extends Schema.Schema.Type<typeof ClaimedCheck> {}
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -51,7 +51,7 @@ export const make = Effect.gen(function* () {
   const claim = flow(
     SqlSchema.findOneOption({
       Request: Schema.Void,
-      Result: Claimed,
+      Result: ClaimedCheck,
       execute: () => sql`
         update hiscore_checks
         set next_check_at = now() + interval '15 minutes'

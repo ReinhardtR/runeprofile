@@ -31,10 +31,11 @@ interface Row {
   /** Null when we don't understand it. */
   readonly activity: Activity | null;
 }
-export type Known<A extends Row> = A & { readonly activity: Activity };
+export type KnownActivity<A extends Row> = A & { readonly activity: Activity };
 
-export const isKnown = <A extends Row>(row: A): row is Known<A> =>
-  row.activity !== null;
+export const hasKnownActivity = <A extends Row>(
+  row: A,
+): row is KnownActivity<A> => row.activity !== null;
 
 /** Reads a page of a feed, without what we don't understand. */
 export const readFeed = <A extends Row>(
@@ -53,4 +54,9 @@ export const readFeed = <A extends Row>(
         ...request,
       }),
     cursorOf: (row) => ({ id: row.id, at: timeOf(row) }),
-  }).pipe(Effect.map((page) => ({ ...page, rows: page.rows.filter(isKnown) })));
+  }).pipe(
+    Effect.map((page) => ({
+      ...page,
+      rows: page.rows.filter(hasKnownActivity),
+    })),
+  );

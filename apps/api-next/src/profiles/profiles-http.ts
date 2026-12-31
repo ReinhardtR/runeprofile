@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { AccountNotFound } from "@runeprofile/contract/site/errors";
-import { dropNameOf } from "@runeprofile/domain/activity-names";
+import { dropNameField } from "@runeprofile/domain/activity-names";
 
 import { Activities, type FeedItem } from "../activities/activities.ts";
 import { HiscoreChecks } from "../hiscores/hiscore-checks.ts";
@@ -26,7 +26,7 @@ const toActivities = ({ rows, nextCursor, hasMore }: Page<FeedItem>) => ({
     id,
     createdAt,
     ...activity,
-    ...dropNameOf(activity),
+    ...dropNameField(activity),
   })),
   nextCursor,
   hasMore,
@@ -93,7 +93,7 @@ export const ProfilesHttp = HttpApiBuilder.group(
 
       account: Effect.fnUntraced(function* ({ params: { id } }) {
         yield* addToLog({ account_id: id });
-        return yield* profiles.account(id);
+        return yield* profiles.accountInfo(id);
       }),
 
       accountActivities: Effect.fnUntraced(function* ({

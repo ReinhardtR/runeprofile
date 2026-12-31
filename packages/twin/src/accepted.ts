@@ -115,7 +115,7 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
 
   // Supporters
   {
-    reason: "What makes us purge a picture has a rate limit",
+    reason: "What makes us purge an image has a rate limit",
     path: /^POST \/customize\/(look|patreon\/disconnect)$/,
     what: /^rate limit: extra "CUSTOMIZE_RATE_LIMIT"/,
   },

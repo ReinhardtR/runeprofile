@@ -7,14 +7,14 @@ import {
 
 import type { Bucket } from "../platform/bucket.ts";
 
-export const pictureKey = (name: string) => `clan-images/${name}`;
+export const clanImageKey = (name: string) => `clan-images/${name}`;
 
 /** Nothing points to these, so it does no harm when they stay. */
-export const removePictures = (
+export const removeClanImages = (
   bucket: Bucket["Service"],
   names: ReadonlyArray<string | null | undefined>,
 ) => {
-  const keys = names.filter(Predicate.isNotNullish).map(pictureKey);
+  const keys = names.filter(Predicate.isNotNullish).map(clanImageKey);
   return Array.isReadonlyArrayNonEmpty(keys)
     ? Effect.ignore(bucket.remove(keys), {
         log: "Error",
@@ -55,10 +55,10 @@ const readJpegSize = (bytes: DataView) => {
 const readSize = { logo: readPngSize, banner: readJpegSize };
 
 /**
- * The website makes every picture the right type and size, so another one
+ * The website makes every image the right type and size, so another one
  * didn't come from there.
  */
-export const isOurs = (kind: ClanImageKind, bytes: Uint8Array) => {
+export const isValidClanImage = (kind: ClanImageKind, bytes: Uint8Array) => {
   const size = readSize[kind](
     new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength),
   );

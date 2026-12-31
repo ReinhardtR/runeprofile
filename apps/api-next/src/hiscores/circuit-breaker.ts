@@ -4,7 +4,7 @@ import { Effect, Ref, Semaphore } from "effect";
 export const MAX_FAILURES = 5;
 
 /**
- * Stops asking a site that is down. There are never more questions open than can
+ * Stops asking a site that is down. There are never more requests open than can
  * still fail, so nobody is asked after the last of them.
  */
 export const make = Effect.fnUntraced(function* (

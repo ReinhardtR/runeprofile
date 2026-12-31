@@ -47,7 +47,7 @@ export const make = Effect.gen(function* () {
   );
 
   /** The daily plan gives who was on hold a turn again. */
-  const settle = flow(
+  const forgetRaised = flow(
     SqlSchema.void({
       Request: AccountId,
       execute: (id) => sql`
@@ -151,7 +151,7 @@ export const make = Effect.gen(function* () {
     findKillMilestones,
     saveRaised,
     findRaisedFrom,
-    settle,
+    forgetRaised,
     saveKillReports,
     removeActivities,
     replaceXp,

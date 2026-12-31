@@ -21,7 +21,7 @@ import {
 
 import {
   PlayerActivity,
-  activitiesOf,
+  activitiesPage,
   activitiesParameters,
   activitiesQuery,
 } from "../activities/public-activities.ts";
@@ -411,7 +411,7 @@ export class PublicAccountsGroup extends HttpApiGroup.make("accounts")
     HttpApiEndpoint.get("activities", "/accounts/:username/activities", {
       params,
       query: activitiesQuery,
-      success: activitiesOf(PlayerActivity).annotate({
+      success: activitiesPage(PlayerActivity).annotate({
         identifier: "ActivitiesResponse",
       }),
       error,

@@ -6,7 +6,7 @@ import { insert } from "@runeprofile/database/testing";
 
 import { ClanPages } from "../clans/clan-pages.ts";
 import { Players } from "../players/players.ts";
-import { jpeg, png } from "../testing/pictures.ts";
+import { jpeg, png } from "../testing/images";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 import { TestLayer, World, makeSlow, sleep } from "../testing/world.ts";
@@ -41,8 +41,8 @@ const savePage = Effect.fnUntraced(function* (name: string) {
   );
 });
 
-/** Every picture that a page has, as the key of its file. */
-const pictures = Effect.gen(function* () {
+/** Every image that a page has, as the key of its file. */
+const images = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<{ readonly logo: string; readonly banner: string }>`
     select logo, banner from clan_pages
@@ -55,10 +55,10 @@ const pictures = Effect.gen(function* () {
 
 const assertNothingLeft = Effect.gen(function* () {
   const { files } = yield* World;
-  assert.sameMembers([...files.keys()], yield* pictures);
+  assert.sameMembers([...files.keys()], yield* images);
 });
 
-it.effect("two saves of one page leave no pictures, and tell us once", () =>
+it.effect("two saves of one page leave no images, and tell us once", () =>
   Effect.gen(function* () {
     const { news } = yield* World;
     yield* Effect.all(
@@ -67,7 +67,7 @@ it.effect("two saves of one page leave no pictures, and tell us once", () =>
         concurrency: "unbounded",
       },
     );
-    assert.lengthOf(yield* pictures, 2);
+    assert.lengthOf(yield* images, 2);
     yield* assertNothingLeft;
     assert.lengthOf(news, 1);
   }).pipe(withOwners),
@@ -80,19 +80,19 @@ it.effect("one Patreon can't get a page for two clans", () =>
       { concurrency: "unbounded" },
     );
     assert.lengthOf(exits.filter(Exit.isSuccess), 1);
-    assert.lengthOf(yield* pictures, 2);
+    assert.lengthOf(yield* images, 2);
     yield* assertNothingLeft;
   }).pipe(withOwners),
 );
 
-it.effect("a profile that is removed during a save leaves no pictures", () =>
+it.effect("a profile that is removed during a save leaves no images", () =>
   Effect.gen(function* () {
     const players = yield* Players;
     const saving = yield* Effect.forkChild(Effect.exit(savePage("First")));
     yield* sleep(200);
     yield* asRequest(players.remove(accountIdOf("First")));
     yield* Fiber.join(saving);
-    assert.deepStrictEqual(yield* pictures, []);
+    assert.deepStrictEqual(yield* images, []);
     yield* assertNothingLeft;
   }).pipe(withOwners),
 );

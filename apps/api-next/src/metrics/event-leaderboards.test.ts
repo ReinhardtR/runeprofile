@@ -49,7 +49,7 @@ const insertOwner = Effect.fnUntraced(function* (
 
 const countAndRead = Effect.gen(function* () {
   const eventLeaderboards = yield* EventLeaderboards;
-  yield* eventLeaderboards.count;
+  yield* eventLeaderboards.recount;
   const { answer } = yield* asRequest(eventLeaderboards.get);
   return yield* Effect.fromOption(answer.counted).pipe(Effect.orDie);
 });
@@ -104,9 +104,9 @@ describe("the leaderboards of the event", () => {
       yield* insertOwner("Late", { [BOW]: 1 }, "2026-11-02 00:00:00");
       yield* insertOwner("Zeroth", { [BOW]: 1 }, "2026-11-01 00:00:00");
       const { clog, purples } = yield* countAndRead;
-      for (const board of [clog, purples]) {
+      for (const leaderboard of [clog, purples]) {
         assert.deepStrictEqual(
-          board.map(({ username }) => username),
+          leaderboard.map(({ username }) => username),
           ["Zeroth", "Late"],
         );
       }
@@ -126,7 +126,7 @@ describe("the leaderboards of the event", () => {
     (event) =>
       Effect.gen(function* () {
         const eventLeaderboards = yield* EventLeaderboards;
-        yield* eventLeaderboards.count;
+        yield* eventLeaderboards.recount;
         const { answer } = yield* asRequest(eventLeaderboards.get);
         assert.deepStrictEqual(answer, {
           isLive: false,

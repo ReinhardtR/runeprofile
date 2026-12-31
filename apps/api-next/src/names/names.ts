@@ -22,7 +22,7 @@ import * as Transactions from "../platform/transactions.ts";
 import { progressKey } from "../syncs/progress-cache.ts";
 import { type Claimant, NameProof } from "./name-proof.ts";
 import * as NamesSql from "./names-sql.ts";
-import type { Claim, Holder, Move } from "./names-sql.ts";
+import type { Holder, Move, NameClaim } from "./names-sql.ts";
 
 export const isSameName = (a: string, b: string) =>
   a.toLowerCase() === b.toLowerCase();
@@ -32,7 +32,7 @@ const MAX_CHAIN = 10;
 /** Moving files takes time, and a cron has only so much of it. */
 const SWEEP_SIZE = 50;
 
-export interface Resolution {
+export interface NameDecision {
   readonly username: string;
   /** Their name in the game, when someone else keeps it for now. */
   readonly pendingUsername: string | null;
@@ -61,20 +61,20 @@ export class Names extends Context.Service<
      * Decides on the name of a player, and moves others for it. For a
      * transaction that has their account locked, and then saves the outcome.
      */
-    readonly resolve: (player: {
+    readonly decide: (player: {
       readonly id: AccountId;
       readonly current: string;
       readonly reported: string;
       /** Someone we have proof against, as they were at the time. */
       readonly evictable?: Holder;
-    }) => Effect.Effect<Resolution>;
+    }) => Effect.Effect<NameDecision>;
     /** Once the moves are saved, for what isn't in the database. */
-    readonly finish: (moves: ReadonlyArray<Move>) => Effect.Effect<void>;
+    readonly moveFiles: (moves: ReadonlyArray<Move>) => Effect.Effect<void>;
     /** Gives a name to who waits for it, and theirs to who waits for that. */
     readonly grantFreed: (name: string) => Effect.Effect<void>;
     /** Looks for proof, and takes the name with it. */
-    readonly prove: (
-      claim: Claim,
+    readonly takeWithProof: (
+      claim: NameClaim,
       claimant: Claimant,
       holder: Holder,
     ) => Effect.Effect<void>;
@@ -132,7 +132,7 @@ export class Names extends Context.Service<
         return null;
       });
 
-      const resolve = Effect.fn("Names.resolve")(function* ({
+      const decide = Effect.fn("Names.decide")(function* ({
         id,
         current,
         reported,
@@ -143,7 +143,7 @@ export class Names extends Context.Service<
         readonly reported: string;
         readonly evictable?: Holder;
       }) {
-        const granted: Resolution = {
+        const granted: NameDecision = {
           username: reported,
           pendingUsername: null,
           freedName: null,
@@ -159,7 +159,7 @@ export class Names extends Context.Service<
         });
         if (Option.isNone(holder)) return { ...granted, freedName };
 
-        const parked: Resolution = {
+        const parked: NameDecision = {
           ...granted,
           username: current,
           pendingUsername: reported,
@@ -191,27 +191,28 @@ export class Names extends Context.Service<
         return { ...granted, freedName: isCircle ? null : freedName, moves };
       });
 
-      const finish = Effect.fn("Names.finish")((moves: ReadonlyArray<Move>) =>
-        Effect.forEach(
-          moves,
-          ({ id, from, to }) =>
-            Effect.all(
-              [
-                // Otherwise their next sync thinks that they have the old
-                // name, and takes the files of who has it now.
-                Effect.ignoreCause(kv.remove(progressKey(id)), {
-                  log: "Error",
-                  message: "Forgetting progress failed",
-                }),
-                Effect.ignoreCause(models.rename(from, to), {
-                  log: "Error",
-                  message: "Renaming models failed",
-                }),
-              ],
-              { concurrency: "unbounded" },
-            ),
-          { discard: true },
-        ),
+      const moveFiles = Effect.fn("Names.moveFiles")(
+        (moves: ReadonlyArray<Move>) =>
+          Effect.forEach(
+            moves,
+            ({ id, from, to }) =>
+              Effect.all(
+                [
+                  // Otherwise their next sync thinks that they have the old
+                  // name, and takes the files of who has it now.
+                  Effect.ignoreCause(kv.remove(progressKey(id)), {
+                    log: "Error",
+                    message: "Forgetting progress failed",
+                  }),
+                  Effect.ignoreCause(models.rename(from, to), {
+                    log: "Error",
+                    message: "Renaming models failed",
+                  }),
+                ],
+                { concurrency: "unbounded" },
+              ),
+            { discard: true },
+          ),
       );
 
       const grantFreed = Effect.fn("Names.grantFreed")(
@@ -220,7 +221,7 @@ export class Names extends Context.Service<
           for (let step = 0; step < MAX_CHAIN; step++) {
             const granted = yield* queries.grant(name);
             if (Option.isNone(granted)) return;
-            yield* finish([granted.value]);
+            yield* moveFiles([granted.value]);
             name = granted.value.from;
             if (isPlaceholderUsername(name)) return;
           }
@@ -234,7 +235,7 @@ export class Names extends Context.Service<
 
       /** As if they synced again. Says if they got the name. */
       const settleClaim = Effect.fn("Names.settleClaim")(function* (
-        claim: Claim,
+        claim: NameClaim,
         evictable?: Holder,
       ) {
         const { id, username, pendingUsername } = claim;
@@ -242,19 +243,19 @@ export class Names extends Context.Service<
           Effect.gen(function* () {
             const isStillThere = yield* queries.lockClaim(claim);
             if (Option.isNone(isStillThere)) return null;
-            const resolution = yield* resolve({
+            const decision = yield* decide({
               id,
               current: username,
               reported: pendingUsername,
               ...(evictable && { evictable }),
             });
-            if (resolution.pendingUsername !== null) return null;
+            if (decision.pendingUsername !== null) return null;
             yield* queries.givePending(id);
-            return resolution;
+            return decision;
           }),
         );
         if (settled === null) return false;
-        yield* finish([
+        yield* moveFiles([
           ...settled.moves,
           { id, from: username, to: settled.username },
         ]);
@@ -262,8 +263,8 @@ export class Names extends Context.Service<
         return true;
       });
 
-      const prove = Effect.fn("Names.prove")(function* (
-        claim: Claim,
+      const takeWithProof = Effect.fn("Names.takeWithProof")(function* (
+        claim: NameClaim,
         claimant: Claimant,
         holder: Holder,
       ) {
@@ -285,7 +286,13 @@ export class Names extends Context.Service<
         });
       }).pipe(Effect.withSpan("Names.sweepStaleClaims"));
 
-      return Names.of({ resolve, finish, grantFreed, prove, sweepStaleClaims });
+      return Names.of({
+        decide,
+        moveFiles,
+        grantFreed,
+        takeWithProof,
+        sweepStaleClaims,
+      });
     }),
   );
 }

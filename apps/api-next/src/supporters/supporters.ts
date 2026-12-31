@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Option } from "effect";
 
 import type {
-  Connected,
+  ConnectPatreonResult,
   Customization,
 } from "@runeprofile/contract/site/customize";
 import {
@@ -22,7 +22,7 @@ import { ShareImages } from "../models/share-images.ts";
 import { Background } from "../platform/background.ts";
 import type { KvError } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
-import { Patreon, type Patron, type PatronNews } from "./patreon.ts";
+import { Patreon, type PatreonEvent, type Patron } from "./patreon.ts";
 import * as SupporterNews from "./supporter-news.ts";
 import * as SupportersSql from "./supporters-sql.ts";
 
@@ -41,23 +41,26 @@ export class Supporters extends Context.Service<
     readonly connect: (
       id: AccountId,
       patron: Patron,
-    ) => Effect.Effect<Connected, AccountNotFound>;
+    ) => Effect.Effect<ConnectPatreonResult, AccountNotFound>;
     /** The same, but takes it off the profile with this name for it. */
     readonly replace: (
       id: AccountId,
       userId: string,
       replaced: string,
-    ) => Effect.Effect<Connected, PatreonStateMismatch | AccountNotFound>;
+    ) => Effect.Effect<
+      ConnectPatreonResult,
+      PatreonStateMismatch | AccountNotFound
+    >;
     readonly disconnect: (
       id: AccountId,
     ) => Effect.Effect<Customization, AccountNotFound>;
     /** Whether it changed anything here. */
-    readonly hear: (news: PatronNews) => Effect.Effect<boolean>;
+    readonly applyEvent: (event: PatreonEvent) => Effect.Effect<boolean>;
     /**
-     * Compares every profile to Patreon, for when we missed news. Trouble there
+     * Compares every profile to Patreon, for when we missed an event. Trouble there
      * never takes away what someone has.
      */
-    readonly check: Effect.Effect<void, PatreonError | KvError>;
+    readonly compareWithPatreon: Effect.Effect<void, PatreonError | KvError>;
   }
 >()("runeprofile/Supporters") {
   static readonly layer = Layer.effect(
@@ -112,7 +115,7 @@ export class Supporters extends Context.Service<
         accountId: AccountId,
         userId: string,
         tier: SupportTier | null,
-        others: ReadonlyArray<SupportersSql.Other>,
+        others: ReadonlyArray<SupportersSql.PatreonProfile>,
       ) {
         const own = yield* queries.findOwn(accountId);
         // Deleted while Patreon was answering.
@@ -127,7 +130,7 @@ export class Supporters extends Context.Service<
       });
 
       const askWhichToReplace = (
-        others: ReadonlyArray<SupportersSql.Other>,
+        others: ReadonlyArray<SupportersSql.PatreonProfile>,
       ) => ({
         replaceOneOf: others.map(({ username }) => username),
         isNew: false,
@@ -139,7 +142,7 @@ export class Supporters extends Context.Service<
         {
           replaceOneOf,
           isNew,
-        }: Omit<Connected, "customization"> & {
+        }: Omit<ConnectPatreonResult, "customization"> & {
           readonly isNew: boolean;
         },
       ) {
@@ -147,21 +150,27 @@ export class Supporters extends Context.Service<
         if (isNew) {
           const { username, patreon } = changed;
           const tier = patreon?.tier ?? null;
-          yield* supporterNews.connected({ accountId, username, userId, tier });
+          yield* supporterNews.patreonConnected({
+            accountId,
+            username,
+            userId,
+            tier,
+          });
         }
         return { customization: changed, replaceOneOf };
       });
 
-      const tellWhoBegan = (
+      const tellOfNewSupporters = (
         userId: string,
         tier: SupportTier | null,
-        profiles: ReadonlyArray<SupportersSql.Began>,
+        profiles: ReadonlyArray<SupportersSql.NewSupporter>,
       ) =>
         tier === null
           ? Effect.void
           : Effect.forEach(
               profiles,
-              (profile) => supporterNews.began({ ...profile, userId, tier }),
+              (profile) =>
+                supporterNews.newSupporter({ ...profile, userId, tier }),
               { discard: true },
             );
 
@@ -169,20 +178,23 @@ export class Supporters extends Context.Service<
         accountId: AccountId,
         { userId, tier }: Patron,
       ) {
-        const { began, ...outcome } = yield* transaction(
+        const { newSupporters, ...outcome } = yield* transaction(
           Effect.gen(function* () {
             yield* queries.lockPatreon(userId);
             // Its other profiles too, as nothing we have is newer.
-            const { began } = yield* queries.setTier({ userId, tier });
-            const others = yield* queries.findOthers({ accountId, userId });
+            const { newSupporters } = yield* queries.setTier({ userId, tier });
+            const others = yield* queries.findOtherProfiles({
+              accountId,
+              userId,
+            });
             const outcome =
               others.length < MAX_PATREON_PROFILES
                 ? yield* putPatreonOn(accountId, userId, tier, others)
                 : askWhichToReplace(others);
-            return { ...outcome, began };
+            return { ...outcome, newSupporters };
           }),
         );
-        yield* tellWhoBegan(userId, tier, began);
+        yield* tellOfNewSupporters(userId, tier, newSupporters);
         return yield* showOutcome(accountId, userId, outcome);
       });
 
@@ -194,7 +206,10 @@ export class Supporters extends Context.Service<
         const { replaced, ...outcome } = yield* transaction(
           Effect.gen(function* () {
             yield* queries.lockPatreon(userId);
-            const others = yield* queries.findOthers({ accountId, userId });
+            const others = yield* queries.findOtherProfiles({
+              accountId,
+              userId,
+            });
             const [first] = others;
             // Taken off all of them meanwhile, so we can't know the tier.
             if (first === undefined) return yield* new PatreonStateMismatch();
@@ -237,26 +252,28 @@ export class Supporters extends Context.Service<
         change: Parameters<typeof queries.setTier>[0],
       ) {
         const { userId, tier } = change;
-        const { isChanged, began } = yield* transaction(
+        const { isChanged, newSupporters } = yield* transaction(
           Effect.andThen(queries.lockPatreon(userId), queries.setTier(change)),
         );
-        yield* tellWhoBegan(userId, tier, began);
+        yield* tellOfNewSupporters(userId, tier, newSupporters);
         return isChanged;
       });
 
-      const hear = Effect.fn("Supporters.hear")(function* (news: PatronNews) {
-        const { userId, tier, isNew } = news;
+      const applyEvent = Effect.fn("Supporters.applyEvent")(function* (
+        event: PatreonEvent,
+      ) {
+        const { userId, tier, isNew } = event;
         const isChanged = yield* setTier({ userId, tier });
-        if (isNew) yield* supporterNews.joined(news);
+        if (isNew) yield* supporterNews.newMember(event);
         return isChanged;
       });
 
-      const check = Effect.gen(function* () {
+      const compareWithPatreon = Effect.gen(function* () {
         if (!patreon.isSetUp) return;
         // First, so nobody who connects meanwhile is judged by a list from
         // before they were a member.
         const connected = yield* queries.findConnected();
-        const members = yield* patreon.members;
+        const members = yield* patreon.allPatrons;
         const changes = yield* Effect.forEach(
           connected.flatMap(({ userId, tier: from }) => {
             const tier = members.get(userId) ?? null;
@@ -269,7 +286,7 @@ export class Supporters extends Context.Service<
           connected: connected.length,
           changed: changes.filter(Boolean).length,
         });
-      }).pipe(Effect.withSpan("Supporters.check"));
+      }).pipe(Effect.withSpan("Supporters.compareWithPatreon"));
 
       return Supporters.of({
         customization,
@@ -277,8 +294,8 @@ export class Supporters extends Context.Service<
         connect,
         replace,
         disconnect,
-        hear,
-        check,
+        applyEvent,
+        compareWithPatreon,
       });
     }),
   );

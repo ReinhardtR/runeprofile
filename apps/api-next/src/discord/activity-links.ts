@@ -7,7 +7,7 @@ import {
 } from "@runeprofile/runescape/collection-log";
 import { getCombatAchievementTaskByIndex } from "@runeprofile/runescape/combat-achievements";
 
-export const itemNameOf = (itemId: number) =>
+export const itemLabelOf = (itemId: number) =>
   droppedItemNameOf(itemId) ?? `Unknown Item (${itemId})`;
 
 export const itemIconOf = (itemId: number) =>

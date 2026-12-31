@@ -17,7 +17,7 @@ export class InvalidSignature extends Schema.TaggedError<InvalidSignature>()(
 /** For Patreon itself: when a membership starts, changes or ends. */
 export class PatreonGroup extends HttpApiGroup.make("patreon").add(
   // Many times what Patreon sends.
-  HttpApiEndpoint.post("hear", "/patreon/webhook", {
+  HttpApiEndpoint.post("webhook", "/patreon/webhook", {
     success: Schema.Struct({ message: Schema.tag("Received") }),
     error: [withCode(InvalidSignature), withCode(PatreonError)],
   }).annotate(HttpIncomingMessage.MaxBodySize, ByteSize.kibibytes(128)),

@@ -4,10 +4,10 @@ import { SqlClient } from "effect/sql";
 import type { AccountId } from "@runeprofile/domain/account";
 import {
   type BossProgress,
-  highestOf,
+  highestKillCountsOf,
 } from "@runeprofile/domain/boss-progress";
 import type { HistoryMonth } from "@runeprofile/domain/gains";
-import { until, withDay } from "@runeprofile/domain/history";
+import { monthUntil, monthWithDay } from "@runeprofile/domain/history";
 import type { Progress } from "@runeprofile/domain/progress";
 import { getMetricTotals } from "@runeprofile/runescape/history-metrics";
 
@@ -43,12 +43,12 @@ export class History extends Context.Service<
       skills: Progress["skills"],
     ) => Effect.Effect<void>;
     /** The last month up to and including a day, if we knew anything then. */
-    readonly until: (
+    readonly lastMonthUntil: (
       id: AccountId,
       day: string,
     ) => Effect.Effect<Option.Option<HistoryMonth>>;
-    /** Forgets what came after a day, and gives what is left like `until`. */
-    readonly goBackTo: (
+    /** Forgets what came after a day, and gives the last month of what is left. */
+    readonly forgetAfter: (
       id: AccountId,
       day: string,
     ) => Effect.Effect<Option.Option<HistoryMonth>>;
@@ -66,32 +66,32 @@ export class History extends Context.Service<
         skills: Progress["skills"],
       ) {
         const last = yield* queries.findLastMonth(id);
-        const month = withDay(Option.getOrNull(last), {
+        const month = monthWithDay(Option.getOrNull(last), {
           day: totalsDay,
           totals: getMetricTotals({
             skills: [...skills],
-            killCounts: highestOf(bosses),
+            killCounts: highestKillCountsOf(bosses),
           }),
         });
         if (month) yield* queries.saveMonth({ accountId: id, ...month });
         yield* queries.setTotalsDay({ id, day: today });
       });
 
-      const untilDay = Effect.fn("History.until")(function* (
+      const lastMonthUntil = Effect.fn("History.lastMonthUntil")(function* (
         id: AccountId,
         day: string,
       ) {
         const month = yield* queries.findMonthOf({ id, day });
-        return Option.map(month, (month) => until(month, day)).pipe(
+        return Option.map(month, (month) => monthUntil(month, day)).pipe(
           Option.filter(({ days }) => days.length > 0),
         );
       });
 
-      const goBackTo = Effect.fn("History.goBackTo")(function* (
+      const forgetAfter = Effect.fn("History.forgetAfter")(function* (
         id: AccountId,
         day: string,
       ) {
-        const last = yield* untilDay(id, day);
+        const last = yield* lastMonthUntil(id, day);
         yield* queries.removeMonthsAfter({
           id,
           month: Option.isSome(last) ? last.value.month : "-infinity",
@@ -125,8 +125,8 @@ export class History extends Context.Service<
             }
           },
         ),
-        until: untilDay,
-        goBackTo,
+        lastMonthUntil,
+        forgetAfter,
       });
     }),
   );

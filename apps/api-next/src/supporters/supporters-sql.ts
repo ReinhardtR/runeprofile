@@ -32,18 +32,21 @@ export const patreonConnection = (sql: SqlClient.SqlClient) => sql`(
   where mine.account_id = accounts.id and mine.patreon_user_id is not null
 )`;
 
-const Other = Schema.Struct({
+const PatreonProfile = Schema.Struct({
   accountId: AccountId,
   username: Schema.String,
   tier: Schema.NullOr(SupportTier),
   /** Whether their clan page is the one that this Patreon covers. */
   hasClanPage: Schema.Boolean,
 });
-export type Other = typeof Other.Type;
+export type PatreonProfile = typeof PatreonProfile.Type;
 
 /** A profile that a Patreon gave perks, which it hadn't before. */
-const Began = Schema.Struct({ accountId: AccountId, username: Schema.String });
-export type Began = typeof Began.Type;
+const NewSupporter = Schema.Struct({
+  accountId: AccountId,
+  username: Schema.String,
+});
+export type NewSupporter = typeof NewSupporter.Type;
 
 const Tier = Schema.Struct({
   userId: Schema.String,
@@ -105,10 +108,10 @@ export const make = Effect.gen(function* () {
   );
 
   /** The other profiles of a Patreon, by name. */
-  const findOthers = flow(
+  const findOtherProfiles = flow(
     SqlSchema.findAll({
       Request: Schema.Struct({ accountId: AccountId, userId: Schema.String }),
-      Result: Other,
+      Result: PatreonProfile,
       execute: ({ accountId, userId }) => sql`
         select
           account_id,
@@ -209,7 +212,7 @@ export const make = Effect.gen(function* () {
       }),
       Result: Schema.Struct({
         isChanged: Schema.Boolean,
-        began: Schema.Array(Began),
+        newSupporters: Schema.Array(NewSupporter),
       }),
       execute: ({ userId, tier, from }) => sql`
         with changed as (
@@ -229,7 +232,7 @@ export const make = Effect.gen(function* () {
               'username', username
             )
             from changed where tier_before is null
-          ) as began
+          ) as new_supporters
       `,
     }),
     Effect.orDie,
@@ -252,7 +255,7 @@ export const make = Effect.gen(function* () {
     find,
     saveLook,
     lockPatreon,
-    findOthers,
+    findOtherProfiles,
     findOwn,
     connect,
     disconnect,

@@ -14,12 +14,12 @@ import { getQuestById } from "@runeprofile/runescape/quests";
 
 import {
   itemIconOf,
-  itemNameOf,
+  itemLabelOf,
   itemOfBoss,
   linkTo,
 } from "./activity-links.ts";
 import { isPublicBot } from "./discord-bot.ts";
-import { withCommas } from "./numbers.ts";
+import { withCommas } from "./with-commas.ts";
 
 /** Emojis belong to a bot, so each has its own. By account type. */
 const EMOJIS: { readonly [accountType: number]: string } = {
@@ -66,21 +66,21 @@ const RED = 0xef4444;
 const GOLD = 0xffd700;
 const PINK = 0xff006e;
 
-const contentOf = Activity.match({
+const embedContentOf = Activity.match({
   new_item_obtained: ({ data: { itemId } }) => ({
-    description: `**${itemNameOf(itemId)}**`,
+    description: `**${itemLabelOf(itemId)}**`,
     icon: itemIconOf(itemId),
     footer: "Collection Log",
     color: GREEN,
   }),
   pet_obtained: ({ data: { itemId, count } }) => ({
-    description: `**${itemNameOf(itemId)}**${count > 1 ? ` (duplicate, x${count})` : ""}`,
+    description: `**${itemLabelOf(itemId)}**${count > 1 ? ` (duplicate, x${count})` : ""}`,
     icon: itemIconOf(itemId),
     footer: "Pet",
     color: 0x4ade80,
   }),
   valuable_drop: ({ data: { itemId, value } }) => ({
-    description: `**${itemNameOf(itemId)}** (${withCommas(value)} gp)`,
+    description: `**${itemLabelOf(itemId)}** (${withCommas(value)} gp)`,
     icon: itemIconOf(itemId),
     footer: "Valuable Drop",
     color: value >= 10_000_000 ? PINK : GOLD,
@@ -158,14 +158,14 @@ export interface Embed {
   readonly color: number;
 }
 
-export interface Player {
+export interface ActivityOwner {
   readonly username: string;
   readonly accountType: AccountType | undefined;
 }
 
 export const embedOf = (
   applicationId: string,
-  { username, accountType }: Player,
+  { username, accountType }: ActivityOwner,
   activity: Activity,
   /** Discord shows embeds with the same link as one, so this makes it unique. */
   index: number,
@@ -173,7 +173,7 @@ export const embedOf = (
   const emojis = isPublicBot(applicationId) ? EMOJIS : DEVELOPMENT_EMOJIS;
   const emoji = accountType && emojis[accountType.id];
   const url = linkTo(username, activity);
-  const { description, icon, footer, color } = contentOf(activity);
+  const { description, icon, footer, color } = embedContentOf(activity);
   return {
     title: emoji ? `${emoji} ${username}` : username,
     url: index === 0 ? url : `${url}${url.includes("?") ? "&" : "?"}n=${index}`,

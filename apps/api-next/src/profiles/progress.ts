@@ -4,7 +4,7 @@ import type {
   LoggedItems,
   Progress,
 } from "@runeprofile/contract/site/profiles";
-import { dropNameOf } from "@runeprofile/domain/activity-names";
+import { dropNameField } from "@runeprofile/domain/activity-names";
 import {
   gainsOf,
   storedTotalsOf,
@@ -79,6 +79,6 @@ export const progressOf = (row: ProgressRow, now: DateTime.Utc): Progress => ({
   ...gainsOf(row.months, storedTotalsOf(row)),
   collectionLog: groupLoggedItems(itemsOf(row.items), row.createdAt),
   events: row.events.flatMap(({ day, activity }) =>
-    activity ? [{ ...activity, day, ...dropNameOf(activity) }] : [],
+    activity ? [{ ...activity, day, ...dropNameField(activity) }] : [],
   ),
 });

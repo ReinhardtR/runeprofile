@@ -11,8 +11,8 @@ import { Twin } from "../twin.ts";
 const PATRON = "twin-patron";
 const { supporterTier, clanTier } = PATREON;
 
-const news = (
-  event: string,
+const eventOf = (
+  type: string,
   userId: string,
   tiers: ReadonlyArray<string>,
 ): Request & { readonly body: string } => {
@@ -20,7 +20,7 @@ const news = (
   return {
     method: "POST",
     path: "/patreon/webhook",
-    headers: signLikePatreon(body, event),
+    headers: signLikePatreon(body, type),
     body,
   };
 };
@@ -31,7 +31,7 @@ const webhook = Effect.gen(function* () {
   const profile = `/profiles/${encodeURIComponent(player.username)}`;
   yield* twin.send(
     "someone we don't know",
-    news("members:pledge:create", "someone-else", [supporterTier]),
+    eventOf("members:pledge:create", "someone-else", [supporterTier]),
   );
   yield* twin.arrange(
     (sql) => sql`
@@ -42,22 +42,25 @@ const webhook = Effect.gen(function* () {
   );
   yield* twin.send(
     "new member",
-    news("members:pledge:create", PATRON, [supporterTier]),
+    eventOf("members:pledge:create", PATRON, [supporterTier]),
   );
   yield* twin.get("profile", profile);
-  yield* twin.send("other tier", news("members:update", PATRON, [clanTier]));
-  yield* twin.send("the same", news("members:update", PATRON, [clanTier]));
-  yield* twin.send("no tier", news("members:pledge:delete", PATRON, []));
-  yield* twin.send("back", news("members:pledge:update", PATRON, [clanTier]));
-  yield* twin.send("gone", news("members:delete", PATRON, [clanTier]));
-  yield* twin.send("something else", news("posts:publish", PATRON, []));
+  yield* twin.send("other tier", eventOf("members:update", PATRON, [clanTier]));
+  yield* twin.send("the same", eventOf("members:update", PATRON, [clanTier]));
+  yield* twin.send("no tier", eventOf("members:pledge:delete", PATRON, []));
+  yield* twin.send(
+    "back",
+    eventOf("members:pledge:update", PATRON, [clanTier]),
+  );
+  yield* twin.send("gone", eventOf("members:delete", PATRON, [clanTier]));
+  yield* twin.send("something else", eventOf("posts:publish", PATRON, []));
   yield* twin.later("2 minutes");
   yield* twin.get("profile", profile);
 });
 
 const notFromPatreon = Effect.gen(function* () {
   const twin = yield* Twin;
-  const real = news("members:update", PATRON, [clanTier]);
+  const real = eventOf("members:update", PATRON, [clanTier]);
   yield* twin.send("unsigned", { ...real, headers: {} }, { status: 401 });
   yield* twin.send(
     "changed on the way",
@@ -87,17 +90,17 @@ const strange = Effect.gen(function* () {
   );
   yield* twin.send(
     "both tiers, on two profiles",
-    news("members:update", PATRON, [supporterTier, clanTier]),
+    eventOf("members:update", PATRON, [supporterTier, clanTier]),
   );
   yield* twin.sendTogether("the same twice at once", one.id, [
-    news("members:pledge:create", PATRON, [supporterTier]),
-    news("members:pledge:create", PATRON, [supporterTier]),
+    eventOf("members:pledge:create", PATRON, [supporterTier]),
+    eventOf("members:pledge:create", PATRON, [supporterTier]),
   ]);
   yield* twin.send(
     "a tier that isn't ours",
-    news("members:update", PATRON, ["1"]),
+    eventOf("members:update", PATRON, ["1"]),
   );
-  yield* twin.send("a new free member", news("members:create", "new", []));
+  yield* twin.send("a new free member", eventOf("members:create", "new", []));
 
   const { relationships } = patron(PATRON, [clanTier]);
   const send = (what: string, data: unknown, status = 200) =>
@@ -122,7 +125,7 @@ const strange = Effect.gen(function* () {
   yield* twin.send("not JSON", signed("{"), { status: 500 });
   yield* twin.send("nothing", signed(""), { status: 500 });
 
-  const real = news("members:update", PATRON, [clanTier]);
+  const real = eventOf("members:update", PATRON, [clanTier]);
   const signature = real.headers?.["x-patreon-signature"] ?? "";
   const event = { "x-patreon-event": "members:update" };
   yield* twin.send("no event", {
@@ -141,5 +144,5 @@ const strange = Effect.gen(function* () {
 export const patreon: Area = {
   "a membership from start to end": webhook,
   "not from Patreon": notFromPatreon,
-  "news that is strange": strange,
+  "events that are strange": strange,
 };

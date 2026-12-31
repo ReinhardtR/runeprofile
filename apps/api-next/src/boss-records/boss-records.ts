@@ -22,7 +22,7 @@ import {
   withKillReport,
   withReported,
 } from "@runeprofile/domain/boss-progress";
-import { isOnHiscores } from "@runeprofile/domain/hiscores";
+import { isEntryOf } from "@runeprofile/domain/hiscores";
 import type { Numbers } from "@runeprofile/domain/progress";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
 import { getHiscoreBossKillCounts } from "@runeprofile/runescape/kc-milestones";
@@ -41,7 +41,7 @@ import * as BossRecordsSql from "./boss-records-sql.ts";
 /** Once: posting what this finds has to fit in the 30 seconds after an answer. */
 const RETRY = { times: 1, schedule: Schedule.spaced("2 seconds") };
 
-interface Reported {
+interface ReportedRecords {
   readonly killCounts: Numbers;
   readonly personalBests: Numbers;
 }
@@ -54,7 +54,7 @@ export class BossRecords extends Context.Service<
   {
     readonly report: (
       id: AccountId,
-      reported: Reported,
+      reported: ReportedRecords,
     ) => Effect.Effect<void, Banned | AccountNotFound>;
     /**
      * Saves what is new, and gives their records after it. For a transaction
@@ -62,7 +62,7 @@ export class BossRecords extends Context.Service<
      */
     readonly add: (
       player: Owner,
-      reported: Reported,
+      reported: ReportedRecords,
       options: { readonly isResync: boolean },
     ) => Effect.Effect<{
       readonly bosses: BossProgress | null;
@@ -72,7 +72,7 @@ export class BossRecords extends Context.Service<
      * Looks up someone whose plugin doesn't count kills. Gives the milestones
      * that they passed. Takes seconds.
      */
-    readonly lookUp: (player: {
+    readonly raiseFromHiscores: (player: {
       readonly id: AccountId;
       readonly username: string;
       readonly accountType: number;
@@ -87,7 +87,7 @@ export class BossRecords extends Context.Service<
     Effect.gen(function* () {
       const transaction = yield* Transactions.make;
       const queries = yield* BossRecordsSql.make;
-      const gainsQueries = yield* HiscoreGainsSql.make;
+      const hiscoreGainsQueries = yield* HiscoreGainsSql.make;
       const players = yield* Players;
       const activities = yield* Activities;
       const history = yield* History;
@@ -112,7 +112,7 @@ export class BossRecords extends Context.Service<
       const add = Effect.fn("BossRecords.add")(
         (
           player: Owner,
-          reported: Reported,
+          reported: ReportedRecords,
           options: { readonly isResync: boolean },
         ) => saveChange(player, withReported(player.bosses, reported, options)),
       );
@@ -123,12 +123,12 @@ export class BossRecords extends Context.Service<
        */
       const keepReport = Effect.fnUntraced(function* (
         { id, bosses, hiscores }: LockedPlayer,
-        { killCounts }: Reported,
+        { killCounts }: ReportedRecords,
       ) {
         if (hiscores === null || hiscores.raisedFrom === null) return;
         const newKills = newKillsIn(bosses, killCounts);
         if (Record.isEmptyRecord(newKills)) return;
-        yield* gainsQueries.saveKillReports({
+        yield* hiscoreGainsQueries.saveKillReports({
           accountId: id,
           reports: withKillReport(hiscores.killReports ?? [], {
             at: DateTime.formatIso(yield* DateTime.now),
@@ -139,7 +139,7 @@ export class BossRecords extends Context.Service<
 
       const report = Effect.fn("BossRecords.report")(function* (
         id: AccountId,
-        reported: Reported,
+        reported: ReportedRecords,
       ) {
         const { player, milestones } = yield* transaction(
           Effect.gen(function* () {
@@ -184,48 +184,51 @@ export class BossRecords extends Context.Service<
         return milestones;
       });
 
-      const lookUp = Effect.fn("BossRecords.lookUp")(function* (player: {
-        readonly id: AccountId;
-        readonly username: string;
-        readonly accountType: number;
-        readonly skills: Numbers;
-        readonly killCounts: ReadonlyArray<Numbers>;
-      }) {
-        if (player.killCounts.some(hasPluginKillCounts)) return [];
-        const key = `hiscore-check:${player.id}`;
-        if (yield* kv.isMarked(key)) return [];
+      const raiseFromHiscores = Effect.fn("BossRecords.raiseFromHiscores")(
+        function* (player: {
+          readonly id: AccountId;
+          readonly username: string;
+          readonly accountType: number;
+          readonly skills: Numbers;
+          readonly killCounts: ReadonlyArray<Numbers>;
+        }) {
+          if (player.killCounts.some(hasPluginKillCounts)) return [];
+          const key = `hiscore-check:${player.id}`;
+          if (yield* kv.isMarked(key)) return [];
 
-        const entry = yield* hiscores
-          .find(
-            player.username,
-            getHiscoreLeaderboardForAccountType(player.accountType),
-          )
-          .pipe(
-            Effect.retry(RETRY),
-            Effect.catchTag("SiteUnavailable", () =>
-              // They sync often, which doesn't help a site that is down.
-              Effect.as(
-                kv.mark(key, "unavailable", { expiresIn: "5 minutes" }),
-                null,
+          const entry = yield* hiscores
+            .find(
+              player.username,
+              getHiscoreLeaderboardForAccountType(player.accountType),
+            )
+            .pipe(
+              Effect.retry(RETRY),
+              Effect.catchTag("SiteUnavailable", () =>
+                // They sync often, which doesn't help a site that is down.
+                Effect.as(
+                  kv.mark(key, "unavailable", { expiresIn: "5 minutes" }),
+                  null,
+                ),
               ),
-            ),
+            );
+          if (entry === null) return [];
+          if (Option.isNone(entry)) {
+            yield* kv.mark(key, "unranked", { expiresIn: "1 hour" });
+            return [];
+          }
+          // Someone else can have the name, or they are behind.
+          if (!isEntryOf(entry.value, player.skills)) return [];
+          return yield* transaction(
+            raiseKillCounts(player.id, getHiscoreBossKillCounts(entry.value)),
+          ).pipe(
+            // They can be gone by now.
+            Effect.catchTag("AccountNotFound", () => Effect.succeed([])),
           );
-        if (entry === null) return [];
-        if (Option.isNone(entry)) {
-          yield* kv.mark(key, "unranked", { expiresIn: "1 hour" });
-          return [];
-        }
-        // Someone else can have the name, or they are behind.
-        if (!isOnHiscores(entry.value, player.skills)) return [];
-        return yield* transaction(
-          raiseKillCounts(player.id, getHiscoreBossKillCounts(entry.value)),
-        ).pipe(
-          // They can be gone by now.
-          Effect.catchTag("AccountNotFound", () => Effect.succeed([])),
-        );
-      }, Effect.orDie);
+        },
+        Effect.orDie,
+      );
 
-      return BossRecords.of({ report, add, lookUp });
+      return BossRecords.of({ report, add, raiseFromHiscores });
     }),
   );
 }

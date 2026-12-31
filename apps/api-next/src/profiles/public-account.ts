@@ -31,7 +31,7 @@ import {
   getXPUntilNextLevel,
 } from "@runeprofile/runescape/xp";
 
-import { readLog } from "./collection-log.ts";
+import { publicLogOf } from "./collection-log.ts";
 import { combatAccountOf } from "./profile.ts";
 import type { PlayerRow } from "./profiles-sql.ts";
 import type { AccountSummary, FullProfile } from "./public-accounts-api.ts";
@@ -195,7 +195,7 @@ export const fullProfileOf = (row: PlayerRow): FullProfile => ({
   ...accountOf(row),
   skills: allSkillsOf(row.xp),
   quests: allQuestsOf(row.quests),
-  collectionLog: readLog(row).all(),
+  collectionLog: publicLogOf(row).all(),
   achievementDiaries: allDiariesOf(row.diaries),
   personalBests: personalBestsOf(row.records),
   personalBestTables: personalBestTablesOf(row.records),

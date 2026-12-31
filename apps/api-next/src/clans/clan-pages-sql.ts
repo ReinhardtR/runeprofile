@@ -35,7 +35,7 @@ const Editor = Schema.Struct({
 });
 export type Editor = typeof Editor.Type;
 
-/** Without the pictures that stay as they are. */
+/** Without the images that stay as they are. */
 const Change = Schema.Struct({
   clanName: Schema.String,
   links: Schema.fromJsonString(ClanLinks),

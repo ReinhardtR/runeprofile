@@ -1,18 +1,18 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { itemNameOf, linkTo } from "./activity-links.ts";
+import { itemLabelOf, linkTo } from "./activity-links.ts";
 
 const TWISTED_BOW = 20997;
 
 describe("the name of an item", () => {
   it("is there for charged and upgraded gear, which nobody can trade", () => {
-    assert.strictEqual(itemNameOf(22325), "Scythe of Vitur");
-    assert.strictEqual(itemNameOf(11773), "Berserker ring (i)");
-    assert.strictEqual(itemNameOf(22550), "Craw's bow");
+    assert.strictEqual(itemLabelOf(22325), "Scythe of Vitur");
+    assert.strictEqual(itemLabelOf(11773), "Berserker ring (i)");
+    assert.strictEqual(itemLabelOf(22550), "Craw's bow");
   });
 
   it("is its id when we don't know it", () => {
-    assert.strictEqual(itemNameOf(999_999), "Unknown Item (999999)");
+    assert.strictEqual(itemLabelOf(999_999), "Unknown Item (999999)");
   });
 });
 

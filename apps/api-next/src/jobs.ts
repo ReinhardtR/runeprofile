@@ -38,7 +38,10 @@ export const JOBS: Jobs<
     },
     {
       what: "Checking who supports us",
-      run: Effect.flatMap(Supporters, (supporters) => supporters.check).pipe(
+      run: Effect.flatMap(
+        Supporters,
+        (supporters) => supporters.compareWithPatreon,
+      ).pipe(
         // A cron gets 15 minutes for all of it.
         Effect.timeout("10 minutes"),
         Effect.orDie,
@@ -54,7 +57,10 @@ export const JOBS: Jobs<
   "0 * * * *": [
     {
       what: "Counting the event's leaderboards",
-      run: Effect.flatMap(EventLeaderboards, (boards) => boards.count),
+      run: Effect.flatMap(
+        EventLeaderboards,
+        (eventLeaderboards) => eventLeaderboards.recount,
+      ),
     },
   ],
   "* * * * *": [

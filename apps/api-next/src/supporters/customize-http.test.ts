@@ -7,7 +7,7 @@ import { Postgres, insert } from "@runeprofile/database/testing";
 
 import * as App from "../app.ts";
 import { envOf, patreonNews, standIn } from "../recordings/testing/world.ts";
-import { png } from "../testing/pictures.ts";
+import { png } from "../testing/images";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 
 interface Answer {
@@ -289,15 +289,15 @@ describe("connecting Patreon", () => {
       // The same player, who logged in once more somewhere else.
       const other = yield* logIn("Carol");
       assert.deepStrictEqual(codeOf(yield* replace(other, "Carol")), refused);
-      const choice = "__Host-patreon-choice";
-      other.cookies.set(choice, carol.cookies.get(choice) ?? "");
+      const replaceToken = "__Host-patreon-choice";
+      other.cookies.set(replaceToken, carol.cookies.get(replaceToken) ?? "");
       assert.deepStrictEqual(codeOf(yield* replace(other, "Carol")), refused);
       assert.deepStrictEqual(yield* patreons, ["Alice", "Bob"]);
 
       const { body: done } = yield* replace(carol, "Carol");
       assert.isNull(done.replaceOneOf);
       assert.deepStrictEqual(yield* patreons, ["Bob", "Carol"]);
-      // The choice is spent.
+      // The token is spent.
       assert.deepStrictEqual(codeOf(yield* replace(carol, "Carol")), refused);
     }).pipe(withPlayers),
   );
@@ -324,7 +324,7 @@ describe("connecting Patreon", () => {
   );
 });
 
-describe("news from Patreon", () => {
+describe("events from Patreon", () => {
   const { path, ...pledge } = patreonNews("members:pledge:create", "patron-1", [
     "clan-tier",
   ]);
@@ -420,7 +420,7 @@ describe("the page of a clan", () => {
     }).pipe(withSupport),
   );
 
-  it.live("doesn't take pictures of more than 1 MB, or endless forms", () =>
+  it.live("doesn't take images of more than 1 MB, or endless forms", () =>
     Effect.gen(function* () {
       const browser = yield* logIn("Alice");
       const MB = 1024 * 1024;

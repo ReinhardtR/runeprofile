@@ -20,7 +20,7 @@ it.effect("plans the checks of the day when Patreon never answers", () =>
       Layer.mock(Names, {}),
       Layer.mock(Sessions, {}),
       Layer.mock(EventLeaderboards, {}),
-      Layer.mock(Supporters, { check: Effect.never }),
+      Layer.mock(Supporters, { compareWithPatreon: Effect.never }),
       Layer.mock(HiscoreChecks, {
         plan: Effect.sync(() => void (isPlanned = true)),
       }),

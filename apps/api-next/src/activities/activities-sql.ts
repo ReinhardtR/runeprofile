@@ -35,7 +35,7 @@ export interface FeedRow extends Schema.Schema.Type<typeof FeedRow> {}
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  const isOneOf = Whose.match({
+  const isAccountOf = Whose.match({
     Account: ({ id }) => sql`accounts.id = ${id}`,
     Username: ({ username }) =>
       sql`lower(username) = ${username.toLowerCase()}`,
@@ -87,7 +87,7 @@ export const make = Effect.gen(function* () {
             order by created_at ${order}, id ${order}
             limit ${request.offset + request.limit}
           ) recent
-          where ${isOneOf(whose)}
+          where ${isAccountOf(whose)}
           order by recent.created_at ${order}, recent.id ${order}
           limit ${request.limit} offset ${request.offset}
         `;
@@ -103,7 +103,7 @@ export const make = Effect.gen(function* () {
       execute: (whose) => sql`
         select count(*)::int as total
         from activities join accounts on accounts.id = account_id
-        where ${isOneOf(whose)}
+        where ${isAccountOf(whose)}
       `,
     }),
     Effect.orDie,
@@ -114,7 +114,7 @@ export const make = Effect.gen(function* () {
       Request: Whose,
       Result: Schema.Struct({ exist: Schema.Boolean }),
       execute: (whose) => sql`
-        select exists (select from accounts where ${isOneOf(whose)}) as exist
+        select exists (select from accounts where ${isAccountOf(whose)}) as exist
       `,
     }),
     Effect.orDie,

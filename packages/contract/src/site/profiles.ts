@@ -108,12 +108,14 @@ export const Profile = Schema.Struct({
 });
 export interface Profile extends Schema.Schema.Type<typeof Profile> {}
 
-export const Found = Schema.Struct({
+export const ProfileSearchResult = Schema.Struct({
   username: Name,
   accountType: AccountType,
   perks: Schema.NullOr(NamePerks),
 });
-export interface Found extends Schema.Schema.Type<typeof Found> {}
+export interface ProfileSearchResult extends Schema.Schema.Type<
+  typeof ProfileSearchResult
+> {}
 
 /** Days are numbers, counted from 1970 in UTC. */
 const Day = Schema.Int;
@@ -213,7 +215,7 @@ export class ProfilesGroup extends HttpApiGroup.make("profiles").add(
   // Every letter that someone types is a search.
   HttpApiEndpoint.get("search", "/profiles", {
     query: { q: Schema.String.check(isStorable) },
-    success: Schema.Array(Found),
+    success: Schema.Array(ProfileSearchResult),
   })
     .annotate(RateLimitPolicy, "search")
     .annotate(CachePolicy, {

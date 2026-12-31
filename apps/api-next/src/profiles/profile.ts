@@ -1,6 +1,6 @@
 import type { Profile } from "@runeprofile/contract/site/profiles";
 import { Activity } from "@runeprofile/domain/activity";
-import { dropNameOf } from "@runeprofile/domain/activity-names";
+import { dropNameField } from "@runeprofile/domain/activity-names";
 import {
   nonHiscoreKillCountsOf,
   personalBestTablesOf,
@@ -60,7 +60,7 @@ export const profileOf = (row: ProfileRow): Profile => {
       activity && isNewItem(activity) ? [{ ...activity, createdAt }] : [],
     ),
     recentActivities: row.recentActivities.flatMap(({ createdAt, activity }) =>
-      activity ? [{ ...activity, createdAt, ...dropNameOf(activity) }] : [],
+      activity ? [{ ...activity, createdAt, ...dropNameField(activity) }] : [],
     ),
     skills: skillsOf(row.xp),
     quests: questsOf(row.quests).map(({ id, state }) => {

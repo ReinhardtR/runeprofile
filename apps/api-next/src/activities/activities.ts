@@ -16,9 +16,14 @@ import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import * as ActivitiesSql from "./activities-sql.ts";
 import { Whose } from "./activities-sql.ts";
-import { type FeedQuery, type Known, isKnown, readFeed } from "./feed.ts";
+import {
+  type FeedQuery,
+  type KnownActivity,
+  hasKnownActivity,
+  readFeed,
+} from "./feed.ts";
 
-export type FeedItem = Known<ActivitiesSql.FeedRow>;
+export type FeedItem = KnownActivity<ActivitiesSql.FeedRow>;
 
 const PAGE_SIZE = 10;
 
@@ -134,7 +139,7 @@ export class Activities extends Context.Service<
         return {
           pageSize: PAGE_SIZE,
           total: count.total,
-          rows: rows.filter(isKnown),
+          rows: rows.filter(hasKnownActivity),
         };
       });
 

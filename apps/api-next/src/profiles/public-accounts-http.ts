@@ -10,13 +10,13 @@ import { COLLECTION_LOG_TABS } from "@runeprofile/runescape/collection-log";
 
 import { Activities } from "../activities/activities.ts";
 import {
-  orFeedFailure,
   toPlayerActivities,
+  toPublicFeedError,
 } from "../activities/public-activities.ts";
 import { Models } from "../models/models.ts";
 import { notFound } from "../public/errors.ts";
 import { PublicApi } from "../public/public-api.ts";
-import { findNamed, readLog } from "./collection-log.ts";
+import { findByName, publicLogOf } from "./collection-log.ts";
 import { Profiles } from "./profiles.ts";
 import {
   allDiariesOf,
@@ -28,10 +28,10 @@ import {
   summaryOf,
 } from "./public-account.ts";
 
-const orNoAccount = Effect.mapError(notFound("Account"));
+const orAccountNotFound = Effect.mapError(notFound("Account"));
 
 const findTab = (name: string) =>
-  Effect.fromOption(findNamed(COLLECTION_LOG_TABS, name), notFound("Tab"));
+  Effect.fromOption(findByName(COLLECTION_LOG_TABS, name), notFound("Tab"));
 
 export const PublicAccountsHttp = HttpApiBuilder.group(
   PublicApi,
@@ -43,60 +43,68 @@ export const PublicAccountsHttp = HttpApiBuilder.group(
 
     return handlers.handleAll({
       summary: ({ params: { username } }) =>
-        profiles.player(username).pipe(orNoAccount, Effect.map(summaryOf)),
+        profiles
+          .savedPlayer(username)
+          .pipe(orAccountNotFound, Effect.map(summaryOf)),
 
       skills: Effect.fnUntraced(function* ({ params: { username } }) {
-        const { xp } = yield* orNoAccount(profiles.skills(username));
+        const { xp } = yield* orAccountNotFound(profiles.skills(username));
         return { data: allSkillsOf(xp) };
       }),
 
       quests: Effect.fnUntraced(function* ({ params: { username } }) {
-        const { quests } = yield* orNoAccount(profiles.quests(username));
+        const { quests } = yield* orAccountNotFound(profiles.quests(username));
         return { data: allQuestsOf(quests) };
       }),
 
       achievementDiaries: Effect.fnUntraced(function* ({
         params: { username },
       }) {
-        const { diaries } = yield* orNoAccount(profiles.diaries(username));
+        const { diaries } = yield* orAccountNotFound(
+          profiles.diaries(username),
+        );
         return { data: allDiariesOf(diaries) };
       }),
 
       combatAchievements: ({ params: { username } }) =>
         profiles
           .combatAchievements(username)
-          .pipe(orNoAccount, Effect.map(combatTiersOf)),
+          .pipe(orAccountNotFound, Effect.map(combatTiersOf)),
 
       combatAchievementTasks: ({ params: { username } }) =>
         profiles
           .combatAchievements(username)
-          .pipe(orNoAccount, Effect.map(combatTasksOf)),
+          .pipe(orAccountNotFound, Effect.map(combatTasksOf)),
 
       collectionLog: Effect.fnUntraced(function* ({ params: { username } }) {
-        const log = yield* orNoAccount(profiles.collectionLog(username));
-        return readLog(log).all();
+        const log = yield* orAccountNotFound(profiles.collectionLog(username));
+        return publicLogOf(log).all();
       }),
 
       collectionLogTab: Effect.fnUntraced(function* ({
         params: { username, tab: name },
       }) {
         const tab = yield* findTab(name);
-        const log = yield* orNoAccount(profiles.collectionLog(username));
-        return readLog(log).tab(tab);
+        const log = yield* orAccountNotFound(profiles.collectionLog(username));
+        return publicLogOf(log).tab(tab);
       }),
 
       collectionLogPage: Effect.fnUntraced(function* ({ params }) {
         const tab = yield* findTab(params.tab);
         const page = yield* Effect.fromOption(
-          findNamed(tab.pages, params.page),
+          findByName(tab.pages, params.page),
           notFound("Page"),
         );
-        const log = yield* orNoAccount(profiles.collectionLog(params.username));
-        return readLog(log).page(page);
+        const log = yield* orAccountNotFound(
+          profiles.collectionLog(params.username),
+        );
+        return publicLogOf(log).page(page);
       }),
 
       personalBests: Effect.fnUntraced(function* ({ params: { username } }) {
-        const { records } = yield* orNoAccount(profiles.records(username));
+        const { records } = yield* orAccountNotFound(
+          profiles.records(username),
+        );
         return {
           data: personalBestsOf(records),
           tables: personalBestTablesOf(records),
@@ -104,14 +112,16 @@ export const PublicAccountsHttp = HttpApiBuilder.group(
       }),
 
       killCounts: Effect.fnUntraced(function* ({ params: { username } }) {
-        const { records } = yield* orNoAccount(profiles.records(username));
+        const { records } = yield* orAccountNotFound(
+          profiles.records(username),
+        );
         return { data: nonHiscoreKillCountsOf(records) };
       }),
 
       activities: ({ params: { username }, query }) =>
         activities
           .ofPlayer(username, query)
-          .pipe(orFeedFailure("Account"), Effect.map(toPlayerActivities)),
+          .pipe(toPublicFeedError("Account"), Effect.map(toPlayerActivities)),
 
       model: ({ params: { username }, request }) =>
         Effect.flatMap(
@@ -126,7 +136,9 @@ export const PublicAccountsHttp = HttpApiBuilder.group(
         ),
 
       full: ({ params: { username } }) =>
-        profiles.player(username).pipe(orNoAccount, Effect.map(fullProfileOf)),
+        profiles
+          .savedPlayer(username)
+          .pipe(orAccountNotFound, Effect.map(fullProfileOf)),
     });
   }),
 );

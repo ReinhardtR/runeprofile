@@ -4,12 +4,16 @@ import type { Member } from "@runeprofile/contract/site/clans";
 import type { InvalidCursor } from "@runeprofile/contract/site/errors";
 import type { ClanPage } from "@runeprofile/domain/clan";
 
-import { type FeedQuery, type Known, readFeed } from "../activities/feed.ts";
+import {
+  type FeedQuery,
+  type KnownActivity,
+  readFeed,
+} from "../activities/feed.ts";
 import { MemberCursor } from "../paging/cursor.ts";
 import { type Page, type PageQuery, readPage } from "../paging/page.ts";
 import * as ClansSql from "./clans-sql.ts";
 
-export type FeedItem = Known<ClansSql.FeedRow>;
+export type FeedItem = KnownActivity<ClansSql.FeedRow>;
 
 /** A clan is a name that players sync with. Capitals don't matter in it. */
 export class Clans extends Context.Service<

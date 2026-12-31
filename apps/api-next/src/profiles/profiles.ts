@@ -8,8 +8,8 @@ import {
 import type {
   AccountInfo,
   CollectionLogPage,
-  Found,
   Profile,
+  ProfileSearchResult,
   Progress,
 } from "@runeprofile/contract/site/profiles";
 import type { AccountId } from "@runeprofile/domain/account";
@@ -21,8 +21,8 @@ import * as ProfilesSql from "./profiles-sql.ts";
 import { progressOf } from "./progress.ts";
 
 /** Reads something of the player with a name. Capitals don't matter in it. */
-type Read<A> = (username: string) => Effect.Effect<A, AccountNotFound>;
-type Row<Part extends keyof ProfilesSql.PlayerRow> = Pick<
+type ByUsername<A> = (username: string) => Effect.Effect<A, AccountNotFound>;
+type SavedPart<Part extends keyof ProfilesSql.PlayerRow> = Pick<
   ProfilesSql.PlayerRow,
   Part
 >;
@@ -38,8 +38,8 @@ const orNotFound = <A>(
 export class Profiles extends Context.Service<
   Profiles,
   {
-    readonly get: Read<Profile>;
-    readonly progress: Read<Progress>;
+    readonly get: ByUsername<Profile>;
+    readonly progress: ByUsername<Progress>;
     readonly collectionLogPage: (
       username: string,
       page: string,
@@ -48,21 +48,23 @@ export class Profiles extends Context.Service<
       AccountNotFound | CollectionLogPageNotFound
     >;
     /** The players whose name starts with this. */
-    readonly search: (start: string) => Effect.Effect<ReadonlyArray<Found>>;
-    readonly account: (
+    readonly search: (
+      start: string,
+    ) => Effect.Effect<ReadonlyArray<ProfileSearchResult>>;
+    readonly accountInfo: (
       id: AccountId,
     ) => Effect.Effect<AccountInfo, AccountNotFound | Banned>;
 
     /** Everything we saved, and parts of it. */
-    readonly player: Read<ProfilesSql.PlayerRow>;
-    readonly skills: Read<Row<"xp">>;
-    readonly quests: Read<Row<"quests">>;
-    readonly diaries: Read<Row<"diaries">>;
-    readonly combatAchievements: Read<
-      Row<"accountType" | "gimGroupSize" | "combatAchievements">
+    readonly savedPlayer: ByUsername<ProfilesSql.PlayerRow>;
+    readonly skills: ByUsername<SavedPart<"xp">>;
+    readonly quests: ByUsername<SavedPart<"quests">>;
+    readonly diaries: ByUsername<SavedPart<"diaries">>;
+    readonly combatAchievements: ByUsername<
+      SavedPart<"accountType" | "gimGroupSize" | "combatAchievements">
     >;
-    readonly collectionLog: Read<Row<"items" | "records">>;
-    readonly records: Read<Row<"records">>;
+    readonly collectionLog: ByUsername<SavedPart<"items" | "records">>;
+    readonly records: ByUsername<SavedPart<"records">>;
   }
 >()("runeprofile/Profiles") {
   static readonly layer = Layer.effect(
@@ -90,10 +92,10 @@ export class Profiles extends Context.Service<
       const collectionLogPage = Effect.fn("Profiles.collectionLogPage")(
         function* (username: string, name: string) {
           const page = yield* Effect.fromOption(
-            CollectionLog.findPage(name),
+            CollectionLog.findPageByChatName(name),
             () => new CollectionLogPageNotFound(),
           );
-          return CollectionLog.pageOf(page, yield* collectionLog(username));
+          return CollectionLog.fillPage(page, yield* collectionLog(username));
         },
       );
 
@@ -101,7 +103,9 @@ export class Profiles extends Context.Service<
         start === "" ? Effect.succeed([]) : queries.search(start),
       );
 
-      const account = Effect.fn("Profiles.account")(function* (id: AccountId) {
+      const accountInfo = Effect.fn("Profiles.accountInfo")(function* (
+        id: AccountId,
+      ) {
         const { isBanned, account } = yield* queries.findAccount(id);
         // Without a profile too, or the plugin would offer to make one.
         if (isBanned) return yield* new Banned();
@@ -123,8 +127,8 @@ export class Profiles extends Context.Service<
         progress,
         collectionLogPage,
         search,
-        account,
-        player: flow(queries.findPlayer, orNotFound),
+        accountInfo,
+        savedPlayer: flow(queries.findPlayer, orNotFound),
         skills: flow(queries.findSkills, orNotFound),
         quests: flow(queries.findQuests, orNotFound),
         diaries: flow(queries.findDiaries, orNotFound),

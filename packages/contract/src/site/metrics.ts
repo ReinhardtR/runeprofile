@@ -13,7 +13,7 @@ export const ExampleClan = Schema.Struct({
   moments: Schema.Array(ClanMoment),
 });
 
-const Board = Schema.Array(
+const EventLeaderboard = Schema.Array(
   Schema.Struct({
     username: Schema.String,
     accountType: AccountType,
@@ -30,8 +30,8 @@ const Board = Schema.Array(
 );
 
 export const EventLeaderboards = Schema.Struct({
-  clog: Board,
-  purples: Board,
+  clog: EventLeaderboard,
+  purples: EventLeaderboard,
   /** Null until they are counted for the first time. */
   updatedAt: Schema.NullOr(Schema.String),
 });

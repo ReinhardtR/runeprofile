@@ -14,19 +14,20 @@ export const PatreonHttp = HttpApiBuilder.group(
     const patreon = yield* Patreon;
     const supporters = yield* Supporters;
     return handlers.handle(
-      "hear",
+      "webhook",
       Effect.fnUntraced(function* ({ request: { headers, text } }) {
         const body = yield* Effect.orDie(text);
         const signature = headers["x-patreon-signature"] ?? "";
         if (!(yield* patreon.isSigned(body, signature))) {
           return yield* new InvalidSignature();
         }
-        const event = headers["x-patreon-event"] ?? "";
-        const news = yield* patreon.readNews(event, body);
-        const isChanged = news !== null && (yield* supporters.hear(news));
+        const eventType = headers["x-patreon-event"] ?? "";
+        const event = yield* patreon.readEvent(eventType, body);
+        const isChanged =
+          event !== null && (yield* supporters.applyEvent(event));
         yield* addToLog({
-          patreon_event: event,
-          patreon_tier: news?.tier ?? null,
+          patreon_event: eventType,
+          patreon_tier: event?.tier ?? null,
           patreon_changed: isChanged,
         });
         return { message: "Received" as const };

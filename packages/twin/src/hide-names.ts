@@ -4,7 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 const SHORT = 3;
 
 /** Hides who is in the data, so a report can be shown to others. */
-export const makeHide = Effect.gen(function* () {
+export const makeHideNames = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* SqlSchema.findAll({
     Request: Schema.Void,

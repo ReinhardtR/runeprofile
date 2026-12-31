@@ -8,7 +8,7 @@ import { isNotBanned } from "../bans/bans-sql.ts";
 import { support } from "../supporters/supporters-sql.ts";
 
 const Place = Schema.Struct({
-  board: Schema.Literals(["clog", "purples"]),
+  leaderboard: Schema.Literals(["clog", "purples"]),
   username: Schema.String,
   accountType: StoredAccountType,
   perks: PerksOfSupport,
@@ -20,7 +20,7 @@ const Place = Schema.Struct({
 });
 export interface Place extends Schema.Schema.Type<typeof Place> {}
 
-const BOARD_SIZE = 10;
+const LEADERBOARD_SIZE = 10;
 
 const arrayOf = (ids: ReadonlyArray<number>) => `{${ids.join(",")}}`;
 
@@ -53,7 +53,7 @@ export const make = Effect.gen(function* () {
   );
 
   /**
-   * The best of both boards. Who has the same as someone else, but had it first,
+   * The best of both leaderboards. Who has the same as someone else, but had it first,
    * is above them.
    */
   const findBest = flow(
@@ -93,19 +93,19 @@ export const make = Effect.gen(function* () {
             group by account_id
           )
           (
-            select 'clog' as board, ${columns}
+            select 'clog' as leaderboard, ${columns}
             from player join accounts on accounts.id = account_id
             where obtained > 0 and ${isNotBanned(sql)}
             order by obtained desc, last_clog, username
-            limit ${BOARD_SIZE}
+            limit ${LEADERBOARD_SIZE}
           )
           union all
           (
-            select 'purples' as board, ${columns}
+            select 'purples' as leaderboard, ${columns}
             from player join accounts on accounts.id = account_id
             where quantity > 0 and ${isNotBanned(sql)}
             order by quantity desc, last_purple, username
-            limit ${BOARD_SIZE}
+            limit ${LEADERBOARD_SIZE}
           )
         `;
       },

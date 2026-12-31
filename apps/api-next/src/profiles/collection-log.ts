@@ -31,7 +31,7 @@ const quantitiesOf = (items: SavedItems) => {
 };
 
 /** How many different items someone has. */
-export const obtainedOf = (items: SavedItems) => {
+export const countObtained = (items: SavedItems) => {
   const quantityOf = quantitiesOf(items);
   return COLLECTION_LOG_ITEM_IDS.filter((id) => quantityOf(id) > 0).length;
 };
@@ -58,10 +58,10 @@ const PAGES = new Map(
   ),
 );
 
-export const findPage = (name: string) =>
+export const findPageByChatName = (name: string) =>
   Option.fromUndefinedOr(PAGES.get(normalize(name)));
 
-export const pageOf = (
+export const fillPage = (
   page: CollectionLogPage,
   { items, records }: SavedLog,
 ): Site.CollectionLogPage => {
@@ -77,14 +77,14 @@ export const pageOf = (
 /* ---------- for the public API ---------- */
 
 /** Finds a tab or a page of one. */
-export const findNamed = <A extends { readonly name: string }>(
+export const findByName = <A extends { readonly name: string }>(
   all: ReadonlyArray<A>,
   name: string,
 ) =>
   Array.findFirst(all, (one) => one.name.toLowerCase() === name.toLowerCase());
 
 /** Someone's log, and each part of it. */
-export const readLog = ({ items, records }: SavedLog) => {
+export const publicLogOf = ({ items, records }: SavedLog) => {
   const quantityOf = quantitiesOf(items);
   const countOf = (ids: ReadonlyArray<number>) => ({
     obtained: ids.filter((id) => quantityOf(id) > 0).length,

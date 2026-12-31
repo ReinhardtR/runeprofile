@@ -682,7 +682,7 @@ const troubles = Effect.gen(function* () {
   const { username } = three;
   const replace = (name: string) =>
     postRequest("/customize/patreon/replace", { username, replace: name });
-  // From here on the cookie of the choice comes from the answer.
+  // From here on the cookie of the replace token comes from the answer.
   const choose = (name: string) =>
     twin.send(
       `replace ${name === one.username ? "the first" : "nobody"}`,
@@ -699,12 +699,12 @@ const troubles = Effect.gen(function* () {
     );
   yield* choose("Someone Else");
   yield* twin.send(
-    "replace without the choice",
+    "replace without the token",
     withCookies(replace(one.username), { session }),
     { status: 400 },
   );
   yield* twin.send(
-    "replace with a choice of our own",
+    "replace with a token of our own",
     withCookies(replace(one.username), {
       session,
       "patreon-choice": `${PATRON}.${sha(session)}.9999999999999.AAAA`,
@@ -738,7 +738,7 @@ export const customize: Area = {
   "input that isn't right": badInput,
   "a clan's page": clanPage,
   "who may change a clan's page": editors,
-  "pictures and links": uploads,
+  "images and links": uploads,
   "connecting Patreon": connecting,
   "connecting when something is wrong": troubles,
 };

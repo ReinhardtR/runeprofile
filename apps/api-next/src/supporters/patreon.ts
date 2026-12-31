@@ -94,7 +94,7 @@ const Members = Schema.Struct({
   }),
 });
 
-const News = Schema.fromJsonString(Schema.Struct({ data: Member }));
+const EventBody = Schema.fromJsonString(Schema.Struct({ data: Member }));
 
 /** Someone on Patreon, and what they support us with right now. */
 export interface Patron {
@@ -103,7 +103,7 @@ export interface Patron {
   readonly tier: SupportTier | null;
 }
 
-export interface PatronNews extends Patron {
+export interface PatreonEvent extends Patron {
   readonly name: string | null;
   /** Never for free members. */
   readonly isNew: boolean;
@@ -131,12 +131,12 @@ export class Patreon extends Context.Service<
   {
     readonly isSetUp: boolean;
     /** Where someone allows us to see who they are. */
-    readonly loginPage: (params: {
+    readonly loginUrl: (params: {
       readonly state: string;
       readonly redirectUri: string;
     }) => Effect.Effect<string, PatreonError>;
     /** Who came back from there with this code. */
-    readonly whoIs: (params: {
+    readonly exchangeCode: (params: {
       readonly code: string;
       readonly redirectUri: string;
     }) => Effect.Effect<Patron, PatreonError>;
@@ -146,15 +146,15 @@ export class Patreon extends Context.Service<
       signature: string,
     ) => Effect.Effect<boolean, PatreonError>;
     /** Null when it isn't about a membership. */
-    readonly readNews: (
-      event: string,
+    readonly readEvent: (
+      type: string,
       body: string,
-    ) => Effect.Effect<PatronNews | null, PatreonError>;
+    ) => Effect.Effect<PatreonEvent | null, PatreonError>;
     /**
      * Everyone there is, by the id of the user. Fails rather than leave someone
      * out, as that would take away what they pay for.
      */
-    readonly members: Effect.Effect<
+    readonly allPatrons: Effect.Effect<
       ReadonlyMap<string, Patron["tier"]>,
       PatreonError | KvError
     >;
@@ -224,7 +224,7 @@ export class Patreon extends Context.Service<
         return yield* ask(request, schema);
       });
 
-      const loginPage = Effect.fn("Patreon.loginPage")(function* ({
+      const loginUrl = Effect.fn("Patreon.loginUrl")(function* ({
         state,
         redirectUri,
       }: {
@@ -242,7 +242,7 @@ export class Patreon extends Context.Service<
         return `${LOGIN_PAGE}?${UrlParams.toString(query)}`;
       });
 
-      const whoIs = Effect.fn("Patreon.whoIs")(function* ({
+      const exchangeCode = Effect.fn("Patreon.exchangeCode")(function* ({
         code,
         redirectUri,
       }: {
@@ -257,7 +257,7 @@ export class Patreon extends Context.Service<
           },
           Schema.Struct({ access_token: Schema.String }),
         );
-        // The token isn't kept: news and the daily check take it from here.
+        // The token isn't kept: events and the daily check take it from here.
         const { data, included = [] } = yield* ask(
           HttpClientRequest.get("/v2/identity", {
             urlParams: {
@@ -266,14 +266,14 @@ export class Patreon extends Context.Service<
           }).pipe(HttpClientRequest.bearerToken(access_token)),
           Identity,
         );
-        const members = included.filter((one) => "relationships" in one);
+        const memberships = included.filter((one) => "relationships" in one);
         const named = data.relationships?.memberships?.data ?? [];
         // What we don't know can't take away what they have.
-        if (members.length < named.length) {
+        if (memberships.length < named.length) {
           yield* Effect.logError("Patreon left out a membership");
           return yield* new PatreonError();
         }
-        const tier = yield* tierOf(members.flatMap(tierIdsOf));
+        const tier = yield* tierOf(memberships.flatMap(tierIdsOf));
         return { userId: data.id, tier };
       });
 
@@ -292,21 +292,23 @@ export class Patreon extends Context.Service<
         });
       });
 
-      const readNews = Effect.fn("Patreon.readNews")(function* (
-        event: string,
+      const readEvent = Effect.fn("Patreon.readEvent")(function* (
+        type: string,
         body: string,
       ) {
-        if (!event.startsWith("members:")) return null;
-        const { data } = yield* Effect.orDie(Schema.decodeEffect(News)(body));
+        if (!type.startsWith("members:")) return null;
+        const { data } = yield* Effect.orDie(
+          Schema.decodeEffect(EventBody)(body),
+        );
         const userId = data.relationships.user?.data?.id;
         if (userId === undefined) return null;
         return {
           userId,
           name: data.attributes?.full_name ?? null,
           tier:
-            event === "members:delete" ? null : yield* tierOf(tierIdsOf(data)),
+            type === "members:delete" ? null : yield* tierOf(tierIdsOf(data)),
           // Not `members:create`, which is for free members too.
-          isNew: event === "members:pledge:create",
+          isNew: type === "members:pledge:create",
           memberSince: data.attributes?.pledge_relationship_start ?? null,
         };
       });
@@ -338,7 +340,7 @@ export class Patreon extends Context.Service<
         return tokens.access_token;
       });
 
-      const members = Effect.gen(function* () {
+      const allPatrons = Effect.gen(function* () {
         const campaign = `/v2/campaigns/${yield* patreonSettings.required("PATREON_CAMPAIGN_ID")}`;
         const withToken = HttpClientRequest.bearerToken(yield* creatorToken);
 
@@ -405,11 +407,11 @@ export class Patreon extends Context.Service<
 
       return Patreon.of({
         isSetUp: patreonSettings.isSetUp,
-        loginPage,
-        whoIs,
+        loginUrl,
+        exchangeCode,
         isSigned,
-        readNews,
-        members,
+        readEvent,
+        allPatrons,
       });
     }),
   );

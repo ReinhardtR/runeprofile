@@ -11,7 +11,7 @@ import type { HistoryMonth } from "./gains.ts";
  * is nothing to add. A new month starts with everything known before it, as day
  * 0. Days can only be added at the end.
  */
-export const withDay = (
+export const monthWithDay = (
   /** The last month there is. */
   last: HistoryMonth | null,
   { day, totals }: { readonly day: string; readonly totals: MetricTotals },
@@ -47,7 +47,7 @@ export const withDay = (
 };
 
 /** What was known of a month at the end of a day in it, or after it. */
-export const until = (month: HistoryMonth, day: string): HistoryMonth => {
+export const monthUntil = (month: HistoryMonth, day: string): HistoryMonth => {
   const isOver = month.month < `${day.slice(0, 7)}-01`;
   const isKept = (_: unknown, i: number) =>
     isOver || (month.days[i] ?? 0) <= Number(day.slice(8));

@@ -4,7 +4,7 @@ import { NotRealGame, Unverified } from "@runeprofile/contract/site/errors";
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
 import { fakeSignOf } from "@runeprofile/domain/fake-profiles";
-import { isOnHiscores } from "@runeprofile/domain/hiscores";
+import { isEntryOf } from "@runeprofile/domain/hiscores";
 import type { Numbers } from "@runeprofile/domain/progress";
 import type { FakeProfile } from "@runeprofile/runescape/fake-profile-report";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
@@ -67,17 +67,17 @@ export class FakeProfiles extends Context.Service<
         const before = yield* queries.findRefusal(id);
         if (Option.isSome(before) && before.value.isAllowed) return;
 
-        const boards = Array.dedupe([
+        const leaderboards = Array.dedupe([
           getHiscoreLeaderboardForAccountType(accountType),
           "normal" as const,
         ]);
         const [found, failures] = yield* Effect.partition(
-          boards,
-          (board) => hiscores.find(username, board),
+          leaderboards,
+          (leaderboard) => hiscores.find(username, leaderboard),
           { concurrency: "unbounded" },
         );
         const entries = Array.getSomes(found);
-        if (entries.some((entry) => isOnHiscores(entry, skills))) return;
+        if (entries.some((entry) => isEntryOf(entry, skills))) return;
         if (failures.length > 0) {
           return yield* new Unverified();
         }

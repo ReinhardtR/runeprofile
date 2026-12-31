@@ -53,7 +53,7 @@ export const hasPluginKillCounts = (killCounts: Numbers) =>
 const MAX_MILESTONES = 5;
 
 /** By their name on the hiscores. */
-export const highestOf = (bosses: BossProgress | null): Numbers =>
+export const highestKillCountsOf = (bosses: BossProgress | null): Numbers =>
   bosses === null
     ? {}
     : (bosses.highestKillCounts ?? getBossKillCounts(bosses.killCounts));
@@ -146,7 +146,7 @@ export const withReported = (
   const isBehind = Object.entries(counts).some(
     ([boss, kills]) => kills < (known[boss] ?? 0),
   );
-  const { highest, milestones } = raise(highestOf(before), counts, {
+  const { highest, milestones } = raise(highestKillCountsOf(before), counts, {
     canBeFirstKill: hasPluginKillCounts(before.killCounts) && !isBehind,
   });
   return {
@@ -154,7 +154,7 @@ export const withReported = (
       killCounts: add(before.killCounts, killCounts),
       personalBests: add(before.personalBests, personalBests),
       highestKillCounts: isResync
-        ? { ...highestOf(before), ...counts }
+        ? { ...highestKillCountsOf(before), ...counts }
         : highest,
     },
     activities: isResync ? [] : milestones,
@@ -167,7 +167,7 @@ export const withHiscores = (
   /** By their name on the hiscores. */
   counts: Numbers,
 ): News | null => {
-  const before = highestOf(saved);
+  const before = highestKillCountsOf(saved);
   // They hide low counts, so a boss that shows up is no first kill.
   const { highest, milestones } = raise(before, counts, {
     canBeFirstKill: false,

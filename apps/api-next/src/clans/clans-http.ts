@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import type { ClanActivity } from "@runeprofile/contract/site/clans";
-import { dropNameOf } from "@runeprofile/domain/activity-names";
+import { dropNameField } from "@runeprofile/domain/activity-names";
 
 import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
@@ -12,7 +12,7 @@ import { Clans, type FeedItem } from "./clans.ts";
 const toActivity = ({ addedAt, activity, ...row }: FeedItem): ClanActivity => ({
   ...row,
   ...activity,
-  ...dropNameOf(activity),
+  ...dropNameField(activity),
 });
 
 export const ClansHttp = HttpApiBuilder.group(

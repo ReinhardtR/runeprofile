@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import type { HistoryMonth } from "./gains.ts";
-import { totalsAfter, until, withDay } from "./history.ts";
+import { monthUntil, monthWithDay, totalsAfter } from "./history.ts";
 
 const [ATTACK, MINING, ZULRAH] = [1, 3, 173];
 
@@ -13,7 +13,7 @@ const record = (
 ) => {
   const months: Array<HistoryMonth> = [];
   for (const [day, totals] of days) {
-    const next = withDay(months.at(-1) ?? null, {
+    const next = monthWithDay(months.at(-1) ?? null, {
       day,
       totals: new Map(
         Object.entries(totals).map(([metric, total]) => [
@@ -96,7 +96,7 @@ describe("history", () => {
       ["2026-12-05", { [ATTACK]: 180, [ZULRAH]: 9 }],
     );
     assert(november && december);
-    const on = (day: string) => totalsAfter(until(december, day));
+    const on = (day: string) => totalsAfter(monthUntil(december, day));
     assert.deepStrictEqual(on("2026-12-02"), {
       skills: [{ name: "Attack", xp: 90 }],
       killCounts: {},
@@ -105,7 +105,7 @@ describe("history", () => {
       skills: [{ name: "Attack", xp: 100 }],
       killCounts: { Zulrah: 5 },
     });
-    assert.deepStrictEqual(until(december, "2027-01-01"), december);
-    assert.deepStrictEqual(until(november, "2026-12-01"), november);
+    assert.deepStrictEqual(monthUntil(december, "2027-01-01"), december);
+    assert.deepStrictEqual(monthUntil(november, "2026-12-01"), november);
   });
 });

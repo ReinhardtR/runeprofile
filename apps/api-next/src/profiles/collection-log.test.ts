@@ -3,10 +3,17 @@ import { Option } from "effect";
 
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape/collection-log";
 
-import { findNamed, findPage, pageOf, readLog } from "./collection-log.ts";
+import {
+  fillPage,
+  findByName,
+  findPageByChatName,
+  publicLogOf,
+} from "./collection-log.ts";
 
 const nameOf = (typed: string) =>
-  Option.getOrUndefined(Option.map(findPage(typed), ({ name }) => name));
+  Option.getOrUndefined(
+    Option.map(findPageByChatName(typed), ({ name }) => name),
+  );
 
 describe("a page of the log", () => {
   it.each([
@@ -39,8 +46,8 @@ describe("a page of the log", () => {
 
   it("leaves out nothing that the plugin didn't report", () => {
     const page = Option.getOrThrow(
-      Option.map(findPage("cox"), (page) =>
-        pageOf(page, {
+      Option.map(findPageByChatName("cox"), (page) =>
+        fillPage(page, {
           items: { ids: [], quantities: [], loggedAt: [] },
           records: {
             killCounts: { "chambers of xeric": 77 },
@@ -77,7 +84,7 @@ describe("a page of the log", () => {
 });
 
 describe("a log", () => {
-  const log = readLog({
+  const log = publicLogOf({
     items: { ids: [12921, 20997], quantities: [1, 0], loggedAt: ["", ""] },
     records: {
       killCounts: {},
@@ -89,11 +96,11 @@ describe("a log", () => {
     },
   });
   const pageIn = (tab: ReturnType<typeof log.tab>, name: string) =>
-    Option.getOrThrow(findNamed(tab.pages, name));
-  const bosses = Option.getOrThrow(findNamed(COLLECTION_LOG_TABS, "bosses"));
+    Option.getOrThrow(findByName(tab.pages, name));
+  const bosses = Option.getOrThrow(findByName(COLLECTION_LOG_TABS, "bosses"));
 
   it("has the same page by itself, in its tab and in all of it", () => {
-    const zulrah = log.page(Option.getOrThrow(findPage("zulrah")));
+    const zulrah = log.page(Option.getOrThrow(findPageByChatName("zulrah")));
     assert.deepStrictEqual(
       zulrah.counters.map(({ type, value }) => [type, value]),
       [
@@ -104,7 +111,9 @@ describe("a log", () => {
     const all = log.all();
     assert.deepStrictEqual(pageIn(log.tab(bosses), "zulrah"), zulrah);
     assert.deepStrictEqual(
-      Option.map(findNamed(all.tabs, "Bosses"), (tab) => pageIn(tab, "zulrah")),
+      Option.map(findByName(all.tabs, "Bosses"), (tab) =>
+        pageIn(tab, "zulrah"),
+      ),
       Option.some(zulrah),
     );
     assert.strictEqual(all.obtained, 1);

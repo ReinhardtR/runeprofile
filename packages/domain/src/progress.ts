@@ -50,7 +50,7 @@ export const NO_PROGRESS: Progress = {
 };
 
 /** What the plugin says a player has. It can leave out anything. */
-export interface Report {
+export interface ProgressReport {
   readonly achievementDiaryTiers: Progress["achievementDiaryTiers"];
   readonly combatAchievementTiers?: Numbers;
   readonly combatAchievementVarps: Numbers;
@@ -164,7 +164,7 @@ const reportedQuest = (quests: Numbers) => (id: number) => {
  */
 export const changesIn = (
   saved: Progress,
-  report: Report,
+  report: ProgressReport,
   resync: {
     /** Everything but the items. */
     readonly profile: boolean;

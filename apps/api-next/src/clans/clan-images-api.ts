@@ -17,7 +17,7 @@ export class ClanImagesGroup extends HttpApiGroup.make("clanImages").add(
     params: { fileName: ClanImageName },
     success: HttpApiSchema.StreamUint8Array(),
     error: withCode(FileNotFound),
-    // A changed picture gets a new name. Only an hour, so one that was taken
+    // A changed image gets a new name. Only an hour, so one that was taken
     // off doesn't stay around for long.
   }).annotate(CachePolicy, {
     cache: "clan-images",

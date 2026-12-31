@@ -111,7 +111,7 @@ export class Syncs extends Context.Service<
         accountType,
       }: PlayerReport) {
         const username = yield* Effect.sync(placeholderUsername);
-        yield* players.reserve(id);
+        yield* players.lockId(id);
         const created = yield* queries.create({ id, username, accountType });
         yield* fakeProfiles.forget(id);
         return Option.isSome(created);
@@ -166,14 +166,15 @@ export class Syncs extends Context.Service<
           updatedAt === locked.updatedAt &&
           username === locked.username &&
           !isRaised(locked);
-        const { player, before, missed } = yield* hiscoreGains.settle(
-          locked,
-          report.skills,
-          isNew
-            ? NO_PROGRESS
-            : (Option.getOrNull(Option.filter(cached, isCached)) ??
-                (yield* queries.findProgress(id))),
-        );
+        const { player, before, missed } =
+          yield* hiscoreGains.confirmOrTakeBack(
+            locked,
+            report.skills,
+            isNew
+              ? NO_PROGRESS
+              : (Option.getOrNull(Option.filter(cached, isCached)) ??
+                  (yield* queries.findProgress(id))),
+          );
 
         const hasNumbers = !isLoading(report.skills);
         // Until then it waits, and nothing is news.
@@ -197,7 +198,7 @@ export class Syncs extends Context.Service<
           );
         }
 
-        const resolution = yield* names.resolve({
+        const decision = yield* names.decide({
           id,
           current: player.username,
           reported: report.username,
@@ -217,8 +218,8 @@ export class Syncs extends Context.Service<
 
         const { updatedAt } = yield* queries.update({
           id,
-          username: resolution.username,
-          pendingUsername: resolution.pendingUsername,
+          username: decision.username,
+          pendingUsername: decision.pendingUsername,
           reportedName: report.username,
           accountType: report.accountType,
           clan,
@@ -267,11 +268,11 @@ export class Syncs extends Context.Service<
           isSettled: !isRaised(player),
           before,
           progress: {
-            username: resolution.username,
+            username: decision.username,
             updatedAt,
             ...withChanges(before, changes),
           },
-          resolution,
+          decision,
           formerName: player.username,
           bosses,
           activities: [...missed, ...added, ...milestones],
@@ -316,10 +317,10 @@ export class Syncs extends Context.Service<
                 Effect.catchTag("AccountNotFound", Effect.die),
               ),
         );
-        const { isNew, before, progress, resolution, formerName } = saved;
+        const { isNew, before, progress, decision, formerName } = saved;
         const { username } = progress;
 
-        yield* names.finish(resolution.moves);
+        yield* names.moveFiles(decision.moves);
         if (!isNew) {
           yield* Effect.ignore(models.rename(formerName, username), {
             log: "Error",
@@ -343,7 +344,7 @@ export class Syncs extends Context.Service<
         );
         yield* background.run("Posting activities", postedToDiscord);
 
-        const { pendingUsername, holder, freedName } = resolution;
+        const { pendingUsername, holder, freedName } = decision;
         yield* background.run(
           "Saving progress for the next sync",
           Effect.gen(function* () {
@@ -358,7 +359,7 @@ export class Syncs extends Context.Service<
             }
             // After it, as it forgets that progress when they get the name.
             if (pendingUsername !== null && holder !== null) {
-              yield* names.prove(
+              yield* names.takeWithProof(
                 { id, username, pendingUsername },
                 report,
                 holder,
@@ -389,7 +390,7 @@ export class Syncs extends Context.Service<
           yield* background.run(
             "Looking up kill counts",
             Effect.gen(function* () {
-              const milestones = yield* bossRecords.lookUp({
+              const milestones = yield* bossRecords.raiseFromHiscores({
                 ...report,
                 killCounts: [report.killCounts, known],
               });

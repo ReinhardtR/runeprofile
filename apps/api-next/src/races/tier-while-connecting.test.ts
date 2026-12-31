@@ -4,7 +4,7 @@ import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
 
-import type { PatronNews } from "../supporters/patreon.ts";
+import type { PatreonEvent } from "../supporters/patreon.ts";
 import { Supporters } from "../supporters/supporters.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
@@ -35,15 +35,15 @@ const connect = (name: string) =>
   askSupporters((supporters) =>
     supporters.connect(accountIdOf(name), { userId: "u1", tier: "supporter" }),
   );
-const hear = (news: Partial<PatronNews>) =>
+const applyEvent = (event: Partial<PatreonEvent>) =>
   askSupporters((supporters) =>
-    supporters.hear({
+    supporters.applyEvent({
       userId: "u1",
       tier: "clan",
       name: null,
       isNew: false,
       memberSince: null,
-      ...news,
+      ...event,
     }),
   );
 
@@ -81,7 +81,7 @@ describe("a new tier isn't lost while a profile", () => {
       yield* makeSlow("supporters");
       const connecting = yield* Effect.forkChild(connect("Alice"));
       yield* sleep(200);
-      assert.isTrue(yield* hear({ tier: "clan" }));
+      assert.isTrue(yield* applyEvent({ tier: "clan" }));
       yield* Fiber.join(connecting);
       assert.deepStrictEqual(yield* patreons, ["Alice clan"]);
     }).pipe(withPlayers),
@@ -98,7 +98,7 @@ describe("a new tier isn't lost while a profile", () => {
         ),
       );
       yield* sleep(200);
-      yield* hear({ tier: "clan" });
+      yield* applyEvent({ tier: "clan" });
       yield* Fiber.join(replacing);
       assert.deepStrictEqual(yield* patreons, ["Bob clan", "Carol clan"]);
     }).pipe(withPlayers),
@@ -116,24 +116,27 @@ it.effect("the daily check doesn't undo who connects during it", () =>
     yield* makeSlow("supporters");
     const connecting = yield* Effect.forkChild(connect("Alice"));
     yield* sleep(200);
-    yield* askSupporters((supporters) => supporters.check);
+    yield* askSupporters((supporters) => supporters.compareWithPatreon);
     yield* Fiber.join(connecting);
     // Who logs in at Patreon has the newest there is. The next check decides.
     assert.deepStrictEqual(yield* patreons, [
       "Alice supporter",
       "Bob supporter",
     ]);
-    yield* askSupporters((supporters) => supporters.check);
+    yield* askSupporters((supporters) => supporters.compareWithPatreon);
     assert.deepStrictEqual(yield* patreons, ["Alice clan", "Bob clan"]);
   }).pipe(withPlayers),
 );
 
-it.effect("the same news twice at once changes it once", () =>
+it.effect("the same event twice at once changes it once", () =>
   Effect.gen(function* () {
     yield* connect("Alice");
-    const changed = yield* Effect.all([hear({}), hear({}), hear({})], {
-      concurrency: "unbounded",
-    });
+    const changed = yield* Effect.all(
+      [applyEvent({}), applyEvent({}), applyEvent({})],
+      {
+        concurrency: "unbounded",
+      },
+    );
     assert.lengthOf(changed.filter(Boolean), 1);
     assert.deepStrictEqual(yield* patreons, ["Alice clan"]);
   }).pipe(withPlayers),

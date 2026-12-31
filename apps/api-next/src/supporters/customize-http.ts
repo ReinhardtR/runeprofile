@@ -16,8 +16,8 @@ import { readForm } from "../platform/forms.ts";
 import { addToLog } from "../platform/request-log.ts";
 import { SESSION_LIFETIME, Sessions } from "../sessions/sessions.ts";
 import { Api } from "../site/api.ts";
-import { CHOICE_LIFETIME, PatreonChoices } from "./patreon-choices.ts";
 import { Patreon } from "./patreon.ts";
+import { REPLACE_TOKEN_LIFETIME, ReplaceTokens } from "./replace-tokens";
 import { Supporters } from "./supporters.ts";
 
 const SITE = "https://runeprofile.com";
@@ -37,7 +37,10 @@ const COOKIES = {
   /** What Patreon has to send back, so nobody else can finish for them. */
   state: { name: "__Host-patreon-state", lifetime: Duration.minutes(15) },
   /** Whose Patreon it is, while they choose which profile it leaves. */
-  choice: { name: "__Host-patreon-choice", lifetime: CHOICE_LIFETIME },
+  replaceToken: {
+    name: "__Host-patreon-choice",
+    lifetime: REPLACE_TOKEN_LIFETIME,
+  },
 };
 type Cookie = (typeof COOKIES)[keyof typeof COOKIES];
 
@@ -77,7 +80,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
     const supporters = yield* Supporters;
     const clanPages = yield* ClanPages;
     const patreon = yield* Patreon;
-    const patreonChoices = yield* PatreonChoices;
+    const replaceTokens = yield* ReplaceTokens;
     const random = yield* SecureRandom.SecureRandom;
 
     /** The one profile that this browser may change. */
@@ -133,7 +136,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
       }) {
         const { hash } = yield* findSessionFor(username);
         const state = Hex.encode(yield* random.randomBytes(32));
-        const url = yield* patreon.loginPage({
+        const url = yield* patreon.loginUrl({
           state,
           redirectUri: redirectUriOf(request),
         });
@@ -153,7 +156,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
         if (!isEqual(expected, `${state}.${hash}`)) {
           return yield* new PatreonStateMismatch();
         }
-        const patron = yield* patreon.whoIs({
+        const patron = yield* patreon.exchangeCode({
           code,
           redirectUri: redirectUriOf(request),
         });
@@ -162,8 +165,8 @@ export const CustomizeHttp = HttpApiBuilder.group(
         if (isFull) {
           const { userId } = patron;
           yield* setCookie(
-            COOKIES.choice,
-            yield* patreonChoices.allow({ userId, sessionHash: hash }),
+            COOKIES.replaceToken,
+            yield* replaceTokens.create({ userId, sessionHash: hash }),
           );
         }
         yield* addToLog({
@@ -178,13 +181,13 @@ export const CustomizeHttp = HttpApiBuilder.group(
         payload: { username, replace },
       }) {
         const { accountId, hash } = yield* findSessionFor(username);
-        const userId = yield* patreonChoices.read(
-          yield* readCookie(COOKIES.choice),
+        const userId = yield* replaceTokens.read(
+          yield* readCookie(COOKIES.replaceToken),
           hash,
         );
         const connected = yield* supporters.replace(accountId, userId, replace);
         const isFull = connected.replaceOneOf !== null;
-        if (!isFull) yield* removeCookie(COOKIES.choice);
+        if (!isFull) yield* removeCookie(COOKIES.replaceToken);
         yield* addToLog({ account_id: accountId, patreon_full: isFull });
         return connected;
       }),

@@ -12,7 +12,7 @@ import type {
 } from "@runeprofile/contract/site/errors";
 import { AccountType } from "@runeprofile/domain/account";
 import { Activity } from "@runeprofile/domain/activity";
-import { namesOf } from "@runeprofile/domain/activity-names";
+import { namesInActivity } from "@runeprofile/domain/activity-names";
 
 import type { Page } from "../paging/page.ts";
 import {
@@ -54,7 +54,7 @@ export const MemberActivity = Activity.mapMembers(
   ),
 );
 
-export const activitiesOf = <Item extends Schema.Constraint>(item: Item) =>
+export const activitiesPage = <Item extends Schema.Constraint>(item: Item) =>
   Schema.Struct({
     activities: Schema.Array(item),
     ...pageFields("activities"),
@@ -74,7 +74,7 @@ export const activitiesParameters = parameters({
 });
 
 const enrich = (activity: Activity) => {
-  const enriched = namesOf(activity);
+  const enriched = namesInActivity(activity);
   return Record.isEmptyRecord(enriched) ? activity : { ...activity, enriched };
 };
 
@@ -105,7 +105,7 @@ export const toMemberActivities = ({
   ...cursors,
 });
 
-export const orFeedFailure = (who: string) =>
+export const toPublicFeedError = (who: string) =>
   Effect.mapError((error: InvalidCursor | AccountNotFound) =>
     error._tag === "InvalidCursor" ? invalidCursor() : notFound(who)(),
   );

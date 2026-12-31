@@ -5,9 +5,9 @@ import { SKILLS } from "@runeprofile/runescape/skills";
 
 import {
   hasAllSkills,
-  judge,
+  judgeEntry,
   minutesAfterMiss,
-  turnAfter,
+  nextCheckAfter,
 } from "./hiscore-checks.ts";
 import type { Numbers } from "./progress.ts";
 
@@ -23,7 +23,7 @@ const answer = (xp: Numbers, kills: Numbers = {}) => ({
 describe("the numbers on the hiscores", () => {
   it("give what went up, and leave out what isn't ranked", () => {
     assert.deepStrictEqual(
-      judge(
+      judgeEntry(
         answer(
           { Overall: 900, Attack: 500, Mining: 100, Sailing: 80 },
           { Zulrah: 50, Vorkath: -1 },
@@ -46,7 +46,7 @@ describe("the numbers on the hiscores", () => {
 
   it("are someone else's with less XP in one skill", () => {
     assert.deepStrictEqual(
-      judge(
+      judgeEntry(
         answer({ Attack: 5_000_000, Mining: 99 }),
         listOf({ Attack: 400, Mining: 100 }),
         24,
@@ -57,7 +57,7 @@ describe("the numbers on the hiscores", () => {
 
   it("are someone else's without a rank for a lot of XP", () => {
     const resultWith = (Mining: number) =>
-      judge(
+      judgeEntry(
         answer({ Attack: 14_000_000 }),
         listOf({ Attack: 13_000_000, Mining }),
         24,
@@ -68,13 +68,13 @@ describe("the numbers on the hiscores", () => {
 
   it("are someone else's with more XP than anyone gets in that time", () => {
     const resultOf = (Attack: number, hours: number) =>
-      judge(answer({ Attack }), listOf({ Attack: 1 }), hours).result;
+      judgeEntry(answer({ Attack }), listOf({ Attack: 1 }), hours).result;
     assert.strictEqual(resultOf(40_000_000, 24), "theirs");
     assert.strictEqual(resultOf(60_000_000, 24), "too_much_xp");
     assert.strictEqual(resultOf(60_000_000, 24 * 30), "theirs");
     // Also in skills that they had nothing in.
     const resultWith = (Attack: number, saved: Numbers) =>
-      judge(
+      judgeEntry(
         answer({ Attack, Mining: 30_000_000, Cooking: 30_000_000 }),
         listOf(saved),
         24,
@@ -106,7 +106,7 @@ describe("the next check", () => {
       const now = turns.at(-1) ?? first;
       const hasGained = gainedOn !== null && now >= gainedOn;
       const next = daysOf(
-        turnAfter(day(now), {
+        nextCheckAfter(day(now), {
           synced: day(0),
           gained: hasGained ? day(gainedOn) : null,
         }),

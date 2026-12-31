@@ -13,18 +13,18 @@ import {
 
 import { orUndefined } from "../platform/or-undefined.ts";
 import {
+  addTypeToList,
   hasDefaultFilters,
-  listType,
+  parseSettings,
   removeFilter,
   setThreshold,
-  settingsOf,
   toStored,
 } from "./channel-settings.ts";
 import * as DiscordSql from "./discord-sql.ts";
 import { parseThreshold, suggestThresholds } from "./thresholds.ts";
 
 /** Which command it is, as in `/watch player add`. */
-export interface SubCommand {
+export interface WatchCommand {
   /** Empty for a command outside a group. */
   readonly group: string;
   readonly name: string;
@@ -133,7 +133,7 @@ export const make = Effect.gen(function* () {
 
   const readSettings = Effect.fnUntraced(function* (channel: string) {
     const row = Option.getOrUndefined(yield* queries.findSettings(channel));
-    return yield* settingsOf(row?.settings);
+    return yield* parseSettings(row?.settings);
   });
 
   const saveSettings = (channel: string, settings: DiscordChannelSettings) => {
@@ -163,10 +163,10 @@ export const make = Effect.gen(function* () {
   );
 
   const addToList = (mode: ChannelActivityFilters["mode"], reply: string) =>
-    Effect.fnUntraced(function* ({ channel, options }: SubCommand) {
+    Effect.fnUntraced(function* ({ channel, options }: WatchCommand) {
       const { activity } = yield* activityOf(options);
       return yield* changeSettings(channel, (before) => {
-        const { settings, notice } = listType(before, activity, mode);
+        const { settings, notice } = addTypeToList(before, activity, mode);
         return {
           settings,
           reply: withNotice(`${reply}: ${labelOf(activity)}`, notice),
@@ -176,7 +176,7 @@ export const make = Effect.gen(function* () {
 
   const commands: {
     readonly [group: string]: {
-      readonly [name: string]: (command: SubCommand) => Reply;
+      readonly [name: string]: (command: WatchCommand) => Reply;
     };
   } = {
     player: {
@@ -294,7 +294,7 @@ export const make = Effect.gen(function* () {
 
   /** Always has a reply, or Discord shows that we didn't answer. */
   const replyTo = Effect.fn("Watch.replyTo")(
-    function* (command: SubCommand) {
+    function* (command: WatchCommand) {
       const group = Record.get(commands, command.group);
       if (Option.isNone(group)) return "Unknown sub group";
       const handler = Record.get(group.value, command.name);
@@ -332,7 +332,7 @@ export const make = Effect.gen(function* () {
   const suggest = Effect.fn("Watch.suggest")(function* (
     option: string,
     typed: string,
-    options: SubCommand["options"],
+    options: WatchCommand["options"],
   ) {
     if (option === "value") return suggestValues(options["activity"], typed);
     if (typed === "") return undefined;

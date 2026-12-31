@@ -12,7 +12,7 @@ import { ClanLinks } from "@runeprofile/domain/clan";
 
 import {
   MemberActivity,
-  activitiesOf,
+  activitiesPage,
   activitiesParameters,
   activitiesQuery,
 } from "../activities/public-activities.ts";
@@ -131,7 +131,7 @@ export class PublicClansGroup extends HttpApiGroup.make("clans")
     HttpApiEndpoint.get("activities", "/clans/:name/activities", {
       params,
       query: activitiesQuery,
-      success: activitiesOf(MemberActivity).annotate({
+      success: activitiesPage(MemberActivity).annotate({
         identifier: "ClanActivitiesResponse",
       }),
       error: errors,

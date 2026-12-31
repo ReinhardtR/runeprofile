@@ -95,7 +95,7 @@ export const make = Effect.gen(function* () {
   /** Who saves a session or anything else of theirs waits too. */
   const lockWithAllTheirs = lockWith("update");
 
-  const reserve = flow(
+  const lockId = flow(
     SqlSchema.void({
       Request: AccountId,
       execute: (id) =>
@@ -199,7 +199,7 @@ export const make = Effect.gen(function* () {
     find,
     lock,
     lockWithAllTheirs,
-    reserve,
+    lockId,
     findStanding,
     findXp,
     setDefaultClogPage,

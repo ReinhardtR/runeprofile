@@ -7,7 +7,7 @@ import { AccountType } from "@runeprofile/domain/account";
 
 import {
   MemberActivity,
-  activitiesOf,
+  activitiesPage,
   activitiesParameters,
   activitiesQuery,
 } from "../activities/public-activities.ts";
@@ -86,7 +86,7 @@ export class PublicGroupsGroup extends HttpApiGroup.make("groups")
     HttpApiEndpoint.get("activities", "/groups/:name/activities", {
       params,
       query: activitiesQuery,
-      success: activitiesOf(MemberActivity).annotate({
+      success: activitiesPage(MemberActivity).annotate({
         identifier: "GroupActivitiesResponse",
       }),
       error,

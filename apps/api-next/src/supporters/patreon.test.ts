@@ -34,7 +34,7 @@ describe("who logs in", () => {
       const patreon = yield* Patreon;
       const world = yield* World;
       world.patreon.patron = { userId: "u1", tiers };
-      assert.deepStrictEqual(yield* patreon.whoIs(LOGIN), {
+      assert.deepStrictEqual(yield* patreon.exchangeCode(LOGIN), {
         userId: "u1",
         tier,
       });
@@ -60,19 +60,25 @@ describe("who logs in", () => {
       const world = yield* World;
       world.patreon.patron = { userId: "u1", tiers: [], isCutShort: true };
       const patreon = yield* Patreon;
-      assert.strictEqual(yield* tagOf(patreon.whoIs(LOGIN)), "PatreonError");
+      assert.strictEqual(
+        yield* tagOf(patreon.exchangeCode(LOGIN)),
+        "PatreonError",
+      );
     }).pipe(inWorld),
   );
 
   it.effect("isn't known while Patreon is down", () =>
     Effect.gen(function* () {
       const patreon = yield* Patreon;
-      assert.strictEqual(yield* tagOf(patreon.whoIs(LOGIN)), "PatreonError");
+      assert.strictEqual(
+        yield* tagOf(patreon.exchangeCode(LOGIN)),
+        "PatreonError",
+      );
     }).pipe(inWorld),
   );
 });
 
-describe("news", () => {
+describe("events", () => {
   const body = "{}";
   const sign = (secret: string, text = body) =>
     createHmac("md5", secret).update(text).digest("hex");
@@ -91,9 +97,9 @@ describe("news", () => {
     }).pipe(inWorld),
   );
 
-  const read = Effect.fnUntraced(function* (event: string, data: object) {
+  const read = Effect.fnUntraced(function* (type: string, data: object) {
     const patreon = yield* Patreon;
-    return yield* patreon.readNews(event, JSON.stringify({ data }));
+    return yield* patreon.readEvent(type, JSON.stringify({ data }));
   });
 
   it.effect("says who it is about, and what they pay for", () =>
@@ -103,25 +109,25 @@ describe("news", () => {
         full_name: "Example",
         pledge_relationship_start: memberSince,
       });
-      const news = {
+      const event = {
         userId: "u1",
         tier: "clan",
         name: "Example",
         memberSince,
       } as const;
       assert.deepStrictEqual(yield* read("members:pledge:create", paying), {
-        ...news,
+        ...event,
         isNew: true,
       });
-      for (const event of ["members:create", "members:pledge:delete"]) {
-        assert.deepStrictEqual(yield* read(event, paying), {
-          ...news,
+      for (const type of ["members:create", "members:pledge:delete"]) {
+        assert.deepStrictEqual(yield* read(type, paying), {
+          ...event,
           isNew: false,
         });
       }
       // Gone, whatever it still says that they have.
       assert.deepStrictEqual(yield* read("members:delete", paying), {
-        ...news,
+        ...event,
         tier: null,
         isNew: false,
       });
@@ -137,7 +143,7 @@ describe("news", () => {
 });
 
 describe("the list of members", () => {
-  const readAll = Effect.flatMap(Patreon, ({ members }) => members);
+  const readAll = Effect.flatMap(Patreon, ({ allPatrons }) => allPatrons);
   const tokensOf = ({ patreon }: World["Service"]) =>
     patreon.asked.flatMap(
       ({ body }) => new URLSearchParams(body).get("refresh_token") ?? [],
@@ -230,7 +236,9 @@ describe("Patreon", () => {
   it.effect("gets 10 seconds to answer", () =>
     Effect.gen(function* () {
       const patreon = yield* Patreon;
-      const waiting = yield* Effect.forkChild(tagOf(patreon.whoIs(LOGIN)));
+      const waiting = yield* Effect.forkChild(
+        tagOf(patreon.exchangeCode(LOGIN)),
+      );
       yield* TestClock.adjust("10 seconds");
       assert.strictEqual(yield* Fiber.join(waiting), "PatreonError");
     }).pipe(Effect.provide(patreonThat({ answers: Effect.never }))),
@@ -246,7 +254,10 @@ describe("Patreon", () => {
     });
     return Effect.gen(function* () {
       const patreon = yield* Patreon;
-      assert.strictEqual(yield* tagOf(patreon.whoIs(LOGIN)), "PatreonError");
+      assert.strictEqual(
+        yield* tagOf(patreon.exchangeCode(LOGIN)),
+        "PatreonError",
+      );
       assert.isBelow(sent, 10);
     }).pipe(
       Effect.provide(
@@ -258,7 +269,7 @@ describe("Patreon", () => {
   it.effect("doesn't get anyone's tokens in our logs", () =>
     Effect.gen(function* () {
       const patreon = yield* Patreon;
-      yield* tagOf(patreon.whoIs({ ...LOGIN, code: "secret-code" }));
+      yield* tagOf(patreon.exchangeCode({ ...LOGIN, code: "secret-code" }));
       const logged = JSON.stringify(yield* TestConsole.logLines);
       assert.include(logged, "Asking Patreon failed");
       assert.notInclude(logged, "secret");
@@ -278,10 +289,10 @@ describe("Patreon", () => {
       const patreon = yield* Patreon;
       assert.isFalse(patreon.isSetUp);
       const errors = yield* Effect.all([
-        tagOf(patreon.loginPage({ ...REDIRECT, state: "state" })),
-        tagOf(patreon.whoIs(LOGIN)),
+        tagOf(patreon.loginUrl({ ...REDIRECT, state: "state" })),
+        tagOf(patreon.exchangeCode(LOGIN)),
         tagOf(patreon.isSigned("{}", "")),
-        tagOf(patreon.members),
+        tagOf(patreon.allPatrons),
       ]);
       assert.deepStrictEqual(new Set(errors), new Set(["PatreonError"]));
     }).pipe(
@@ -293,8 +304,11 @@ describe("Patreon", () => {
     Effect.gen(function* () {
       const patreon = yield* Patreon;
       const data = member("u1", [TIER.supporter]);
-      const news = patreon.readNews("members:update", JSON.stringify({ data }));
-      assert.strictEqual(yield* tagOf(news), "PatreonError");
+      const refused = patreon.readEvent(
+        "members:update",
+        JSON.stringify({ data }),
+      );
+      assert.strictEqual(yield* tagOf(refused), "PatreonError");
     }).pipe(
       Effect.provide(patreonThat({ settings: { PATREON_CLAN_TIER_ID: "6" } })),
     ),

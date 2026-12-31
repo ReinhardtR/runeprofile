@@ -4,7 +4,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 const SITE = "https://runeprofile.com";
 
 /**
- * The pictures of players that show when someone shares a link. The website
+ * The images of players that show when someone shares a link. The website
  * draws them, and Cloudflare keeps them for a day. Old numbers on them are fine
  * for that long, an old look isn't.
  */

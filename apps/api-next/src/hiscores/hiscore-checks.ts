@@ -17,23 +17,27 @@ import { SqlError } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
 import {
-  WEEKLY,
+  DAYS_BETWEEN_CHECKS,
   hasAllSkills,
   minutesAfterMiss,
-  turnAfter,
+  nextCheckAfter,
 } from "@runeprofile/domain/hiscore-checks";
-import type { Hiscores as Entry } from "@runeprofile/domain/hiscores";
+import type { HiscoreEntry } from "@runeprofile/domain/hiscores";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
 import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
 
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { currentDay } from "../history/history.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
+import * as CircuitBreaker from "./circuit-breaker.ts";
 import * as HiscoreChecksSql from "./hiscore-checks-sql.ts";
-import { type Claimed, ON_HOLD, SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
-import { HiscoreGains, type Stored } from "./hiscore-gains.ts";
+import {
+  type ClaimedCheck,
+  ON_HOLD,
+  SOMEONE_ELSE,
+} from "./hiscore-checks-sql.ts";
+import { HiscoreGains, type StoreOutcome } from "./hiscore-gains.ts";
 import { Hiscores } from "./hiscores.ts";
-import * as Questions from "./questions.ts";
 
 /**
  * How many players to look up each minute. The job is off without it. In KV, so
@@ -51,7 +55,7 @@ const Trouble = Schema.Struct({
   until: Schema.Finite,
   /** How long the last pause was, since there was an answer. */
   minutes: Schema.Finite,
-  /** Questions in a row without an answer, since the last pause. */
+  /** Requests in a row without an answer, since the last pause. */
   failures: Schema.Finite,
 });
 type Trouble = typeof Trouble.Type;
@@ -73,10 +77,10 @@ const EARLY = "1 hour";
 /** After no answer. That says nothing about the player. */
 const DOWN_RETRY_MINUTES = 30;
 
-type StoredGains = Extract<Stored, { activities: unknown }>;
+type StoredGains = Extract<StoreOutcome, { activities: unknown }>;
 
 type Result =
-  | Stored["result"]
+  | StoreOutcome["result"]
   /** Not asked: we made up their name, as they are banned. */
   | "no_name"
   | "name_contested"
@@ -144,7 +148,7 @@ export class HiscoreChecks extends Context.Service<
 
       /** After numbers of someone else, no check changes that they wait. */
       const saveCheck = Effect.fnUntraced(function* (
-        { id: accountId, misses }: Claimed,
+        { id: accountId, misses }: ClaimedCheck,
         check: Omit<Parameters<typeof queries.save>[0], "accountId">,
       ) {
         yield* misses === SOMEONE_ELSE
@@ -157,7 +161,7 @@ export class HiscoreChecks extends Context.Service<
       });
 
       const retry = Effect.fnUntraced(function* (
-        claimed: Claimed,
+        claimed: ClaimedCheck,
         minutes: number,
         misses?: number,
       ) {
@@ -169,7 +173,7 @@ export class HiscoreChecks extends Context.Service<
 
       /** They have to sync first, or someone has to open their page. */
       const holdOff = Effect.fnUntraced(function* (
-        claimed: Claimed,
+        claimed: ClaimedCheck,
         misses: number,
       ) {
         yield* saveCheck(claimed, {
@@ -179,20 +183,22 @@ export class HiscoreChecks extends Context.Service<
         });
       });
 
-      const retryTomorrow = Effect.fnUntraced(function* (claimed: Claimed) {
+      const retryTomorrow = Effect.fnUntraced(function* (
+        claimed: ClaimedCheck,
+      ) {
         const minutes = DateTime.toEpochMillis(yield* DateTime.now) / MINUTE;
         yield* retry(claimed, DAY_MINUTES - (minutes % DAY_MINUTES));
       });
 
       /** The plugin was first, so there was nothing to ask. */
-      const leaveToPlugin = (claimed: Claimed, now: DateTime.Utc) =>
+      const leaveToPlugin = (claimed: ClaimedCheck, now: DateTime.Utc) =>
         saveCheck(claimed, {
-          nextCheckAt: DateTime.add(now, { days: WEEKLY }),
+          nextCheckAt: DateTime.add(now, { days: DAYS_BETWEEN_CHECKS }),
           misses: 0,
         });
 
       const planNext = Effect.fnUntraced(function* (
-        claimed: Claimed,
+        claimed: ClaimedCheck,
         { hasGained }: { readonly hasGained: boolean },
       ) {
         const { updatedAt, confirmedAt, gainedAt } = claimed;
@@ -203,7 +209,7 @@ export class HiscoreChecks extends Context.Service<
         };
         const planned =
           confirmedAt !== null && confirmedAt > updatedAt
-            ? turnAfter(Timestamp.toDateTime(confirmedAt), times)
+            ? nextCheckAfter(Timestamp.toDateTime(confirmedAt), times)
             : now;
         // A page was opened, or it's someone we ask about each day.
         const isExtra =
@@ -217,7 +223,7 @@ export class HiscoreChecks extends Context.Service<
           ...(isExtra
             ? { nextCheckAt: planned }
             : {
-                nextCheckAt: turnAfter(
+                nextCheckAt: nextCheckAfter(
                   now,
                   hasGained ? { ...times, gained: now } : times,
                 ),
@@ -228,7 +234,9 @@ export class HiscoreChecks extends Context.Service<
       });
 
       /** Why there is no use to ask about someone, if there isn't. */
-      const findReasonToSkip = Effect.fnUntraced(function* (claimed: Claimed) {
+      const findReasonToSkip = Effect.fnUntraced(function* (
+        claimed: ClaimedCheck,
+      ) {
         const { username, updatedAt, totalsDay } = claimed;
         const now = yield* DateTime.now;
         if (isPlaceholderUsername(username)) {
@@ -237,7 +245,7 @@ export class HiscoreChecks extends Context.Service<
         }
         if (claimed.isNameContested) {
           yield* saveCheck(claimed, {
-            nextCheckAt: DateTime.add(now, { days: WEEKLY }),
+            nextCheckAt: DateTime.add(now, { days: DAYS_BETWEEN_CHECKS }),
             checkedAt: now,
           });
           return "name_contested" as const;
@@ -257,7 +265,7 @@ export class HiscoreChecks extends Context.Service<
         return null;
       });
 
-      const askHiscores = ({ username, accountType }: Claimed) =>
+      const askHiscores = ({ username, accountType }: ClaimedCheck) =>
         hiscores
           .find(username, getHiscoreLeaderboardForAccountType(accountType.id))
           .pipe(
@@ -274,8 +282,8 @@ export class HiscoreChecks extends Context.Service<
           );
 
       const applyAnswer = Effect.fnUntraced(function* (
-        claimed: Claimed,
-        answer: Entry | "not_found" | "down",
+        claimed: ClaimedCheck,
+        answer: HiscoreEntry | "not_found" | "down",
         {
           startPosting,
         }: {
@@ -314,10 +322,10 @@ export class HiscoreChecks extends Context.Service<
 
       const saveTrouble = Effect.fnUntraced(function* (
         last: Trouble,
-        questions: Effect.Success<ReturnType<typeof Questions.make>>,
+        breaker: Effect.Success<ReturnType<typeof CircuitBreaker.make>>,
       ) {
-        const failures = yield* questions.failures;
-        if (failures >= Questions.MAX_FAILURES) {
+        const failures = yield* breaker.failures;
+        if (failures >= CircuitBreaker.MAX_FAILURES) {
           const minutes = Math.min(
             Math.max(last.minutes, 1) * 2,
             MAX_PAUSE_MINUTES,
@@ -330,7 +338,7 @@ export class HiscoreChecks extends Context.Service<
           });
           return;
         }
-        const minutes = (yield* questions.hasAnswered) ? 0 : last.minutes;
+        const minutes = (yield* breaker.hasAnswered) ? 0 : last.minutes;
         if (minutes + failures === 0) {
           if (last !== NO_TROUBLE) yield* kv.remove(PAUSE_KEY);
         } else if (minutes !== last.minutes || failures !== last.failures) {
@@ -342,7 +350,7 @@ export class HiscoreChecks extends Context.Service<
         perMinute: number,
         trouble: Trouble,
       ) {
-        const questions = yield* Questions.make(trouble.failures);
+        const breaker = yield* CircuitBreaker.make(trouble.failures);
         const results = yield* Ref.make<ReadonlyArray<Result>>([]);
         const countResult = (result: Result) =>
           Ref.update(results, (results) => [...results, result]);
@@ -353,7 +361,7 @@ export class HiscoreChecks extends Context.Service<
 
         /** The numbers are stored by now, so this may fail. */
         const postActivities = (
-          { id, username, accountType }: Claimed,
+          { id, username, accountType }: ClaimedCheck,
           { clanName, activities }: StoredGains,
         ) =>
           activityMessages
@@ -371,11 +379,13 @@ export class HiscoreChecks extends Context.Service<
               (posting) => oneAtATime.withPermit(posting),
             );
 
-        const checkPlayer = Effect.fnUntraced(function* (claimed: Claimed) {
+        const checkPlayer = Effect.fnUntraced(function* (
+          claimed: ClaimedCheck,
+        ) {
           const answer = yield* askHiscores(claimed).pipe(
-            Effect.onError(() => questions.skipped),
+            Effect.onError(() => breaker.skipped),
           );
-          yield* answer === "down" ? questions.failed : questions.answered;
+          yield* answer === "down" ? breaker.failed : breaker.answered;
           const result = yield* applyAnswer(claimed, answer, {
             startPosting: (stored) =>
               FiberSet.run(posts, postActivities(claimed, stored)),
@@ -400,19 +410,19 @@ export class HiscoreChecks extends Context.Service<
           for (let turn = 0; turn < perMinute; turn++) {
             const at = begunAt + (turn * spreadOver) / perMinute;
             yield* Effect.sleep(at - (yield* Clock.currentTimeMillis));
-            if (!(yield* questions.begin)) break;
+            if (!(yield* breaker.begin)) break;
             if ((yield* Clock.currentTimeMillis) > endsAt) break;
             const claimed = yield* queries.claim();
             if (Option.isNone(claimed)) break;
             yield* findReasonToSkip(claimed.value).pipe(
-              Effect.onError(() => questions.skipped),
+              Effect.onError(() => breaker.skipped),
               Effect.flatMap((reason) =>
                 reason === null
                   ? FiberSet.run(
                       checks,
                       countFailure(checkPlayer(claimed.value)),
                     )
-                  : Effect.andThen(questions.skipped, countResult(reason)),
+                  : Effect.andThen(breaker.skipped, countResult(reason)),
               ),
               countFailure,
             );
@@ -427,7 +437,7 @@ export class HiscoreChecks extends Context.Service<
         );
         yield* FiberSet.awaitEmpty(checks);
         // Not after the posts: the next run can start before they are done.
-        yield* saveTrouble(trouble, questions).pipe(
+        yield* saveTrouble(trouble, breaker).pipe(
           Effect.ignoreCause({
             log: "Error",
             message: "Saving how the hiscores are doing failed",
@@ -441,7 +451,7 @@ export class HiscoreChecks extends Context.Service<
         }
         yield* Effect.logInfo("Checked players on the hiscores", {
           ...counts,
-          is_down: (yield* questions.failures) >= Questions.MAX_FAILURES,
+          is_down: (yield* breaker.failures) >= CircuitBreaker.MAX_FAILURES,
         });
       }, Effect.scoped);
 

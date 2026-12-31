@@ -15,7 +15,7 @@ import {
   NO_PROGRESS,
   type Numbers,
   type Progress,
-  type Report,
+  type ProgressReport,
   changesByLoot,
   changesIn,
   groupSizeOf,
@@ -25,7 +25,7 @@ import {
   withChanges,
 } from "./progress.ts";
 
-const NOTHING: Report = {
+const NOTHING: ProgressReport = {
   achievementDiaryTiers: [],
   combatAchievementVarps: {},
   items: {},
@@ -35,7 +35,7 @@ const NOTHING: Report = {
 
 const changes = (
   saved: Partial<Progress>,
-  report: Partial<Report>,
+  report: Partial<ProgressReport>,
   resync = { profile: false, items: false },
 ) => changesIn({ ...NO_PROGRESS, ...saved }, { ...NOTHING, ...report }, resync);
 

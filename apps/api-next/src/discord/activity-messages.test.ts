@@ -12,7 +12,7 @@ import { asRequest, memoryKv } from "../testing/request.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 import { ActivityMessages, type PlayerNews } from "./activity-messages.ts";
 import { Cards } from "./cards.ts";
-import type { CardOf } from "./cards/card-layout.ts";
+import type { CardDetails } from "./cards/card-layout.ts";
 import { DiscordBot } from "./discord-bot.ts";
 import {
   type Contents,
@@ -39,7 +39,7 @@ const hasCards = (contents: Contents) =>
 interface World {
   /** What Discord says to a message. */
   answer: (channel: string, contents: Contents) => Answer;
-  draw: (card: CardOf) => Effect.Effect<void>;
+  draw: (card: CardDetails) => Effect.Effect<void>;
 }
 
 /** Two channels hear of Alice, and one of them through her clan. */
@@ -47,7 +47,7 @@ const withWatchers = <A, E>(
   test: (
     world: World & {
       readonly posted: Array<{ channel: string; contents: Contents }>;
-      readonly drawn: Array<CardOf>;
+      readonly drawn: Array<CardDetails>;
       readonly send: (
         activities: ReadonlyArray<Activity>,
         news?: Partial<PlayerNews>,
@@ -61,7 +61,7 @@ const withWatchers = <A, E>(
   Effect.gen(function* () {
     const world: World = { answer: () => accept, draw: () => Effect.void };
     const posted: Array<{ channel: string; contents: Contents }> = [];
-    const drawn: Array<CardOf> = [];
+    const drawn: Array<CardDetails> = [];
 
     const layer = ActivityMessages.layer.pipe(
       Layer.provide([

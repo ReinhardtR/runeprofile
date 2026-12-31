@@ -7,13 +7,13 @@ import { STALE_HOLDER_DAYS } from "@runeprofile/runescape/usernames";
 
 import { keepXpKnownAt } from "../players/xp-known-at-sql.ts";
 
-const Claim = Schema.Struct({
+const NameClaim = Schema.Struct({
   id: AccountId,
   username: Schema.String,
   /** The name they have in the game, that someone else has with us. */
   pendingUsername: Schema.String,
 });
-export interface Claim extends Schema.Schema.Type<typeof Claim> {}
+export interface NameClaim extends Schema.Schema.Type<typeof NameClaim> {}
 
 const Holder = Schema.Struct({
   id: AccountId,
@@ -116,7 +116,7 @@ export const make = Effect.gen(function* () {
 
   const lockClaim = flow(
     SqlSchema.findOneOption({
-      Request: Claim,
+      Request: NameClaim,
       Result: Schema.Struct({ id: AccountId }),
       execute: ({ id, username, pendingUsername }) => sql`
         select id from accounts
@@ -165,7 +165,7 @@ export const make = Effect.gen(function* () {
   const findStaleClaims = flow(
     SqlSchema.findAll({
       Request: Schema.Struct({ limit: Schema.Int }),
-      Result: Claim,
+      Result: NameClaim,
       execute: ({ limit }) => sql`
         select claimant.id, claimant.username, claimant.pending_username
         from accounts as claimant

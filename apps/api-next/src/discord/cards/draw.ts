@@ -9,8 +9,8 @@ import {
 
 import type { Card } from "../discord-messages.ts";
 import assets from "./card-assets.json";
-import { contentOf, png } from "./card-content.ts";
-import { CARD, type CardOf, layoutOf } from "./card-layout.ts";
+import { cardContentOf, png } from "./card-content.ts";
+import { CARD, type CardDetails, layoutOf } from "./card-layout.ts";
 import { FONTS } from "./fonts.ts";
 
 /**
@@ -48,13 +48,13 @@ export const drawPortrait = Effect.fn("drawPortrait")(function* (
   return png(Base64.encode(image));
 });
 
-export const drawCard = Effect.fn("drawCard")(function* (card: CardOf) {
+export const drawCard = Effect.fn("drawCard")(function* (card: CardDetails) {
   const { renderPng } = yield* renderer;
   const image = yield* Effect.promise(() =>
     renderPng(layoutOf(card), { ...CARD, fonts: FONTS }),
   );
   return {
     png: image,
-    alt: `${card.username} ${contentOf(card.activity).verb}`,
+    alt: `${card.username} ${cardContentOf(card.activity).verb}`,
   } satisfies Card;
 });

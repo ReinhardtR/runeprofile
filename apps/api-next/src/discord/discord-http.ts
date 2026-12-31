@@ -121,7 +121,7 @@ export const DiscordHttp = HttpApiBuilder.group(
       const [first] = interaction.data.options;
       const isGroup = first.type === SUB_COMMAND_GROUP;
       const { name, options = [] } = isGroup ? first.options[0] : first;
-      const command: Watch.SubCommand = {
+      const command: Watch.WatchCommand = {
         group: isGroup ? first.name : "",
         name,
         channel: interaction.channel.id,

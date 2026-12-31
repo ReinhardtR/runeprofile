@@ -7,7 +7,7 @@ import { OwnerNews } from "../owner-news/owner-news.ts";
 import { Background } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
-import type { PatronNews } from "./patreon.ts";
+import type { PatreonEvent } from "./patreon.ts";
 import * as SupportersSql from "./supporters-sql.ts";
 
 const Joined = Schema.Struct({ since: Schema.NullOr(Schema.String) });
@@ -37,7 +37,7 @@ export const make = Effect.gen(function* () {
   );
 
   /** One at a time, as Patreon can send it twice at the same moment. */
-  const isRepeated = ({ userId, memberSince: since }: PatronNews) =>
+  const isRepeated = ({ userId, memberSince: since }: PatreonEvent) =>
     transaction(
       Effect.gen(function* () {
         yield* queries.lockPatreon(userId);
@@ -59,12 +59,12 @@ export const make = Effect.gen(function* () {
       }),
     );
 
-  const joined = Effect.fnUntraced(function* (news: PatronNews) {
+  const newMember = Effect.fnUntraced(function* (event: PatreonEvent) {
     const background = yield* Background;
     yield* background.run(
       "Telling of a new member",
       Effect.gen(function* () {
-        if (!(yield* isRepeated(news))) yield* ownerNews.newMember(news);
+        if (!(yield* isRepeated(event))) yield* ownerNews.newMember(event);
       }),
     );
   });
@@ -83,7 +83,7 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  const connected = Effect.fnUntraced(function* (
+  const patreonConnected = Effect.fnUntraced(function* (
     profile: Omit<ConnectedProfile, "tier"> & {
       readonly tier: SupportTier | null;
     },
@@ -100,7 +100,7 @@ export const make = Effect.gen(function* () {
   });
 
   /** For a profile that had this Patreon already, but no tier. */
-  const began = Effect.fnUntraced(function* (profile: ConnectedProfile) {
+  const newSupporter = Effect.fnUntraced(function* (profile: ConnectedProfile) {
     const background = yield* Background;
     yield* background.run(
       "Telling of a connected Patreon",
@@ -116,5 +116,5 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  return { joined, connected, began };
+  return { newMember, patreonConnected, newSupporter };
 });

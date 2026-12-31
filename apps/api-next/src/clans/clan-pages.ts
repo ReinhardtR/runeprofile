@@ -22,16 +22,20 @@ import { Bucket } from "../platform/bucket.ts";
 import * as Transactions from "../platform/transactions.ts";
 import * as PlayersSql from "../players/players-sql.ts";
 import * as SupportersSql from "../supporters/supporters-sql.ts";
+import {
+  clanImageKey,
+  isValidClanImage,
+  removeClanImages,
+} from "./clan-images.ts";
 import * as ClanPagesSql from "./clan-pages-sql.ts";
-import { isOurs, pictureKey, removePictures } from "./clan-pictures.ts";
 
-type Picture = { readonly bytes: Uint8Array };
+type Image = { readonly bytes: Uint8Array };
 
-export interface Changes {
+export interface ClanPageChanges {
   readonly links: ClanLinks;
   /** Null takes it off. Left out, it stays. */
-  readonly logo?: Picture | null;
-  readonly banner?: Picture | null;
+  readonly logo?: Image | null;
+  readonly banner?: Image | null;
   /** Away from the other profile that the Patreon covers the page of. */
   readonly moves: boolean;
 }
@@ -59,7 +63,7 @@ export class ClanPages extends Context.Service<
      */
     readonly save: (
       id: AccountId,
-      changes: Changes,
+      changes: ClanPageChanges,
     ) => Effect.Effect<
       void,
       | AccountNotFound
@@ -118,7 +122,7 @@ export class ClanPages extends Context.Service<
       /** Whoever may change the page of their clan, as they are right now. */
       const checkEditor = Effect.fnUntraced(function* (
         id: AccountId,
-        { moves }: Changes,
+        { moves }: ClanPageChanges,
       ) {
         const editor = yield* findEditor(id);
         const { clanName, canEdit, paidBy, page } = editor;
@@ -135,9 +139,9 @@ export class ClanPages extends Context.Service<
 
       const toUpload = Effect.fnUntraced(function* (
         kind: ClanImageKind,
-        { bytes }: Picture,
+        { bytes }: Image,
       ) {
-        if (!isOurs(kind, bytes)) return yield* new InvalidImage();
+        if (!isValidClanImage(kind, bytes)) return yield* new InvalidImage();
         const id = yield* Effect.sync(() => crypto.randomUUID());
         const { type } = CLAN_IMAGES[kind];
         return { name: `${id}.${EXTENSIONS[kind]}`, bytes, contentType: type };
@@ -145,7 +149,7 @@ export class ClanPages extends Context.Service<
 
       const save = Effect.fn("ClanPages.save")(function* (
         accountId: AccountId,
-        changes: Changes,
+        changes: ClanPageChanges,
       ) {
         const { paidBy } = yield* checkEditor(accountId, changes);
         const logo = changes.logo && (yield* toUpload("logo", changes.logo));
@@ -160,7 +164,7 @@ export class ClanPages extends Context.Service<
 
         const before = yield* Effect.forEach(
           uploads,
-          ({ name, ...file }) => bucket.put(pictureKey(name), file),
+          ({ name, ...file }) => bucket.put(clanImageKey(name), file),
           { concurrency: "unbounded", discard: true },
         ).pipe(
           Effect.orDie,
@@ -190,14 +194,14 @@ export class ClanPages extends Context.Service<
             ),
           ),
           Effect.onError(() =>
-            removePictures(bucket, [logo?.name, banner?.name]),
+            removeClanImages(bucket, [logo?.name, banner?.name]),
           ),
         );
 
         const background = yield* Background;
         yield* background.run(
           "Removing clan images",
-          removePictures(bucket, [
+          removeClanImages(bucket, [
             logo === undefined ? null : before.page?.logo,
             banner === undefined ? null : before.page?.banner,
           ]),

@@ -55,13 +55,16 @@ const disconnect = (name: Name) =>
   askSupporters((supporters) => supporters.disconnect(accountIdOf(name)));
 const saveLook = (name: Name, look: Cosmetics) =>
   askSupporters((supporters) => supporters.saveLook(accountIdOf(name), look));
-const check = askSupporters((supporters) => supporters.check);
+const check = askSupporters((supporters) => supporters.compareWithPatreon);
 
 /** What Patreon sends us. */
-const hear = Effect.fnUntraced(function* (event: string, data: object) {
+const sendEvent = Effect.fnUntraced(function* (type: string, data: object) {
   const patreon = yield* Patreon;
-  const news = yield* patreon.readNews(event, JSON.stringify({ data }));
-  return news && (yield* askSupporters((supporters) => supporters.hear(news)));
+  const event = yield* patreon.readEvent(type, JSON.stringify({ data }));
+  return (
+    event &&
+    (yield* askSupporters((supporters) => supporters.applyEvent(event)))
+  );
 });
 
 /** Who has a Patreon, and for what. */
@@ -127,7 +130,7 @@ describe("a look", () => {
         [perks, null, null, null],
       );
 
-      assert.isTrue(yield* hear("members:update", member("u1", [])));
+      assert.isTrue(yield* sendEvent("members:update", member("u1", [])));
       assert.isNull((yield* profiles.get("alice")).perks);
       const { badge, cosmetics } = yield* supporters.customization(
         accountIdOf("Alice"),
@@ -201,7 +204,7 @@ describe("one Patreon", () => {
         Bob: "u1 clan",
       });
 
-      yield* hear("members:delete", member("u1", [TIER.clan]));
+      yield* sendEvent("members:delete", member("u1", [TIER.clan]));
       assert.deepStrictEqual(yield* patreons, { Alice: "u1", Bob: "u1" });
       const world = yield* World;
       world.patreon.pages = [[member("u1", [TIER.supporter])]];
@@ -222,7 +225,7 @@ describe("one Patreon", () => {
       assert.deepStrictEqual(yield* patreons, before);
 
       // Cancelled at Patreon while choosing.
-      yield* hear("members:update", member("u1", []));
+      yield* sendEvent("members:update", member("u1", []));
       const replaced = yield* replace("Carol", "Alice");
       assert.isNull(replaced.replaceOneOf);
       assert.deepStrictEqual(replaced.customization.patreon, {
@@ -295,7 +298,7 @@ describe("one Patreon", () => {
   );
 });
 
-describe("news from Patreon", () => {
+describe("an event from Patreon", () => {
   it.effect("starts, changes and ends support", () =>
     Effect.gen(function* () {
       yield* support("Alice", {
@@ -303,16 +306,16 @@ describe("news from Patreon", () => {
         patreonTier: "supporter",
       });
       yield* support("Bob", { patreonUserId: "u2" });
-      yield* hear("members:pledge:create", member("u2", [TIER.clan]));
+      yield* sendEvent("members:pledge:create", member("u2", [TIER.clan]));
       // Cancelled, but paid until the end of the month.
-      yield* hear("members:pledge:delete", member("u1", [TIER.supporter]));
+      yield* sendEvent("members:pledge:delete", member("u1", [TIER.supporter]));
       assert.deepStrictEqual(yield* patreons, {
         Alice: "u1 supporter",
         Bob: "u2 clan",
       });
-      yield* hear("members:delete", member("u1", [TIER.supporter]));
+      yield* sendEvent("members:delete", member("u1", [TIER.supporter]));
       assert.isFalse(
-        yield* hear("members:create", member("u9", [TIER.supporter])),
+        yield* sendEvent("members:create", member("u9", [TIER.supporter])),
       );
       assert.deepStrictEqual(yield* patreons, { Alice: "u1", Bob: "u2 clan" });
     }).pipe(withPlayers),
@@ -321,9 +324,9 @@ describe("news from Patreon", () => {
   it.effect("changes nothing the second time", () =>
     Effect.gen(function* () {
       yield* connect("Alice");
-      const news = member("u1", [TIER.clan]);
-      assert.isTrue(yield* hear("members:update", news));
-      assert.isFalse(yield* hear("members:update", news));
+      const change = member("u1", [TIER.clan]);
+      assert.isTrue(yield* sendEvent("members:update", change));
+      assert.isFalse(yield* sendEvent("members:update", change));
       assert.deepStrictEqual(yield* patreons, { Alice: "u1 clan" });
     }).pipe(withPlayers),
   );
@@ -336,9 +339,9 @@ describe("our Discord hears", () => {
         full_name: "[Free](https://evil.example)",
         email: "a@b.example",
       });
-      yield* hear("members:create", joined);
-      yield* hear("members:pledge:create", joined);
-      yield* hear("members:update", joined);
+      yield* sendEvent("members:create", joined);
+      yield* sendEvent("members:pledge:create", joined);
+      yield* sendEvent("members:update", joined);
       assert.deepStrictEqual(yield* told, [
         [
           "New Patreon member",
@@ -351,9 +354,9 @@ describe("our Discord hears", () => {
 
   it.effect("of a member without a name or tier", () =>
     Effect.gen(function* () {
-      yield* hear("members:pledge:create", member("u8", []));
+      yield* sendEvent("members:pledge:create", member("u8", []));
       const noName = member("u9", [], { full_name: "  " });
-      yield* hear("members:pledge:create", noName);
+      yield* sendEvent("members:pledge:create", noName);
       const hidden = ["New Patreon member", "Hidden", "Not known yet"];
       assert.deepStrictEqual(yield* told, [hidden, hidden]);
     }).pipe(withPlayers),
@@ -388,7 +391,7 @@ describe("our Discord hears", () => {
   const alice = ["Patreon connected to a profile", "Alice", "Supporter"];
   const newMember = ["New Patreon member", "Zoe", "Supporter"];
   const joins = (since: string | null = "2026-12-01T10:00:00.000+00:00") =>
-    hear(
+    sendEvent(
       "members:pledge:create",
       member("u1", [TIER.supporter], {
         full_name: "Zoe",
@@ -415,11 +418,11 @@ describe("our Discord hears", () => {
     Effect.gen(function* () {
       yield* connect("Alice", "u1", null);
       // Other news can be first.
-      yield* hear("members:update", member("u1", [TIER.supporter]));
+      yield* sendEvent("members:update", member("u1", [TIER.supporter]));
       assert.deepStrictEqual(yield* told, [alice]);
       yield* joins();
-      yield* hear("members:update", member("u1", []));
-      yield* hear("members:update", member("u1", [TIER.supporter]));
+      yield* sendEvent("members:update", member("u1", []));
+      yield* sendEvent("members:update", member("u1", [TIER.supporter]));
       assert.deepStrictEqual(yield* told, [newMember]);
 
       yield* disconnect("Alice");
@@ -438,7 +441,7 @@ describe("our Discord hears", () => {
     }).pipe(withPlayers),
   );
 
-  it.effect("of someone who comes back, but not of news we had", () =>
+  it.effect("of someone who comes back, but not of events we had", () =>
     Effect.gen(function* () {
       yield* joins();
       yield* told;
@@ -497,12 +500,12 @@ describe("the daily check", () => {
     }).pipe(withSupporters),
   );
 
-  it.effect("leaves someone alone whose news comes meanwhile", () =>
+  it.effect("leaves someone alone whose event comes meanwhile", () =>
     Effect.gen(function* () {
       const world = yield* World;
       // From before they went up a tier.
       world.patreon.pages = [[member("u1", [])]];
-      yield* whenAsked(hear("members:update", member("u1", [TIER.clan])));
+      yield* whenAsked(sendEvent("members:update", member("u1", [TIER.clan])));
       yield* check;
       assert.deepStrictEqual(yield* patreons, { Alice: "u1 clan", Bob: "u2" });
     }).pipe(withSupporters),

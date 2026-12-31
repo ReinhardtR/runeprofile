@@ -52,7 +52,7 @@ export interface Customization extends Schema.Schema.Type<
   typeof Customization
 > {}
 
-export const Connected = Schema.Struct({
+export const ConnectPatreonResult = Schema.Struct({
   customization: Customization,
   /**
    * When the Patreon is on as many profiles as it can be. Nothing changed then:
@@ -60,7 +60,9 @@ export const Connected = Schema.Struct({
    */
   replaceOneOf: Schema.NullOr(Schema.Array(Schema.String)),
 });
-export interface Connected extends Schema.Schema.Type<typeof Connected> {}
+export interface ConnectPatreonResult extends Schema.Schema.Type<
+  typeof ConnectPatreonResult
+> {}
 
 /** What a player sees about the page of their clan. */
 export const ClanCustomization = Schema.Struct({
@@ -84,11 +86,11 @@ export interface ClanCustomization extends Schema.Schema.Type<
 
 /** Ours come out at 20 to 300 KB, so this is only a guard against abuse. */
 const MAX_IMAGE_SIZE = ByteSize.mebibytes(1);
-/** Both pictures, and some room for the links and the form around them. */
+/** Both images, and some room for the links and the form around them. */
 const MAX_FORM_SIZE = ByteSize.kibibytes(2 * 1024 + 16);
 
 /** A new one, or null for the empty field that takes it off. */
-const Picture = Schema.Union([
+const Image = Schema.Union([
   Schema.Struct({
     bytes: Schema.Uint8Array.check(
       Schema.makeFilter(
@@ -115,8 +117,8 @@ export const ClanPageForm = Schema.Struct({
   ...shownProfile,
   links: Schema.fromJsonString(TypedClanLinks),
   /** Left out to keep the one there is. */
-  logo: Schema.optionalKey(Picture),
-  banner: Schema.optionalKey(Picture),
+  logo: Schema.optionalKey(Image),
+  banner: Schema.optionalKey(Image),
   /** Away from the other profile, when the Patreon covers the page of that. */
   move: Schema.optionalKey(Schema.Literal("true")),
 });
@@ -174,7 +176,7 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
       code: Schema.String.check(Schema.isBetweenLength(1, 500)),
       state: Schema.String,
     }),
-    success: Connected,
+    success: ConnectPatreonResult,
     error: [
       ...noProfile,
       withCode(PatreonStateMismatch),
@@ -187,7 +189,7 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
       /** The name of the profile that makes room. */
       replace: Schema.String,
     }),
-    success: Connected,
+    success: ConnectPatreonResult,
     error: [
       ...otherProfile,
       withCode(PatreonStateMismatch),

@@ -15,7 +15,7 @@ import type { DiscordChannelSettings } from "@runeprofile/runescape/activity-fil
 
 import { orUndefined } from "../platform/or-undefined.ts";
 import { Cards } from "./cards.ts";
-import { filterActivities, settingsOf } from "./channel-settings.ts";
+import { filterActivities, parseSettings } from "./channel-settings.ts";
 import { DiscordBot } from "./discord-bot.ts";
 import {
   type Card,
@@ -247,7 +247,7 @@ export class ActivityMessages extends Context.Service<
           watchers,
           ({ channel, settings }) =>
             Effect.gen(function* () {
-              const { filters, format } = yield* settingsOf(settings);
+              const { filters, format } = yield* parseSettings(settings);
               const wanted = filterActivities(activities, filters);
               return yield* postTo(
                 channel,

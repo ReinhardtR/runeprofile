@@ -3,13 +3,13 @@ import type { Badge } from "@runeprofile/domain/perks";
 import { escapeHtml } from "@runeprofile/image-renderer/html";
 import { badgeHtml } from "@runeprofile/runescape/badge-art";
 
-import type { Player } from "../embeds.ts";
+import type { ActivityOwner } from "../embeds.ts";
 import assets from "./card-assets.json";
 import {
   type Color,
   type TextColor,
   type Theme,
-  contentOf,
+  cardContentOf,
   logo,
   png,
 } from "./card-content.ts";
@@ -165,7 +165,7 @@ const accountIcon = (key: string | undefined) => {
   return `<img src="${png(icon.data)}" width="${width}" height="${height}" style="align-self: center;" />`;
 };
 
-export interface CardOf extends Player {
+export interface CardDetails extends ActivityOwner {
   readonly badge: Badge | undefined;
   /** As a `data:` URL, the size of the card. */
   readonly portrait: string;
@@ -179,8 +179,8 @@ export const layoutOf = ({
   badge,
   portrait,
   activity,
-}: CardOf) => {
-  const { theme, icon, value, ...content } = contentOf(activity);
+}: CardDetails) => {
+  const { theme, icon, value, ...content } = cardContentOf(activity);
   const { accent, nameColor, subtitleColor = "#9f9f9f" } = theme;
   const room = roomForText(value ? measure(value, "bold", VALUE_SIZE) : 0);
   const { title, size } = fitTitle(content.title, room, !value);

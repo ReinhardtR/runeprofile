@@ -6,7 +6,7 @@ import type { BossProgress } from "@runeprofile/domain/boss-progress";
 import { knownSkillsOf } from "@runeprofile/domain/player-state";
 import type { Progress } from "@runeprofile/domain/progress";
 
-import { removePictures } from "../clans/clan-pictures.ts";
+import { removeClanImages } from "../clans/clan-images";
 import { Models } from "../models/models.ts";
 import * as Background from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
@@ -40,7 +40,7 @@ export class Players extends Context.Service<
      * For a transaction about someone who may have no profile yet, as there is
      * nothing to lock then. Before `lock`.
      */
-    readonly reserve: (id: AccountId) => Effect.Effect<void>;
+    readonly lockId: (id: AccountId) => Effect.Effect<void>;
     /** The ones we know the XP of, also when it is 0. */
     readonly skills: (id: AccountId) => Effect.Effect<Progress["skills"]>;
     readonly setDefaultClogPage: (
@@ -111,7 +111,7 @@ export class Players extends Context.Service<
           log: "Error",
           message: "Removing models failed",
         });
-        yield* removePictures(bucket, images);
+        yield* removeClanImages(bucket, images);
         yield* background.run(
           "Forgetting progress",
           kv.remove(progressKey(id)),
@@ -121,7 +121,7 @@ export class Players extends Context.Service<
       return Players.of({
         get,
         lock,
-        reserve: queries.reserve,
+        lockId: queries.lockId,
         skills,
         setDefaultClogPage,
         remove,

@@ -78,7 +78,7 @@ export class Bans extends Context.Service<
       }: Ban) {
         const { shown, name } = yield* transaction(
           Effect.gen(function* () {
-            yield* playersQueries.reserve(accountId);
+            yield* playersQueries.lockId(accountId);
             // Waits for a sync, which would bring the name back otherwise.
             const account = Option.getOrNull(
               yield* playersQueries.lockWithAllTheirs(accountId),

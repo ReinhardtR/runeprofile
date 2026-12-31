@@ -18,7 +18,7 @@ import { Database } from "@runeprofile/database";
 import { AREAS } from "./areas/index.ts";
 import * as Bundle from "./bundle.ts";
 import { Copies, type Tables } from "./copies.ts";
-import { makeHide } from "./names.ts";
+import { makeHideNames } from "./hide-names.ts";
 import { report } from "./report.ts";
 import * as RunningTwin from "./running-twin.ts";
 import * as TwinLayer from "./twin.ts";
@@ -132,7 +132,7 @@ const compare = Command.make(
       );
       const hide = names
         ? (text: string) => text
-        : yield* makeHide.pipe(
+        : yield* makeHideNames.pipe(
             Effect.provide(
               Database.layer(Redacted.make(new URL("/new", database).href)),
             ),

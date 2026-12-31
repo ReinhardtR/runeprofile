@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { dropNameOf } from "./activity-names.ts";
+import { dropNameField } from "./activity-names.ts";
 
 const drop = (itemId: number) => ({
   type: "valuable_drop" as const,
@@ -9,16 +9,16 @@ const drop = (itemId: number) => ({
 
 describe("the name of a drop", () => {
   it("is there inside and outside the collection log", () => {
-    assert.deepStrictEqual(dropNameOf(drop(22325)), {
+    assert.deepStrictEqual(dropNameField(drop(22325)), {
       itemName: "Scythe of Vitur",
     });
-    assert.deepStrictEqual(dropNameOf(drop(11773)), {
+    assert.deepStrictEqual(dropNameField(drop(11773)), {
       itemName: "Berserker ring (i)",
     });
   });
 
   it("isn't there for unknown items and other activities", () => {
-    assert.deepStrictEqual(dropNameOf(drop(999999)), {});
-    assert.deepStrictEqual(dropNameOf({ type: "maxed", data: {} }), {});
+    assert.deepStrictEqual(dropNameField(drop(999999)), {});
+    assert.deepStrictEqual(dropNameField({ type: "maxed", data: {} }), {});
   });
 });

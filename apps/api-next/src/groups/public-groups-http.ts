@@ -5,10 +5,10 @@ import { COLLECTION_LOG_ITEM_IDS } from "@runeprofile/runescape/collection-log";
 
 import { Activities } from "../activities/activities.ts";
 import {
-  orFeedFailure,
   toMemberActivities,
+  toPublicFeedError,
 } from "../activities/public-activities.ts";
-import { obtainedOf } from "../profiles/collection-log.ts";
+import { countObtained } from "../profiles/collection-log.ts";
 import { notFound } from "../public/errors.ts";
 import { PublicApi } from "../public/public-api.ts";
 import { groupLogOf } from "./group-log.ts";
@@ -32,7 +32,7 @@ export const PublicGroupsHttp = HttpApiBuilder.group(
           members: members.map((member) => ({
             ...member,
             collectionLog: {
-              obtained: obtainedOf(member.items),
+              obtained: countObtained(member.items),
               total: COLLECTION_LOG_ITEM_IDS.length,
             },
           })),
@@ -45,7 +45,7 @@ export const PublicGroupsHttp = HttpApiBuilder.group(
       activities: ({ params: { name }, query }) =>
         activities
           .ofGroup(name, query)
-          .pipe(orFeedFailure("Group"), Effect.map(toMemberActivities)),
+          .pipe(toPublicFeedError("Group"), Effect.map(toMemberActivities)),
     });
   }),
 );

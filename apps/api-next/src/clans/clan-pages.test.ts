@@ -9,12 +9,12 @@ import type { SupportTier } from "@runeprofile/domain/perks";
 import { Players } from "../players/players.ts";
 import { Profiles } from "../profiles/profiles.ts";
 import { Supporters } from "../supporters/supporters.ts";
-import { jpeg, png } from "../testing/pictures.ts";
+import { jpeg, png } from "../testing/images";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
 import { TestLayer, World } from "../testing/world.ts";
-import { type Changes, ClanPages } from "./clan-pages.ts";
+import { type ClanPageChanges, ClanPages } from "./clan-pages.ts";
 import { Clans } from "./clans.ts";
 
 type Name = "Owner" | "Deputy";
@@ -59,7 +59,7 @@ const readPage = (name: Name) =>
 
 const savePage = Effect.fnUntraced(function* (
   name: Name,
-  changes: Partial<Changes> = {},
+  changes: Partial<ClanPageChanges> = {},
 ) {
   const pages = yield* ClanPages;
   yield* asRequest(
@@ -86,7 +86,7 @@ describe("who can change a clan's page", () => {
       const profiles = yield* Profiles;
       const canCustomize = (name: Name) =>
         Effect.map(
-          profiles.account(accountIdOf(name)),
+          profiles.accountInfo(accountIdOf(name)),
           ({ canCustomizeClan }) => canCustomizeClan,
         );
       const changeDeputy = (columns: { readonly isClanEditor: boolean }) =>
@@ -399,7 +399,7 @@ describe("two profiles on one Patreon", () => {
   );
 });
 
-describe("pictures", () => {
+describe("images", () => {
   it.effect("are saved, kept, replaced and taken off", () =>
     Effect.gen(function* () {
       const { files } = yield* World;
@@ -426,7 +426,7 @@ describe("pictures", () => {
   const HTML = {
     bytes: new TextEncoder().encode("<script>alert(1)</script>".repeat(4)),
   };
-  it.effect.each<readonly [string, Partial<Changes>]>([
+  it.effect.each<readonly [string, Partial<ClanPageChanges>]>([
     ["a page", { logo: HTML }],
     ["nothing", { logo: { bytes: new Uint8Array() } }],
     ["the other type", { logo: jpeg() }],

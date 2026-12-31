@@ -12,16 +12,16 @@ import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
 import {
-  highestOf,
+  highestKillCountsOf,
   milestonesBetween,
   withHiscores,
 } from "@runeprofile/domain/boss-progress";
 import {
   MAX_NEWS_AGE_DAYS,
   type Verdict,
-  judge,
+  judgeEntry,
 } from "@runeprofile/domain/hiscore-checks";
-import type { Hiscores as Entry } from "@runeprofile/domain/hiscores";
+import type { HiscoreEntry } from "@runeprofile/domain/hiscores";
 import { totalsAfter } from "@runeprofile/domain/history";
 import { xpListOf } from "@runeprofile/domain/player-state";
 import type { Numbers, Progress } from "@runeprofile/domain/progress";
@@ -35,10 +35,10 @@ import * as Transactions from "../platform/transactions.ts";
 import type { HiscoreState } from "../players/players-sql.ts";
 import { type LockedPlayer, Players } from "../players/players.ts";
 import * as SyncsSql from "../syncs/syncs-sql.ts";
-import { type Claimed, SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
+import { type ClaimedCheck, SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
 import * as HiscoreGainsSql from "./hiscore-gains-sql.ts";
 
-export type Stored =
+export type StoreOutcome =
   | {
       readonly result: "gained" | "same";
       readonly clanName: string | null;
@@ -65,7 +65,7 @@ const isSameAs =
 const NOTHING: ReturnType<typeof totalsAfter> = { skills: [], killCounts: {} };
 
 /** When we last knew their XP, by a sync or a check. */
-const knownAt = (claimed: Claimed) => {
+const knownAt = (claimed: ClaimedCheck) => {
   const { updatedAt, xpKnownAt, confirmedAt, totalsDay } = claimed;
   const known = Timestamp.toDateTime(xpKnownAt ?? updatedAt);
   return DateTime.min(
@@ -83,7 +83,10 @@ export class HiscoreGains extends Context.Service<
   HiscoreGains,
   {
     /** All that the hiscores know and we don't, or nothing. */
-    readonly store: (claimed: Claimed, entry: Entry) => Effect.Effect<Stored>;
+    readonly store: (
+      claimed: ClaimedCheck,
+      entry: HiscoreEntry,
+    ) => Effect.Effect<StoreOutcome>;
     /**
      * For the transaction of a sync, which has the real numbers. When those are
      * lower than what the hiscores made of them, that was someone else who took
@@ -91,7 +94,7 @@ export class HiscoreGains extends Context.Service<
      * the kill counts were too high: a plugin that reports lower ones is often
      * behind. Gives the player and their progress as they are after it.
      */
-    readonly settle: (
+    readonly confirmOrTakeBack: (
       player: LockedPlayer,
       reported: Numbers,
       saved: Progress,
@@ -122,8 +125,8 @@ export class HiscoreGains extends Context.Service<
       const history = yield* History;
 
       const storeLocked = Effect.fnUntraced(function* (
-        claimed: Claimed,
-        entry: Entry,
+        claimed: ClaimedCheck,
+        entry: HiscoreEntry,
       ) {
         const { id } = claimed;
         const player = yield* players.lock(id);
@@ -139,13 +142,13 @@ export class HiscoreGains extends Context.Service<
 
         const skills = yield* players.skills(id);
         const age = DateTime.distance(knownAt(claimed), yield* DateTime.now);
-        const verdict = judge(entry, skills, Duration.toHours(age));
+        const verdict = judgeEntry(entry, skills, Duration.toHours(age));
         if (verdict.result !== "theirs") return { result: verdict.result };
         yield* history.closeLastDayOrDie(player, yield* currentDay, skills);
 
         const { bosses, clanName, totalsDay } = player;
         const kills = withHiscores(bosses, verdict.killCounts);
-        const highest = highestOf(bosses);
+        const highest = highestKillCountsOf(bosses);
         const hasMoreKills = Object.entries(verdict.killCounts).some(
           ([boss, count]) => count > (highest[boss] ?? count),
         );
@@ -192,7 +195,7 @@ export class HiscoreGains extends Context.Service<
       });
 
       const store = Effect.fn("HiscoreGains.store")(
-        (claimed: Claimed, entry: Entry) =>
+        (claimed: ClaimedCheck, entry: HiscoreEntry) =>
           transaction(storeLocked(claimed, entry)).pipe(
             Effect.catchTag(["AccountNotFound", "Banned"], () =>
               Effect.succeed({ result: "synced" as const }),
@@ -210,7 +213,7 @@ export class HiscoreGains extends Context.Service<
         { activityIds, killReports }: HiscoreState,
       ) {
         const { skills, killCounts } = Option.match(
-          yield* history.goBackTo(id, since),
+          yield* history.forgetAfter(id, since),
           { onNone: () => NOTHING, onSome: totalsAfter },
         );
         yield* queries.replaceXp({ accountId: id, xp: xpListOf(skills) });
@@ -273,54 +276,52 @@ export class HiscoreGains extends Context.Service<
         };
       });
 
-      const settle = Effect.fn("HiscoreGains.settle")(function* (
-        player: LockedPlayer,
-        reported: Numbers,
-        saved: Progress,
-      ) {
-        const { id, hiscores } = player;
-        // Without any XP the game is still loading: the next sync can tell.
-        const hasXp = Object.values(reported).some((xp) => xp > 0);
-        if (hiscores === null || !hasXp) {
-          return { player, before: saved, missed: [] };
-        }
-        yield* queries.settle(id);
-        const settled = { ...player, hiscores: null };
-        // Also when it's zero: that is a skill they never trained.
-        const isLower = saved.skills.some(
-          ({ name, xp }) => (reported[name] ?? xp) < xp,
-        );
-        if (hiscores.raisedFrom === null || !isLower) {
-          return { player: settled, before: saved, missed: [] };
-        }
-        yield* Effect.logInfo("The hiscores were about someone else");
-        const { skills, missed, ...before } = yield* takeBack(
-          player,
-          hiscores.raisedFrom,
-          hiscores,
-        );
-        return {
-          player: {
-            ...settled,
-            ...before,
-            // All of it would be news otherwise.
-            forceResync: player.forceResync || skills.length === 0,
-          },
-          before: { ...saved, skills },
-          missed,
-        };
-      });
+      const confirmOrTakeBack = Effect.fn("HiscoreGains.confirmOrTakeBack")(
+        function* (player: LockedPlayer, reported: Numbers, saved: Progress) {
+          const { id, hiscores } = player;
+          // Without any XP the game is still loading: the next sync can tell.
+          const hasXp = Object.values(reported).some((xp) => xp > 0);
+          if (hiscores === null || !hasXp) {
+            return { player, before: saved, missed: [] };
+          }
+          yield* queries.forgetRaised(id);
+          const settled = { ...player, hiscores: null };
+          // Also when it's zero: that is a skill they never trained.
+          const isLower = saved.skills.some(
+            ({ name, xp }) => (reported[name] ?? xp) < xp,
+          );
+          if (hiscores.raisedFrom === null || !isLower) {
+            return { player: settled, before: saved, missed: [] };
+          }
+          yield* Effect.logInfo("The hiscores were about someone else");
+          const { skills, missed, ...before } = yield* takeBack(
+            player,
+            hiscores.raisedFrom,
+            hiscores,
+          );
+          return {
+            player: {
+              ...settled,
+              ...before,
+              // All of it would be news otherwise.
+              forceResync: player.forceResync || skills.length === 0,
+            },
+            before: { ...saved, skills },
+            missed,
+          };
+        },
+      );
 
       const reportedSkills = Effect.fn("HiscoreGains.reportedSkills")(
         function* (id: AccountId) {
           const raisedFrom = yield* queries.findRaisedFrom(id);
           if (Option.isNone(raisedFrom)) return yield* players.skills(id);
-          const last = yield* history.until(id, raisedFrom.value.day);
+          const last = yield* history.lastMonthUntil(id, raisedFrom.value.day);
           return Option.isSome(last) ? totalsAfter(last.value).skills : [];
         },
       );
 
-      return HiscoreGains.of({ store, settle, reportedSkills });
+      return HiscoreGains.of({ store, confirmOrTakeBack, reportedSkills });
     }),
   );
 }

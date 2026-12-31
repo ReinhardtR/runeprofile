@@ -288,7 +288,7 @@ describe("what the plugin knows of an account", () => {
 
       const canCustomize = (username: string) =>
         Effect.map(
-          profiles.account(accountIdOf(username)),
+          profiles.accountInfo(accountIdOf(username)),
           (account) => account.canCustomizeClan,
         );
       assert.isTrue(yield* canCustomize("Owner"));
@@ -311,7 +311,7 @@ describe("what the plugin knows of an account", () => {
       );
       const profiles = yield* Profiles;
 
-      const failure = (id: AccountId) => Effect.flip(profiles.account(id));
+      const failure = (id: AccountId) => Effect.flip(profiles.accountInfo(id));
       assert.instanceOf(yield* failure(accountIdOf("Alice")), Banned);
       assert.instanceOf(yield* failure(accountIdOf("Never seen")), Banned);
       assert.instanceOf(yield* failure(accountIdOf("Bob")), AccountNotFound);
@@ -469,7 +469,7 @@ it.effect("every part is the same as in all of it", () =>
     });
     const profiles = yield* Profiles;
 
-    const all = yield* profiles.player("alice");
+    const all = yield* profiles.savedPlayer("alice");
     const parts = {
       ...(yield* profiles.skills("alice")),
       ...(yield* profiles.quests("alice")),

@@ -9,16 +9,16 @@ import {
 
 import * as PatreonSettings from "./patreon-settings.ts";
 
-export const CHOICE_LIFETIME = Duration.minutes(15);
+export const REPLACE_TOKEN_LIFETIME = Duration.minutes(15);
 
 /**
  * That a session may choose which profile a Patreon leaves, for in a cookie.
  * Signed, so nobody can make one for the Patreon of someone else.
  */
-export class PatreonChoices extends Context.Service<
-  PatreonChoices,
+export class ReplaceTokens extends Context.Service<
+  ReplaceTokens,
   {
-    readonly allow: (choice: {
+    readonly create: (owner: {
       readonly userId: string;
       readonly sessionHash: string;
     }) => Effect.Effect<string, PatreonError>;
@@ -28,9 +28,9 @@ export class PatreonChoices extends Context.Service<
       sessionHash: string,
     ) => Effect.Effect<string, PatreonStateMismatch | PatreonError>;
   }
->()("runeprofile/PatreonChoices") {
+>()("runeprofile/ReplaceTokens") {
   static readonly layer = Layer.effect(
-    PatreonChoices,
+    ReplaceTokens,
     Effect.gen(function* () {
       const mac = yield* Mac.Mac;
       const patreonSettings = yield* PatreonSettings.make;
@@ -42,7 +42,7 @@ export class PatreonChoices extends Context.Service<
           Effect.orDie(Mac.key(Mac.hmacSha256, encoder.encode(secret))),
       );
 
-      const allow = Effect.fn("PatreonChoices.allow")(function* ({
+      const create = Effect.fn("ReplaceTokens.create")(function* ({
         userId,
         sessionHash,
       }: {
@@ -50,28 +50,29 @@ export class PatreonChoices extends Context.Service<
         readonly sessionHash: string;
       }) {
         const expiresAt =
-          (yield* Clock.currentTimeMillis) + Duration.toMillis(CHOICE_LIFETIME);
-        const choice = [userId, sessionHash, expiresAt].join(".");
+          (yield* Clock.currentTimeMillis) +
+          Duration.toMillis(REPLACE_TOKEN_LIFETIME);
+        const content = [userId, sessionHash, expiresAt].join(".");
         const signature = yield* Effect.orDie(
-          mac.sign(yield* signingKey, encoder.encode(choice)),
+          mac.sign(yield* signingKey, encoder.encode(content)),
         );
-        return `${choice}.${Base64.encode(signature)}`;
+        return `${content}.${Base64.encode(signature)}`;
       });
 
-      const read = Effect.fn("PatreonChoices.read")(function* (
+      const read = Effect.fn("ReplaceTokens.read")(function* (
         text: string,
         sessionHash: string,
       ) {
         const key = yield* signingKey;
         const end = text.lastIndexOf(".");
-        const choice = text.slice(0, end);
+        const content = text.slice(0, end);
         const signature = Base64.decode(text.slice(end + 1));
         const isOurs =
           Result.isSuccess(signature) &&
           (yield* Effect.orDie(
-            mac.verify(key, signature.success, encoder.encode(choice)),
+            mac.verify(key, signature.success, encoder.encode(content)),
           ));
-        const [userId = "", session, expiresAt] = choice.split(".");
+        const [userId = "", session, expiresAt] = content.split(".");
         const isValid =
           isOurs &&
           session === sessionHash &&
@@ -79,7 +80,7 @@ export class PatreonChoices extends Context.Service<
         return isValid ? userId : yield* new PatreonStateMismatch();
       });
 
-      return PatreonChoices.of({ allow, read });
+      return ReplaceTokens.of({ create, read });
     }),
   );
 }

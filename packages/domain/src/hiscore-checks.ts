@@ -3,11 +3,11 @@ import { DateTime, Duration, Number } from "effect";
 import { getHiscoreBossKillCounts } from "@runeprofile/runescape/kc-milestones";
 import { SKILLS } from "@runeprofile/runescape/skills";
 
-import type { Hiscores } from "./hiscores.ts";
+import type { HiscoreEntry } from "./hiscores.ts";
 import type { Change, Numbers, Progress } from "./progress.ts";
 
 /** Without one of the skills they changed, and it's better to stop then. */
-export const hasAllSkills = ({ skills }: Hiscores) => {
+export const hasAllSkills = ({ skills }: HiscoreEntry) => {
   const names = new Set(skills.map(({ name }) => name));
   return SKILLS.every((name) => names.has(name));
 };
@@ -45,8 +45,8 @@ export type Verdict =
  * Compares the hiscores with what we have. Only for numbers that are at least a
  * day old: the hiscores lag behind until a player logs out.
  */
-export const judge = (
-  hiscores: Hiscores,
+export const judgeEntry = (
+  hiscores: HiscoreEntry,
   saved: Progress["skills"],
   /** How old our numbers are. */
   hours: number,
@@ -74,12 +74,12 @@ export const judge = (
 };
 
 /** In days. */
-export const WEEKLY = 7;
+export const DAYS_BETWEEN_CHECKS = 7;
 /**
  * What is older when we find out is no news anymore. A week, and time for the
  * weekly check to have its turn.
  */
-export const MAX_NEWS_AGE_DAYS = WEEKLY + 1;
+export const MAX_NEWS_AGE_DAYS = DAYS_BETWEEN_CHECKS + 1;
 /** Players we haven't seen for longer are only checked when someone looks. */
 export const FORGOTTEN_AFTER_DAYS = 90;
 
@@ -97,16 +97,21 @@ const daysBetween = (from: DateTime.Utc, to: DateTime.Utc) =>
  * themselves. It takes longer the longer they gained nothing, however many
  * checks that were.
  */
-export const turnAfter = (
+export const nextCheckAfter = (
   check: DateTime.Utc,
   { synced, gained }: LastTimes,
 ): DateTime.Utc | null => {
   // The first check comes about a week after a sync.
-  const firstCheck = DateTime.add(synced, { days: WEEKLY });
+  const firstCheck = DateTime.add(synced, { days: DAYS_BETWEEN_CHECKS });
   const idleSince =
     gained === null ? firstCheck : DateTime.max(firstCheck, gained);
   const idleDays = Math.round(daysBetween(idleSince, check));
-  const days = idleDays < WEEKLY ? WEEKLY : idleDays < 3 * WEEKLY ? 14 : 30;
+  const days =
+    idleDays < DAYS_BETWEEN_CHECKS
+      ? DAYS_BETWEEN_CHECKS
+      : idleDays < 3 * DAYS_BETWEEN_CHECKS
+        ? 14
+        : 30;
 
   const next = DateTime.add(check, { days });
   const seen = gained === null ? synced : DateTime.max(synced, gained);
