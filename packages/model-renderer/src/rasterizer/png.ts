@@ -1,7 +1,4 @@
-import { toPalette } from "./palette";
-
 const RGBA = 6;
-const PALETTE = 3;
 
 /**
  * Minimal PNG encoder (8-bit RGBA, no filtering). The IDAT zlib stream is
@@ -16,35 +13,7 @@ export function encodePng(
   return encode({ width, height, colorType: RGBA, pixels: rgba });
 }
 
-/**
- * The same with only a few colors, at most 256. A small picture is about a
- * third of the size with 64.
- */
-export function encodePalettePng(
-  rgba: Uint8ClampedArray,
-  width: number,
-  height: number,
-  maxColors: number,
-): Promise<Uint8Array> {
-  const { palette, pixels } = toPalette(rgba, maxColors);
-  // The see-through ones come first. What isn't in this chunk is opaque.
-  const alphas = palette.filter((byte, i) => i % 4 === 3 && byte < 255);
-  return encode({
-    width,
-    height,
-    colorType: PALETTE,
-    pixels,
-    chunks: [
-      chunk(
-        "PLTE",
-        palette.filter((_, i) => i % 4 !== 3),
-      ),
-      ...(alphas.length > 0 ? [chunk("tRNS", alphas)] : []),
-    ],
-  });
-}
-
-async function encode(image: {
+export async function encode(image: {
   width: number;
   height: number;
   colorType: number;
@@ -198,7 +167,7 @@ async function deflate(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-function chunk(type: string, data: Uint8Array): Uint8Array {
+export function chunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length);
   const view = new DataView(out.buffer);
   view.setUint32(0, data.length);

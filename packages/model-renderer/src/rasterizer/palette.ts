@@ -1,3 +1,7 @@
+import { chunk, encode } from "./png";
+
+const PALETTE = 3;
+
 export type PaletteImage = {
   /** r,g,b,a per color, with the see-through ones first */
   palette: Uint8Array;
@@ -99,4 +103,32 @@ export function toPalette(
     palette: Uint8Array.from(palette.flatMap(({ color }) => color)),
     pixels: Uint8Array.from(keys, (key) => indexes.get(colors.get(key)!)!),
   };
+}
+
+/**
+ * As `encodePng`, with only a few colors, at most 256. A small picture is about a
+ * third of the size with 64.
+ */
+export function encodePalettePng(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  maxColors: number,
+): Promise<Uint8Array> {
+  const { palette, pixels } = toPalette(rgba, maxColors);
+  // The see-through ones come first. What isn't in this chunk is opaque.
+  const alphas = palette.filter((byte, i) => i % 4 === 3 && byte < 255);
+  return encode({
+    width,
+    height,
+    colorType: PALETTE,
+    pixels,
+    chunks: [
+      chunk(
+        "PLTE",
+        palette.filter((_, i) => i % 4 !== 3),
+      ),
+      ...(alphas.length > 0 ? [chunk("tRNS", alphas)] : []),
+    ],
+  });
 }

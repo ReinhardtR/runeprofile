@@ -54,7 +54,7 @@ export const ModelUploadHttp = HttpApiBuilder.group(
         yield* shareImages.purge(username);
         yield* runInBackground(
           "Drawing a player",
-          playerPictures.draw(username),
+          playerPictures.drawAll(username),
         );
         return { message: "Model updated successfully" };
       }),

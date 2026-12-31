@@ -4,7 +4,7 @@ import type { AccountType } from "@runeprofile/domain/account";
 import type { NamePerks } from "@runeprofile/domain/perks";
 
 import { GameIcon } from "../components/game-icon.ts";
-import { PlayerFace } from "../components/player-face.ts";
+import { PlayerFace } from "../components/player-picture.ts";
 import { accountTypeIcon, clanRankIcon } from "../components/sprites.ts";
 import { AppRoute } from "../routes.ts";
 import { SupporterName } from "./supporter-name.ts";

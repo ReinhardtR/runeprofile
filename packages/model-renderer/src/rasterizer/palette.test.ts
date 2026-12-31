@@ -1,8 +1,7 @@
 import { inflateSync } from "node:zlib";
 import { expect, it } from "vitest";
 
-import { toPalette } from "./palette";
-import { encodePalettePng } from "./png";
+import { encodePalettePng, toPalette } from "./palette";
 
 type Pixel = readonly [number, number, number, number];
 

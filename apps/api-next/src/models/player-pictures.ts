@@ -1,8 +1,8 @@
-import { Cause, Context, Effect, Layer, Option } from "effect";
+import { Array, Cause, Context, Effect, Layer, Option, Struct } from "effect";
 import { type Headers, HttpServerResponse } from "effect/http";
 
+import { encodePalettePng } from "@runeprofile/model-renderer/palette";
 import {
-  encodePalettePng,
   parseModel,
   renderScene,
 } from "@runeprofile/model-renderer/rasterizer";
@@ -12,45 +12,52 @@ import { runInBackground } from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
 import { playerKey } from "./models.ts";
 
-/** Twice as large as the website shows it. */
-const FACE = {
-  width: 68,
-  height: 68,
-  cropTop: 0.27,
-  cropRef: "body",
-  headroomTop: 0.05,
-  fit: "height",
-  centerOn: "head",
-} as const;
+/** Twice as large as the website shows them. */
+const PICTURES = {
+  face: { size: 68, cropTop: 0.27, headroomTop: 0.05 },
+  portrait: { size: 116, cropTop: 0.34, headroomTop: 0.08 },
+};
+type Picture = keyof typeof PICTURES;
 const COLORS = 64;
 
 /**
  * Filed under the model it is drawn from: a new model never shows an old face,
  * and nobody finds the face of a model that is gone. Longer than any name, which
- * models are filed under. When faces are drawn differently, or the default
+ * models are filed under. When a picture is drawn differently, or the default
  * player changes, the number has to change too.
  */
-const keyOf = (modelId: string) => `player-pictures/1/face/${modelId}`;
+const keyOf = (picture: Picture, modelId: string) =>
+  `player-pictures/1/${picture}/${modelId}`;
 
 const DEFAULT_ID = "default";
 /** Short, as they can send a model any moment. */
 const DEFAULT_CONTROL = "public, max-age=60";
 
-interface Face {
+interface Drawn {
   readonly modelId: string;
   /** Nothing when the model can't be drawn. */
   readonly png: Option.Option<Uint8Array | ReadableStream>;
 }
 
-const drawFace = Effect.fn("drawFace")(function* (model: Uint8Array) {
+const drawPicture = Effect.fn("drawPicture")(function* (
+  picture: Picture,
+  model: Uint8Array,
+) {
+  const { size, cropTop, headroomTop } = PICTURES[picture];
   const image = yield* Effect.try(() =>
-    renderScene([{ model: parseModel(model), yaw: 2.49 }], FACE),
+    renderScene([{ model: parseModel(model), yaw: 2.49 }], {
+      width: size,
+      height: size,
+      cropTop,
+      cropRef: "body",
+      headroomTop,
+      fit: "height",
+      centerOn: "head",
+    }),
   );
   if (image.every((byte) => byte === 0)) return Option.none();
   return Option.some(
-    yield* Effect.promise(() =>
-      encodePalettePng(image, FACE.width, FACE.height, COLORS),
-    ),
+    yield* Effect.promise(() => encodePalettePng(image, size, size, COLORS)),
   );
 });
 
@@ -60,11 +67,12 @@ export class PlayerPictures extends Context.Service<
   {
     /** Of the default player for who has no model, or one we can't draw. */
     readonly serve: (
+      picture: Picture,
       username: string,
       headers: Headers.Headers,
     ) => Effect.Effect<HttpServerResponse.HttpServerResponse>;
-    /** For a new model, so nobody who looks has to wait for it. */
-    readonly draw: (username: string) => Effect.Effect<unknown>;
+    /** All of them, for a new model, so nobody who looks has to wait. */
+    readonly drawAll: (username: string) => Effect.Effect<void>;
   }
 >()("runeprofile/PlayerPictures") {
   static readonly layer = Layer.effect(
@@ -73,10 +81,11 @@ export class PlayerPictures extends Context.Service<
       const bucket = yield* Bucket;
 
       const drawAndSave = Effect.fnUntraced(function* (
+        picture: Picture,
         modelId: string,
         model: Uint8Array,
       ) {
-        const png = yield* drawFace(model).pipe(
+        const png = yield* drawPicture(picture, model).pipe(
           Effect.catch((error) =>
             Effect.logWarning("A model can't be drawn", Cause.fail(error)).pipe(
               Effect.as(Option.none()),
@@ -84,43 +93,48 @@ export class PlayerPictures extends Context.Service<
           ),
         );
         yield* runInBackground(
-          "Saving a face",
-          bucket.put(keyOf(modelId), {
+          "Saving a picture of a player",
+          bucket.put(keyOf(picture, modelId), {
             // Empty, so we don't try again each time.
             bytes: Option.getOrElse(png, () => new Uint8Array()),
             contentType: "image/png",
           }),
         );
-        return { modelId, png } satisfies Face;
+        return { modelId, png } satisfies Drawn;
       });
 
       const draw = Effect.fn("PlayerPictures.draw")(function* (
         username: string,
+        pictures: ReadonlyArray<Picture>,
       ) {
         const file = yield* bucket.get(playerKey(username));
-        if (Option.isNone(file)) return Option.none();
+        if (Option.isNone(file)) return [];
         const model = yield* Effect.promise(() => file.value.arrayBuffer());
-        // Not of the model we heard of before: this can be a newer one.
-        return Option.some(
-          yield* drawAndSave(file.value.etag, new Uint8Array(model)),
+        return yield* Effect.forEach(pictures, (picture) =>
+          // Not of the model we heard of before: this can be a newer one.
+          drawAndSave(picture, file.value.etag, new Uint8Array(model)),
         );
       });
 
-      const find = Effect.fnUntraced(function* (modelId: string) {
-        const file = yield* bucket.get(keyOf(modelId));
-        return Option.map(file, ({ size, body }): Face => ({
+      const find = Effect.fnUntraced(function* (
+        picture: Picture,
+        modelId: string,
+      ) {
+        const file = yield* bucket.get(keyOf(picture, modelId));
+        return Option.map(file, ({ size, body }): Drawn => ({
           modelId,
           png: size === 0 ? Option.none() : Option.some(body),
         }));
       });
 
       const respond = Effect.fnUntraced(function* (
+        picture: Picture,
         modelId: string,
         asked: Headers.Headers,
-        drawIt: Effect.Effect<Option.Option<Face>>,
+        drawIt: Effect.Effect<Option.Option<Drawn>>,
       ) {
         const headersOf = (modelId: string) => ({
-          etag: `"${keyOf(modelId)}"`,
+          etag: `"${keyOf(picture, modelId)}"`,
           "content-type": "image/png",
         });
         const headers = headersOf(modelId);
@@ -129,9 +143,9 @@ export class PlayerPictures extends Context.Service<
             HttpServerResponse.empty({ status: 304, headers }),
           );
         }
-        const found = yield* find(modelId);
-        const face = Option.isSome(found) ? found : yield* drawIt;
-        return Option.flatMap(face, ({ modelId, png }) =>
+        const found = yield* find(picture, modelId);
+        const drawn = Option.isSome(found) ? found : yield* drawIt;
+        return Option.flatMap(drawn, ({ modelId, png }) =>
           Option.map(png, (body) =>
             HttpServerResponse.raw(body, { headers: headersOf(modelId) }),
           ),
@@ -139,18 +153,25 @@ export class PlayerPictures extends Context.Service<
       });
 
       const serve = Effect.fn("PlayerPictures.serve")(function* (
+        picture: Picture,
         username: string,
         asked: Headers.Headers,
       ) {
         const model = yield* bucket.head(playerKey(username));
         const own = Option.isSome(model)
-          ? yield* respond(model.value.etag, asked, draw(username))
+          ? yield* respond(
+              picture,
+              model.value.etag,
+              asked,
+              Effect.map(draw(username, [picture]), Array.head),
+            )
           : Option.none();
         if (Option.isSome(own)) return own.value;
         const byDefault = yield* respond(
+          picture,
           DEFAULT_ID,
           asked,
-          Effect.asSome(drawAndSave(DEFAULT_ID, DEFAULT_MODEL)),
+          Effect.asSome(drawAndSave(picture, DEFAULT_ID, DEFAULT_MODEL)),
         );
         return HttpServerResponse.setHeader(
           Option.getOrThrow(byDefault),
@@ -159,7 +180,10 @@ export class PlayerPictures extends Context.Service<
         );
       });
 
-      return PlayerPictures.of({ serve, draw });
+      const drawAll = (username: string) =>
+        Effect.asVoid(draw(username, Struct.keys(PICTURES)));
+
+      return PlayerPictures.of({ serve, drawAll });
     }),
   );
 }

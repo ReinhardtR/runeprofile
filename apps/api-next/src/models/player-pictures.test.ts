@@ -94,11 +94,15 @@ const start = () => {
         Effect.provide([layer, Logger.layer([])]),
       ),
     );
-  const ask = async (username: string, headers = {}) => {
+  const ask = async (
+    username: string,
+    headers = {},
+    picture: "face" | "portrait" = "face",
+  ) => {
     const response = await run(
       PlayerPictures.use((pictures) =>
         Effect.map(
-          pictures.serve(username, Headers.fromInput(headers)),
+          pictures.serve(picture, username, Headers.fromInput(headers)),
           HttpServerResponse.toWeb,
         ),
       ),
@@ -171,10 +175,15 @@ describe("a face", () => {
   it("is drawn when the model comes in", async () => {
     const { world, run, ask, readsOf } = start();
     world.files.set("me", RED);
-    await run(PlayerPictures.use((pictures) => pictures.draw("Me")));
-    const key = `player-pictures/1/face/${hashOf(RED)}`;
-    assert.deepStrictEqual([...world.files.keys()], ["me", key]);
-    assert.deepStrictEqual(await readsOf(ask("me")), [key]);
+    await run(PlayerPictures.use((pictures) => pictures.drawAll("Me")));
+    const [face, portrait] = ["face", "portrait"].map(
+      (picture) => `player-pictures/1/${picture}/${hashOf(RED)}`,
+    );
+    assert.deepStrictEqual([...world.files.keys()], ["me", face, portrait]);
+    assert.deepStrictEqual(await readsOf(ask("me")), [face]);
+    assert.deepStrictEqual(await readsOf(ask("me", {}, "portrait")), [
+      portrait,
+    ]);
   });
 });
 
@@ -252,9 +261,12 @@ describe("the face of the default player", () => {
     assert.deepStrictEqual(await ask("me"), byDefault);
   });
 
-  it("still looks like the ones we saved", async () => {
+  it.each([
+    ["face", "e8ca38f1e1ec1867b483cd38dd3e849c"],
+    ["portrait", "3407d5e3a7ae304a60d88e087ff1478c"],
+  ] as const)("still looks like the %s we saved", async (picture, saved) => {
     const { ask } = start();
-    const { bytes } = await ask("me");
+    const { bytes } = await ask("me", {}, picture);
     const view = new DataView(bytes.buffer);
     const parts = createHash("md5");
     for (let at = 8; at < bytes.length; at += 12 + view.getUint32(at)) {
@@ -265,21 +277,24 @@ describe("the face of the default player", () => {
     }
     assert.strictEqual(
       parts.digest("hex"),
-      "e8ca38f1e1ec1867b483cd38dd3e849c",
-      "Does a face look different? Then change the number in keyOf too.",
+      saved,
+      "Does it look different? Then change the number in keyOf too.",
     );
   });
 });
 
-it("has an address, which Cloudflare keeps as long as the model", async () => {
-  const ask = startApi(NO_DATABASE);
-  const { status, headers } = await ask("/profiles/models/Alice/face");
-  assert.strictEqual(status, 200);
-  assert.strictEqual(headers.get("content-type"), "image/png");
-  assert.strictEqual(
-    headers.get("cache-control"),
-    "public, max-age=300, s-maxage=60",
-  );
-  const { headers: other } = await ask("/profiles/models/bob/face");
-  assert.strictEqual(other.get("cache-control"), "public, max-age=60");
-});
+it.each(["face", "portrait"])(
+  "a %s has an address, which Cloudflare keeps as long as the model",
+  async (picture) => {
+    const ask = startApi(NO_DATABASE);
+    const { status, headers } = await ask(`/profiles/models/Alice/${picture}`);
+    assert.strictEqual(status, 200);
+    assert.strictEqual(headers.get("content-type"), "image/png");
+    assert.strictEqual(
+      headers.get("cache-control"),
+      "public, max-age=300, s-maxage=60",
+    );
+    const { headers: other } = await ask(`/profiles/models/bob/${picture}`);
+    assert.strictEqual(other.get("cache-control"), "public, max-age=60");
+  },
+);

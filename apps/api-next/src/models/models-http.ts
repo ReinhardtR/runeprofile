@@ -31,7 +31,10 @@ export const ModelsHttp = HttpApiBuilder.group(
         ),
 
       face: ({ params, request }) =>
-        playerPictures.serve(params.username, request.headers),
+        playerPictures.serve("face", params.username, request.headers),
+
+      portrait: ({ params, request }) =>
+        playerPictures.serve("portrait", params.username, request.headers),
     });
   }),
 );

@@ -12,7 +12,7 @@ export { parsePly } from "./ply";
 export type { ParsedModel } from "./ply";
 export { renderScene, estimateBody, downsample } from "./rasterizer";
 export type { ModelInstance, RenderOptions, BodyEstimate } from "./rasterizer";
-export { encodePalettePng, encodePng, decodePng } from "./png";
+export { encodePng, decodePng } from "./png";
 
 /**
  * Parses a plugin-exported model in whichever format the profile holds:

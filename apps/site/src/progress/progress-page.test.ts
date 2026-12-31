@@ -45,6 +45,17 @@ const pageAt = (url: string) =>
 
 const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
 
+layer(pageAt("/Example/progress"))("the player", (it) => {
+  it.effect("is a picture, so no model has to load", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+      yield* play
+        .expect(Locator.attr("src", "/api/profiles/models/Example/portrait"))
+        .toExist();
+    }),
+  );
+});
+
 layer(pageAt("/Example/progress"))("another period", (it) => {
   it.effect("starts with the last one of its kind", () =>
     Effect.gen(function* () {
