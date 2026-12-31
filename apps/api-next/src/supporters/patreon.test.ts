@@ -98,8 +98,17 @@ describe("news", () => {
 
   it.effect("says who it is about, and what they pay for", () =>
     Effect.gen(function* () {
-      const paying = member("u1", [TIER.clan], { full_name: "Example" });
-      const news = { userId: "u1", tier: "clan", name: "Example" } as const;
+      const memberSince = "2026-12-01T10:00:00.000+00:00";
+      const paying = member("u1", [TIER.clan], {
+        full_name: "Example",
+        pledge_relationship_start: memberSince,
+      });
+      const news = {
+        userId: "u1",
+        tier: "clan",
+        name: "Example",
+        memberSince,
+      } as const;
       assert.deepStrictEqual(yield* read("members:pledge:create", paying), {
         ...news,
         isNew: true,

@@ -41,6 +41,10 @@ const Other = Schema.Struct({
 });
 export type Other = typeof Other.Type;
 
+/** A profile that a Patreon gave perks, which it hadn't before. */
+const Began = Schema.Struct({ accountId: AccountId, username: Schema.String });
+export type Began = typeof Began.Type;
+
 const Tier = Schema.Struct({
   userId: Schema.String,
   tier: Schema.NullOr(SupportTier),
@@ -192,7 +196,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** For all profiles of a Patreon that don't have this tier yet. */
+  /**
+   * For all profiles of a Patreon that don't have this tier yet. Says who had
+   * none before.
+   */
   const setTier = flow(
     SqlSchema.findOne({
       Request: Schema.Struct({
@@ -200,19 +207,31 @@ export const make = Effect.gen(function* () {
         /** Only those that have this one now. */
         from: Schema.optionalKey(Tier.fields.tier),
       }),
-      Result: Schema.Struct({ isChanged: Schema.Boolean }),
+      Result: Schema.Struct({
+        isChanged: Schema.Boolean,
+        began: Schema.Array(Began),
+      }),
       execute: ({ userId, tier, from }) => sql`
         with changed as (
           update supporters set patreon_tier = ${tier}, updated_at = now()
-          where patreon_user_id = ${userId}
+          from accounts
+          where accounts.id = account_id
+            and patreon_user_id = ${userId}
             and patreon_tier is distinct from ${tier}
             ${from === undefined ? sql`` : sql`and patreon_tier is not distinct from ${from}`}
-          returning account_id
+          returning account_id, username, old.patreon_tier as tier_before
         )
-        select exists (select from changed) as is_changed
+        select
+          exists (select from changed) as is_changed,
+          array(
+            select json_build_object(
+              'accountId', account_id,
+              'username', username
+            )
+            from changed where tier_before is null
+          ) as began
       `,
     }),
-    Effect.map(({ isChanged }) => isChanged),
     Effect.orDie,
   );
 

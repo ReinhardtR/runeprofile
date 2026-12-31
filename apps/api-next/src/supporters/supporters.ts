@@ -19,11 +19,11 @@ import {
 import { MAX_PATREON_PROFILES } from "@runeprofile/runescape/cosmetics";
 
 import { ShareImages } from "../models/share-images.ts";
-import { OwnerNews } from "../owner-news/owner-news.ts";
 import { Background } from "../platform/background.ts";
 import type { KvError } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Patreon, type Patron, type PatronNews } from "./patreon.ts";
+import * as SupporterNews from "./supporter-news.ts";
 import * as SupportersSql from "./supporters-sql.ts";
 
 /** Who supports us, and what that gives their profile. */
@@ -67,7 +67,7 @@ export class Supporters extends Context.Service<
       const queries = yield* SupportersSql.make;
       const patreon = yield* Patreon;
       const shareImages = yield* ShareImages;
-      const ownerNews = yield* OwnerNews;
+      const supporterNews = yield* SupporterNews.make;
 
       const customization = Effect.fn("Supporters.customization")(function* (
         id: AccountId,
@@ -132,7 +132,8 @@ export class Supporters extends Context.Service<
       });
 
       const answer = Effect.fnUntraced(function* (
-        id: AccountId,
+        accountId: AccountId,
+        userId: string,
         {
           replaceOneOf,
           isNew,
@@ -140,35 +141,47 @@ export class Supporters extends Context.Service<
           readonly isNew: boolean;
         },
       ) {
-        const changed = yield* showChange(id);
-        const tier = changed.patreon?.tier;
-        // Not for free members, as anyone can be one.
-        if (isNew && tier) {
-          const background = yield* Background;
-          yield* background.run(
-            "Telling of a connected Patreon",
-            ownerNews.patreonConnected(changed.username, tier),
-          );
+        const changed = yield* showChange(accountId);
+        if (isNew) {
+          const { username, patreon } = changed;
+          const tier = patreon?.tier ?? null;
+          yield* supporterNews.connected({ accountId, username, userId, tier });
         }
         return { customization: changed, replaceOneOf };
       });
+
+      const tellWhoBegan = (
+        userId: string,
+        tier: SupportTier | null,
+        profiles: ReadonlyArray<SupportersSql.Began>,
+      ) =>
+        tier === null
+          ? Effect.void
+          : Effect.forEach(
+              profiles,
+              (profile) => supporterNews.began({ ...profile, userId, tier }),
+              { discard: true },
+            );
 
       const connect = Effect.fn("Supporters.connect")(function* (
         accountId: AccountId,
         { userId, tier }: Patron,
       ) {
-        const outcome = yield* transaction(
+        const { began, ...outcome } = yield* transaction(
           Effect.gen(function* () {
             yield* queries.lockPatreon(userId);
             // Its other profiles too, as nothing we have is newer.
-            yield* queries.setTier({ userId, tier });
+            const { began } = yield* queries.setTier({ userId, tier });
             const others = yield* queries.findOthers({ accountId, userId });
-            return others.length < MAX_PATREON_PROFILES
-              ? yield* put(accountId, userId, tier, others)
-              : full(others);
+            const outcome =
+              others.length < MAX_PATREON_PROFILES
+                ? yield* put(accountId, userId, tier, others)
+                : full(others);
+            return { ...outcome, began };
           }),
         );
-        return yield* answer(accountId, outcome);
+        yield* tellWhoBegan(userId, tier, began);
+        return yield* answer(accountId, userId, outcome);
       });
 
       const replace = Effect.fn("Supporters.replace")(function* (
@@ -196,7 +209,7 @@ export class Supporters extends Context.Service<
           }),
         );
         if (replaced !== null) yield* purgeImage(replaced);
-        return yield* answer(accountId, outcome);
+        return yield* answer(accountId, userId, outcome);
       });
 
       const disconnect = Effect.fn("Supporters.disconnect")(function* (
@@ -207,28 +220,21 @@ export class Supporters extends Context.Service<
       });
 
       /** Waits for who is connecting this Patreon, and is about to copy its tier. */
-      const setTier = (change: Parameters<typeof queries.setTier>[0]) =>
-        transaction(
-          Effect.andThen(
-            queries.lockPatreon(change.userId),
-            queries.setTier(change),
-          ),
+      const setTier = Effect.fnUntraced(function* (
+        change: Parameters<typeof queries.setTier>[0],
+      ) {
+        const { userId, tier } = change;
+        const { isChanged, began } = yield* transaction(
+          Effect.andThen(queries.lockPatreon(userId), queries.setTier(change)),
         );
+        yield* tellWhoBegan(userId, tier, began);
+        return isChanged;
+      });
 
-      const hear = Effect.fn("Supporters.hear")(function* ({
-        userId,
-        tier,
-        name,
-        isNew,
-      }: PatronNews) {
+      const hear = Effect.fn("Supporters.hear")(function* (news: PatronNews) {
+        const { userId, tier, isNew } = news;
         const isChanged = yield* setTier({ userId, tier });
-        if (isNew) {
-          const background = yield* Background;
-          yield* background.run(
-            "Telling of a new member",
-            ownerNews.newMember({ name, tier }),
-          );
-        }
+        if (isNew) yield* supporterNews.joined(news);
         return isChanged;
       });
 

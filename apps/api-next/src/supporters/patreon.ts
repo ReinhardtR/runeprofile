@@ -41,7 +41,12 @@ const maybe = <S extends Schema.Top>(schema: S) =>
 const Reference = Schema.Struct({ id: Schema.String });
 
 const Member = Schema.Struct({
-  attributes: maybe(Schema.Struct({ full_name: maybe(Schema.String) })),
+  attributes: maybe(
+    Schema.Struct({
+      full_name: maybe(Schema.String),
+      pledge_relationship_start: maybe(Schema.String),
+    }),
+  ),
   relationships: Schema.Struct({
     currently_entitled_tiers: Schema.Struct({ data: Schema.Array(Reference) }),
     // Null when they deleted their Patreon account.
@@ -102,6 +107,8 @@ export interface PatronNews extends Patron {
   readonly name: string | null;
   /** Never for free members. */
   readonly isNew: boolean;
+  /** When they began to pay, if Patreon says so. Another one after a break. */
+  readonly memberSince: string | null;
 }
 
 const tierIdsOf = (member: Member) =>
@@ -294,6 +301,7 @@ export class Patreon extends Context.Service<
             event === "members:delete" ? null : yield* tierOf(tierIdsOf(data)),
           // Not `members:create`, which is for free members too.
           isNew: event === "members:pledge:create",
+          memberSince: data.attributes?.pledge_relationship_start ?? null,
         };
       });
 

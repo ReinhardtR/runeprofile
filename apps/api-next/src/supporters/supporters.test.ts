@@ -342,9 +342,9 @@ describe("our Discord hears", () => {
 
   it.effect("of a member without a name or tier", () =>
     Effect.gen(function* () {
-      for (const attributes of [null, { full_name: "  " }]) {
-        yield* hear("members:pledge:create", member("u9", [], attributes));
-      }
+      yield* hear("members:pledge:create", member("u8", []));
+      const noName = member("u9", [], { full_name: "  " });
+      yield* hear("members:pledge:create", noName);
       const hidden = ["New Patreon member", "Hidden", "Not known yet"];
       assert.deepStrictEqual(yield* told, [hidden, hidden]);
     }).pipe(withPlayers),
@@ -373,6 +373,72 @@ describe("our Discord hears", () => {
     Effect.gen(function* () {
       yield* connect("Alice", "u1", null);
       assert.deepStrictEqual(yield* told, []);
+    }).pipe(withPlayers),
+  );
+
+  const alice = ["Patreon connected to a profile", "Alice", "Supporter"];
+  const newMember = ["New Patreon member", "Zoe", "Supporter"];
+  const joins = (since: string | null = "2026-12-01T10:00:00.000+00:00") =>
+    hear(
+      "members:pledge:create",
+      member("u1", [TIER.supporter], {
+        full_name: "Zoe",
+        pledge_relationship_start: since,
+      }),
+    );
+  const sorted = Effect.map(told, (news) =>
+    news.toSorted(([a = ""], [b = ""]) => a.localeCompare(b)),
+  );
+
+  it.effect("of a profile that was connected before they paid", () =>
+    Effect.gen(function* () {
+      yield* connect("Alice", "u1", null);
+      yield* Effect.all([joins(), joins(), joins()], {
+        concurrency: "unbounded",
+      });
+      assert.deepStrictEqual(yield* sorted, [newMember, alice]);
+      yield* connect("Alice");
+      assert.deepStrictEqual(yield* told, []);
+    }).pipe(withPlayers),
+  );
+
+  it.effect("of it once, also when their support stops for a while", () =>
+    Effect.gen(function* () {
+      yield* connect("Alice", "u1", null);
+      // Other news can be first.
+      yield* hear("members:update", member("u1", [TIER.supporter]));
+      assert.deepStrictEqual(yield* told, [alice]);
+      yield* joins();
+      yield* hear("members:update", member("u1", []));
+      yield* hear("members:update", member("u1", [TIER.supporter]));
+      assert.deepStrictEqual(yield* told, [newMember]);
+
+      yield* disconnect("Alice");
+      yield* connect("Alice");
+      assert.deepStrictEqual(yield* told, [alice]);
+    }).pipe(withPlayers),
+  );
+
+  it.effect("of it from the daily check, when Patreon didn't tell us", () =>
+    Effect.gen(function* () {
+      yield* connect("Alice", "u1", null);
+      const world = yield* World;
+      world.patreon.pages = [[member("u1", [TIER.supporter])]];
+      yield* check;
+      assert.deepStrictEqual(yield* told, [alice]);
+    }).pipe(withPlayers),
+  );
+
+  it.effect("of someone who comes back, but not of news we had", () =>
+    Effect.gen(function* () {
+      yield* joins();
+      yield* told;
+      yield* joins();
+      // Not everything they send has to say since when.
+      yield* joins(null);
+      assert.deepStrictEqual(yield* told, []);
+      yield* joins("2026-12-09T10:00:00.000+00:00");
+      assert.deepStrictEqual(yield* told, [newMember]);
     }).pipe(withPlayers),
   );
 });

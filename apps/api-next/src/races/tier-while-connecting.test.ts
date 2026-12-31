@@ -37,7 +37,14 @@ const connect = (name: string) =>
   );
 const hear = (news: Partial<PatronNews>) =>
   ask(({ hear }) =>
-    hear({ userId: "u1", tier: "clan", name: null, isNew: false, ...news }),
+    hear({
+      userId: "u1",
+      tier: "clan",
+      name: null,
+      isNew: false,
+      memberSince: null,
+      ...news,
+    }),
   );
 
 const patreons = Effect.gen(function* () {
