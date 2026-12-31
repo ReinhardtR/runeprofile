@@ -33,7 +33,7 @@ export const BlockButton = actionButton({
       "This deletes its logo, banner and links, and its owner can't change the page until you allow it again.",
     isDangerous: true,
   }),
-  run: ({ accountId }) => BlockClanPage.make({ payload: { accountId } }),
+  run: ({ status: _, ...payload }) => BlockClanPage.make({ payload }),
   done: (page) =>
     `${isNew(page) ? "Turned down" : "Took down"} the page of ${page.clanName}`,
 });

@@ -14,10 +14,9 @@ export class ClanPages extends Context.Service<
   {
     readonly list: Effect.Effect<ReadonlyArray<SentPage>>;
     /** Only the version that the admin saw. */
-    readonly approve: (
-      seen: typeof SeenPage.Type,
-    ) => Effect.Effect<void, NotDone>;
-    readonly block: (accountId: AccountId) => Effect.Effect<void, NotDone>;
+    readonly approve: (seen: SeenPage) => Effect.Effect<void, NotDone>;
+    /** That version too: a newer one has images that nobody looked at. */
+    readonly block: (seen: SeenPage) => Effect.Effect<void, NotDone>;
     readonly unblock: (accountId: AccountId) => Effect.Effect<void, NotDone>;
   }
 >()("runeprofile/admin/ClanPages") {
@@ -55,13 +54,15 @@ export class ClanPages extends Context.Service<
           }
         }, transaction(sql)),
 
-        block: Effect.fn("ClanPages.block")(function* (accountId) {
+        block: Effect.fn("ClanPages.block")(function* (seen) {
           const images = yield* Effect.gen(function* () {
-            const found = yield* queries.lockImages(accountId);
+            const found = yield* queries.lockImages(seen);
             if (Option.isNone(found)) {
-              return yield* notDone("This page isn't there anymore.");
+              return yield* notDone(
+                "This page changed since you looked. Nothing was done.",
+              );
             }
-            yield* queries.block(accountId);
+            yield* queries.block(seen.accountId);
             return found.value;
           }).pipe(transaction(sql));
           yield* removeImages([images.logo, images.banner]);

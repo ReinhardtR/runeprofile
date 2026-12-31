@@ -109,13 +109,16 @@ export const make = Effect.gen(function* () {
 
   const lockImages = flow(
     SqlSchema.findOneOption({
-      Request: AccountId,
+      Request: SeenPage,
       Result: Schema.Struct({
         logo: Schema.NullOr(Schema.String),
         banner: Schema.NullOr(Schema.String),
       }),
-      execute: (accountId) => sql`
-        select logo, banner from clan_pages where account_id = ${accountId}
+      execute: ({ accountId, clanName, updatedAt }) => sql`
+        select logo, banner from clan_pages
+        where account_id = ${accountId}
+          and clan_name = ${clanName}
+          and updated_at = ${updatedAt}
         for update
       `,
     }),

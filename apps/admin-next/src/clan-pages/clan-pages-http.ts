@@ -30,7 +30,7 @@ export const ClanPagesHttp = HttpApiBuilder.group(
       }),
 
       approve: ({ payload }) => clanPages.approve(payload),
-      block: ({ payload }) => clanPages.block(payload.accountId),
+      block: ({ payload }) => clanPages.block(payload),
       unblock: ({ payload }) => clanPages.unblock(payload.accountId),
     });
   }),
