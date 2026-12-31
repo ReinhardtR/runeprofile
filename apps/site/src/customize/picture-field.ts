@@ -3,8 +3,9 @@ import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { CLAN_IMAGES } from "@runeprofile/runescape/clan-page";
+import { CloseIcon } from "@runeprofile/ui/icons";
 
-import { CloseIcon, ImagePlusIcon } from "../components/icons.ts";
+import { ImagePlusIcon } from "../components/icons.ts";
 import { PictureKind, fitPicture } from "./fit-picture.ts";
 
 const TEXTS = {
@@ -66,11 +67,11 @@ export const PictureField = Html.component({
     const { width, height } = CLAN_IMAGES[kind];
     const { title, hint } = TEXTS[kind];
     return h.section.children(
-      h.h2.class("mb-2 font-semibold").children(title),
+      h.h2.class("mb-2 text-title").children(title),
       h.div.class("flex items-center gap-x-3").children(
         h.label
           .class(
-            "flex h-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-dashed border-muted-foreground/50 text-muted-foreground focus-within:border-primary hover:border-primary",
+            "flex h-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-control border border-dashed border-border-strong text-muted-foreground focus-within:border-link hover:border-link",
           )
           .style({ aspectRatio: `${width} / ${height}` })
           .children(
@@ -100,16 +101,14 @@ export const PictureField = Html.component({
               h.button
                 .attr("type", "button")
                 .on("click", Message.ClickedTakeOff())
-                .class(
-                  "flex cursor-pointer items-center gap-x-1 hover:text-foreground",
-                )
+                .class("flex items-center gap-x-1 hover:text-foreground")
                 .children(CloseIcon(h).class("size-3"), "Take off"),
           ),
       ),
       hasFailed &&
         h.p
           .attr("role", "alert")
-          .class("mt-2 text-xs text-destructive")
+          .class("mt-2 text-xs text-danger")
           .children("This file isn't a picture we can use. Try a PNG or JPG."),
     );
   },

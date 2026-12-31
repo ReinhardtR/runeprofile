@@ -65,7 +65,7 @@ export const VideoBackground = Html.component({
     const { sources, poster } = h.props;
     const visible = "opacity-100 transition-opacity duration-1000";
     const hidden = "opacity-0 transition-opacity duration-1000";
-    return h.div.class("absolute inset-0 overflow-hidden bg-black").children(
+    return h.div.class("absolute inset-0 overflow-hidden bg-background").children(
       h.img
         .attrs({ src: poster, alt: "" })
         .class(COVER, hasGivenUp && !isPlaying ? visible : hidden),

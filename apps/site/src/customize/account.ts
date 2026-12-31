@@ -6,9 +6,9 @@ import { Html } from "effect/ui/html";
 import { PatreonConnection } from "@runeprofile/contract/site/customize";
 import { Cosmetics } from "@runeprofile/domain/perks";
 import { MAX_PATREON_PROFILES } from "@runeprofile/runescape/cosmetics";
+import { buttonClass } from "@runeprofile/ui/button";
+import { Note } from "@runeprofile/ui/note";
 
-import { Alert } from "../components/alert.ts";
-import { buttonClass } from "../components/button.ts";
 import { PATREON_URL, newTab } from "../components/external-links.ts";
 import {
   Change,
@@ -37,7 +37,7 @@ const LogOut = Html.component({
       .disabled(runningIn(h.reads.session) !== undefined)
       .on("click", LogOutMessage.Clicked())
       .class(
-        "mt-1 shrink-0 cursor-pointer text-xs text-muted-foreground hover:underline",
+        "mt-1 shrink-0 text-xs text-muted-foreground underline-offset-4 hover:underline",
       )
       .children("Log out"),
 });
@@ -50,7 +50,7 @@ export const AccountTitle = <M, C extends View.Children<M>>(
   h.div
     .class("flex items-start justify-between gap-x-4")
     .children(
-      h.h1.class("text-lg font-bold").children("Customize ", page),
+      h.h1.class("text-heading").children("Customize ", page),
       LogOut(h, {}),
     );
 
@@ -60,13 +60,13 @@ export const PageLink = <M>(
 ) =>
   h.a
     .attr("href", options.href)
-    .class("text-secondary-foreground hover:underline")
+    .class("text-mark underline-offset-4 hover:underline")
     .children(options.name);
 
 export const JoinLink = <M>(h: Html.H<M>, label: string) =>
   h.a
     .attrs({ href: PATREON_URL, ...newTab })
-    .class(buttonClass({ variant: "secondary" }))
+    .class(buttonClass())
     .children(label);
 
 const Message = UiSchema.TaggedEnum({
@@ -78,7 +78,7 @@ const Message = UiSchema.TaggedEnum({
 type H = Html.H<typeof Message.Type>;
 
 const ErrorText = (h: H, message: string) =>
-  h.p.attr("role", "alert").class("text-destructive").children(message);
+  h.p.attr("role", "alert").class("text-danger").children(message);
 
 /** For when the Patreon already covers as many profiles as it can. */
 const ReplaceChoice = (
@@ -92,7 +92,7 @@ const ReplaceChoice = (
 ) => {
   const { username, profiles, isBusy, error } = options;
   return h.div
-    .class("flex flex-col gap-y-2 rounded-md border border-primary p-3")
+    .class("flex flex-col gap-y-2 rounded-box border border-border-strong p-3")
     .children(
       h.p.children(
         `Your Patreon already covers ${profiles.join(" and ")}. Which one should ${username} replace? That one loses its supporter perks. Its look is kept for if you switch back.`,
@@ -103,7 +103,7 @@ const ReplaceChoice = (
           .attr("type", "button")
           .disabled(isBusy)
           .on("click", Message.PickedReplacement({ replace }))
-          .class(buttonClass({ variant: "outline" }))
+          .class(buttonClass())
           .children(`Replace ${replace}`),
       ),
       h.button
@@ -143,7 +143,7 @@ const Connected = (
         })
         .disabled(isBusy)
         .on("click", Message.ClickedDisconnect())
-        .class("shrink-0 cursor-pointer self-start hover:underline")
+        .class("shrink-0 self-start underline-offset-4 hover:underline")
         .children("Disconnect"),
     );
 };
@@ -217,14 +217,13 @@ export const PatreonAccount = Html.component({
             .attr("type", "button")
             .disabled(isBusy)
             .on("click", Message.ClickedConnect())
-            .class(buttonClass({ variant: isNeeded ? "default" : "outline" }))
+            .class(buttonClass({ variant: isNeeded ? "primary" : "secondary" }))
             .children(`Connect Patreon to ${username}`),
-          Alert(h, {
+          Note(h, {
             variant: "info",
-            role: "note",
             title: "Patreon supporter feature",
-            text: connectNote,
-          }).class("px-3.5! pb-3.5!"),
+            children: connectNote,
+          }),
         ],
       isNeeded && !replaceOneOf && JoinLink(h, joinLabel),
       patreon && Connected(h, { username, patreon, isBusy }),

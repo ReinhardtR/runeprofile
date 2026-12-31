@@ -7,7 +7,8 @@ import skillsIcon from "#assets/icons/skills.png";
 import heroImage from "#assets/misc/hero-image.avif";
 import type { Html } from "effect/ui/html";
 
-import { buttonClass } from "../components/button.ts";
+import { buttonClass } from "@runeprofile/ui/button";
+
 import { HeroLinks } from "./hero-links.ts";
 import { Metrics, type MetricsResult } from "./metrics.ts";
 
@@ -22,33 +23,27 @@ const TRACKED = [
 
 const Title = <M>(h: Html.H<M>) =>
   h.div
-    .class("mb-16 mt-12 flex flex-col items-center justify-center space-y-2")
+    .class("mt-12 mb-16 flex flex-col items-center gap-2 text-center")
     .children(
       h.h1
-        .class(
-          "text-5xl font-extrabold drop-shadow-solid md:text-6xl lg:text-7xl",
-        )
+        .class("text-hero solid-text-shadow drop-shadow-game")
         .children(
-          h.span
-            .class("text-secondary-foreground/90 solid-text-shadow")
-            .children("RUNE"),
-          h.span.class("text-primary solid-text-shadow").children("PROFILE"),
+          h.span.class("text-mark").children("RUNE"),
+          h.span.class("text-link").children("PROFILE"),
         ),
       h.p
-        .class(
-          "text-md font-medium text-light-gray drop-shadow-solid-sm md:text-lg lg:text-xl",
-        )
+        .class("text-base font-medium drop-shadow-solid")
         .children("Share your Old School RuneScape achievements"),
       h.div
         .class(
-          "mb-6 flex items-center justify-center space-x-4 rounded-full bg-black/75 px-5 py-3 shadow",
+          "mt-1 flex items-center justify-center gap-4 rounded-box bg-background/80 px-5 py-3",
         )
         .children(
           TRACKED.map(({ name, icon }) =>
             h.img
               .key(name)
               .attrs({ src: icon, alt: name, width: "32", height: "32" })
-              .class("drop-shadow-solid-sm"),
+              .class("drop-shadow-solid"),
           ),
         ),
     );
@@ -69,10 +64,9 @@ export const DefaultHero = <M>(
       )
       .children(
         Title(h),
-        HeroLinks(h, {
-          class: "transform rounded-full transition-all hover:scale-110",
-          onSearch: options.onSearch,
-        }),
+        h.div
+          .class("flex flex-col gap-2 sm:flex-row")
+          .children(HeroLinks(h, { onSearch: options.onSearch })),
       ),
     h.div
       .class("absolute inset-0 z-20 bg-primary/90")
@@ -84,14 +78,14 @@ export const DefaultHero = <M>(
     h.div.class("z-30 flex flex-col items-center gap-y-4 pb-8").children(
       Metrics(h, {
         metrics: options.metrics,
-        itemClass: "items-center justify-center",
+        itemClass: "items-center",
       }),
       h.button
         .attr("type", "button")
         .on("click", options.onScroll)
         .class(
-          buttonClass({ variant: "link" }),
-          "text-foreground duration-[2000ms] animate-in fade-in-10",
+          buttonClass({ variant: "ghost" }),
+          "animate-appear text-foreground",
         )
         .children("Scroll to Profile Example"),
     ),

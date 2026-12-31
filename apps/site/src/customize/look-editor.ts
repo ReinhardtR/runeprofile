@@ -9,13 +9,13 @@ import {
   NAME_EFFECTS,
   PANEL_THEMES,
 } from "@runeprofile/runescape/cosmetics";
+import { buttonClass } from "@runeprofile/ui/button";
+import { StyledName } from "@runeprofile/ui/styled-name";
 
 import { TabStore } from "../browser/storage.ts";
-import { buttonClass } from "../components/button.ts";
 import { Panel } from "../components/panel.ts";
 import { AppRoute } from "../routes.ts";
 import { BACKDROP_SCENES } from "../scene/backdrops.ts";
-import { StyledName } from "../supporter/styled-name.ts";
 import { AccountTitle, JoinLink, PageLink, PatreonAccount } from "./account.ts";
 import { Choices } from "./choices.ts";
 import { CustomizeLayout } from "./customize-layout.ts";
@@ -46,7 +46,7 @@ const LoggedOut = (h: H) =>
   h.section
     .class("flex flex-col gap-y-3")
     .children(
-      h.h1.class("text-lg font-bold").children("Customize your profile"),
+      h.h1.class("text-heading").children("Customize your profile"),
       h.p
         .class("text-muted-foreground")
         .children(
@@ -78,7 +78,7 @@ const Account = (
         .attr("type", "button")
         .disabled(running !== undefined || isSaved)
         .on("click", Message.ClickedSave())
-        .class(buttonClass())
+        .class(buttonClass({ variant: "primary" }))
         .children(
           running === "SaveLook" ? "Saving" : isSaved ? "Saved" : "Save look",
         ),
@@ -140,7 +140,7 @@ const LookChoices = (h: H, look: Cosmetics) => [
     render: (effect, label) => [
       h.span
         .class(
-          "font-runescape text-lg font-bold leading-none solid-text-shadow",
+          "font-runescape text-game font-bold leading-none solid-text-shadow",
         )
         .children(StyledName(h, { username: label, effect })),
     ],

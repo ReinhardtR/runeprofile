@@ -3,7 +3,8 @@ import { AsyncResult } from "effect/reactivity";
 import type { Query } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import { withCommas } from "../format/numbers.ts";
+import { withCommas } from "@runeprofile/ui/numbers";
+
 import type { GetMetrics } from "./queries.ts";
 
 export type MetricsResult = Query.Result<typeof GetMetrics>;
@@ -13,14 +14,16 @@ const Metric = <M>(
   options: { readonly name: string; readonly count: number | undefined },
 ) =>
   h.div
-    .class("flex flex-col gap-y-1")
+    .class("flex flex-col")
     .children(
-      h.p
-        .class("text-3xl font-bold text-secondary-foreground solid-text-shadow")
+      h.dt
+        .class("text-xs font-semibold text-number-label")
+        .children(options.name),
+      h.dd
+        .class("text-big text-number tabular-nums")
         .children(
           options.count === undefined ? "\u00a0" : withCommas(options.count),
         ),
-      h.p.class("font-bold text-primary").children(options.name),
     );
 
 /** How much there is on the site. Keeps its space until it is known. */
@@ -30,17 +33,17 @@ export const Metrics = <M>(
 ) => {
   const metrics = Option.getOrUndefined(AsyncResult.value(options.metrics));
   const { itemClass } = options;
-  return h.div
+  return h.dl
     .class(
-      "flex items-center gap-x-6 rounded-3xl bg-background/80 px-6 py-3 transition-opacity duration-700",
-      metrics ? "opacity-100 animate-in fade-in" : "invisible opacity-0",
+      "flex items-center gap-x-6 rounded-box bg-background/80 px-5 py-3",
+      metrics ? "animate-appear" : "invisible",
     )
     .children(
       Metric(h, {
         name: "Profiles",
         count: metrics?.totalAccounts,
       }).class(itemClass && `${itemClass} w-34`),
-      h.div.class("h-14 w-px shrink-0 bg-border"),
+      h.div.class("h-10 w-px shrink-0 bg-border-strong"),
       Metric(h, {
         name: "Activities",
         count: metrics?.totalActivities,

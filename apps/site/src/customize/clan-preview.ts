@@ -3,12 +3,13 @@ import { AsyncResult } from "effect/reactivity";
 import { Html } from "effect/ui/html";
 
 import { ClanLinks } from "@runeprofile/domain/clan";
+import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { GetClan, GetClanMoments } from "../clan/queries.ts";
 import { Spotlight } from "../clan/spotlight.ts";
-import { tryAgainFor } from "../components/try-again.ts";
 import { GetExampleClan } from "../home/queries.ts";
-import { Notice } from "./customize-layout.ts";
+import { containerClass } from "../layout/container.ts";
+import { BrokenPreview } from "./customize-layout.ts";
 
 const TryClanAgain = tryAgainFor(GetClan);
 const TryExampleAgain = tryAgainFor(GetExampleClan);
@@ -55,14 +56,14 @@ export const ClanPreview = Html.component({
     const shown = Option.getOrUndefined(AsyncResult.value(example));
     return h.div.class("contents").children(
       AsyncResult.isFailure(clan) || AsyncResult.isFailure(example)
-        ? Notice(
+        ? BrokenPreview(
             h,
-            "Could not load the clan.",
+            "Couldn't load the clan",
             clanName
               ? TryClanAgain(h, { props: { isAsking: clan.waiting } })
               : TryExampleAgain(h, { props: { isAsking: example.waiting } }),
           )
-        : h.div.class("mx-auto w-full max-w-[1140px] px-4 py-6").children(
+        : h.div.class(containerClass, "py-6").children(
             Spotlight(h, {
               props: {
                 name: clanName ?? "The Pax",

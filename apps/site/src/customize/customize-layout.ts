@@ -1,12 +1,14 @@
-import logo from "#assets/misc/logo.webp";
 import { Schema } from "effect";
 import type { View } from "effect/ui";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { buttonClass } from "../components/button.ts";
-import { SearchIcon } from "../components/icons.ts";
-import { AppRoute } from "../routes.ts";
+import { buttonClass } from "@runeprofile/ui/button";
+import { SearchIcon } from "@runeprofile/ui/icons";
+import { Note } from "@runeprofile/ui/note";
+import { Loading, NotLoaded } from "@runeprofile/ui/nothing";
+
+import { Logo } from "../layout/logo.ts";
 import { PlayerSearch, PlayerSearchMessage } from "../search/player-search.ts";
 
 const Message = UiSchema.TaggedEnum({ PressedSearch: {} });
@@ -23,20 +25,7 @@ const TopRow = Html.component({
   update: ($) => $.send(PlayerSearch, PlayerSearchMessage.OpenedSearch()),
   view: (h) =>
     h.div.class("flex items-center justify-between", h.props.class).children(
-      h.a
-        .attr("href", AppRoute.Home.href())
-        .class("flex items-center gap-x-2")
-        .children(
-          h.img.attrs({ src: logo, alt: "", width: "42", height: "42" }),
-          h.span
-            .class(
-              "flex flex-col text-lg font-black leading-none tracking-wide",
-            )
-            .children(
-              h.span.class("text-primary").children("RUNE"),
-              h.span.class("text-secondary-foreground").children("PROFILE"),
-            ),
-        ),
+      Logo(h),
       h.button
         .attrs({ type: "button", "aria-label": "Search for a player" })
         .on("click", Message.PressedSearch())
@@ -59,22 +48,19 @@ export const CustomizeLayout = <
   },
 ) => {
   const { problem, sidebar, main } = options;
-  return h.div.class("flex min-h-screen max-lg:flex-col").children(
+  return h.div.class("flex min-h-svh max-lg:flex-col").children(
     TopRow(h, {
       key: "phone",
       props: { class: "bg-card px-5 py-3 lg:hidden" },
     }),
     h.aside
       .class(
-        "flex shrink-0 flex-col gap-y-6 bg-card p-5 text-sm max-lg:order-2 lg:sticky lg:top-0 lg:h-screen lg:w-[320px] lg:overflow-y-auto lg:border-r",
+        "flex shrink-0 flex-col gap-y-6 bg-card p-5 max-lg:order-2 lg:sticky lg:top-0 lg:h-svh lg:w-80 lg:overflow-y-auto lg:border-r",
       )
       .children(
         TopRow(h, { key: "aside", props: { class: "max-lg:hidden" } }),
         problem &&
-          h.p
-            .attr("role", "alert")
-            .class("rounded-md border border-destructive p-3 text-foreground")
-            .children(problem),
+          Note(h, { variant: "danger", isAlert: true, children: problem }),
         sidebar,
       ),
     h.main
@@ -83,13 +69,14 @@ export const CustomizeLayout = <
   );
 };
 
-export const Notice = <M, R = never>(
+const Middle = <M>(h: Html.H<M>) =>
+  h.div.class("flex min-h-[70vh] w-full items-center justify-center");
+
+export const LoadingPreview = <M>(h: Html.H<M>) =>
+  Middle(h).children(Loading(h));
+
+export const BrokenPreview = <M, R = never>(
   h: Html.H<M>,
   text: string,
-  tryAgain?: View.Content<M, R>,
-) =>
-  h.div
-    .class(
-      "flex min-h-[70vh] w-full flex-col items-center justify-center gap-y-4 text-muted-foreground",
-    )
-    .children(text, tryAgain);
+  tryAgain: View.Content<M, R>,
+) => Middle(h).children(NotLoaded(h, text, tryAgain));

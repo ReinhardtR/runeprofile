@@ -4,10 +4,10 @@ import { Html } from "effect/ui/html";
 
 import { ClanCustomization } from "@runeprofile/contract/site/customize";
 import { CLAN_LINKS } from "@runeprofile/runescape/clan-page";
+import { buttonClass } from "@runeprofile/ui/button";
+import { inputClass, labelClass } from "@runeprofile/ui/input";
 
 import { brandingOf } from "../clan/branding.ts";
-import { buttonClass } from "../components/button.ts";
-import { TextInput } from "../components/text-input.ts";
 import { AppRoute } from "../routes.ts";
 import { AccountTitle, JoinLink, PageLink, PatreonAccount } from "./account.ts";
 import { readLinks } from "./clan-links.ts";
@@ -44,7 +44,7 @@ const LoggedOut = (h: H) =>
   h.section
     .class("flex flex-col gap-y-3")
     .children(
-      h.h1.class("text-lg font-bold").children("Customize your clan page"),
+      h.h1.class("text-heading").children("Customize your clan page"),
       h.p
         .class("text-muted-foreground")
         .children(
@@ -88,7 +88,7 @@ const Account = (
         .attr("type", "button")
         .disabled(running !== undefined || !links || isSaved)
         .on("click", Message.ClickedSave())
-        .class(buttonClass())
+        .class(buttonClass({ variant: "primary" }))
         .children(
           running === "SaveClan"
             ? "Saving"
@@ -111,23 +111,26 @@ const Account = (
 const LinkFields = (h: H, typed: Model["links"]) => {
   const { errorOf } = readLinks(typed);
   return h.section.class("flex flex-col gap-y-3").children(
-    h.h2.class("font-semibold").children("Links"),
+    h.h2.class("text-title").children("Links"),
     Struct.keys(CLAN_LINKS).map((kind) => {
       const { label, example } = CLAN_LINKS[kind];
       const error = errorOf(kind);
       return h.label
         .key(kind)
-        .class("flex flex-col gap-y-1 text-xs")
+        .class("flex flex-col gap-y-1.5")
         .children(
-          label,
-          TextInput(h)
+          h.span.class(labelClass).children(label),
+          h.input
+            .class(inputClass)
             .attrs({
+              type: "text",
               placeholder: example,
               "aria-invalid": `${error !== undefined}`,
+              "data-invalid": error === undefined ? undefined : "",
             })
             .value(typed[kind] ?? "")
             .on("input", ({ value }) => Message.TypedLink({ kind, value })),
-          error && h.span.class("text-destructive").children(error),
+          error && h.span.class("text-xs text-danger").children(error),
         );
     }),
   );

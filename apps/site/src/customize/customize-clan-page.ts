@@ -3,13 +3,14 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Head } from "effect/ui";
 import { Html, HtmlHead } from "effect/ui/html";
 
+import { tryAgainFor } from "@runeprofile/ui/try-again";
+
 import { TabStore } from "../browser/storage.ts";
-import { tryAgainFor } from "../components/try-again.ts";
 import { GetExampleClan } from "../home/queries.ts";
 import { playerModels } from "../scene/preload-player.ts";
 import { CustomizeClient, GetClanCustomization, messageOf } from "./api.ts";
 import { ClanEditor } from "./clan-editor.ts";
-import { Notice } from "./customize-layout.ts";
+import { BrokenPreview, LoadingPreview } from "./customize-layout.ts";
 import { SaveClanPage } from "./save-clan-page.ts";
 import { CustomizeSession, sessionLayer } from "./session.ts";
 
@@ -40,7 +41,7 @@ const LoadClan = Html.component({
     const { clan } = h.queries;
     const customization = Option.getOrUndefined(AsyncResult.value(clan));
     if (AsyncResult.isFailure(clan)) {
-      return Notice(
+      return BrokenPreview(
         h,
         Option.match(Cause.findErrorOption(clan.cause), {
           onNone: () => "Something went wrong. Please try again.",
@@ -52,7 +53,7 @@ const LoadClan = Html.component({
     return h.div.children(
       username === undefined || customization
         ? ClanEditor(h, { props: { customization, problem } })
-        : Notice(h, "Loading"),
+        : LoadingPreview(h),
     );
   },
 });
@@ -80,7 +81,7 @@ export const CustomizeClanPage = Html.component({
               key: username ?? "",
               props: { username, problem: session.problem },
             })
-          : Notice(h, "Loading"),
+          : LoadingPreview(h),
       );
     },
   })

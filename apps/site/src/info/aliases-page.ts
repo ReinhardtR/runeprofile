@@ -3,17 +3,19 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape/collection-log";
+import { listClass } from "@runeprofile/ui/box";
+import { SearchIcon } from "@runeprofile/ui/icons";
+import { Nothing } from "@runeprofile/ui/nothing";
+import { plural } from "@runeprofile/ui/numbers";
+import { Tag } from "@runeprofile/ui/tag";
 
-import { CloseIcon, SearchIcon } from "../components/icons.ts";
-import { TextInput } from "../components/text-input.ts";
+import { SearchField } from "../components/search-field.ts";
+import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { canonical } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
 import { AppRoute } from "../routes.ts";
 import { searchPages } from "./search-pages.ts";
-
-const BADGE =
-  "inline-flex items-center rounded-md border border-transparent px-2.5 py-0.5 text-xs font-semibold transition-colors";
 
 const Page = <M>(
   h: Html.H<M>,
@@ -23,44 +25,37 @@ const Page = <M>(
     readonly query: string;
   },
 ) => {
-  const { name, aliases, query } = options;
-  const hasAliases = aliases.length > 0;
+  const { name, aliases } = options;
+  const query = options.query.toLowerCase();
   return h.div
     .class(
-      "overflow-hidden rounded-lg border border-border p-4",
-      hasAliases && "bg-muted",
+      "flex min-h-row flex-col justify-center gap-x-6 gap-y-2 px-4 py-2.5 md:flex-row md:items-center md:justify-start",
     )
     .children(
-      h.div
-        .class("flex items-center")
-        .children(
-          h.h3.class("font-medium").children(name),
-          !hasAliases &&
-            h.span
-              .class("ml-2 text-xs text-muted-foreground")
-              .children("(no aliases)"),
-        ),
-      hasAliases &&
-        h.div.class("mt-2 flex flex-wrap gap-1.5").children(
-          aliases.map((alias) =>
-            h.div
-              .key(alias)
-              .class(
-                BADGE,
-                query && alias.toLowerCase().includes(query.toLowerCase())
-                  ? "bg-primary text-primary-foreground shadow hover:bg-primary/80"
-                  : "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-              )
-              .children(alias),
-          ),
-        ),
+      h.h3.class("w-64 shrink-0 font-medium").children(name),
+      aliases.length === 0
+        ? h.span.class("text-faint-foreground").children("(no aliases)")
+        : h.ul
+            .class("flex flex-wrap gap-1.5")
+            .children(
+              aliases.map((alias) =>
+                h.li
+                  .key(alias)
+                  .children(
+                    Tag(
+                      h,
+                      alias,
+                      query !== "" && alias.toLowerCase().includes(query)
+                        ? "mark"
+                        : "plain",
+                    ),
+                  ),
+              ),
+            ),
     );
 };
 
-const Message = UiSchema.TaggedEnum({
-  Typed: { query: Schema.String },
-  Cleared: {},
-});
+const Message = UiSchema.TaggedEnum({ Typed: { query: Schema.String } });
 
 export const AliasesPage = Html.component({
   name: "AliasesPage",
@@ -68,10 +63,7 @@ export const AliasesPage = Html.component({
   message: Message,
 }).make({
   init: () => ({ query: "" }),
-  update: {
-    Typed: (_, { query }) => ({ query }),
-    Cleared: () => ({ query: "" }),
-  },
+  update: (_, { query }) => ({ query }),
   head: () => [canonical(AppRoute.Aliases.href())],
   view: (h, { query }) => {
     const tabs = searchPages(COLLECTION_LOG_TABS, query);
@@ -79,73 +71,38 @@ export const AliasesPage = Html.component({
     const withAliases = pages.filter(({ aliases }) => aliases?.length).length;
     return h.div.children(
       Header(h, {}),
-      h.div.class("container mx-auto max-w-3xl px-4 py-8").children(
-        h.div
-          .class("mb-8 text-center")
+      h.main.class(containerClass, "min-h-svh pt-6 pb-16").children(
+        h.h1
+          .class("mb-5 text-page text-mark")
+          .children("Collection Log Aliases"),
+        SearchField(h, {
+          label: "Search by page name or alias...",
+          value: query,
+          onType: (query) => Message.Typed({ query }),
+        }),
+        h.p
+          .class("mt-3 text-muted-foreground")
           .children(
-            h.h1
-              .class(
-                "mb-6 text-center text-4xl font-extrabold tracking-tight text-muted-foreground",
-              )
-              .children("Collection Log Aliases"),
+            `Found ${plural(pages.length, "page")}`,
+            withAliases > 0 && ` (${withAliases} with aliases)`,
           ),
-        h.div
-          .class("mb-8 rounded-lg bg-card p-6 text-card-foreground shadow-md")
-          .children(
-            h.div.class("relative mb-6").children(
-              SearchIcon(h)
-                .attrs({ width: "18", height: "18" })
-                .class(
-                  "absolute left-3 top-1/2 -translate-y-1/2 transform text-muted-foreground",
+        tabs.length === 0 &&
+          Nothing(h, "No results found", { icon: SearchIcon }),
+        tabs.map((tab) =>
+          h.section
+            .key(tab.name)
+            .class("mt-8")
+            .children(
+              h.h2.class("mb-3 text-heading").children(tab.name),
+              h.div
+                .class(listClass)
+                .children(
+                  tab.pages.map(({ name, aliases }) =>
+                    Page(h, { name, aliases: aliases ?? [], query }).key(name),
+                  ),
                 ),
-              TextInput(h)
-                .attr("placeholder", "Search by page name or alias...")
-                .prop("value", query)
-                .on("input", ({ value }) => Message.Typed({ query: value }))
-                .class("pl-10 pr-10"),
-              query &&
-                h.button
-                  .attr("type", "button")
-                  .on("click", Message.Cleared())
-                  .class(
-                    "absolute right-3 top-1/2 -translate-y-1/2 transform text-muted-foreground hover:text-foreground",
-                  )
-                  .children(CloseIcon(h).attrs({ width: "18", height: "18" })),
             ),
-            h.div
-              .class("mb-4 text-sm text-muted-foreground")
-              .children(
-                `Found ${pages.length} ${pages.length === 1 ? "page" : "pages"}`,
-                withAliases > 0 && ` (${withAliases} with aliases)`,
-              ),
-            tabs.length === 0
-              ? h.div
-                  .class("py-12 text-center")
-                  .children(
-                    h.p
-                      .class("text-muted-foreground")
-                      .children("No results found"),
-                  )
-              : tabs.map((tab) =>
-                  h.div
-                    .key(tab.name)
-                    .class("mb-8")
-                    .children(
-                      h.h2
-                        .class("mb-4 text-xl font-semibold")
-                        .children(tab.name),
-                      h.div.class("space-y-3").children(
-                        tab.pages.map(({ name, aliases }) =>
-                          Page(h, {
-                            name,
-                            aliases: aliases ?? [],
-                            query,
-                          }).key(name),
-                        ),
-                      ),
-                    ),
-                ),
-          ),
+        ),
       ),
       Footer(h),
     );
