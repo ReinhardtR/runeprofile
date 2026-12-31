@@ -26,6 +26,13 @@ export const PhraseText = <M>(h: Html.H<M>, phrase: Phrase) => {
     : h.span.class("text-mark", isMilestone && "shimmer-text").children(thing);
 };
 
+/** A whole sentence, that breaks between any two words. */
+export const Sentence = <M>(h: Html.H<M>, sentence: ReadonlyArray<Phrase>) =>
+  sentence.flatMap((phrase, index) => [
+    index > 0 && " ",
+    PhraseText(h, phrase),
+  ]);
+
 /** A whole sentence without links, for inside one. */
 export const PlainSentence = <M>(
   h: Html.H<M>,
