@@ -23,8 +23,8 @@ const runMigrations = Effect.map(Migrations.run, (done) =>
   done.map(([id]) => id),
 );
 
-/** The keys that the old migrations make, and that production doesn't have. */
-const loseForeignKeys = Effect.gen(function* () {
+/** Without keys that the old migrations make, with an index made by hand. */
+const likeProduction = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   for (const table of [
     "activities",
@@ -36,12 +36,16 @@ const loseForeignKeys = Effect.gen(function* () {
       drop constraint ${sql(`${table}_account_id_accounts_id_fk`)}
     `;
   }
+  yield* sql`
+    create index player_items_event_index on player_items (account_id)
+    where ids && '{34646,34717}'
+  `;
 });
 
 describe("a database that the old code made", () => {
   for (const [name, change] of [
     ["with all foreign keys", Effect.void],
-    ["without three of them, like production", loseForeignKeys],
+    ["like production", likeProduction],
   ] as const) {
     it.effect(`is taken over ${name}`, () =>
       Effect.gen(function* () {
@@ -79,7 +83,7 @@ describe("a database that the old code made", () => {
       yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         yield* OldTables.make;
-        yield* loseForeignKeys;
+        yield* likeProduction;
         yield* sql`alter table accounts add column mood text not null`;
         yield* sql`alter table accounts alter column username drop not null`;
         yield* sql`drop index accounts_group_name_index`;

@@ -24,6 +24,13 @@ const MAY_BE_THERE = new Set(
   ["activities", "combat_achievement_tiers", "discord_users"].map(foreignKey),
 );
 
+/** Made by hand for the event of the front page, see `FRONTPAGE_EVENT`. */
+const EVENT_INDEX =
+  /^player_items: CREATE INDEX \w+ ON public\.player_items USING btree \(account_id\) WHERE \(ids && '\{[\d,]+\}'::integer\[\]\)$/;
+
+const mayBeThere = (line: string) =>
+  MAY_BE_THERE.has(line) || EVENT_INDEX.test(line);
+
 /** What is in the public tables, to compare with another database. */
 export const tables = Effect.gen(function* () {
   const queries = yield* TablesSql.make;
@@ -33,7 +40,7 @@ export const tables = Effect.gen(function* () {
 export interface Differences {
   readonly missing: ReadonlyArray<string>;
   readonly extra: ReadonlyArray<string>;
-  /** Of the old code, but no problem. */
+  /** Not of our migrations, but no problem. */
   readonly accepted: ReadonlyArray<string>;
   /** Our code doesn't know them, so they are in nobody's way. */
   readonly otherTables: ReadonlyArray<string>;
@@ -51,8 +58,8 @@ export const differencesWith = (
   const others = found.filter((part) => !isOurs(part));
   return {
     missing: Array.difference(expectedLines, lines).sort(),
-    extra: more.filter((line) => !MAY_BE_THERE.has(line)),
-    accepted: more.filter((line) => MAY_BE_THERE.has(line)),
+    extra: more.filter((line) => !mayBeThere(line)),
+    accepted: more.filter(mayBeThere),
     otherTables: Array.dedupe(others.map(({ table }) => table)).sort(),
   };
 };
