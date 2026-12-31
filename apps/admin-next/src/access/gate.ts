@@ -4,7 +4,7 @@ import { HttpEffect, HttpRouter, HttpServerResponse } from "effect/http";
 import { checkAccess } from "./check-access.ts";
 import { Login } from "./login.ts";
 
-/** Only our own files and our own API. */
+/** Only our own files and our own API, and the icons of items. */
 export const ContentSecurityPolicy = Context.Reference<string>(
   "runeprofile/admin/ContentSecurityPolicy",
   {
@@ -15,7 +15,7 @@ export const ContentSecurityPolicy = Context.Reference<string>(
         "style-src 'self'",
         "style-src-attr 'unsafe-inline'",
         "font-src 'self'",
-        "img-src 'self' blob: data: https://cdn.runeprofile.com https://api.runeprofile.com",
+        "img-src 'self' blob: data: https://cdn.runeprofile.com",
         // A model that is opened from this computer.
         "connect-src 'self' blob:",
         "form-action 'self'",

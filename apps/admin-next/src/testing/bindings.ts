@@ -38,6 +38,8 @@ export const bindingsOf = (
     }),
   };
   const BUCKET = {
+    // Nobody has a model that can be drawn.
+    head: async () => null,
     get: async (key: string) => {
       const text = outside.files.get(key);
       return text === undefined
@@ -76,6 +78,7 @@ export const bindingsOf = (
       deleteAccount: (id) => recorded("deleteAccount", api.deleteAccount(id)),
       giveName: (grant) => recorded("giveName", api.giveName(grant)),
       checkName: (id) => recorded("checkName", api.checkName(id)),
+      drawFace: (name) => recorded("drawFace", api.drawFace(name)),
     },
     ASSETS: {
       fetch: async (request) =>

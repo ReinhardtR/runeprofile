@@ -3,7 +3,6 @@ import { Command, Router, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Autocomplete, Dialog } from "effect/ui/kit";
 
-import { Face } from "@runeprofile/ui/face";
 import { LoaderIcon, SearchIcon } from "@runeprofile/ui/icons";
 import { inputClass } from "@runeprofile/ui/input";
 import { backdropClass } from "@runeprofile/ui/modal";
@@ -14,6 +13,7 @@ import { SearchAccounts } from "../accounts/queries.ts";
 import { ListBans, ListRefusedProfiles } from "../bans/queries.ts";
 import { SearchClans } from "../clans/queries.ts";
 import { problemOf } from "../components/loaded.ts";
+import { PlayerFace } from "../components/player-face.ts";
 import { AppRoute } from "../routes.ts";
 import { type Result, resultsFor } from "./search-results.ts";
 
@@ -37,7 +37,7 @@ const ResultText = <M>(h: Html.H<M>, { detail, player, text }: Result) => [
         .key("player")
         .class("flex min-w-0 items-center gap-2.5")
         .children(
-          Face(h, { username: player.username, size: "small" }),
+          PlayerFace(h, player.username, "small"),
           PlayerName(h, player),
         ),
   detail !== null &&

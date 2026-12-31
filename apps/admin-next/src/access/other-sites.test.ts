@@ -9,6 +9,8 @@ import { TOKEN_HEADER } from "./check-access.ts";
 
 const writes = endpoints.filter(({ method }) => method !== "GET");
 
+const pathOf = ({ path }: { readonly path: string }) => path;
+
 const attempts: Record<string, Record<string, string>> = {
   "from another site": {
     origin: "https://evil.example.com",
@@ -79,6 +81,29 @@ describe("another site, in the admin's browser", () => {
     ),
   );
 
+  it.live("can't load anything into its own page", () =>
+    withWorker(({ outside, send, token }) =>
+      Effect.gen(function* () {
+        const reads = endpoints.filter(({ method }) => method === "GET");
+        for (const site of ["cross-site", "same-site"]) {
+          for (const path of ["/", "/assets/index.js", ...reads.map(pathOf)]) {
+            const { status } = yield* send(
+              new Request(`${SITE}${path}`, {
+                headers: {
+                  [TOKEN_HEADER]: token,
+                  "sec-fetch-site": site,
+                  "sec-fetch-mode": "no-cors",
+                },
+              }),
+            );
+            assert.strictEqual(status, 403, `${site} ${path}`);
+          }
+        }
+        assert.deepStrictEqual(outside.asked, []);
+      }),
+    ),
+  );
+
   it.live("changes nothing with a link", () =>
     withWorker(({ outside, send, token }) =>
       Effect.gen(function* () {
@@ -99,15 +124,21 @@ describe("another site, in the admin's browser", () => {
             Effect.gen(function* () {
               const { status } = yield* send(
                 new Request(`${SITE}${path}`, {
-                  headers: { [TOKEN_HEADER]: token },
+                  headers: {
+                    [TOKEN_HEADER]: token,
+                    "sec-fetch-site": "cross-site",
+                    "sec-fetch-mode": "navigate",
+                  },
                 }),
               );
-              assert.strictEqual(status, 200, path);
+              const isIncomplete = path.endsWith("/:file");
+              assert.strictEqual(status, isIncomplete ? 400 : 200, path);
             }),
           ),
         );
         assert.deepStrictEqual(changes, {});
-        assert.deepStrictEqual(outside.asked, []);
+        // It draws a picture, as it does for everyone on the website.
+        assert.deepStrictEqual(outside.asked, ["drawFace"]);
         assert.deepStrictEqual(outside.requests, []);
       }),
     ),

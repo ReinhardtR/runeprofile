@@ -1,5 +1,10 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import {
+  HttpApiEndpoint,
+  HttpApiError,
+  HttpApiGroup,
+  HttpApiSchema,
+} from "effect/http-api";
 import { Query } from "effect/ui";
 
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
@@ -45,6 +50,10 @@ export const SeenPage = Schema.Struct({
   updatedAt: Timestamp,
 });
 
+const ImageFile = Schema.String.check(
+  Schema.isPattern(/^[0-9a-f-]{36}\.(png|jpg)$/),
+);
+
 const success = HttpApiSchema.NoContent;
 const payload = Schema.Struct({ accountId: AccountId });
 
@@ -52,6 +61,12 @@ export class ClanPagesApi extends HttpApiGroup.make("clanPages")
   .add(
     /** The ones that wait first. */
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(SentPage) }),
+    /** A logo or a banner, as `SentPage` names it. */
+    HttpApiEndpoint.get("image", "/images/:file", {
+      params: { file: ImageFile },
+      success: HttpApiSchema.StreamUint8Array(),
+      error: HttpApiError.NotFound,
+    }),
     /** A clan has one page, so this takes the place of another version. */
     HttpApiEndpoint.post("approve", "/approve", {
       payload: SeenPage,

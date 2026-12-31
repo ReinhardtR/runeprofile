@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import type { SentPage } from "./clan-pages-api.ts";
 
 /** Whether the page shows, and because of what. */
@@ -13,22 +15,48 @@ export const supportText = ({
     : "No clan support right now, so the page is hidden.";
 };
 
-export const ownerText = ({
+const listOf = (names: ReadonlyArray<string>) => names.join(" and ");
+
+const ownersText = (owners: ReadonlyArray<string>) =>
+  `The ${owners.length === 1 ? "owner is" : "owners are"} ${listOf(owners)}.`;
+
+/** Who sent it, when that isn't simply the owner. */
+const senderText = ({
   isClanEditor,
   isInClan,
   isOwner,
+  otherOwners,
+  username,
 }: SentPage): string | null => {
-  if (!isInClan) return "Not in this clan anymore, so the page is hidden.";
-  if (isOwner) return null;
+  if (!isInClan) {
+    return `${username} sent it, but left the clan, so the page is hidden.`;
+  }
+  const hasOthers = otherOwners.length > 0;
+  if (isOwner) {
+    return hasOthers
+      ? `${username} sent it as the owner, but ${listOf(otherOwners)} also ${otherOwners.length === 1 ? "says" : "say"} to be the owner.`
+      : null;
+  }
+  const owners = hasOthers ? ` ${ownersText(otherOwners)}` : "";
   return isClanEditor
-    ? "Not the owner, but has your permission."
-    : "Not the owner of this clan anymore, so the page is hidden.";
+    ? `${username} sent it, as you let them edit the page.${owners}`
+    : `${username} sent it, but isn't the owner anymore, so the page is hidden.${owners}`;
 };
 
-export const otherOwnersText = ({
-  isOwner,
-  otherOwners,
-}: SentPage): string | null =>
-  otherOwners.length === 0
-    ? null
-    : `${isOwner ? "Also says to be the owner" : "Owner"}: ${otherOwners.join(", ")}. Check who is right before you approve.`;
+/** What to know before a decision, in at most two lines. */
+export const noticesOf = (page: SentPage): ReadonlyArray<string> => {
+  const { isInClan, isOwner, otherOwners, replaces, status } = page;
+  const isDisputed = isInClan && isOwner && otherOwners.length > 0;
+  const consequences = [
+    replaces === null
+      ? null
+      : `Approving it replaces the page of ${replaces} that is there now.`,
+    isDisputed ? "Find out who is right first." : null,
+  ].filter(Predicate.isNotNull);
+  return [
+    senderText(page),
+    status === "pending" && consequences.length > 0
+      ? consequences.join(" ")
+      : null,
+  ].filter(Predicate.isNotNull);
+};

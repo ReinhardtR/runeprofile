@@ -3,7 +3,6 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { Face } from "@runeprofile/ui/face";
 import { GameIcon } from "@runeprofile/ui/game-icon";
 import { Loading, Nothing } from "@runeprofile/ui/nothing";
 import { withCommas } from "@runeprofile/ui/numbers";
@@ -20,6 +19,7 @@ import { ListActivities } from "../activities/queries.ts";
 import { ListBans } from "../bans/queries.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
 import { problemOf } from "../components/loaded.ts";
+import { PlayerFace } from "../components/player-face.ts";
 import { DiscrepancyDecision } from "../discrepancies/discrepancy-decision.ts";
 import { keyOf } from "../discrepancies/handle-many.ts";
 import { FindDiscrepancy } from "../discrepancies/queries.ts";
@@ -172,7 +172,7 @@ export const Player = Html.component({
           .attr("aria-label", "Who they are")
           .children(
             h.header.class("flex flex-col items-start gap-1").children(
-              Face(h, { username, size: "large" }),
+              PlayerFace(h, username, "large"),
               h.h1
                 .class("mt-2.5 flex items-center gap-2 text-heading")
                 .children(

@@ -10,7 +10,7 @@ import {
   Result,
   Schema,
 } from "effect";
-import { HttpClientResponse } from "effect/http";
+import { Headers, HttpClientResponse, HttpServerResponse } from "effect/http";
 
 import {
   type AccountUpdate,
@@ -36,6 +36,7 @@ import * as DiscordClient from "../discord/discord-client.ts";
 import * as DiscordSql from "../discord/discord-sql.ts";
 import { HiscoreGains } from "../hiscores/hiscore-gains.ts";
 import { Hiscores } from "../hiscores/hiscores.ts";
+import { PlayerPictures } from "../models/player-pictures.ts";
 import { ShareImages } from "../models/share-images.ts";
 import * as NamesSql from "../names/names-sql.ts";
 import { Names, isSameName } from "../names/names.ts";
@@ -83,6 +84,10 @@ export class Admin extends Context.Service<
     readonly checkName: (
       id: AccountId,
     ) => Effect.Effect<NameCheck, AccountNotFound | NotDone>;
+    /** A small PNG, of the default player for who has no model. */
+    readonly drawFace: (
+      username: string,
+    ) => Effect.Effect<Uint8Array<ArrayBuffer>>;
   }
 >()("runeprofile/Admin") {
   static readonly layer = Layer.effect(
@@ -95,6 +100,7 @@ export class Admin extends Context.Service<
       const playersQueries = yield* PlayersSql.make;
       const activityMessages = yield* ActivityMessages;
       const shareImages = yield* ShareImages;
+      const playerPictures = yield* PlayerPictures;
       const players = yield* Players;
       const names = yield* Names;
       const bans = yield* Bans;
@@ -320,6 +326,18 @@ export class Admin extends Context.Service<
         };
       });
 
+      const drawFace = Effect.fn("Admin.drawFace")(function* (name: string) {
+        const response = yield* playerPictures.serve(
+          "face",
+          name,
+          Headers.empty,
+        );
+        const { body } = HttpServerResponse.toWeb(response);
+        return new Uint8Array(
+          yield* Effect.promise(() => new Response(body).arrayBuffer()),
+        );
+      });
+
       return Admin.of({
         listResendChannels,
         resendActivities,
@@ -328,6 +346,7 @@ export class Admin extends Context.Service<
         deleteAccount: players.remove,
         giveName,
         checkName,
+        drawFace,
       });
     }),
   );

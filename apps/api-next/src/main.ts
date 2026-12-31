@@ -31,9 +31,11 @@ export class AdminRpc
   giveName(grant: Parameters<Contract.AdminRpc["giveName"]>[0]) {
     return this.#finish(app.admin.giveName(grant));
   }
-
   checkName(accountId: string) {
     return app.admin.checkName(accountId);
+  }
+  drawFace(username: string) {
+    return this.#finish(app.admin.drawFace(username));
   }
 
   /** Also when the admin stops waiting for it. */

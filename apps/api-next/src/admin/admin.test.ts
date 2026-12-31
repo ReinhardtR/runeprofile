@@ -607,4 +607,14 @@ describe("checking a name", () => {
       }),
     ),
   );
+
+  it.live("draws a face for everyone, also for who has no model", () =>
+    withAdmin(({ admin }) =>
+      Effect.gen(function* () {
+        const face = yield* Effect.promise(() => admin.drawFace("Alice"));
+        const signature = new TextDecoder("latin1").decode(face.slice(1, 4));
+        assert.strictEqual(signature, "PNG");
+      }),
+    ),
+  );
 });

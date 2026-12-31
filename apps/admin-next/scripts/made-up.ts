@@ -17,6 +17,8 @@ const EXAMPLE = idOf("Example");
 const IRON = idOf("Ex Iron");
 const OLD = idOf("Ex Old");
 
+const LOGO = `${uuid(1)}.png`;
+
 const activity = (
   n: number,
   accountId: string,
@@ -83,6 +85,7 @@ const rows = Effect.gen(function* () {
     {
       accountId: idOf("Ex Ultimate"),
       clanName: "The Pax",
+      logo: LOGO,
       links: { discord: "https://discord.gg/example2" },
     },
     {
@@ -119,10 +122,10 @@ const rows = Effect.gen(function* () {
   ]);
 });
 
-const MODEL = join(
-  import.meta.dirname,
-  "../../site/src/assets/default-player-model.glb",
-);
+const readAsset = (path: string) =>
+  Effect.promise(() =>
+    readFile(join(import.meta.dirname, "../../site/src/assets", path)),
+  );
 
 /** What the admin needs besides the players that the API makes up. */
 export const makeUp = Effect.fn("makeUp")(function* (admin: string) {
@@ -166,13 +169,16 @@ export const makeUp = Effect.fn("makeUp")(function* (admin: string) {
       client.execute,
     );
   }
-  const model = yield* Effect.promise(() => readFile(MODEL));
+  const model = yield* readAsset("default-player-model.glb");
   for (const [key, bytes] of [
     ["example", model],
     ["example-pet", model],
+    [`clan-images/${LOGO}`, yield* readAsset("misc/logo.png")],
     ["ex iron", new TextEncoder().encode("ply\nformat ascii 1.0\n")],
   ] as const) {
-    yield* HttpClientRequest.put(`/local/bucket/${key}`).pipe(
+    yield* HttpClientRequest.put(
+      `/local/bucket/${encodeURIComponent(key)}`,
+    ).pipe(
       HttpClientRequest.bodyUint8Array(new Uint8Array(bytes)),
       client.execute,
     );

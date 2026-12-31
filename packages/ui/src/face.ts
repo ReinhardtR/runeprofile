@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 const SIZES = {
@@ -6,7 +8,19 @@ const SIZES = {
   large: "size-15 text-4xl",
 };
 
-/** A player's face, over the first letter of their name for who has none. */
+/** Pictures of players are transparent, so the letter would show through. */
+const CoverLetter = Mount.make("CoverLetter", {}, (image: HTMLImageElement) => {
+  const cover = () => {
+    if (image.naturalWidth > 0) image.dataset["loaded"] = "";
+  };
+  cover();
+  return Effect.acquireRelease(
+    Effect.sync(() => image.addEventListener("load", cover)),
+    () => Effect.sync(() => image.removeEventListener("load", cover)),
+  ).pipe(Effect.as(Component.noop));
+});
+
+/** A player's face, or the first letter of their name until it is there. */
 export const Face = <M>(
   h: Html.H<M>,
   options: {
@@ -25,6 +39,10 @@ export const Face = <M>(
       options.username.slice(0, 1).toUpperCase(),
       options.picture !== undefined &&
         h.img
-          .class("absolute inset-0 size-full object-cover")
-          .attrs({ src: options.picture, alt: "", loading: "lazy" }),
+          .key(options.picture)
+          .class(
+            "absolute inset-0 size-full object-cover data-loaded:bg-picked",
+          )
+          .attrs({ src: options.picture, alt: "", loading: "lazy" })
+          .onMount(CoverLetter()),
     );

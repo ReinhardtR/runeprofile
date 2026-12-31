@@ -132,4 +132,6 @@ export interface AdminRpc {
   readonly giveName: (grant: typeof NameGrant.Encoded) => Promise<void>;
   /** Asks the hiscores about the name that this player waits for. */
   readonly checkName: (accountId: string) => Promise<NameCheck>;
+  /** A small PNG, of the default player for who has no model. */
+  readonly drawFace: (username: string) => Promise<Uint8Array<ArrayBuffer>>;
 }

@@ -5,9 +5,10 @@ import { SqlClient } from "effect/sql";
 import { insert } from "@runeprofile/database/testing";
 import { CLAN_OWNER_RANK } from "@runeprofile/domain/clan";
 
+import { TOKEN_HEADER } from "../access/check-access.ts";
 import { changesOf } from "../testing/changes.ts";
-import { accountIdOf, insertAccount } from "../testing/rows.ts";
-import { type Worker, withWorker } from "../testing/worker.ts";
+import { accountIdOf, insertAccount, uuid } from "../testing/rows.ts";
+import { SITE, type Worker, withWorker } from "../testing/worker.ts";
 
 const [ALICE, BOB] = [accountIdOf("Alice"), accountIdOf("Bob")];
 
@@ -204,3 +205,27 @@ describe("clan pages", () => {
     ),
   );
 });
+
+it.live("an image of a clan is only ever an image, and stays private", () =>
+  withWorker(({ outside, send, token }) =>
+    Effect.gen(function* () {
+      const file = `${uuid(1)}.png`;
+      outside.files.set(`clan-images/${file}`, "<script>").set("alice", "ply");
+      const get = (file: string) =>
+        send(
+          new Request(`${SITE}/api/clan-pages/images/${file}`, {
+            headers: { [TOKEN_HEADER]: token },
+          }),
+        );
+      const { headers, status } = yield* get(file);
+      assert.strictEqual(status, 200);
+      assert.strictEqual(headers.get("content-type"), "image/png");
+      assert.strictEqual(headers.get("x-content-type-options"), "nosniff");
+      assert.strictEqual(headers.get("cache-control"), "private, max-age=3600");
+      assert.strictEqual((yield* get(`${uuid(2)}.png`)).status, 404);
+      for (const other of ["..%2Falice", "%2E%2E%2Falice", "alice"]) {
+        assert.strictEqual((yield* get(other)).status, 400, other);
+      }
+    }),
+  ),
+);

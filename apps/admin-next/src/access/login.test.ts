@@ -74,7 +74,8 @@ describe("the login", () => {
         vi.spyOn(console, "log").mockImplementation(() => {});
         for (const { method, name, path } of endpoints) {
           const { status } = yield* send(request(method, path, token));
-          assert.strictEqual(status, method === "POST" ? 400 : 200, name);
+          const isIncomplete = method === "POST" || path.endsWith("/:file");
+          assert.strictEqual(status, isIncomplete ? 400 : 200, name);
         }
         for (const path of pages) {
           const { status } = yield* send(request("GET", path, token));

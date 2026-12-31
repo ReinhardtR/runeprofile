@@ -60,6 +60,7 @@ export class ApiRpc extends Context.Service<ApiRpc, Calls>()(
           (grant: Parameters<AdminRpc["giveName"]>[0]) => api.giveName(grant),
         ),
         checkName: call("checkName", (id: string) => api.checkName(id)),
+        drawFace: call("drawFace", (name: string) => api.drawFace(name)),
       });
     }),
   );

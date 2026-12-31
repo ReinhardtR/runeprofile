@@ -4,6 +4,7 @@ import { CLAN_LINKS, CLAN_LINK_KINDS } from "@runeprofile/runescape/clan-page";
 import { boxClass } from "@runeprofile/ui/box";
 import { linkClass } from "@runeprofile/ui/button";
 import { Facts } from "@runeprofile/ui/facts";
+import { WarningIcon } from "@runeprofile/ui/icons";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
@@ -12,7 +13,7 @@ import { outside } from "../components/profile-link.ts";
 import { AppRoute } from "../routes.ts";
 import { ApproveButton, BlockButton, UnblockButton } from "./actions.ts";
 import type { SentPage } from "./clan-pages-api.ts";
-import { otherOwnersText, ownerText, supportText } from "./support-text.ts";
+import { noticesOf, supportText } from "./support-text.ts";
 
 const STATUS = {
   pending: ["Waits for you", "warning"],
@@ -37,7 +38,7 @@ const Picture = <M>(
         )
         .children(`No ${label}`)
     : h.img.class("shrink-0 rounded-control object-cover", size).attrs({
-        src: `https://api.runeprofile.com/clan-images/${encodeURIComponent(file)}`,
+        src: `/api/clan-pages/images/${encodeURIComponent(file)}`,
         alt: `The ${label}`,
       });
 };
@@ -66,13 +67,7 @@ const linksOf = <M>(h: Html.H<M>, { links }: SentPage) =>
 export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
   const { accountId, clanName, memberCount, status, updatedAt } = page;
   const seen = { accountId, clanName, updatedAt };
-  const warnings = [
-    ownerText(page),
-    page.replaces === null || status !== "pending"
-      ? null
-      : `The version by ${page.replaces} is approved now. Approving this one replaces it.`,
-    otherOwnersText(page),
-  ].filter((warning) => warning !== null);
+  const notices = noticesOf(page);
   return h.div.class("flex flex-col gap-4.5").children(
     h.div
       .class("flex gap-3")
@@ -91,9 +86,18 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
       ["Support", supportText(page)],
       ...linksOf(h, page),
     ]),
-    warnings.map((warning) =>
-      h.p.key(warning).class("text-warning").children(warning),
-    ),
+    notices.length > 0 &&
+      h.div
+        .key("notices")
+        .class(
+          "flex items-start gap-3 rounded-box border border-warning/30 bg-warning/10 px-4 py-3",
+        )
+        .children(
+          WarningIcon(h).class("mt-0.5 size-4 shrink-0 text-warning"),
+          h.div.children(
+            notices.map((notice) => h.p.key(notice).children(notice)),
+          ),
+        ),
     h.div.class("flex items-center gap-2").children(
       status === "pending" &&
         ApproveButton(h, { key: `approve ${accountId}`, props: seen }),
