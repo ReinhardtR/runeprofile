@@ -1,6 +1,6 @@
-import { Schema, SchemaTransformation } from "effect";
+import { Schema, SchemaTransformation, Struct } from "effect";
 
-import { COMBAT_ACHIEVEMENT_TASK_TYPES } from "@runeprofile/runescape";
+import type { CombatAchievementTaskType } from "@runeprofile/runescape";
 
 export const ProfileTab = Schema.Literals([
   "skills",
@@ -19,10 +19,17 @@ export type CaView = typeof CaView.Type;
 export const CaCompletion = Schema.Literals(["all", "completed", "incomplete"]);
 export type CaCompletion = typeof CaCompletion.Type;
 
-export const CaTaskType = Schema.Literals([
-  "all",
-  ...COMBAT_ACHIEVEMENT_TASK_TYPES,
-]);
+/** Written out, or every page would download the list of tasks. */
+const TASK_TYPES = {
+  "Kill Count": true,
+  Mechanical: true,
+  Perfection: true,
+  Restriction: true,
+  Speed: true,
+  Stamina: true,
+} satisfies Record<CombatAchievementTaskType, true>;
+
+export const CaTaskType = Schema.Literals(["all", ...Struct.keys(TASK_TYPES)]);
 export type CaTaskType = typeof CaTaskType.Type;
 
 const Lowercase = Schema.String.pipe(

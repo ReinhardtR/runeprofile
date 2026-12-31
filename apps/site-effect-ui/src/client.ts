@@ -6,6 +6,7 @@ import { BrowserRouter, HtmlHydrate } from "effect/ui/html";
 
 import { App } from "./app.ts";
 import { AppRoute } from "./routes.ts";
+import { preloadSearch } from "./search/search-launcher.ts";
 
 const element = (id: string) =>
   Effect.fromNullishOr(document.getElementById(id));
@@ -22,6 +23,9 @@ const Main = Layer.effectDiscard(
     );
     yield* root.adopted;
     performance.mark("hydrated");
+    // Only when nothing else has to run.
+    yield* Effect.yieldNowWith(1);
+    yield* Effect.tryPromise(preloadSearch).pipe(Effect.ignore());
   }),
 ).pipe(
   Layer.provide([

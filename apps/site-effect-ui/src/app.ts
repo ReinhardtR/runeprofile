@@ -18,7 +18,7 @@ import { GetProfile } from "./profile/queries.ts";
 import { GetProgress } from "./progress/queries.ts";
 import { AppRoute } from "./routes.ts";
 import { PlayerSearch } from "./search/player-search.ts";
-import { SearchDialog } from "./search/search-dialog.ts";
+import { SearchLauncher } from "./search/search-launcher.ts";
 import { settings } from "./settings/flags.ts";
 
 const HomePage = Component.lazy("HomePage", () =>
@@ -140,7 +140,7 @@ export const App = Html.component({
             }),
           NotFound: () => PageNotFound(h),
         }),
-        SearchDialog(h, {}),
+        SearchLauncher(h, {}),
       ),
   })
   .pipe(Component.provide([PlayerSearch, pageQueries, settings]));

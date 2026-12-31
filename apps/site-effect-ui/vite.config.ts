@@ -57,7 +57,7 @@ export default defineConfig({
         moduleSideEffects: [
           { test: /\/(packages\/runescape|zod)\//, sideEffects: false },
         ],
-        manualPureFunctions: ["z", "pick"],
+        manualPureFunctions: ["z", "pick", "link", "COLLECTION_LOG_TABS"],
       },
     },
   },

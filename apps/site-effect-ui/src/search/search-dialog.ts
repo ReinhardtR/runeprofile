@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Router, UiSchema } from "effect/ui";
-import { Html, HtmlSubscription } from "effect/ui/html";
+import { Html } from "effect/ui/html";
 import { Autocomplete, Dialog } from "effect/ui/kit";
 
 import type { Found } from "@runeprofile/contract/site/profiles";
@@ -14,8 +14,8 @@ import { PlayerSearch, PlayerSearchMessage } from "./player-search.ts";
 import { SearchPlayers } from "./search-players.ts";
 
 const Message = UiSchema.TaggedEnum({
-  PressedShortcut: {},
   RequestedClose: {},
+  Settled: { open: Schema.Boolean },
   Typed: { query: Schema.String },
   Picked: { username: Schema.String },
 });
@@ -29,7 +29,7 @@ const Result = <M>(h: Html.H<M>, { username, perks }: Found) => [
       .children(BadgeImage(h, { badge: perks.badge, size: 14 })),
 ];
 
-/** Finds a player from any page, with the search buttons or Ctrl+K. */
+/** Finds a player from any page. */
 export const SearchDialog = Html.component({
   name: "SearchDialog",
   model: Schema.Struct({ query: Schema.String }),
@@ -48,38 +48,18 @@ export const SearchDialog = Html.component({
   .make({
     init: () => ({ query: "" }),
     update: {
-      PressedShortcut: ($) =>
-        $.set({ query: "" }).send(
-          PlayerSearch,
-          PlayerSearchMessage.ToggledSearch(),
-        ),
       RequestedClose: ($) =>
-        $.set({ query: "" }).send(
-          PlayerSearch,
-          PlayerSearchMessage.ClosedSearch(),
-        ),
+        $.send(PlayerSearch, PlayerSearchMessage.ClosedSearch()),
+      Settled: ($, { open }) => (open ? $.model : { query: "" }),
       Typed: (_, { query }) => ({ query }),
       Picked: ($, { username }) =>
-        $.set({ query: "" })
-          .send(PlayerSearch, PlayerSearchMessage.ClosedSearch())
-          .run(
-            Router.push(
-              AppRoute,
-              AppRoute.Profile({ params: { username } }),
-            ).pipe(Command.asNoop),
-          ),
+        $.send(PlayerSearch, PlayerSearchMessage.ClosedSearch()).run(
+          Router.push(
+            AppRoute,
+            AppRoute.Profile({ params: { username } }),
+          ).pipe(Command.asNoop),
+        ),
     },
-    subscriptions: () => [
-      HtmlSubscription.shortcuts([
-        {
-          key: "k",
-          mod: true,
-          whileTyping: true,
-          whileModal: true,
-          message: Message.PressedShortcut(),
-        },
-      ]),
-    ],
     view: (h, { query }) => {
       const { results } = h.queries;
       const players =
@@ -93,7 +73,7 @@ export const SearchDialog = Html.component({
         onEmit: {
           RequestedOpen: () => undefined,
           RequestedClose: () => Message.RequestedClose(),
-          Settled: () => undefined,
+          Settled: ({ open }) => Message.Settled({ open }),
         },
         view: (dialog) =>
           h.div.class("contents").children(

@@ -10,7 +10,11 @@ export const PlayerSearchMessage = UiSchema.TaggedEnum({
 /** Whether the search for a player is open, for the whole site. */
 export const PlayerSearch = Component.define({
   name: "PlayerSearch",
-  model: Schema.Struct({ isOpen: Schema.Boolean }),
+  model: Schema.Struct({
+    isOpen: Schema.Boolean,
+    /** Until then there is no need for the dialog. */
+    wasOpened: Schema.Boolean,
+  }),
   message: PlayerSearchMessage,
   shares: {
     value: ({ model }) => model,
@@ -18,10 +22,10 @@ export const PlayerSearch = Component.define({
   },
   restore: false,
 }).make({
-  init: () => ({ isOpen: false }),
+  init: () => ({ isOpen: false, wasOpened: false }),
   update: {
-    OpenedSearch: () => ({ isOpen: true }),
-    ToggledSearch: ($) => ({ isOpen: !$.model.isOpen }),
-    ClosedSearch: () => ({ isOpen: false }),
+    OpenedSearch: () => ({ isOpen: true, wasOpened: true }),
+    ToggledSearch: ($) => ({ isOpen: !$.model.isOpen, wasOpened: true }),
+    ClosedSearch: ($) => $.evolve({ isOpen: false }),
   },
 });
