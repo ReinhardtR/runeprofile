@@ -48,20 +48,22 @@ export class GiveFreeName extends Command.Service<GiveFreeName>()(
           Effect.map(({ id }) => id === accountId),
           Effect.orElseSucceed(() => false),
         );
-        return accounts.giveName({ payload: grantOf(claim) }).pipe(
-          Effect.as({ isDone: true, text: `Gave ${name} to ${username}` }),
-          Effect.catch((failure) =>
-            Effect.map(hasIt, (hasIt) => {
-              const { reason, title } = whatFailed(failure, {
-                failed: `${username} didn't get ${name}`,
-                unsure: `${username} may have ${name}`,
-              });
-              return hasIt
-                ? { isDone: true, text: `${username} has ${name} already` }
-                : { isDone: false, text: `${title}: ${reason}` };
-            }),
-          ),
-        );
+        return accounts
+          .giveName({ payload: { ...grantOf(claim), onlyIfFree: true } })
+          .pipe(
+            Effect.as({ isDone: true, text: `Gave ${name} to ${username}` }),
+            Effect.catch((failure) =>
+              Effect.map(hasIt, (hasIt) => {
+                const { reason, title } = whatFailed(failure, {
+                  failed: `${username} didn't get ${name}`,
+                  unsure: `${username} may have ${name}`,
+                });
+                return hasIt
+                  ? { isDone: true, text: `${username} has ${name} already` }
+                  : { isDone: false, text: `${title}: ${reason}` };
+              }),
+            ),
+          );
       };
     }),
   );

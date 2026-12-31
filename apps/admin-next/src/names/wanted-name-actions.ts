@@ -42,7 +42,8 @@ export const GiveNameButton = actionButton({
         }
       : null;
   },
-  run: (props) => GiveName.make({ payload: grantOf(props) }),
+  run: (props) =>
+    GiveName.make({ payload: { ...grantOf(props), onlyIfFree: false } }),
   done: ({ username, wantedName }) => `Gave ${wantedName.name} to ${username}`,
 });
 

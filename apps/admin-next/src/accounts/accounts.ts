@@ -6,7 +6,6 @@ import type { AccountId } from "@runeprofile/domain/account";
 import type { MaybeDone } from "../api/maybe-done.ts";
 import { type NotDone, notDone } from "../api/not-done.ts";
 import type { SearchFor } from "../api/search-for.ts";
-import type { Timestamp } from "../api/timestamp.ts";
 import { ApiRpc } from "../platform/api-rpc.ts";
 import { ProfileCache } from "../platform/profile-cache.ts";
 import { type Account, type Holder, Perk } from "./account.ts";
@@ -57,6 +56,7 @@ export class Accounts extends Context.Service<
         readonly name: string;
         readonly holder: Pick<Holder, "username" | "updatedAt"> | null;
       };
+      readonly onlyIfFree: boolean;
     }) => Effect.Effect<void, NotDone | MaybeDone>;
     readonly clearName: (claim: {
       readonly accountId: AccountId;
@@ -74,14 +74,6 @@ export class Accounts extends Context.Service<
       const changed = notDone(
         "Something about this name changed since you looked. Nothing was done.",
       );
-
-      const findHolder = Effect.fnUntraced(function* (seen: {
-        readonly username: string;
-        readonly updatedAt: Timestamp;
-      }) {
-        const holder = yield* queries.findHolder(seen);
-        return yield* Effect.fromOption(holder);
-      });
 
       return Accounts.of({
         search: Effect.fn("Accounts.search")(function* ({ limit, term }) {
@@ -108,15 +100,26 @@ export class Accounts extends Context.Service<
         giveName: Effect.fn("Accounts.giveName")(function* ({
           accountId,
           username,
-          wantedName: { name, holder },
+          wantedName: { name, holder: seen },
+          onlyIfFree,
         }) {
+          const holder =
+            seen &&
+            (yield* queries.findHolder(seen).pipe(
+              Effect.flatMap(Effect.fromOption),
+              Effect.mapError(() => changed),
+            ));
+          if (onlyIfFree && holder?.isStale === false) {
+            return yield* notDone(
+              `${holder.username} may still play with this name. Nothing was done.`,
+            );
+          }
+          // It looks again that nothing changed while it gives the name.
           yield* apiRpc.giveName({
             accountId,
             username,
             pendingUsername: name,
-            holder:
-              holder &&
-              (yield* findHolder(holder).pipe(Effect.mapError(() => changed))),
+            holder: holder && Struct.pick(holder, ["id", "updatedAt"]),
           });
         }),
 
