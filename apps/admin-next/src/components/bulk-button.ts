@@ -129,7 +129,7 @@ export const bulkButton = <T, E, R>(options: {
     view: (h, { done, hasReport, items, problems, step }) => {
       const count = h.props.items.length;
       const isRunning = step === "running" || step === "stopping";
-      return h.span.children(
+      return h.span.class("empty:hidden").children(
         isRunning
           ? h.span
               .key("running")

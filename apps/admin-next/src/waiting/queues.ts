@@ -46,7 +46,7 @@ export const QUEUES: Record<
   activities: {
     title: "Double",
     kind: "Double",
-    hint: "They did the same thing more than once, so it was saved too often.",
+    hint: "The same thing was saved more than once.",
     icon: CopyIcon,
   },
 };

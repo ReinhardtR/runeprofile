@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-import { buttonClass } from "@runeprofile/ui/button";
+import { linkClass } from "@runeprofile/ui/button";
 
 import {
   FixKnownMistakesButton,
@@ -23,7 +23,7 @@ export const BulkActions = <M>(
 ) => {
   const { entries, onHandledItems, show, since } = options;
   const ignored = { Handled: () => undefined };
-  const group = h.div.class("flex flex-wrap items-center gap-2");
+  const group = h.div.class("flex flex-wrap items-center gap-x-4 gap-y-2");
   switch (show) {
     case "names":
       return group.children(
@@ -61,7 +61,7 @@ export const BulkActions = <M>(
           onEmit: ignored,
         }),
         h.a
-          .class(buttonClass({ variant: "ghost" }))
+          .class(linkClass)
           .attr(
             "href",
             AppRoute.Waiting.href({

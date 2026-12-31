@@ -43,7 +43,7 @@ export const MenuButton = Html.component({
   view: (h, { isOpen }) => {
     const { isDangerous, isSmall, items, label } = h.props;
     return Menu(h, {
-      props: { open: isOpen, items, align: "end" },
+      props: { open: isOpen, items, align: isSmall === true ? "end" : "start" },
       onEmit: {
         RequestedOpen: () => Message.RequestedOpen({ isOpen: true }),
         RequestedClose: () => Message.RequestedOpen({ isOpen: false }),
