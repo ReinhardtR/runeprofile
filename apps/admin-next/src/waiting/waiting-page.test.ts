@@ -4,8 +4,8 @@ import { TestClock } from "effect/testing";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
-import { nameClaim } from "../testing/example-answers.ts";
-import { json, refused, withApp } from "../testing/with-app.ts";
+import { exampleAnswers, nameClaim } from "../testing/example-answers.ts";
+import { json, later, refused, withApp } from "../testing/with-app.ts";
 
 const { role } = HtmlLocator;
 const button = (name: string | RegExp) => role("button", { name });
@@ -31,6 +31,47 @@ describe("the front page", () => {
           "/?open=clan-pages: The Pax by Ex Owner",
         );
       }),
+    ),
+  );
+
+  it.effect("opens nothing until every list is there", () =>
+    withApp(
+      {
+        url: "/",
+        answers: { "/clan-pages": later(3, exampleAnswers["/clan-pages"]) },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.expect(button(/^Ex Iron wants/)).toExist();
+          yield* play.expect(question("Who is Ex Old?")).toBeAbsent();
+          yield* TestClock.adjust("3 seconds");
+          yield* play.expect(question("Who is Ex Old?")).toExist();
+        }),
+    ),
+  );
+
+  it.effect("keeps what is open when something newer comes in", () =>
+    withApp({ url: "/", answers: { "/names": "broken" } }, (admin) =>
+      Effect.gen(function* () {
+        const { answers, play } = admin;
+        yield* play.expect(question("Is this fine for The Pax?")).toExist();
+        answers.set("/names", json(exampleAnswers["/names"]));
+        yield* play.click(button("Try again"));
+        yield* soon;
+        yield* play.expect(button(/^Ex Iron wants/)).toExist();
+        yield* play.expect(question("Is this fine for The Pax?")).toExist();
+      }),
+    ),
+  );
+
+  it.effect("says of each list that it didn't load", () =>
+    withApp(
+      { url: "/", answers: { "/names": "broken", "/clan-pages": "broken" } },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.expect(Locator.text(/^Names didn't load/)).toExist();
+          yield* play.expect(Locator.text(/^Clan pages didn't/)).toExist();
+        }),
     ),
   );
 

@@ -4,8 +4,7 @@ export type Failure =
   | HttpApiClientError.HttpApiClientError
   | { readonly _tag: string; readonly message: string };
 
-export const UNEXPECTED =
-  "The server didn't give a useful answer. Reload and try again.";
+export const UNEXPECTED = "The server didn't answer.";
 
 export const messageOf = (failure: Failure): string => {
   switch (failure._tag) {

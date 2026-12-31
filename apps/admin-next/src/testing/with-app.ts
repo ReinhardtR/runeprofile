@@ -10,7 +10,13 @@ import { AppRoute } from "../routes.ts";
 import { exampleAnswers } from "./example-answers.ts";
 
 type Answer =
-  { readonly json: unknown; readonly status?: number } | "broken" | "slow";
+  | {
+      readonly json: unknown;
+      readonly status?: number;
+      readonly seconds?: number;
+    }
+  | "broken"
+  | "slow";
 
 const open = HtmlPlay.make(App, Router.props(AppRoute));
 
@@ -28,6 +34,11 @@ interface Admin {
 export const json = (json: unknown, status = 200): Answer => ({ json, status });
 export const refused = (message: string): Answer =>
   json({ _tag: "NotDone", message }, 409);
+/** Comes this long after it was asked for. */
+export const later = (seconds: number, answer: unknown): Answer => ({
+  json: answer,
+  seconds,
+});
 
 /** Either only the name of a group, or one of these in it. */
 const QUESTION =
@@ -56,14 +67,15 @@ export const exampleApi = (more: Answers = {}) => {
     });
     const answer = answers.get(path);
     if (answer === "slow") return Effect.never;
+    const isEmpty = answer === undefined || answer === "broken";
     return Effect.succeed(
       HttpClientResponse.fromWeb(
         request,
-        answer === undefined || answer === "broken"
+        isEmpty
           ? new Response(null, { status: answer === "broken" ? 500 : 204 })
           : Response.json(answer.json, { status: answer.status ?? 200 }),
       ),
-    );
+    ).pipe(Effect.delay(`${isEmpty ? 0 : (answer.seconds ?? 0)} seconds`));
   }).pipe(
     HttpClient.mapRequest(HttpClientRequest.prependUrl("http://admin.test")),
   );

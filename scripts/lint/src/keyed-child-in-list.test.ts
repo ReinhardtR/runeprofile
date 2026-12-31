@@ -114,6 +114,15 @@ new RuleTester().run("keyed-child-in-list", keyedChildInList, {
       errors: [child("Strip"), child("Strip")],
     },
     {
+      name: "one of several components, picked by name",
+      code: `
+        queues.map((queue) =>
+          h.div.key(queue).children(TRY_AGAIN[queue](h, { props: { isAsking } })),
+        );
+      `,
+      errors: [child("TRY_AGAIN")],
+    },
+    {
       name: "a field in a row without a key",
       code: `model.rows.map((row) => h.li.children(h.input.value(row.name)));`,
       errors: [row],

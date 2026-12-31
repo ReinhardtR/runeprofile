@@ -1,9 +1,10 @@
 import { assert, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Record } from "effect";
+import { TestClock } from "effect/testing";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
-import { nameClaim } from "./testing/example-answers.ts";
+import { exampleAnswers, nameClaim } from "./testing/example-answers.ts";
 import { json, withApp } from "./testing/with-app.ts";
 
 /** An address, and something that is only there once all of it is. */
@@ -33,6 +34,25 @@ for (const [url, text] of PAGES) {
       Effect.gen(function* () {
         yield* admin.play.expect(Locator.text(text)).toExist();
         assert.deepStrictEqual(admin.done(), []);
+      }),
+    ),
+  );
+}
+
+const everythingIsBroken = Record.map(exampleAnswers, () => "broken" as const);
+
+for (const [url] of PAGES.filter(([url]) => !/nothing|presets/.test(url))) {
+  it.effect(`still shows ${url} when nothing answers, and tries again`, () =>
+    withApp({ url, answers: everythingIsBroken }, ({ answers, play }) =>
+      Effect.gen(function* () {
+        const problem = Locator.text(/The server didn't answer\.$/);
+        yield* play.expect(problem).toExist();
+        for (const [path, answer] of Object.entries(exampleAnswers)) {
+          answers.set(path, json(answer));
+        }
+        yield* play.click(HtmlLocator.role("button", { name: "Try again" }));
+        yield* TestClock.adjust("1 second");
+        yield* play.expect(problem).toBeAbsent();
       }),
     ),
   );
