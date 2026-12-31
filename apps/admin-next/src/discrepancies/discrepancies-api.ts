@@ -61,8 +61,11 @@ export const Reconciled = Schema.Struct({
 });
 export interface Reconciled extends Schema.Schema.Type<typeof Reconciled> {}
 
+/** A part of the key that it is saved under, and that can't be long. */
+const accountId = AccountId.check(Schema.isMaxLength(100));
+
 /** The one that the admin saw. A later sync can save another one. */
-const seen = { accountId: AccountId, detectedAt: Schema.String };
+const seen = { accountId, detectedAt: Schema.String };
 
 export class DiscrepanciesApi extends HttpApiGroup.make("discrepancies")
   .add(
@@ -72,7 +75,7 @@ export class DiscrepanciesApi extends HttpApiGroup.make("discrepancies")
     }),
     /** Null when there is none. */
     HttpApiEndpoint.post("find", "/find", {
-      payload: Schema.Struct({ accountId: AccountId }),
+      payload: Schema.Struct({ accountId }),
       success: Schema.NullOr(DiscrepancyDetails),
     }),
     /** Takes away what isn't in their log, and what we said about it. */
