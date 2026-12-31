@@ -93,6 +93,15 @@ const again = (previous: { readonly [field: string]: unknown }) =>
 
 const v1 = (path: string) => [get(`/v1${path}`)];
 
+/** What the API gave out before Effect, for the seeded players. */
+const RELEASED_CURSORS = {
+  /** The Twisted bow of Bob. */
+  drop: "t-het8dlxxc0_i-000006e9qgIBwlETwRC4yO",
+  /** The Pet Snakeling of Alice. */
+  pet: "t-hes4opm2o0_i-000003K4w5zDJw8ckBKoMK",
+  alice: "r-3i_u-Alice",
+};
+
 const interaction = (body: object) => {
   const call = post("/discord", body);
   return {
@@ -537,8 +546,14 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
 
   "v1/clan": v1("/clans/the%20pax"),
   "v1/clan unknown": v1("/clans/nobody"),
+  "v1/clan released cursor": v1(
+    `/clans/the%20pax?limit=1&cursor=${RELEASED_CURSORS.alice}`,
+  ),
   "v1/clan highlights": v1("/clans/the%20pax/highlights"),
   "v1/clan activities": v1("/clans/the%20pax/activities"),
+  "v1/clan activities released cursor": v1(
+    `/clans/the%20pax/activities?direction=prev&cursor=${RELEASED_CURSORS.drop}`,
+  ),
   "v1/account": v1("/accounts/alice"),
   "v1/account unknown": v1("/accounts/nobody"),
   "v1/skills": v1("/accounts/alice/skills"),
@@ -564,6 +579,9 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   ],
   "v1/activities bad limit": v1("/accounts/alice/activities?limit=1000"),
   "v1/activities bad cursor": v1("/accounts/alice/activities?cursor=i-!"),
+  "v1/activities released cursor": v1(
+    `/accounts/alice/activities?limit=2&cursor=${RELEASED_CURSORS.pet}`,
+  ),
   "v1/model": v1("/accounts/alice/model"),
   "v1/model without one": v1("/accounts/bob/model"),
   "v1/pet model": v1("/accounts/alice/model/pet"),
@@ -572,6 +590,9 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "v1/group unknown": v1("/groups/nobody"),
   "v1/group collection log": v1("/groups/the%20duo/collection-log"),
   "v1/group activities": v1("/groups/the%20duo/activities"),
+  "v1/group activities released cursor": v1(
+    `/groups/the%20duo/activities?limit=2&cursor=${RELEASED_CURSORS.drop}`,
+  ),
   "v1/drop rates": v1("/drop-rates"),
   "v1/drop rates of an item": v1("/drop-rates/12921"),
   "v1/drop rates of an unknown item": v1("/drop-rates/1"),

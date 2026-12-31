@@ -2,11 +2,7 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 
 import { CachePolicy } from "@runeprofile/contract/cache-policy";
-import {
-  isStorable,
-  pageFields,
-  pageQuery,
-} from "@runeprofile/contract/paging";
+import { isStorable, pageFields } from "@runeprofile/contract/paging";
 import { AccountType } from "@runeprofile/domain/account";
 import { ClanLinks } from "@runeprofile/domain/clan";
 
@@ -18,6 +14,7 @@ import {
 } from "../activities/public-activities.ts";
 import { details, page } from "../public/documentation.ts";
 import { lookupErrors } from "../public/errors.ts";
+import { publicPageQuery } from "../public/released-cursors.ts";
 
 const params = {
   name: Schema.String.check(
@@ -120,7 +117,7 @@ export class PublicClansGroup extends HttpApiGroup.make("clans")
   .add(
     HttpApiEndpoint.get("get", "/clans/:name", {
       params,
-      query: pageQuery(membersLimit),
+      query: publicPageQuery(membersLimit),
       success: Clan,
       error,
     })

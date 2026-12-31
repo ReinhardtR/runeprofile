@@ -1,11 +1,6 @@
 import { Effect, Record, Schema, SchemaAST, Struct, Tuple } from "effect";
 
-import {
-  ActivityTypes,
-  Time,
-  pageFields,
-  pageQuery,
-} from "@runeprofile/contract/paging";
+import { ActivityTypes, Time, pageFields } from "@runeprofile/contract/paging";
 import type {
   AccountNotFound,
   InvalidCursor,
@@ -22,6 +17,7 @@ import {
   page,
 } from "../public/documentation.ts";
 import { invalidCursor, notFound } from "../public/errors.ts";
+import { publicPageQuery } from "../public/released-cursors.ts";
 
 /** The feeds of the public API, which all take the same filters. */
 
@@ -98,7 +94,7 @@ export const activitiesPage = <Item extends Schema.Constraint>(item: Item) =>
 const limit = { of: "activities", max: 50, default: 20 };
 
 export const activitiesQuery = {
-  ...pageQuery(limit),
+  ...publicPageQuery(limit),
   activityTypes: Schema.optionalKey(ActivityTypes),
   from: Schema.optionalKey(Time),
   to: Schema.optionalKey(Time),
