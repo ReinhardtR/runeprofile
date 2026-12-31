@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-import { formatAmount, formatNumber } from "./amounts.ts";
+import { formatAmount, formatNumber } from "../format/numbers.ts";
 import { formatDay, formatFullDay, isWithin } from "./days.ts";
 import {
   Empty,

@@ -7,7 +7,7 @@ import {
   getQuestById,
 } from "@runeprofile/runescape";
 
-import { abbreviated, withCommas } from "../format/numbers.ts";
+import { formatAmount, withCommas } from "../format/numbers.ts";
 import { itemName, tierName } from "./activity-picture.ts";
 import { Activity } from "./activity.ts";
 import { type Phrase, linked, thing } from "./phrases.ts";
@@ -29,7 +29,7 @@ export const sentenceOf = Activity.match({
   xp_milestone: ({ data: { name, xp } }): Sentence => [
     "Reached",
     {
-      thing: `${abbreviated(xp)} XP in ${name}`,
+      thing: `${formatAmount(xp)} XP in ${name}`,
       isMilestone: xp >= MAX_SKILL_XP,
     },
   ],

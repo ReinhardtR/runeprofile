@@ -3,7 +3,7 @@ import type { ClanActivity } from "@runeprofile/contract/site/clans";
 import { itemName } from "../activities/activity-picture.ts";
 import { thing } from "../activities/phrases.ts";
 import { type Story, storyOf } from "../activities/stories.ts";
-import { abbreviated, withCommas } from "../format/numbers.ts";
+import { formatAmount, withCommas } from "../format/numbers.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
 
 export interface DayEntry {
@@ -28,7 +28,7 @@ const slotStory = (itemId: number, value: number | undefined): Story => {
       ...(value ? [" worth ", thing(`${withCommas(value)}\u00a0gp`)] : []),
     ],
     wikiPage: name,
-    ...(value && { label: abbreviated(value) }),
+    ...(value && { label: formatAmount(value) }),
   };
 };
 

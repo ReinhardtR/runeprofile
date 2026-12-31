@@ -1,17 +1,26 @@
 export const withCommas = (n: number) =>
   n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-const UNITS = [
-  { size: 1e9, suffix: "B" },
-  { size: 1e6, suffix: "M" },
-  { size: 1e3, suffix: "K" },
-];
+const withOneDecimal = (value: number) => `${+value.toFixed(1)}`;
 
-/** 1234567 as "1.2M". */
-export const abbreviated = (n: number) => {
-  const unit = UNITS.find(({ size }) => n >= size);
-  return unit ? `${+(n / unit.size).toFixed(1)}${unit.suffix}` : `${n}`;
+/** Whole numbers, with commas. */
+export const formatNumber = (value: number) => withCommas(Math.round(value));
+
+/** 9,512, 48K or 1.2M */
+export const formatAmount = (value: number) => {
+  if (value >= 999_950_000) return `${withOneDecimal(value / 1e9)}B`;
+  if (value >= 999_500) return `${withOneDecimal(value / 1e6)}M`;
+  if (value >= 1e4) return `${Math.round(value / 1e3)}K`;
+  return formatNumber(value);
 };
+
+/** Small averages would all round to the same number. */
+export const formatAverage = (value: number) =>
+  value < 10 ? withOneDecimal(value) : formatAmount(value);
+
+/** "3 levels" */
+export const plural = (count: number, one: string, many = `${one}s`) =>
+  `${formatNumber(count)} ${count === 1 ? one : many}`;
 
 const twoDigits = (value: number) => `${value}`.padStart(2, "0");
 

@@ -7,7 +7,7 @@ import {
   getQuestById,
 } from "@runeprofile/runescape";
 
-import { abbreviated, withCommas } from "../format/numbers.ts";
+import { formatAmount, withCommas } from "../format/numbers.ts";
 import { itemName, tierName } from "./activity-picture.ts";
 import { Activity } from "./activity.ts";
 import { type Phrase, thing } from "./phrases.ts";
@@ -35,12 +35,12 @@ export const storyOf = Activity.match({
     sentence: ["Reached level ", thing(`${level}`), " in ", thing(name)],
   }),
   xp_milestone: ({ data: { name, xp } }): Story => ({
-    label: abbreviated(xp),
-    sentence: ["Reached ", thing(abbreviated(xp)), " XP in ", thing(name)],
+    label: formatAmount(xp),
+    sentence: ["Reached ", thing(formatAmount(xp)), " XP in ", thing(name)],
     isMilestone: xp >= MAX_SKILL_XP,
   }),
   kc_milestone: ({ data: { boss, kc } }): Story => ({
-    label: `${abbreviated(kc)} KC`,
+    label: `${formatAmount(kc)} KC`,
     sentence: [
       kc === 1 ? "Got " : "Reached ",
       thing(kc === 1 ? "first" : withCommas(kc)),
@@ -97,7 +97,7 @@ export const storyOf = Activity.match({
     wikiPage: itemName(itemId),
   }),
   valuable_drop: ({ data: { value }, itemName }): Story => ({
-    label: abbreviated(value),
+    label: formatAmount(value),
     sentence: [
       "Received ",
       itemName ? thing(itemName) : "a valuable drop",

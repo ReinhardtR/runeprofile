@@ -5,7 +5,11 @@ import { MAX_SKILL_LEVEL } from "@runeprofile/runescape/skills";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
 import { CLOG_RANKS } from "../collection-log/ranks.ts";
-import { formatAmount, formatAverage, formatNumber } from "./amounts.ts";
+import {
+  formatAmount,
+  formatAverage,
+  formatNumber,
+} from "../format/numbers.ts";
 import { ICON_SIZE } from "./chart-shape.ts";
 import { Chart, type ChartDot, type ChartIcon } from "./chart.ts";
 import {
