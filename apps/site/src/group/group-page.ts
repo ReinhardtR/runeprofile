@@ -19,7 +19,7 @@ import { AppRoute, GroupRoute } from "../routes.ts";
 import { GroupActivities } from "./group-activities.ts";
 import { GroupLog } from "./group-log.ts";
 import { GroupScene } from "./group-scene.ts";
-import { GetGroup } from "./queries.ts";
+import { GetGroup, isGroupName } from "./queries.ts";
 import { mostCommon } from "./shared-log.ts";
 
 const PAGE_ID = "group";
@@ -83,7 +83,8 @@ export const GroupPage = Html.component({
   queries: {
     group: {
       query: GetGroup,
-      args: ({ props }) => ({ params: props.route.params }),
+      args: ({ props: { route } }) =>
+        isGroupName(route.params.name) ? { params: route.params } : undefined,
     },
   },
 })
@@ -110,6 +111,7 @@ export const GroupPage = Html.component({
     },
     view: (h) => {
       const { params, search } = h.props.route;
+      if (!isGroupName(params.name)) return GroupNotFound(h);
       return AsyncResult.builder(h.queries.group)
         .onSuccess((group) =>
           h.div.children(

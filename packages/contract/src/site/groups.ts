@@ -10,7 +10,9 @@ import { isStorable } from "../paging.ts";
 import { AccountNotFound, withCode } from "./errors.ts";
 import { PlayerClan } from "./profiles.ts";
 
-const params = { name: Schema.String.check(isStorable) };
+export const GroupName = Schema.String.check(isStorable);
+
+const params = { name: GroupName };
 
 const player = {
   username: Schema.String,

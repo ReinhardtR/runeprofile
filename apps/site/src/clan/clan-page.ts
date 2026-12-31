@@ -21,6 +21,7 @@ import {
   GetClanMembers,
   GetClanMoments,
   ListClanActivities,
+  clanIn,
 } from "./queries.ts";
 import { clanSearch } from "./search.ts";
 import { Spotlight } from "./spotlight.ts";
@@ -107,14 +108,20 @@ export const ClanPage = Html.component({
   queries: {
     clan: {
       query: GetClan,
-      args: ({ props }) => ({
-        params: props.route.params,
-        query: LEADERS,
-      }),
+      args: ({ props }) =>
+        Option.getOrUndefined(
+          Option.map(clanIn(props.route.params), (params) => ({
+            params,
+            query: LEADERS,
+          })),
+        ),
     },
     moments: {
       query: GetClanMoments,
-      args: ({ props }) => ({ params: props.route.params }),
+      args: ({ props }) =>
+        Option.getOrUndefined(
+          Option.map(clanIn(props.route.params), (params) => ({ params })),
+        ),
     },
   },
 })
@@ -144,7 +151,9 @@ export const ClanPage = Html.component({
     },
     view: (h) => {
       const { params, search } = h.props.route;
-      const { name } = params;
+      const asked = clanIn(params);
+      if (Option.isNone(asked)) return ClanNotFound(h);
+      const { name } = asked.value;
       const { clan, moments } = h.queries;
       if (AsyncResult.isFailure(clan)) return ErrorPage(h);
       const loaded = Option.getOrUndefined(AsyncResult.value(clan));

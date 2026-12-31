@@ -1,16 +1,16 @@
 import { Option, Schema } from "effect";
 import { type Query, UiHttpApi } from "effect/ui";
 
+import { Username } from "@runeprofile/contract/site/players";
 import { ActivityType } from "@runeprofile/domain/activity";
 
 import { fromSite, inBrowser } from "../api/site-client.ts";
 
-/** Longer names can't exist, and the API would call them invalid. */
-const MAX_USERNAME_LENGTH = 12;
+/** The player in an address, if somebody could have that name. */
+export const playerIn = Schema.decodeOption(
+  Schema.Struct({ username: Username }),
+);
 
-/** Whether a player could have it, or the API turns it down as invalid. */
-export const isUsername = (username: string) =>
-  username.trim() !== "" && username.length <= MAX_USERNAME_LENGTH;
 const ACTIVITIES_PER_PAGE = 20;
 
 export class GetProfile extends UiHttpApi.QueryService<GetProfile>()(

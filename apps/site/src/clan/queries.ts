@@ -1,11 +1,15 @@
 import { Option, Schema } from "effect";
 import { UiHttpApi } from "effect/ui";
 
+import { ClanName } from "@runeprofile/contract/site/clans";
 import { ActivityType } from "@runeprofile/domain/activity";
 
 import { fromSite, inBrowser } from "../api/site-client.ts";
 
 const PAGE = { limit: 100, direction: "next" } as const;
+
+/** The clan in an address, if one could have that name. */
+export const clanIn = Schema.decodeOption(Schema.Struct({ name: ClanName }));
 
 export class GetClan extends UiHttpApi.QueryService<GetClan>()("GetClan", {
   ...fromSite,
