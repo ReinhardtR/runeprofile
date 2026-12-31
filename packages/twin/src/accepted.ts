@@ -146,8 +146,54 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
   {
     reason:
       "A sync ignores what it cached before a check, so that isn't removed",
-    scenario: "checking the hiscores",
-    what: /^kv: missing "diff:<account>" "kv delete"/,
+    path: /^\* \* \* \* \*$/,
+    what: /^kv: missing "diff:[^"]+" "kv delete"/,
+  },
+  {
+    reason: "After numbers of someone else, only a sync gives them a turn",
+    path: /^\* \* \* \* \*$/,
+    what: /^row hiscore_checks\.next_check_at: null -> "/,
+  },
+  {
+    reason: "After numbers of someone else, only a sync gives them a turn",
+    kind: /^daily, after someone else$/,
+    what: /^row hiscore_checks: missing /,
+  },
+  {
+    reason: "After numbers of someone else, only a sync gives them a turn",
+    kind: /^(sync, back|daily, after they are back)$/,
+    what: /^row hiscore_checks: extra /,
+  },
+  {
+    reason: "Nobody gets a turn after 90 days without a sync",
+    kind: /^daily, /,
+    what: /^row hiscore_checks\.next_check_at: "/,
+  },
+  {
+    reason: "The hiscores are down after five questions in a row, not fewer",
+    kind: /^each minute, hiscores down$/,
+    what: /^kv\.value\.(until: \d+ -> 0|minutes: 2 -> 0|failures: nothing -> 4) \("hiscore-checks-paused"\)/,
+  },
+  {
+    reason: "A check in between doesn't move the turn of the week",
+    kind: /^each minute, (opened|back)$/,
+    what: /^row hiscore_checks\.(confirmed|next_check)_at: "/,
+  },
+  {
+    reason: "A sync while the game loads brings no numbers",
+    kind: /^sync, loading$/,
+    what: /^row accounts\.totals_day: /,
+  },
+  {
+    reason: "So what is found after it can be too old for news",
+    kind: /^each minute, after a loading sync$/,
+    what: /^(row (clan_)?activities: missing|row hiscore_checks\.(raised_from|activity_ids): |call: missing "POST https:\/\/discord)/,
+  },
+  {
+    reason: "So what is found after it can be too old for news",
+    scenario: "checks around a loading sync",
+    kind: /^the profile is opened$/,
+    what: /^body\.recentActivities\[\]/,
   },
 ];
 

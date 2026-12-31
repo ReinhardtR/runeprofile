@@ -255,6 +255,94 @@ const opened = Effect.gen(function* () {
   });
 });
 
+/** The checks of one player, who is asked about each time we say so. */
+const checksOf = Effect.fnUntraced(function* (player: Player.Player) {
+  const twin = yield* Twin;
+  yield* twin.arrange(
+    (sql) => sql`update supporters set patreon_user_id = null`,
+  );
+  yield* twin.putKv("hiscore-checks-per-minute", "60");
+  const makeDue = twin.arrange(
+    (sql) => sql`
+      insert into hiscore_checks (account_id, next_check_at)
+      values (${player.id}, twin.now() - interval '1 minute')
+      on conflict (account_id) do update set next_check_at = excluded.next_check_at
+    `,
+  );
+  const open = twin.send("the profile is opened", {
+    method: "GET",
+    path: `/profiles/${encodeURIComponent(player.username)}`,
+  });
+  return { makeDue, open };
+});
+
+/** Before the game has loaded, the plugin says that every skill is 0. */
+const loading = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const player = yield* Player.findWatched;
+  const checks = yield* checksOf(player);
+  const today = Player.syncOf(player);
+  const sync = {
+    ...today,
+    skills: Object.fromEntries(
+      Object.keys(today.skills).map((name) => [name, 0]),
+    ),
+  };
+  yield* twin.send("sync", Player.send(today));
+  yield* twin.later("20 days");
+  yield* twin.send("sync, loading", Player.send(sync));
+  yield* twin.later("2 days");
+  yield* checks.makeDue;
+  const { skills, killCounts } = Player.withProgress(today);
+  const hiscores = Player.onHiscores(skills, {
+    Zulrah: killCounts?.["zulrah"] ?? 0,
+  });
+  yield* twin.change({ hiscores });
+  yield* twin.send("each minute, after a loading sync", EACH_MINUTE);
+  yield* twin.send("sync, loading after a check", Player.send(sync));
+  yield* twin.later("1 day");
+  yield* twin.send(
+    "sync, after loading",
+    Player.send(Player.withProgress(today)),
+  );
+  yield* checks.open;
+});
+
+/** Someone who gave up their name, and whoever has it now. */
+const strangers = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const player = yield* Player.findQuiet;
+  const checks = yield* checksOf(player);
+  const today = Player.syncOf(player);
+  yield* twin.send("sync", Player.send(today));
+  yield* twin.later("10 days");
+  yield* twin.change({ hiscores: Player.onHiscores({ Attack: 5 }) });
+  yield* checks.makeDue;
+  yield* twin.send("each minute, someone else", EACH_MINUTE);
+  yield* checks.open;
+  yield* twin.send("each minute, someone else again", EACH_MINUTE);
+  yield* twin.send("daily, after someone else", DAILY);
+  yield* twin.send("sync, back", Player.send(today));
+  yield* twin.later("10 days");
+  yield* twin.send("daily, after they are back", DAILY);
+});
+
+/** Opened between two turns of the week, and nothing gained. */
+const between = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const player = yield* Player.findQuiet;
+  const checks = yield* checksOf(player);
+  const today = Player.syncOf(player);
+  yield* twin.change({ hiscores: Player.onHiscores(today.skills) });
+  yield* twin.send("sync", Player.send(today));
+  yield* twin.later("8 days");
+  yield* checks.makeDue;
+  yield* twin.send("each minute, a turn", EACH_MINUTE);
+  yield* twin.later("2 days");
+  yield* checks.open;
+  yield* twin.send("each minute, opened", EACH_MINUTE);
+});
+
 export const crons: Area = {
   "the event's leaderboards": leaderboards,
   "supporters and sessions": daily,
@@ -262,4 +350,7 @@ export const crons: Area = {
   "names that people wait for": names,
   "checking the hiscores": hiscores,
   "asking for a check": opened,
+  "checks around a loading sync": loading,
+  "checks that find someone else": strangers,
+  "checks between two turns": between,
 };
