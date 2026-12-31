@@ -432,16 +432,8 @@ const littleKnown = Effect.gen(function* () {
   const isTheirs = sql`where account_id = ${player.id}`;
   yield* twin.arrange((sql) =>
     Effect.forEach(
-      [...PROGRESS, "items", "quests", "skills", "achievement_diary_tiers"],
-      (table) =>
-        // The new tables don't have all of them.
-        sql`select to_regclass(${table}) as found`.pipe(
-          Effect.flatMap(([row]) =>
-            row?.["found"]
-              ? sql`delete from ${sql(table)} ${isTheirs}`
-              : Effect.void,
-          ),
-        ),
+      PROGRESS,
+      (table) => sql`delete from ${sql(table)} ${isTheirs}`,
     ),
   );
   const sync = Player.syncOf(player);

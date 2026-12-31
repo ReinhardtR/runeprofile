@@ -1,7 +1,7 @@
 import { Array, Console, Effect, Number, Order, Result } from "effect";
 
 import { reasonFor } from "./accepted.ts";
-import { IGNORED_COLUMNS, IGNORED_TABLES } from "./differences.ts";
+import { IGNORED_COLUMNS } from "./differences.ts";
 import type { Visit } from "./twin.ts";
 
 interface Played {
@@ -115,7 +115,7 @@ export const report = Effect.fnUntraced(function* (
     names.map((name) => `${table}.${name}`),
   );
   yield* Console.log(
-    `\nNot compared, as only one side has them: ${[...IGNORED_TABLES, ...columns].join(", ")}`,
+    `\nNot compared, as only one side has them: ${columns.join(", ")}`,
   );
 
   yield* Console.log("\nMilliseconds until the answer, before -> after");

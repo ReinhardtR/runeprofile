@@ -216,7 +216,7 @@ async function getProfile(db: Database, condition: SQL) {
     };
   });
 
-  const storedItems = await listItems(db, profile.id, profile.playerItems);
+  const storedItems = listItems(profile.playerItems);
   const items = storedItems.map((profileItem) => {
     const itemName = COLLECTION_LOG_ITEMS[profileItem.id];
     return {

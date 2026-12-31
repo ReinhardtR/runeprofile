@@ -199,7 +199,7 @@ async function getProfileForDiff(
 
   if (!result) return null;
 
-  const items = await listItems(db, id, result.playerItems);
+  const items = listItems(result.playerItems);
 
   return {
     diffProfile: {

@@ -9,10 +9,8 @@ type Quantity = { id: number; quantity: number };
 const ints = (values: number[]) => sql`${`{${values.join(",")}}`}::int[]`;
 
 /**
- * Has to run before any write to `items` or `player_items`, in the same
- * transaction. Locks the account, so another write or the copy script waits. And
- * gives a player who wasn't copied yet a row with all their items: a row never
- * holds just the few items of one sync.
+ * Has to run before any write to `player_items`, in the same transaction. Locks
+ * the account, so another write waits, and makes sure there is a row to change.
  */
 export async function startSavingItems(tx: Transaction, accountId: string) {
   await tx
@@ -20,15 +18,10 @@ export async function startSavingItems(tx: Transaction, accountId: string) {
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .for("no key update");
-  // On its own, so it sees what was written while waiting for the lock.
-  await tx.execute(sql`
-    insert into player_items (account_id, ids, quantities, logged_at)
-    select ${accountId}, coalesce(array_agg(id order by id), '{}'),
-      coalesce(array_agg(quantity order by id), '{}'),
-      coalesce(array_agg(created_at order by id), '{}')
-    from items where account_id = ${accountId}
-    having not exists (select from player_items where account_id = ${accountId})
-    on conflict do nothing`);
+  await tx
+    .insert(playerItems)
+    .values({ accountId, ids: [], quantities: [], loggedAt: [] })
+    .onConflictDoNothing();
 }
 
 /**

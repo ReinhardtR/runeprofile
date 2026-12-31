@@ -3,6 +3,7 @@ import {
   FrontSide,
   Group,
   LinearSRGBColorSpace,
+  LoadingManager,
   Material,
   Mesh,
   MeshBasicMaterial,
@@ -42,7 +43,16 @@ export type LoadedModel = {
   format: ModelFormat;
 };
 
-const gltfLoader = new GLTFLoader();
+/**
+ * Players upload these files, and a glTF can say that a part of it is at another
+ * address. Asking for it there would tell the player who is looking.
+ */
+const ownDataOnly = new LoadingManager().setURLModifier((url) => {
+  if (/^(blob|data):/i.test(url)) return url;
+  throw new Error("A model can't load anything from another address");
+});
+
+const gltfLoader = new GLTFLoader(ownDataOnly);
 const plyLoader = new PLYLoader();
 const scratchColor = new Color();
 

@@ -14,7 +14,6 @@ vary: Origin
 + name_changes <id of dan> 2026-01-15 12:00:00 {"new_name": "Danny", "old_name": "Dan"}
 + player_history <id of dan> 2026-01-01 {"days": [12], "metrics": [1], "totals": [500000]}
 ~ player_skills <id of dan> xp: [500000] -> [1000000]
-~ skills <id of dan> Attack xp: 500000 -> 1000000
 
 bucket delete dan
 bucket put danny model/gltf-binary <3 bytes, ec4f2dbb3b14>

@@ -40,8 +40,6 @@ const TABLES = [
   "bans",
   "refused_profiles",
 ];
-/** Only the old code still has these. */
-const OLD_TABLES = ["achievement_diary_tiers", "items", "quests", "skills"];
 
 const inDatabase = <A, E, R>(
   database: string,
@@ -111,13 +109,18 @@ const loadTables = Effect.fn("load")(function* (
 const runOldMigrations = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const sql = yield* SqlClient.SqlClient;
   const directory = fileURLToPath(new URL("../../db/drizzle", import.meta.url));
   const files = yield* fs.readDirectory(directory);
   for (const file of files.filter((name) => name.endsWith(".sql")).sort()) {
     const text = yield* fs.readFileString(path.join(directory, file));
-    for (const statement of text.split("--> statement-breakpoint")) {
-      yield* runStatement(statement);
-    }
+    const run = Effect.forEach(
+      text.split("--> statement-breakpoint"),
+      runStatement,
+      { discard: true },
+    );
+    // An index can't be made concurrently in a transaction, a lock needs one.
+    yield* /concurrently/i.test(text) ? run : sql.withTransaction(run);
   }
 });
 
@@ -184,10 +187,7 @@ const command = Command.make(
           }
           yield* inDatabase(
             "old_clean",
-            Effect.andThen(
-              runOldMigrations,
-              loadTables(tables, [...TABLES, ...OLD_TABLES]),
-            ),
+            Effect.andThen(runOldMigrations, loadTables(tables, TABLES)),
           );
           yield* inDatabase(
             "new_clean",

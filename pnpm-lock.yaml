@@ -845,6 +845,9 @@ importers:
       '@types/three':
         specifier: ^0.174.0
         version: 0.174.0
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@24.19.5)(@vitest/ui@3.2.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.36.0)(yaml@2.9.1)
 
   packages/runescape:
     dependencies:

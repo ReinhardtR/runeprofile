@@ -63,7 +63,7 @@ export async function getProgress(db: Database, username: string) {
   });
   if (!account) throw RuneProfileAccountNotFoundError;
 
-  const [months, events, items] = await Promise.all([
+  const [months, events] = await Promise.all([
     db
       .select()
       .from(playerHistory)
@@ -84,7 +84,6 @@ export async function getProgress(db: Database, username: string) {
       )
       .orderBy(desc(activities.createdAt), desc(activities.id))
       .limit(MAX_EVENTS),
-    listItems(db, account.id, account.playerItems),
   ]);
 
   return {
@@ -98,7 +97,10 @@ export async function getProgress(db: Database, username: string) {
     // Days are numbers, counted from 1970 in UTC.
     today: toDayNumber(getToday()),
     ...getGains(months, getStoredTotals(account)),
-    collectionLog: groupLoggedItems(items, account.createdAt),
+    collectionLog: groupLoggedItems(
+      listItems(account.playerItems),
+      account.createdAt,
+    ),
     events: events.map(({ type, data, createdAt }) => ({
       type,
       data,

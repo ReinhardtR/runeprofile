@@ -16,18 +16,10 @@ const IGNORED_HEADERS = new Set([
   "transfer-encoding",
 ]);
 
-/** Only the old code writes these: the new tables don't have them. */
-export const IGNORED_TABLES = [
-  "achievement_diary_tiers",
-  "items",
-  "quests",
-  "skills",
-];
 /** Only one side has these. */
 export const IGNORED_COLUMNS: {
   readonly [table: string]: ReadonlyArray<string>;
 } = {
-  accounts: ["banned"],
   hiscore_checks: ["kill_reports", "xp_known_at"],
 };
 
@@ -163,7 +155,6 @@ const rowsOf = (changes: ReadonlyArray<Change>): ReadonlyArray<Thing> => {
     { table: string; key: string; before: unknown; after: unknown }
   >();
   for (const { table, key, before, after } of changes) {
-    if (IGNORED_TABLES.includes(table)) continue;
     const clean = (row: Change["before"]) =>
       row &&
       Record.filter(row, (_, name) => !IGNORED_COLUMNS[table]?.includes(name));

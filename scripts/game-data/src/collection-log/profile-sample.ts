@@ -17,7 +17,8 @@ SELECT
   max(i.quantity) AS max_quantity,
   count(*) FILTER (WHERE i.quantity > ${DEFAULT_COLLECTION_LOG_QUANTITY_CAP}) AS above_default_cap
 FROM sample s
-JOIN items i ON i.account_id = s.id
+JOIN player_items p ON p.account_id = s.id
+CROSS JOIN LATERAL unnest(p.ids, p.quantities) AS i(id, quantity)
 GROUP BY i.id
 `;
 
