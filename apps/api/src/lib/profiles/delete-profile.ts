@@ -7,7 +7,6 @@ import {
   bossRecords,
   combatAchievementTiers,
   combatAchievementVarps,
-  deleteFromOldTables,
   playerDiaries,
   playerItems,
   playerQuests,
@@ -36,7 +35,6 @@ export async function deleteProfile(
   }
 
   // delete references to the account
-  await deleteFromOldTables(db, id);
   await Promise.all([
     db.delete(playerDiaries).where(eq(playerDiaries.accountId, id)),
     db

@@ -15,7 +15,6 @@ import {
   bossRecords,
   combatAchievementTiers,
   combatAchievementVarps,
-  deleteFromOldTables,
   lower,
   playerDiaries,
   playerItems,
@@ -36,7 +35,6 @@ export async function deleteAccount(id: string) {
   if (!account) {
     throw new Error("Account not found");
   }
-  await deleteFromOldTables(db, id);
   await Promise.all([
     db.delete(playerDiaries).where(eq(playerDiaries.accountId, id)),
     db
