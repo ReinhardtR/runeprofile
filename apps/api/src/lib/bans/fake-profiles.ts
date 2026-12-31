@@ -103,16 +103,17 @@ async function getReport(
   sign: FakeSign,
   hiscores: HiscoreData | undefined,
 ): Promise<FakeProfile> {
-  const [holder] = await db
+  const sameNameUpdatedAt = await db
     .select({ updatedAt: accounts.updatedAt })
     .from(accounts)
-    .where(eq(lower(accounts.username), profile.username.toLowerCase()));
-  return {
-    ...profile,
-    sign,
-    hiscores: hiscores ?? null,
-    sameNameSyncedAt: holder ? new Date(holder.updatedAt) : null,
-  };
+    .where(eq(lower(accounts.username), profile.username.toLowerCase()))
+    .then(([holder]) => (holder ? new Date(holder.updatedAt) : null))
+    // They are only told of once, so rather without it than never.
+    .catch((error) => {
+      console.error({ event: "refused_name_lookup_failed", error });
+      return undefined;
+    });
+  return { ...profile, sign, hiscores: hiscores ?? null, sameNameUpdatedAt };
 }
 
 /** Throws when a profile that doesn't exist yet should not be made. */
