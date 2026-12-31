@@ -4,6 +4,8 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { GroupMember } from "@runeprofile/contract/site/groups";
+import { withCommas } from "@runeprofile/ui/numbers";
+import { Tips } from "@runeprofile/ui/tips";
 
 import { itemAtlasQuery } from "../api/item-atlas.ts";
 import { ItemGrid } from "../collection-log/item-grid.ts";
@@ -16,8 +18,6 @@ import {
 } from "../collection-log/owned-items.ts";
 import { type Detail, DetailList } from "../components/detail-list.ts";
 import { Panel } from "../components/panel.ts";
-import { Tips } from "../components/tips.ts";
-import { withCommas } from "../format/numbers.ts";
 import { GetGroupHiscores } from "./queries.ts";
 import {
   type Share,
@@ -121,7 +121,7 @@ export const GroupLog = Html.component({
       title: [LogCount(h, logProgress(owned))],
     })
       .class(
-        "@container text-osrs-orange max-lg:flex max-lg:h-auto max-lg:min-h-[353px] lg:h-[480px] lg:w-full",
+        "@container text-osrs-orange max-lg:mx-auto max-lg:flex max-lg:h-auto max-lg:min-h-[353px] lg:h-[480px] lg:w-full",
       )
       .children(
         LogView(h, {

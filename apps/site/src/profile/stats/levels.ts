@@ -15,10 +15,11 @@ import {
   getVirtualLevelFromXP,
   getXPUntilNextLevel,
 } from "@runeprofile/runescape";
+import { withCommas } from "@runeprofile/ui/numbers";
+import { miscIcon } from "@runeprofile/ui/sprites";
 
 import type { Detail } from "../../components/detail-list.ts";
-import { miscIcon, skillIcon } from "../../components/sprites.ts";
-import { withCommas } from "../../format/numbers.ts";
+import { smallSkillIcon } from "../../components/sprites.ts";
 
 export interface Tile {
   readonly name: string;
@@ -48,7 +49,7 @@ const skillTile = (name: string, xp: number, isVirtual: boolean): Tile => {
   const isUntrained = level === 1 || (name === "Hitpoints" && level <= 10);
   return {
     name,
-    icon: skillIcon(name.toLowerCase()),
+    icon: smallSkillIcon(name.toLowerCase()),
     level: isVirtual ? virtualLevel : level,
     color: isMax ? MAXED : isUntrained ? UNTRAINED : TRAINED,
     isMaxXp: xp >= MAX_SKILL_XP,

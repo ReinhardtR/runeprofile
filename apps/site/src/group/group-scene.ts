@@ -3,12 +3,12 @@ import { Mount, UiSchema } from "effect/ui";
 import { Html, HtmlMount } from "effect/ui/html";
 
 import { GroupMember } from "@runeprofile/contract/site/groups";
+import { GameIcon } from "@runeprofile/ui/game-icon";
+import { accountTypeIcon } from "@runeprofile/ui/sprites";
 
 import { loadCode } from "../browser/load-code.ts";
 import { observeSize } from "../browser/observe.ts";
 import { MissingPart } from "../browser/page.ts";
-import { GameIcon } from "../components/game-icon.ts";
-import { accountTypeIcon } from "../components/sprites.ts";
 import { AppRoute } from "../routes.ts";
 import { loadPlayer } from "../scene/load-models.ts";
 import { SupporterName } from "../supporter/supporter-name.ts";
@@ -96,7 +96,7 @@ export const GroupScene = Html.component({
               .key(username)
               .attr("href", AppRoute.Profile.href({ params: { username } }))
               .class(
-                "flex cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-md border border-border bg-background/80 px-3 py-1.5 font-runescape text-lg font-bold solid-text-shadow hover:underline",
+                "flex cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-control border border-border bg-background/80 px-3 py-1.5 font-runescape text-game font-bold solid-text-shadow hover:underline",
               )
               .style({ transform: `translateX(${shift}%)` })
               .children(
@@ -104,7 +104,7 @@ export const GroupScene = Html.component({
                   src: accountTypeIcon(accountType.key),
                   alt: accountType.name,
                   size: 18,
-                  class: "drop-shadow-solid",
+                  class: "drop-shadow-game",
                 }),
                 SupporterName(h, { username, perks, class: "text-osrs-white" }),
               );

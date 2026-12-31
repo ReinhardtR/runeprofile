@@ -1,6 +1,7 @@
 import type { Html } from "effect/ui/html";
 
-const outline = <M>(h: Html.H<M>) =>
+/** Others are drawn on it too, where one app needs them. */
+export const outline = <M>(h: Html.H<M>) =>
   h.svg.class("lucide").attrs({
     viewBox: "0 0 24 24",
     width: "24",
@@ -162,4 +163,36 @@ export const CodeIcon = <M>(h: Html.H<M>) =>
   outline(h).children(
     h.path.attrs({ d: "m16 18 6-6-6-6" }),
     h.path.attrs({ d: "m8 6-6 6 6 6" }),
+  );
+
+export const ChevronsLeftIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "m11 17-5-5 5-5" }),
+    h.path.attrs({ d: "m18 17-5-5 5-5" }),
+  );
+
+export const ChevronsRightIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "m6 17 5-5-5-5" }),
+    h.path.attrs({ d: "m13 17 5-5-5-5" }),
+  );
+
+export const InfoIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
+    h.path.attrs({ d: "M12 16v-4" }),
+    h.path.attrs({ d: "M12 8h.01" }),
+  );
+
+export const AlertIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
+    h.path.attrs({ d: "M12 8v4" }),
+    h.path.attrs({ d: "M12 16h.01" }),
+  );
+
+export const CheckCircleIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "M21.801 10A10 10 0 1 1 17 3.335" }),
+    h.path.attrs({ d: "m9 11 3 3L22 4" }),
   );

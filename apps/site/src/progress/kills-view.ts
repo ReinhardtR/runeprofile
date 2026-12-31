@@ -1,6 +1,7 @@
 import type { Html } from "effect/ui/html";
 
-import { formatAmount, formatNumber } from "../format/numbers.ts";
+import { formatAmount, formatNumber } from "@runeprofile/ui/numbers";
+
 import { formatDay, formatFullDay, isWithin } from "./days.ts";
 import {
   Empty,

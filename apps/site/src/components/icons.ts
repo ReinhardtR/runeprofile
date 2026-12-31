@@ -1,17 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-const outline = <M>(h: Html.H<M>) =>
-  h.svg.class("lucide").attrs({
-    viewBox: "0 0 24 24",
-    width: "24",
-    height: "24",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": "2",
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-    "aria-hidden": "true",
-  });
+import { outline } from "@runeprofile/ui/icons";
 
 export const ActivityIcon = <M>(h: Html.H<M>) =>
   outline(h).children(
@@ -42,26 +31,10 @@ export const ChartIcon = <M>(h: Html.H<M>) =>
     h.path.attrs({ d: "M8 14v7" }),
   );
 
-export const CheckIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(h.path.attrs({ d: "M20 6 9 17l-5-5" }));
-
-export const ChevronDownIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(h.path.attrs({ d: "m6 9 6 6 6-6" }));
-
 export const FilterIcon = <M>(h: Html.H<M>) =>
   outline(h).children(
     h.polygon.attrs({ points: "22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" }),
   );
-
-export const InfoIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
-    h.path.attrs({ d: "M12 16v-4" }),
-    h.path.attrs({ d: "M12 8h.01" }),
-  );
-
-export const LoaderIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(h.path.attrs({ d: "M21 12a9 9 0 1 1-6.219-8.56" }));
 
 export const PauseIcon = <M>(h: Html.H<M>) =>
   outline(h).children(
@@ -72,32 +45,11 @@ export const PauseIcon = <M>(h: Html.H<M>) =>
 export const PlayIcon = <M>(h: Html.H<M>) =>
   outline(h).children(h.polygon.attrs({ points: "6 3 20 12 6 21 6 3" }));
 
-export const SearchIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.circle.attrs({ cx: "11", cy: "11", r: "8" }),
-    h.path.attrs({ d: "m21 21-4.3-4.3" }),
-  );
-
 export const TimerIcon = <M>(h: Html.H<M>) =>
   outline(h).children(
     h.line.attrs({ x1: "10", x2: "14", y1: "2", y2: "2" }),
     h.line.attrs({ x1: "12", x2: "15", y1: "14", y2: "11" }),
     h.circle.attrs({ cx: "12", cy: "14", r: "8" }),
-  );
-
-export const WarningIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.path.attrs({
-      d: "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
-    }),
-    h.path.attrs({ d: "M12 9v4" }),
-    h.path.attrs({ d: "M12 17h.01" }),
-  );
-
-export const CloseIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.path.attrs({ d: "M18 6 6 18" }),
-    h.path.attrs({ d: "m6 6 12 12" }),
   );
 
 export const DiscordIcon = <M>(h: Html.H<M>) =>
@@ -128,48 +80,10 @@ export const PatreonIcon = <M>(h: Html.H<M>) =>
     }),
   );
 
-export const AlertIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
-    h.line.attrs({ x1: "12", x2: "12", y1: "8", y2: "12" }),
-    h.line.attrs({ x1: "12", x2: "12.01", y1: "16", y2: "16" }),
-  );
-
-export const CheckCircleIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.path.attrs({ d: "M21.801 10A10 10 0 1 1 17 3.335" }),
-    h.path.attrs({ d: "m9 11 3 3L22 4" }),
-  );
-
-export const ChevronLeftIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(h.path.attrs({ d: "m15 18-6-6 6-6" }));
-
-export const ChevronRightIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(h.path.attrs({ d: "m9 18 6-6-6-6" }));
-
-export const ChevronsLeftIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.path.attrs({ d: "m11 17-5-5 5-5" }),
-    h.path.attrs({ d: "m18 17-5-5 5-5" }),
-  );
-
-export const ChevronsRightIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.path.attrs({ d: "m6 17 5-5-5-5" }),
-    h.path.attrs({ d: "m13 17 5-5-5-5" }),
-  );
-
 export const ClockIcon = <M>(h: Html.H<M>) =>
   outline(h).children(
     h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
     h.polyline.attrs({ points: "12 6 12 12 16 14" }),
-  );
-
-export const GlobeIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
-    h.path.attrs({ d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" }),
-    h.path.attrs({ d: "M2 12h20" }),
   );
 
 export const ImagePlusIcon = <M>(h: Html.H<M>) =>

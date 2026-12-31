@@ -42,7 +42,7 @@ export const TabList = <M>(
             group
               .item({ element: h.button.key(name), value: name })
               .class(
-                "flex-1 cursor-pointer truncate rounded-t-md border-x border-t-2 border-osrs-dark-border bg-osrs-tab px-2 text-center text-[20px] outline-none hover:bg-osrs-tab-selected/60 focus-visible:text-osrs-white data-pressed:border-osrs-border data-pressed:bg-osrs-tab-selected",
+                "flex-1 cursor-pointer truncate rounded-t-control border-x border-t-2 border-osrs-dark-border bg-osrs-tab px-2 text-center text-[20px] outline-none hover:bg-osrs-tab-selected/60 focus-visible:text-osrs-white data-pressed:border-osrs-border data-pressed:bg-osrs-tab-selected",
               )
               .children(name),
           ),

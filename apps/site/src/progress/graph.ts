@@ -2,14 +2,14 @@ import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { MAX_SKILL_LEVEL } from "@runeprofile/runescape/skills";
-
-import type { ItemAtlasResult } from "../api/item-atlas.ts";
-import { CLOG_RANKS } from "../collection-log/ranks.ts";
 import {
   formatAmount,
   formatAverage,
   formatNumber,
-} from "../format/numbers.ts";
+} from "@runeprofile/ui/numbers";
+
+import type { ItemAtlasResult } from "../api/item-atlas.ts";
+import { CLOG_RANKS } from "../collection-log/ranks.ts";
 import { ICON_SIZE } from "./chart-shape.ts";
 import { Chart, type ChartDot, type ChartIcon } from "./chart.ts";
 import {
@@ -66,7 +66,7 @@ export const Graph = (h: H, options: GraphOptions) => {
   return h.div.class("p-4 sm:p-5").children(
     h.div.class("mb-3.5 flex items-center justify-between gap-x-4").children(
       h.h2
-        .class("flex min-w-0 items-center gap-x-2.5 font-semibold")
+        .class("flex min-w-0 items-center gap-x-2.5 text-title")
         .children(
           SeriesIcon(h, { series, atlas, size: 34 }),
           h.span.class("truncate").children(series.label),
@@ -77,11 +77,11 @@ export const Graph = (h: H, options: GraphOptions) => {
             .attr("type", "button")
             .on("click", Message.PickedSeries({ id: ALL }))
             .class(
-              "cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground",
+              "text-xs font-semibold text-muted-foreground hover:text-foreground",
             )
             .children(ALL_BUTTONS[series.kind]),
         h.span
-          .class("text-2xl font-bold tracking-tight")
+          .class("text-big text-number")
           .children(known ? `+${formatAmount(gainIn(series, range))}` : "–"),
       ),
     ),
@@ -96,7 +96,7 @@ export const Graph = (h: H, options: GraphOptions) => {
           selection,
         })
       : h.p
-          .class("py-7 text-sm text-muted-foreground")
+          .class("py-7 text-muted-foreground")
           .children(emptyText(progress, series, period)),
   );
 };
@@ -173,7 +173,7 @@ const Stats = (h: H, options: GraphOptions) => {
       );
 
   return h.dl
-    .class("mb-5 flex flex-wrap gap-x-8 gap-y-2.5 text-sm")
+    .class("mb-5 flex flex-wrap gap-x-8 gap-y-2.5")
     .children(
       isSkill && stat("Level", Levels(h, levelsIn(series, range))),
       isLog

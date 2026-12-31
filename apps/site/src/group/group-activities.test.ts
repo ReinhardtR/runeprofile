@@ -33,7 +33,7 @@ describe("the pages of a group's activities", () => {
     Effect.gen(function* () {
       const scene = yield* activitiesOf(10);
       scene
-        .expect(HtmlLocator.role("navigation", { name: "pagination" }))
+        .expect(HtmlLocator.role("navigation", { name: "Pages" }))
         .toBeAbsent();
     }),
   );
@@ -41,7 +41,7 @@ describe("the pages of a group's activities", () => {
   it.effect("have none after the last, and lead back to it from there", () =>
     Effect.gen(function* () {
       const scene = yield* activitiesOf(21, 99);
-      scene.expect(Locator.text("Nothing on this page.")).toExist();
+      scene.expect(Locator.text("Nothing on this page")).toExist();
       scene.expect(button("Next page")).toBeDisabled();
       scene.expect(button("Last page")).toBeDisabled();
       scene

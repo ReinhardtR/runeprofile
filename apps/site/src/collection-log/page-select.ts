@@ -5,11 +5,12 @@ import { Autocomplete, Popover } from "effect/ui/kit";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape";
+import { ChevronDownIcon, SearchIcon } from "@runeprofile/ui/icons";
+import { overPageClass, popupClass } from "@runeprofile/ui/layers";
+import { optionClass } from "@runeprofile/ui/options";
 
 import { bestMatches } from "../components/best-matches.ts";
-import { ChevronDownIcon, SearchIcon } from "../components/icons.ts";
 import { pickable, pickedName } from "../components/pickable.ts";
-import { popupBox } from "../components/popup.ts";
 import {
   findPage,
   ownedItems,
@@ -69,7 +70,7 @@ export const PageSelect = Html.component({
             .trigger({ element: h.button })
             .attr("type", "button")
             .class(
-              "osrs-plate flex w-full shrink-0 cursor-pointer items-center justify-center text-lg font-bold",
+              "osrs-plate flex w-full shrink-0 cursor-pointer items-center justify-center text-game font-bold",
             )
             .children(
               h.span.class("truncate").children(h.props.pageName),
@@ -77,15 +78,12 @@ export const PageSelect = Html.component({
             ),
           popover
             .portal(h.div)
-            ?.class("popup-layer")
+            ?.class(overPageClass)
             .children(
               popover.positioner(h.div).children(
                 popover
                   .popup(h.div)
-                  .class(
-                    popupBox,
-                    "w-(--anchor-width) overflow-hidden text-popover-foreground",
-                  )
+                  .class(popupClass, "w-(--anchor-width) overflow-hidden")
                   .children(PageSearch(h, { query, items: h.props.items })),
               ),
             ),
@@ -128,7 +126,7 @@ const PageSearch = (
     view: (search) =>
       h.div.children(
         h.div.class("flex items-center border-b px-3").children(
-          SearchIcon(h).class("mr-2 h-4 w-4 shrink-0 opacity-50"),
+          SearchIcon(h).class("mr-2 size-4 shrink-0 text-muted-foreground"),
           search
             .input(h.input)
             .attrs({
@@ -138,41 +136,36 @@ const PageSearch = (
               "aria-label": "Search page",
             })
             .class(
-              "flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground",
+              "h-11 w-full bg-transparent text-base outline-none placeholder:text-faint-foreground md:text-sm",
             ),
         ),
         search
           .empty(h.div)
           .children(
-            h.p.class("py-6 text-center text-sm").children("No page found."),
+            h.p
+              .class("p-6 text-center text-muted-foreground")
+              .children("No page found"),
           ),
         search
           .list(h.div)
           .attr("aria-label", "Pages")
-          .class("max-h-[300px] overflow-y-auto overflow-x-hidden")
+          .class("max-h-80 overflow-y-auto p-1.5")
           .children(
             search.groups.map(({ key = "", items }) =>
-              search
-                .group({ element: h.div, group: key })
-                .class("overflow-hidden p-1 text-foreground")
-                .children(
+              search.group({ element: h.div, group: key }).children(
+                search
+                  .groupLabel({ element: h.div, group: key })
+                  .class(
+                    "px-2.5 pt-2 pb-1 text-xs font-semibold text-faint-foreground",
+                  )
+                  .children(key),
+                items.map(({ value }) =>
                   search
-                    .groupLabel({ element: h.div, group: key })
-                    .class(
-                      "px-2 py-1.5 text-xs font-medium text-muted-foreground",
-                    )
-                    .children(key),
-                  items.map(({ value }) =>
-                    search
-                      .item({ element: h.div, value })
-                      .class(
-                        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-highlighted:bg-accent",
-                        toneOf(value) ??
-                          "data-highlighted:text-accent-foreground",
-                      )
-                      .children(value),
-                  ),
+                    .item({ element: h.div, value })
+                    .class(optionClass, toneOf(value))
+                    .children(value),
                 ),
+              ),
             ),
           ),
       ),

@@ -2,6 +2,7 @@ import { Effect, Queue, Schema, Stream } from "effect";
 import { Mount, UiSchema, type View } from "effect/ui";
 import { Html, type HtmlHead } from "effect/ui/html";
 
+import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { Header } from "../layout/header.ts";
 
@@ -53,11 +54,11 @@ const Contents = (
   sections: ReadonlyArray<ArticleSection>,
 ) =>
   h.details
-    .class("mb-10 rounded-lg border border-border bg-card px-4 lg:hidden")
+    .class("mb-10 rounded-box border bg-card px-4 lg:hidden")
     .children(
       h.summary
         .class(
-          "cursor-pointer list-none py-3 font-semibold text-secondary-foreground [&::-webkit-details-marker]:hidden",
+          "cursor-pointer list-none py-3 text-title [&::-webkit-details-marker]:hidden",
         )
         .children("Table of Contents"),
       h.ul
@@ -69,9 +70,7 @@ const Contents = (
               .children(
                 h.a
                   .attr("href", `#${id}`)
-                  .class(
-                    "text-muted-foreground transition-colors hover:text-secondary-foreground",
-                  )
+                  .class("text-muted-foreground hover:text-foreground")
                   .children(title),
               ),
           ),
@@ -87,20 +86,18 @@ const OnThisPage = (
 ) =>
   h.nav.class("sticky top-24").children(
     h.p
-      .class(
-        "mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground",
-      )
+      .class("mb-3 text-xs font-semibold text-faint-foreground")
       .children("On this page"),
-    h.ul.class("border-l border-border").children(
+    h.ul.class("border-l").children(
       options.sections.map(({ id, title }) =>
         h.li.key(id).children(
           h.a
             .attr("href", `#${id}`)
             .class(
-              "-ml-px block border-l py-1.5 pl-4 text-sm transition-colors",
+              "-ml-px block border-l-2 py-1.5 pl-4",
               id === options.activeId
-                ? "border-primary font-medium text-secondary-foreground"
-                : "border-transparent text-muted-foreground hover:border-border hover:text-secondary-foreground",
+                ? "border-mark font-semibold"
+                : "border-transparent text-muted-foreground hover:text-foreground",
             )
             .children(title),
         ),
@@ -130,57 +127,51 @@ export const articlePage = (options: {
     view: (h, { activeId }) =>
       h.div.children(
         Header(h, {}),
-        h.main
-          .class("container mx-auto max-w-6xl px-4 py-10 lg:py-14")
-          .children(
-            h.header
-              .class("mb-10")
-              .children(
-                h.h1
-                  .class(
-                    "text-4xl font-extrabold tracking-tight text-secondary-foreground",
-                  )
-                  .children(options.title),
+        h.main.class(containerClass, "pt-6 pb-16").children(
+          h.header
+            .class("mb-10")
+            .children(
+              h.h1.class("text-page text-mark").children(options.title),
+              h.p
+                .class("mt-2 max-w-2xl text-base text-muted-foreground")
+                .children(options.intro),
+              options.lastUpdated &&
                 h.p
-                  .class("mt-3 max-w-2xl text-lg text-muted-foreground")
-                  .children(options.intro),
-                options.lastUpdated &&
-                  h.p
-                    .class("mt-3 text-sm text-muted-foreground")
-                    .children(`Last updated: ${options.lastUpdated}`),
-              ),
-            Contents(h, sections),
-            h.div
-              .class("lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-12")
-              .children(
-                h.article
-                  .class("min-w-0 max-w-3xl")
-                  .onMount(
-                    Mount.map(WatchHeadings(), (sectionId) =>
-                      Message.ScrolledTo({ sectionId }),
-                    ),
-                  )
-                  .children(
-                    sections.map(({ id, title, content }) =>
-                      h.section
-                        .key(id)
-                        .class("mb-14 scroll-mt-24")
-                        .children(
-                          h.h2
-                            .id(id)
-                            .class(
-                              "mb-4 mt-8 scroll-mt-24 border-b border-border pb-2 text-2xl font-bold tracking-tight text-primary first:mt-0",
-                            )
-                            .children(title),
-                          content(h),
-                        ),
-                    ),
+                  .class("mt-2 text-muted-foreground")
+                  .children(`Last updated: ${options.lastUpdated}`),
+            ),
+          Contents(h, sections),
+          h.div
+            .class("lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-12")
+            .children(
+              h.article
+                .class("max-w-3xl min-w-0 text-base")
+                .onMount(
+                  Mount.map(WatchHeadings(), (sectionId) =>
+                    Message.ScrolledTo({ sectionId }),
                   ),
-                h.aside
-                  .class("hidden lg:block")
-                  .children(OnThisPage(h, { sections, activeId })),
-              ),
-          ),
+                )
+                .children(
+                  sections.map(({ id, title, content }) =>
+                    h.section
+                      .key(id)
+                      .class("mb-14 scroll-mt-24")
+                      .children(
+                        h.h2
+                          .id(id)
+                          .class(
+                            "mt-8 mb-4 scroll-mt-24 border-b pb-2 text-heading text-link first:mt-0",
+                          )
+                          .children(title),
+                        content(h),
+                      ),
+                  ),
+                ),
+              h.aside
+                .class("hidden lg:block")
+                .children(OnThisPage(h, { sections, activeId })),
+            ),
+        ),
         Footer(h),
       ),
   });

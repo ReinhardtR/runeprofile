@@ -3,11 +3,12 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { ClanActivity } from "@runeprofile/contract/site/clans";
+import { formatDate } from "@runeprofile/ui/dates";
+import { TimeAgo } from "@runeprofile/ui/time-ago";
+import { Tips } from "@runeprofile/ui/tips";
 
 import { StoryCell, StoryTip } from "../activities/story-cell.ts";
 import { itemAtlasQuery } from "../api/item-atlas.ts";
-import { Tips } from "../components/tips.ts";
-import { formatDate, formatRelativeTime } from "../format/dates.ts";
 import { PlayerName } from "../supporter/player-name.ts";
 import { dayEntries } from "./day-entries.ts";
 
@@ -38,17 +39,14 @@ export const PlayerDay = Html.component({
         : cells.slice(0, MAX_ICONS - 1);
     const hidden = cells.length - shown.length;
     const Time = () =>
-      h.time
-        .attr("title", formatDate(createdAt))
-        .class("shrink-0 whitespace-nowrap text-xs text-muted-foreground")
-        .children(formatRelativeTime(createdAt));
+      TimeAgo(h, createdAt).class("shrink-0 text-xs text-muted-foreground");
 
     return Tips(h, {
       props: { closeOnClick: false },
       view: (tips) =>
         h.div
           .class(
-            "flex min-h-[60px] items-center gap-x-6 gap-y-1.5 px-4 py-2 max-sm:flex-col max-sm:items-stretch",
+            "flex min-h-15 items-center gap-x-6 gap-y-1.5 px-4 py-2 max-sm:flex-col max-sm:items-stretch",
           )
           .children(
             h.div
@@ -58,7 +56,7 @@ export const PlayerDay = Html.component({
                   ...account,
                   rank: { icon: account.clanIcon },
                   hasFace: true,
-                }).class("max-w-full text-xl"),
+                }).class("max-w-full text-game-lg"),
                 h.span.class("sm:hidden").children(Time()),
               ),
             h.ul
@@ -87,7 +85,7 @@ export const PlayerDay = Html.component({
                       })
                       .on("click", Message.Expanded())
                       .class(
-                        "h-9 min-w-[46px] cursor-pointer text-lg text-osrs-yellow hover:brightness-125",
+                        "h-9 min-w-[46px] cursor-pointer text-game text-osrs-yellow hover:brightness-125",
                       )
                       .children(`+${hidden}`),
                   ),

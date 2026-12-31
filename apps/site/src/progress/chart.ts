@@ -2,7 +2,9 @@ import { Option, Schema, type Scope } from "effect";
 import { Mount, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlMount } from "effect/ui/html";
 
-import { formatAmount, formatNumber } from "../format/numbers.ts";
+import { popupClass } from "@runeprofile/ui/layers";
+import { formatAmount, formatNumber } from "@runeprofile/ui/numbers";
+
 import {
   BAR_BOTTOM,
   BAR_HEIGHT,
@@ -169,7 +171,7 @@ export const Chart = (
                   y1: `${ICON_SIZE + 6}`,
                   y2: `${LINE_BOTTOM}`,
                 })
-                .class("stroke-white/[0.07]"),
+                .class("stroke-border"),
             ),
             TotalLine(h, { series, shape, width }),
             GridLine(h, {
@@ -181,7 +183,7 @@ export const Chart = (
               width,
               y: BAR_BOTTOM,
               label: "0",
-              class: "stroke-white/[0.18]",
+              class: "stroke-border-strong",
             }),
             bars.map(
               (bar) =>
@@ -193,8 +195,8 @@ export const Chart = (
                     selection &&
                       bar.range.from <= selection.to &&
                       bar.range.to >= selection.from
-                      ? "fill-secondary-foreground"
-                      : "fill-chart",
+                      ? "fill-mark"
+                      : "fill-link",
                   ),
             ),
             shape.labels.map(({ x, text }) =>
@@ -216,7 +218,7 @@ export const Chart = (
                   r: "4",
                   "stroke-width": "2",
                 })
-                .class("fill-chart stroke-card"),
+                .class("fill-link stroke-card"),
             shape.dots.map(({ key, x, y }) =>
               h.circle
                 .key(`dot ${key}`)
@@ -226,7 +228,7 @@ export const Chart = (
                   r: "5",
                   "stroke-width": "2",
                 })
-                .class("fill-secondary-foreground stroke-card"),
+                .class("fill-mark stroke-card"),
             ),
           ),
 
@@ -234,7 +236,7 @@ export const Chart = (
           h.span
             .key(`dot ${key}`)
             .class(
-              "pointer-events-none absolute flex -translate-x-1/2 -translate-y-full text-xs font-semibold text-secondary-foreground",
+              "pointer-events-none absolute flex -translate-x-1/2 -translate-y-full text-xs font-semibold text-mark",
             )
             .style({ left: `${Math.min(width - 10, x)}px`, top: `${y - 7}px` })
             .children(label),
@@ -251,7 +253,7 @@ export const Chart = (
               "aria-pressed": `${isSameRange(selection, range)}`,
             })
             .on("click", PageMessage.PickedDays({ days: range }))
-            .class("absolute cursor-pointer hover:bg-white/[0.06]")
+            .class("absolute cursor-pointer hover:bg-muted/50")
             .style({
               left: `${left}px`,
               width: `${width}px`,
@@ -280,7 +282,8 @@ export const Chart = (
           h.div
             .key("tip")
             .class(
-              "pointer-events-none absolute z-10 w-max max-w-60 rounded-md border bg-background px-3 py-2 text-xs shadow-lg",
+              popupClass,
+              "pointer-events-none absolute z-10 w-max max-w-60 px-3 py-2 text-xs",
             )
             .style({
               top: `${top + 8}px`,
@@ -317,7 +320,7 @@ const Selection = (
       y: `${top}`,
       height: `${BAR_BOTTOM - top}`,
     })
-    .class("fill-white/[0.07]");
+    .class("fill-muted");
 };
 
 const TotalLine = (
@@ -344,10 +347,10 @@ const TotalLine = (
     }),
     h.path
       .attr("d", `${line}L${width},${LINE_BOTTOM}L${lineStart},${LINE_BOTTOM}Z`)
-      .class("fill-chart/10"),
+      .class("fill-link/10"),
     h.path
       .attrs({ d: line, "stroke-width": "2", "stroke-linejoin": "round" })
-      .class("fill-none stroke-chart"),
+      .class("fill-none stroke-link"),
   );
 };
 
@@ -364,7 +367,7 @@ const GridLine = (
   return h.g.children(
     h.line
       .attrs({ x1: `${LEFT}`, x2: `${width}`, y1: `${y}`, y2: `${y}` })
-      .class(options.class ?? "stroke-white/[0.06]"),
+      .class(options.class ?? "stroke-line"),
     h.svgText
       .attrs({ x: `${LEFT - 8}`, y: `${y + 4}`, "text-anchor": "end" })
       .children(label),
@@ -409,11 +412,7 @@ const TipText = (
   return [
     h.p.class("font-medium").children(formatFullRange(bar.range)),
     h.p
-      .class(
-        bar.gain > 0
-          ? "font-semibold text-secondary-foreground"
-          : "text-muted-foreground",
-      )
+      .class(bar.gain > 0 ? "font-semibold text-mark" : "text-muted-foreground")
       .children(describeGain(series, bar)),
     bar.isKnown &&
       muted(`${total} ${series.kind === "log" ? "slots" : "in total"}`),

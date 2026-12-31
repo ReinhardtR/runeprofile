@@ -3,6 +3,8 @@ import { Command, type Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Tooltip, TooltipProps } from "effect/ui/kit";
 
+import { overPageClass, popupClass } from "./layers.ts";
+
 const Id = Schema.NullOr(Schema.String);
 
 const TipsMessage = UiSchema.TaggedEnum({
@@ -32,7 +34,6 @@ export const Tips = Html.component({
   }),
   model: Schema.Struct({
     isOpen: Schema.Boolean,
-    // Stays after closing, for as long as the tip fades out.
     shownId: Id,
   }),
   message: TipsMessage,
@@ -69,8 +70,8 @@ export const Tips = Html.component({
               })
             : b,
         ),
-        positioner: p.part(positioner, (b) => b.class("popup-layer")),
-        popup: p.part(popup, (b) => b.class("popup tip")),
+        positioner: p.part(positioner, (b) => b.class(overPageClass)),
+        popup: p.part(popup, (b) => b.class(popupClass, "px-3 py-1.5 text-xs")),
       }),
     });
   },

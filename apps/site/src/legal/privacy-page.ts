@@ -82,16 +82,14 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         headers: ["Data", "Why it is stored"],
         children: [
           h.tr.children(
-            h.td
-              .class("font-medium text-secondary-foreground")
-              .children("Discord channel ID"),
+            h.td.class("font-medium text-mark").children("Discord channel ID"),
             h.td.children(
               "To know which channel to send activity messages to.",
             ),
           ),
           h.tr.children(
             h.td
-              .class("font-medium text-secondary-foreground")
+              .class("font-medium text-mark")
               .children("Watched players and clans"),
             h.td.children(
               "The RuneProfile accounts and clan names a channel has subscribed to.",
@@ -99,7 +97,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
           ),
           h.tr.children(
             h.td
-              .class("font-medium text-secondary-foreground")
+              .class("font-medium text-mark")
               .children("Channel filter settings"),
             h.td.children(
               "The allow/block lists and thresholds configured for that channel.",

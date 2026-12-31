@@ -3,8 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Popover, PopoverProps } from "effect/ui/kit";
 
-export const popupBox =
-  "popup rounded-md border bg-popover shadow-md outline-none";
+import { overPageClass, popupClass } from "./layers.ts";
 
 const PopupMessage = UiSchema.TaggedEnum({
   Requested: { isOpen: Schema.Boolean },
@@ -33,9 +32,9 @@ export const Popup = Html.component({
       },
       parts: ({ trigger, portal, positioner, popup }) => ({
         trigger,
-        portal,
+        portal: p.part(portal, (b) => b.class(overPageClass)),
         positioner,
-        popup,
+        popup: p.part(popup, (b) => b.class(popupClass)),
       }),
     }),
 });

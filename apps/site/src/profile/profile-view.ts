@@ -3,10 +3,10 @@ import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
+import { LoadingNote } from "@runeprofile/ui/skeleton";
 
 import { inTurn } from "../browser/in-turn.ts";
 import { Panel } from "../components/panel.ts";
-import { LoadingNote } from "../components/skeleton.ts";
 import { ActivityStrip } from "./activities/activity-strip.ts";
 import { CharacterCard } from "./character-card.ts";
 import { filtersOf, searchOf } from "./combat-achievements/filters.ts";

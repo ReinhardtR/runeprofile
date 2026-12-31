@@ -99,7 +99,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       Paragraph(h).children(
         "Run into a problem or have a question? Come say hi on Discord.",
       ),
-      JoinDiscord(h),
+      JoinDiscord(h).class("mt-4"),
     ],
   },
   {

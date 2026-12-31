@@ -11,15 +11,12 @@ import {
   SKILLS,
   getCombatLevelFromSkills,
 } from "@runeprofile/runescape";
+import { GameIcon } from "@runeprofile/ui/game-icon";
+import { formatAmount, withCommas } from "@runeprofile/ui/numbers";
+import { hiscoreIcon, miscIcon } from "@runeprofile/ui/sprites";
+import { Tips } from "@runeprofile/ui/tips";
 
-import { GameIcon } from "../../components/game-icon.ts";
-import {
-  clueScrollIcon,
-  hiscoreIcon,
-  miscIcon,
-} from "../../components/sprites.ts";
-import { Tips } from "../../components/tips.ts";
-import { formatAmount, withCommas } from "../../format/numbers.ts";
+import { clueScrollIcon } from "../../components/sprites.ts";
 import type { Hiscores } from "../queries.ts";
 
 /** The hiscores list every boss after this one, and everything else before. */
@@ -60,7 +57,7 @@ const skillTile = ({
       ? "shimmer-text"
       : level === MAX_SKILL_LEVEL
         ? "text-osrs-green"
-        : "text-secondary-foreground",
+        : "text-mark",
   rows: [
     { label: name, value: `Lvl ${level}` },
     { label: "Rank", value: orNone(rank, rank >= 0) },
@@ -89,8 +86,7 @@ const activityTiles = (
         iconSize: 22,
         class: "justify-between gap-x-1 px-2 py-1",
         value: score > 0 ? formatAmount(score) : "--",
-        valueClass:
-          score > 0 ? "text-secondary-foreground" : "text-muted-foreground",
+        valueClass: score > 0 ? "text-mark" : "text-muted-foreground",
         rows: [
           { label: name },
           { label: "Rank", value: orNone(rank, rank >= 0) },
@@ -106,7 +102,7 @@ const summaryTiles = ({ skills }: Hiscores): ReadonlyArray<Tile> => {
   const combatLevel = getCombatLevelFromSkills(Array.from(skills));
   const look = { iconSize: 20, class: "justify-center gap-x-2 py-1.5" };
   const valueClass = (isMax: boolean) =>
-    isMax ? "text-osrs-green" : "text-secondary-foreground";
+    isMax ? "text-osrs-green" : "text-mark";
   return [
     {
       ...look,
@@ -154,11 +150,7 @@ const Section = <M, C extends View.Children<M>>(
   h.section
     .class("flex flex-col gap-y-1.5")
     .children(
-      h.h3
-        .class(
-          "text-xs font-semibold uppercase tracking-wider text-muted-foreground",
-        )
-        .children(label),
+      h.h3.class("text-xs font-semibold text-muted-foreground").children(label),
       children,
     );
 
@@ -173,7 +165,7 @@ const TileDetails = <M>(h: Html.H<M>, rows: ReadonlyArray<Row>) =>
         )
         .children(
           h.span.class("text-foreground").children(label),
-          h.span.class("text-secondary-foreground").children(value),
+          h.span.class("text-mark").children(value),
         ),
     ),
   );
@@ -195,7 +187,7 @@ export const HiscoresList = <M>(h: Html.H<M>, hiscores: Hiscores) => {
               .trigger(h.button.key(tile.name).id(triggerId(tile.name)))
               .attr("type", "button")
               .class(
-                "flex w-full select-none items-center rounded-md border bg-card font-runescape text-xl leading-none transition-colors solid-text-shadow hover:border-primary",
+                "flex w-full select-none items-center rounded-control border bg-card font-runescape text-game-lg leading-none transition-colors solid-text-shadow hover:border-border-strong",
                 tile.class,
               )
               .children(
@@ -203,7 +195,7 @@ export const HiscoresList = <M>(h: Html.H<M>, hiscores: Hiscores) => {
                   src: tile.icon,
                   alt: tile.name,
                   size: tile.iconSize,
-                  class: "shrink-0 drop-shadow-solid-sm",
+                  class: "shrink-0 drop-shadow-solid",
                 }),
                 h.span.class(tile.valueClass).children(tile.value),
               ),
@@ -227,7 +219,7 @@ export const HiscoresList = <M>(h: Html.H<M>, hiscores: Hiscores) => {
               shown &&
                 tips
                   .popup(h.div)
-                  .class("w-[220px]")
+                  .class("w-55")
                   .children(TileDetails(h, shown.rows)),
             ),
         );

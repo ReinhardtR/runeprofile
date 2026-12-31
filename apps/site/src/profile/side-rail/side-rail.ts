@@ -7,9 +7,10 @@ import { Html } from "effect/ui/html";
 import { DialogTrigger } from "effect/ui/kit";
 
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape";
+import { CloseIcon, LoaderIcon, SearchIcon } from "@runeprofile/ui/icons";
+import { Tips } from "@runeprofile/ui/tips";
 
 import { brokenPart, page, preloading } from "../../browser/page.ts";
-import { buttonClass } from "../../components/button.ts";
 import {
   DISCORD_INVITE_URL,
   PATREON_URL,
@@ -19,13 +20,10 @@ import {
   ActivityIcon,
   BotIcon,
   ChartIcon,
-  CloseIcon,
   DiscordIcon,
-  LoaderIcon,
   PatreonIcon,
-  SearchIcon,
 } from "../../components/icons.ts";
-import { Tips } from "../../components/tips.ts";
+import { noScrollbarClass } from "../../components/scroll-area.ts";
 import { AppRoute } from "../../routes.ts";
 import {
   PlayerSearch,
@@ -50,13 +48,15 @@ const Message = UiSchema.TaggedEnum({
   PressedSearch: {},
 });
 
-const BUTTON = `${buttonClass({ variant: "none", size: "none" })} relative size-14 shrink-0 text-primary-foreground shadow`;
-const PLAIN = "bg-accent hover:bg-secondary";
+const BUTTON =
+  "relative flex size-14 shrink-0 items-center justify-center rounded-control transition-colors disabled:pointer-events-none";
+const PLAIN = "bg-secondary hover:bg-secondary-hover";
+const OPEN = "bg-picked";
 
 const Cover = <M>(h: Html.H<M>, icon: ReturnType<typeof CloseIcon<M>>) =>
   h.div
     .class(
-      "absolute inset-0 flex items-center justify-center rounded-md bg-black/60",
+      "absolute inset-0 flex items-center justify-center rounded-control bg-background/70",
     )
     .children(icon.class("size-8"));
 
@@ -140,28 +140,29 @@ export const SideRail = Html.component({
               }),
             )
             .attrs({ type: "button", "aria-label": tipOf[tipId(name)] })
-            .class(BUTTON, sheet === name ? "bg-secondary" : PLAIN);
+            .class(BUTTON, sheet === name ? OPEN : PLAIN);
 
         return h.div.class("z-50 w-16 bg-card").children(
           h.div
             .class(
-              "sticky top-0 flex h-dvh flex-col items-center gap-y-2 overflow-y-auto px-1 py-2 scrollbar-hide",
+              noScrollbarClass,
+              "sticky top-0 flex h-dvh flex-col items-center gap-y-2 overflow-y-auto px-1 py-2",
             )
             .children(
               Link("home", { href: AppRoute.Home.href({}) })
                 .class(PLAIN)
                 .children(
-                  h.img.attrs({ src: logo, alt: "" }).class("size-full"),
+                  h.img
+                    .attrs({ src: logo, alt: "" })
+                    .class("size-full rounded-control"),
                 ),
               Link("progress", {
                 href: AppRoute.Progress.href({ params: { username } }),
               })
                 .class(PLAIN)
-                .children(
-                  ChartIcon(h).class("size-6 stroke-secondary-foreground"),
-                ),
+                .children(ChartIcon(h).class("size-6 stroke-mark")),
               SheetButton("activities").children(
-                ActivityIcon(h).class("size-6 stroke-secondary-foreground"),
+                ActivityIcon(h).class("size-6 stroke-mark"),
               ),
               (hasFailed
                 ? tips
@@ -183,30 +184,22 @@ export const SideRail = Html.component({
                 }),
                 AsyncResult.isInitial(hiscores) &&
                   Cover(h, LoaderIcon(h).class("animate-spin")),
-                hasFailed && Cover(h, CloseIcon(h).class("stroke-destructive")),
+                hasFailed && Cover(h, CloseIcon(h).class("stroke-danger")),
               ),
               tips
                 .trigger(h.button.id(tipId("search")))
                 .attrs({ type: "button", "aria-label": tipOf[tipId("search")] })
                 .on("click", Message.PressedSearch())
-                .class(
-                  BUTTON,
-                  "mt-auto",
-                  h.reads.search.isOpen ? "bg-secondary" : PLAIN,
-                )
-                .children(
-                  SearchIcon(h).class("size-6 stroke-secondary-foreground"),
-                ),
+                .class(BUTTON, "mt-auto", h.reads.search.isOpen ? OPEN : PLAIN)
+                .children(SearchIcon(h).class("size-6 stroke-mark")),
               Link("bot", { href: AppRoute.DiscordBot.href() })
-                .class(PLAIN, "hover:text-secondary-foreground")
+                .class(PLAIN, "hover:text-mark")
                 .children(BotIcon(h).class("size-6")),
               Link("discord", { href: DISCORD_INVITE_URL, ...newTab })
-                .class(
-                  "bg-primary hover:bg-secondary hover:text-secondary-foreground",
-                )
+                .class("bg-primary hover:bg-primary-hover")
                 .children(DiscordIcon(h).class("size-6")),
               Link("patreon", { href: PATREON_URL, ...newTab })
-                .class("bg-secondary hover:bg-secondary/80")
+                .class(PLAIN)
                 .children(PatreonIcon(h).class("size-6")),
             ),
           tips

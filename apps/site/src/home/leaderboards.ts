@@ -8,13 +8,14 @@ import {
   type FrontpageEvent,
   isFrontpageEventLive,
 } from "@runeprofile/runescape/frontpage-event";
+import { ChoiceRow } from "@runeprofile/ui/choice-row";
+import { formatRelativeTime } from "@runeprofile/ui/dates";
+import { type TipParts, Tips } from "@runeprofile/ui/tips";
+import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { itemAtlasQuery } from "../api/item-atlas.ts";
 import { clock } from "../browser/clock.ts";
 import { LockIcon } from "../components/icons.ts";
-import { type TipParts, Tips } from "../components/tips.ts";
-import { tryAgainFor } from "../components/try-again.ts";
-import { formatRelativeTime } from "../format/dates.ts";
 import { PlayerPortrait } from "../scene/player-portrait.ts";
 import {
   type Board,
@@ -41,7 +42,7 @@ const BAR_WIDTHS = [46, 34, 52, 40, 30, 48, 38];
 
 /** In place of a name or a score. */
 const Bar = <M>(h: Html.H<M>, isLoading: boolean) =>
-  h.div.class("rounded-full bg-white/[0.07]", isLoading && "animate-pulse");
+  h.div.class("rounded-full bg-muted", isLoading && "animate-pulse");
 
 interface Place {
   readonly id: string;
@@ -54,11 +55,11 @@ const Frame = <M>(h: Html.H<M>, spot: Spot, username: string | null) => {
   const { color, yaw, height } = spot;
   return h.div
     .class(
-      "relative w-full overflow-hidden rounded-xl border-2 bg-gradient-to-b",
+      "relative w-full overflow-hidden rounded-box border-2 bg-gradient-to-b",
       height,
       username
-        ? "from-[#2a1342] to-background/90 transition-transform group-hover:-translate-y-0.5"
-        : "from-[#2a1342]/60 to-background/50",
+        ? "from-picked to-background/90 transition-transform group-hover:-translate-y-0.5"
+        : "from-picked/60 to-background/50",
     )
     .style(
       username
@@ -81,7 +82,7 @@ const Frame = <M>(h: Html.H<M>, spot: Spot, username: string | null) => {
 const RankBadge = <M>(h: Html.H<M>, { rank, color }: Spot) =>
   h.span
     .class(
-      "z-10 -mt-4 flex size-8 items-center justify-center rounded-full border-2 bg-background font-runescape text-lg font-bold solid-text-shadow",
+      "z-10 -mt-4 flex size-8 items-center justify-center rounded-full border-2 bg-background font-runescape text-game font-bold solid-text-shadow",
     )
     .style({ borderColor: color, color })
     .children(`${rank}`);
@@ -105,9 +106,7 @@ const PodiumSpot = <M>(
     .children(
       place && entry
         ? EntryLink(h, tips, { id: place.id, entry })
-            .class(
-              "group flex min-w-0 flex-col items-center duration-700 animate-in fade-in",
-            )
+            .class("group flex min-w-0 animate-appear flex-col items-center")
             .children(
               Frame(h, spot, entry.username),
               RankBadge(h, spot),
@@ -117,7 +116,7 @@ const PodiumSpot = <M>(
                 .children(
                   Username(h, {
                     entry,
-                    class: "mt-1 text-lg group-hover:underline",
+                    class: "mt-1 text-game group-hover:underline",
                   }),
                 ),
               Score(h, { board, entry }),
@@ -146,14 +145,14 @@ const Row = <M>(
   const { board, barWidth, place, isLoading } = options;
   const { id, rank, entry } = place;
   const row =
-    "flex min-h-12 flex-row items-center gap-x-3 rounded-lg px-4 py-2";
-  const number = "w-7 shrink-0 font-runescape text-xl font-bold";
+    "flex min-h-12 flex-row items-center gap-x-3 rounded-control px-4 py-2";
+  const number = "w-7 shrink-0 font-runescape text-game-lg font-bold";
   if (!entry) {
     return h.div
       .key(id)
       .class(row, "bg-background/45")
       .children(
-        h.span.class(number, "text-muted-foreground/60").children(`${rank}.`),
+        h.span.class(number, "text-faint-foreground").children(`${rank}.`),
         Bar(h, isLoading)
           .class("h-4")
           .style({ width: `${barWidth}%` }),
@@ -162,13 +161,10 @@ const Row = <M>(
   }
   return EntryLink(h, tips, { id, entry })
     .key(entry.username)
-    .class(
-      row,
-      "bg-background/80 shadow transition-colors duration-700 animate-in fade-in hover:bg-background",
-    )
+    .class(row, "animate-appear bg-card/80 transition-colors hover:bg-card")
     .children(
       h.span.class(number).children(`${rank}.`),
-      Username(h, { entry, class: "text-2xl" }),
+      Username(h, { entry, class: "text-game-xl" }),
       h.div
         .class("ml-auto flex w-28 shrink-0 flex-col items-end gap-y-1")
         .children(
@@ -195,15 +191,13 @@ const Notice = <M>(
       options.isLocked &&
         h.div
           .class(
-            "flex size-14 items-center justify-center rounded-full border border-primary bg-black/75 shadow",
+            "flex size-14 items-center justify-center rounded-full bg-secondary",
           )
-          .children(LockIcon(h).class("size-6 text-primary")),
+          .children(LockIcon(h).class("size-6 text-link")),
       h.p
-        .class("text-xl font-bold text-secondary-foreground solid-text-shadow")
+        .class("text-heading text-mark solid-text-shadow")
         .children(options.title),
-      h.p
-        .class("max-w-xs text-sm text-osrs-light-gray drop-shadow-solid-sm")
-        .children(options.text),
+      h.p.class("max-w-xs drop-shadow-solid").children(options.text),
     );
 
 const LockedNotice = <M>(h: Html.H<M>, event: FrontpageEvent, board: Board) =>
@@ -223,20 +217,6 @@ const Message = UiSchema.TaggedEnum({
   Picked: { board: BoardNames },
   Ticked: { now: Schema.Finite },
 });
-
-const Tab = (
-  h: Html.H<typeof Message.Type>,
-  options: { readonly board: Board["name"]; readonly isActive: boolean },
-) =>
-  h.button
-    .attr("type", "button")
-    .on("click", Message.Picked({ board: options.board }))
-    .class(
-      "flex h-9 cursor-pointer items-center justify-center gap-x-2 rounded-lg text-sm font-semibold transition-colors",
-      options.isActive
-        ? "bg-background text-primary shadow"
-        : "text-muted-foreground hover:text-foreground",
-    );
 
 /** The two races of an event. Every place is there until someone takes it. */
 export const Leaderboards = Html.component({
@@ -291,33 +271,33 @@ export const Leaderboards = Html.component({
         const shown = places.find(({ id }) => id === tips.shownId)?.entry;
         return h.div
           .class(
-            "flex h-full flex-col gap-y-2 rounded-2xl bg-background/80 p-2 backdrop-blur-sm lg:absolute lg:inset-0",
+            "flex h-full flex-col gap-y-2 rounded-box bg-background/80 p-2 backdrop-blur-sm lg:absolute lg:inset-0",
           )
           .children(
             h.p
-              .class(
-                "pt-1 text-center text-lg font-bold text-secondary-foreground solid-text-shadow",
-              )
+              .class("pt-2 text-center text-title text-mark")
               .children(`${event.name} Leaderboards`),
-            h.div
-              .class("grid grid-cols-2 gap-1 rounded-xl bg-black/40 p-1")
-              .children(
-                Tab(h, {
-                  board: "purples",
-                  isActive: name === "purples",
-                }).children(
-                  h.span.class(
-                    "size-3 rounded-full bg-[#A855F7] shadow-[0_0_8px_#A855F7]",
-                  ),
-                  "Purples",
-                ),
-                Tab(h, { board: "clog", isActive: name === "clog" }).children(
-                  h.img
-                    .attrs({ src: collectionLogIcon, alt: "" })
-                    .class("size-5"),
-                  "Collection Log",
-                ),
-              ),
+            h.div.class("flex justify-center").children(
+              ChoiceRow(h, {
+                label: "Leaderboard",
+                choices: [
+                  {
+                    label: "Purples",
+                    icon: h.span.class("size-3 rounded-full bg-primary"),
+                    isPicked: name === "purples",
+                    onPick: Message.Picked({ board: "purples" }),
+                  },
+                  {
+                    label: "Collection Log",
+                    icon: h.img
+                      .attrs({ src: collectionLogIcon, alt: "" })
+                      .class("size-5"),
+                    isPicked: name === "clog",
+                    onPick: Message.Picked({ board: "clog" }),
+                  },
+                ],
+              }),
+            ),
             h.div
               .key(name)
               .class("flex min-h-0 flex-1 flex-col gap-y-2")

@@ -36,29 +36,25 @@ export const Countdown = Html.component({
     return h.div.class("contents").children(
       (left === undefined || left > 0) &&
         h.div
-          .class("flex w-fit flex-col gap-y-2 rounded-3xl bg-background/80 p-3")
+          .class("flex w-fit flex-col gap-y-2 rounded-box bg-background/80 p-3")
           .children(
             h.p
-              .class(
-                "px-1 text-xs font-bold uppercase tracking-widest text-primary",
-              )
+              .class("px-1 text-xs font-semibold text-number-label")
               .children("Launches in"),
             h.div.class("flex flex-row gap-x-2").children(
               units.map(({ name, value }) =>
                 h.div
                   .key(name)
                   .class(
-                    "flex w-16 flex-col items-center rounded-2xl bg-black/60 py-2",
+                    "flex w-16 flex-col items-center gap-1 rounded-control bg-sunken py-2",
                   )
                   .children(
                     h.p
                       .class(
-                        "font-runescape text-3xl leading-none text-osrs-yellow solid-text-shadow",
+                        "font-runescape text-game-2xl leading-none text-osrs-yellow solid-text-shadow",
                       )
                       .children(value === undefined ? "--" : pad(value)),
-                    h.p
-                      .class("text-xs font-semibold text-muted-foreground")
-                      .children(name),
+                    h.p.class("text-xs text-muted-foreground").children(name),
                   ),
               ),
             ),
