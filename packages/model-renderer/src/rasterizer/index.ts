@@ -2,9 +2,9 @@ import { detectModelFormat } from "../format";
 import { parseGlb } from "./glb";
 import { parsePly } from "./ply";
 import type { ParsedModel } from "./ply";
+import { encodePng } from "./png";
 import { renderScene } from "./rasterizer";
 import type { ModelInstance, RenderOptions } from "./rasterizer";
-import { encodePng } from "./png";
 
 export { type ModelFormat, detectModelFormat } from "../format";
 export { parseGlb } from "./glb";

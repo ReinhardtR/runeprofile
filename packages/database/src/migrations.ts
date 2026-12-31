@@ -5,10 +5,18 @@ import hiscoreChecks from "./migrations/0002_hiscore_checks.ts";
 
 export const TABLE = "migrations";
 
+/** The tables of the old code. A database that has them skips it: `take-over.ts`. */
+export const BASELINE = "0001_baseline";
+
 export const run = Migrator.make({})({
   table: TABLE,
   loader: Migrator.fromRecord({
-    "0001_baseline": baseline,
+    [BASELINE]: baseline,
     "0002_hiscore_checks": hiscoreChecks,
   }),
+});
+
+export const runBaseline = Migrator.make({})({
+  table: TABLE,
+  loader: Migrator.fromRecord({ [BASELINE]: baseline }),
 });

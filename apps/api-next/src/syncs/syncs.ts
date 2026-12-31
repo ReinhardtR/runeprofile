@@ -50,6 +50,7 @@ import { runInBackground } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { type LockedPlayer, Players } from "../players/players.ts";
+import { Discrepancy, discrepancyKey } from "./item-discrepancies.ts";
 import { CachedProgress, progressKey } from "./progress-cache.ts";
 import type { PlayerReport } from "./report.ts";
 import * as SyncsSql from "./syncs-sql.ts";
@@ -61,22 +62,6 @@ type Goals = ReturnType<typeof itemGoals>;
 /** The hiscores have their numbers, and don't change what is in KV. */
 const isRaised = ({ hiscores }: LockedPlayer) =>
   hiscores !== null && hiscores.raisedFrom !== null;
-
-/** For the admin site, which shows whose log doesn't match. */
-const Discrepancy = Schema.Struct({
-  accountId: Schema.String,
-  username: Schema.String,
-  items: Schema.Array(
-    Schema.Struct({
-      itemId: Schema.Finite,
-      realQuantity: Schema.Finite,
-      storedQuantity: Schema.Finite,
-    }),
-  ),
-  detectedAt: Schema.String,
-  inputItemCount: Schema.Finite,
-  storedItemCount: Schema.Finite,
-});
 
 /** What the plugin sends about a player, now and then while they play. */
 export class Syncs extends Context.Service<
@@ -188,6 +173,7 @@ export class Syncs extends Context.Service<
           profile: isResync,
           items: areItemsReplaced,
         });
+        const isLower = reported.skills.some(({ from, to }) => to < from);
         const loot = areItemsReplaced ? [] : changesByLoot(before, goals);
         const changes = { ...reported, items: [...reported.items, ...loot] };
 
@@ -199,6 +185,9 @@ export class Syncs extends Context.Service<
             Effect.succeed(before.skills),
           );
         }
+
+        // Their first sync was while the game was loading, so all of it is old.
+        const isFirstXp = before.skills.length === 0;
 
         const decision = yield* names.decide({
           id,
@@ -234,7 +223,7 @@ export class Syncs extends Context.Service<
         yield* saveChanges(id, changes);
 
         const added: ReadonlyArray<Activity> = [
-          ...(isNew || player.forceResync
+          ...(isNew || player.forceResync || isFirstXp
             ? []
             : activitiesIn(
                 before,
@@ -260,7 +249,7 @@ export class Syncs extends Context.Service<
           ? yield* bossRecords.add(
               clan ? { ...player, clanName: clan.name } : player,
               report,
-              { isResync },
+              { isResync, isLower },
             )
           : { bosses: player.bosses, milestones: [] };
 
@@ -288,7 +277,7 @@ export class Syncs extends Context.Service<
       ) {
         const found = itemDiscrepancies(before, items);
         if (found === null || found.items.length === 0) return;
-        yield* kv.put(`item-discrepancy:${id}`, Discrepancy, {
+        yield* kv.put(discrepancyKey(id), Discrepancy, {
           accountId: id,
           username,
           ...found,

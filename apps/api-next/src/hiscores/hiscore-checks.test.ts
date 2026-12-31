@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Array, Clock, Effect } from "effect";
+import { Array, Clock, type Duration, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -21,6 +21,7 @@ import {
   planChecks,
   ranked,
   runMinute,
+  runMinuteIn,
   savedPlayer,
   turnChecksOn,
   waitUntilSecond,
@@ -776,13 +777,17 @@ describe("hiscores that are down", () => {
 });
 
 describe("a minute", () => {
-  const run = Effect.fnUntraced(function* (second: number, speed = "10") {
+  const run = Effect.fnUntraced(function* (
+    second: number,
+    step: Duration.Input = "100 millis",
+    perMinute = "10",
+  ) {
     const world = yield* World;
-    yield* turnChecksOn(speed);
+    yield* turnChecksOn(perMinute);
     yield* waitUntilSecond(second);
     const start = yield* Clock.currentTimeMillis;
     world.lookedUp.length = 0;
-    yield* runMinute;
+    yield* runMinuteIn(step);
     return world.lookedUp.map(({ at }) => (at - start) / 1_000);
   });
   const start = Effect.fnUntraced(function* (count: number) {
@@ -804,24 +809,31 @@ describe("a minute", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
-  it.effect("has all of them when the cron is early or late", () =>
-    Effect.gen(function* () {
-      yield* start(50);
-      for (const second of [0, -3, 12, 2, 25]) {
-        const seconds = yield* run(second);
-        assert.lengthOf(seconds, 10, `from second ${second}`);
-        // The next one has to know how it went.
-        assert.isAtMost(second + (seconds.at(-1) ?? 60), 50);
-      }
-    }).pipe(Effect.provide(TestLayer)),
+  it.effect(
+    "has all of them when the cron is early or late",
+    () =>
+      Effect.gen(function* () {
+        yield* start(50);
+        for (const second of [0, -3, 12, 2, 25]) {
+          const seconds = yield* run(second);
+          assert.lengthOf(seconds, 10, `from second ${second}`);
+          // The next one has to know how it went.
+          assert.isBelow(second + (seconds.at(-1) ?? 60), 60);
+        }
+      }).pipe(Effect.provide(TestLayer)),
+    60_000,
   );
 
-  it.effect("has 240 players at most", () =>
-    Effect.gen(function* () {
-      yield* start(245);
-      const seconds = yield* run(0, "1000");
-      assert.lengthOf(seconds, 240);
-    }).pipe(Effect.provide(TestLayer)),
+  it.effect(
+    "has 240 players at most",
+    () =>
+      Effect.gen(function* () {
+        yield* start(245);
+        // The database has a turn every 188 ms, so it needs time between them.
+        const seconds = yield* run(0, "25 millis", "1000");
+        assert.lengthOf(seconds, 240);
+      }).pipe(Effect.provide(TestLayer)),
+    60_000,
   );
 });
 

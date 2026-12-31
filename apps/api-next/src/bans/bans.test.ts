@@ -100,7 +100,7 @@ describe("a banned player", () => {
         clans.activities("The Pax", { direction: "next", limit: 10 }),
         ({ rows }) => rows.length,
       );
-      yield* sync({ ...CLAN, skills: { Attack: 0 } });
+      yield* sync({ ...CLAN, skills: { Attack: 1 } });
       yield* sync({ ...CLAN, skills: { Attack: 13_100_000 } });
       files.set("me", "model");
       yield* insert("profile_tokens", {

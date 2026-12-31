@@ -1,12 +1,12 @@
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Router } from "effect/ui";
+import { Command, Router } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 
 import type { Progress as ProgressData } from "@runeprofile/contract/site/profiles";
 
 import { itemAtlasQuery } from "../api/item-atlas.ts";
-import { Models } from "../api/models.ts";
+import { PlayerPicture } from "../components/player-picture.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
 import { formatRelativeTime } from "../format/dates.ts";
 import { Footer } from "../layout/footer.ts";
@@ -16,7 +16,6 @@ import { pageFailureFor } from "../layout/page-failure.ts";
 import { PlayerNotFound } from "../layout/player-not-found.ts";
 import { playerIn } from "../profile/queries.ts";
 import { AppRoute, ProgressRoute } from "../routes.ts";
-import { PlayerPortrait } from "../scene/player-portrait.ts";
 import { SupporterName } from "../supporter/supporter-name.ts";
 import { formatAmount, formatNumber } from "./amounts.ts";
 import { DayRange, isSameRange } from "./days.ts";
@@ -63,100 +62,98 @@ export const ProgressPage = Html.component({
         ),
     },
   },
-})
-  .make({
-    init: () => ({ stepsBack: 0, selection: null }),
-    update: ($, message) => {
-      const { search } = $.props.route;
-      const patch = (change: ProgressSearch) =>
-        Router.patchSearch(AppRoute, $.props.route, change, {
-          history: "replace",
-          scroll: false,
-        }).pipe(Command.asNoop);
-      const toggled = (days: DayRange) =>
-        isSameRange($.model.selection, days) ? null : days;
+}).make({
+  init: () => ({ stepsBack: 0, selection: null }),
+  update: ($, message) => {
+    const { search } = $.props.route;
+    const patch = (change: ProgressSearch) =>
+      Router.patchSearch(AppRoute, $.props.route, change, {
+        history: "replace",
+        scroll: false,
+      }).pipe(Command.asNoop);
+    const toggled = (days: DayRange) =>
+      isSameRange($.model.selection, days) ? null : days;
 
-      return Message.match(message, {
-        PickedView: ({ view }) => $.run(patch({ view, show: undefined })),
-        PickedPeriod: ({ period }) =>
-          $.set({ stepsBack: 0, selection: null }).run(patch({ period })),
-        Stepped: ({ steps }) =>
-          $.set({ stepsBack: $.model.stepsBack + steps, selection: null }),
-        PickedSeries: ({ id }) =>
-          $.run(
-            patch({ show: id === search.show || id === ALL ? undefined : id }),
-            HtmlCommand.measure(GraphCard, (rect) =>
-              Message.MeasuredGraph({
-                isAboveScreen: Option.exists(rect, ({ top }) => top < 0),
+    return Message.match(message, {
+      PickedView: ({ view }) => $.run(patch({ view, show: undefined })),
+      PickedPeriod: ({ period }) =>
+        $.set({ stepsBack: 0, selection: null }).run(patch({ period })),
+      Stepped: ({ steps }) =>
+        $.set({ stepsBack: $.model.stepsBack + steps, selection: null }),
+      PickedSeries: ({ id }) =>
+        $.run(
+          patch({ show: id === search.show || id === ALL ? undefined : id }),
+          HtmlCommand.measure(GraphCard, (rect) =>
+            Message.MeasuredGraph({
+              isAboveScreen: Option.exists(rect, ({ top }) => top < 0),
+            }),
+          ),
+        ),
+      MeasuredGraph: ({ isAboveScreen }) =>
+        isAboveScreen
+          ? $.run(
+              HtmlCommand.ScrollIntoView.make({
+                ref: GraphCard,
+                options: { block: "start" },
+              }).pipe(Command.asNoop),
+            )
+          : $.model,
+      PickedDays: ({ days }) => $.evolve({ selection: toggled(days) }),
+      PickedCalendarDay: ({ day }) =>
+        $.set({
+          stepsBack: AsyncResult.isSuccess($.queries.progress)
+            ? stepsBackTo($.queries.progress.value, kindOf(search), day)
+            : 0,
+          selection: toggled({ from: day, to: day }),
+        }),
+      ClearedDays: () => $.evolve({ selection: null }),
+    });
+  },
+  head: ({ props, queries }) => {
+    const username = AsyncResult.isSuccess(queries.progress)
+      ? queries.progress.value.username
+      : props.route.params.username;
+    return [
+      ...sharedHead({
+        title: `${username}'s progress | RuneProfile`,
+        description: `See what ${username} gained in Old School RuneScape: XP, boss kills and collection log slots over time.`,
+        path: AppRoute.Progress.href({ params: { username } }),
+      }),
+      ...shareImage(username),
+    ];
+  },
+  view: (h, model) => {
+    const { params, search } = h.props.route;
+    const { username } = params;
+    if (Option.isNone(playerIn(params))) {
+      return PlayerNotFound(h, { username });
+    }
+    return AsyncResult.builder(h.queries.progress)
+      .onSuccess((data) =>
+        h.div.children(
+          Header(h, {}),
+          h.main
+            .class(
+              "mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-4 tabular-nums",
+            )
+            .children(
+              PlayerHeader(h, data, progressOf(data)),
+              ...Overview(h, {
+                username: data.username,
+                progress: progressOf(data),
+                search,
+                model,
+                atlas: h.queries.atlas,
               }),
             ),
-          ),
-        MeasuredGraph: ({ isAboveScreen }) =>
-          isAboveScreen
-            ? $.run(
-                HtmlCommand.ScrollIntoView.make({
-                  ref: GraphCard,
-                  options: { block: "start" },
-                }).pipe(Command.asNoop),
-              )
-            : $.model,
-        PickedDays: ({ days }) => $.evolve({ selection: toggled(days) }),
-        PickedCalendarDay: ({ day }) =>
-          $.set({
-            stepsBack: AsyncResult.isSuccess($.queries.progress)
-              ? stepsBackTo($.queries.progress.value, kindOf(search), day)
-              : 0,
-            selection: toggled({ from: day, to: day }),
-          }),
-        ClearedDays: () => $.evolve({ selection: null }),
-      });
-    },
-    head: ({ props, queries }) => {
-      const username = AsyncResult.isSuccess(queries.progress)
-        ? queries.progress.value.username
-        : props.route.params.username;
-      return [
-        ...sharedHead({
-          title: `${username}'s progress | RuneProfile`,
-          description: `See what ${username} gained in Old School RuneScape: XP, boss kills and collection log slots over time.`,
-          path: AppRoute.Progress.href({ params: { username } }),
-        }),
-        ...shareImage(username),
-      ];
-    },
-    view: (h, model) => {
-      const { params, search } = h.props.route;
-      const { username } = params;
-      if (Option.isNone(playerIn(params))) {
-        return PlayerNotFound(h, { username });
-      }
-      return AsyncResult.builder(h.queries.progress)
-        .onSuccess((data) =>
-          h.div.children(
-            Header(h, {}),
-            h.main
-              .class(
-                "mx-auto min-h-screen w-full max-w-[1140px] px-4 pb-16 pt-4 tabular-nums",
-              )
-              .children(
-                PlayerHeader(h, data, progressOf(data)),
-                ...Overview(h, {
-                  username: data.username,
-                  progress: progressOf(data),
-                  search,
-                  model,
-                  atlas: h.queries.atlas,
-                }),
-              ),
-            Footer(h),
-          ),
-        )
-        .onErrorTag("AccountNotFound", () => PlayerNotFound(h, { username }))
-        .onFailure((_, failure) => ProgressFailure(h, failure))
-        .orElse(() => h.div.class("min-h-screen"));
-    },
-  })
-  .pipe(Component.provide([Models.layer]));
+          Footer(h),
+        ),
+      )
+      .onErrorTag("AccountNotFound", () => PlayerNotFound(h, { username }))
+      .onFailure((_, failure) => ProgressFailure(h, failure))
+      .orElse(() => h.div.class("min-h-screen"));
+  },
+});
 
 const PlayerHeader = (h: H, data: ProgressData, progress: Progress) => {
   const { username, accountType, perks, updatedAt } = data;
@@ -164,9 +161,9 @@ const PlayerHeader = (h: H, data: ProgressData, progress: Progress) => {
   return h.div.class("mb-5 flex items-center gap-x-3.5").children(
     h.div
       .class(
-        "relative size-[60px] shrink-0 overflow-hidden rounded-lg border bg-card bg-[radial-gradient(circle_at_50%_40%,rgb(255_255_255/0.12),transparent_75%)]",
+        "size-[60px] shrink-0 overflow-hidden rounded-lg border bg-card bg-[radial-gradient(circle_at_50%_40%,rgb(255_255_255/0.12),transparent_75%)]",
       )
-      .children(PlayerPortrait(h, { username, cropTop: 0.34 })),
+      .children(PlayerPicture(h, username, "portrait")),
     h.div.class("min-w-0").children(
       h.h1
         .class(

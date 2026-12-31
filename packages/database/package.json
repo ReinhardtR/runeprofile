@@ -7,9 +7,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts",
+    "./testing/old-tables": "./src/testing/old-tables.ts",
     "./testing/server": "./src/testing/server.ts"
   },
   "scripts": {
+    "migrations": "node scripts/migrations.ts",
     "typecheck": "tsc",
     "test": "vitest run"
   },

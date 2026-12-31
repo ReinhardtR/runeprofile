@@ -53,6 +53,16 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     path: /^GET \/metrics\/example-clan$/,
     what: /^body\.clan\.(nextCursor|prevCursor|hasMore|hasPrev): .* -> nothing/,
   },
+  {
+    reason: "Players have small pictures",
+    path: /^GET \/profiles\/models\/[^/]+\/(face|portrait)\b/,
+    what: /^(status: 404 -> |header\.|body)/,
+  },
+  {
+    reason: "Players have small pictures",
+    path: /^(GET|POST) \/profiles\/models\b/,
+    what: /^(file: extra "player-pictures\/|errors in the log: 0 -> [12] .*A model can't be drawn)/,
+  },
 
   {
     reason: "Refusing somebody isn't logged as an error",
@@ -146,6 +156,28 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     reason: "Who gets their name in a circle keeps their model",
     kind: /^circle, the last$/,
     what: /^file: "file delete" -> /,
+  },
+  {
+    reason: "What we first hear of someone isn't news",
+    scenario: "someone we know little of",
+    kind: /^sync, everything$/,
+    what: /^(row (clan_)?activities: missing|call: missing "POST https:\/\/discord\.com\/api\/v10\/channels\/)/,
+  },
+  {
+    reason: "So feeds don't have it",
+    scenario: "someone we know little of",
+    kind: /^(profile|progress|activities)$/,
+    what: /^body\.(recentActivities|events|activities)\b/,
+  },
+  {
+    reason: "Who has no profile can't choose a page of their log",
+    kind: /^default page, someone unknown$/,
+    what: /^(status: 200 -> 404|body\.(code|message): )/,
+  },
+  {
+    reason: "What admin knows of someone's items goes with their profile",
+    path: /^DELETE \/profiles\//,
+    what: /^kv: extra "item-discrepancy:[^"]+" "kv delete"/,
   },
 
   // Reads

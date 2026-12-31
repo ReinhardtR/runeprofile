@@ -8,16 +8,11 @@ import { observeSize } from "../browser/observe.ts";
 const PortraitArgs = Schema.Struct({
   /** Null for the default character. */
   username: Schema.NullOr(Schema.String),
-  /** The part of the body that is shown, from the top of the head down. */
-  cropTop: Schema.Finite,
-  /** In radians. Without it they face right, as in the activity cards. */
-  yaw: Schema.optional(Schema.Finite),
-  /** The part above the head, for hats and weapons. */
-  headroomTop: Schema.optional(Schema.Finite),
+  /** In radians. They face us at about π. */
+  yaw: Schema.Finite,
 });
 type PortraitArgs = typeof PortraitArgs.Type;
 
-const CHATHEAD_YAW = 2.49;
 const MAX_PIXEL_RATIO = 2;
 
 const loadBytes = Effect.fnUntraced(function* (username: string | null) {
@@ -38,7 +33,7 @@ const drawPortrait = Effect.fnUntraced(function* (
   canvas: HTMLCanvasElement,
   args: PortraitArgs,
 ) {
-  const { username, cropTop, yaw = CHATHEAD_YAW, headroomTop = 0.08 } = args;
+  const { username, yaw } = args;
   const [bytes, { parseModel, renderScene }] = yield* Effect.all(
     [
       loadBytes(username),
@@ -57,9 +52,9 @@ const drawPortrait = Effect.fnUntraced(function* (
     const rgba = renderScene([{ model, yaw }], {
       width,
       height,
-      cropTop,
+      cropTop: 0.5,
       cropRef: "body",
-      headroomTop,
+      headroomTop: 0.1,
       fit: "height",
       centerOn: "head",
       anchorX: 0.5,
@@ -91,9 +86,9 @@ export const DrawPortrait = Mount.make(
 );
 
 /**
- * A still picture of a player's model, framed like the activity cards in
- * Discord. Drawn without WebGL, since a page can only have a few of those.
- * Fills its container, which has to be positioned.
+ * A still picture of a player's upper body, turned any way. Drawn without WebGL,
+ * since a page can only have a few of those. Fills its container, which has to
+ * be positioned. `PlayerPicture` is far smaller, and always faces right.
  */
 export const PlayerPortrait = <M>(h: Html.H<M>, options: PortraitArgs) =>
   h.canvas

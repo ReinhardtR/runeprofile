@@ -14,6 +14,8 @@ export class Bucket extends Context.Service<
   Bucket,
   {
     readonly get: (key: string) => Effect.Effect<Option.Option<R2ObjectBody>>;
+    /** What there is to know of a file, without what is in it. */
+    readonly head: (key: string) => Effect.Effect<Option.Option<R2Object>>;
     /** Without a body when the headers of a request say they have it already. */
     readonly getIfChanged: (
       key: string,
@@ -47,6 +49,11 @@ export class Bucket extends Context.Service<
     return Layer.succeed(Bucket, {
       get: Effect.fn("Bucket.get")((key: string) =>
         Effect.promise(() => bucket.get(key)).pipe(
+          Effect.map(Option.fromNullOr),
+        ),
+      ),
+      head: Effect.fn("Bucket.head")((key: string) =>
+        Effect.promise(() => bucket.head(key)).pipe(
           Effect.map(Option.fromNullOr),
         ),
       ),
