@@ -9,10 +9,15 @@ import misc from "#assets/misc-icons.json";
 import largeSkills from "#assets/skill-icons-large.json";
 import skills from "#assets/skills-icons.json";
 
-/** Looks sprites up by name. Not every name the API knows has one. */
+/**
+ * Looks sprites up by name. Not every name the API knows has one. The build
+ * makes files of them, see `iconFiles` in vite.config.ts.
+ */
 const sheet = (icons: Readonly<Record<string, string>>) => (name: string) => {
   const icon = icons[name];
-  return icon && `data:image/png;base64,${icon}`;
+  return icon?.startsWith("/assets/")
+    ? icon
+    : icon && `data:image/png;base64,${icon}`;
 };
 
 export const accountTypeIcon = sheet(accountTypes);

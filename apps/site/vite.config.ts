@@ -2,6 +2,7 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { DevToolsVite } from "@effect/ui-devtools/node";
 import tailwindcss from "@tailwindcss/vite";
 import { plugin as htmlServer } from "effect/ui/html/HtmlServerVite";
+import { createHash } from "node:crypto";
 import { type Plugin, defineConfig, loadEnv } from "vite";
 
 /** Where agents find the devtools, when the usual port is taken. */
@@ -36,6 +37,31 @@ const pagePreloads: Plugin = {
             injectTo: "head" as const,
           }));
       }),
+  },
+};
+
+/**
+ * Makes a file of every icon in the sheets of src/components/sprites.ts, so a
+ * page only loads the ones it shows.
+ */
+const iconFiles: Plugin = {
+  name: "icon-files",
+  apply: "build",
+  enforce: "pre",
+  transform: {
+    filter: { id: /\/assets\/[a-z-]*icons(-large)?\.json$/ },
+    handler(code) {
+      const files = Object.entries(JSON.parse(code)).map(([name, icon]) => {
+        const source = Buffer.from(String(icon), "base64");
+        const hash = createHash("sha256").update(source).digest("hex");
+        const fileName = `assets/icon-${hash.slice(0, 10)}.png`;
+        if (this.environment.name === "client") {
+          this.emitFile({ type: "asset", fileName, source });
+        }
+        return [name, `/${fileName}`];
+      });
+      return { code: JSON.stringify(Object.fromEntries(files)), map: null };
+    },
   },
 };
 
@@ -88,6 +114,7 @@ export default defineConfig({
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tailwindcss(),
     pagePreloads,
+    iconFiles,
     serverOnly,
     noDevChecks,
     devtoolsAddress,

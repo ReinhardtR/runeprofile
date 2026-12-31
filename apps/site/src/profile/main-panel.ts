@@ -7,6 +7,7 @@ import { Profile } from "@runeprofile/contract/site/profiles";
 import { getCombatAchievementTierReached } from "@runeprofile/runescape";
 
 import { PressAgain } from "../browser/early-press.ts";
+import { brokenPage, page, preloading } from "../browser/page.ts";
 import { LogCount } from "../collection-log/log-count.ts";
 import {
   logProgress,
@@ -16,11 +17,20 @@ import {
 import { clogRankAt } from "../collection-log/ranks.ts";
 import { Panel, PanelCount } from "../components/panel.ts";
 import { caTierIcon, clogRankIcon } from "../components/sprites.ts";
-import { CombatAchievements } from "./combat-achievements/combat-achievements.ts";
 import { CaFilterChanges, CaFilters } from "./combat-achievements/filters.ts";
 import { caAccount, caProgress } from "./combat-achievements/progress.ts";
 import { PlayerLog } from "./player-log.ts";
 import { MainPanel as MainPanelName } from "./search.ts";
+
+const CombatAchievements = page("CombatAchievements", () =>
+  import("./combat-achievements/combat-achievements.ts").then(
+    (module) => module.CombatAchievements,
+  ),
+);
+const PreloadCombatAchievements = preloading(
+  "PreloadCombatAchievements",
+  CombatAchievements,
+);
 
 export const MainPanelEvents = UiSchema.TaggedEnum({
   SwitchedPanel: { panel: MainPanelName },
@@ -88,9 +98,11 @@ export const MainPanel = Html.component({
                 CombatAchievements(h, {
                   props: { profile, filters },
                   onEmit: (event) => event,
+                  fallback: brokenPage(h),
                 }),
               ),
         h.button
+          .onMount(PreloadCombatAchievements())
           .attrs({
             type: "button",
             "aria-label": isClog
