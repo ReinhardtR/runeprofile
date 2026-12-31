@@ -200,6 +200,9 @@ export class Syncs extends Context.Service<
           );
         }
 
+        // Their first sync was while the game was loading, so all of it is old.
+        const isFirstXp = before.skills.length === 0;
+
         const decision = yield* names.decide({
           id,
           current: player.username,
@@ -234,7 +237,7 @@ export class Syncs extends Context.Service<
         yield* saveChanges(id, changes);
 
         const added: ReadonlyArray<Activity> = [
-          ...(isNew || player.forceResync
+          ...(isNew || player.forceResync || isFirstXp
             ? []
             : activitiesIn(
                 before,
