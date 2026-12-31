@@ -2,6 +2,12 @@ import type { Html } from "effect/ui/html";
 
 import { Tag } from "./tag.ts";
 
+/** Shared with tabs that are buttons. */
+export const tabsClass = "flex gap-5.5 border-b";
+export const tabClass =
+  "-mb-px flex h-control items-center gap-2 border-b-2 border-transparent font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-selected:border-mark aria-selected:text-foreground aria-[current=page]:border-mark aria-[current=page]:text-foreground";
+export const tabCountClass = "font-medium text-faint-foreground tabular-nums";
+
 /** Tabs that are in the address, so they are links. */
 export const TabLinks = <M>(
   h: Html.H<M>,
@@ -18,22 +24,17 @@ export const TabLinks = <M>(
   },
 ) =>
   h.nav
-    .class("flex gap-5.5 border-b")
+    .class(tabsClass)
     .attr("aria-label", options.label)
     .children(
       options.tabs.map(({ count, href, isOpen, label, todo }) =>
         h.a
           .key(label)
-          .class(
-            "-mb-px flex h-control items-center gap-2 border-b-2 border-transparent font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-mark aria-[current=page]:text-foreground",
-          )
+          .class(tabClass)
           .attrs({ href, "aria-current": isOpen ? "page" : undefined })
           .children(
             label,
-            count !== undefined &&
-              h.span
-                .class("font-medium text-faint-foreground tabular-nums")
-                .children(count),
+            count !== undefined && h.span.class(tabCountClass).children(count),
             todo !== undefined && Tag(h, todo, "warning"),
           ),
       ),

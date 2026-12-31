@@ -5,12 +5,14 @@ import { Html } from "effect/ui/html";
 import { BigNumber } from "../big-number.ts";
 import { boxClass } from "../box.ts";
 import { buttonClass, linkClass } from "../button.ts";
+import { ChoiceRow } from "../choice-row.ts";
 import { CopyButton } from "../copy-button.ts";
 import { Face } from "../face.ts";
 import { Facts } from "../facts.ts";
 import { UsersIcon, WarningIcon } from "../icons.ts";
 import { MenuButton } from "../menu-button.ts";
 import { ModalForm } from "../modal-form.ts";
+import { Note } from "../note.ts";
 import { Loading, Nothing } from "../nothing.ts";
 import { Pages } from "../pages.ts";
 import { PlayerName } from "../player-name.ts";
@@ -38,6 +40,8 @@ const FRUIT = ["Apple", "Pear", "Plum"].map((label) => ({
 }));
 
 const VARIANTS = ["primary", "secondary", "ghost", "quietDanger"] as const;
+
+const NOTES = ["info", "warning", "danger", "success"] as const;
 
 const players = [
   {
@@ -120,6 +124,23 @@ export const Gallery = Html.component({
             Tag(h, "danger", "danger"),
             Tag(h, "success", "success"),
             WarningIcon(h).class("size-4 text-warning"),
+          ),
+          ChoiceRow(h, {
+            label: "Fruit",
+            choices: FRUIT.map(({ label, value }) => ({
+              label,
+              isPicked: value === fruit,
+              onPick: Message.Picked({ value }),
+            })),
+          }),
+          h.div.class("grid grid-cols-2 gap-4").children(
+            NOTES.map((variant) =>
+              Note(h, {
+                variant,
+                title: variant,
+                children: "Something to know.",
+              }).key(variant),
+            ),
           ),
           h.div.class("grid grid-cols-3 gap-4").children(
             TextField(h, {

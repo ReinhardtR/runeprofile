@@ -55,6 +55,29 @@ layer(TestHost.layer(), { buildPerTest: true })("the parts", (it) => {
     }),
   );
 
+  it.effect("lead to the last page, and not to one before the first", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Gallery, {});
+      const link = (label: string) => play.expect(HtmlLocator.label(label));
+      yield* link("Last page").toHaveAttributes({ href: "?page=3" });
+      yield* link("Next page").toHaveAttributes({ href: "?page=2" });
+      yield* link("First page").toHaveAttributes({ "aria-disabled": "true" });
+    }),
+  );
+
+  it.effect("say which one of a few is picked", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Gallery, {});
+      yield* play.click(button("Plum"));
+      yield* play
+        .expect(button("Plum"))
+        .toHaveAttributes({ "aria-pressed": "true" });
+      yield* play
+        .expect(button("Pear"))
+        .toHaveAttributes({ "aria-pressed": "false" });
+    }),
+  );
+
   it.effect("say whether something was copied", () =>
     Effect.gen(function* () {
       const copied = new Array<string>();
