@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "runeprofile-admin",
+  "main": "src/main.ts",
+  "compatibility_date": "2026-07-23",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // The domain behind Cloudflare Access is the only way to reach this worker.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "admin.runeprofile.com", "custom_domain": true }],
+  // Close to the database, like the API.
+  "placement": { "region": "aws:us-east-1" },
+  "observability": { "logs": { "enabled": true } },
+  // The worker checks the login before it gives any file.
+  "assets": { "binding": "ASSETS", "run_worker_first": true },
+  "vars": {
+    // Without these, or with wrong ones, it refuses everyone.
+    "ACCESS_TEAM_DOMAIN": "runeprofile.cloudflareaccess.com",
+    "ACCESS_APP_AUD": "c9d7eebb796275e47c256cad966ef610ffa180da75f96164f720a442fa062005",
+    "ADMIN_EMAIL": "reinhardtrijna@gmail.com",
+    "API_URL": "https://api.runeprofile.com",
+    "DISCORD_CHANNEL_ID": "1265359294921052173",
+  },
+  // AdminRpc in apps/api-next/src/main.ts. It has no URL.
+  "services": [
+    {
+      "binding": "API_ADMIN",
+      "service": "runeprofile-api",
+      "entrypoint": "AdminRpc",
+    },
+  ],
+  // No binding is `remote`: while developing, all of them are on this computer.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "411e7ad012ac4dc99be2e779457e87fb",
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/admin",
+    },
+  ],
+  "r2_buckets": [
+    { "binding": "BUCKET", "bucket_name": "runeprofile-player-models" },
+  ],
+  "kv_namespaces": [
+    { "binding": "KV", "id": "c6de4480edb14f219ff7457341829941" },
+  ],
+}

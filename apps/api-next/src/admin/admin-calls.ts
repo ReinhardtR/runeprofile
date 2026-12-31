@@ -36,7 +36,7 @@ export const make = (
           Effect.flatMap((request) =>
             Admin.use((admin) => use(admin, request)),
           ),
-          Effect.catch(({ message }) => Effect.fail(new NotDone({ message }))),
+          Effect.mapError(({ message }) => new NotDone({ message })),
           Effect.catchDefect((defect) =>
             Effect.andThen(
               Effect.logError("A call of the admin failed", Cause.die(defect)),

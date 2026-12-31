@@ -1,0 +1,45 @@
+import { Schema } from "effect";
+import { Query } from "effect/ui";
+
+import { EditableAccount } from "@runeprofile/contract/admin-rpc";
+import { AccountId } from "@runeprofile/domain/account";
+
+import { Timestamp } from "../api/timestamp.ts";
+
+export const AccountsTag = Query.Tag("accounts");
+
+export const Perk = Schema.Literals([
+  "isEarlySupporter",
+  "hasFreeClanPerks",
+  "isClanEditor",
+]);
+export type Perk = typeof Perk.Type;
+
+/** Who has a name that someone else plays with now. */
+export const Holder = Schema.Struct({
+  username: Schema.String,
+  updatedAt: Timestamp,
+  idleDays: Schema.Finite,
+  isStale: Schema.Boolean,
+});
+export interface Holder extends Schema.Schema.Type<typeof Holder> {}
+
+/** The name they have in the game. Without a holder it is free. */
+export const WantedName = Schema.Struct({
+  name: Schema.String,
+  holder: Schema.NullOr(Holder),
+});
+export interface WantedName extends Schema.Schema.Type<typeof WantedName> {}
+
+export const Account = Schema.Struct({
+  ...EditableAccount.fields,
+  username: Schema.String,
+  id: AccountId,
+  /** Of someone who is banned, and whose profile is hidden. */
+  bannedName: Schema.NullOr(Schema.String),
+  isResyncQueued: Schema.Boolean,
+  perks: Schema.Array(Perk),
+  updatedAt: Timestamp,
+  wantedName: Schema.NullOr(WantedName),
+});
+export interface Account extends Schema.Schema.Type<typeof Account> {}

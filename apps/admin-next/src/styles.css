@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply bg-white text-sm text-zinc-900;
+  }
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+}
+
+@layer components {
+  .bar {
+    @apply flex gap-4 border-b border-zinc-200 px-6 py-3;
+  }
+  .page {
+    @apply mx-auto max-w-6xl p-6;
+  }
+  .stack {
+    @apply flex flex-col gap-4;
+  }
+  .row {
+    @apply flex flex-wrap items-center gap-2;
+  }
+  .title {
+    @apply text-lg font-semibold;
+  }
+  .hint {
+    @apply text-zinc-500;
+  }
+  .error {
+    @apply text-red-700;
+  }
+  .mono {
+    @apply font-mono text-xs text-zinc-500;
+  }
+  .link {
+    @apply text-blue-700 underline-offset-2 hover:underline;
+  }
+  .badge {
+    @apply rounded border border-zinc-300 px-1.5 py-0.5 text-xs whitespace-nowrap;
+  }
+  .note {
+    @apply rounded border border-amber-300 bg-amber-50 p-4;
+  }
+
+  .button {
+    @apply rounded border border-zinc-300 bg-white px-3 py-1.5 whitespace-nowrap hover:bg-zinc-100 disabled:opacity-50;
+  }
+  .button-main {
+    @apply border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700;
+  }
+  .button-danger {
+    @apply border-red-700 bg-red-700 text-white hover:bg-red-800;
+  }
+
+  .field {
+    @apply flex flex-col gap-1;
+  }
+  .input {
+    @apply w-full rounded border border-zinc-300 bg-white px-3 py-1.5 text-left;
+  }
+  .field[data-invalid] .input {
+    @apply border-red-700;
+  }
+  .switch {
+    @apply h-5 w-9 shrink-0 rounded-full bg-zinc-300 p-0.5;
+  }
+  .switch[data-checked] {
+    @apply bg-green-700;
+  }
+  .switch-thumb {
+    @apply block size-4 rounded-full bg-white transition-transform;
+  }
+  .switch-thumb[data-checked] {
+    @apply translate-x-4;
+  }
+  .checkbox {
+    @apply flex size-4 items-center justify-center rounded border border-zinc-400;
+  }
+  .checkbox[data-checked],
+  .checkbox[data-indeterminate] {
+    @apply border-zinc-900 bg-zinc-900 text-xs text-white;
+  }
+
+  .table {
+    @apply w-full border-collapse;
+  }
+  .table[aria-busy="true"] {
+    @apply opacity-60;
+  }
+  .table th {
+    @apply border-b border-zinc-300 px-2 py-2 text-left font-medium text-zinc-500;
+  }
+  .table td {
+    @apply border-b border-zinc-200 px-2 py-2 align-top;
+  }
+
+  .backdrop {
+    @apply fixed inset-0 bg-black/40;
+  }
+  .viewport {
+    @apply fixed inset-0 grid place-items-center overflow-y-auto p-6;
+  }
+  .popup {
+    @apply flex w-full max-w-lg flex-col gap-3 rounded-lg bg-white p-6 shadow-xl;
+  }
+  .options {
+    @apply max-h-80 min-w-(--anchor-width) overflow-y-auto rounded border border-zinc-300 bg-white p-1 shadow-lg;
+  }
+  .option {
+    @apply cursor-pointer rounded px-2 py-1.5 data-highlighted:bg-zinc-100 data-selected:font-semibold;
+  }
+  .toasts {
+    @apply fixed inset-auto right-4 bottom-4 flex w-96 flex-col gap-2;
+  }
+  .toast {
+    @apply flex flex-col rounded border border-zinc-300 bg-white p-3 pr-8 shadow-lg data-[type=error]:border-red-700;
+  }
+  .toast button {
+    @apply absolute top-2 right-3;
+  }
+}
