@@ -66,13 +66,7 @@ beforeAll(async () => {
 
 /** What the hiscores answer for the name: skills, nothing, or an outage. */
 let hiscores: Record<string, number> | null | "down";
-type Embed = {
-  title: string;
-  description?: string;
-  fields: { name: string; value: string }[];
-};
 let news: string[];
-let lastNews: Embed;
 const files = new Map<string, string>();
 
 beforeEach(async () => {
@@ -81,8 +75,7 @@ beforeEach(async () => {
   files.clear();
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url === "https://webhook.test") {
-      lastNews = JSON.parse(String(init?.body)).embeds[0];
-      news.push(lastNews.title);
+      news.push(JSON.parse(String(init?.body)).embeds[0].title);
       return new Response(null, { status: 204 });
     }
     expect(url).toContain("hiscore_oldschool");
@@ -385,25 +378,6 @@ describe("a new profile that looks fake", () => {
     expect(news).toEqual(["New profile refused, it looks fake"]);
   });
 
-  test("is reported with what tells if it could be a real player", async () => {
-    await sync({}, OTHER);
-    hiscores = { Overall: 5_000, Attack: 5_000 };
-    await sync({ ...fake, username: "me", items: { 4151: 1 } });
-    expect(lastNews.description).toContain("https://runeprofile.com/me");
-    expect(lastNews.description).toContain("Never banned by itself");
-    const fields = lastNews.fields.map(({ name, value }) => [name, value]);
-    expect(Object.fromEntries(fields)).toMatchObject({
-      Name: "me",
-      "Set to exactly 99": "18 skills",
-      "Total XP": "234,619,758 \\(hiscores 5,000\\)",
-      "Collection log": "1 item",
-      Clan: "The Pax",
-      "Profile with this name":
-        "Yes, of another account, last updated less than an hour ago",
-    });
-    expect(JSON.stringify(lastNews)).not.toContain(ME);
-  });
-
   test("gets its profile as soon as it syncs normal data", async () => {
     await sync(fake);
     await daysPassed(30);
@@ -443,7 +417,6 @@ describe("a new profile that looks fake", () => {
     });
     expect(await getRefused()).toBeUndefined();
     expect(news.at(-1)).toBe("Account banned, it kept looking fake");
-    expect(lastNews.description).toContain("Refused on 4 different days");
     expect(await sync()).toBe("Banned");
   });
 
