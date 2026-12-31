@@ -17,7 +17,7 @@ export const make = Effect.gen(function* () {
       execute: () => sql`
         select
           account_id, bans.username, reason, note, is_automatic, bans.created_at,
-          accounts.id is not null as has_profile
+          accounts.username as hidden_as
         from bans left join accounts on accounts.id = account_id
         order by bans.created_at desc, bans.username
       `,

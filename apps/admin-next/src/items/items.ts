@@ -71,7 +71,7 @@ export class Items extends Context.Service<
             selection.itemIds,
             quantity === 0
               ? queries.remove(selection)
-              : queries.setQuantities({ ...selection, quantities: [quantity] }),
+              : queries.setQuantity({ accountId, itemId, quantity }),
           );
         }),
 

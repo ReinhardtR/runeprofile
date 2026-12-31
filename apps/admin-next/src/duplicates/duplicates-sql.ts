@@ -6,34 +6,68 @@ import { AccountId } from "@runeprofile/domain/account";
 import { SavedActivity } from "../activities/activities-api.ts";
 import { DuplicatesAccount, RECENT_DAYS } from "./duplicates-api.ts";
 
+export const PLAYERS_PER_STEP = 500;
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  /** Player by player, as only that has an index for the time. */
-  const find = flow(
+  const isRecent = (time: string) =>
+    sql`${sql(time)} > now() - make_interval(days => ${RECENT_DAYS})`;
+
+  /** What they did lately was saved when they synced lately. */
+  const listNext = flow(
     SqlSchema.findAll({
-      Request: Schema.Struct({ isRecent: Schema.Boolean }),
+      Request: Schema.NullOr(AccountId),
+      Result: Schema.Struct({ id: AccountId, isRecent: Schema.Boolean }),
+      execute: (after) => sql`
+        select id, ${isRecent("updated_at")} as is_recent from accounts
+        where id > ${after ?? ""}
+        order by id
+        limit ${PLAYERS_PER_STEP}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const findAmong = flow(
+    SqlSchema.findAll({
+      Request: Schema.Array(AccountId),
       Result: DuplicatesAccount,
-      execute: ({ isRecent }) => sql`
+      execute: (accountIds) => sql`
         select
-          accounts.id as account_id, username, account_type,
-          sum(times - 1)::int as extra,
-          max(latest) as latest_at
+          accounts.id as account_id, accounts.username, account_type,
+          bans.username as banned_name,
+          array_agg(activity.id order by activity.created_at, activity.id)
+            as extra_ids,
+          max(activity.created_at) as latest_at
         from accounts
+        left join bans on bans.account_id = accounts.id
         cross join lateral (
-          select count(*) as times, max(created_at) as latest from activities
+          select id, created_at, row_number() over (
+            partition by type, data::jsonb
+            order by created_at, id collate "C"
+          ) as place
+          from activities
           where account_id = accounts.id
             and type <> 'valuable_drop'
-            and created_at > case
-              when ${isRecent} then now() - make_interval(days => ${RECENT_DAYS})
-              else '-infinity'
-            end
-          group by type, data::jsonb
-          having count(*) > 1
-        ) as same
-        group by accounts.id
-        order by extra desc, username
-        limit 100
+            and ${isRecent("created_at")}
+        ) as activity
+        where accounts.id = any(${accountIds}::text[]) and place > 1
+        group by accounts.id, bans.username
+        order by accounts.id
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** Counting them reads all of them. */
+  const estimate = flow(
+    SqlSchema.findOne({
+      Request: Schema.Void,
+      Result: Schema.Struct({ total: Schema.Finite }),
+      execute: () => sql`
+        select greatest(reltuples, 0)::int as total from pg_class
+        where oid = 'accounts'::regclass
       `,
     }),
     Effect.orDie,
@@ -59,5 +93,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { find, list };
+  return { listNext, findAmong, estimate, list };
 });

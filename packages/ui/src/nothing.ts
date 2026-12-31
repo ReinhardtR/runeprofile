@@ -4,7 +4,7 @@ import type { Html } from "effect/ui/html";
 import { InboxIcon, LoaderIcon, WarningIcon } from "./icons.ts";
 
 const boxClass =
-  "flex flex-col items-center justify-center gap-2.5 px-4 py-10 text-center";
+  "flex flex-col items-center justify-center gap-2 px-4 py-10 text-center";
 const iconClass = "size-6.5 text-faint-foreground";
 
 /** In place of a list without anything in it. */

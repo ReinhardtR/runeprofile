@@ -9,6 +9,7 @@ import { TOKEN_HEADER } from "../access/check-access.ts";
 import { changesOf } from "../testing/changes.ts";
 import { accountIdOf, insertAccount, uuid } from "../testing/rows.ts";
 import { SITE, type Worker, withWorker } from "../testing/worker.ts";
+import type { SeenPage } from "./clan-pages-api.ts";
 
 const [ALICE, BOB] = [accountIdOf("Alice"), accountIdOf("Bob")];
 
@@ -100,6 +101,23 @@ describe("clan pages", () => {
     ),
   );
 
+  it.live("say who is banned by the name they had", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        yield* insertPages;
+        yield* insert("bans", {
+          accountId: ALICE,
+          username: "Ex Alice",
+          reason: "abuse",
+        });
+        const bob = yield* pageOf(client, "Bob");
+        assert.deepInclude(bob, { bannedName: null, replaces: "Ex Alice" });
+        const alice = yield* pageOf(client, "Alice");
+        assert.strictEqual(alice.bannedName, "Ex Alice");
+      }),
+    ),
+  );
+
   it.live("are approved in the place of another version", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
@@ -165,9 +183,21 @@ describe("clan pages", () => {
         for (const name of ["alice.png", "alice.jpg", "bob.png"]) {
           outside.files.set(`clan-images/${name}`, "image");
         }
-        const seen = yield* pageOf(client, "Bob");
+        const seen = yield* pageOf(client, "Alice");
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          update clan_pages set updated_at = updated_at + interval '1 second'
+          where account_id = ${ALICE}
+        `;
+        const block = (payload: SeenPage) =>
+          client.clanPages.block({ payload });
+        const late = yield* changesOf(Effect.flip(block(seen)));
+        assert.include(late.result.message, "Nothing was done.");
+        assert.deepStrictEqual(late.changes, {});
+        assert.strictEqual(outside.files.size, 3);
+
         const { changes } = yield* changesOf(
-          client.clanPages.block({ payload: { accountId: ALICE } }),
+          block(yield* pageOf(client, "Alice")),
         );
         const { clan_pages, ...others } = changes;
         assert.deepStrictEqual(others, {});
@@ -192,15 +222,10 @@ describe("clan pages", () => {
           Effect.all([
             Effect.flip(unblock(BOB)),
             Effect.flip(unblock(accountIdOf("nobody"))),
-            Effect.flip(
-              client.clanPages.block({
-                payload: { accountId: accountIdOf("nobody") },
-              }),
-            ),
+            Effect.flip(block({ ...seen, accountId: accountIdOf("nobody") })),
           ]),
         );
         assert.deepStrictEqual(none, {});
-        assert.strictEqual(seen.status, "pending");
       }),
     ),
   );

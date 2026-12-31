@@ -16,7 +16,7 @@ export const SwitchField = <M>(
     onToggle: ({ checked }) => options.onToggle(checked),
     view: (parts) =>
       h.label
-        .class("flex items-start gap-2.5")
+        .class("flex items-start gap-3")
         .children(
           parts
             .root(

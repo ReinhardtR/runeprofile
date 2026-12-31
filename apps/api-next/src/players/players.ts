@@ -8,6 +8,8 @@ import type { Progress } from "@runeprofile/domain/progress";
 
 import { removeClanImages } from "../clans/clan-images.ts";
 import { Models } from "../models/models.ts";
+import { PlayerPictures } from "../models/player-pictures.ts";
+import { ShareImages } from "../models/share-images.ts";
 import { runInBackground } from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
 import { Kv } from "../platform/kv.ts";
@@ -48,8 +50,11 @@ export class Players extends Context.Service<
       id: AccountId,
       page: string,
     ) => Effect.Effect<void, Banned | AccountNotFound>;
-    /** Everything we have of them. */
-    readonly remove: (id: AccountId) => Effect.Effect<void, AccountNotFound>;
+    /**
+     * Everything we have of them, but the channels that follow them: they can
+     * come back. Gives the name that is free now.
+     */
+    readonly remove: (id: AccountId) => Effect.Effect<string, AccountNotFound>;
   }
 >()("runeprofile/Players") {
   static readonly layer = Layer.effect(
@@ -58,6 +63,8 @@ export class Players extends Context.Service<
       const transaction = yield* Transactions.make;
       const queries = yield* PlayersSql.make;
       const models = yield* Models;
+      const playerPictures = yield* PlayerPictures;
+      const shareImages = yield* ShareImages;
       const bucket = yield* Bucket;
       const kv = yield* Kv;
 
@@ -107,6 +114,10 @@ export class Players extends Context.Service<
           }),
         );
 
+        yield* Effect.ignoreCause(playerPictures.remove(username), {
+          log: "Error",
+          message: "Removing pictures failed",
+        });
         yield* Effect.ignore(models.remove(username), {
           log: "Error",
           message: "Removing models failed",
@@ -117,6 +128,8 @@ export class Players extends Context.Service<
           "Forgetting an item discrepancy",
           forgetDiscrepancy(kv, id),
         );
+        yield* shareImages.purge(username);
+        return username;
       });
 
       return Players.of({

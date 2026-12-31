@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Struct } from "effect";
+import { Effect, Option, Struct } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
@@ -13,6 +13,7 @@ import { changesOf } from "../testing/changes.ts";
 import { accountIdOf, insertAccount, uuid } from "../testing/rows.ts";
 import { type Worker, withWorker } from "../testing/worker.ts";
 import type { Account } from "./account.ts";
+import * as AccountsSql from "./accounts-sql.ts";
 
 const [ALICE, BOB] = [accountIdOf("Alice"), accountIdOf("Bob")];
 
@@ -109,6 +110,36 @@ describe("finding accounts", () => {
     ),
   );
 
+  it.live("doesn't read everybody to find one", () =>
+    withWorker(() =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const queries = yield* AccountsSql.make;
+        const read = sql<{ rows: number }>`
+          select seq_tup_read::int as rows from pg_stat_xact_user_tables
+          where relname = 'accounts'
+        `.pipe(Effect.map(([accounts]) => accounts?.rows));
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            yield* insertAccount("Alice");
+            yield* sql`
+              insert into accounts
+              select (jsonb_populate_record(accounts, jsonb_build_object(
+                'id', md5(n::text), 'username', 'Example ' || n
+              ))).*
+              from accounts, generate_series(1, 5000) as n
+            `;
+            yield* sql`analyze accounts`;
+            const before = yield* read;
+            const found = yield* queries.find("example 7");
+            assert.strictEqual(Option.getOrThrow(found).username, "Example 7");
+            assert.strictEqual(yield* read, before);
+          }),
+        );
+      }),
+    ),
+  );
+
   it.live("gives at most 25", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
@@ -150,7 +181,8 @@ describe("finding accounts", () => {
           clanIcon: 1,
           clanTitle: "Member",
           groupName: null,
-          isResyncQueued: true,
+          isResyncQueued: false,
+          isLogQuiet: true,
           perks: ["isClanEditor"],
           support: {
             cosmetics: { nameEffect: "gold" },
@@ -246,7 +278,10 @@ describe("changing an account", () => {
         ]);
         assert.isTrue((yield* find(client, "Alice")).isResyncQueued);
         yield* set(false);
-        assert.isFalse((yield* find(client, "Alice")).isResyncQueued);
+        const alice = yield* find(client, "Alice");
+        assert.isFalse(alice.isResyncQueued);
+        // Items can have been deleted, and would be posted as new.
+        assert.isTrue(alice.isLogQuiet);
         assert.isFalse((yield* find(client, "Bob")).isResyncQueued);
       }),
     ),
@@ -379,10 +414,16 @@ describe("deleting an account", () => {
         yield* insertEverything("Alice", 1);
         outside.losesAnswers = true;
         const lost = yield* Effect.flip(remove(client));
-        assert.deepInclude(lost, { message: "Network connection lost." });
+        assert.deepInclude(lost, {
+          _tag: "MaybeDone",
+          message: "Network connection lost.",
+        });
         outside.losesAnswers = false;
         const again = yield* Effect.flip(remove(client));
-        assert.deepInclude(again, { message: "Account not found." });
+        assert.deepInclude(again, {
+          _tag: "NotDone",
+          message: "Account not found.",
+        });
         assert.deepStrictEqual(yield* usernames, {});
       }),
     ),
@@ -465,7 +506,8 @@ describe("giving a name", () => {
         yield* insertClaim;
         const seen = yield* find(client, "Alice");
         outside.losesAnswers = true;
-        yield* Effect.flip(give(client, seen));
+        const lost = yield* Effect.flip(give(client, seen));
+        assert.strictEqual(lost._tag, "MaybeDone");
         outside.losesAnswers = false;
         const names = yield* usernames;
         assert.strictEqual(names[ALICE], "Bob");

@@ -2,6 +2,8 @@ import { Array, Option, Order, Schema } from "effect";
 
 import type { SavedActivity } from "../activities/activities-api.ts";
 
+type Activities = ReadonlyArray<SavedActivity>;
+
 /** Private servers give all of these at once. */
 const SKILLS_99 = [
   "Attack",
@@ -15,9 +17,9 @@ const SKILLS_99 = [
   "Strength",
 ];
 
-const oldestFirst = Order.mapInput(
-  Order.String,
-  ({ createdAt }: SavedActivity) => createdAt,
+const oldestFirst = Order.combine(
+  Order.mapInput(Order.String, ({ createdAt }: SavedActivity) => createdAt),
+  Order.mapInput(Order.String, ({ id }: SavedActivity) => id),
 );
 
 const isObject = Schema.is(Schema.Record(Schema.String, Schema.Json));
@@ -43,20 +45,35 @@ const read99 = Schema.decodeUnknownOption(
 
 const dayOf = ({ createdAt }: SavedActivity) => createdAt.slice(0, 10);
 
-/** All but the oldest of the same, and those that can't be true. */
-export const markDuplicates = (
-  activities: ReadonlyArray<SavedActivity>,
-): ReadonlyArray<string> => {
-  const repeated = Object.values(
+/** All but the oldest of the same. */
+export const repeatedIn = (activities: Activities): ReadonlyArray<string> =>
+  Object.values(
     Array.groupBy(Array.sort(activities, oldestFirst), contentOf),
-  ).flatMap((same) => same.slice(1));
-  const maxedInADay = Object.values(
+  ).flatMap((same) => same.slice(1).map(({ id }) => id));
+
+const allNineInADay = (activities: Activities): Activities =>
+  Object.values(
     Array.groupBy(
       activities.filter((activity) => Option.isSome(read99(activity))),
       dayOf,
     ),
-  ).filter(
-    (day) => Array.dedupe(day.map(contentOf)).length === SKILLS_99.length,
-  );
-  return Array.dedupe([...repeated, ...maxedInADay.flat()].map(({ id }) => id));
-};
+  )
+    .filter(
+      (day) => Array.dedupe(day.map(contentOf)).length === SKILLS_99.length,
+    )
+    .flat();
+
+/** Why a person has to look at it. A real player can do these too. */
+export const signsOfPrivateServer = (activities: Activities): string | null =>
+  activities.some(({ type }) => type === "maxed")
+    ? "was maxed"
+    : allNineInADay(activities).length > 0
+      ? "got nine 99s in a day"
+      : null;
+
+/** What is there again, and what can't be true if it is a private server. */
+export const markDuplicates = (activities: Activities): ReadonlyArray<string> =>
+  Array.dedupe([
+    ...repeatedIn(activities),
+    ...allNineInADay(activities).map(({ id }) => id),
+  ]);

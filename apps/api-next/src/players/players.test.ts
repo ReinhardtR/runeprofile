@@ -13,6 +13,13 @@ import { Players } from "./players.ts";
 const onOwnDatabase = Effect.provide(TestLayer);
 const OTHER = accountIdOf("other");
 
+const filesOf = (name: string, logo: string) => [
+  name,
+  `clan-images/${logo}`,
+  `player-pictures/1/face/etag of ${name}`,
+  `player-pictures/1/portrait/etag of ${name}`,
+];
+
 describe("a player", () => {
   it.effect("goes away with all that we have of them", () =>
     Effect.gen(function* () {
@@ -37,7 +44,13 @@ describe("a player", () => {
           clanName: username,
           logo,
         });
-        for (const file of [username.toLowerCase(), `clan-images/${logo}`]) {
+        yield* insert("discord_watches", {
+          id: username,
+          channelId: "1",
+          targetType: "player",
+          targetId: id,
+        });
+        for (const file of filesOf(username.toLowerCase(), logo)) {
           files.set(file, "file");
         }
         kv.set(`item-discrepancy:${id}`, "{}");
@@ -58,7 +71,9 @@ describe("a player", () => {
       assert.deepStrictEqual(yield* sql`select username from accounts`, [
         { username: "Other" },
       ]);
-      assert.deepStrictEqual([...files.keys()], ["other", "clan-images/b.png"]);
+      assert.deepStrictEqual([...files.keys()], filesOf("other", "b.png"));
+      // They can come back, and are followed again then.
+      assert.lengthOf(yield* sql`select from discord_watches`, 2);
       assert.deepStrictEqual([...kv.keys()].sort(), [
         `diff:${OTHER}`,
         `item-discrepancy:${OTHER}`,

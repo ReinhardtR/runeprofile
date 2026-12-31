@@ -13,7 +13,7 @@ import { ModalForm } from "@runeprofile/ui/modal-form";
 import { SwitchField } from "@runeprofile/ui/switch-field";
 import { failed, succeeded } from "@runeprofile/ui/toasts";
 
-import { messageOf } from "../api/api-error.ts";
+import { whatFailed } from "../api/api-error.ts";
 import { Loaded } from "../components/loaded.ts";
 import { ChannelOption } from "./channel-option.ts";
 import { ListResendChannels, ResendActivities } from "./queries.ts";
@@ -24,7 +24,7 @@ const Message = UiSchema.TaggedEnum({
   ToggledFilters: { ignoreFilters: Schema.Boolean },
   Submitted: { channelId: Schema.String },
   Answered: { result: ResendResult },
-  Failed: { reason: Schema.String },
+  Failed: { title: Schema.String, reason: Schema.String },
   RequestedClose: {},
 });
 
@@ -68,7 +68,13 @@ export const ResendDialog = Html.component({
               Command.match({
                 onSuccess: (result) => Message.Answered({ result }),
                 onFailure: (failure) =>
-                  Message.Failed({ reason: messageOf(failure) }),
+                  Message.Failed(
+                    whatFailed(failure, {
+                      failed: "Could not send",
+                      unsure: "It may have been sent",
+                      look: "Look in the channel before you send it again.",
+                    }),
+                  ),
               }),
             ),
           ),
@@ -81,11 +87,8 @@ export const ResendDialog = Html.component({
             failed("Not everything was sent", message),
           );
     },
-    Failed: ($, { reason }) =>
-      $.evolve({ isBusy: false }).send(
-        ToastProvider,
-        failed("Could not send", reason),
-      ),
+    Failed: ($, { reason, title }) =>
+      $.evolve({ isBusy: false }).send(ToastProvider, failed(title, reason)),
     RequestedClose: ($) => $.emit(Events.Closed()),
   },
   view: (h, { ignoreFilters, isBusy, picked }) => {

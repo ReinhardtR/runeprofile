@@ -5,6 +5,7 @@ import { AccountUpdate } from "@runeprofile/contract/admin-rpc";
 import { AccountNotFound } from "@runeprofile/contract/site/errors";
 import { AccountId } from "@runeprofile/domain/account";
 
+import { MaybeDone } from "../api/maybe-done.ts";
 import { NotDone } from "../api/not-done.ts";
 import { Account, Holder, Perk, WantedName } from "./account.ts";
 
@@ -25,12 +26,12 @@ export class AccountsApi extends HttpApiGroup.make("accounts")
     HttpApiEndpoint.post("update", "/update", {
       payload: AccountUpdate,
       success,
-      error: NotDone,
+      error: [NotDone, MaybeDone],
     }),
     HttpApiEndpoint.post("remove", "/remove", {
       payload: Schema.Struct({ accountId: AccountId }),
       success,
-      error: NotDone,
+      error: [NotDone, MaybeDone],
     }),
     HttpApiEndpoint.post("setResync", "/set-resync", {
       payload: Schema.Struct({
@@ -65,7 +66,7 @@ export class AccountsApi extends HttpApiGroup.make("accounts")
         })),
       }),
       success,
-      error: NotDone,
+      error: [NotDone, MaybeDone],
     }),
     HttpApiEndpoint.post("clearName", "/clear-name", {
       payload: Schema.Struct({ accountId: AccountId, name: Schema.String }),

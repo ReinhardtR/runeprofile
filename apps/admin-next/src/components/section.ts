@@ -22,16 +22,18 @@ export const Section = <
     .class("flex flex-col gap-4")
     .children(
       h.header
-        .class("flex items-end justify-between gap-4")
+        .class(
+          "flex items-end justify-between gap-4 max-md:flex-col max-md:items-start",
+        )
         .children(
           h.div(
             h.h1
-              .class("flex items-baseline gap-2.5 text-heading")
+              .class("flex items-baseline gap-2 text-heading")
               .children(
                 options.title,
                 h.span
                   .class(
-                    "text-base font-medium tracking-normal text-faint-foreground tabular-nums",
+                    "text-title font-medium tracking-normal text-faint-foreground tabular-nums",
                   )
                   .children(options.count !== null && `${options.count}`),
               ),
@@ -40,7 +42,7 @@ export const Section = <
               .children(options.hint),
           ),
           h.div
-            .class("flex shrink-0 items-center gap-2")
+            .class("flex shrink-0 flex-wrap items-center gap-2")
             .children(options.actions),
         ),
       options.children,

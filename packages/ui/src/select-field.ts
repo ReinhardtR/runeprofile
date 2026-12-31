@@ -37,7 +37,7 @@ export const SelectField = Html.component({
   view: (h, { isOpen }) => {
     const { isLabelHidden, items, label, value } = h.props;
     return Select(h, {
-      props: { open: isOpen, value, items },
+      props: { open: isOpen, value, items, sideOffset: 4 },
       onEmit: {
         RequestedOpen: () => Message.RequestedOpen({ isOpen: true }),
         RequestedClose: () => Message.RequestedOpen({ isOpen: false }),

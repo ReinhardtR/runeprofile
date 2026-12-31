@@ -6,16 +6,6 @@ import { AccountId } from "@runeprofile/domain/account";
 import { Timestamp } from "../api/timestamp.ts";
 import { ItemId } from "../items/items-api.ts";
 
-const ItemActivity = Schema.Struct({
-  id: Schema.String,
-  type: Schema.Literals(["new_item_obtained", "pet_obtained"]),
-  itemId: ItemId,
-  /** Of a pet. Old ones don't say, and are a first one. */
-  count: Schema.Finite,
-  createdAt: Timestamp,
-});
-export interface ItemActivity extends Schema.Schema.Type<typeof ItemActivity> {}
-
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
@@ -26,13 +16,17 @@ export const make = Effect.gen(function* () {
         accountId: AccountId,
         itemIds: Schema.Array(ItemId),
       }),
-      Result: ItemActivity,
+      Result: Schema.Struct({
+        id: Schema.String,
+        type: Schema.Literals(["new_item_obtained", "pet_obtained"]),
+        itemId: ItemId,
+        createdAt: Timestamp,
+      }),
       execute: ({ accountId, itemIds }) => sql`
         select
           id,
           type,
           (data->>'itemId')::int as item_id,
-          coalesce((data->>'count')::int, 1) as count,
           created_at
         from activities
         where account_id = ${accountId}

@@ -27,7 +27,7 @@ export const NewestItems = <M>(
           .attr("href", href)
           .children(`All ${withCommas(items.length)}`),
       ),
-      h.ul.class("flex flex-wrap gap-1.5").children(
+      h.ul.class("flex flex-wrap gap-2").children(
         items.slice(0, MOST).map(({ id, quantity }) => {
           const name = `${itemName(id)}${quantity > 1 ? ` × ${withCommas(quantity)}` : ""}`;
           return h.li

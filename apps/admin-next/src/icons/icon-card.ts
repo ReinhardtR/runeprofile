@@ -26,7 +26,7 @@ export const IconCard = <M>(
   return h.li
     .key(icon.name)
     .class(
-      "flex w-min flex-col items-center justify-between gap-1.5 rounded-box border bg-card p-2",
+      "flex w-min flex-col items-center justify-between gap-2 rounded-box border bg-card p-2",
     )
     .children(
       h.button

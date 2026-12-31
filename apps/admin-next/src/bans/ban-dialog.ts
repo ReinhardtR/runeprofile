@@ -12,7 +12,7 @@ import { SwitchField } from "@runeprofile/ui/switch-field";
 import { TextField } from "@runeprofile/ui/text-field";
 import { failed, succeeded } from "@runeprofile/ui/toasts";
 
-import { messageOf } from "../api/api-error.ts";
+import { whatFailed } from "../api/api-error.ts";
 import { BanAccount } from "./queries.ts";
 
 const REASONS = Struct.keys(BAN_REASONS).map((value) => ({
@@ -26,7 +26,7 @@ const Message = UiSchema.TaggedEnum({
   ToggledDeletesProfile: { deletesProfile: Schema.Boolean },
   Submitted: {},
   Succeeded: {},
-  Failed: { reason: Schema.String },
+  Failed: { title: Schema.String, reason: Schema.String },
   RequestedClose: {},
 });
 
@@ -71,12 +71,19 @@ export const BanDialog = Html.component({
             reason,
             note: note.trim() === "" ? null : note.trim(),
             deletesProfile,
+            ...(!$.props.hasProfile && { expectsNoProfile: true }),
           },
         }).pipe(
           Command.match({
             onSuccess: () => Message.Succeeded(),
             onFailure: (failure) =>
-              Message.Failed({ reason: messageOf(failure) }),
+              Message.Failed(
+                whatFailed(failure, {
+                  failed: `Could not ban ${$.props.username}`,
+                  unsure: `${$.props.username} may be banned`,
+                  look: "Look in the list of bans before you try again.",
+                }),
+              ),
           }),
         ),
       );
@@ -86,11 +93,8 @@ export const BanDialog = Html.component({
         ToastProvider,
         succeeded(`${$.props.username} is banned`),
       ),
-    Failed: ($, { reason }) =>
-      $.evolve({ isBusy: false }).send(
-        ToastProvider,
-        failed(`Could not ban ${$.props.username}`, reason),
-      ),
+    Failed: ($, { reason, title }) =>
+      $.evolve({ isBusy: false }).send(ToastProvider, failed(title, reason)),
     RequestedClose: ($) => $.emit(Events.Closed()),
   },
   view: (h, { deletesProfile, isBusy, note, reason }) => {

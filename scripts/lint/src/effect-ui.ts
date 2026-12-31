@@ -75,13 +75,21 @@ export const hasSpread = (node: ESTree.ObjectExpression) =>
 /** `Card` and options, of `Card(h, { … })`: a component or a view function. */
 export const viewCall = (node: Node) => {
   if (node.type !== "CallExpression") return undefined;
-  const { callee } = node;
   const [h, options] = node.arguments;
   if (h?.type !== "Identifier" || h.name !== "h") return undefined;
-  if (callee.type !== "Identifier" || !/^[A-Z]/.test(callee.name)) {
-    return undefined;
-  }
-  return { name: callee.name, options };
+  const name = nameOfCallee(node.callee);
+  return name !== undefined && /^[A-Z]/.test(name)
+    ? { name, options }
+    : undefined;
+};
+
+/** `Card`, or `CARDS` when it is one of several: `CARDS[kind]`. */
+const nameOfCallee = (callee: Node) => {
+  const at =
+    callee.type === "MemberExpression" && callee.computed
+      ? callee.object
+      : callee;
+  return at.type === "Identifier" ? at.name : undefined;
 };
 
 /** A component gets its props or its drawing by name. */

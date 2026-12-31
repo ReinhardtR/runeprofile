@@ -6,14 +6,11 @@ import {
   NameGrant,
   NewBan,
   Resend,
+  UNEXPECTED,
 } from "@runeprofile/contract/admin-rpc";
 import { AccountId } from "@runeprofile/domain/account";
 
 import { Admin, NotDone } from "./admin.ts";
-
-const UNEXPECTED = new NotDone({
-  message: "Something unexpected went wrong. The log says what.",
-});
 
 /** Only an `Error` of the language itself keeps its message between workers. */
 const withMessage = ({ message }: Error) => Promise.reject(new Error(message));
@@ -40,7 +37,7 @@ export const make = (
           Effect.catchDefect((defect) =>
             Effect.andThen(
               Effect.logError("A call of the admin failed", Cause.die(defect)),
-              Effect.fail(UNEXPECTED),
+              Effect.fail(new NotDone({ message: UNEXPECTED })),
             ),
           ),
         ),

@@ -4,7 +4,8 @@ import { CLAN_LINKS, CLAN_LINK_KINDS } from "@runeprofile/runescape/clan-page";
 import { boxClass } from "@runeprofile/ui/box";
 import { linkClass } from "@runeprofile/ui/button";
 import { Facts } from "@runeprofile/ui/facts";
-import { WarningIcon } from "@runeprofile/ui/icons";
+import { Note } from "@runeprofile/ui/note";
+import { plural } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
@@ -68,13 +69,15 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
   const { accountId, clanName, memberCount, status, updatedAt } = page;
   const seen = { accountId, clanName, updatedAt };
   const notices = noticesOf(page);
-  return h.div.class("flex flex-col gap-4.5").children(
-    h.div
-      .class("flex gap-3")
-      .children(
-        Picture(h, { file: page.logo, label: "logo", size: "size-28" }),
-        Picture(h, { file: page.banner, label: "banner", size: "h-28 grow" }),
-      ),
+  return h.div.class("flex flex-col gap-4").children(
+    h.div.class("flex gap-3").children(
+      Picture(h, { file: page.logo, label: "logo", size: "size-28" }),
+      Picture(h, {
+        file: page.banner,
+        label: "banner",
+        size: "h-28 min-w-0 grow",
+      }),
+    ),
     Facts(h, [
       [
         "From",
@@ -82,23 +85,16 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
           .class("flex flex-wrap items-center gap-x-2")
           .children(Person(h, page), TimeAgo(h, updatedAt)),
       ],
-      ["Clan", `${memberCount} ${memberCount === 1 ? "member" : "members"}`],
+      ["Clan", plural(memberCount, "member")],
       ["Support", supportText(page)],
       ...linksOf(h, page),
     ]),
     notices.length > 0 &&
-      h.div
-        .key("notices")
-        .class(
-          "flex items-start gap-3 rounded-box border border-warning/30 bg-warning/10 px-4 py-3",
-        )
-        .children(
-          WarningIcon(h).class("mt-0.5 size-4 shrink-0 text-warning"),
-          h.div.children(
-            notices.map((notice) => h.p.key(notice).children(notice)),
-          ),
-        ),
-    h.div.class("flex items-center gap-2").children(
+      Note(h, {
+        variant: "warning",
+        children: notices.map((notice) => h.p.key(notice).children(notice)),
+      }).key("notices"),
+    h.div.class("flex flex-wrap items-center gap-2").children(
       status === "pending" &&
         ApproveButton(h, { key: `approve ${accountId}`, props: seen }),
       status === "blocked"
@@ -118,7 +114,7 @@ export const SentPageBox = <M>(h: Html.H<M>, page: SentPage) => {
     .key(accountId)
     .class(boxClass, "flex flex-col gap-4")
     .children(
-      h.h2.class("flex items-center gap-2.5 text-title").children(
+      h.h2.class("flex items-center gap-2 text-title").children(
         h.a
           .class("underline-offset-4 hover:underline")
           .attr("href", AppRoute.Clan.href({ params: { name: clanName } }))

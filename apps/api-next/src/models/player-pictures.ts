@@ -9,7 +9,7 @@ import {
 
 import { DEFAULT_MODEL } from "../discord/cards/draw.ts";
 import { runInBackground } from "../platform/background.ts";
-import { Bucket } from "../platform/bucket.ts";
+import { Bucket, type BucketError } from "../platform/bucket.ts";
 import { playerKey } from "./models.ts";
 
 /** Twice as large as the website shows them. */
@@ -73,6 +73,8 @@ export class PlayerPictures extends Context.Service<
     ) => Effect.Effect<HttpServerResponse.HttpServerResponse>;
     /** All of them, for a new model, so nobody who looks has to wait. */
     readonly drawAll: (username: string) => Effect.Effect<void>;
+    /** Before their model is removed: only that says which ones are theirs. */
+    readonly remove: (username: string) => Effect.Effect<void, BucketError>;
   }
 >()("runeprofile/PlayerPictures") {
   static readonly layer = Layer.effect(
@@ -183,7 +185,16 @@ export class PlayerPictures extends Context.Service<
       const drawAll = (username: string) =>
         Effect.asVoid(draw(username, Struct.keys(PICTURES)));
 
-      return PlayerPictures.of({ serve, drawAll });
+      const remove = Effect.fn("PlayerPictures.remove")(function* (
+        username: string,
+      ) {
+        const model = yield* bucket.head(playerKey(username));
+        if (Option.isNone(model)) return;
+        const { etag } = model.value;
+        yield* bucket.remove([keyOf("face", etag), keyOf("portrait", etag)]);
+      });
+
+      return PlayerPictures.of({ serve, drawAll, remove });
     }),
   );
 }

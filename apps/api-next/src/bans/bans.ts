@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option } from "effect";
+import { Context, Effect, Layer, Option, Schema } from "effect";
 
 import { AccountNotFound } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
@@ -17,12 +17,19 @@ import { Players } from "../players/players.ts";
 import { forgetProgress } from "../syncs/progress-cache.ts";
 import * as BansSql from "./bans-sql.ts";
 
+/** They got a profile, that nobody looked at. */
+export class HasProfile extends Schema.TaggedError<HasProfile>()(
+  "HasProfile",
+  {},
+) {}
+
 interface Ban {
   readonly accountId: AccountId;
   readonly reason: BanReason;
   readonly note?: string | null;
   readonly isAutomatic?: boolean;
   readonly removesProfile: boolean;
+  readonly expectsNoProfile?: boolean;
   /** For an account without a profile. */
   readonly username?: string;
 }
@@ -37,7 +44,9 @@ export class Bans extends Context.Service<
      *
      * Gives the name that others knew them by.
      */
-    readonly ban: (ban: Ban) => Effect.Effect<string, AccountNotFound>;
+    readonly ban: (
+      ban: Ban,
+    ) => Effect.Effect<string, AccountNotFound | HasProfile>;
   }
 >()("runeprofile/Bans") {
   static readonly layer = Layer.effect(
@@ -74,6 +83,7 @@ export class Bans extends Context.Service<
         note = null,
         isAutomatic = false,
         removesProfile,
+        expectsNoProfile = false,
         username: given,
       }: Ban) {
         const { shown, name } = yield* transaction(
@@ -83,6 +93,7 @@ export class Bans extends Context.Service<
             const account = Option.getOrNull(
               yield* playersQueries.lockWithAllTheirs(accountId),
             );
+            if (account && expectsNoProfile) return yield* new HasProfile();
             const shown = account?.username ?? null;
             // Someone who waits for their name, or is hidden already, has one
             // that we made up.

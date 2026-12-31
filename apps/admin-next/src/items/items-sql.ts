@@ -39,10 +39,18 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** Or what they do have in the game is posted as new when it comes back. */
+  const comesBackQuietly = (accountId: string) => sql`
+    with asked as (
+      update accounts set force_resync_items = true where id = ${accountId}
+    )
+  `;
+
   const remove = flow(
     SqlSchema.void({
       Request: Selection,
       execute: ({ accountId, itemIds }) => sql`
+        ${comesBackQuietly(accountId)}
         update player_items set (ids, quantities, logged_at) = (
           select
             coalesce(array_agg(item.id order by place), '{}'),
@@ -58,22 +66,17 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Only of items that they have. */
-  const setQuantities = flow(
+  /** Only of an item that they have. */
+  const setQuantity = flow(
     SqlSchema.void({
       Request: Schema.Struct({
-        ...Selection.fields,
-        quantities: Schema.Array(Quantity),
+        accountId: AccountId,
+        itemId: ItemId,
+        quantity: Quantity,
       }),
-      execute: ({ accountId, itemIds, quantities }) => sql`
-        update player_items set quantities = array(
-          select coalesce(change.quantity, item.quantity)
-          from unnest(ids, quantities)
-            with ordinality as item(id, quantity, place)
-          left join unnest(${itemIds}::int[], ${quantities}::int[])
-            as change(id, quantity) on change.id = item.id
-          order by place
-        )
+      execute: ({ accountId, itemId, quantity }) => sql`
+        update player_items
+        set quantities[array_position(ids, ${itemId}::int)] = ${quantity}
         where account_id = ${accountId}
       `,
     }),
@@ -96,6 +99,7 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: AccountId,
       execute: (accountId) => sql`
+        ${comesBackQuietly(accountId)}
         update player_items set ids = '{}', quantities = '{}', logged_at = '{}'
         where account_id = ${accountId}
       `,
@@ -103,5 +107,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { list, lock, findWithAll, remove, setQuantities, clear };
+  return { list, lock, findWithAll, remove, setQuantity, clear };
 });

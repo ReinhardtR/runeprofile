@@ -7,17 +7,18 @@ import { Activity } from "@runeprofile/domain/activity";
 import { perksOf } from "@runeprofile/domain/perks";
 import { buttonClass } from "@runeprofile/ui/button";
 import { SearchIcon } from "@runeprofile/ui/icons";
-import { inputClass } from "@runeprofile/ui/input";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { PlayerName } from "@runeprofile/ui/player-name";
 
 import { Account } from "../accounts/account.ts";
+import { knownAs } from "../accounts/known-as.ts";
 import { SearchAccounts } from "../accounts/queries.ts";
 import type { SavedActivity } from "../activities/activities-api.ts";
 import { ActivitiesTable } from "../activities/activities-table.ts";
 import { describeActivity } from "../activities/describe-activity.ts";
 import { ListActivities } from "../activities/queries.ts";
 import { Loaded } from "../components/loaded.ts";
+import { SearchField } from "../components/search-field.ts";
 import { select, selectAll } from "../components/selection.ts";
 import { MAX_SIMULATED, SimulatedPlayer } from "./simulator-api.ts";
 
@@ -47,9 +48,9 @@ const nothing = { selected: [], last: null };
 const isPlayer = Schema.is(SimulatedPlayer);
 const readActivity = Schema.decodeUnknownOption(Activity);
 
-const playerOf = ({ accountType, username }: Account) => ({
-  rsn: username,
-  accountType,
+const playerOf = (account: Account) => ({
+  rsn: knownAs(account),
+  accountType: account.accountType,
 });
 
 const activityOf = ({ data, type }: SavedActivity) =>
@@ -128,88 +129,96 @@ export const FromAccount = Html.component({
     }
   },
   view: (h, { account, selected, term }) =>
-    h.div.class("flex flex-col gap-3.5").children(
-      h.input
-        .class(inputClass, "max-w-md")
-        .attrs({
-          type: "search",
-          "aria-label": "Find a player",
-          placeholder: "Find a player",
-        })
-        .value(term)
-        .on("input", ({ value }) => Message.UpdatedTerm({ term: value })),
+    h.div.class("flex flex-col gap-4").children(
+      SearchField(h, {
+        label: "Find a player",
+        value: term,
+        onUpdate: (term) => Message.UpdatedTerm({ term }),
+      }),
       term.trim() !== "" &&
-        Loaded(h, h.queries.accounts, (accounts) =>
-          accounts.length === 0
-            ? Nothing(h, "Nobody has that name", { icon: SearchIcon }).key(
-                "nobody",
-              )
-            : h.div
-                .key("accounts")
-                .class("flex flex-wrap items-center gap-2")
-                .children(
-                  accounts.map((other) =>
-                    h.button
-                      .key(other.id)
-                      .class(buttonClass(), "aria-pressed:bg-picked")
-                      .attrs({
-                        type: "button",
-                        "aria-pressed": `${other.id === account?.id}`,
-                      })
-                      .disabled(!isPlayer(playerOf(other)))
-                      .on("click", Message.PickedAccount({ account: other }))
-                      .children(
-                        PlayerName(h, {
-                          ...other,
-                          perks: perksOf(other.support),
-                        }),
-                      ),
+        Loaded(
+          h,
+          h.queries.accounts,
+          (accounts) =>
+            accounts.length === 0
+              ? Nothing(h, "Nobody has that name", { icon: SearchIcon }).key(
+                  "nobody",
+                )
+              : h.div
+                  .key("accounts")
+                  .class("flex flex-wrap items-center gap-2")
+                  .children(
+                    accounts.map((other) =>
+                      h.button
+                        .key(other.id)
+                        .class(buttonClass(), "aria-pressed:bg-picked")
+                        .attrs({
+                          type: "button",
+                          "aria-pressed": `${other.id === account?.id}`,
+                        })
+                        .disabled(!isPlayer(playerOf(other)))
+                        .on("click", Message.PickedAccount({ account: other }))
+                        .children(
+                          PlayerName(h, {
+                            ...other,
+                            username: knownAs(other),
+                            perks: perksOf(other.support),
+                          }),
+                        ),
+                    ),
                   ),
-                ),
+          "accounts",
         ),
       account !== null &&
-        Loaded(h, h.queries.page, ({ activities }) => {
-          const readable = activities.filter((one) =>
-            Option.isSome(activityOf(one)),
-          );
-          return h.div
-            .key("activities")
-            .class("flex flex-col gap-3.5")
-            .children(
-              h.div.class("flex items-center gap-2").children(
-                h.button
-                  .class(buttonClass({ variant: "primary" }))
-                  .attr("type", "button")
-                  .disabled(
-                    !h.props.canSend ||
-                      selected.length === 0 ||
-                      selected.length > MAX_SIMULATED,
-                  )
-                  .on("click", Message.ClickedSend())
-                  .children(
-                    selected.length === 0 ? "Send" : `Send ${selected.length}`,
-                  ),
-                h.button
-                  .class(buttonClass())
-                  .attr("type", "button")
-                  .disabled(selected.length === 0)
-                  .on("click", Message.ClickedPreview())
-                  .children("Preview the first"),
-                selected.length > MAX_SIMULATED &&
-                  h.span
-                    .class("text-danger")
-                    .children(`At most ${MAX_SIMULATED} at a time.`),
-              ),
-              readable.length === 0
-                ? Nothing(h, "No activities").key("none")
-                : ActivitiesTable(h, {
-                    activities: readable,
-                    selected,
-                    onSelect: (id, withShift) =>
-                      Message.Toggled({ id, withShift }),
-                    onSelectAll: () => Message.ToggledAll(),
-                  }).key("table"),
+        Loaded(
+          h,
+          h.queries.page,
+          ({ activities }) => {
+            const readable = activities.filter((one) =>
+              Option.isSome(activityOf(one)),
             );
-        }),
+            return h.div
+              .key("activities")
+              .class("flex flex-col gap-4")
+              .children(
+                h.div.class("flex items-center gap-2").children(
+                  h.button
+                    .class(buttonClass({ variant: "primary" }))
+                    .attr("type", "button")
+                    .disabled(
+                      !h.props.canSend ||
+                        selected.length === 0 ||
+                        selected.length > MAX_SIMULATED,
+                    )
+                    .on("click", Message.ClickedSend())
+                    .children(
+                      selected.length === 0
+                        ? "Send"
+                        : `Send ${selected.length}`,
+                    ),
+                  h.button
+                    .class(buttonClass())
+                    .attr("type", "button")
+                    .disabled(selected.length === 0)
+                    .on("click", Message.ClickedPreview())
+                    .children("Preview the first"),
+                  selected.length > MAX_SIMULATED &&
+                    h.span
+                      .class("text-danger")
+                      .children(`At most ${MAX_SIMULATED} at a time.`),
+                ),
+                readable.length === 0
+                  ? Nothing(h, "No activities").key("none")
+                  : ActivitiesTable(h, {
+                      activities: readable,
+                      selected,
+                      onSelect: (id, withShift) =>
+                        Message.Toggled({ id, withShift }),
+                      onSelectAll: () => Message.ToggledAll(),
+                    }).key("table"),
+              );
+          },
+          "activities",
+        ),
     ),
 });

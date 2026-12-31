@@ -8,6 +8,7 @@ import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { messageOf } from "../api/api-error.ts";
 import { Account, Perk } from "./account.ts";
+import { knownAs } from "./known-as.ts";
 import { PERKS } from "./perks.ts";
 import { SetPerk } from "./queries.ts";
 
@@ -39,7 +40,7 @@ export const PerkSwitches = Html.component({
         ),
       ),
     Saved: ($, { isGranted, perk }) => {
-      const { username } = $.props.account;
+      const username = knownAs($.props.account);
       const { label } = PERKS[perk];
       return $.send(
         ToastProvider,

@@ -3,9 +3,10 @@ import type { Html } from "effect/ui/html";
 import { Tag } from "./tag.ts";
 
 /** Shared with tabs that are buttons. */
-export const tabsClass = "flex gap-5.5 border-b";
+export const tabsClass =
+  "-mb-px flex gap-6 overflow-x-auto border-b [scrollbar-width:none]";
 export const tabClass =
-  "-mb-px flex h-control items-center gap-2 border-b-2 border-transparent font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground aria-selected:border-mark aria-selected:text-foreground aria-[current=page]:border-mark aria-[current=page]:text-foreground";
+  "flex h-control items-center gap-2 border-b-2 border-transparent font-semibold whitespace-nowrap text-muted-foreground -outline-offset-2 hover:text-foreground aria-selected:border-mark aria-selected:text-foreground aria-[current=page]:border-mark aria-[current=page]:text-foreground";
 export const tabCountClass = "font-medium text-faint-foreground tabular-nums";
 
 /** Tabs that are in the address, so they are links. */

@@ -20,6 +20,7 @@ export const make = Effect.gen(function* () {
           page.account_id, page.clan_name, status, logo, banner, links,
           page.updated_at,
           accounts.username,
+          bans.username as banned_name,
           account_type,
           accounts.updated_at as last_synced_at,
           coalesce(lower(accounts.clan_name) = lower(page.clan_name), false)
@@ -32,14 +33,17 @@ export const make = Effect.gen(function* () {
           member_count,
           other_owners,
           (
-            select username
-            from clan_pages as other join accounts on accounts.id = account_id
+            select coalesce(bans.username, accounts.username)
+            from clan_pages as other
+            join accounts on accounts.id = other.account_id
+            left join bans on bans.account_id = other.account_id
             where status = 'approved'
               and lower(other.clan_name) = lower(page.clan_name)
-              and account_id <> page.account_id
+              and other.account_id <> page.account_id
           ) as replaces
         from clan_pages as page
         join accounts on accounts.id = page.account_id
+        left join bans on bans.account_id = page.account_id
         left join supporters on supporters.account_id = page.account_id
         cross join lateral (
           select
@@ -105,13 +109,16 @@ export const make = Effect.gen(function* () {
 
   const lockImages = flow(
     SqlSchema.findOneOption({
-      Request: AccountId,
+      Request: SeenPage,
       Result: Schema.Struct({
         logo: Schema.NullOr(Schema.String),
         banner: Schema.NullOr(Schema.String),
       }),
-      execute: (accountId) => sql`
-        select logo, banner from clan_pages where account_id = ${accountId}
+      execute: ({ accountId, clanName, updatedAt }) => sql`
+        select logo, banner from clan_pages
+        where account_id = ${accountId}
+          and clan_name = ${clanName}
+          and updated_at = ${updatedAt}
         for update
       `,
     }),

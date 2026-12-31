@@ -5,7 +5,7 @@ import { Html } from "effect/ui/html";
 
 import { buttonClass } from "@runeprofile/ui/button";
 import { Nothing } from "@runeprofile/ui/nothing";
-import { tableClass } from "@runeprofile/ui/table";
+import { Table } from "@runeprofile/ui/table";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
@@ -47,17 +47,15 @@ export const ApiKeysPage = Html.component({
         Loaded(h, keys, (keys) =>
           keys.length === 0
             ? Nothing(h, "No keys yet.").key("none")
-            : h.table
-                .key("keys")
-                .class(tableClass)
-                .children(
+            : Table(h, {
+                children: [
                   h.thead(
                     h.tr(
                       h.th("Name"),
                       h.th("Tier"),
                       h.th("Status"),
                       h.th("Made"),
-                      h.th(),
+                      h.th.attr("colspan", "3"),
                     ),
                   ),
                   h.tbody(
@@ -74,32 +72,33 @@ export const ApiKeysPage = Html.component({
                               key.tier === "partner" ? "success" : "plain",
                             ),
                           ),
-                          h.td(
-                            key.isActive ? "Works" : Tag(h, "Off", "warning"),
-                          ),
+                          h.td(key.isActive ? "On" : Tag(h, "Off", "warning")),
                           h.td
                             .class("text-muted-foreground")
                             .children(TimeAgo(h, key.createdAt)),
-                          h.td(
-                            h.div.class("flex justify-end gap-2").children(
-                              TierButton(h, {
-                                key: `tier ${key.id}`,
-                                props: key,
-                              }),
-                              ActiveButton(h, {
-                                key: `active ${key.id}`,
-                                props: key,
-                              }),
-                              RemoveKeyButton(h, {
-                                key: `remove ${key.id}`,
-                                props: key,
-                              }),
-                            ),
+                          h.td.class("w-px").children(
+                            TierButton(h, {
+                              key: `tier ${key.id}`,
+                              props: key,
+                            }),
+                          ),
+                          h.td.class("w-px").children(
+                            ActiveButton(h, {
+                              key: `active ${key.id}`,
+                              props: key,
+                            }),
+                          ),
+                          h.td.class("w-px").children(
+                            RemoveKeyButton(h, {
+                              key: `remove ${key.id}`,
+                              props: key,
+                            }),
                           ),
                         ),
                     ),
                   ),
-                ),
+                ],
+              }).key("keys"),
         ),
         isMaking &&
           NewKeyDialog(h, {

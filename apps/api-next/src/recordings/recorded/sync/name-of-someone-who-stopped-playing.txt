@@ -36,3 +36,6 @@ rate limit plugin for 192.0.2.1
 
 GET https://api.wiseoldman.net/v2/players/Dan/names
 GET https://services.runescape.com/m=hiscore_oldschool/index_lite.json?player=Dan
+POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Dan.png", "https://runeprofile.com/og/Dan"]}
+POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Carol.png", "https://runeprofile.com/og/Carol"]}
+POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Dan.png", "https://runeprofile.com/og/Dan"]}

@@ -1,5 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { TestClock } from "effect/testing";
+import { HtmlLocator } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { createHash } from "node:crypto";
 import { vi } from "vitest";
 
@@ -7,7 +10,10 @@ import { insert } from "@runeprofile/database/testing";
 
 import { changesOf } from "../testing/changes.ts";
 import { uuid } from "../testing/rows.ts";
+import { withApp } from "../testing/with-app.ts";
 import { type Worker, withWorker } from "../testing/worker.ts";
+
+const { role } = HtmlLocator;
 
 type Client = Worker["Service"]["client"];
 
@@ -133,3 +139,23 @@ describe("API keys", () => {
     ),
   );
 });
+
+it.effect("a key that was turned off is said to work for a while", () =>
+  withApp({ url: "/api-keys" }, ({ play }) =>
+    Effect.gen(function* () {
+      yield* play.click(role("button", { name: "Turn off Example app" }));
+      yield* TestClock.adjust("1 second");
+      yield* play
+        .expect(
+          Locator.text(
+            "Turned off Example app. It can work for 5 more minutes.",
+          ),
+        )
+        .toExist();
+      yield* play.click(role("button", { name: "Delete Example app" }));
+      yield* play
+        .expect(Locator.text(/^It can work for 5 more minutes\./))
+        .toExist();
+    }),
+  ),
+);

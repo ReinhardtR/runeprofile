@@ -1,8 +1,11 @@
-import { Schema, Struct } from "effect";
+import { Schema, SchemaGetter, Struct } from "effect";
 
 import { AccountId } from "@runeprofile/domain/account";
 import { BanReason } from "@runeprofile/domain/bans";
 import { HiscoresFit } from "@runeprofile/domain/hiscores";
+
+/** What the API says when it doesn't know itself whether something was done. */
+export const UNEXPECTED = "Something unexpected went wrong. The log says what.";
 
 /** A couple of messages. */
 export const MAX_RESENT_ACTIVITIES = 25;
@@ -50,12 +53,25 @@ export const NewBan = Schema.Struct({
   reason: BanReason,
   note: Schema.NullOr(Schema.String),
   deletesProfile: Schema.Boolean,
+  /** For someone we refused. When they have a profile now, nothing happens. */
+  expectsNoProfile: Schema.optionalKey(Schema.Boolean),
 });
 export interface NewBan extends Schema.Schema.Type<typeof NewBan> {}
 
+/** The game shows names with a no-break space, which looks the same. */
+const Username = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.Trimmed.check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+    {
+      decode: SchemaGetter.transform((name) => name.replace(/\s/g, " ")),
+      encode: SchemaGetter.passthrough(),
+    },
+  ),
+);
+
 /** What can be changed by hand. */
 export const EditableAccount = Schema.Struct({
-  username: Schema.Trimmed.check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+  username: Username,
   clanName: Schema.NullOr(Schema.String),
   clanRank: Schema.NullOr(
     Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 127 })),

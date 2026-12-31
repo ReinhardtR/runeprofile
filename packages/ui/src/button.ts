@@ -7,7 +7,11 @@ const VARIANTS = {
   ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
   danger:
     "bg-destructive text-destructive-foreground hover:bg-destructive-hover",
-  /** For next to every row of a list. */
+  /** In a row that is a `group`: faint, until someone points at that row. */
+  row: "text-faint-foreground group-focus-within:text-foreground group-hover:text-foreground hover:bg-muted",
+  rowDanger:
+    "text-faint-foreground group-focus-within:text-danger group-hover:text-danger hover:bg-destructive hover:text-destructive-foreground",
+  /** For what can't be undone, next to what can. */
   quietDanger:
     "text-danger hover:bg-destructive hover:text-destructive-foreground",
 };

@@ -1,5 +1,6 @@
 import { Predicate } from "effect";
 
+import { knownAs } from "../accounts/known-as.ts";
 import type { SentPage } from "./clan-pages-api.ts";
 
 /** Whether the page shows, and because of what. */
@@ -21,13 +22,9 @@ const ownersText = (owners: ReadonlyArray<string>) =>
   `The ${owners.length === 1 ? "owner is" : "owners are"} ${listOf(owners)}.`;
 
 /** Who sent it, when that isn't simply the owner. */
-const senderText = ({
-  isClanEditor,
-  isInClan,
-  isOwner,
-  otherOwners,
-  username,
-}: SentPage): string | null => {
+const senderText = (page: SentPage): string | null => {
+  const { isClanEditor, isInClan, isOwner, otherOwners } = page;
+  const username = knownAs(page);
   if (!isInClan) {
     return `${username} sent it, but left the clan, so the page is hidden.`;
   }

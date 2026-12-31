@@ -11,6 +11,7 @@ import { AccountNotFound } from "@runeprofile/contract/site/errors";
 import { AccountId } from "@runeprofile/domain/account";
 import { Activity } from "@runeprofile/domain/activity";
 
+import { MaybeDone } from "../api/maybe-done.ts";
 import { NotDone } from "../api/not-done.ts";
 import { Timestamp } from "../api/timestamp.ts";
 
@@ -99,7 +100,7 @@ export class ActivitiesApi extends HttpApiGroup.make("activities")
     HttpApiEndpoint.post("resend", "/resend", {
       payload: Resend,
       success: ResendResult,
-      error: NotDone,
+      error: [NotDone, MaybeDone],
     }),
   )
   .prefix("/activities") {}

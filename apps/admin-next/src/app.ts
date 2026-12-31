@@ -11,6 +11,7 @@ import { ApiKeysPage } from "./api-keys/api-keys-page.ts";
 import { clients } from "./api/clients.ts";
 import { ClanPage } from "./clans/clan-page.ts";
 import { ArrowKeys } from "./components/arrow-keys.ts";
+import { DoubleSearch } from "./duplicates/double-search.ts";
 import { IconsPage } from "./icons/icons-page.ts";
 import { TopBar } from "./layout/top-bar.ts";
 import { PlayerPage } from "./player/player-page.ts";
@@ -112,4 +113,4 @@ export const App = Html.component({
       });
     },
   })
-  .pipe(Component.provide(clients));
+  .pipe(Component.provide([DoubleSearch, clients]));

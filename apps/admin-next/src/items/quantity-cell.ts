@@ -90,7 +90,7 @@ export const QuantityCell = Html.component({
           .key("quantity")
           .class(
             buttonClass({ variant: "ghost", size: "small" }),
-            "tabular-nums",
+            "-ml-3 tabular-nums",
           )
           .attrs({
             type: "button",
@@ -101,7 +101,7 @@ export const QuantityCell = Html.component({
           .children(withCommas(quantity))
       : h.form
           .key("form")
-          .class("flex items-center gap-1")
+          .class("-ml-3 flex items-center gap-2")
           .on("submit", Message.Submitted())
           .children(
             h.input

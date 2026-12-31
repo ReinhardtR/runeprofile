@@ -1,21 +1,17 @@
 import { Array, Effect } from "effect";
 import { Command } from "effect/ui";
 
-import {
-  ActivitiesTag,
-  type SavedActivity,
-} from "../activities/activities-api.ts";
+import { plural } from "@runeprofile/ui/numbers";
+
+import { knownAs } from "../accounts/known-as.ts";
+import { ActivitiesTag } from "../activities/activities-api.ts";
 import { AdminClient } from "../api/admin-client.ts";
 import { messageOf } from "../api/api-error.ts";
 import { Outcome, bulkButton } from "../components/bulk-button.ts";
-import { DuplicatesAccount } from "./duplicates-api.ts";
-import { markDuplicates } from "./mark-duplicates.ts";
+import { DuplicatesAccount, RECENT_DAYS } from "./duplicates-api.ts";
+import { repeatedIn, signsOfPrivateServer } from "./mark-duplicates.ts";
 
-/** Of someone who has it, more can be made up than what is there twice. */
-export const hasMaxed = (activities: ReadonlyArray<SavedActivity>): boolean =>
-  activities.some(({ type }) => type === "maxed");
-
-/** Those of one player, unless a person has to look. */
+/** What the search counted of one player, unless a person has to look. */
 export class RemoveExtra extends Command.Service<RemoveExtra>()(
   "duplicates/RemoveExtra",
   { args: DuplicatesAccount.fields, success: Outcome },
@@ -24,31 +20,41 @@ export class RemoveExtra extends Command.Service<RemoveExtra>()(
     Effect.gen(function* () {
       const api = yield* AdminClient;
       return Effect.fnUntraced(
-        function* ({ accountId, username }) {
+        function* ({ accountId, extraIds, ...player }) {
+          const username = knownAs(player);
           const activities = yield* api.duplicates.list({
             payload: { accountId },
           });
-          if (hasMaxed(activities)) {
+          const sign = signsOfPrivateServer(activities);
+          if (sign !== null) {
             return {
               isDone: false,
-              text: `${username} was maxed, so look at this one yourself.`,
+              text: `${username} ${sign}, so look at this one yourself.`,
             };
           }
-          const activityIds = markDuplicates(activities);
-          if (!Array.isReadonlyArrayNonEmpty(activityIds)) {
+          const still = Array.intersection(extraIds, repeatedIn(activities));
+          if (!Array.isReadonlyArrayNonEmpty(still)) {
             return { isDone: true, text: `${username} has none anymore` };
           }
-          yield* api.activities.remove({ payload: { accountId, activityIds } });
+          if (still.length < extraIds.length) {
+            return {
+              isDone: false,
+              text: `${username} changed since the search, so look at this one yourself.`,
+            };
+          }
+          yield* api.activities.remove({
+            payload: { accountId, activityIds: still },
+          });
           return {
             isDone: true,
-            text: `Deleted ${activityIds.length} of ${username}`,
+            text: `Deleted ${plural(still.length, "double activity", "double activities")} of ${username}`,
           };
         },
-        (effect, { username }) =>
+        (effect, player) =>
           Effect.catch(effect, (failure) =>
             Effect.succeed({
               isDone: false,
-              text: `${username}: ${messageOf(failure)}`,
+              text: `${knownAs(player)}: ${messageOf(failure)}`,
             }),
           ),
       );
@@ -60,13 +66,14 @@ export const RemoveAllExtraButton = bulkButton({
   name: "RemoveAllExtraButton",
   item: DuplicatesAccount,
   keyOf: ({ accountId }) => accountId,
-  label: (count) => `Clean up all ${count}`,
+  label: (count) => `Delete the double activities of ${count} players`,
   ask: (count) => ({
     title: `Delete the double activities of ${count} players?`,
-    description:
-      "The oldest of each stays. Someone who was maxed is left alone, and you hear who. This can't be undone.",
+    description: `Only those that the search counted, of the last ${RECENT_DAYS} days. The oldest of each stays. Someone who was maxed or got nine 99s in a day is left alone, and you hear who. This can't be undone.`,
     isDangerous: true,
   }),
+  done: (count) =>
+    `Deleted the double activities of ${plural(count, "player")}`,
   run: (account) => RemoveExtra.make(account),
   refreshes: [ActivitiesTag],
 });

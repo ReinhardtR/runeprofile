@@ -25,6 +25,17 @@ const itemsOf = Effect.fnUntraced(function* (username: string) {
   return row?.items;
 });
 
+/** Otherwise their next sync posts what they do have as new. */
+const assertComesBackQuietly = ({
+  accounts,
+  ...others
+}: Effect.Success<ReturnType<typeof changesOf>>["changes"]) => {
+  assert.deepStrictEqual(Object.keys(others), ["player_items"]);
+  assert.deepStrictEqual(accounts?.came, [
+    { ...accounts?.went[0], force_resync_items: true },
+  ]);
+};
+
 describe("the items of a player", () => {
   it.live("are all listed, newest first", () =>
     withWorker(({ client }) =>
@@ -68,8 +79,9 @@ describe("changing items", () => {
         ]);
         assert.deepStrictEqual([...outside.kv.keys()], [`diff:${BOB}`]);
 
-        yield* set(20, 0);
+        const removed = yield* changesOf(set(20, 0));
         assert.deepStrictEqual(yield* itemsOf("Alice"), { 10: 1, 30: 2 });
+        assertComesBackQuietly(removed.changes);
         yield* Effect.flip(set(20, 1));
         assert.deepStrictEqual(yield* itemsOf("Alice"), { 10: 1, 30: 2 });
         assert.deepStrictEqual(yield* itemsOf("Bob"), { 10: 7 });
@@ -85,7 +97,8 @@ describe("changing items", () => {
           client.items.remove({ payload: { accountId: ALICE, itemIds } });
         const nothing = yield* changesOf(Effect.flip(remove(10, 40)));
         assert.deepStrictEqual(nothing.changes, {});
-        yield* remove(10, 30);
+        const { changes } = yield* changesOf(remove(10, 30));
+        assertComesBackQuietly(changes);
         assert.deepStrictEqual(yield* itemsOf("Alice"), { 20: 5 });
         assert.deepStrictEqual(yield* itemsOf("Bob"), { 10: 7 });
       }),
@@ -99,8 +112,8 @@ describe("changing items", () => {
         const { changes } = yield* changesOf(
           client.items.clear({ payload: { accountId: ALICE } }),
         );
-        const { player_items, ...others } = changes;
-        assert.deepStrictEqual(others, {});
+        assertComesBackQuietly(changes);
+        const { player_items } = changes;
         assert.deepStrictEqual(player_items?.came, [
           {
             ...player_items?.went[0],

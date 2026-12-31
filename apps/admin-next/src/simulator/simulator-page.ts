@@ -226,7 +226,7 @@ export const SimulatorPage = Html.component({
       hint: "See what we post for an activity, or post it in a channel of your own. Nothing is saved, and nobody else gets it.",
       actions: [],
       children: [
-        h.div.class("grid max-w-3xl grid-cols-2 gap-3.5").children(
+        h.div.class("grid max-w-3xl gap-4 sm:grid-cols-2").children(
           TextField(h, {
             key: "channel",
             label: "Discord channel ID",
@@ -275,7 +275,7 @@ export const SimulatorPage = Html.component({
         tab !== undefined &&
           h.div
             .key("player")
-            .class("grid max-w-3xl grid-cols-2 gap-3.5")
+            .class("grid max-w-3xl gap-4 sm:grid-cols-2")
             .children(
               TextField(h, {
                 key: "rsn",
@@ -315,35 +315,33 @@ export const SimulatorPage = Html.component({
             key: "manual",
             onEmit: { Submitted: () => Message.Submitted() },
             view: (form) =>
-              form
-                .root(h.form.class("flex max-w-3xl flex-col gap-3.5"))
-                .children(
-                  ActivityFields(h, {
-                    typed,
-                    errors,
-                    onPickType: (type) => Message.PickedType({ type }),
-                    onUpdate: (name, value) =>
-                      Message.UpdatedField({ name, value }),
-                  }),
-                  h.div.class("flex items-center gap-2").children(
-                    h.button
-                      .class(buttonClass({ variant: "primary" }))
-                      .attr("type", "submit")
-                      .disabled(!canSend)
-                      .children("Send to Discord"),
-                    h.button
-                      .class(buttonClass())
-                      .attr("type", "button")
-                      .disabled(isTooLong)
-                      .on("click", Message.ClickedPreviewTyped())
-                      .children("Preview"),
-                  ),
+              form.root(h.form.class("flex max-w-3xl flex-col gap-4")).children(
+                ActivityFields(h, {
+                  typed,
+                  errors,
+                  onPickType: (type) => Message.PickedType({ type }),
+                  onUpdate: (name, value) =>
+                    Message.UpdatedField({ name, value }),
+                }),
+                h.div.class("flex items-center gap-2").children(
+                  h.button
+                    .class(buttonClass({ variant: "primary" }))
+                    .attr("type", "submit")
+                    .disabled(!canSend)
+                    .children("Send to Discord"),
+                  h.button
+                    .class(buttonClass())
+                    .attr("type", "button")
+                    .disabled(isTooLong)
+                    .on("click", Message.ClickedPreviewTyped())
+                    .children("Preview"),
                 ),
+              ),
           }),
         tab === "presets" &&
           h.div
             .key("presets")
-            .class("flex flex-col items-start gap-3.5")
+            .class("flex flex-col items-start gap-4")
             .children(
               h.button
                 .class(buttonClass({ variant: "primary" }))

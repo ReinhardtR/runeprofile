@@ -18,7 +18,7 @@ export const ToastList = <M, C extends View.Children<M>>(
         provider
           .viewport(
             h.div.class(
-              "fixed inset-auto right-4 bottom-4 flex w-96 flex-col gap-2",
+              "fixed inset-auto right-4 bottom-4 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2",
             ),
           )
           .children(

@@ -10,12 +10,20 @@ import { AppRoute } from "../routes.ts";
 import { exampleAnswers } from "./example-answers.ts";
 
 type Answer =
-  { readonly json: unknown; readonly status?: number } | "broken" | "slow";
+  | {
+      readonly json: unknown;
+      readonly status?: number;
+      readonly seconds?: number;
+    }
+  | "broken"
+  | "slow";
 
 const open = HtmlPlay.make(App, Router.props(AppRoute));
 
+export type Play = Effect.Success<typeof open>;
+
 interface Admin {
-  readonly play: Effect.Success<typeof open>;
+  readonly play: Play;
   /** By path, without `/api`. Can be changed on the way. */
   readonly answers: Map<string, Answer>;
   /** What was asked, with what was sent along. */
@@ -28,6 +36,16 @@ interface Admin {
 export const json = (json: unknown, status = 200): Answer => ({ json, status });
 export const refused = (message: string): Answer =>
   json({ _tag: "NotDone", message }, 409);
+/** The API may have done it, and the server never heard. */
+export const lost: Answer = json(
+  { _tag: "MaybeDone", message: "Network connection lost." },
+  500,
+);
+/** Comes this long after it was asked for. */
+export const later = (seconds: number, answer: unknown): Answer => ({
+  json: answer,
+  seconds,
+});
 
 /** Either only the name of a group, or one of these in it. */
 const QUESTION =
@@ -56,14 +74,19 @@ export const exampleApi = (more: Answers = {}) => {
     });
     const answer = answers.get(path);
     if (answer === "slow") return Effect.never;
-    return Effect.succeed(
+    const isEmpty = answer === undefined || answer === "broken";
+    const response = Effect.succeed(
       HttpClientResponse.fromWeb(
         request,
-        answer === undefined || answer === "broken"
+        isEmpty
           ? new Response(null, { status: answer === "broken" ? 500 : 204 })
           : Response.json(answer.json, { status: answer.status ?? 200 }),
       ),
     );
+    // Waiting for no time at all can hang the test host of Effect UI.
+    return isEmpty || answer.seconds === undefined
+      ? response
+      : Effect.delay(response, `${answer.seconds} seconds`);
   }).pipe(
     HttpClient.mapRequest(HttpClientRequest.prependUrl("http://admin.test")),
   );

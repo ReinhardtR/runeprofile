@@ -10,14 +10,19 @@ import { ActivitiesTable } from "../activities/activities-table.ts";
 import { RemoveActivitiesButton } from "../activities/remove-button.ts";
 import { Loaded } from "../components/loaded.ts";
 import { select, selectAll } from "../components/selection.ts";
-import { markDuplicates } from "./mark-duplicates.ts";
+import { DoubleSearch, DoubleSearchMessage } from "./double-search.ts";
+import {
+  markDuplicates,
+  repeatedIn,
+  signsOfPrivateServer,
+} from "./mark-duplicates.ts";
 import { ListPossibleDuplicates } from "./queries.ts";
-import { hasMaxed } from "./remove-extra.ts";
 
 const Message = UiSchema.TaggedEnum({
   Toggled: { id: Schema.String, withShift: Schema.Boolean },
   ToggledAll: {},
   Deleted: {},
+  Loaded: {},
 });
 
 const Selected = Schema.Struct({
@@ -25,19 +30,24 @@ const Selected = Schema.Struct({
   last: Schema.NullOr(Schema.String),
 });
 
-/** What someone did more than once, with the ones that are too many selected. */
+/** What someone did more than once, ever, with the double ones selected. */
 export const DuplicatesPanel = Html.component({
   name: "DuplicatesPanel",
-  props: Schema.Struct({ accountId: AccountId }),
+  props: Schema.Struct({
+    accountId: AccountId,
+    /** What the search counted, to select only those. */
+    extraIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
   model: Schema.Struct({
-    /** Null for the ones that are marked. */
+    /** Null until something is clicked. */
     selection: Schema.NullOr(Selected),
   }),
   message: Message,
   queries: {
     activities: {
       query: ListPossibleDuplicates,
-      args: ({ props }) => ({ payload: props }),
+      args: ({ props: { accountId } }) => ({ payload: { accountId } }),
+      onChange: () => Message.Loaded(),
     },
   },
 }).make({
@@ -47,7 +57,7 @@ export const DuplicatesPanel = Html.component({
     const activities = AsyncResult.isSuccess(result) ? result.value : [];
     const ids = activities.map(({ id }) => id);
     const selection = $.model.selection ?? {
-      selected: markDuplicates(activities),
+      selected: $.props.extraIds ?? markDuplicates(activities),
       last: null,
     };
     switch (message._tag) {
@@ -59,27 +69,38 @@ export const DuplicatesPanel = Html.component({
         return { selection: selectAll(ids, selection) };
       case "Deleted":
         return { selection: null };
+      case "Loaded":
+        return AsyncResult.isSuccess(result)
+          ? $.send(
+              DoubleSearch,
+              DoubleSearchMessage.SawRepeated({
+                accountId: $.props.accountId,
+                repeated: repeatedIn(activities),
+              }),
+            )
+          : $.model;
     }
   },
   view: (h, { selection }) => {
-    const { accountId } = h.props;
+    const { accountId, extraIds } = h.props;
     return h.div.children(
       Loaded(h, h.queries.activities, (activities) => {
         const marked = markDuplicates(activities);
-        const selected = selection?.selected ?? marked;
+        const sign = signsOfPrivateServer(activities);
+        const selected = selection?.selected ?? extraIds ?? marked;
         if (activities.length === 0) {
-          return Nothing(h, "Nothing is there twice").key("nothing");
+          return Nothing(h, "Nothing is double").key("nothing");
         }
         return h.div
           .key("activities")
-          .class("flex flex-col gap-4.5")
+          .class("flex flex-col gap-4")
           .children(
-            hasMaxed(activities) &&
+            sign !== null &&
               h.p
-                .key("maxed")
+                .key("sign")
                 .class("text-warning")
                 .children(
-                  "Was maxed. On a private server that takes a day, so check the levels of 99 before you delete anything.",
+                  `This player ${sign}. A private server gives that at once, so check the levels of 99 before you delete anything.`,
                 ),
             h.div.class("flex items-center gap-2").children(
               Array.isReadonlyArrayNonEmpty(selected)
@@ -91,7 +112,7 @@ export const DuplicatesPanel = Html.component({
                 : h.span
                     .key("none")
                     .class("text-muted-foreground")
-                    .children("Select what is too many."),
+                    .children("Select what to delete."),
             ),
             ActivitiesTable(h, {
               activities,

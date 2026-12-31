@@ -1,11 +1,13 @@
 import { AsyncResult } from "effect/reactivity";
 
 import { perksOf } from "@runeprofile/domain/perks";
-import type { Player } from "@runeprofile/ui/player-name";
+import { plural } from "@runeprofile/ui/numbers";
 
 import type { Account } from "../accounts/account.ts";
+import { knownAs } from "../accounts/known-as.ts";
 import type { Ban, RefusedProfile } from "../bans/bans-api.ts";
 import type { FoundClan } from "../clans/clans-api.ts";
+import type { AnyPlayer } from "../components/player-link.ts";
 import { AppRoute } from "../routes.ts";
 
 export interface Result {
@@ -14,7 +16,7 @@ export interface Result {
   readonly key: string;
   readonly text: string;
   readonly detail: string | null;
-  readonly player?: Player;
+  readonly player?: AnyPlayer;
   readonly route: AppRoute;
 }
 
@@ -66,7 +68,7 @@ export const resultsFor = <E>(
   const accounts = valueOf(found.accounts).slice(0, MOST);
   const without = [
     ...valueOf(found.bans)
-      .filter(({ hasProfile }) => !hasProfile)
+      .filter(({ hiddenAs }) => hiddenAs === null)
       .map(({ username }) => ({ username, detail: "Banned" })),
     ...valueOf(found.refused).map(({ username }) => ({
       username,
@@ -79,12 +81,13 @@ export const resultsFor = <E>(
     ...accounts.map((account): Result => ({
       group: "Players",
       key: `player:${account.id}`,
-      text: account.bannedName ?? account.username,
+      text: knownAs(account),
       detail: account.bannedName === null ? account.clanName : "Banned, hidden",
       player: {
         accountType: account.accountType,
         clanIcon: account.clanIcon,
-        username: account.bannedName ?? account.username,
+        username: account.username,
+        bannedName: account.bannedName,
         perks: perksOf(account.support),
       },
       route: playerRoute(account.username),
@@ -100,7 +103,7 @@ export const resultsFor = <E>(
       group: "Clans",
       key: `clan:${name}`,
       text: name,
-      detail: `${memberCount} ${memberCount === 1 ? "member" : "members"}`,
+      detail: plural(memberCount, "member"),
       route: AppRoute.Clan({ params: { name } }),
     })),
     ...pages,

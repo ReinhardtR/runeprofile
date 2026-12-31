@@ -41,7 +41,6 @@ const isKnownBug = ({
 
 /** Why someone has to decide about it. Null when it is an old bug of ours. */
 export const needsALook = ({ items }: DiscrepancyDetails): string | null => {
-  if (items.length === 0) return "There are no items in it.";
   const others = items.filter((item) => !isKnownBug(item));
   if (others.length === 0) return null;
   const names = others

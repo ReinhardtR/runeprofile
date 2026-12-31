@@ -16,6 +16,7 @@ const uuid = (n: number) =>
 const EXAMPLE = idOf("Example");
 const IRON = idOf("Ex Iron");
 const OLD = idOf("Ex Old");
+const ULTIMATE = idOf("Ex Ultimate");
 
 const LOGO = `${uuid(1)}.png`;
 
@@ -47,7 +48,10 @@ const rows = Effect.gen(function* () {
     },
   ]);
   yield* sql`
-    update accounts set username = '~hidden' where id = ${idOf("Ex Casual")}
+    update accounts set
+      username = '~hidden', clan_name = null, clan_rank = null,
+      clan_icon = null, clan_title = null, group_name = null
+    where id = ${idOf("Ex Casual")}
   `;
   yield* insert("refused_profiles", [
     {
@@ -109,11 +113,23 @@ const rows = Effect.gen(function* () {
     activity(3, IRON, "level_up", { name: "Attack", level: 99 }),
     activity(4, IRON, "level_up", { level: 99, name: "Attack" }),
     activity(5, EXAMPLE, "quest_state_changed", { questId: 1 }),
-    activity(6, OLD, "level_up", { name: "Fishing", level: 82 }, daysAgo(2)),
-    activity(7, OLD, "level_up", { name: "Fishing", level: 82 }, daysAgo(1)),
-    activity(8, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(4)),
-    activity(9, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
-    activity(10, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
+    activity(
+      6,
+      ULTIMATE,
+      "level_up",
+      { name: "Fishing", level: 82 },
+      daysAgo(2),
+    ),
+    activity(
+      7,
+      ULTIMATE,
+      "level_up",
+      { name: "Fishing", level: 82 },
+      daysAgo(1),
+    ),
+    activity(8, IRON, "new_item_obtained", { itemId: 11920 }, daysAgo(4)),
+    activity(9, IRON, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
+    activity(10, IRON, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
   ]);
 
   yield* insert("discord_watches", [
@@ -159,7 +175,7 @@ export const makeUp = Effect.fn("makeUp")(function* (admin: string) {
         username,
         items: items.map(({ itemId, quantity }, i) => ({
           itemId,
-          realQuantity: i === 0 ? 0 : quantity + i,
+          realQuantity: i < 2 ? 0 : quantity + 1,
           storedQuantity: quantity,
         })),
         detectedAt,

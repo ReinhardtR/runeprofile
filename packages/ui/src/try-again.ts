@@ -16,9 +16,11 @@ export const TryAgainButton = <M>(
 
 const Message = UiSchema.TaggedEnum({ Clicked: {} });
 
-/** Asks again for what a query couldn't load. */
-export const tryAgainFor = (query: Query.Query.Any) => {
-  const AskAgain = Command.make("AskAgain", {}, () => Query.invalidate(query));
+/** Asks again for what couldn't be loaded. */
+export const tryAgainFor = (...targets: ReadonlyArray<Query.Target>) => {
+  const AskAgain = Command.make("AskAgain", {}, () =>
+    Query.invalidate(...targets),
+  );
   return Html.component({
     name: "TryAgain",
     props: Schema.Struct({ isAsking: Schema.Boolean }),

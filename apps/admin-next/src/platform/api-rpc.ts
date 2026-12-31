@@ -1,15 +1,30 @@
 import { Context, Effect, Layer, Predicate } from "effect";
 
-import type { AdminRpc } from "@runeprofile/contract/admin-rpc";
+import { type AdminRpc, UNEXPECTED } from "@runeprofile/contract/admin-rpc";
 
-import { NotDone } from "../api/not-done.ts";
+import { MaybeDone } from "../api/maybe-done.ts";
+import { NotDone, notDone } from "../api/not-done.ts";
 import { Env } from "./env.ts";
+
+type Reads = "listResendChannels" | "checkName" | "drawFace";
 
 type Calls = {
   readonly [Name in keyof AdminRpc]: (
     input: Parameters<AdminRpc[Name]>[0],
-  ) => Effect.Effect<Awaited<ReturnType<AdminRpc[Name]>>, NotDone>;
+  ) => Effect.Effect<
+    Awaited<ReturnType<AdminRpc[Name]>>,
+    Name extends Reads ? NotDone : NotDone | MaybeDone
+  >;
 };
+
+const messageOf = (error: unknown) =>
+  Predicate.isError(error) ? error.message : "The API gave no reason.";
+
+/** Cloudflare marks what the API threw itself. Else its answer got lost. */
+const isRefusal = (error: unknown) =>
+  Predicate.hasProperty(error, "remote") &&
+  error.remote === true &&
+  messageOf(error) !== UNEXPECTED;
 
 /** What the API does for us, by its own rules. It fails with why. */
 export class ApiRpc extends Context.Service<ApiRpc, Calls>()(
@@ -21,46 +36,58 @@ export class ApiRpc extends Context.Service<ApiRpc, Calls>()(
       const { API_ADMIN: api } = yield* Env;
 
       const call =
-        <Input, A>(name: string, send: (input: Input) => Promise<A>) =>
+        <Input, A, E>(
+          name: string,
+          send: (input: Input) => Promise<A>,
+          orElse: (error: unknown) => E,
+        ) =>
         (input: Input) =>
           Effect.tryPromise({
             try: () => send(input),
-            catch: (error) =>
-              new NotDone({
-                message: Predicate.isError(error)
-                  ? error.message
-                  : "The API gave no reason.",
-              }),
+            catch: orElse,
           }).pipe(Effect.withSpan(`ApiRpc.${name}`));
+      const read = <Input, A>(
+        name: Reads,
+        send: (input: Input) => Promise<A>,
+      ) => call(name, send, (error) => notDone(messageOf(error)));
+      const change = <Input, A>(
+        name: Exclude<keyof AdminRpc, Reads>,
+        send: (input: Input) => Promise<A>,
+      ) =>
+        call(name, send, (error) =>
+          isRefusal(error)
+            ? notDone(messageOf(error))
+            : new MaybeDone({ message: messageOf(error) }),
+        );
 
       return ApiRpc.of({
         // A binding is a proxy: a method loses its way without it.
-        listResendChannels: call("listResendChannels", (id: string) =>
+        listResendChannels: read("listResendChannels", (id: string) =>
           api.listResendChannels(id),
         ),
-        resendActivities: call(
+        resendActivities: change(
           "resendActivities",
           (resend: Parameters<AdminRpc["resendActivities"]>[0]) =>
             api.resendActivities(resend),
         ),
-        banAccount: call(
+        banAccount: change(
           "banAccount",
           (ban: Parameters<AdminRpc["banAccount"]>[0]) => api.banAccount(ban),
         ),
-        updateAccount: call(
+        updateAccount: change(
           "updateAccount",
           (update: Parameters<AdminRpc["updateAccount"]>[0]) =>
             api.updateAccount(update),
         ),
-        deleteAccount: call("deleteAccount", (id: string) =>
+        deleteAccount: change("deleteAccount", (id: string) =>
           api.deleteAccount(id),
         ),
-        giveName: call(
+        giveName: change(
           "giveName",
           (grant: Parameters<AdminRpc["giveName"]>[0]) => api.giveName(grant),
         ),
-        checkName: call("checkName", (id: string) => api.checkName(id)),
-        drawFace: call("drawFace", (name: string) => api.drawFace(name)),
+        checkName: read("checkName", (id: string) => api.checkName(id)),
+        drawFace: read("drawFace", (name: string) => api.drawFace(name)),
       });
     }),
   );

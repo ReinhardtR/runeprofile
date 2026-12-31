@@ -53,6 +53,9 @@ const localDatabase = () => {
   if (hostname !== "127.0.0.1" && hostname !== "localhost") {
     throw new Error(`${hostname} is not this computer`);
   }
+  // From the shell or a .env it would go before `localConnectionString`.
+  process.env["CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE"] =
+    LOCAL_DATABASE;
   return LOCAL_DATABASE;
 };
 

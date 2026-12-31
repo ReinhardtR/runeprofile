@@ -8,14 +8,14 @@ import { ModalForm } from "@runeprofile/ui/modal-form";
 import { TextField } from "@runeprofile/ui/text-field";
 import { failed, succeeded } from "@runeprofile/ui/toasts";
 
-import { messageOf } from "../api/api-error.ts";
+import { whatFailed } from "../api/api-error.ts";
 import { RemoveAccount } from "./queries.ts";
 
 const Message = UiSchema.TaggedEnum({
   UpdatedName: { value: Schema.String },
   Submitted: {},
   Succeeded: {},
-  Failed: { reason: Schema.String },
+  Failed: { title: Schema.String, reason: Schema.String },
   RequestedClose: {},
 });
 
@@ -40,7 +40,13 @@ export const DeleteAccountDialog = Html.component({
               Command.match({
                 onSuccess: () => Message.Succeeded(),
                 onFailure: (failure) =>
-                  Message.Failed({ reason: messageOf(failure) }),
+                  Message.Failed(
+                    whatFailed(failure, {
+                      failed: `Could not delete ${username}`,
+                      unsure: `${username} may be deleted`,
+                      look: "Search for them before you try again.",
+                    }),
+                  ),
               }),
             ),
           );
@@ -50,11 +56,8 @@ export const DeleteAccountDialog = Html.component({
         ToastProvider,
         succeeded(`Deleted ${$.props.username}`),
       ),
-    Failed: ($, { reason }) =>
-      $.evolve({ isBusy: false }).send(
-        ToastProvider,
-        failed(`Could not delete ${$.props.username}`, reason),
-      ),
+    Failed: ($, { reason, title }) =>
+      $.evolve({ isBusy: false }).send(ToastProvider, failed(title, reason)),
     RequestedClose: ($) => $.emit(Events.Closed()),
   },
   view: (h, { isBusy, typed }) => {

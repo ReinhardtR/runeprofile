@@ -26,7 +26,7 @@ export const EntryList = <M>(
         .children(
           h.button
             .class(
-              "grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-5 py-2.5 text-left -outline-offset-2 hover:bg-muted/60 aria-[current=true]:bg-picked aria-[current=true]:shadow-[inset_3px_0_var(--color-mark)]",
+              "grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-6 py-3 text-left -outline-offset-2 hover:bg-muted/60 aria-[current=true]:bg-picked aria-[current=true]:shadow-[inset_3px_0_var(--color-mark)]",
             )
             .attrs({
               type: "button",
