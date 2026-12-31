@@ -7,6 +7,7 @@ import {
   Layer,
   Option,
   Predicate,
+  Result,
   Schema,
 } from "effect";
 import { HttpClientResponse } from "effect/http";
@@ -14,6 +15,7 @@ import { HttpClientResponse } from "effect/http";
 import {
   type AccountUpdate,
   MAX_RESENT_ACTIVITIES,
+  type NameCheck,
   type NameGrant,
   type NewBan,
   type Resend,
@@ -23,13 +25,17 @@ import {
 import { AccountNotFound } from "@runeprofile/contract/site/errors";
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
+import { fitOf } from "@runeprofile/domain/hiscores";
 import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
+import { getLevelFromXP } from "@runeprofile/runescape/xp";
 
 import { Bans } from "../bans/bans.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { DiscordBot } from "../discord/discord-bot.ts";
 import * as DiscordClient from "../discord/discord-client.ts";
 import * as DiscordSql from "../discord/discord-sql.ts";
+import { HiscoreGains } from "../hiscores/hiscore-gains.ts";
+import { Hiscores } from "../hiscores/hiscores.ts";
 import { ShareImages } from "../models/share-images.ts";
 import * as NamesSql from "../names/names-sql.ts";
 import { Names, isSameName } from "../names/names.ts";
@@ -73,6 +79,10 @@ export class Admin extends Context.Service<
       id: AccountId,
     ) => Effect.Effect<void, AccountNotFound>;
     readonly giveName: (grant: NameGrant) => Effect.Effect<void, NotDone>;
+    /** Whose XP the hiscores have for the name that this player waits for. */
+    readonly checkName: (
+      id: AccountId,
+    ) => Effect.Effect<NameCheck, AccountNotFound | NotDone>;
   }
 >()("runeprofile/Admin") {
   static readonly layer = Layer.effect(
@@ -88,6 +98,8 @@ export class Admin extends Context.Service<
       const players = yield* Players;
       const names = yield* Names;
       const bans = yield* Bans;
+      const hiscores = yield* Hiscores;
+      const hiscoreGains = yield* HiscoreGains;
       const discord = yield* DiscordClient.make((yield* DiscordBot).token);
 
       const findPlayer = Effect.fnUntraced(function* (id: AccountId) {
@@ -268,6 +280,46 @@ export class Admin extends Context.Service<
         }
       });
 
+      const checkName = Effect.fn("Admin.checkName")(function* (id: AccountId) {
+        const { pendingUsername: name } = yield* findPlayer(id);
+        if (name === null) {
+          return yield* notDone("This player doesn't wait for a name anymore.");
+        }
+        const holder = yield* namesQueries.findHolder({ name, except: id });
+        // Ironmen are on this one too, and theirs can keep who changed names.
+        const entry = yield* Effect.result(hiscores.find(name, "normal"));
+        const found = Result.getOrElse(entry, () => Option.none());
+        const compare = Effect.fnUntraced(function* (id: AccountId) {
+          const skills = yield* hiscoreGains.reportedSkills(id);
+          return {
+            totalLevel: Array.reduce(
+              skills,
+              0,
+              (sum, { xp }) => sum + getLevelFromXP(xp),
+            ),
+            fit: Option.match(found, {
+              onNone: () => null,
+              onSome: (entry) =>
+                fitOf(
+                  entry,
+                  Object.fromEntries(skills.map(({ name, xp }) => [name, xp])),
+                ),
+            }),
+          };
+        });
+        return {
+          hiscores: Result.isFailure(entry)
+            ? ("unavailable" as const)
+            : Option.isSome(found)
+              ? ("known" as const)
+              : ("unknown" as const),
+          claimant: yield* compare(id),
+          holder: Option.isSome(holder)
+            ? yield* compare(holder.value.id)
+            : null,
+        };
+      });
+
       return Admin.of({
         listResendChannels,
         resendActivities,
@@ -275,6 +327,7 @@ export class Admin extends Context.Service<
         updateAccount,
         deleteAccount: players.remove,
         giveName,
+        checkName,
       });
     }),
   );

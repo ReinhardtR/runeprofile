@@ -59,5 +59,6 @@ export const make = (
     ),
     deleteAccount: call(AccountId, (admin, id) => admin.deleteAccount(id)),
     giveName: call(NameGrant, (admin, grant) => admin.giveName(grant)),
+    checkName: call(AccountId, (admin, id) => admin.checkName(id)),
   };
 };

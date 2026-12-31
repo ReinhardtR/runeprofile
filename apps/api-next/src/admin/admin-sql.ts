@@ -16,9 +16,11 @@ export const make = Effect.gen(function* () {
         username: Schema.String,
         accountType: StoredAccountType,
         clanName: Schema.NullOr(Schema.String),
+        pendingUsername: Schema.NullOr(Schema.String),
       }),
       execute: (id) => sql`
-        select username, account_type, clan_name from accounts where id = ${id}
+        select username, account_type, clan_name, pending_username
+        from accounts where id = ${id}
       `,
     }),
     Effect.orDie,

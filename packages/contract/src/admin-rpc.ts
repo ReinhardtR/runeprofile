@@ -2,6 +2,7 @@ import { Schema, Struct } from "effect";
 
 import { AccountId } from "@runeprofile/domain/account";
 import { BanReason } from "@runeprofile/domain/bans";
+import { HiscoresFit } from "@runeprofile/domain/hiscores";
 
 /** A couple of messages. */
 export const MAX_RESENT_ACTIVITIES = 25;
@@ -96,6 +97,21 @@ export const NameGrant = Schema.Struct({
 });
 export interface NameGrant extends Schema.Schema.Type<typeof NameGrant> {}
 
+const NameOwner = Schema.Struct({
+  totalLevel: Schema.Finite,
+  /** Null when there is nothing to compare with. */
+  fit: Schema.NullOr(HiscoresFit),
+});
+
+/** Whose XP the hiscores have for a name that someone waits for. */
+export const NameCheck = Schema.Struct({
+  hiscores: Schema.Literals(["known", "unknown", "unavailable"]),
+  claimant: NameOwner,
+  /** Who has the name with us. Null when nobody does. */
+  holder: Schema.NullOr(NameOwner),
+});
+export interface NameCheck extends Schema.Schema.Type<typeof NameCheck> {}
+
 /**
  * What the API does for the admin. It has no URL: only a worker of ours with a
  * binding to it can call it, and that one checks who asks. A call that fails
@@ -114,4 +130,6 @@ export interface AdminRpc {
   ) => Promise<void>;
   readonly deleteAccount: (accountId: string) => Promise<void>;
   readonly giveName: (grant: typeof NameGrant.Encoded) => Promise<void>;
+  /** Asks the hiscores about the name that this player waits for. */
+  readonly checkName: (accountId: string) => Promise<NameCheck>;
 }

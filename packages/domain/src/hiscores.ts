@@ -44,6 +44,20 @@ const MIN_MISMATCH = 0.1;
 export const isEntryOf = (hiscores: HiscoreEntry, player: Numbers) =>
   (differenceOf(hiscores, player)?.difference ?? 1) <= MAX_DIFFERENCE;
 
+export const HiscoresFit = Schema.Literals(["match", "close", "mismatch"]);
+export type HiscoresFit = typeof HiscoresFit.Type;
+
+/** Whether a name can be this player's. Null when it has no XP there. */
+export const fitOf = (
+  hiscores: HiscoreEntry,
+  player: Numbers,
+): HiscoresFit | null => {
+  const theirs = differenceOf(hiscores, player);
+  if (theirs === null) return null;
+  if (theirs.difference <= MAX_DIFFERENCE) return "match";
+  return theirs.difference < MIN_MISMATCH ? "close" : "mismatch";
+};
+
 /** If a name has this player's XP, and not that of who has the name with us. */
 export const compareOwners = (
   hiscores: HiscoreEntry,

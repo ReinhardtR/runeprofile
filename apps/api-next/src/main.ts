@@ -32,6 +32,10 @@ export class AdminRpc
     return this.#finish(app.admin.giveName(grant));
   }
 
+  checkName(accountId: string) {
+    return app.admin.checkName(accountId);
+  }
+
   /** Also when the admin stops waiting for it. */
   #finish<A>(work: Promise<A>) {
     this.ctx.waitUntil(work);

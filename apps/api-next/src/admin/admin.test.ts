@@ -30,6 +30,9 @@ interface World {
   /** What Discord knows, by path. */
   readonly discord: Map<string, object>;
   refusal: Response | null;
+  /** The XP that the hiscores have for a name. */
+  readonly hiscores: Map<string, number>;
+  areHiscoresDown: boolean;
 }
 
 /** Calls the whole API like the admin does. Alice and Bob are in The Pax. */
@@ -48,9 +51,21 @@ const withAdmin = <A, E>(
       purged: [],
       discord: new Map(),
       refusal: null,
+      hiscores: new Map(),
+      areHiscoresDown: false,
     };
     vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
-      const { hostname, pathname } = new URL(input);
+      const { hostname, pathname, searchParams } = new URL(input);
+      if (hostname.endsWith("runescape.com")) {
+        if (world.areHiscoresDown) return new Response("", { status: 503 });
+        const xp = world.hiscores.get(searchParams.get("player") ?? "");
+        return xp === undefined
+          ? new Response("", { status: 404 })
+          : Response.json({
+              skills: [{ name: "Attack", xp }],
+              activities: [],
+            });
+      }
       if (hostname === "api.cloudflare.com") {
         world.purged.push(new TextDecoder().decode(init.body as Uint8Array));
         return Response.json({});
@@ -538,6 +553,57 @@ describe("giving a name", () => {
         `;
         assert.strictEqual(alice?.username, "Bob");
         assert.isTrue(isPlaceholderUsername(archived?.username ?? ""));
+      }),
+    ),
+  );
+});
+
+describe("checking a name", () => {
+  const level99 = 13_034_431;
+  const rest = { claimant: { totalLevel: 99 }, holder: { totalLevel: 50 } };
+
+  it.live("says whose XP the hiscores have for it", () =>
+    withAdmin((world) =>
+      Effect.gen(function* () {
+        const { admin, hiscores } = world;
+        const sql = yield* SqlClient.SqlClient;
+        yield* insert("player_skills", [
+          { accountId: ALICE, xp: [level99] },
+          { accountId: BOB, xp: [101_333] },
+        ]);
+        const check = Effect.promise(() => admin.checkName(ALICE));
+        assert.strictEqual(
+          yield* messageOf(admin.checkName(ALICE)),
+          "This player doesn't wait for a name anymore.",
+        );
+
+        yield* sql`
+          update accounts set pending_username = 'Bob' where id = ${ALICE}
+        `;
+        assert.deepStrictEqual(yield* check, {
+          hiscores: "unknown",
+          claimant: { ...rest.claimant, fit: null },
+          holder: { ...rest.holder, fit: null },
+        });
+        hiscores.set("Bob", level99);
+        assert.deepStrictEqual(yield* check, {
+          hiscores: "known",
+          claimant: { ...rest.claimant, fit: "match" },
+          holder: { ...rest.holder, fit: "mismatch" },
+        });
+        hiscores.set("Bob", level99 * 1.05);
+        assert.strictEqual((yield* check).claimant.fit, "close");
+        world.areHiscoresDown = true;
+        assert.deepStrictEqual(yield* check, {
+          hiscores: "unavailable",
+          claimant: { ...rest.claimant, fit: null },
+          holder: { ...rest.holder, fit: null },
+        });
+
+        yield* sql`
+          update accounts set pending_username = 'Free' where id = ${ALICE}
+        `;
+        assert.isNull((yield* check).holder);
       }),
     ),
   );
