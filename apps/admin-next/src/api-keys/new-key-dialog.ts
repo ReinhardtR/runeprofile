@@ -118,20 +118,18 @@ export const NewKeyDialog = Html.component({
           description: "Copy it now. It won't be shown again.",
           onClose: () => undefined,
           children: [
-            h.div
-              .class("flex items-center gap-2")
-              .children(
-                h.code
-                  .class("rounded-control bg-muted p-3 break-all")
-                  .children(key),
-                CopyButton(h, { props: { label: "Copy the key", value: key } }),
-              ),
-            h.div.class("flex justify-end").children(
+            h.code
+              .class("rounded-control bg-muted p-3 break-all")
+              .children(key),
+            h.div.class("flex justify-end gap-2").children(
               h.button
-                .class(buttonClass({ variant: "primary" }))
+                .class(buttonClass())
                 .attr("type", "button")
                 .on("click", Message.RequestedClose())
                 .children("I have it"),
+              CopyButton(h, {
+                props: { label: "Copy the key", value: key, isMain: true },
+              }),
             ),
           ],
         }),
