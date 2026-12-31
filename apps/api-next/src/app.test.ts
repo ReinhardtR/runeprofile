@@ -129,6 +129,15 @@ it("turns down a body of over 32 KB", async () => {
   assert.strictEqual((await ask(32 * 1024 + 1)).status, 413);
 });
 
+it("only runs the script on the docs page that we looked at", async () => {
+  const { text } = await ask("/v1/docs");
+  const scripts = [...text.matchAll(/<script src=[^>]*>/g)].map(([tag]) => tag);
+  assert.lengthOf(scripts, 1);
+  assert.match(scripts.join(), /api-reference@\d+\.\d+\.\d+\//);
+  assert.match(scripts.join(), / integrity="sha384-[\w+/]{64}"/);
+  assert.include(scripts.join(), ' crossorigin="anonymous"');
+});
+
 describe("a path that isn't exactly ours", () => {
   for (const path of [
     "/v1/docs/",
