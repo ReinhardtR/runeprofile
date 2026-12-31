@@ -3,7 +3,7 @@ import type { Html } from "effect/ui/html";
 import { SKILLS } from "@runeprofile/runescape/skills";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
-import { formatAmount, plural } from "./amounts.ts";
+import { formatAmount, plural } from "../format/numbers.ts";
 import { type DayRange, formatDay, isWithin } from "./days.ts";
 import type { ProgressEvent } from "./events.ts";
 import {

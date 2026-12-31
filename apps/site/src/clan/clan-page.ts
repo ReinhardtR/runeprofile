@@ -14,15 +14,9 @@ import { AppRoute, ClanRoute } from "../routes.ts";
 import { playerModels } from "../scene/preload-player.ts";
 import { brandingOf } from "./branding.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
-import { Feed, FeedSkeleton } from "./feed.ts";
+import { Feed } from "./feed.ts";
 import { Members } from "./members.ts";
-import {
-  GetClan,
-  GetClanMembers,
-  GetClanMoments,
-  ListClanActivities,
-  clanIn,
-} from "./queries.ts";
+import { GetClan, GetClanMembers, GetClanMoments, clanIn } from "./queries.ts";
 import { clanSearch } from "./search.ts";
 import { Spotlight } from "./spotlight.ts";
 
@@ -182,23 +176,15 @@ export const ClanPage = Html.component({
             loaded
               ? Choices(h, { search, total: loaded.total })
               : Skeleton(h).class("mb-9 mt-8 h-7 w-48"),
+            // The feed doesn't wait for the clan, so a link to it loads both.
             search.tab === "members"
               ? loaded
                 ? Members(h, { props: { name } })
                 : Skeleton(h).class("h-64 w-full")
-              : loaded
-                ? Feed(h, { props: { name, filter: search.activity } })
-                : FeedSkeleton(h),
+              : Feed(h, { props: { name, filter: search.activity } }),
           ),
         Footer(h),
       );
     },
   })
-  .pipe(
-    Component.provide([
-      GetClanMembers.layer,
-      ListClanActivities.layer,
-
-      playerModels,
-    ]),
-  );
+  .pipe(Component.provide([GetClanMembers.layer, playerModels]));

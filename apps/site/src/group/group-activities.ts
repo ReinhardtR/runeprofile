@@ -7,7 +7,7 @@ import type { GroupActivity } from "@runeprofile/contract/site/groups";
 
 import { FeedPicture } from "../activities/activity-picture.ts";
 import { PhraseText } from "../activities/phrases.ts";
-import { sentenceAfterName } from "../activities/sentences.ts";
+import { sentenceAfterName } from "../activities/stories.ts";
 import { type ItemAtlasResult, itemAtlasQuery } from "../api/item-atlas.ts";
 import { GameIcon } from "../components/game-icon.ts";
 import { Pagination } from "../components/pagination.ts";

@@ -8,8 +8,12 @@ import { markStatus } from "./page-status.ts";
 
 const Page = <M>(h: Html.H<M>) =>
   markStatus(h, 500).class(
-    "flex flex-col gap-y-4 items-center justify-center min-h-screen px-4",
+    "flex flex-col gap-y-4 items-center justify-center min-h-screen px-4 in-data-part:min-h-full in-data-part:py-4",
   );
+
+/** Around one of these that isn't about the whole page. */
+export const PartFrame = <M>(h: Html.H<M>) =>
+  h.div.attr("data-part", "").class("h-full");
 
 const Title = <M>(h: Html.H<M>) =>
   h.p.class("text-2xl text-primary-foreground text-center");

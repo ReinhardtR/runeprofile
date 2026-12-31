@@ -142,4 +142,3 @@ export const toLog = (days: ReadonlyArray<LoggedItems>) => {
     pages: PAGES.map((page) => toLogPage(page, loggedOn)),
   };
 };
-export type ProgressLog = ReturnType<typeof toLog>;

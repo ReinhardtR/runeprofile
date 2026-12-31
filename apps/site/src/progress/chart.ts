@@ -2,7 +2,7 @@ import { Option, Schema, type Scope } from "effect";
 import { Mount, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlMount } from "effect/ui/html";
 
-import { formatAmount, formatNumber } from "./amounts.ts";
+import { formatAmount, formatNumber } from "../format/numbers.ts";
 import {
   BAR_BOTTOM,
   BAR_HEIGHT,

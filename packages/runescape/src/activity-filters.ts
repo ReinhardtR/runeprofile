@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 import { getAchievementDiaryTierName } from "./achievement-diaries.ts";
+import type { ActivityEvent } from "./activities.ts";
 import {
-  type ActivityEvent,
   ActivityEventType,
   type ActivityEventTypeValue,
   ValuableDropThreshold,
-} from "./activities.ts";
+} from "./activity-types.ts";
 import {
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,

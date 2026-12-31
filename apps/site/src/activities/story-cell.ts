@@ -6,7 +6,7 @@ import type { TipParts } from "../components/tips.ts";
 import { formatRelativeTime } from "../format/dates.ts";
 import { ActivityPicture } from "./activity-picture.ts";
 import type { Activity } from "./activity.ts";
-import { PhraseText } from "./phrases.ts";
+import { PlainSentence, thingsIn } from "./phrases.ts";
 import type { Story } from "./stories.ts";
 
 const CELL = "flex flex-col items-center hover:brightness-125";
@@ -28,24 +28,26 @@ export const StoryCell = <M>(
   },
 ) => {
   const { id, activity, story, atlas, itemSize } = options;
+  const things = thingsIn(story.sentence);
+  const wikiPage = things.find(({ isLinked }) => isLinked)?.thing;
+  const isMilestone = things.some(({ isMilestone }) => isMilestone);
   const content = [
     h.span
       .class("flex items-center justify-center drop-shadow-solid-sm")
       .children(
         ActivityPicture(h, { activity, atlas, itemSize, iconSize: 36 }),
       ),
-    h.span
-      .class("sr-only")
-      .children(story.sentence.map((phrase) => PhraseText(h, phrase))),
+    h.span.class("sr-only").children(PlainSentence(h, story.sentence)),
+    " ",
     story.label &&
       h.span
-        .class("text-osrs-orange", story.isMilestone && "shimmer-text")
+        .class("text-osrs-orange", isMilestone && "shimmer-text")
         .children(story.label),
   ];
-  return story.wikiPage
+  return wikiPage
     ? tips
         .trigger(h.a.id(id))
-        .attrs({ href: wikiUrl(story.wikiPage), ...newTab })
+        .attrs({ href: wikiUrl(wikiPage), ...newTab })
         .class(CELL)
         .children(content)
     : tips
@@ -70,9 +72,7 @@ export const StoryTip = <M>(
         .children(
           h.p
             .class("text-sm font-semibold")
-            .children(
-              shown.story.sentence.map((phrase) => PhraseText(h, phrase)),
-            ),
+            .children(PlainSentence(h, shown.story.sentence)),
           shown.story.note &&
             h.p
               .class("mt-1 text-xs text-muted-foreground")

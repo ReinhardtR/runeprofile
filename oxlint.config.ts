@@ -9,11 +9,32 @@ const EDGES = [
   "packages/twin/src/worker/**",
   "**/*.test.ts",
   "**/testing/**",
+  "apps/site/built/**",
   "{apps,packages}/*/scripts/**",
 ];
 
 const BLOCKED_STORAGE =
   "A browser can block or fill it up, and then this throws. Only src/browser/storage.ts may touch it.";
+
+const LAYER_STORAGE = {
+  object: "KeyValueStore",
+  property: "layerStorage",
+  message: BLOCKED_STORAGE,
+};
+
+const SHARED_WORK =
+  "On Cloudflare a request can't wait for what another one started. Fine in what only the browser runs.";
+
+/** All of these let several fibers wait for the same work. */
+const SHARES_WORK = [
+  ["Cache", "make"],
+  ["Cache", "makeWith"],
+  ["ScopedCache", "make"],
+  ["ScopedCache", "makeWith"],
+  ["Effect", "cached"],
+  ["Effect", "cachedWithTTL"],
+  ["Effect", "cachedInvalidateWithTTL"],
+].map(([object, property]) => ({ object, property, message: SHARED_WORK }));
 
 export default defineConfig({
   extends: [recommended],
@@ -108,16 +129,29 @@ export default defineConfig({
         ],
         "eslint/no-restricted-properties": [
           "error",
-          {
-            object: "KeyValueStore",
-            property: "layerStorage",
-            message: BLOCKED_STORAGE,
-          },
+          LAYER_STORAGE,
+          ...SHARES_WORK,
         ],
       },
     },
     {
-      files: ["apps/site/src/browser/storage.ts"],
+      files: ["apps/site/src/**"],
+      rules: {
+        "eslint/no-restricted-properties": [
+          "error",
+          LAYER_STORAGE,
+          {
+            object: "Component",
+            property: "lazy",
+            message:
+              "The server has to load every part before its first visitor. Use `page` or `lazyPart` of src/browser.",
+          },
+          ...SHARES_WORK,
+        ],
+      },
+    },
+    {
+      files: ["apps/site/src/browser/{storage,lazy-part}.ts"],
       rules: {
         "eslint/no-restricted-globals": "off",
         "eslint/no-restricted-properties": "off",

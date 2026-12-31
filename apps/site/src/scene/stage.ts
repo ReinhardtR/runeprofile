@@ -140,4 +140,3 @@ export const createStage = (
     },
   };
 };
-export type Stage = ReturnType<typeof createStage>;

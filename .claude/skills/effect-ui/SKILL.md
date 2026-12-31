@@ -40,9 +40,15 @@ to ours (server, API, dialogs), `routing` has pages, `auth` signing in. Their fi
   `pageQueries` there, or `client.ts` and `main.ts` fail with an error that names neither.
 - What every page imports, every visitor downloads. `routes.ts` and each `search.ts` are such files:
   write six words out rather than import the table they come from.
-- What isn't on the screen at first can come later: `page`, `brokenPage` and `preloading` in
-  `browser/page.ts`, see `CombatAchievements` in `profile/main-panel.ts`. Effect drops a click on a part
-  whose code isn't there yet. `PressAgain` does it again once it is.
+- What isn't on the screen at first can come later: `page`, `brokenPage`, `brokenPart` and `preloading` in
+  `browser/page.ts`, see `CombatAchievements` in `profile/main-panel.ts`. What nobody misses when it can't
+  be loaded is a `lazyPart`, see `DropRates` in `collection-log/item-grid.ts`, and code for a drawing goes
+  through `loadCode`. Effect drops a click on a part whose code isn't there yet. `PressAgain` does it again
+  once it is.
+- A page that waits for its answers shows its own shape: `LoadingPage` in `layout`, also when the server
+  gives up on them.
+- On Cloudflare a request can't wait for what another one started. So nothing on the server outlives a
+  request: no promise, cache or layer that several share.
 
 ## Start the site and look at it
 
@@ -54,6 +60,7 @@ computer. `pnpm --filter @runeprofile/site dev:live` is the site on the **live A
 - `pnpm look /Example "click:button=Raids"` takes a picture at 390 and at 1440 wide, and prints what the
   browser complained about. `FULL=1` for the whole page. The steps are at the top of
   `apps/site/scripts/steps.ts`.
+- A finger can't hover: `tap:` instead of `click:` shows what it gets.
 - `slow:/activities=3000` and `fail:/activities=500` are steps too: that API call is slow or broken from
   there on. Put `reload` after it to see it on a first visit.
 - A second one next to it: give all three commands the same `PORT` and `DEVTOOLS_PORT`.
@@ -73,6 +80,7 @@ Look at a picture of what you changed. Tests missed a profile 150 px too tall, a
 | that it goes well in an odd state               | a case, nothing more                                | `clan/feed.cases.ts`          |
 | that a page works with and without the server   | an entry in `PAGES`, types ask for it               | `testing/every-route.test.ts` |
 | real focus, or taking over what the server sent | `HtmlPlay` with `// @vitest-environment happy-dom`  | `browser/early-press.test.ts` |
+| something about the build, or requests at once  | a test of the built worker, with `freshSite`        | `../built/together.test.ts`   |
 | sizes, scrolling, 3D, animations, CSS           | nothing here can: `pnpm look`                       |                               |
 
 - Every Play and Scene checks the view after each step, and every case is mounted by a test. So give a
@@ -83,6 +91,7 @@ Look at a picture of what you changed. Tests missed a profile 150 px too tall, a
 - Put the bug back once to see your test fail. A bug that stays for now is `it.effect.fails`.
 - `play.fire` doesn't find who hears `pointerleave`: `leaving(element)` from `testing/leaving.ts` does.
 - After changes to subscriptions, mounts or shared state: `pnpm --filter @runeprofile/site test:timings`.
+  To what is loaded when, or to `main.ts`: `test:built`, which builds first.
 
 ## Read a timeline
 

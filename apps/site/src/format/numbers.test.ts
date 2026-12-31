@@ -1,15 +1,19 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { abbreviated, formatPersonalBest, withCommas } from "./numbers.ts";
+import { formatAmount, formatPersonalBest, withCommas } from "./numbers.ts";
 
 describe("numbers", () => {
   it.each([
     [999, "999"],
-    [1_500, "1.5K"],
+    [9_512, "9,512"],
+    [48_300, "48K"],
+    [999_499, "999K"],
+    [999_999, "1M"],
     [1_234_567, "1.2M"],
+    [999_950_000, "1B"],
     [2_200_000_000, "2.2B"],
-  ])("abbreviates %d", (n, text) => {
-    assert.strictEqual(abbreviated(n), text);
+  ])("shortens %d", (n, text) => {
+    assert.strictEqual(formatAmount(n), text);
   });
 
   it("puts commas between thousands", () => {

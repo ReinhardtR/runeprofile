@@ -2,7 +2,7 @@ import type { ClanMember, ClanMoment } from "@runeprofile/domain/clan";
 import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
 
 import { type Phrase, linked } from "../activities/phrases.ts";
-import { abbreviated, withCommas } from "../format/numbers.ts";
+import { formatAmount, withCommas } from "../format/numbers.ts";
 
 export interface HighlightItem {
   readonly id: number;
@@ -23,7 +23,7 @@ export interface Highlight {
   readonly items?: ReadonlyArray<HighlightItem>;
 }
 
-const gold = (value: number) => `${abbreviated(value)} gp`;
+const gold = (value: number) => `${formatAmount(value)} gp`;
 
 export const leaderHighlight = (member: ClanMember): Highlight => ({
   title: member.clan.title,
