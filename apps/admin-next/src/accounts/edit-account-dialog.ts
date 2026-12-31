@@ -116,6 +116,8 @@ export const EditAccountDialog = Html.component({
   view: (h, { errors, isBusy, typed }) =>
     ModalForm(h, {
       title: `Edit ${knownAs(h.props.account)}`,
+      description:
+        "Their next sync sets the name, clan and group back to what they are in the game.",
       submit: "Save",
       isBusy,
       onSubmit: () => Message.Submitted(),

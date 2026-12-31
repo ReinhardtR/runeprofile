@@ -25,6 +25,9 @@ describe("the page of a player", () => {
     withApp(page, ({ answers, asked, play, url }) =>
       Effect.gen(function* () {
         yield* play.click(button("Edit"));
+        yield* play
+          .expect(Locator.text(/^Their next sync sets the name.* back/))
+          .toExist();
         yield* play.type(label("Username"), "Ex Renamed");
         yield* play.type(label("Clan title"), "");
         answers.set(
@@ -123,6 +126,8 @@ describe("the page of a player", () => {
         Effect.gen(function* () {
           yield* play.expect(role("heading", { name: /Ex Banned$/ })).toExist();
           yield* play.expect(Locator.text(/~hidden/)).toBeAbsent();
+          yield* play.expect(button("Ask for a full sync")).toExist();
+          yield* play.expect(button("Edit")).toBeAbsent();
           yield* play.click(button("Unban Ex Banned"));
           yield* play
             .expect(role("dialog", { name: "Unban Ex Banned?" }))
@@ -146,6 +151,26 @@ describe("the page of a player", () => {
             reason: "abuse",
             note: "seen before",
             deletesProfile: false,
+          },
+        );
+      }),
+    ),
+  );
+
+  it.effect("bans who was refused, as long as they have no profile", () =>
+    withApp({ url: "/players?tab=refused" }, ({ asked, play }) =>
+      Effect.gen(function* () {
+        yield* play.click(button("Ban Ex Refused"));
+        yield* play.click(button("Ban"));
+        yield* soon;
+        assert.deepStrictEqual(
+          asked.find(({ path }) => path === "/bans/ban")?.body,
+          {
+            accountId: accountIdOf("Ex Refused"),
+            reason: "private_server",
+            note: null,
+            deletesProfile: false,
+            expectsNoProfile: true,
           },
         );
       }),

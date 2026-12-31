@@ -71,6 +71,7 @@ export const BanDialog = Html.component({
             reason,
             note: note.trim() === "" ? null : note.trim(),
             deletesProfile,
+            ...(!$.props.hasProfile && { expectsNoProfile: true }),
           },
         }).pipe(
           Command.match({

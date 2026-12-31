@@ -67,12 +67,15 @@ export const AccountActions = Html.component({
   view: (h, { isEditing }) => {
     const { account } = h.props;
     return h.div.class("flex flex-col gap-2").children(
+      account.bannedName === null &&
+        h.button
+          .key("edit-button")
+          .class(buttonClass({ variant: "primary" }))
+          .attr("type", "button")
+          .on("click", Message.ClickedEdit())
+          .children(PencilIcon(h).class("size-4"), "Edit"),
       h.button
-        .class(buttonClass({ variant: "primary" }))
-        .attr("type", "button")
-        .on("click", Message.ClickedEdit())
-        .children(PencilIcon(h).class("size-4"), "Edit"),
-      h.button
+        .key("resync")
         .class(buttonClass())
         .attr("type", "button")
         .disabled(h.isRunning(SetResync))
@@ -84,6 +87,7 @@ export const AccountActions = Html.component({
             : "Ask for a full sync",
         ),
       h.a
+        .key("site")
         .class(buttonClass({ variant: "ghost" }))
         .attrs({
           href: `https://runeprofile.com/${encodeURIComponent(account.username)}`,

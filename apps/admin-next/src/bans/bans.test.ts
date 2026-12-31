@@ -84,6 +84,26 @@ describe("bans", () => {
     ),
   );
 
+  it.live("do nothing to who got a profile since they were refused", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        yield* insertAccount("Alice");
+        const ban = client.bans.ban({
+          payload: {
+            accountId: ALICE,
+            reason: "private_server",
+            note: null,
+            deletesProfile: false,
+            expectsNoProfile: true,
+          },
+        });
+        const { changes, result } = yield* changesOf(Effect.flip(ban));
+        assert.deepStrictEqual(changes, {});
+        assert.match(result.message, /Nothing was done/);
+      }),
+    ),
+  );
+
   it.live("end, and let a new profile in when the old one is gone", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
