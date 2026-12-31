@@ -6,7 +6,7 @@ import { insert } from "@runeprofile/database/testing";
 
 import { ClanPages } from "../clans/clan-pages.ts";
 import { Players } from "../players/players.ts";
-import { jpeg, png } from "../testing/images";
+import { jpeg, png } from "../testing/images.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 import { TestLayer, World, makeSlow, sleep } from "../testing/world.ts";

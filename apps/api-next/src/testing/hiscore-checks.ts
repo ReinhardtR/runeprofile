@@ -134,7 +134,7 @@ export const checkNow = Effect.fnUntraced(function* (
   return (yield* runMinute).counts;
 });
 
-export const planChecks = Effect.flatMap(HiscoreChecks, ({ plan }) => plan);
+export const planChecks = HiscoreChecks.use(({ plan }) => plan);
 
 export const openProfile = Effect.fnUntraced(function* (username: string) {
   const hiscoreChecks = yield* HiscoreChecks;

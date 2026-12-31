@@ -33,7 +33,7 @@ const withPlayers = <A, E, R>(test: Effect.Effect<A, E, R>) =>
 const askSupporters = <A, E, R>(
   what: (supporters: Supporters["Service"]) => Effect.Effect<A, E, R>,
 ) =>
-  Effect.flatMap(Supporters, (supporters) =>
+  Supporters.use((supporters) =>
     Effect.map(asRequest(what(supporters)), ({ answer }) => answer),
   );
 
@@ -82,7 +82,7 @@ const patreons = Effect.gen(function* () {
 });
 
 /** What we heard about ourselves. */
-const told = Effect.map(World, ({ news }) =>
+const told = World.useSync(({ news }) =>
   news
     .splice(0)
     .map(({ title, fields }) => [title, ...fields.map(({ value }) => value)]),

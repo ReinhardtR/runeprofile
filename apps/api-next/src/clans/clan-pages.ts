@@ -17,7 +17,7 @@ import {
 } from "@runeprofile/runescape/clan-page";
 
 import { OwnerNews } from "../owner-news/owner-news.ts";
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
 import * as Transactions from "../platform/transactions.ts";
 import * as PlayersSql from "../players/players-sql.ts";
@@ -198,8 +198,7 @@ export class ClanPages extends Context.Service<
           ),
         );
 
-        const background = yield* Background;
-        yield* background.run(
+        yield* runInBackground(
           "Removing clan images",
           removeClanImages(bucket, [
             logo === undefined ? null : before.page?.logo,
@@ -208,7 +207,7 @@ export class ClanPages extends Context.Service<
         );
         // Not for each change that they make while it waits.
         if (!isForTheirClan(before)) {
-          yield* background.run(
+          yield* runInBackground(
             "Telling of a clan page",
             ownerNews.clanReview(before.clanName, before.username),
           );

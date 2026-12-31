@@ -22,9 +22,7 @@ const whip = icon(0xff102030 | 0);
 const coins = icon(0xffffff00 | 0);
 
 const etagOf = (bytes: Uint8Array) =>
-  Effect.flatMap(Digest.Digest, (digest) =>
-    digest.digestHex(Digest.md5, bytes),
-  );
+  Digest.Digest.use((digest) => digest.digestHex(Digest.md5, bytes));
 
 const sync = Effect.fnUntraced(function* (
   bucket: Layer.Layer<Bucket>,

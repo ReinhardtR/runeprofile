@@ -12,7 +12,7 @@ import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hisc
 import { Hiscores } from "../hiscores/hiscores.ts";
 import * as NamesSql from "../names/names-sql.ts";
 import { OwnerNews } from "../owner-news/owner-news.ts";
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import * as BansSql from "./bans-sql.ts";
 import { Bans } from "./bans.ts";
 
@@ -112,7 +112,6 @@ export class FakeProfiles extends Context.Service<
               sameNameUpdatedAt,
             })),
           );
-        const background = yield* Background;
         const staysFake =
           !refusal.isAllowed &&
           !refusal.isOnHiscores &&
@@ -128,14 +127,14 @@ export class FakeProfiles extends Context.Service<
               removesProfile: false,
             })
             .pipe(Effect.orDie);
-          yield* background.run(
+          yield* runInBackground(
             "Telling of a ban",
             Effect.flatMap(describeProfile, (described) =>
               ownerNews.automaticBan(username, described, refusal.days),
             ),
           );
         } else if (Option.isNone(before)) {
-          yield* background.run(
+          yield* runInBackground(
             "Telling of a refused profile",
             Effect.flatMap(describeProfile, (described) =>
               ownerNews.refusedProfile(

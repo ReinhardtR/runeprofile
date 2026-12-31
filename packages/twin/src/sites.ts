@@ -1,4 +1,4 @@
-import { Array, type Duration, Effect, Ref } from "effect";
+import { Array, type Duration, Effect, Option, Ref, Schema } from "effect";
 import { createHash } from "node:crypto";
 
 /**
@@ -121,15 +121,11 @@ const IGNORED_NAMES = new Set([
 export const hashOf = (bytes: Uint8Array) =>
   `${bytes.byteLength} bytes ${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}`;
 
+const decodeJson = Schema.decodeOption(Schema.fromJsonString(Schema.Unknown));
+
 /** JSON as what it says, and other text as it is. */
-export const parseText = (text: string): unknown => {
-  if (!/^\s*[[{]/.test(text)) return text;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-};
+export const parseText = (text: string): unknown =>
+  /^\s*[[{]/.test(text) ? Option.getOrElse(decodeJson(text), () => text) : text;
 
 interface Incoming {
   readonly method: string;

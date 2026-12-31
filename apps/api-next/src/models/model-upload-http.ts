@@ -3,9 +3,8 @@ import { HttpApiBuilder } from "effect/http-api";
 
 import { FailedToUploadFile } from "@runeprofile/contract/site/errors";
 
-import { Background } from "../platform/background.ts";
 import { readForm } from "../platform/forms.ts";
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { Players } from "../players/players.ts";
 import { Api } from "../site/api.ts";
 import { ModelForm } from "./model-upload-api.ts";
@@ -31,8 +30,7 @@ export const ModelUploadHttp = HttpApiBuilder.group(
           payload,
           ModelForm,
         );
-        const log = yield* RequestLog;
-        yield* log.add({
+        yield* addToLog({
           model_bytes: model.bytes.byteLength,
           pet_model_bytes: petModel?.bytes.byteLength ?? null,
         });
@@ -49,11 +47,7 @@ export const ModelUploadHttp = HttpApiBuilder.group(
             ),
             Effect.mapError(() => new FailedToUploadFile()),
           );
-        const background = yield* Background;
-        yield* background.run(
-          "Purging a share image",
-          shareImages.purge(username),
-        );
+        yield* shareImages.purge(username);
         return { message: "Model updated successfully" };
       }),
     );

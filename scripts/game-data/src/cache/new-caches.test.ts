@@ -116,9 +116,7 @@ describe("CacheMirror", () => {
     Effect.provide(
       CacheMirror.layer.pipe(Layer.provide(makeTestWeb(answer).layer)),
     );
-  const readFile = Effect.flatMap(CacheMirror, (mirror) =>
-    mirror.file("abc", "names"),
-  );
+  const readFile = CacheMirror.use((mirror) => mirror.file("abc", "names"));
 
   it.effect("tells a file it doesn't have from being down", () =>
     Effect.gen(function* () {

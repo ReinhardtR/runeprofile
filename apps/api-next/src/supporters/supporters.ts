@@ -19,7 +19,6 @@ import {
 import { MAX_PATREON_PROFILES } from "@runeprofile/runescape/cosmetics";
 
 import { ShareImages } from "../models/share-images.ts";
-import { Background } from "../platform/background.ts";
 import type { KvError } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Patreon, type PatreonEvent, type Patron } from "./patreon.ts";
@@ -86,18 +85,10 @@ export class Supporters extends Context.Service<
         };
       });
 
-      const purgeImage = Effect.fnUntraced(function* (username: string) {
-        const background = yield* Background;
-        yield* background.run(
-          "Purging a share image",
-          shareImages.purge(username),
-        );
-      });
-
       /** Links that are shared show the new look right away too. */
       const showChange = Effect.fnUntraced(function* (id: AccountId) {
         const changed = yield* customization(id);
-        yield* purgeImage(changed.username);
+        yield* shareImages.purge(changed.username);
         return changed;
       });
 
@@ -236,7 +227,7 @@ export class Supporters extends Context.Service<
             return { ...done, replaced: replaced.username };
           }),
         );
-        if (replaced !== null) yield* purgeImage(replaced);
+        if (replaced !== null) yield* shareImages.purge(replaced);
         return yield* showOutcome(accountId, userId, outcome);
       });
 

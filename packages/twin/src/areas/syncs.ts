@@ -333,9 +333,7 @@ const otherWrites = Effect.gen(function* () {
  * that is cached already. Which one is first is up to chance.
  */
 const syncBeforeBan = (sync: Player.Sync) =>
-  Effect.flatMap(Twin, (twin) =>
-    twin.send("sync, before a ban", Player.syncRequest(sync)),
-  );
+  Twin.use((twin) => twin.send("sync, before a ban", Player.syncRequest(sync)));
 
 const refused = Effect.gen(function* () {
   const twin = yield* Twin;

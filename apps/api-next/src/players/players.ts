@@ -6,9 +6,9 @@ import type { BossProgress } from "@runeprofile/domain/boss-progress";
 import { knownSkillsOf } from "@runeprofile/domain/player-state";
 import type { Progress } from "@runeprofile/domain/progress";
 
-import { removeClanImages } from "../clans/clan-images";
+import { removeClanImages } from "../clans/clan-images.ts";
 import { Models } from "../models/models.ts";
-import * as Background from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
@@ -89,7 +89,6 @@ export class Players extends Context.Service<
       );
 
       const remove = Effect.fn("Players.remove")(function* (id: AccountId) {
-        const background = yield* Background.Background;
         const { username, images } = yield* transaction(
           Effect.gen(function* () {
             const account = yield* queries.lock(id);
@@ -112,7 +111,7 @@ export class Players extends Context.Service<
           message: "Removing models failed",
         });
         yield* removeClanImages(bucket, images);
-        yield* background.run(
+        yield* runInBackground(
           "Forgetting progress",
           kv.remove(progressKey(id)),
         );

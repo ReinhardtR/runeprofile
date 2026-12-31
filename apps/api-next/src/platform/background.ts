@@ -25,6 +25,11 @@ export const Background = Context.Reference<Background>(
   },
 );
 
+export const runInBackground = <E>(
+  what: string,
+  work: Effect.Effect<unknown, E>,
+) => Background.use((background) => background.run(what, work));
+
 /**
  * Cloudflare stops everything 30 seconds after the answer, without a word.
  * Stopping a query that hangs takes 5 of them.

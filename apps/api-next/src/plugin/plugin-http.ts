@@ -5,7 +5,7 @@ import { readClientVariables } from "@runeprofile/runescape/client-variables";
 
 import { Activities } from "../activities/activities.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { Players } from "../players/players.ts";
 import { Api } from "../site/api.ts";
 import { reportOf } from "../syncs/report.ts";
@@ -21,13 +21,12 @@ export const PluginHttp = HttpApiBuilder.group(
     const activities = yield* Activities;
     return handlers.handleAll({
       sync: Effect.fnUntraced(function* ({ payload }) {
-        const log = yield* RequestLog;
-        yield* log.add({
+        yield* addToLog({
           username: payload.username,
           event_source: payload.eventSource ?? "unknown",
         });
         const synced = yield* syncs.sync(reportOf(payload));
-        yield* log.add({
+        yield* addToLog({
           profile_created: synced.created,
           activities_count: synced.activities,
         });

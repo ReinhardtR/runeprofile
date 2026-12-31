@@ -1,4 +1,4 @@
-import { Array, Console, Effect, Order, Result } from "effect";
+import { Array, Console, Effect, Number, Order, Result } from "effect";
 
 import { reasonFor } from "./accepted.ts";
 import { IGNORED_COLUMNS, IGNORED_TABLES } from "./differences.ts";
@@ -21,7 +21,7 @@ const percentile = (times: ReadonlyArray<number>, part: number) =>
   );
 
 const sum = (visits: ReadonlyArray<Visit>, of: (visit: Visit) => number) =>
-  visits.reduce((total, visit) => total + of(visit), 0);
+  Number.sumAll(visits.map(of));
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 

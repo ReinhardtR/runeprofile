@@ -17,7 +17,7 @@ import { addToLog } from "../platform/request-log.ts";
 import { SESSION_LIFETIME, Sessions } from "../sessions/sessions.ts";
 import { Api } from "../site/api.ts";
 import { Patreon } from "./patreon.ts";
-import { REPLACE_TOKEN_LIFETIME, ReplaceTokens } from "./replace-tokens";
+import { REPLACE_TOKEN_LIFETIME, ReplaceTokens } from "./replace-tokens.ts";
 import { Supporters } from "./supporters.ts";
 
 const SITE = "https://runeprofile.com";

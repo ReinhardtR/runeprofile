@@ -1,4 +1,5 @@
 import {
+  Array,
   Cause,
   Clock,
   Context,
@@ -9,6 +10,7 @@ import {
   Layer,
   Option,
   Predicate,
+  Record,
   Ref,
   Schema,
   Semaphore,
@@ -65,11 +67,11 @@ const MAX_PAUSE_MINUTES = 60;
 const MINUTE = Duration.toMillis("1 minute");
 const SPREAD_OVER = Duration.toMillis("45 seconds");
 /**
- * The last question of a run has its answer before the next one starts, which
- * has to know how many had none. A question takes 4 seconds at most, and a cron
+ * The last request of a run has its answer before the next one starts, which
+ * has to know how many had none. A request takes 4 seconds at most, and a cron
  * can be a few seconds early.
  */
-const LAST_QUESTION_AT = Duration.toMillis("50 seconds");
+const LAST_REQUEST_AT = Duration.toMillis("50 seconds");
 
 const DAY_MINUTES = 24 * 60;
 /** The clock of the database, that says whose turn it is, isn't ours. */
@@ -405,7 +407,7 @@ export class HiscoreChecks extends Context.Service<
           const begunAt = yield* Clock.currentTimeMillis;
           // The cron can be a bit early or late.
           const endsAt =
-            Math.round(begunAt / MINUTE) * MINUTE + LAST_QUESTION_AT;
+            Math.round(begunAt / MINUTE) * MINUTE + LAST_REQUEST_AT;
           const spreadOver = Math.min(endsAt - begunAt, SPREAD_OVER);
           for (let turn = 0; turn < perMinute; turn++) {
             const at = begunAt + (turn * spreadOver) / perMinute;
@@ -445,12 +447,9 @@ export class HiscoreChecks extends Context.Service<
         );
         yield* FiberSet.awaitEmpty(posts);
 
-        const counts: { [result in Result]?: number } = {};
-        for (const result of yield* Ref.get(results)) {
-          counts[result] = (counts[result] ?? 0) + 1;
-        }
+        const byResult = Array.groupBy(yield* Ref.get(results), String);
         yield* Effect.logInfo("Checked players on the hiscores", {
-          ...counts,
+          ...Record.map(byResult, Array.length),
           is_down: (yield* breaker.failures) >= CircuitBreaker.MAX_FAILURES,
         });
       }, Effect.scoped);

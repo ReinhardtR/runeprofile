@@ -42,8 +42,8 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
 - On Workers a database connection belongs to one request. Never keep it in a global layer.
   Services are built once. What belongs to one request (connection, log, background work) is a
   `Context.Reference` that `app.ts` fills in.
-- Work after the answer goes through `Background.run`. It never joins the transaction that
-  starts it. When it needs what the transaction saves: `sql.afterCommit(background.run(...))`.
+- Work after the answer goes through `runInBackground`. It never joins the transaction that
+  starts it. When it needs what the transaction saves: `sql.afterCommit(runInBackground(...))`.
 - What KV has that we can find out again is read with `orMiss`, and saved in the background.
 - Anything that can hang has a time limit. Requests, background work and connecting have one
   already (`failures.ts`, `background.ts`, `request-database.ts`, `kv.ts`), calls to others need

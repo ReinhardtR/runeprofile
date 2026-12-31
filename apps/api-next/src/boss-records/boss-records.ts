@@ -32,7 +32,7 @@ import { ActivityMessages } from "../discord/activity-messages.ts";
 import * as HiscoreGainsSql from "../hiscores/hiscore-gains-sql.ts";
 import { Hiscores } from "../hiscores/hiscores.ts";
 import { History, currentDay } from "../history/history.ts";
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { type LockedPlayer, Players } from "../players/players.ts";
@@ -47,6 +47,15 @@ interface ReportedRecords {
 }
 
 type Owner = Pick<LockedPlayer, "id" | "clanName" | "bosses">;
+
+interface SyncedPlayer {
+  readonly id: AccountId;
+  readonly username: string;
+  readonly accountType: number;
+  readonly skills: Numbers;
+  /** What they just reported, and what we have. */
+  readonly killCounts: ReadonlyArray<Numbers>;
+}
 
 /** The kill counts and best times of players. */
 export class BossRecords extends Context.Service<
@@ -72,14 +81,9 @@ export class BossRecords extends Context.Service<
      * Looks up someone whose plugin doesn't count kills. Gives the milestones
      * that they passed. Takes seconds.
      */
-    readonly raiseFromHiscores: (player: {
-      readonly id: AccountId;
-      readonly username: string;
-      readonly accountType: number;
-      readonly skills: Numbers;
-      /** What they just reported, and what we have. */
-      readonly killCounts: ReadonlyArray<Numbers>;
-    }) => Effect.Effect<ReadonlyArray<Activity>>;
+    readonly raiseFromHiscores: (
+      player: SyncedPlayer,
+    ) => Effect.Effect<ReadonlyArray<Activity>>;
   }
 >()("runeprofile/BossRecords") {
   static readonly layer = Layer.effect(
@@ -158,9 +162,8 @@ export class BossRecords extends Context.Service<
         );
 
         if (milestones.length === 0) return;
-        const background = yield* Background;
         const { username, accountType, clanName } = player;
-        yield* background.run(
+        yield* runInBackground(
           "Posting activities",
           activityMessages.post({
             accountId: id,
@@ -185,13 +188,7 @@ export class BossRecords extends Context.Service<
       });
 
       const raiseFromHiscores = Effect.fn("BossRecords.raiseFromHiscores")(
-        function* (player: {
-          readonly id: AccountId;
-          readonly username: string;
-          readonly accountType: number;
-          readonly skills: Numbers;
-          readonly killCounts: ReadonlyArray<Numbers>;
-        }) {
+        function* (player: SyncedPlayer) {
           if (player.killCounts.some(hasPluginKillCounts)) return [];
           const key = `hiscore-check:${player.id}`;
           if (yield* kv.isMarked(key)) return [];

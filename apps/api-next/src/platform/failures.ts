@@ -13,7 +13,7 @@ import { type HttpApiEndpoint, HttpApiError } from "effect/http-api";
 
 import { TimeLimit } from "@runeprofile/contract/time-limit";
 
-import { RequestLog } from "./request-log.ts";
+import { addToLog } from "./request-log.ts";
 
 const Issue = Schema.Struct({
   code: Schema.String,
@@ -62,9 +62,8 @@ const loggable = ({ path, message }: Issue) => {
 export const describeInvalid = Effect.fnUntraced(function* (
   error: HttpApiError.HttpApiSchemaError,
 ) {
-  const log = yield* RequestLog;
   const invalid = issuesOf(error);
-  yield* log.add({
+  yield* addToLog({
     invalid: error.kind,
     issues: invalid.issues.map(loggable),
   });
@@ -107,9 +106,8 @@ export const answerFailures =
     { endpoint }: { readonly endpoint: HttpApiEndpoint.Top },
   ) =>
     Effect.gen(function* () {
-      const log = yield* RequestLog;
       const { originalUrl } = yield* HttpServerRequest.HttpServerRequest;
-      yield* log.add({
+      yield* addToLog({
         route: endpoint.path,
         path: loggablePath(originalUrl, endpoint.path),
       });
@@ -133,7 +131,7 @@ export const answerFailures =
         Effect.catchCauseIf(Predicate.not(Cause.hasFails), (cause) =>
           Effect.gen(function* () {
             yield* Effect.logError("Answering failed", cause);
-            yield* log.add({ error_message: Cause.pretty(cause) });
+            yield* addToLog({ error_message: Cause.pretty(cause) });
             return yield* Effect.fail(answers.unexpected());
           }),
         ),

@@ -18,8 +18,7 @@ export type Jobs<Services = SqlClient.SqlClient> = {
   readonly [cron: string]: ReadonlyArray<Job<Services>>;
 };
 
-const planHiscoreChecks = Effect.flatMap(
-  HiscoreChecks,
+const planHiscoreChecks = HiscoreChecks.use(
   (hiscoreChecks) => hiscoreChecks.plan,
 ).pipe(
   Effect.ignoreCause({
@@ -34,14 +33,11 @@ export const JOBS: Jobs<
   "15 4 * * *": [
     {
       what: "Settling names that people wait for",
-      run: Effect.flatMap(Names, (names) => names.sweepStaleClaims),
+      run: Names.use((names) => names.sweepStaleClaims),
     },
     {
       what: "Checking who supports us",
-      run: Effect.flatMap(
-        Supporters,
-        (supporters) => supporters.compareWithPatreon,
-      ).pipe(
+      run: Supporters.use((supporters) => supporters.compareWithPatreon).pipe(
         // A cron gets 15 minutes for all of it.
         Effect.timeout("10 minutes"),
         Effect.orDie,
@@ -51,14 +47,13 @@ export const JOBS: Jobs<
     },
     {
       what: "Removing expired tokens",
-      run: Effect.flatMap(Sessions, (sessions) => sessions.removeExpired),
+      run: Sessions.use((sessions) => sessions.removeExpired),
     },
   ],
   "0 * * * *": [
     {
       what: "Counting the event's leaderboards",
-      run: Effect.flatMap(
-        EventLeaderboards,
+      run: EventLeaderboards.use(
         (eventLeaderboards) => eventLeaderboards.recount,
       ),
     },
@@ -66,7 +61,7 @@ export const JOBS: Jobs<
   "* * * * *": [
     {
       what: "Checking players on the hiscores",
-      run: Effect.flatMap(HiscoreChecks, (hiscoreChecks) => hiscoreChecks.run),
+      run: HiscoreChecks.use((hiscoreChecks) => hiscoreChecks.run),
     },
   ],
 };

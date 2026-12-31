@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Number } from "effect";
 
 import {
   type Quest,
@@ -59,7 +59,7 @@ export const toQuests = (
     quests.push({
       id,
       name,
-      points: [row, ...parts].reduce((sum, part) => sum + points(part), 0),
+      points: Number.sumAll([row, ...parts].map(points)),
       difficulty,
       type: typeOf(columns),
     });

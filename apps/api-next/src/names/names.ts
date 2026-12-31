@@ -44,6 +44,14 @@ export interface NameDecision {
   readonly holder: Holder | null;
 }
 
+interface ReportedName {
+  readonly id: AccountId;
+  readonly current: string;
+  readonly reported: string;
+  /** Someone we have proof against, as they were at the time. */
+  readonly evictable?: Holder;
+}
+
 /**
  * Two players can't have the same name here, but a sync can say so: someone
  * else had it before, and hasn't synced since they changed theirs. Then the
@@ -61,13 +69,7 @@ export class Names extends Context.Service<
      * Decides on the name of a player, and moves others for it. For a
      * transaction that has their account locked, and then saves the outcome.
      */
-    readonly decide: (player: {
-      readonly id: AccountId;
-      readonly current: string;
-      readonly reported: string;
-      /** Someone we have proof against, as they were at the time. */
-      readonly evictable?: Holder;
-    }) => Effect.Effect<NameDecision>;
+    readonly decide: (player: ReportedName) => Effect.Effect<NameDecision>;
     /** Once the moves are saved, for what isn't in the database. */
     readonly moveFiles: (moves: ReadonlyArray<Move>) => Effect.Effect<void>;
     /** Gives a name to who waits for it, and theirs to who waits for that. */
@@ -137,12 +139,7 @@ export class Names extends Context.Service<
         current,
         reported,
         evictable,
-      }: {
-        readonly id: AccountId;
-        readonly current: string;
-        readonly reported: string;
-        readonly evictable?: Holder;
-      }) {
+      }: ReportedName) {
         const granted: NameDecision = {
           username: reported,
           pendingUsername: null,

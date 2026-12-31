@@ -252,7 +252,7 @@ export class GameCache extends Context.Service<
 
   static readonly layerMirror = (commit: string) =>
     Layer.unwrap(
-      Effect.map(CacheMirror, (mirror) =>
+      CacheMirror.useSync((mirror) =>
         GameCache.layerFrom(cache.FlatCacheProvider, (name) =>
           mirror.file(commit, name),
         ),

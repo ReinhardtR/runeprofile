@@ -89,5 +89,10 @@ new RuleTester().run("keep-service-name", keepServiceName, {
       code: `Effect.flatMap(Background, ({ run }) => run("Posting", work));`,
       errors: [bare("run")],
     },
+    {
+      name: "a method that is taken out of what `use` gives",
+      code: `Background.use(({ run }) => run("Posting", work));`,
+      errors: [bare("run")],
+    },
   ],
 });

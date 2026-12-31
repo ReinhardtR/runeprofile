@@ -272,13 +272,12 @@ export const make = Effect.gen(function* () {
           reply: `Reset to the default filters.\n\n${describeFilters(filters)}`,
         }));
       }),
-      clear: Effect.fnUntraced(function* ({ channel }) {
-        return yield* changeSettings(channel, (before) => ({
+      clear: ({ channel }) =>
+        changeSettings(channel, (before) => ({
           settings: { ...before, filters: PASS_EVERYTHING_FILTERS },
           reply:
             "Cleared all activity filters. All activity types will be sent.",
-        }));
-      }),
+        })),
     },
     "": {
       format: Effect.fnUntraced(function* ({ channel, options }) {

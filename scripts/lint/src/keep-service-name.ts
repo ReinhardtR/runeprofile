@@ -15,6 +15,14 @@ const isService = (node: ESTree.Node | null | undefined): boolean => {
   );
 };
 
+/** `Names` in `Names.use(…)`. */
+const usedBy = ({ callee }: ESTree.CallExpression) =>
+  callee.type === "MemberExpression" &&
+  callee.property.type === "Identifier" &&
+  callee.property.name === "use"
+    ? callee.object
+    : null;
+
 const isCalledOrYielded = (node: ESTree.Node) =>
   (node.parent?.type === "CallExpression" && node.parent.callee === node) ||
   (node.parent?.type === "YieldExpression" && node.parent.delegate);
@@ -65,13 +73,13 @@ export const keepServiceName = defineRule({
           reportBare(node);
         }
       },
-      /** `Effect.flatMap(Service, ({ post }) => …)`. */
+      /** `Service.use(({ post }) => …)`, and as in `Effect.flatMap(Service, …)`. */
       ArrowFunctionExpression: (node) => {
         const call = node.parent;
         if (
           node.params[0]?.type === "ObjectPattern" &&
           call.type === "CallExpression" &&
-          isService(call.arguments[0])
+          (isService(call.arguments[0]) || isService(usedBy(call)))
         ) {
           reportBare(node);
         }

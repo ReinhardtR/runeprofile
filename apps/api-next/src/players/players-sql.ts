@@ -165,14 +165,15 @@ export const make = Effect.gen(function* () {
   );
 
   /** What doesn't go away with the account by itself. */
-  const removeProgress = Effect.fnUntraced(function* (id: AccountId) {
-    yield* sql.batch([
-      sql`delete from activities where account_id = ${id}`,
-      sql`delete from boss_records where account_id = ${id}`,
-      sql`delete from combat_achievement_tiers where account_id = ${id}`,
-      sql`delete from combat_achievement_varps where account_id = ${id}`,
-    ]);
-  }, Effect.orDie);
+  const removeProgress = (id: AccountId) =>
+    sql
+      .batch([
+        sql`delete from activities where account_id = ${id}`,
+        sql`delete from boss_records where account_id = ${id}`,
+        sql`delete from combat_achievement_tiers where account_id = ${id}`,
+        sql`delete from combat_achievement_varps where account_id = ${id}`,
+      ])
+      .pipe(Effect.orDie);
 
   const findClanImages = flow(
     SqlSchema.findOneOption({

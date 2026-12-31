@@ -9,7 +9,7 @@ import type { SupportTier } from "@runeprofile/domain/perks";
 import { Players } from "../players/players.ts";
 import { Profiles } from "../profiles/profiles.ts";
 import { Supporters } from "../supporters/supporters.ts";
-import { jpeg, png } from "../testing/images";
+import { jpeg, png } from "../testing/images.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
@@ -55,7 +55,7 @@ const setStatus = (status: "approved" | "blocked") =>
   changeRows("clan_pages", { status });
 
 const readPage = (name: Name) =>
-  Effect.flatMap(ClanPages, (pages) => pages.customization(accountIdOf(name)));
+  ClanPages.use((pages) => pages.customization(accountIdOf(name)));
 
 const savePage = Effect.fnUntraced(function* (
   name: Name,
@@ -68,8 +68,7 @@ const savePage = Effect.fnUntraced(function* (
   return yield* readPage(name);
 });
 
-const publicPage = (clan = "The Pax") =>
-  Effect.flatMap(Clans, (clans) => clans.page(clan));
+const publicPage = (clan = "The Pax") => Clans.use((clans) => clans.page(clan));
 
 const DISCORD: ClanLinks = { discord: "https://discord.gg/pax" };
 

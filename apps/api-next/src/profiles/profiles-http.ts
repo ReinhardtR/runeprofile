@@ -7,7 +7,7 @@ import { dropNameField } from "@runeprofile/domain/activity-names";
 import { Activities, type FeedItem } from "../activities/activities.ts";
 import { HiscoreChecks } from "../hiscores/hiscore-checks.ts";
 import type { Page } from "../paging/page.ts";
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { Profiles } from "./profiles.ts";
@@ -41,13 +41,11 @@ export const ProfilesHttp = HttpApiBuilder.group(
     const hiscoreChecks = yield* HiscoreChecks;
 
     /** For a page that someone opened. */
-    const requestCheck = Effect.fnUntraced(function* (username: string) {
-      const background = yield* Background;
-      yield* background.run(
+    const requestCheck = (username: string) =>
+      runInBackground(
         "Asking for a check on the hiscores",
         hiscoreChecks.request(username),
       );
-    });
 
     return handlers.handleAll({
       search: Effect.fnUntraced(function* ({ query: { q } }) {

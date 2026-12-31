@@ -10,7 +10,7 @@ import { TestLayer, makeSlow, sleep } from "../testing/world.ts";
 
 const EXAMPLE = accountIdOf("Example");
 
-const ban = Effect.flatMap(Bans, (bans) =>
+const ban = Bans.use((bans) =>
   asRequest(
     bans.ban({ accountId: EXAMPLE, reason: "abuse", removesProfile: false }),
   ),

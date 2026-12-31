@@ -4,7 +4,7 @@ import type { AccountId } from "@runeprofile/domain/account";
 import type { SupportTier } from "@runeprofile/domain/perks";
 
 import { OwnerNews } from "../owner-news/owner-news.ts";
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import type { PatreonEvent } from "./patreon.ts";
@@ -59,15 +59,13 @@ export const make = Effect.gen(function* () {
       }),
     );
 
-  const newMember = Effect.fnUntraced(function* (event: PatreonEvent) {
-    const background = yield* Background;
-    yield* background.run(
+  const newMember = (event: PatreonEvent) =>
+    runInBackground(
       "Telling of a new member",
       Effect.gen(function* () {
         if (!(yield* isRepeated(event))) yield* ownerNews.newMember(event);
       }),
     );
-  });
 
   const tellConnected = Effect.fnUntraced(function* ({
     accountId,
@@ -83,26 +81,23 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  const patreonConnected = Effect.fnUntraced(function* (
-    profile: Omit<ConnectedProfile, "tier"> & {
-      readonly tier: SupportTier | null;
-    },
-  ) {
-    const { tier, accountId, userId } = profile;
-    const background = yield* Background;
-    yield* background.run(
+  const patreonConnected = ({
+    tier,
+    ...profile
+  }: Omit<ConnectedProfile, "tier"> & {
+    readonly tier: SupportTier | null;
+  }) =>
+    runInBackground(
       "Telling of a connected Patreon",
       tier === null
         ? // We tell it when they pay. Until then, anyone can connect one.
-          remember(kv.remove(connectedKey(accountId, userId)))
+          remember(kv.remove(connectedKey(profile.accountId, profile.userId)))
         : tellConnected({ ...profile, tier }),
     );
-  });
 
   /** For a profile that had this Patreon already, but no tier. */
-  const newSupporter = Effect.fnUntraced(function* (profile: ConnectedProfile) {
-    const background = yield* Background;
-    yield* background.run(
+  const newSupporter = (profile: ConnectedProfile) =>
+    runInBackground(
       "Telling of a connected Patreon",
       Effect.gen(function* () {
         const key = connectedKey(profile.accountId, profile.userId);
@@ -114,7 +109,6 @@ export const make = Effect.gen(function* () {
         if (!wasTold) yield* tellConnected(profile);
       }),
     );
-  });
 
   return { newMember, patreonConnected, newSupporter };
 });

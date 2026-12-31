@@ -50,7 +50,7 @@ const withCards = <A, E>(
   );
 
 const portraitOf = (username: string) =>
-  Effect.flatMap(Cards, (cards) => cards.portraitOf(username));
+  Cards.use((cards) => cards.portraitOf(username));
 const fileOf = (bytes: Uint8Array<ArrayBuffer>) => ({
   arrayBuffer: async () => bytes.buffer,
 });

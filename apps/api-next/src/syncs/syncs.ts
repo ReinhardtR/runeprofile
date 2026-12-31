@@ -46,7 +46,7 @@ import { HiscoreGains } from "../hiscores/hiscore-gains.ts";
 import { History, currentDay } from "../history/history.ts";
 import { Models } from "../models/models.ts";
 import { Names, isSameName } from "../names/names.ts";
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { type LockedPlayer, Players } from "../players/players.ts";
@@ -328,7 +328,6 @@ export class Syncs extends Context.Service<
           });
         }
 
-        const background = yield* Background;
         const postToDiscord = (activities: ReadonlyArray<Activity>) =>
           activities.length === 0
             ? Effect.void
@@ -342,10 +341,10 @@ export class Syncs extends Context.Service<
         const postedToDiscord = yield* Effect.cached(
           postToDiscord(saved.activities),
         );
-        yield* background.run("Posting activities", postedToDiscord);
+        yield* runInBackground("Posting activities", postedToDiscord);
 
         const { pendingUsername, holder, freedName } = decision;
-        yield* background.run(
+        yield* runInBackground(
           "Saving progress for the next sync",
           Effect.gen(function* () {
             // Otherwise it can still turn out to be someone else's.
@@ -368,26 +367,26 @@ export class Syncs extends Context.Service<
           }),
         );
         if (freedName !== null) {
-          yield* background.run(
+          yield* runInBackground(
             "Giving away a name",
             names.grantFreed(freedName),
           );
         }
         if (report.clan) {
-          yield* background.run(
+          yield* runInBackground(
             "Saving a clan report",
             clanReports.save(id, report.clan),
           );
         }
         if (!isNew) {
-          yield* background.run(
+          yield* runInBackground(
             "Saving an item discrepancy",
             saveDiscrepancy(report, before),
           );
         }
         if (!saved.isResyncing) {
           const known = saved.bosses?.killCounts ?? {};
-          yield* background.run(
+          yield* runInBackground(
             "Looking up kill counts",
             Effect.gen(function* () {
               const milestones = yield* bossRecords.raiseFromHiscores({

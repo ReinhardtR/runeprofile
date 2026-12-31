@@ -11,7 +11,7 @@ import type { Activity } from "@runeprofile/domain/activity";
 
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import type { Page } from "../paging/page.ts";
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import * as ActivitiesSql from "./activities-sql.ts";
@@ -24,6 +24,14 @@ import {
 } from "./feed.ts";
 
 export type FeedItem = KnownActivity<ActivitiesSql.FeedRow>;
+
+interface NewActivities {
+  readonly accountId: AccountId;
+  readonly clanName: string | null;
+  readonly activities: ReadonlyArray<Activity>;
+  /** Now without it. */
+  readonly at?: string | null;
+}
 
 const PAGE_SIZE = 10;
 
@@ -55,13 +63,9 @@ export class Activities extends Context.Service<
       readonly rows: ReadonlyArray<FeedItem>;
     }>;
     /** For a transaction. Gives their ids. */
-    readonly add: (by: {
-      readonly accountId: AccountId;
-      readonly clanName: string | null;
-      readonly activities: ReadonlyArray<Activity>;
-      /** Now without it. */
-      readonly at?: string | null;
-    }) => Effect.Effect<ReadonlyArray<string>>;
+    readonly add: (
+      added: NewActivities,
+    ) => Effect.Effect<ReadonlyArray<string>>;
     /** For what only the plugin knows of. */
     readonly report: (
       id: AccountId,
@@ -148,12 +152,7 @@ export class Activities extends Context.Service<
         clanName,
         activities,
         at = null,
-      }: {
-        readonly accountId: AccountId;
-        readonly clanName: string | null;
-        readonly activities: ReadonlyArray<Activity>;
-        readonly at?: string | null;
-      }) {
+      }: NewActivities) {
         if (activities.length === 0) return [];
         const ids = yield* Effect.forEach(activities, () => newId);
         yield* queries.insert({
@@ -177,8 +176,7 @@ export class Activities extends Context.Service<
           ),
         );
         if (activities.length === 0) return;
-        const background = yield* Background;
-        yield* background.run(
+        yield* runInBackground(
           "Posting activities",
           activityMessages.post({
             accountId,

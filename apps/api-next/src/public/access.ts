@@ -3,7 +3,7 @@ import { HttpServerRequest } from "effect/http";
 import { HttpApiMiddleware, HttpApiSecurity, OpenApi } from "effect/http-api";
 
 import { RateLimiters, addressOf } from "../platform/rate-limiters.ts";
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import type { ApiKey } from "./api-keys-sql.ts";
 import { ApiKeys } from "./api-keys.ts";
 import { RateLimitExceeded, Unauthorized, withCode } from "./errors.ts";
@@ -43,17 +43,16 @@ export class ApiKeyAuth extends HttpApiMiddleware.Service<
                 Option.none(),
               );
             }
-            const log = yield* RequestLog;
             const request = yield* HttpServerRequest.HttpServerRequest;
             const found = yield* apiKeys.find(key, addressOf(request));
             if (Option.isNone(found)) {
-              yield* log.add({ api_key_invalid: true });
+              yield* addToLog({ api_key_invalid: true });
               return yield* new Unauthorized({
                 error: "Invalid or inactive API key",
               });
             }
             const { id, name, tier } = found.value;
-            yield* log.add({
+            yield* addToLog({
               api_key_id: id,
               api_key_name: name,
               api_key_tier: tier,

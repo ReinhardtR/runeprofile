@@ -392,7 +392,7 @@ describe("a check", () => {
       assert.deepStrictEqual((yield* savedPlayer("Example")).events, []);
     });
     const example = { id: accountIdOf("Example"), username: "Example" };
-    const reportKills = Effect.flatMap(BossRecords, (bossRecords) =>
+    const reportKills = BossRecords.use((bossRecords) =>
       asRequest(
         bossRecords.report(example.id, {
           killCounts: { zulrah: 7 },

@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Option } from "effect";
 import { Digest } from "effect/crypto";
 
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import { RateLimiters } from "../platform/rate-limiters.ts";
 import * as ApiKeysSql from "./api-keys-sql.ts";
@@ -44,8 +44,7 @@ export class ApiKeys extends Context.Service<
         }
         const found = yield* queries.findActive(hash);
         if (Option.isSome(found)) {
-          const background = yield* Background;
-          yield* background.run(
+          yield* runInBackground(
             "Caching an API key",
             kv.put(cacheKey, ApiKey, found.value, { expiresIn: "5 minutes" }),
           );

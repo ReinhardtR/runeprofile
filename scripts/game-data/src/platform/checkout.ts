@@ -78,7 +78,7 @@ export class Checkout extends Context.Service<
     );
 
   static readonly layer = Layer.unwrap(
-    Effect.map(Path.Path, (path) =>
+    Path.Path.useSync((path) =>
       Checkout.layerAt({
         root: path.resolve(import.meta.dirname, "../../../.."),
         summaries: "/tmp",

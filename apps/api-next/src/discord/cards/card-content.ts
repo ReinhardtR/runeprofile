@@ -15,7 +15,7 @@ import {
 } from "@runeprofile/runescape/quests";
 
 import { itemIconOf, itemLabelOf } from "../activity-links.ts";
-import { withCommas } from "../with-commas";
+import { withCommas } from "../with-commas.ts";
 import assets from "./card-assets.json";
 import hiscoreIcons from "./hiscore-icons.json";
 

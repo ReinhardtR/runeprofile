@@ -5,6 +5,7 @@ import {
   Duration,
   Effect,
   Layer,
+  Number,
   Option,
   Semaphore,
 } from "effect";
@@ -273,8 +274,8 @@ export class ActivityMessages extends Context.Service<
             channels_failed: results.filter(({ error }) => error).length,
             channels_paused: results.filter(({ isPaused }) => isPaused).length,
             activities: activities.length,
-            messages: Array.reduce(results, 0, (sum, r) => sum + r.messages),
-            cards: Array.reduce(results, 0, (sum, r) => sum + r.cards),
+            messages: Number.sumAll(results.map(({ messages }) => messages)),
+            cards: Number.sumAll(results.map(({ cards }) => cards)),
             duration_ms: (yield* Clock.currentTimeMillis) - start,
           }),
         );

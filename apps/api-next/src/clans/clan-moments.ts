@@ -12,9 +12,9 @@ import {
 import { ClanMoment } from "@runeprofile/domain/clan";
 import { MomentEvent, pickClanMoments } from "@runeprofile/domain/clan-moments";
 
-import { Background } from "../platform/background.ts";
+import { runInBackground } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import * as ClansSql from "./clans-sql.ts";
 
 const WEEK = Duration.toMillis("7 days");
@@ -118,15 +118,12 @@ export class ClanMoments extends Context.Service<
           ],
           { concurrency: "unbounded", discard: true },
         );
-        const background = yield* Background;
-        yield* background.run("Caching clan moments", save);
+        yield* runInBackground("Caching clan moments", save);
 
         return moments;
       });
 
       const get = Effect.fn("ClanMoments.get")(function* (name: string) {
-        const background = yield* Background;
-        const log = yield* RequestLog;
         const clan = name.toLowerCase();
         const now = yield* Clock.currentTimeMillis;
         const cached = yield* orMiss(kv.get(momentsKey(clan), CachedMoments));
@@ -135,19 +132,19 @@ export class ClanMoments extends Context.Service<
           const { refreshedAt, moments } = cached.value;
           const age = now - refreshedAt;
           if (age < FRESH_FOR) {
-            yield* log.add({ cache_status: "fresh" });
+            yield* addToLog({ cache_status: "fresh" });
             return moments;
           }
           if (age < SERVE_STALE_FOR) {
-            yield* log.add({ cache_status: "stale" });
-            yield* background.run(
+            yield* addToLog({ cache_status: "stale" });
+            yield* runInBackground(
               "Refreshing clan moments",
               refresh(clan, now),
             );
             return moments;
           }
         }
-        yield* log.add({ cache_status: "miss" });
+        yield* addToLog({ cache_status: "miss" });
         return yield* refresh(clan, now);
       }, Effect.orDie);
 

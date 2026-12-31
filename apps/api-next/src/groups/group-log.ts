@@ -1,3 +1,5 @@
+import { Number } from "effect";
+
 import { itemNameOf } from "@runeprofile/domain/item-names";
 import { itemsOf } from "@runeprofile/domain/player-state";
 import { COLLECTION_LOG_ITEM_IDS } from "@runeprofile/runescape/collection-log";
@@ -24,7 +26,7 @@ export const groupLogOf = (
           {
             id,
             name: itemNameOf(id) ?? "Unknown",
-            quantity: members.reduce((sum, { quantity }) => sum + quantity, 0),
+            quantity: Number.sumAll(members.map(({ quantity }) => quantity)),
             members,
           },
         ];

@@ -5,7 +5,8 @@ export const MAX_FAILURES = 5;
 
 /**
  * Stops asking a site that is down. There are never more requests open than can
- * still fail, so nobody is asked after the last of them.
+ * still fail, so nobody is asked after the last of them: Effect's own
+ * `CircuitBreaker` lets any number of them through at the same time.
  */
 export const make = Effect.fnUntraced(function* (
   /** In a row, before this. */

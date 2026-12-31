@@ -24,7 +24,7 @@ const ask = Effect.fnUntraced(function* (
 ) {
   const start = yield* Clock.currentTimeMillis;
   let seconds = 0;
-  const fiber = yield* Effect.flatMap(Wiki, (wiki) => wiki.drops(items)).pipe(
+  const fiber = yield* Wiki.use((wiki) => wiki.drops(items)).pipe(
     Effect.tap(() =>
       Effect.map(Clock.currentTimeMillis, (now) => {
         seconds = (now - start) / 1000;

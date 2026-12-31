@@ -7,7 +7,7 @@ import { Postgres, insert } from "@runeprofile/database/testing";
 
 import * as App from "../app.ts";
 import { envOf, patreonNews, standIn } from "../recordings/testing/world.ts";
-import { png } from "../testing/images";
+import { png } from "../testing/images.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 
 interface Answer {
@@ -55,7 +55,7 @@ class Api extends Context.Service<
 }
 
 /** Keeps the cookies that it gets. */
-const newBrowser = Effect.map(Api, (api) => {
+const newBrowser = Api.useSync((api) => {
   const cookies = new Map<string, string>();
   const ask = Effect.fnUntraced(function* (
     path: string,

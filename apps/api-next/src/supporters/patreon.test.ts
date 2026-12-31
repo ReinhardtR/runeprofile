@@ -143,7 +143,7 @@ describe("events", () => {
 });
 
 describe("the list of members", () => {
-  const readAll = Effect.flatMap(Patreon, ({ allPatrons }) => allPatrons);
+  const readAll = Patreon.use(({ allPatrons }) => allPatrons);
   const tokensOf = ({ patreon }: World["Service"]) =>
     patreon.asked.flatMap(
       ({ body }) => new URLSearchParams(body).get("refresh_token") ?? [],

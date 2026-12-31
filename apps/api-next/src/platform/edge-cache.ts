@@ -4,8 +4,8 @@ import { HttpApiMiddleware } from "effect/http-api";
 
 import { CachePolicy } from "@runeprofile/contract/cache-policy";
 
-import { Background } from "./background.ts";
-import { RequestLog } from "./request-log.ts";
+import { runInBackground } from "./background.ts";
+import { addToLog } from "./request-log.ts";
 
 /** Cloudflare's caches in the data center that handles the request. */
 export class Caches extends Context.Service<
@@ -36,8 +36,6 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
         if (policy === null) return answer;
 
         return Effect.gen(function* () {
-          const background = yield* Background;
-          const log = yield* RequestLog;
           const { method, originalUrl: url } =
             yield* HttpServerRequest.HttpServerRequest;
           const { cache: name } = policy;
@@ -62,7 +60,7 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
             // Cloudflare looks at the visitor's own headers, so it can say that
             // nothing changed. That answer may not have a body.
             const isUnchanged = cached.status === 304;
-            yield* log.add({
+            yield* addToLog({
               cache_status: isUnchanged ? "revalidated" : "hit",
             });
             return isUnchanged
@@ -73,13 +71,13 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
               : HttpServerResponse.fromWeb(cached, { raw: true });
           }
 
-          yield* log.add({ cache_status: "miss" });
+          yield* addToLog({ cache_status: "miss" });
           const response = withControl(policy.control)(yield* answer);
           if (response.status !== 200) return response;
 
           const web = HttpServerResponse.toWeb(response);
           const copy = web.clone();
-          yield* background.run(
+          yield* runInBackground(
             "Writing to the edge cache",
             Effect.flatMap(open, (cache) =>
               Effect.tryPromise(() => cache.put(url, copy)),

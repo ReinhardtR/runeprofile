@@ -5,7 +5,7 @@ import { type HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { InvalidSignature } from "../platform/invalid-signature.ts";
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { UnknownInteraction } from "./discord-api.ts";
 import { DiscordBot } from "./discord-bot.ts";
@@ -25,8 +25,7 @@ const logInteraction = Effect.fnUntraced(function* (body: string) {
   const interaction = Schema.decodeOption(Loggable)(body);
   if (Option.isNone(interaction)) return;
   const { type, data } = interaction.value;
-  const log = yield* RequestLog;
-  yield* log.add({
+  yield* addToLog({
     discord_interaction_type: type ?? null,
     discord_command: data?.name ?? null,
   });
