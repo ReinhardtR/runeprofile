@@ -60,7 +60,7 @@ const bodyOf = <M>(
           key: "double",
           props: {
             accountId: entry.of.accountId,
-            extraIds: entry.of.extraIds,
+            extraIds: entry.of.extra.map(({ id }) => id),
           },
         }),
       );

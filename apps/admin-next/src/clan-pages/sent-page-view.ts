@@ -24,6 +24,9 @@ const STATUS = {
   blocked: ["Taken down", "danger"],
 } as const;
 
+export const clanImage = (file: string): string =>
+  `/api/clan-pages/images/${encodeURIComponent(file)}`;
+
 const Picture = <M>(
   h: Html.H<M>,
   options: {
@@ -41,7 +44,7 @@ const Picture = <M>(
         )
         .children(`No ${label}`)
     : h.img.class("shrink-0 rounded-control object-cover", size).attrs({
-        src: `/api/clan-pages/images/${encodeURIComponent(file)}`,
+        src: clanImage(file),
         alt: `The ${label}`,
       });
 };

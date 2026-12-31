@@ -1,10 +1,16 @@
 import { assert, it } from "@effect/vitest";
+import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
 import { Timestamp } from "../api/timestamp.ts";
-import type { RefusedProfile } from "../bans/bans-api.ts";
+import { RefusedProfile } from "../bans/bans-api.ts";
+import { SentPage } from "../clan-pages/clan-pages-api.ts";
+import { ListedDiscrepancy } from "../discrepancies/discrepancies-api.ts";
+import type { DuplicatesAccount } from "../duplicates/duplicates-api.ts";
+import { NameClaim } from "../names/names-api.ts";
+import { exampleAnswers, nameClaim } from "../testing/example-answers.ts";
 import { accountIdOf } from "../testing/rows.ts";
-import { entriesOf } from "./entries.ts";
+import { doubleEntriesOf, entriesOf } from "./entries.ts";
 
 const refused = (
   owner: string,
@@ -42,5 +48,84 @@ it("lists the newest first, each with an id of its own and none with an account 
       ["refused: Example", newer],
       ["refused: Example (2)", older],
     ],
+  );
+});
+
+const read = <T, E>(item: Schema.Codec<T, E>, answers: unknown) =>
+  AsyncResult.success(
+    Schema.decodeUnknownSync(Schema.Array(Schema.toCodecJson(item)))(answers),
+  );
+
+it("says of each what decides it", () => {
+  const [page] = exampleAnswers["/clan-pages"] as ReadonlyArray<object>;
+  const [wrong] = exampleAnswers["/discrepancies"] as ReadonlyArray<object>;
+  const holder = { username: "Ex Old", updatedAt: "1969-01-01 12:00:00" };
+  const entries = entriesOf(
+    {
+      names: read(NameClaim, [
+        nameClaim("Ex Iron", "Ex Old"),
+        nameClaim("Ex Free", "Free", {
+          wantedName: { name: "Free", holder: null },
+        }),
+        nameClaim("Ex Late", "Ex Old", {
+          wantedName: {
+            name: "Ex Old",
+            holder: { ...holder, idleDays: 0, isStale: false },
+          },
+        }),
+      ]),
+      pages: read(SentPage, [
+        page,
+        { ...page, clanName: "Other", replaces: "Example" },
+      ]),
+      refused: read(RefusedProfile, exampleAnswers["/bans/refused"]),
+      items: read(ListedDiscrepancy, [
+        wrong,
+        { ...wrong, username: "Ex Bug", otherItemIds: [] },
+      ]),
+    },
+    [],
+  );
+  assert.deepStrictEqual(
+    Object.fromEntries(entries.map(({ fact, text }) => [text, fact])),
+    {
+      "Ex Iron wants the name Ex Old": "Ex Old has it, last here 364 days ago",
+      "Ex Free wants the name Free": "Nobody has it",
+      "Ex Late wants the name Ex Old":
+        "Ex Old has it, last here 1 January 1969",
+      "The Pax has a new page": "From Ex Owner",
+      "Other has a new page": "From Ex Owner. Replaces the page of Example",
+      "Ex Refused was refused":
+        "Many skills at exactly the XP of level 99, tried on 2 days",
+      "Example has 2 wrong items": "Not our old bug: Abyssal whip",
+      "Ex Bug has 2 wrong items":
+        "All from an old bug of ours, so it can be fixed",
+    },
+  );
+});
+
+it("says what is double, and how often when that is the same for all", () => {
+  const factOf = (...levels: ReadonlyArray<number>) => {
+    const extra = levels.map((level, i) => ({
+      id: `${i}`,
+      type: "level_up",
+      data: { name: "Fishing", level },
+    }));
+    const [player] = read(NameClaim, [nameClaim("Example", "Ex Old")]).value;
+    const account = {
+      ...player,
+      bannedName: null,
+      extra,
+      latestAt: player?.updatedAt,
+    } as DuplicatesAccount;
+    return doubleEntriesOf([account])[0]?.fact;
+  };
+  assert.strictEqual(factOf(82), "Fishing 82 twice");
+  assert.strictEqual(factOf(82, 82), "Fishing 82 3 times");
+  assert.strictEqual(factOf(82, 83), "Fishing 82, Fishing 83 twice");
+  assert.strictEqual(factOf(82, 82, 83), "Fishing 82, Fishing 83");
+  assert.strictEqual(
+    factOf(1, 2, 3, 4, 5),
+    "Fishing 1, Fishing 2, Fishing 3 and 2 more twice",
   );
 });

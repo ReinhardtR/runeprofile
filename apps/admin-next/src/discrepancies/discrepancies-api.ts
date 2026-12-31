@@ -32,6 +32,8 @@ export const ListedDiscrepancy = Schema.Struct({
   username: Schema.String,
   detectedAt: Schema.String,
   itemCount: Schema.Finite,
+  /** Those that aren't there because of an old bug of ours. */
+  otherItemIds: Schema.Array(ItemId),
 });
 export interface ListedDiscrepancy extends Schema.Schema.Type<
   typeof ListedDiscrepancy

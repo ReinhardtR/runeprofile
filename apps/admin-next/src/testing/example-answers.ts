@@ -112,7 +112,7 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
   "/clan-pages": [sentPage],
   "/bans": [ban],
   "/bans/refused": [refusedProfile],
-  "/discrepancies": [{ ...wrongItems, itemCount: 2 }],
+  "/discrepancies": [{ ...wrongItems, itemCount: 2, otherItemIds: [4151] }],
   "/discrepancies/find": {
     ...wrongItems,
     items: [
@@ -135,7 +135,7 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
         username: "Example",
         bannedName: null,
         accountType: 0,
-        extraIds: ["a2"],
+        extra: [levelUp("a2", 98, "1969-12-31 10:00:00")],
         latestAt: "1969-12-31 10:00:00",
       },
     ],

@@ -93,8 +93,8 @@ export const DoubleSearch = Component.define({
       $.evolve({
         found: $.model.found.flatMap((one) => {
           if (one.accountId !== accountId) return [one];
-          const extraIds = Array.intersection(one.extraIds, repeated);
-          return extraIds.length === 0 ? [] : [{ ...one, extraIds }];
+          const extra = one.extra.filter(({ id }) => repeated.includes(id));
+          return extra.length === 0 ? [] : [{ ...one, extra }];
         }),
       }),
   },
