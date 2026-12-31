@@ -6,12 +6,14 @@ import { FileNotFound } from "@runeprofile/contract/site/errors";
 
 import { Api } from "../site/api.ts";
 import { Models } from "./models.ts";
+import { PlayerPictures } from "./player-pictures.ts";
 
 export const ModelsHttp = HttpApiBuilder.group(
   Api,
   "models",
   Effect.fnUntraced(function* (handlers) {
     const models = yield* Models;
+    const playerPictures = yield* PlayerPictures;
     return handlers.handleAll({
       player: Effect.fnUntraced(function* ({ params, request }) {
         const model = yield* models.servePlayer(
@@ -27,6 +29,9 @@ export const ModelsHttp = HttpApiBuilder.group(
           models.servePet(params.username, request.headers),
           Option.getOrElse(() => HttpServerResponse.empty({ status: 204 })),
         ),
+
+      face: ({ params, request }) =>
+        playerPictures.serve(params.username, request.headers),
     });
   }),
 );

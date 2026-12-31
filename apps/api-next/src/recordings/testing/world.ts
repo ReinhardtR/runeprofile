@@ -109,11 +109,20 @@ const KV = {
 };
 
 const BUCKET = {
+  head: async (key: string) => {
+    const file = world.bucket.get(key);
+    return file ? { etag: sha(file.bytes) } : null;
+  },
   get: async (key: string, options?: { readonly onlyIf?: Headers }) => {
     const file = world.bucket.get(key);
     if (!file) return null;
     const httpEtag = etagOf(file.bytes);
-    const meta = { httpEtag, httpMetadata: { contentType: file.type } };
+    const meta = {
+      etag: sha(file.bytes),
+      size: file.bytes.length,
+      httpEtag,
+      httpMetadata: { contentType: file.type },
+    };
     return options?.onlyIf?.get("if-none-match") === httpEtag
       ? meta
       : {

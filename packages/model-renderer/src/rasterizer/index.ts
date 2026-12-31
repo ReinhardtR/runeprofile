@@ -2,9 +2,9 @@ import { detectModelFormat } from "../format";
 import { parseGlb } from "./glb";
 import { parsePly } from "./ply";
 import type { ParsedModel } from "./ply";
+import { encodePng } from "./png";
 import { renderScene } from "./rasterizer";
 import type { ModelInstance, RenderOptions } from "./rasterizer";
-import { encodePng } from "./png";
 
 export { type ModelFormat, detectModelFormat } from "../format";
 export { parseGlb } from "./glb";
@@ -12,7 +12,7 @@ export { parsePly } from "./ply";
 export type { ParsedModel } from "./ply";
 export { renderScene, estimateBody, downsample } from "./rasterizer";
 export type { ModelInstance, RenderOptions, BodyEstimate } from "./rasterizer";
-export { encodePng, decodePng } from "./png";
+export { encodePalettePng, encodePng, decodePng } from "./png";
 
 /**
  * Parses a plugin-exported model in whichever format the profile holds:
