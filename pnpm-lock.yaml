@@ -591,7 +591,7 @@ importers:
         specifier: ^4.59.2
         version: 4.157.0(@cloudflare/workers-types@5.20261225.1)(@types/node@24.19.5)
 
-  apps/site-effect-ui:
+  apps/site:
     dependencies:
       '@runeprofile/contract':
         specifier: workspace:*
