@@ -188,6 +188,7 @@ export class Syncs extends Context.Service<
           profile: isResync,
           items: areItemsReplaced,
         });
+        const isLower = reported.skills.some(({ from, to }) => to < from);
         const loot = areItemsReplaced ? [] : changesByLoot(before, goals);
         const changes = { ...reported, items: [...reported.items, ...loot] };
 
@@ -263,7 +264,7 @@ export class Syncs extends Context.Service<
           ? yield* bossRecords.add(
               clan ? { ...player, clanName: clan.name } : player,
               report,
-              { isResync },
+              { isResync, isLower },
             )
           : { bosses: player.bosses, milestones: [] };
 
