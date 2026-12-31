@@ -68,14 +68,18 @@ export const exampleApi = (more: Answers = {}) => {
     const answer = answers.get(path);
     if (answer === "slow") return Effect.never;
     const isEmpty = answer === undefined || answer === "broken";
-    return Effect.succeed(
+    const response = Effect.succeed(
       HttpClientResponse.fromWeb(
         request,
         isEmpty
           ? new Response(null, { status: answer === "broken" ? 500 : 204 })
           : Response.json(answer.json, { status: answer.status ?? 200 }),
       ),
-    ).pipe(Effect.delay(`${isEmpty ? 0 : (answer.seconds ?? 0)} seconds`));
+    );
+    // Waiting for no time at all can hang the test host of Effect UI.
+    return isEmpty || answer.seconds === undefined
+      ? response
+      : Effect.delay(response, `${answer.seconds} seconds`);
   }).pipe(
     HttpClient.mapRequest(HttpClientRequest.prependUrl("http://admin.test")),
   );

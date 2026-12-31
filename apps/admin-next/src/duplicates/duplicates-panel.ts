@@ -10,14 +10,19 @@ import { ActivitiesTable } from "../activities/activities-table.ts";
 import { RemoveActivitiesButton } from "../activities/remove-button.ts";
 import { Loaded } from "../components/loaded.ts";
 import { select, selectAll } from "../components/selection.ts";
-import { markDuplicates } from "./mark-duplicates.ts";
+import { DoubleSearch, DoubleSearchMessage } from "./double-search.ts";
+import {
+  markDuplicates,
+  repeatedIn,
+  signsOfPrivateServer,
+} from "./mark-duplicates.ts";
 import { ListPossibleDuplicates } from "./queries.ts";
-import { hasMaxed } from "./remove-extra.ts";
 
 const Message = UiSchema.TaggedEnum({
   Toggled: { id: Schema.String, withShift: Schema.Boolean },
   ToggledAll: {},
   Deleted: {},
+  Loaded: {},
 });
 
 const Selected = Schema.Struct({
@@ -38,6 +43,7 @@ export const DuplicatesPanel = Html.component({
     activities: {
       query: ListPossibleDuplicates,
       args: ({ props }) => ({ payload: props }),
+      onChange: () => Message.Loaded(),
     },
   },
 }).make({
@@ -59,6 +65,16 @@ export const DuplicatesPanel = Html.component({
         return { selection: selectAll(ids, selection) };
       case "Deleted":
         return { selection: null };
+      case "Loaded":
+        return AsyncResult.isSuccess(result)
+          ? $.send(
+              DoubleSearch,
+              DoubleSearchMessage.SawRepeated({
+                accountId: $.props.accountId,
+                repeated: repeatedIn(activities),
+              }),
+            )
+          : $.model;
     }
   },
   view: (h, { selection }) => {
@@ -66,6 +82,7 @@ export const DuplicatesPanel = Html.component({
     return h.div.children(
       Loaded(h, h.queries.activities, (activities) => {
         const marked = markDuplicates(activities);
+        const sign = signsOfPrivateServer(activities);
         const selected = selection?.selected ?? marked;
         if (activities.length === 0) {
           return Nothing(h, "Nothing is double").key("nothing");
@@ -74,12 +91,12 @@ export const DuplicatesPanel = Html.component({
           .key("activities")
           .class("flex flex-col gap-4")
           .children(
-            hasMaxed(activities) &&
+            sign !== null &&
               h.p
-                .key("maxed")
+                .key("sign")
                 .class("text-warning")
                 .children(
-                  "Was maxed. On a private server that takes a day, so check the levels of 99 before you delete anything.",
+                  `This player ${sign}. A private server gives that at once, so check the levels of 99 before you delete anything.`,
                 ),
             h.div.class("flex items-center gap-2").children(
               Array.isReadonlyArrayNonEmpty(selected)

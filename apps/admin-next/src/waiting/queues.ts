@@ -46,7 +46,7 @@ export const QUEUES: Record<
   activities: {
     title: "Double",
     kind: "Double",
-    hint: "The same thing was saved more than once.",
+    hint: "The same thing was saved more than once in the last 30 days. Looking at all players takes a few minutes, so it only starts when you ask.",
     icon: CopyIcon,
   },
 };

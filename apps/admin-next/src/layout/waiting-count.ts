@@ -3,12 +3,7 @@ import { Html } from "effect/ui/html";
 
 import { Tag } from "@runeprofile/ui/tag";
 
-import {
-  DoubleQuery,
-  doubleSince,
-  entriesOf,
-  waitingQueries,
-} from "../waiting/entries.ts";
+import { entriesOf, waitingQueries } from "../waiting/entries.ts";
 
 /** How much waits on the front page. */
 export const WaitingCount = Html.component({
@@ -16,10 +11,7 @@ export const WaitingCount = Html.component({
   props: Schema.Struct({ handledItems: Schema.Array(Schema.String) }),
   model: Schema.Null,
   message: Schema.Never,
-  queries: {
-    ...waitingQueries,
-    activities: { query: DoubleQuery, args: () => doubleSince(undefined) },
-  },
+  queries: waitingQueries,
 }).make({
   init: () => null,
   update: ($) => $.model,

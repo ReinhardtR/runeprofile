@@ -14,7 +14,7 @@ const PAGES: ReadonlyArray<readonly [url: string, text: string | RegExp]> = [
   ["/?show=clan-pages", "Is this fine for The Pax?"],
   ["/?show=refused", "Does Ex Refused play the real game?"],
   ["/?show=items", "Change to 2"],
-  ["/?show=activities", "Delete 1 activity"],
+  ["/?show=activities", "Press Search to look for what is double"],
   ["/player/Example", "Newest in the log"],
   ["/player/Example?tab=items", "2 different items, 2 in total"],
   ["/player/Example?tab=double", "Delete 1 activity"],
@@ -41,7 +41,9 @@ for (const [url, text] of PAGES) {
 
 const everythingIsBroken = Record.map(exampleAnswers, () => "broken" as const);
 
-for (const [url] of PAGES.filter(([url]) => !/nothing|presets/.test(url))) {
+for (const [url] of PAGES.filter(
+  ([url]) => !/nothing|presets|activities/.test(url),
+)) {
   it.effect(`still shows ${url} when nothing answers, and tries again`, () =>
     withApp({ url, answers: everythingIsBroken }, ({ answers, play }) =>
       Effect.gen(function* () {

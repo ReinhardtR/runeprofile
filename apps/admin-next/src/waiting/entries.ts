@@ -14,7 +14,6 @@ import type { ListedDiscrepancy } from "../discrepancies/discrepancies-api.ts";
 import { keyOf } from "../discrepancies/handle-many.ts";
 import { ListDiscrepancies } from "../discrepancies/queries.ts";
 import type { DuplicatesAccount } from "../duplicates/duplicates-api.ts";
-import { FindDuplicateAccounts } from "../duplicates/queries.ts";
 import type { NameClaim } from "../names/names-api.ts";
 import { ListNameClaims } from "../names/queries.ts";
 
@@ -43,12 +42,6 @@ export const waitingQueries = {
   items: { query: ListDiscrepancies, args: none },
 };
 
-export const doubleSince = (since: "ever" | undefined) => ({
-  payload: { isRecent: since === undefined },
-});
-
-export const DoubleQuery = FindDuplicateAccounts;
-
 type Listed<A> = AsyncResult.AsyncResult<ReadonlyArray<A>, Failure>;
 
 export interface Found {
@@ -56,7 +49,6 @@ export interface Found {
   readonly pages: Listed<SentPage>;
   readonly refused: Listed<RefusedProfile>;
   readonly items: Listed<ListedDiscrepancy>;
-  readonly activities: Listed<DuplicatesAccount>;
 }
 
 const valueOf = <A>(listed: Listed<A>): ReadonlyArray<A> =>
@@ -67,7 +59,18 @@ const newestFirst = Order.mapInput(
   ({ time }: Entry) => toSecond(time),
 );
 
-/** Newest first. Two people can be refused with the same name. */
+/** Two people can be refused with the same name. */
+const withOwnIds = (entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> => {
+  const times = new Map<string, number>();
+  return entries.map((entry) => {
+    const id = `${entry.queue}: ${entry.id}`;
+    const time = (times.get(id) ?? 0) + 1;
+    times.set(id, time);
+    return { ...entry, id: time === 1 ? id : `${id} (${time})` };
+  });
+};
+
+/** What waits, newest first. Only a search finds what is double. */
 export const entriesOf = (
   found: Found,
   /** The list of wrong items can still have these for a minute. */
@@ -108,19 +111,20 @@ export const entriesOf = (
         text: `${of.username} has ${plural(of.toRemove + of.toChange, "wrong item")}`,
         time: of.detectedAt,
       })),
-    ...valueOf(found.activities).map((of) => ({
+  ];
+  return withOwnIds(Array.sort(entries, newestFirst));
+};
+
+/** In the order that the search found them. */
+export const doubleEntriesOf = (
+  accounts: ReadonlyArray<DuplicatesAccount>,
+): ReadonlyArray<Entry> =>
+  withOwnIds(
+    accounts.map((of) => ({
       queue: "activities" as const,
       of,
       id: knownAs(of),
-      text: `${knownAs(of)} has ${plural(of.extra, "double activity", "double activities")}`,
+      text: `${knownAs(of)} has ${plural(of.extraIds.length, "double activity", "double activities")}`,
       time: of.latestAt,
     })),
-  ];
-  const times = new Map<string, number>();
-  return Array.sort(entries, newestFirst).map((entry) => {
-    const id = `${entry.queue}: ${entry.id}`;
-    const time = (times.get(id) ?? 0) + 1;
-    times.set(id, time);
-    return { ...entry, id: time === 1 ? id : `${id} (${time})` };
-  });
-};
+  );

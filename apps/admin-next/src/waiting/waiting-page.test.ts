@@ -229,7 +229,6 @@ describe("the front page", () => {
           "/clan-pages": json([]),
           "/bans/refused": json([]),
           "/discrepancies": json([]),
-          "/duplicates/find": json([]),
         },
       },
       ({ play }) =>

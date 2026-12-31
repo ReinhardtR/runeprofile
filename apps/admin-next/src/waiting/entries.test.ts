@@ -32,7 +32,6 @@ it("lists the newest first, each with an id of its own and none with an account 
       names: AsyncResult.initial(),
       pages: nothing,
       items: nothing,
-      activities: nothing,
       refused: AsyncResult.success([older, newer, letIn]),
     },
     [],

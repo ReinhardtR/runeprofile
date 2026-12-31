@@ -128,16 +128,21 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
     itemsChanged: 1,
     activitiesRemoved: 0,
   },
-  "/duplicates/find": [
-    {
-      accountId: accountIdOf("Example"),
-      username: "Example",
-      bannedName: null,
-      accountType: 0,
-      extra: 1,
-      latestAt: "1969-12-31 10:00:00",
-    },
-  ],
+  "/duplicates/search": {
+    found: [
+      {
+        accountId: accountIdOf("Example"),
+        username: "Example",
+        bannedName: null,
+        accountType: 0,
+        extraIds: ["a2"],
+        latestAt: "1969-12-31 10:00:00",
+      },
+    ],
+    looked: 5,
+    total: 5,
+    next: null,
+  },
   "/duplicates/list": activities,
   "/accounts/find": example,
   "/accounts/search": [example, account("Ex Iron", { accountType: 1 })],

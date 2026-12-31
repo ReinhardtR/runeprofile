@@ -4,7 +4,7 @@ import { Command, Component, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { linkClass } from "@runeprofile/ui/button";
-import { CheckIcon } from "@runeprofile/ui/icons";
+import { CheckIcon, SearchIcon } from "@runeprofile/ui/icons";
 import { Loading, Nothing } from "@runeprofile/ui/nothing";
 import { plural } from "@runeprofile/ui/numbers";
 import { TabLinks } from "@runeprofile/ui/tabs";
@@ -14,13 +14,16 @@ import type { Ban } from "../bans/bans-api.ts";
 import { ListBans } from "../bans/queries.ts";
 import { problemOf } from "../components/loaded.ts";
 import { TryAgain } from "../components/try-again.ts";
+import {
+  DoubleSearch,
+  type DoubleSearchState,
+} from "../duplicates/double-search.ts";
 import { AppRoute, Queue } from "../routes.ts";
 import { BulkActions } from "./bulk-actions.ts";
 import {
-  DoubleQuery,
   type Entry,
   type Found,
-  doubleSince,
+  doubleEntriesOf,
   entriesOf,
   waitingQueries,
 } from "./entries.ts";
@@ -74,31 +77,71 @@ const Model = Schema.Struct({
   place: Schema.Int,
 });
 
-const listOf = (
-  { handledItems, route }: typeof Props.Type,
-  { activities, items, names, pages, refused }: Found,
-) => {
-  const { show } = route.search;
-  const results: Record<Queue, AsyncResult.AsyncResult<unknown, Failure>> = {
-    names,
-    "clan-pages": pages,
-    refused,
-    items,
-    activities,
+interface Lists {
+  readonly props: typeof Props.Type;
+  readonly queries: Found;
+  readonly reads: { readonly search: DoubleSearchState };
+}
+
+const listOf = ({ props, queries, reads: { search } }: Lists) => {
+  const { show } = props.route.search;
+  const { items, names, pages, refused } = queries;
+  const results: ReadonlyArray<{
+    readonly queue: Queue;
+    readonly result: AsyncResult.AsyncResult<unknown, Failure>;
+  }> = [
+    { queue: "names", result: names },
+    { queue: "clan-pages", result: pages },
+    { queue: "refused", result: refused },
+    { queue: "items", result: items },
+  ];
+  const all = entriesOf(queries, props.handledItems);
+  const double = doubleEntriesOf(search.found);
+  const isOf = ({ queue }: { readonly queue: Queue }) =>
+    show === undefined || queue === show;
+  const shown = results.filter(isOf);
+  const countOf = (queue: Queue) => {
+    if (queue === "activities") {
+      return search.looked === 0 ? undefined : `${double.length}`;
+    }
+    const isLoaded = results.some(
+      (one) => one.queue === queue && AsyncResult.isSuccess(one.result),
+    );
+    return isLoaded
+      ? `${all.filter((entry) => entry.queue === queue).length}`
+      : undefined;
   };
-  const all = entriesOf(
-    { activities, items, names, pages, refused },
-    handledItems,
-  );
-  const queues = show === undefined ? Queue.literals : [show];
   return {
-    all,
-    results,
-    queues,
-    entries:
-      show === undefined ? all : all.filter(({ queue }) => queue === show),
-    isLoading: queues.some((queue) => AsyncResult.isInitial(results[queue])),
+    shown,
+    countOf,
+    countOfAll: results.every(({ result }) => AsyncResult.isSuccess(result))
+      ? `${all.length}`
+      : undefined,
+    entries: show === "activities" ? double : all.filter(isOf),
+    isLoading: shown.some(({ result }) => AsyncResult.isInitial(result)),
   };
+};
+
+const NothingWaits = <M>(
+  h: Html.H<M>,
+  show: Queue | undefined,
+  search: DoubleSearchState,
+) => {
+  if (show === undefined) {
+    return Nothing(h, "Nothing waits for you", { icon: CheckIcon });
+  }
+  if (show !== "activities") {
+    return Nothing(h, "Nothing of this kind waits for you", {
+      icon: CheckIcon,
+    });
+  }
+  if (search.status !== "idle") return Loading(h, "Searching…");
+  if (search.after !== null) return Nothing(h, "Nothing double so far");
+  return search.looked === 0
+    ? Nothing(h, "Press Search to look for what is double", {
+        icon: SearchIcon,
+      })
+    : Nothing(h, "Nothing is double", { icon: CheckIcon });
 };
 
 /**
@@ -121,11 +164,8 @@ const openOf = (
 };
 
 /** So that it stays open when something newer comes in. */
-const keepOpen = (
-  $: { readonly props: typeof Props.Type; readonly queries: Found },
-  model: typeof Model.Type,
-): typeof Model.Type => {
-  const list = listOf($.props, $.queries);
+const keepOpen = ($: Lists, model: typeof Model.Type): typeof Model.Type => {
+  const list = listOf($);
   const open = openOf(list, $.props, model);
   return open === undefined
     ? model
@@ -146,13 +186,9 @@ export const WaitingPage = Html.component({
     pages: { ...waitingQueries.pages, onChange },
     refused: { ...waitingQueries.refused, onChange },
     items: { ...waitingQueries.items, onChange },
-    activities: {
-      query: DoubleQuery,
-      args: ({ props }) => doubleSince(props.route.search.since),
-      onChange,
-    },
     bans: { query: ListBans, args: () => ({}) },
   },
+  reads: { search: DoubleSearch },
 }).make({
   init: () => ({ openId: null, place: 0 }),
   onPropsChange: (props, previous) =>
@@ -185,24 +221,23 @@ export const WaitingPage = Html.component({
   },
   head: () => [Head.title("Waiting")],
   view: (h, model) => {
-    const { show, since } = h.props.route.search;
+    const { show } = h.props.route.search;
     const { bans } = h.queries;
-    const list = listOf(h.props, h.queries);
-    const { all, entries, isLoading, queues, results } = list;
+    const { search } = h.reads;
+    const list = listOf(h);
+    const { countOf, countOfAll, entries, isLoading, shown } = list;
     const open = openOf(list, h.props, model);
-    const problems = queues.flatMap((queue) => {
-      const problem = problemOf(results[queue]);
-      return problem === null ? [] : [{ queue, problem }];
+    const problems = shown.flatMap(({ queue, result }) => {
+      const problem = problemOf(result);
+      return problem === null
+        ? []
+        : [{ queue, problem, isAsking: result.waiting }];
     });
     const banned = AsyncResult.isSuccess(bans)
       ? bans.value.filter(isNewAndAutomatic).length
       : 0;
     const onHandledItems = ({ key }: { readonly key: string }) =>
       Message.HandledItems({ key });
-    const countOf = (queue: Queue) =>
-      AsyncResult.isSuccess(results[queue])
-        ? `${all.filter((entry) => entry.queue === queue).length}`
-        : undefined;
 
     return h.div
       .class(
@@ -217,9 +252,7 @@ export const WaitingPage = Html.component({
               tabs: [
                 {
                   label: "All",
-                  count: Object.values(results).every(AsyncResult.isSuccess)
-                    ? `${all.length}`
-                    : undefined,
+                  count: countOfAll,
                   href: AppRoute.Waiting.href(),
                   isOpen: show === undefined,
                 },
@@ -240,7 +273,6 @@ export const WaitingPage = Html.component({
                 h.p.class("text-muted-foreground").children(QUEUES[show].hint),
                 BulkActions(h, {
                   show,
-                  since,
                   entries,
                   onHandledItems,
                 }),
@@ -267,9 +299,7 @@ export const WaitingPage = Html.component({
                 TryAgain(h, {
                   key: "again",
                   props: {
-                    isAsking: problems.some(
-                      ({ queue }) => results[queue].waiting,
-                    ),
+                    isAsking: problems.some(({ isAsking }) => isAsking),
                   },
                 }),
               ),
@@ -305,13 +335,7 @@ export const WaitingPage = Html.component({
               : isLoading
                 ? Loading(h).key("loading")
                 : problems.length === 0 &&
-                  Nothing(
-                    h,
-                    show === undefined
-                      ? "Nothing waits for you"
-                      : "Nothing of this kind waits for you",
-                    { icon: CheckIcon },
-                  ).key("nothing"),
+                  NothingWaits(h, show, search).key("nothing"),
           ),
       );
   },
