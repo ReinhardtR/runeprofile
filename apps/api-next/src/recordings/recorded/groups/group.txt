@@ -5,7 +5,6 @@ content-type: application/json
 vary: Origin
 
 {
-  "groupName": "The Duo"
   "members": [
     {
       "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
@@ -31,6 +30,7 @@ vary: Origin
       "username": "Bob"
     }
   ]
+  "name": "The Duo"
 }
 
 edge cache put group

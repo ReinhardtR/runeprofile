@@ -41,7 +41,8 @@ class Api extends Context.Service<
             waitUntil: (work) => void background.push(work),
           }),
         );
-        const body = yield* Effect.promise(() => response.json());
+        const text = yield* Effect.promise(() => response.text());
+        const body = text === "" ? null : JSON.parse(text);
         yield* Effect.promise(() => Promise.all(background));
         return { status: response.status, headers: response.headers, body };
       });

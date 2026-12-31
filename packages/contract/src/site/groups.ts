@@ -35,7 +35,7 @@ export const GroupMember = Schema.Struct({
 export interface GroupMember extends Schema.Schema.Type<typeof GroupMember> {}
 
 export const Group = Schema.Struct({
-  groupName: Schema.String,
+  name: Schema.String,
   members: Schema.Array(GroupMember),
 });
 export interface Group extends Schema.Schema.Type<typeof Group> {}

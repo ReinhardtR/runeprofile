@@ -155,9 +155,7 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     success: Customization,
     error: noProfile,
   }),
-  HttpApiEndpoint.post("logOut", "/customize/logout", {
-    success: Schema.Struct({ message: Schema.tag("Logged out") }),
-  }),
+  HttpApiEndpoint.post("logOut", "/customize/logout"),
   HttpApiEndpoint.post("saveLook", "/customize/look", {
     payload: Schema.Struct({ ...shownProfile, look: Cosmetics }),
     success: Customization,

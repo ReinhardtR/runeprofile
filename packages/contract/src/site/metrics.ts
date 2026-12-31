@@ -9,7 +9,7 @@ import { CachePolicy } from "../cache-policy.ts";
 import { Clan } from "./clans.ts";
 
 export const ExampleClan = Schema.Struct({
-  clan: Schema.Struct(Struct.omit(Clan.fields, ["page"])),
+  clan: Schema.Struct(Struct.pick(Clan.fields, ["name", "total", "members"])),
   moments: Schema.Array(ClanMoment),
 });
 

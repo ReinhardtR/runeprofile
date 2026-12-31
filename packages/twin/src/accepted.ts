@@ -16,6 +16,34 @@ interface Accepted {
 }
 
 const ACCEPTED: ReadonlyArray<Accepted> = [
+  // What we changed for our own website, bot and webhooks
+  {
+    reason: "Logging out only takes the cookie",
+    path: /^POST \/customize\/logout$/,
+    what: /^(status: 200 -> 204|header\.content-type: "application\/json" -> nothing|body: )/,
+  },
+  {
+    reason: "Nobody but Discord comes to the address for Discord",
+    path: /^GET \/discord$/,
+    what: /^(status: 200 -> 404|body: |header\.)/,
+  },
+  {
+    reason: "Discord is refused like everyone else",
+    kind: /^(of a new type|changed on the way|unsigned|too large)$/,
+    path: /^POST \/discord$/,
+    what: /^(body\b|header\.content-type: )/,
+  },
+  {
+    reason: "A group has a name, like a clan",
+    path: /^GET \/groups\/[^/]+$/,
+    what: /^body\.(groupName: .* -> nothing|name: nothing -> )/,
+  },
+  {
+    reason: "The example clan has no next page to go to",
+    path: /^GET \/metrics\/example-clan$/,
+    what: /^body\.clan\.(nextCursor|prevCursor|hasMore|hasPrev): .* -> nothing/,
+  },
+
   {
     reason: "Refusing somebody isn't logged as an error",
     what: /^errors in the log: 1 -> 0 \[\["RuneProfileError: /,
@@ -187,7 +215,7 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^(row player_skills\.xp\[\]: -1 -> null |kv\.value\.skills: 22 -> 23 items|row hiscore_checks\.(gained_at: null -> |activity_ids: 0 -> 1 )|row activities: extra |body\.recentActivities: 0 -> 1 items)/,
   },
   {
-    reason: "The hiscores are down after five questions in a row, not fewer",
+    reason: "The hiscores are down after five requests in a row, not fewer",
     kind: /^each minute, hiscores down$/,
     what: /^kv\.value\.(until: \d+ -> 0|minutes: 2 -> 0|failures: nothing -> 3) \("hiscore-checks-paused"\)/,
   },

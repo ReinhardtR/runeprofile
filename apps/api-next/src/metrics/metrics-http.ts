@@ -51,10 +51,9 @@ export const MetricsHttp = HttpApiBuilder.group(
           },
           { concurrency: "unbounded" },
         );
-        const { rows, ...cursors } = members;
         return yield* HttpServerResponse.schemaJson(ExampleClan)(
           {
-            clan: { name: EXAMPLE_CLAN, total, members: rows, ...cursors },
+            clan: { name: EXAMPLE_CLAN, total, members: members.rows },
             moments: Option.getOrElse(moments, () => []),
           },
           // The frontpage does without, but not for hours.

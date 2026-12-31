@@ -21,7 +21,7 @@ export const GroupsHttp = HttpApiBuilder.group(
         yield* addToLog({ group_name: name });
         const members = yield* groups.members(name);
         return {
-          groupName: members[0].groupName,
+          name: members[0].groupName,
           members: members.map((member) => ({
             ...member,
             items: itemsOf(member.items).map(({ id, quantity }) => ({

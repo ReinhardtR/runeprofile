@@ -6,8 +6,6 @@ vary: Origin
 
 {
   "clan": {
-    "hasMore": false
-    "hasPrev": false
     "members": [
       {
         "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
@@ -23,8 +21,6 @@ vary: Origin
       }
     ]
     "name": "The Pax"
-    "nextCursor": null
-    "prevCursor": null
     "total": 2
   }
   "moments": [

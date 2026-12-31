@@ -59,10 +59,9 @@ describe("a command", () => {
   });
 
   it("is of a kind that we know", async () => {
-    assert.deepInclude(await send(signed('{"type":6}')), {
-      status: 400,
-      text: '{"error":"Unknown Type"}',
-    });
+    const { status, text } = await send(signed('{"type":6}'));
+    assert.strictEqual(status, 400);
+    assert.include(text, "UnknownInteraction");
   });
 
   it("is in the log", async () => {
@@ -111,8 +110,4 @@ describe("a command", () => {
       });
     }
   });
-});
-
-it("someone who comes to look sees that it works", async () => {
-  assert.deepInclude(await send({}), { status: 200, text: "Operational🔥" });
 });

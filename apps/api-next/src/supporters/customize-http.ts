@@ -122,7 +122,6 @@ export const CustomizeHttp = HttpApiBuilder.group(
         const token = yield* readCookie(COOKIES.session);
         if (token !== "") yield* sessions.end(token);
         yield* removeCookie(COOKIES.session);
-        return { message: "Logged out" as const };
       }),
 
       saveLook: Effect.fnUntraced(function* ({ payload: { username, look } }) {

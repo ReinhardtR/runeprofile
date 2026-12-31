@@ -1,9 +1,9 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
+import { InvalidSignature } from "../platform/invalid-signature.ts";
 import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
-import { InvalidSignature } from "./patreon-api.ts";
 import { Patreon } from "./patreon.ts";
 import { Supporters } from "./supporters.ts";
 

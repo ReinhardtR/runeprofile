@@ -35,13 +35,10 @@ vary: Origin
 --------------------------------------------------------------------------------
 
 POST /customize/logout
-200
+204
 cache-control: no-store
-content-type: application/json
 set-cookie: __Host-session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict
 vary: Origin
-
-{"message": "Logged out"}
 
 - profile_tokens <token 2>
 

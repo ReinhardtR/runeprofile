@@ -4,8 +4,10 @@ import { Hex } from "effect/encoding";
 import { type HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
+import { InvalidSignature } from "../platform/invalid-signature.ts";
 import { RequestLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
+import { UnknownInteraction } from "./discord-api.ts";
 import { DiscordBot } from "./discord-bot.ts";
 import { SUB_COMMAND, SUB_COMMAND_GROUP } from "./option-types.ts";
 import * as Watch from "./watch.ts";
@@ -74,16 +76,6 @@ const Interaction = Schema.fromJsonString(
   ]),
 );
 
-const TEXT = { contentType: "text/plain;charset=UTF-8" };
-const badSignature = HttpServerResponse.text("Bad Request", {
-  ...TEXT,
-  status: 401,
-});
-const unknownType = HttpServerResponse.jsonUnsafe(
-  { error: "Unknown Type" },
-  { status: 400 },
-);
-
 export const DiscordHttp = HttpApiBuilder.group(
   Api,
   "discord",
@@ -146,26 +138,21 @@ export const DiscordHttp = HttpApiBuilder.group(
       return { type: CHOICES, data: { choices } };
     });
 
-    return handlers
-      .handleRaw("status", () =>
-        Effect.succeed(HttpServerResponse.text("Operational🔥", TEXT)),
-      )
-      .handleRaw(
-        "interact",
-        Effect.fnUntraced(function* ({ request }) {
-          const body = yield* Effect.orDie(request.text);
-          yield* logInteraction(body);
-          if (!(yield* isFromDiscord(request.headers, body))) {
-            return badSignature;
-          }
-          const interaction = Schema.decodeOption(Interaction)(body);
-          return Option.isSome(interaction)
-            ? HttpServerResponse.jsonUnsafe(
-                yield* answerInteraction(interaction.value),
-              )
-            : unknownType;
-        }),
-      );
+    return handlers.handleRaw(
+      "interact",
+      Effect.fnUntraced(function* ({ request }) {
+        const body = yield* Effect.orDie(request.text);
+        yield* logInteraction(body);
+        if (!(yield* isFromDiscord(request.headers, body))) {
+          return yield* new InvalidSignature();
+        }
+        const interaction = Schema.decodeOption(Interaction)(body);
+        if (Option.isNone(interaction)) return yield* new UnknownInteraction();
+        return HttpServerResponse.jsonUnsafe(
+          yield* answerInteraction(interaction.value),
+        );
+      }),
+    );
   }),
 ).pipe(
   Layer.provide(Signature.layerWebCrypto),
