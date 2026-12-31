@@ -5,6 +5,7 @@ import { KeyValueStore } from "effect/persistence";
 import { ApiUrl } from "./api/api-url.ts";
 import { Retries } from "./api/retry-reads.ts";
 import { loadEveryPart } from "./browser/lazy-part.ts";
+import { AppRoute } from "./routes.ts";
 import pages from "./server/pages.ts";
 
 interface Env {
@@ -12,6 +13,10 @@ interface Env {
 }
 
 const API_WORKER_URL = "https://runeprofile-api.internal";
+
+const paths = new Set<string>(
+  Object.values(AppRoute.routes).map(({ path }) => path),
+);
 
 const web = HttpRouter.toWebHandler(
   pages.pipe(
@@ -35,6 +40,11 @@ export default {
       return env.API.fetch(
         new Request(new URL(target, API_WORKER_URL), request),
       );
+    }
+    // Names in an address can have capitals, so `/Info/Guide` has to work too.
+    const path = url.pathname.toLowerCase();
+    if (path !== url.pathname && paths.has(path)) {
+      return Response.redirect(new URL(path + url.search, url), 301);
     }
     return web.handler(
       request,
