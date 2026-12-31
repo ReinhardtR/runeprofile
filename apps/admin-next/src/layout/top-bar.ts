@@ -42,7 +42,6 @@ export const TopBar = Html.component({
   },
   view: (h) => {
     const { handledItems, route } = h.props;
-    const isAboutPlayers = ["Players", "Player", "Clan"].includes(route._tag);
     return h.header
       .class(
         "sticky top-0 z-10 flex h-13 items-center gap-3 border-b bg-background px-6 sm:gap-4",
@@ -78,9 +77,9 @@ export const TopBar = Html.component({
               .class(linkClass)
               .attrs({
                 href: AppRoute.Players.href(),
-                "aria-current": isAboutPlayers ? "page" : undefined,
+                "aria-current": route._tag === "Players" ? "page" : undefined,
               })
-              .children("Players"),
+              .children("Decided"),
             // The button has room around its label, unlike the links.
             h.div.class("-ml-2").children(
               MenuButton(h, {
