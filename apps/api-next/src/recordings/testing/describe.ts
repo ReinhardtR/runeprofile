@@ -113,6 +113,7 @@ export const tidy = (text: string) => {
       (text, [player, id]) => text.replaceAll(id, `<id of ${player}>`),
       text,
     )
+    .replace(/(patreon-choice=[^;]*\.)[^.;]+/g, "$1<signature>")
     .replace(TIMES, (time, day: string, separator: string) =>
       day < TODAY ? time : `${DAY}${separator}${TIME}`,
     )

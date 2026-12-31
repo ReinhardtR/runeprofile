@@ -3,6 +3,8 @@ import type { SqlClient } from "effect/sql";
 
 import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
 import { Names } from "./names/names.ts";
+import { Sessions } from "./sessions/sessions.ts";
+import { Supporters } from "./supporters/supporters.ts";
 
 export interface Job<Services> {
   /** For the logs. */
@@ -15,11 +17,21 @@ export type Jobs<Services = SqlClient.SqlClient> = {
   readonly [cron: string]: ReadonlyArray<Job<Services>>;
 };
 
-export const JOBS: Jobs<Names | EventLeaderboards> = {
+export const JOBS: Jobs<Names | EventLeaderboards | Supporters | Sessions> = {
   "15 4 * * *": [
     {
       what: "Settling names that people wait for",
       run: Effect.flatMap(Names, (names) => names.sweepStaleClaims),
+    },
+    {
+      what: "Checking who supports us",
+      run: Effect.flatMap(Supporters, (supporters) =>
+        Effect.orDie(supporters.check),
+      ),
+    },
+    {
+      what: "Removing expired tokens",
+      run: Effect.flatMap(Sessions, (sessions) => sessions.removeExpired),
     },
   ],
   "0 * * * *": [

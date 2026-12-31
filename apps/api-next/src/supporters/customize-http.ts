@@ -1,0 +1,217 @@
+import { Duration, Effect } from "effect";
+import { Mac, SecureRandom } from "effect/crypto";
+import { Hex } from "effect/encoding";
+import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpApiBuilder } from "effect/http-api";
+
+import { ClanPageForm } from "@runeprofile/contract/site/customize";
+import {
+  NotLoggedIn,
+  OtherProfile,
+  PatreonStateMismatch,
+} from "@runeprofile/contract/site/errors";
+
+import { ClanPages } from "../clans/clan-pages.ts";
+import { readForm } from "../platform/forms.ts";
+import { addToLog } from "../platform/request-log.ts";
+import { Sessions } from "../sessions/sessions.ts";
+import { Api } from "../site/api.ts";
+import { CHOICE_LIFETIME, Patreon } from "./patreon.ts";
+import { Supporters } from "./supporters.ts";
+
+const SITE = "https://runeprofile.com";
+const DEV_SITE = "http://localhost:3001";
+/** Patreon only sends people back to the ones that we registered. */
+const DEV_SITES = new Set([DEV_SITE, "http://localhost:3002"]);
+
+const PAGES = { profile: "/customize", clan: "/customize/clan" };
+
+const redirectUriOf = ({ headers }: HttpServerRequest.HttpServerRequest) => {
+  const { origin = "" } = headers;
+  return `${DEV_SITES.has(origin) ? origin : SITE}${PAGES.profile}`;
+};
+
+const COOKIES = {
+  session: { name: "__Host-session", lifetime: Duration.days(7) },
+  /** What Patreon has to send back, so nobody else can finish for them. */
+  state: { name: "__Host-patreon-state", lifetime: Duration.minutes(15) },
+  /** Whose Patreon it is, while they choose which profile it leaves. */
+  choice: { name: "__Host-patreon-choice", lifetime: CHOICE_LIFETIME },
+};
+type Cookie = (typeof COOKIES)[keyof typeof COOKIES];
+
+const readCookie = ({ name }: Cookie) =>
+  HttpServerRequest.HttpServerRequest.useSync(
+    ({ cookies }) => cookies[name] ?? "",
+  );
+
+/**
+ * Not readable by scripts, and never sent along with a request that another
+ * site started. That last one is what protects against those.
+ */
+const setCookie = ({ name, lifetime }: Cookie, value: string) =>
+  HttpEffect.appendPreResponseHandler((_, response) =>
+    Effect.orDie(
+      HttpServerResponse.setCookie(response, name, value, {
+        maxAge: value === "" ? 0 : lifetime,
+        path: "/",
+        httpOnly: true,
+        secure: true,
+        sameSite: "strict",
+      }),
+    ),
+  );
+const removeCookie = (cookie: Cookie) => setCookie(cookie, "");
+
+const isEqual = (a: string, b: string) => {
+  const encoder = new TextEncoder();
+  return Mac.timingSafeEqual(encoder.encode(a), encoder.encode(b));
+};
+
+export const CustomizeHttp = HttpApiBuilder.group(
+  Api,
+  "customize",
+  Effect.fnUntraced(function* (handlers) {
+    const sessions = yield* Sessions;
+    const supporters = yield* Supporters;
+    const clanPages = yield* ClanPages;
+    const patreon = yield* Patreon;
+    const random = yield* SecureRandom.SecureRandom;
+
+    /** The one profile that this browser may change. */
+    const findSession = Effect.gen(function* () {
+      const token = yield* readCookie(COOKIES.session);
+      if (token === "") return yield* new NotLoggedIn();
+      return yield* sessions.get(token);
+    });
+
+    /** For changes, by a tab that says which profile it shows. */
+    const findSessionFor = Effect.fnUntraced(function* (username: string) {
+      const session = yield* findSession;
+      if (session.username !== username) return yield* new OtherProfile();
+      return session;
+    });
+
+    return handlers.handleAll({
+      link: Effect.fnUntraced(function* ({ payload: { id, page }, request }) {
+        yield* addToLog({ account_id: id });
+        const token = yield* sessions.createLink(id);
+        const { hostname } = new URL(request.originalUrl);
+        const site = hostname === "localhost" ? DEV_SITE : SITE;
+        // After the #, so it never ends up in logs or a Referer header.
+        return { url: `${site}${PAGES[page]}#${token}` };
+      }),
+
+      logIn: Effect.fnUntraced(function* ({ payload }) {
+        const { token, accountId } = yield* sessions.start(payload.token);
+        yield* setCookie(COOKIES.session, token);
+        return yield* supporters.customization(accountId);
+      }),
+
+      get: Effect.fnUntraced(function* () {
+        const { accountId } = yield* findSession;
+        return yield* supporters.customization(accountId);
+      }),
+
+      logOut: Effect.fnUntraced(function* () {
+        const token = yield* readCookie(COOKIES.session);
+        if (token !== "") yield* sessions.end(token);
+        yield* removeCookie(COOKIES.session);
+        return { message: "Logged out" as const };
+      }),
+
+      saveLook: Effect.fnUntraced(function* ({ payload: { username, look } }) {
+        const { accountId } = yield* findSessionFor(username);
+        return yield* supporters.saveLook(accountId, look);
+      }),
+
+      startPatreon: Effect.fnUntraced(function* ({
+        payload: { username },
+        request,
+      }) {
+        const { hash } = yield* findSessionFor(username);
+        const state = Hex.encode(yield* random.randomBytes(32));
+        const url = yield* patreon.loginPage({
+          state,
+          redirectUri: redirectUriOf(request),
+        });
+        // With the session, or someone who logs in to another profile halfway
+        // would connect their Patreon to that one.
+        yield* setCookie(COOKIES.state, `${state}.${hash}`);
+        return { url };
+      }),
+
+      finishPatreon: Effect.fnUntraced(function* ({
+        payload: { code, state },
+        request,
+      }) {
+        const { accountId, hash } = yield* findSession;
+        const expected = yield* readCookie(COOKIES.state);
+        yield* removeCookie(COOKIES.state);
+        if (!isEqual(expected, `${state}.${hash}`)) {
+          return yield* new PatreonStateMismatch();
+        }
+        const patron = yield* patreon.whoIs({
+          code,
+          redirectUri: redirectUriOf(request),
+        });
+        const connected = yield* supporters.connect(accountId, patron);
+        const isFull = connected.replaceOneOf !== null;
+        if (isFull) {
+          const { userId } = patron;
+          yield* setCookie(
+            COOKIES.choice,
+            yield* patreon.allowChoice({ userId, sessionHash: hash }),
+          );
+        }
+        yield* addToLog({
+          account_id: accountId,
+          patreon_tier: patron.tier,
+          patreon_full: isFull,
+        });
+        return connected;
+      }),
+
+      replacePatreon: Effect.fnUntraced(function* ({
+        payload: { username, replace },
+      }) {
+        const { accountId, hash } = yield* findSessionFor(username);
+        const userId = yield* patreon.readChoice(
+          yield* readCookie(COOKIES.choice),
+          hash,
+        );
+        const connected = yield* supporters.replace(accountId, userId, replace);
+        const isFull = connected.replaceOneOf !== null;
+        if (!isFull) yield* removeCookie(COOKIES.choice);
+        yield* addToLog({ account_id: accountId, patreon_full: isFull });
+        return connected;
+      }),
+
+      disconnectPatreon: Effect.fnUntraced(function* ({
+        payload: { username },
+      }) {
+        const { accountId } = yield* findSessionFor(username);
+        return yield* supporters.disconnect(accountId);
+      }),
+
+      getClan: Effect.fnUntraced(function* () {
+        const { accountId } = yield* findSession;
+        return yield* clanPages.customization(accountId);
+      }),
+
+      saveClan: Effect.fnUntraced(function* ({ payload }) {
+        const { username, move, ...changes } = yield* readForm(
+          payload,
+          ClanPageForm,
+        );
+        const { accountId } = yield* findSessionFor(username);
+        yield* addToLog({ account_id: accountId });
+        yield* clanPages.save(accountId, {
+          ...changes,
+          moves: move !== undefined,
+        });
+        return yield* clanPages.customization(accountId);
+      }),
+    });
+  }),
+);

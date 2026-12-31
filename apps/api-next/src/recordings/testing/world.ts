@@ -1,9 +1,9 @@
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { vi } from "vitest";
 
 import { DEFAULT_MODEL } from "../../discord/cards/draw.ts";
 import { show, summary } from "./describe.ts";
-import { BANNER, LOGO, NOW, ago, sha, uuid } from "./seed.ts";
+import { BANNER, ID, LOGO, NOW, ago, sha, token, uuid } from "./seed.ts";
 
 /** Stand-ins for all that is outside our code and our database. */
 
@@ -37,6 +37,8 @@ const newWorld = () => ({
     [`clan-images/${BANNER}`, file("banner", "image/jpeg")],
   ]),
   edge: new Map<string, Response>(),
+  /** What the browser has. */
+  cookies: new Map<string, string>(),
   isRateLimited: false,
   ids: 0,
   log: new Array<Note>(),
@@ -50,6 +52,23 @@ export const startOver = () => {
 };
 export const hitRateLimit = () => {
   world.isRateLimited = true;
+};
+
+/** As if they opened the link of the plugin before. */
+export const logIn = (player: Exclude<keyof typeof ID, "erin">) => () =>
+  void world.cookies.set("__Host-session", token(ID[player]));
+
+export const cookieHeader = (): Record<string, string> =>
+  world.cookies.size === 0
+    ? {}
+    : { cookie: [...world.cookies].map((pair) => pair.join("=")).join("; ") };
+
+export const keepCookies = (headers: Headers) => {
+  for (const line of headers.getSetCookie()) {
+    const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(line) ?? [];
+    if (value) world.cookies.set(name, value);
+    else world.cookies.delete(name);
+  }
 };
 
 /** Which things happened since the last time. */
@@ -121,6 +140,15 @@ const BUCKET = {
   },
 };
 
+const patreonMember = (userId: string, tiers: ReadonlyArray<string>) => ({
+  type: "member",
+  attributes: { full_name: "Pat Reon" },
+  relationships: {
+    currently_entitled_tiers: { data: tiers.map((id) => ({ id })) },
+    user: { data: { id: userId } },
+  },
+});
+
 /** What other sites answer. Nothing for one that isn't expected. */
 const answerFrom = (url: URL): Response | undefined => {
   switch (url.hostname) {
@@ -142,11 +170,25 @@ const answerFrom = (url: URL): Response | undefined => {
       return Response.json({});
     case "api.cloudflare.com":
       return Response.json({ success: true });
+    case "www.patreon.com":
+      return Response.json(
+        url.pathname.endsWith("/token")
+          ? { access_token: "patreon-access" }
+          : {
+              data: { id: "patron-1" },
+              included: [patreonMember("patron-1", ["clan-tier"])],
+            },
+      );
   }
 };
 
-const describeBody = async (body: unknown) => {
-  if (body instanceof Uint8Array) return show(new TextDecoder().decode(body));
+const describeBody = async (body: unknown, type: string | null) => {
+  if (body instanceof Uint8Array) {
+    const text = new TextDecoder().decode(body);
+    return type?.includes("urlencoded")
+      ? show(Object.fromEntries(new URLSearchParams(text)))
+      : show(text);
+  }
   if (!(body instanceof FormData)) return "";
   const parts = [...body].map(async ([name, value]) =>
     typeof value === "string"
@@ -159,7 +201,8 @@ const describeBody = async (body: unknown) => {
 const callElsewhere = async (input: string | URL, init: RequestInit = {}) => {
   const url = new URL(input);
   const answer = answerFrom(url);
-  const auth = new Headers(init.headers).get("authorization");
+  const headers = new Headers(init.headers);
+  const auth = headers.get("authorization");
   const what = [
     init.method ?? "GET",
     url,
@@ -168,7 +211,7 @@ const callElsewhere = async (input: string | URL, init: RequestInit = {}) => {
   ];
   world.calls.push({
     what: what.filter(Boolean).join(" "),
-    detail: await describeBody(init.body),
+    detail: await describeBody(init.body, headers.get("content-type")),
   });
   if (!answer) throw new Error(`Unexpected call to ${url.href}`);
   return answer;
@@ -196,10 +239,35 @@ export const signLikeDiscord = (
   ).toString("hex"),
 });
 
+const PATREON_WEBHOOK_SECRET = "webhook-secret";
+
+/** Signed like Patreon signs them. */
+export const patreonNews = (
+  event: string,
+  userId: string,
+  tiers: ReadonlyArray<string>,
+) => {
+  const body = JSON.stringify({ data: patreonMember(userId, tiers) });
+  return {
+    method: "POST",
+    path: "/patreon/webhook",
+    headers: {
+      "x-patreon-event": event,
+      "x-patreon-signature": createHmac("md5", PATREON_WEBHOOK_SECRET)
+        .update(body)
+        .digest("hex"),
+    },
+    body,
+  };
+};
+
 /** Only what our code uses of it. */
-export const envOf = (databaseUrl: string, discordBot = "test-bot") =>
+export const envOf = (
+  databaseUrl: string,
+  changes: Readonly<Record<string, string>> = {},
+) =>
   ({
-    DISCORD_APPLICATION_ID: discordBot,
+    DISCORD_APPLICATION_ID: "test-bot",
     DISCORD_PUBLIC_KEY: discordKeys.publicKey
       .export({ format: "der", type: "spki" })
       .subarray(-32)
@@ -209,12 +277,20 @@ export const envOf = (databaseUrl: string, discordBot = "test-bot") =>
     KV,
     BUCKET,
     SEARCH_RATE_LIMIT: limiter("search"),
+    CUSTOMIZE_RATE_LIMIT: limiter("customize"),
     V1_RATE_LIMIT: limiter("v1"),
     V1_RATE_LIMIT_KEYED: limiter("v1 keyed"),
     V1_RATE_LIMIT_PARTNER: limiter("v1 partner"),
     CLOUDFLARE_ZONE_ID: "zone",
     CLOUDFLARE_API_TOKEN: "cloudflare-token",
     CLAN_REVIEW_WEBHOOK_URL: "https://discord.com/api/webhooks/owner",
+    PATREON_CLIENT_ID: "client",
+    PATREON_CLIENT_SECRET: "client-secret",
+    PATREON_WEBHOOK_SECRET,
+    PATREON_CAMPAIGN_ID: "campaign",
+    PATREON_SUPPORTER_TIER_ID: "supporter-tier",
+    PATREON_CLAN_TIER_ID: "clan-tier",
+    ...changes,
   }) as unknown as Env;
 
 export const standIn = () => {
@@ -233,5 +309,9 @@ export const standIn = () => {
   vi.spyOn(crypto, "randomUUID").mockImplementation(() =>
     uuid(900 + ++world.ids),
   );
+  vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+    if (array instanceof Uint8Array) array.fill(++world.ids);
+    return array;
+  });
   vi.spyOn(console, "log").mockImplementation(() => {});
 };

@@ -1,0 +1,10 @@
+POST /customize/look
+409
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "code": "OtherProfile"
+  "message": "You logged in to another profile in the meantime. Reload the page first."
+}

@@ -9,7 +9,7 @@ import {
   Scheduler,
   Scope,
 } from "effect";
-import { Digest } from "effect/crypto";
+import { Digest, Mac, SecureRandom } from "effect/crypto";
 import { FindMyWay, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import type { SqlClient } from "effect/sql";
@@ -54,6 +54,8 @@ import * as PublicErrors from "./public/errors.ts";
 import { PublicApi } from "./public/public-api.ts";
 import { Services } from "./services.ts";
 import * as Site from "./site/api.ts";
+import { CustomizeHttp } from "./supporters/customize-http.ts";
+import { PatreonHttp } from "./supporters/patreon-http.ts";
 
 const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
   Layer.provide([
@@ -69,11 +71,14 @@ const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
     PluginHttp,
     DiscordHttp,
     SimulateHttp,
+    CustomizeHttp,
+    PatreonHttp,
   ]),
   Layer.provide([
     EdgeCache.layer,
     BodyLimit.layer,
-    Site.SearchLimit.layer,
+    Site.RateLimits.layer,
+    Site.NoStore.layer,
     Site.Failures.layer,
   ]),
 );
@@ -112,6 +117,7 @@ const platform = (env: Env) =>
     Bucket.layer(env.BUCKET),
     RateLimiters.layer({
       search: env.SEARCH_RATE_LIMIT,
+      customize: env.CUSTOMIZE_RATE_LIMIT,
       public: env.V1_RATE_LIMIT,
       publicWithKey: env.V1_RATE_LIMIT_KEYED,
       publicPartner: env.V1_RATE_LIMIT_PARTNER,
@@ -123,6 +129,7 @@ const platform = (env: Env) =>
       token: Redacted.make(env.DISCORD_TOKEN),
     }),
     Digest.layerWebCrypto,
+    Mac.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto)),
     ConfigProvider.layer(ConfigProvider.fromUnknown(env)),
     httpClientLayer,
   );

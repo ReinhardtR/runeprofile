@@ -1,0 +1,16 @@
+POST /customize/look
+400
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "issues": [
+    {
+      "code": "custom"
+      "message": "Expected \"arcane-circle\" | \"blood-circle\" | \"nature-circle\" | \"holy-circle\" | \"void-circle\" | \"ember-fire\" | \"frost-fire\" | \"cursed-fire\" | \"shadow-fire\""
+      "path": ["look", "backdrop"]
+    }
+  ]
+  "name": "ZodError"
+}

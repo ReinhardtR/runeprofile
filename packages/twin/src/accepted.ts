@@ -26,7 +26,7 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
   },
   {
     reason: "Invalid input names the place in the way of Effect",
-    kind: /^(model, (empty|too large)|POST instead of GET)$/,
+    kind: /^(model, (empty|too large)|POST instead of GET|logo, too large)$/,
     what: /^body\.issues\[\]\.path: /,
   },
 
@@ -77,12 +77,12 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
   },
   {
     reason: "A body that isn't JSON is the asker's mistake, not ours",
-    kind: /^batch, (not JSON|empty)$/,
+    kind: /^(batch|link), (not JSON|empty)$/,
     what: /^(status: 500 -> 400|body\.|errors in the log: 1 -> 0 )/,
   },
   {
     reason: "A body that doesn't say it's JSON is refused",
-    kind: /^batch, no type$/,
+    kind: /^(batch, no type|clan, not a form)$/,
     what: /^(status: 400 -> 415|header\.content-type: |body: )/,
   },
   {
@@ -103,8 +103,19 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
   },
   {
     reason: "Browsers read the headers of OPTIONS the same way",
-    kind: /^OPTIONS instead of GET$/,
+    kind: /^OPTIONS (instead of GET$|from )/,
     what: /^header\.access-control-allow-(methods: "GET,POST,DELETE,OPTIONS" -> "GET, POST, DELETE, OPTIONS"|methods: "GET,HEAD,PUT,POST,DELETE,PATCH" -> "GET, HEAD, PUT, PATCH, POST, DELETE"|headers: nothing -> "")/,
+  },
+
+  // Supporters
+  {
+    reason: "A question that Patreon doesn't answer is logged once, not twice",
+    what: /^errors in the log: 2 -> 1 \[\["\{\\"event\\":\\"patreon_request_failed\\"/,
+  },
+  {
+    reason:
+      "What we send to Patreon doesn't name its charset, like the standard",
+    what: /^call\[\]\.headers\.content-type: "application\/x-www-form-urlencoded;charset=UTF-8" -> "application\/x-www-form-urlencoded"/,
   },
 ];
 

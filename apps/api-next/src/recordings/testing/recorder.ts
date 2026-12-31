@@ -23,6 +23,8 @@ export interface Call {
   readonly body?: string | FormData;
   /** Asks the API of the Discord bot that everyone uses. */
   readonly isOfPublicBot?: boolean;
+  /** Asks one that Patreon isn't set up for. */
+  readonly isWithoutPatreon?: boolean;
 }
 
 /** Runs the jobs of a cron. */
@@ -30,11 +32,16 @@ export interface Cron {
   readonly cron: string;
 }
 
+/** Removes everything in a table. */
+export interface Empty {
+  readonly table: "supporters" | "clan_pages";
+}
+
 /** The JSON of the answer before it. */
 type Previous = { readonly [field: string]: unknown };
 
 /** A request, or something that has to happen first. */
-export type Step = Call | Cron | ((previous: Previous) => Call | void);
+export type Step = Call | Cron | Empty | ((previous: Previous) => Call | void);
 
 export const get = (
   path: string,
@@ -94,7 +101,16 @@ const make = Effect.fnUntraced(function* (url: string) {
   const context = yield* Effect.context<SqlClient.SqlClient>();
   World.standIn();
   const app = App.make(World.envOf(url));
-  const appOfPublicBot = App.make(World.envOf(url, PUBLIC_BOT));
+  const appOfPublicBot = App.make(
+    World.envOf(url, { DISCORD_APPLICATION_ID: PUBLIC_BOT }),
+  );
+  const appWithoutPatreon = App.make(
+    World.envOf(url, { PATREON_CLIENT_ID: "" }),
+  );
+  const appFor = ({ isOfPublicBot, isWithoutPatreon }: Call) => {
+    if (isOfPublicBot) return appOfPublicBot;
+    return isWithoutPatreon ? appWithoutPatreon : app;
+  };
   const leaks: Array<string> = [];
 
   // Found by themselves, so a new table is recorded too.
@@ -136,20 +152,25 @@ const make = Effect.fnUntraced(function* (url: string) {
     (rows) => new Map(rows.flat().map(({ id, row }) => [id, row])),
   );
 
-  const send = Effect.fnUntraced(function* ({ isOfPublicBot, ...call }: Call) {
+  const send = Effect.fnUntraced(function* (call: Call) {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const before = yield* readDatabase;
 
     const background: Array<Promise<unknown>> = [];
     const response = yield* Effect.promise(() =>
-      (isOfPublicBot ? appOfPublicBot : app).fetch(
+      appFor(call).fetch(
         new Request(`https://api.runeprofile.com${call.path}`, {
           ...call,
-          headers: { "cf-connecting-ip": "192.0.2.1", ...call.headers },
+          headers: {
+            "cf-connecting-ip": "192.0.2.1",
+            ...World.cookieHeader(),
+            ...call.headers,
+          },
         }),
         { waitUntil: (work) => void background.push(work) },
       ),
     );
+    World.keepCookies(response.headers);
     const bytes = new Uint8Array(
       yield* Effect.promise(() => response.arrayBuffer()),
     );
@@ -209,6 +230,10 @@ const make = Effect.fnUntraced(function* (url: string) {
     for (const step of steps) {
       const call = typeof step === "function" ? step(previous) : step;
       if (!call) continue;
+      if ("table" in call) {
+        yield* sql`delete from ${sql(call.table)}`;
+        continue;
+      }
       if ("cron" in call) {
         texts.push(yield* runCron(call));
         continue;

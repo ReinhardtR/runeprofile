@@ -1,0 +1,9 @@
+POST /customize/patreon/start
+401
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{"code": "NotLoggedIn", "message": "Open this page from the RuneProfile plugin to log in."}
+
+rate limit customize for 192.0.2.1

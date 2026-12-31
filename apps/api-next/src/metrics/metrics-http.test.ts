@@ -11,7 +11,7 @@ import { BodyLimit } from "../platform/body-limit.ts";
 import { Caches, EdgeCache } from "../platform/edge-cache.ts";
 import { Kv } from "../platform/kv.ts";
 import { RateLimiters } from "../platform/rate-limiters.ts";
-import { Api, Failures, SearchLimit } from "../site/api.ts";
+import { Api, Failures, NoStore, RateLimits } from "../site/api.ts";
 import { asRequest, memoryKv } from "../testing/request.ts";
 import { insertMember } from "../testing/rows.ts";
 import { EventLeaderboards } from "./event-leaderboards.ts";
@@ -22,8 +22,9 @@ const TestLayer = MetricsHttp.pipe(
     Layer.mergeAll(
       EdgeCache.layer,
       BodyLimit.layer,
-      SearchLimit.layer,
+      RateLimits.layer,
       Failures.layer,
+      NoStore.layer,
     ),
   ),
   Layer.provide([

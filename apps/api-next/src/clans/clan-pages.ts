@@ -1,0 +1,224 @@
+import { Array, Context, Effect, Layer, Option, Predicate } from "effect";
+
+import type { ClanCustomization } from "@runeprofile/contract/site/customize";
+import {
+  AccountNotFound,
+  ClanPageBlocked,
+  ClanPageElsewhere,
+  ClanSupportRequired,
+  InvalidImage,
+  NotClanEditor,
+} from "@runeprofile/contract/site/errors";
+import type { AccountId } from "@runeprofile/domain/account";
+import type { ClanLinks } from "@runeprofile/domain/clan";
+import {
+  CLAN_IMAGES,
+  type ClanImageKind,
+} from "@runeprofile/runescape/clan-page";
+
+import { OwnerNews } from "../owner-news/owner-news.ts";
+import { Background } from "../platform/background.ts";
+import { Bucket } from "../platform/bucket.ts";
+import * as Transactions from "../platform/transactions.ts";
+import * as PlayersSql from "../players/players-sql.ts";
+import * as SupportersSql from "../supporters/supporters-sql.ts";
+import * as ClanPagesSql from "./clan-pages-sql.ts";
+import { isOurs } from "./clan-pictures.ts";
+
+type Picture = { readonly bytes: Uint8Array };
+
+export interface Changes {
+  readonly links: ClanLinks;
+  /** Null takes it off. Left out, it stays. */
+  readonly logo?: Picture | null;
+  readonly banner?: Picture | null;
+  /** Away from the other profile that the Patreon covers the page of. */
+  readonly moves: boolean;
+}
+
+const EXTENSIONS = { logo: "png", banner: "jpg" };
+
+const isSameClan = (a: string, b: string) =>
+  a.toLowerCase() === b.toLowerCase();
+
+/** Whether what they sent in before was for the clan they are in now. */
+const isForTheirClan = ({ page, clanName }: ClanPagesSql.Editor) =>
+  page !== null && clanName !== null && isSameClan(page.clanName, clanName);
+
+/** What a clan supporter puts on the page of their clan. */
+export class ClanPages extends Context.Service<
+  ClanPages,
+  {
+    /** What they see about it themselves. */
+    readonly customization: (
+      id: AccountId,
+    ) => Effect.Effect<ClanCustomization, AccountNotFound>;
+    /**
+     * The first time for a clan we have to approve it. After that, changes show
+     * right away.
+     */
+    readonly save: (
+      id: AccountId,
+      changes: Changes,
+    ) => Effect.Effect<
+      void,
+      | AccountNotFound
+      | ClanSupportRequired
+      | NotClanEditor
+      | ClanPageBlocked
+      | ClanPageElsewhere
+      | InvalidImage
+    >;
+  }
+>()("runeprofile/ClanPages") {
+  static readonly layer = Layer.effect(
+    ClanPages,
+    Effect.gen(function* () {
+      const transaction = yield* Transactions.make;
+      const queries = yield* ClanPagesSql.make;
+      const supportersQueries = yield* SupportersSql.make;
+      const playersQueries = yield* PlayersSql.make;
+      const bucket = yield* Bucket;
+      const ownerNews = yield* OwnerNews;
+
+      const findEditor = Effect.fnUntraced(function* (id: AccountId) {
+        const editor = yield* queries.findEditor(id);
+        return yield* Option.match(editor, {
+          onNone: () => new AccountNotFound(),
+          onSome: Effect.succeed,
+        });
+      });
+
+      const customization = Effect.fn("ClanPages.customization")(function* (
+        id: AccountId,
+      ) {
+        const editor = yield* findEditor(id);
+        const { username, clanName, page, patreon } = editor;
+        // For another clan it has to be sent in again.
+        const counts = page?.status === "blocked" || isForTheirClan(editor);
+        return {
+          username,
+          clan:
+            clanName === null
+              ? null
+              : { name: clanName, canEdit: editor.canEdit },
+          hasClanPerks: editor.paidBy !== null || editor.hasFreePerks,
+          isCovered: editor.isCovered,
+          elsewhere: editor.elsewhere,
+          patreon,
+          status: page && counts ? page.status : null,
+          page: {
+            logo: page?.logo ?? null,
+            banner: page?.banner ?? null,
+            links: page?.links ?? {},
+          },
+        };
+      });
+
+      /** Whoever may change the page of their clan, as they are right now. */
+      const checkEditor = Effect.fnUntraced(function* (
+        id: AccountId,
+        { moves }: Changes,
+      ) {
+        const editor = yield* findEditor(id);
+        const { clanName, canEdit, paidBy, page } = editor;
+        if (paidBy === null && !editor.hasFreePerks) {
+          return yield* new ClanSupportRequired();
+        }
+        if (clanName === null || !canEdit) return yield* new NotClanEditor();
+        if (page?.status === "blocked") return yield* new ClanPageBlocked();
+        if (editor.elsewhere !== null && !moves) {
+          return yield* new ClanPageElsewhere();
+        }
+        return { ...editor, clanName };
+      });
+
+      /** Nothing points to these, so it does no harm when they stay. */
+      const removeFiles = (names: ReadonlyArray<string>) => {
+        const keys = names.map((name) => `clan-images/${name}`);
+        return Array.isReadonlyArrayNonEmpty(keys)
+          ? Effect.ignore(bucket.remove(keys), {
+              log: "Error",
+              message: "Removing clan images failed",
+            })
+          : Effect.void;
+      };
+
+      const toUpload = Effect.fnUntraced(function* (
+        kind: ClanImageKind,
+        { bytes }: Picture,
+      ) {
+        if (!isOurs(kind, bytes)) return yield* new InvalidImage();
+        const id = yield* Effect.sync(() => crypto.randomUUID());
+        const { type } = CLAN_IMAGES[kind];
+        return { name: `${id}.${EXTENSIONS[kind]}`, bytes, contentType: type };
+      });
+
+      const save = Effect.fn("ClanPages.save")(function* (
+        accountId: AccountId,
+        changes: Changes,
+      ) {
+        const { paidBy } = yield* checkEditor(accountId, changes);
+        const logo = changes.logo && (yield* toUpload("logo", changes.logo));
+        const banner =
+          changes.banner && (yield* toUpload("banner", changes.banner));
+        const uploads = [logo, banner].filter(Predicate.isNotNullish);
+        const change = {
+          links: changes.links,
+          ...(logo !== undefined && { logo: logo && logo.name }),
+          ...(banner !== undefined && { banner: banner && banner.name }),
+        };
+
+        const before = yield* Effect.forEach(
+          uploads,
+          ({ name, ...file }) => bucket.put(`clan-images/${name}`, file),
+          { concurrency: "unbounded", discard: true },
+        ).pipe(
+          Effect.orDie,
+          Effect.andThen(
+            transaction(
+              Effect.gen(function* () {
+                if (paidBy !== null) {
+                  yield* supportersQueries.lockPatreon(paidBy);
+                }
+                // Another save, or a sync in which they left the clan.
+                yield* playersQueries.lock(accountId);
+                const editor = yield* checkEditor(accountId, changes);
+                if (editor.paidBy !== null) {
+                  yield* supportersQueries.coverClanPage({
+                    accountId,
+                    userId: editor.paidBy,
+                  });
+                }
+                const saved = yield* queries.save({
+                  accountId,
+                  change: { ...change, clanName: editor.clanName },
+                });
+                // Blocked at this very moment.
+                if (Option.isNone(saved)) return yield* new ClanPageBlocked();
+                return editor;
+              }),
+            ),
+          ),
+          Effect.onError(() => removeFiles(uploads.map(({ name }) => name))),
+        );
+
+        const background = yield* Background;
+        const replaced = [
+          logo === undefined ? null : before.page?.logo,
+          banner === undefined ? null : before.page?.banner,
+        ].filter(Predicate.isNotNullish);
+        yield* background.run("Removing clan images", removeFiles(replaced));
+        // Not for each change that they make while it waits.
+        if (!isForTheirClan(before)) {
+          yield* background.run(
+            "Telling of a clan page",
+            ownerNews.clanReview(before.clanName, before.username),
+          );
+        }
+      });
+
+      return ClanPages.of({ customization, save });
+    }),
+  );
+}

@@ -1,0 +1,216 @@
+import { ByteSize, Effect, Schema, SchemaGetter } from "effect";
+import { HttpIncomingMessage } from "effect/http";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+
+import {
+  ClanPage,
+  ClanPageStatus,
+  TypedClanLinks,
+} from "@runeprofile/domain/clan";
+import { Badge, Cosmetics, SupportTier } from "@runeprofile/domain/perks";
+
+import {
+  AccountNotFound,
+  Banned,
+  ClanPageBlocked,
+  ClanPageElsewhere,
+  ClanSupportRequired,
+  InvalidImage,
+  LoginLinkExpired,
+  NotClanEditor,
+  NotLoggedIn,
+  OtherProfile,
+  PatreonError,
+  PatreonStateMismatch,
+  SupportRequired,
+  withCode,
+} from "./errors.ts";
+import { AccountIdParam } from "./players.ts";
+
+/** The Patreon on a profile. */
+export const PatreonConnection = Schema.Struct({
+  /** Null for a free member. */
+  tier: Schema.NullOr(SupportTier),
+  /** The names of the other profiles it is on. */
+  otherProfiles: Schema.Array(Schema.String),
+});
+export interface PatreonConnection extends Schema.Schema.Type<
+  typeof PatreonConnection
+> {}
+
+/** What a player sees about their own profile. */
+export const Customization = Schema.Struct({
+  username: Schema.String,
+  badge: Schema.NullOr(Badge),
+  /** Kept when they stop supporting, though nobody else sees it then. */
+  cosmetics: Cosmetics,
+  patreon: Schema.NullOr(PatreonConnection),
+});
+export interface Customization extends Schema.Schema.Type<
+  typeof Customization
+> {}
+
+export const Connected = Schema.Struct({
+  customization: Customization,
+  /**
+   * When the Patreon is on as many profiles as it can be. Nothing changed then:
+   * one of these has to make room first.
+   */
+  replaceOneOf: Schema.NullOr(Schema.Array(Schema.String)),
+});
+export interface Connected extends Schema.Schema.Type<typeof Connected> {}
+
+/** What a player sees about the page of their clan. */
+export const ClanCustomization = Schema.Struct({
+  username: Schema.String,
+  clan: Schema.NullOr(
+    Schema.Struct({ name: Schema.String, canEdit: Schema.Boolean }),
+  ),
+  hasClanPerks: Schema.Boolean,
+  /** False when a saved page needs saving again before it can show. */
+  isCovered: Schema.Boolean,
+  /** The other profile that their Patreon covers the clan page of. */
+  elsewhere: Schema.NullOr(Schema.String),
+  patreon: Schema.NullOr(PatreonConnection),
+  /** Null when nothing was sent in for this clan yet. */
+  status: Schema.NullOr(ClanPageStatus),
+  page: ClanPage,
+});
+export interface ClanCustomization extends Schema.Schema.Type<
+  typeof ClanCustomization
+> {}
+
+/** Ours come out at 20 to 300 KB, so this is only a guard against abuse. */
+const MAX_IMAGE_SIZE = ByteSize.mebibytes(1);
+/** Both pictures, and some room for the links and the form around them. */
+const MAX_FORM_SIZE = ByteSize.kibibytes(2 * 1024 + 16);
+
+/** A new one, or null for the empty field that takes it off. */
+const Picture = Schema.Union([
+  Schema.Struct({
+    bytes: Schema.Uint8Array.check(
+      Schema.makeFilter(
+        ({ byteLength }) =>
+          byteLength <= Number(MAX_IMAGE_SIZE) || "Invalid file size",
+      ),
+    ),
+  }),
+  Schema.Literal("").pipe(
+    Schema.decodeTo(Schema.Null, {
+      decode: SchemaGetter.transform(() => null),
+      encode: SchemaGetter.transform(() => "" as const),
+    }),
+  ),
+]);
+
+/**
+ * Every tab shares the login. So a tab says which profile it shows, or it could
+ * change another one.
+ */
+const shownProfile = { username: Schema.String };
+
+export const ClanPageForm = Schema.Struct({
+  ...shownProfile,
+  links: Schema.fromJsonString(TypedClanLinks),
+  /** Left out to keep the one there is. */
+  logo: Schema.optionalKey(Picture),
+  banner: Schema.optionalKey(Picture),
+  /** Away from the other profile, when the Patreon covers the page of that. */
+  move: Schema.optionalKey(Schema.Literal("true")),
+});
+
+const noProfile = [withCode(NotLoggedIn), withCode(AccountNotFound)] as const;
+const otherProfile = [...noProfile, withCode(OtherProfile)] as const;
+
+/**
+ * How someone's own profile and clan look. The plugin knows the id of a player,
+ * which proves that it's theirs, and gets a link for it that works once. The
+ * website never sees that id: it gets a session for this one profile.
+ */
+export class CustomizeGroup extends HttpApiGroup.make("customize").add(
+  HttpApiEndpoint.post("link", "/customize/link", {
+    payload: Schema.Struct({
+      id: AccountIdParam,
+      /** The look of a clan has its own button in the plugin. */
+      page: Schema.Literals(["profile", "clan"]).pipe(
+        Schema.withDecodingDefaultTypeKey(Effect.succeed("profile" as const)),
+      ),
+    }),
+    success: Schema.Struct({ url: Schema.String }),
+    error: [withCode(AccountNotFound), withCode(Banned)],
+  }),
+  HttpApiEndpoint.post("logIn", "/customize/session", {
+    payload: Schema.Struct({
+      token: Schema.String.check(Schema.isBetweenLength(64, 64)),
+    }),
+    success: Customization,
+    error: [withCode(LoginLinkExpired), withCode(AccountNotFound)],
+  }),
+  HttpApiEndpoint.get("get", "/customize/session", {
+    success: Customization,
+    error: noProfile,
+  }),
+  HttpApiEndpoint.post("logOut", "/customize/logout", {
+    success: Schema.Struct({ message: Schema.tag("Logged out") }),
+  }),
+  HttpApiEndpoint.post("saveLook", "/customize/look", {
+    payload: Schema.Struct({ ...shownProfile, look: Cosmetics }),
+    success: Customization,
+    error: [...otherProfile, withCode(SupportRequired)],
+  }),
+
+  /** Gives the page of Patreon to go to. */
+  HttpApiEndpoint.post("startPatreon", "/customize/patreon/start", {
+    payload: Schema.Struct(shownProfile),
+    success: Schema.Struct({ url: Schema.String }),
+    error: [...otherProfile, withCode(PatreonError)],
+  }),
+  /** With what they come back with. */
+  HttpApiEndpoint.post("finishPatreon", "/customize/patreon/finish", {
+    payload: Schema.Struct({
+      code: Schema.String.check(Schema.isBetweenLength(1, 500)),
+      state: Schema.String,
+    }),
+    success: Connected,
+    error: [
+      ...noProfile,
+      withCode(PatreonStateMismatch),
+      withCode(PatreonError),
+    ],
+  }),
+  HttpApiEndpoint.post("replacePatreon", "/customize/patreon/replace", {
+    payload: Schema.Struct({
+      ...shownProfile,
+      /** The name of the profile that makes room. */
+      replace: Schema.String,
+    }),
+    success: Connected,
+    error: [
+      ...otherProfile,
+      withCode(PatreonStateMismatch),
+      withCode(PatreonError),
+    ],
+  }),
+  HttpApiEndpoint.post("disconnectPatreon", "/customize/patreon/disconnect", {
+    payload: Schema.Struct(shownProfile),
+    success: Customization,
+    error: otherProfile,
+  }),
+
+  HttpApiEndpoint.get("getClan", "/customize/clan", {
+    success: ClanCustomization,
+    error: noProfile,
+  }),
+  HttpApiEndpoint.post("saveClan", "/customize/clan", {
+    payload: ClanPageForm.pipe(HttpApiSchema.asMultipartStream()),
+    success: ClanCustomization,
+    error: [
+      ...otherProfile,
+      withCode(ClanSupportRequired),
+      withCode(NotClanEditor),
+      withCode(ClanPageBlocked),
+      withCode(ClanPageElsewhere),
+      withCode(InvalidImage),
+    ],
+  }).annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE),
+) {}
