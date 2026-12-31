@@ -1,8 +1,8 @@
 import { Effect, Layer } from "effect";
 
-import { FakeAnswers } from "../api/fake-answers.ts";
 import { SiteClient } from "../api/site-client.ts";
 import { ApiFake } from "./api-fake.ts";
+import { FakeAnswers } from "./fake-answers.ts";
 
 /** What the API does when it breaks. */
 export const BROKEN = Symbol("broken");

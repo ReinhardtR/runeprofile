@@ -4,12 +4,12 @@ import { Effect, Layer, Schedule, Schema } from "effect";
 import { Component, Router } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 
-import { FakeAnswers } from "../api/fake-answers.ts";
 import { SiteClient } from "../api/site-client.ts";
 import { Header } from "../layout/header.ts";
 import { AppRoute } from "../routes.ts";
 import { ApiFake } from "../testing/api-fake.ts";
 import { exampleProfile } from "../testing/example-profile.ts";
+import { FakeAnswers } from "../testing/fake-answers.ts";
 import { PlayerSearch } from "./player-search.ts";
 import { SearchLauncher } from "./search-launcher.ts";
 

@@ -7,10 +7,10 @@ import { Locator, TestHost } from "effect/ui/testing";
 
 import type { Progress } from "@runeprofile/contract/site/profiles";
 
-import { FakeAnswers } from "../api/fake-answers.ts";
 import { App } from "../app.ts";
 import { AppRoute } from "../routes.ts";
 import { ApiFake } from "../testing/api-fake.ts";
+import { FakeAnswers } from "../testing/fake-answers.ts";
 
 /** 1 Jan 2026 */
 const JANUARY = 20_454;

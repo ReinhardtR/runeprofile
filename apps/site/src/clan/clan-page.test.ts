@@ -7,10 +7,10 @@ import { Locator, TestHost } from "effect/ui/testing";
 
 import { ClanNotFound } from "@runeprofile/contract/site/errors";
 
-import { FakeAnswers } from "../api/fake-answers.ts";
 import { App } from "../app.ts";
 import { AppRoute } from "../routes.ts";
 import { ApiFake } from "../testing/api-fake.ts";
+import { FakeAnswers } from "../testing/fake-answers.ts";
 
 const { message } = new ClanNotFound();
 
