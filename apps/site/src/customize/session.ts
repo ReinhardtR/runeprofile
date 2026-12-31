@@ -3,7 +3,7 @@ import { HttpApiClientError } from "effect/http-api";
 import { Command, Component, Router, Subscription, UiSchema } from "effect/ui";
 
 import {
-  type Connected,
+  type ConnectPatreonResult,
   Customization,
 } from "@runeprofile/contract/site/customize";
 import { Cosmetics } from "@runeprofile/domain/perks";
@@ -68,7 +68,10 @@ export const SessionMessage = UiSchema.TaggedEnum({
   KeptProfiles: {},
 });
 
-const sessionOf = ({ customization, replaceOneOf }: Connected): Session => ({
+const sessionOf = ({
+  customization,
+  replaceOneOf,
+}: ConnectPatreonResult): Session => ({
   customization,
   ...(replaceOneOf && { replaceOneOf }),
 });

@@ -51,7 +51,7 @@ const GroupNotFound = <M>(h: Html.H<M>) =>
       HomeLink(h),
     );
 
-const Title = <M>(h: Html.H<M>, { groupName, members }: Group) => {
+const Title = <M>(h: Html.H<M>, { name, members }: Group) => {
   const accountType = mostCommon(
     members.map(({ accountType }) => accountType),
     ({ key }) => key,
@@ -65,9 +65,7 @@ const Title = <M>(h: Html.H<M>, { groupName, members }: Group) => {
           size: 32,
           class: "drop-shadow-solid",
         }),
-      h.h1
-        .class("text-4xl font-bold text-secondary-foreground")
-        .children(groupName),
+      h.h1.class("text-4xl font-bold text-secondary-foreground").children(name),
     ),
     h.p
       .class("text-sm text-muted-foreground")
@@ -102,7 +100,7 @@ export const GroupPage = Html.component({
       ),
     head: ({ props, queries }) => {
       const name = AsyncResult.isSuccess(queries.group)
-        ? queries.group.value.groupName
+        ? queries.group.value.name
         : props.route.params.name;
       return sharedHead({
         title: `${name} (Group) | RuneProfile`,
