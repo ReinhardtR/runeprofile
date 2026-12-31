@@ -5,9 +5,13 @@ const messageOf = SchemaIssue.makeFormatterDefault();
 /** Tries what was typed as text and as a number, and empty as "nothing". */
 const readField = (field: Schema.Decoder<unknown>, text: string) => {
   const read = Schema.decodeUnknownResult(field);
+  const reasonOf = ({ issue }: Schema.SchemaError) => messageOf(issue);
+  if (text === "") return Result.mapError(read(null), () => "Fill this in.");
   const number = Number(text);
-  const second = text === "" ? "" : Number.isNaN(number) ? text : number;
-  return Result.orElse(read(text === "" ? null : text), () => read(second));
+  return read(text).pipe(
+    Result.orElse(() => read(Number.isNaN(number) ? text : number)),
+    Result.mapError(reasonOf),
+  );
 };
 
 /** Checks a form with the schemas the server uses. */
@@ -20,8 +24,6 @@ export const readFields = (
   );
   return {
     values: Record.getSuccesses(read),
-    errors: Record.map(Record.getFailures(read), ({ issue }) =>
-      messageOf(issue),
-    ),
+    errors: Record.getFailures(read),
   };
 };

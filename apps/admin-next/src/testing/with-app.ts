@@ -33,22 +33,16 @@ export const refused = (message: string): Answer =>
 const QUESTION =
   /^\/[a-z-]+(\/(list|find|search|check|refused|defaults|preview|list-[a-z]+))?$/;
 
-/** Opens an address of the admin, with an API that has the example players. */
-export const withApp = <A, E>(
-  options: {
-    readonly url: string;
-    readonly answers?: Readonly<Record<string, Answer>>;
-  },
-  test: (
-    admin: Admin,
-  ) => Effect.Effect<A, E, Router.Router | Scope.Scope | TestHost.TestHost>,
-) => {
+type Answers = Readonly<Record<string, Answer>>;
+
+/** An API that has the example players, unless `answers` say otherwise. */
+export const exampleApi = (more: Answers = {}) => {
   const asked: Array<{ readonly path: string; readonly body: unknown }> = [];
   const answers = new Map<string, Answer>([
     ...Object.entries(exampleAnswers).map(
       ([path, answer]) => [path, json(answer)] as const,
     ),
-    ...Object.entries(options.answers ?? {}),
+    ...Object.entries(more),
   ]);
   const client = HttpClient.make((request, url) => {
     const path = url.pathname.replace("/api", "");
@@ -73,9 +67,24 @@ export const withApp = <A, E>(
   }).pipe(
     HttpClient.mapRequest(HttpClientRequest.prependUrl("http://admin.test")),
   );
+  return {
+    asked,
+    answers,
+    layer: Layer.succeed(HttpClient.HttpClient, client),
+  };
+};
+
+/** Opens an address of the admin. */
+export const withApp = <A, E>(
+  options: { readonly url: string; readonly answers?: Answers },
+  test: (
+    admin: Admin,
+  ) => Effect.Effect<A, E, Router.Router | Scope.Scope | TestHost.TestHost>,
+) => {
+  const { answers, asked, layer } = exampleApi(options.answers);
   const outside = Layer.mergeAll(
     Router.memory({ routes: AppRoute, url: options.url }),
-    Layer.succeed(HttpClient.HttpClient, client),
+    layer,
   ).pipe(Layer.provideMerge(TestHost.layer()));
   return Effect.gen(function* () {
     const router = yield* Router.Router;
