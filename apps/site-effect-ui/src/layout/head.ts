@@ -29,6 +29,16 @@ export const SITE_URL = "https://runeprofile.com";
 export const canonical = (path: string) =>
   HtmlHead.link({ rel: "canonical", href: SITE_URL + path, key: "canonical" });
 
+/** The picture of a player that shows up with a link to their page. */
+export const shareImage = (username: string) => {
+  const image = `${SITE_URL}/og/${encodeURIComponent(username)}.png`;
+  return [
+    HtmlHead.meta({ property: "og:image", content: image }),
+    HtmlHead.meta({ name: "twitter:card", content: "summary_large_image" }),
+    HtmlHead.meta({ name: "twitter:image", content: image }),
+  ];
+};
+
 /** For a page about someone, that is shared with its own title. */
 export const sharedHead = (page: {
   readonly title: string;

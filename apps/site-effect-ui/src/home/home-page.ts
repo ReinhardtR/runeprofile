@@ -4,7 +4,6 @@ import { Html, HtmlCommand } from "effect/ui/html";
 
 import { FRONTPAGE_EVENT } from "@runeprofile/runescape/frontpage-event";
 
-import { GetItemAtlas } from "../api/item-atlas.ts";
 import { Models } from "../api/models.ts";
 import { whenNear } from "../browser/when-near.ts";
 import { Footer } from "../layout/footer.ts";
@@ -88,4 +87,4 @@ export const HomePage = Html.component({
       );
     },
   })
-  .pipe(Component.provide([GetItemAtlas.layer, Models.layer]));
+  .pipe(Component.provide([Models.layer]));

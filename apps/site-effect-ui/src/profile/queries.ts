@@ -5,6 +5,8 @@ import { ActivityType } from "@runeprofile/domain/activity";
 
 import { fromSite, inBrowser } from "../api/site-client.ts";
 
+/** Longer names can't exist, and the API would call them invalid. */
+export const MAX_USERNAME_LENGTH = 12;
 const ACTIVITIES_PER_PAGE = 20;
 
 export class GetProfile extends UiHttpApi.QueryService<GetProfile>()(

@@ -5,7 +5,6 @@ import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
 
-import { GetItemAtlas } from "../api/item-atlas.ts";
 import { Models } from "../api/models.ts";
 import { ProfileView, ProfileViewEvents } from "../profile/profile-view.ts";
 import { GetHiscores, ListActivities } from "../profile/queries.ts";
@@ -37,10 +36,5 @@ export const ExampleProfile = Html.component({
       }),
   })
   .pipe(
-    Component.provide([
-      GetHiscores.layer,
-      ListActivities.layer,
-      GetItemAtlas.layer,
-      Models.layer,
-    ]),
+    Component.provide([GetHiscores.layer, ListActivities.layer, Models.layer]),
   );

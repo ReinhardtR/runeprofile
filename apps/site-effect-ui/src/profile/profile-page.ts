@@ -3,7 +3,6 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { GetItemAtlas } from "../api/item-atlas.ts";
 import { Models } from "../api/models.ts";
 import { ErrorPage } from "../layout/error-page.ts";
 import { Footer } from "../layout/footer.ts";
@@ -12,9 +11,12 @@ import { AppRoute, ProfileRoute } from "../routes.ts";
 import { profileHead } from "./head.ts";
 import { PROFILE_END_ID } from "./profile-end.ts";
 import { ProfileView, ProfileViewEvents } from "./profile-view.ts";
-import { GetHiscores, GetProfile, ListActivities } from "./queries.ts";
-
-const MAX_USERNAME_LENGTH = 12;
+import {
+  GetHiscores,
+  GetProfile,
+  ListActivities,
+  MAX_USERNAME_LENGTH,
+} from "./queries.ts";
 
 export const ProfilePage = Html.component({
   name: "ProfilePage",
@@ -75,10 +77,5 @@ export const ProfilePage = Html.component({
     },
   })
   .pipe(
-    Component.provide([
-      GetHiscores.layer,
-      ListActivities.layer,
-      GetItemAtlas.layer,
-      Models.layer,
-    ]),
+    Component.provide([GetHiscores.layer, ListActivities.layer, Models.layer]),
   );

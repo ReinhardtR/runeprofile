@@ -5,7 +5,6 @@ import { Html } from "effect/ui/html";
 
 import type { Group } from "@runeprofile/contract/site/groups";
 
-import { GetItemAtlas } from "../api/item-atlas.ts";
 import { Models } from "../api/models.ts";
 import { GameIcon } from "../components/game-icon.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
@@ -155,4 +154,4 @@ export const GroupPage = Html.component({
         .orElse(() => h.div.class("min-h-screen"));
     },
   })
-  .pipe(Component.provide([GetItemAtlas.layer, Models.layer]));
+  .pipe(Component.provide([Models.layer]));

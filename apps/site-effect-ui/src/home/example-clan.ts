@@ -3,7 +3,6 @@ import { AsyncResult } from "effect/reactivity";
 import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { GetItemAtlas } from "../api/item-atlas.ts";
 import { Spotlight } from "../clan/spotlight.ts";
 import { buttonClass } from "../components/button.ts";
 import { AppRoute } from "../routes.ts";
@@ -64,6 +63,4 @@ export const ExampleClan = Html.component({
         );
     },
   })
-  .pipe(
-    Component.provide([GetExampleClan.layer, GetItemAtlas.layer, playerModels]),
-  );
+  .pipe(Component.provide([GetExampleClan.layer, playerModels]));

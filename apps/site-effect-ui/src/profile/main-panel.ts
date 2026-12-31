@@ -11,8 +11,8 @@ import {
   logProgress,
   ownedItems,
   progressClass,
-  rankOf,
 } from "../collection-log/owned-items.ts";
+import { clogRankAt } from "../collection-log/ranks.ts";
 import { Panel, PanelCount } from "../components/panel.ts";
 import { caTierIcon, clogRankIcon } from "../components/sprites.ts";
 import { CombatAchievements } from "./combat-achievements/combat-achievements.ts";
@@ -108,7 +108,7 @@ export const MainPanel = Html.component({
             .attrs({
               src: isClog
                 ? combatAchievementsIcon
-                : clogRankIcon(rankOf(progress)),
+                : clogRankIcon(clogRankAt(progress.obtained)),
               alt: "",
             })
             .class("size-6 object-contain"),

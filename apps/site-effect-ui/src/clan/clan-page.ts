@@ -3,7 +3,6 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { GetItemAtlas } from "../api/item-atlas.ts";
 import { Skeleton } from "../components/skeleton.ts";
 import { ErrorPage } from "../layout/error-page.ts";
 import { Footer } from "../layout/footer.ts";
@@ -185,7 +184,7 @@ export const ClanPage = Html.component({
     Component.provide([
       GetClanMembers.layer,
       ListClanActivities.layer,
-      GetItemAtlas.layer,
+
       playerModels,
     ]),
   );

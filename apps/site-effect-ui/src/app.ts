@@ -3,6 +3,7 @@ import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { AlertBanner } from "./alerts/alert-banner.ts";
+import { GetItemAtlas } from "./api/item-atlas.ts";
 import { SiteClient } from "./api/site-client.ts";
 import { GetClan, GetClanMoments } from "./clan/queries.ts";
 import {
@@ -14,6 +15,7 @@ import { GetEventLeaderboards, GetMetrics } from "./home/queries.ts";
 import { siteHead } from "./layout/head.ts";
 import { PageNotFound } from "./layout/page-not-found.ts";
 import { GetProfile } from "./profile/queries.ts";
+import { GetProgress } from "./progress/queries.ts";
 import { AppRoute } from "./routes.ts";
 import { PlayerSearch } from "./search/player-search.ts";
 import { SearchDialog } from "./search/search-dialog.ts";
@@ -41,6 +43,9 @@ const ClanPage = Component.lazy("ClanPage", () =>
 const GroupPage = Component.lazy("GroupPage", () =>
   import("./group/group-page.ts").then((module) => module.GroupPage),
 );
+const ProgressPage = Component.lazy("ProgressPage", () =>
+  import("./progress/progress-page.ts").then((module) => module.ProgressPage),
+);
 const TermsPage = Component.lazy("TermsPage", () =>
   import("./legal/terms-page.ts").then((module) => module.TermsPage),
 );
@@ -53,7 +58,9 @@ const PrivacyPage = Component.lazy("PrivacyPage", () =>
  * to them, so it can't wait for the code of the page.
  */
 const pageQueries = Layer.mergeAll(
+  GetItemAtlas.layer,
   GetProfile.layer,
+  GetProgress.layer,
   GetClan.layer,
   GetClanMoments.layer,
   GetGroup.layer,
@@ -90,7 +97,7 @@ export const App = Html.component({
         CustomizeClan: () => [],
         Clan: (route) => [Router.page(ClanPage, { route })],
         Group: (route) => [Router.page(GroupPage, { route })],
-        Progress: () => [],
+        Progress: (route) => [Router.page(ProgressPage, { route })],
         NotFound: () => [],
       }),
     ],
@@ -116,7 +123,11 @@ export const App = Html.component({
             ClanPage(h, { key: AppRoute.printPath(route), props: { route } }),
           Group: (route) =>
             GroupPage(h, { key: AppRoute.printPath(route), props: { route } }),
-          Progress: () => PageNotFound(h),
+          Progress: (route) =>
+            ProgressPage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+            }),
           NotFound: () => PageNotFound(h),
         }),
         SearchDialog(h, {}),

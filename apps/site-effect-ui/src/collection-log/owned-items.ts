@@ -97,18 +97,3 @@ const PAGES: ReadonlyArray<LogPage> = COLLECTION_LOG_TABS.flatMap((tab) =>
 export const findPage = (name: string): LogPage | undefined =>
   PAGES.find(({ page }) => page.name.toLowerCase() === name.toLowerCase()) ??
   PAGES[0];
-
-const RANKS = [
-  { name: "gilded", slots: 1400 },
-  { name: "dragon", slots: 1200 },
-  { name: "rune", slots: 1100 },
-  { name: "adamant", slots: 1000 },
-  { name: "mithril", slots: 900 },
-  { name: "black", slots: 700 },
-  { name: "steel", slots: 500 },
-  { name: "iron", slots: 300 },
-];
-
-/** The rank the game gives for this many items. */
-export const rankOf = ({ obtained }: Progress) =>
-  RANKS.find(({ slots }) => obtained >= slots)?.name ?? "bronze";
