@@ -1,6 +1,6 @@
 import { accountIdOf } from "./rows.ts";
 
-const account = (username: string, more: object = {}) => ({
+export const account = (username: string, more: object = {}) => ({
   id: accountIdOf(username),
   username,
   accountType: 0,
@@ -69,7 +69,7 @@ const sentPage = {
   otherOwners: [],
 };
 
-const refusedProfile = {
+export const refusedProfile = {
   accountId: accountIdOf("Ex Refused"),
   username: "Ex Refused",
   sign: "skills_set_to_99",
@@ -85,7 +85,7 @@ const wrongItems = {
   detectedAt: "1969-12-31T20:00:00.000Z",
 };
 
-const ban = {
+export const ban = {
   accountId: accountIdOf("Ex Banned"),
   username: "Ex Banned",
   reason: "private_server",

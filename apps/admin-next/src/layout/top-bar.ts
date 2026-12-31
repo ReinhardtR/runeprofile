@@ -14,7 +14,7 @@ const Tool = Schema.Literals(["ApiKeys", "Icons", "Models", "DiscordPreview"]);
 const TOOLS: Record<typeof Tool.Type, string> = {
   ApiKeys: "API keys",
   Icons: "Icons",
-  Models: "Look at a model file",
+  Models: "Look at a model",
   DiscordPreview: "Discord preview",
 };
 

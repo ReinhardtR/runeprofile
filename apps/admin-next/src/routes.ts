@@ -11,7 +11,8 @@ export const Queue = Schema.Literals([
 ]);
 export type Queue = typeof Queue.Type;
 
-export const ItemOrder = Schema.Literals(["name", "quantity"]);
+export const ItemOrder = Schema.Literals(["oldest", "name", "id", "quantity"]);
+export type ItemOrder = typeof ItemOrder.Type;
 
 const text = Schema.optional(Schema.String);
 const username = Schema.NonEmptyString;

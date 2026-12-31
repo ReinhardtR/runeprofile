@@ -3,8 +3,10 @@ import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
+import { afterEach, beforeEach, vi } from "vitest";
 
-import { example } from "../testing/example-answers.ts";
+import { AppRoute } from "../routes.ts";
+import { ban, example, refusedProfile } from "../testing/example-answers.ts";
 import { accountIdOf } from "../testing/rows.ts";
 import {
   type Play,
@@ -19,6 +21,10 @@ const button = (name: string | RegExp) => role("button", { name });
 const soon = TestClock.adjust("1 second");
 const accountId = example.id;
 const page = { url: "/player/Example" };
+const nobody = json(
+  { _tag: "AccountNotFound", message: "Account not found." },
+  404,
+);
 
 describe("the page of a player", () => {
   it.effect("sends only what changed, and goes to the new name", () =>
@@ -313,6 +319,177 @@ describe("the page of a player", () => {
           yield* soon;
           yield* play.expect(Locator.text("It is taken.")).toExist();
           yield* play.expect(label("Username")).toHaveValue("Ex Taken");
+        }),
+    ),
+  );
+
+  it.effect("puts items in another order, and keeps that in the address", () =>
+    withApp({ url: "/player/Example?tab=items" }, ({ play, url }) =>
+      Effect.gen(function* () {
+        yield* play.click(role("combobox", { name: "Order" }));
+        yield* play.click(role("option", { name: "Oldest first" }));
+        yield* soon;
+        assert.strictEqual(url(), "/player/Example?tab=items&sort=oldest");
+      }),
+    ),
+  );
+});
+
+describe("names and ids", () => {
+  const copied = new Array<string>();
+  beforeEach(() => {
+    copied.length = 0;
+    vi.stubGlobal("navigator", {
+      clipboard: {
+        writeText: (text: string) => Promise.resolve(copied.push(text)),
+      },
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.effect("can be copied on the page of a player", () =>
+    withApp(page, ({ play }) =>
+      Effect.gen(function* () {
+        yield* play.click(button("Copy Example"));
+        yield* play.click(button("Copy the ID of Example"));
+        yield* soon;
+        assert.deepStrictEqual(copied, ["Example", accountId]);
+      }),
+    ),
+  );
+
+  for (const [url, name] of [
+    ["/players", "Ex Banned"],
+    ["/player/Ex%20Banned", "Ex Banned"],
+    ["/players?tab=refused", "Ex Refused"],
+    ["/player/Ex%20Refused", "Ex Refused"],
+    ["/?show=refused", "Ex Refused"],
+  ] as const) {
+    it.effect(`can be copied at ${url}, without a profile`, () =>
+      withApp({ url, answers: { "/accounts/find": nobody } }, (admin) =>
+        Effect.gen(function* () {
+          const { play } = admin;
+          const id = accountIdOf(name);
+          yield* play.expect(Locator.text(id)).toExist();
+          yield* play.click(button(`Copy ${name}`));
+          yield* play.click(button(`Copy the ID of ${name}`));
+          yield* soon;
+          assert.deepStrictEqual(copied, [name, id]);
+          assert.notInclude(admin.url(), id);
+        }),
+      ),
+    );
+  }
+
+  it.effect("are there for all who came with the same name", () =>
+    withApp(
+      {
+        url: "/player/Ex%20Banned",
+        answers: {
+          "/accounts/find": nobody,
+          "/bans/refused": json(
+            (
+              [
+                [ban.accountId, "EX BANNED"],
+                [accountIdOf("Another"), "ex banned"],
+              ] as const
+            ).map(([accountId, username]) => ({
+              ...refusedProfile,
+              accountId,
+              username,
+            })),
+          ),
+        },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play
+            .expect(button(/^Copy the ID of ex banned/i))
+            .toHaveCount(3);
+          yield* play
+            .expect(Locator.text(accountIdOf("Another")))
+            .toHaveCount(1);
+        }),
+    ),
+  );
+
+  it.effect("are the name they had, for someone who is banned", () =>
+    withApp(
+      {
+        url: "/players",
+        answers: { "/bans": json([{ ...ban, hiddenAs: "~hidden" }]) },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.click(button("Copy Ex Banned"));
+          yield* soon;
+          assert.deepStrictEqual(copied, ["Ex Banned"]);
+          yield* play.expect(button(/^Copy the ID/)).toBeAbsent();
+        }),
+    ),
+  );
+});
+
+describe("the model of a name", () => {
+  it.effect("can be asked for without a profile", () =>
+    withApp(
+      {
+        url: "/models",
+        answers: {
+          "/accounts/find": nobody,
+          "/models/find": json(
+            {
+              _tag: "ModelNotFound",
+              message: "Nobody never uploaded a model.",
+            },
+            404,
+          ),
+        },
+      },
+      ({ asked, play, url }) =>
+        Effect.gen(function* () {
+          yield* play.expect(button("Show their model")).toBeDisabled();
+          // An address is no place for an id.
+          yield* play.type(label("Name of a player"), accountId);
+          yield* play.expect(button("Show their model")).toBeDisabled();
+          yield* play.type(label("Name of a player"), " Ex Nobody ");
+          yield* play.click(button("Show their model"));
+          yield* soon;
+          assert.strictEqual(url(), "/player/Ex%20Nobody?tab=model");
+          yield* play
+            .expect(role("heading", { name: "Ex Nobody has no profile" }))
+            .toExist();
+          yield* soon;
+          assert.deepStrictEqual(
+            asked
+              .filter(({ path }) => path === "/models/find")
+              .map(({ body }) => body),
+            [
+              { username: "Ex Nobody", kind: "player" },
+              { username: "Ex Nobody", kind: "pet" },
+            ],
+          );
+          yield* play
+            .expect(Locator.text("Nobody never uploaded a model."))
+            .toExist();
+        }),
+    ),
+  );
+
+  it.effect("isn't asked for before someone wants to see it", () =>
+    withApp(
+      { url: "/player/Ex%20Refused", answers: { "/accounts/find": nobody } },
+      ({ asked, play }) =>
+        Effect.gen(function* () {
+          yield* play
+            .expect(role("link", { name: "Look at the model of this name" }))
+            .toHaveAttributes({
+              href: AppRoute.Player.href({
+                params: { username: "Ex Refused" },
+                search: { tab: "model" },
+              }),
+            });
+          assert.isUndefined(asked.find(({ path }) => path === "/models/find"));
         }),
     ),
   );

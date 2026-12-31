@@ -67,7 +67,7 @@ export const PlayerPage = Html.component({
     const { handledItems, route } = h.props;
     const { account: result } = h.queries;
     return isUnknown(result)
-      ? WithoutProfile(h, { key: "unknown", props: route.params })
+      ? WithoutProfile(h, { key: "unknown", props: { route } })
       : Loaded(h, result, (account) =>
           Player(h, {
             key: account.id,

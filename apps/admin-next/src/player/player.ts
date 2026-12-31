@@ -1,10 +1,9 @@
 import { Array, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Component, UiSchema } from "effect/ui";
+import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { GameIcon } from "@runeprofile/ui/game-icon";
-import { Loading, Nothing } from "@runeprofile/ui/nothing";
 import { withCommas } from "@runeprofile/ui/numbers";
 import { accountTypeIcon } from "@runeprofile/ui/sprites";
 import { TabLinks } from "@runeprofile/ui/tabs";
@@ -19,6 +18,7 @@ import { ActivitiesList } from "../activities/activities-list.ts";
 import { ListActivities } from "../activities/queries.ts";
 import { ListBans } from "../bans/queries.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
+import { CopyName } from "../components/copy-name.ts";
 import { problemOf } from "../components/loaded.ts";
 import { PlayerFace } from "../components/player-face.ts";
 import { DiscrepancyDecision } from "../discrepancies/discrepancy-decision.ts";
@@ -30,16 +30,12 @@ import { ListPossibleDuplicates } from "../duplicates/queries.ts";
 import { ItemsList } from "../items/items-list.ts";
 import { NewestItems } from "../items/newest-items.ts";
 import { ListItems } from "../items/queries.ts";
+import { ModelOfPlayer } from "../models/model-of-player.ts";
 import { NameDecision } from "../names/name-decision.ts";
 import { AppRoute, PlayerRoute } from "../routes.ts";
 import { PlayerClan } from "./player-clan.ts";
 import { PlayerHistory } from "./player-history.ts";
 import { PlayerLook } from "./player-look.ts";
-
-/** With what draws in 3D, which few visits need. */
-const PlayerModel = Component.lazy("PlayerModel", () =>
-  import("../models/player-model.ts").then((module) => module.PlayerModel),
-);
 
 const Message = UiSchema.TaggedEnum({
   Renamed: { username: Schema.String },
@@ -174,13 +170,16 @@ export const Player = Html.component({
           .children(
             h.header.class("flex flex-col items-start gap-1").children(
               PlayerFace(h, account, "large"),
-              h.h1.class("mt-3 flex items-center gap-2 text-heading").children(
-                GameIcon(h, {
-                  src: accountTypeIcon(accountType.key),
-                  alt: accountType.name,
-                  size: 18,
-                }),
-                knownAs(account),
+              h.div.class("mt-3 flex items-center gap-1").children(
+                h.h1.class("flex items-center gap-2 text-heading").children(
+                  GameIcon(h, {
+                    src: accountTypeIcon(accountType.key),
+                    alt: accountType.name,
+                    size: 18,
+                  }),
+                  knownAs(account),
+                ),
+                CopyName(h, { key: id, player: account }),
               ),
               h.p
                 .class("text-muted-foreground")
@@ -272,17 +271,7 @@ export const Player = Html.component({
           search.tab === "double" &&
             DuplicatesPanel(h, { key: "double", props: { accountId: id } }),
           search.tab === "clan" && PlayerClan(h, { account, page }).key("clan"),
-          search.tab === "model" &&
-            PlayerModel(h, {
-              key: "model",
-              props: { username },
-              fallback: (result) =>
-                AsyncResult.isFailure(result)
-                  ? Nothing(h, "The viewer didn't load", {
-                      hint: "Reload the page.",
-                    })
-                  : Loading(h),
-            }),
+          search.tab === "model" && ModelOfPlayer(h, username),
         ),
       );
   },

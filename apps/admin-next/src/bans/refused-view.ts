@@ -7,6 +7,8 @@ import { plural } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
+import { AccountIdText } from "../components/account-id.ts";
+import { CopyName } from "../components/copy-name.ts";
 import { HiscoresLink } from "../components/hiscores-link.ts";
 import { Person } from "../components/person.ts";
 import type { RefusedProfile } from "./bans-api.ts";
@@ -23,7 +25,12 @@ export const RefusedView = <M>(h: Html.H<M>, profile: RefusedProfile) => {
         "They have no profile yet. They get one by themselves once they sync normal data. Whoever keeps trying for a week with a name the hiscores don't know gets banned.",
       ),
     h.section.class(boxClass, "flex flex-col items-start gap-3").children(
-      Person(h, { username }),
+      h.div
+        .class("flex items-center gap-1")
+        .children(
+          Person(h, { username }),
+          CopyName(h, { key: `refused ${accountId}`, player: { username } }),
+        ),
       Facts(h, [
         ["Refused for", sign === null ? "Unknown" : FAKE_SIGNS[sign]],
         [
@@ -37,11 +44,19 @@ export const RefusedView = <M>(h: Html.H<M>, profile: RefusedProfile) => {
           "Hiscores",
           Tag(h, hiscoresText(profile), isOnHiscores ? "warning" : "danger"),
         ],
+        [
+          "ID",
+          AccountIdText(h, {
+            key: `refused ${accountId}`,
+            id: accountId,
+            of: username,
+          }),
+        ],
       ]),
     ),
     h.div.class("flex flex-wrap items-center gap-2").children(
       RefusedActions(h, {
-        key: "actions",
+        key: `actions ${accountId}`,
         props: { accountId, username, isAllowed },
       }),
       h.span.class("ml-auto").children(HiscoresLink(h, username)),

@@ -19,8 +19,8 @@ it.live("finds clans by a part of their name", () =>
       ].entries()) {
         yield* insertAccount(`Example ${i}`, { clanName });
       }
-      const search = (term: string) =>
-        client.clans.search({ payload: { term } });
+      const search = (term: string, limit = 9) =>
+        client.clans.search({ payload: { term, limit } });
       assert.deepStrictEqual(
         (yield* search(" pax ")).map(({ name, memberCount }) => [
           name.toLowerCase(),
@@ -32,6 +32,7 @@ it.live("finds clans by a part of their name", () =>
           ["pax_100%", 1],
         ],
       );
+      assert.strictEqual((yield* search("pax", 2)).length, 2);
       assert.strictEqual((yield* search("x_1")).length, 1);
       assert.deepStrictEqual(yield* search("p%x"), []);
       assert.deepStrictEqual(yield* search(" "), []);

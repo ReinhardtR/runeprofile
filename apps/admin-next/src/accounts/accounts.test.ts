@@ -59,7 +59,7 @@ describe("finding accounts", () => {
         });
         const search = (term: string) =>
           client.accounts
-            .search({ payload: { term } })
+            .search({ payload: { term, limit: 25 } })
             .pipe(Effect.map((found) => found.map(Struct.get("username"))));
 
         assert.deepStrictEqual(yield* search(" EXAM "), [
@@ -140,14 +140,16 @@ describe("finding accounts", () => {
     ),
   );
 
-  it.live("gives at most 25", () =>
+  it.live("gives as many as were asked for", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
         for (let n = 10; n < 40; n++) yield* insertAccount(`Example ${n}`);
-        const found = yield* client.accounts.search({
-          payload: { term: "example" },
-        });
-        assert.strictEqual(found.length, 25);
+        const countOf = (limit: number) =>
+          client.accounts
+            .search({ payload: { term: "example", limit } })
+            .pipe(Effect.map((found) => found.length));
+        assert.strictEqual(yield* countOf(9), 9);
+        assert.strictEqual(yield* countOf(101), 30);
       }),
     ),
   );

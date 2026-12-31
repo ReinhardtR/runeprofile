@@ -2,7 +2,6 @@ import type { Html } from "effect/ui/html";
 
 import { BAN_REASONS } from "@runeprofile/runescape";
 import { boxClass } from "@runeprofile/ui/box";
-import { CopyButton } from "@runeprofile/ui/copy-button";
 import { formatDate } from "@runeprofile/ui/dates";
 import { Facts } from "@runeprofile/ui/facts";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
@@ -11,6 +10,7 @@ import type { Account } from "../accounts/account.ts";
 import { knownAs } from "../accounts/known-as.ts";
 import { UnbanButton } from "../bans/actions.ts";
 import type { Ban } from "../bans/bans-api.ts";
+import { AccountIdText } from "../components/account-id.ts";
 
 export const PlayerHistory = <M>(
   h: Html.H<M>,
@@ -38,16 +38,7 @@ export const PlayerHistory = <M>(
               ),
       ],
       ...(ban?.note ? [["Note", ban.note] as const] : []),
-      [
-        "ID",
-        h.span.class("flex items-center gap-1").children(
-          h.code.class("truncate text-xs").attr("title", id).children(id),
-          CopyButton(h, {
-            key: "id",
-            props: { label: "Copy the ID", value: id },
-          }),
-        ),
-      ],
+      ["ID", AccountIdText(h, { key: id, id, of: knownAs(account) })],
     ]),
     ban !== undefined &&
       UnbanButton(h, {

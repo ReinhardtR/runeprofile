@@ -30,7 +30,9 @@ const Message = UiSchema.TaggedEnum({
 
 const ORDERS = [
   { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
   { value: "name", label: "By name" },
+  { value: "id", label: "By ID" },
   { value: "quantity", label: "Most first" },
 ];
 

@@ -5,6 +5,7 @@ import type { AccountId } from "@runeprofile/domain/account";
 
 import type { MaybeDone } from "../api/maybe-done.ts";
 import { type NotDone, notDone } from "../api/not-done.ts";
+import type { SearchFor } from "../api/search-for.ts";
 import type { Timestamp } from "../api/timestamp.ts";
 import { ApiRpc } from "../platform/api-rpc.ts";
 import { ProfileCache } from "../platform/profile-cache.ts";
@@ -32,8 +33,10 @@ const orNotFound = <A>(found: Effect.Effect<Option.Option<A>>) =>
 export class Accounts extends Context.Service<
   Accounts,
   {
-    /** By a part of the name, or by the start of the id. At most 25. */
-    readonly search: (term: string) => Effect.Effect<ReadonlyArray<Account>>;
+    /** By a part of the name, or by the start of the id. */
+    readonly search: (
+      search: SearchFor,
+    ) => Effect.Effect<ReadonlyArray<Account>>;
     readonly find: (
       username: string,
     ) => Effect.Effect<Account, AccountNotFound>;
@@ -81,10 +84,12 @@ export class Accounts extends Context.Service<
       });
 
       return Accounts.of({
-        search: Effect.fn("Accounts.search")(function* (term) {
+        search: Effect.fn("Accounts.search")(function* ({ limit, term }) {
           const trimmed = term.trim();
           if (trimmed === "") return [];
-          return (yield* queries.search(trimmed)).map(toAccount);
+          return (yield* queries.search({ limit, term: trimmed })).map(
+            toAccount,
+          );
         }),
 
         find: Effect.fn("Accounts.find")(function* (username) {

@@ -1,6 +1,8 @@
 import { type PluginConfig, cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { plugin as htmlServer } from "effect/ui/html/HtmlServerVite";
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
 import { type Plugin, defineConfig } from "vite";
 
 /** Everything is on this computer, and `src/local/main.ts` lets everyone in. */
@@ -70,6 +72,13 @@ const noLocalLogin: Plugin = {
   },
 };
 
+/** Throws when one of them moves, or nothing would be checked. */
+const FOR_THE_SERVER = [
+  "../../packages/database",
+  "src/server",
+  "src/platform",
+].map((folder) => `${realpathSync(join(import.meta.dirname, folder))}/`);
+
 /** Fails the build when the browser would get code that is for the server. */
 const serverOnly: Plugin = {
   name: "server-only",
@@ -77,9 +86,7 @@ const serverOnly: Plugin = {
   applyToEnvironment: ({ name }) => name === "client",
   load(id) {
     if (
-      /\/(packages\/database|apps\/admin-next\/src\/(server|platform))\//.test(
-        id,
-      ) ||
+      FOR_THE_SERVER.some((folder) => id.startsWith(folder)) ||
       /-(sql|http)\.ts$/.test(id)
     ) {
       this.error(`${id} is for the server only`);

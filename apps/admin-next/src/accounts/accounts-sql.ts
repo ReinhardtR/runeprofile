@@ -4,6 +4,7 @@ import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 import { AccountId } from "@runeprofile/domain/account";
 import { STALE_HOLDER_DAYS } from "@runeprofile/runescape/usernames";
 
+import { SearchFor } from "../api/search-for.ts";
 import { Timestamp } from "../api/timestamp.ts";
 import { Account, Holder, Perk, isPartOfId } from "./account.ts";
 
@@ -52,7 +53,11 @@ export const holder = (sql: SqlClient.SqlClient) => sql`(
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  const select = (where: Statement.Fragment, order: Statement.Fragment) => sql`
+  const select = (
+    where: Statement.Fragment,
+    order: Statement.Fragment,
+    limit: number,
+  ) => sql`
     select
       accounts.id, accounts.username, accounts.updated_at, accounts.created_at,
       account_type,
@@ -71,17 +76,21 @@ export const make = Effect.gen(function* () {
     left join supporters on supporters.account_id = accounts.id
     where ${where}
     order by ${order}
-    limit 25
+    limit ${limit}
   `;
 
   const search = flow(
     SqlSchema.findAll({
-      Request: Schema.String,
+      Request: SearchFor,
       Result: Row,
-      execute: (term) => {
+      execute: ({ limit, term }) => {
         if (isPartOfId(term)) {
           const start = `${literally(term)}%`;
-          return select(sql`accounts.id like ${start}`, sql`accounts.id`);
+          return select(
+            sql`accounts.id like ${start}`,
+            sql`accounts.id`,
+            limit,
+          );
         }
         const name = sql`lower(coalesce(bans.username, accounts.username))`;
         const lower = term.toLowerCase();
@@ -90,6 +99,7 @@ export const make = Effect.gen(function* () {
           sql`lower(accounts.username) like ${`%${start}`}
             or lower(bans.username) like ${`%${start}`}`,
           sql`${name} <> ${lower}, ${name} not like ${start}, ${name}`,
+          limit,
         );
       },
     }),
@@ -110,6 +120,7 @@ export const make = Effect.gen(function* () {
             select account_id from bans where ${hasName}
           )`,
           sql`lower(accounts.username) = ${username.toLowerCase()} desc, accounts.id`,
+          1,
         );
       },
     }),

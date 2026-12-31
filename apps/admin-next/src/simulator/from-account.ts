@@ -74,7 +74,7 @@ export const FromAccount = Html.component({
       debounce: "300 millis",
       args: ({ model }) => {
         const term = model.term.trim();
-        return term === "" ? undefined : { payload: { term } };
+        return term === "" ? undefined : { payload: { term, limit: 25 } };
       },
     },
     page: {

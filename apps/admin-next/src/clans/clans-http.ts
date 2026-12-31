@@ -12,7 +12,9 @@ export const ClansHttp = HttpApiBuilder.group(
     return handlers.handleAll({
       search: ({ payload }) => {
         const term = payload.term.trim();
-        return term === "" ? Effect.succeed([]) : queries.search(term);
+        return term === ""
+          ? Effect.succeed([])
+          : queries.search({ ...payload, term });
       },
       listMembers: ({ payload }) => queries.listMembers(payload.name),
     });
