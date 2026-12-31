@@ -1,0 +1,119 @@
+/** A step that did something else on both sides. */
+interface Where {
+  readonly scenario: string;
+  readonly kind: string;
+  readonly path: string;
+}
+
+/** A difference we want. */
+interface Accepted {
+  readonly reason: string;
+  readonly what: RegExp;
+  /** Where it may show up. Anywhere, if there is nothing here. */
+  readonly scenario?: string;
+  readonly kind?: RegExp;
+  readonly path?: RegExp;
+}
+
+const ACCEPTED: ReadonlyArray<Accepted> = [
+  {
+    reason: "Refusing somebody isn't logged as an error",
+    what: /^errors in the log: 1 -> 0 \[\["RuneProfileError: /,
+  },
+  {
+    reason: "Invalid input names its first problem, not all of them",
+    what: /^body\.issues: \d+ -> 1 items/,
+  },
+  {
+    reason: "Invalid input names the place in the way of Effect",
+    kind: /^(model, (empty|too large)|POST instead of GET)$/,
+    what: /^body\.issues\[\]\.path: /,
+  },
+
+  // Syncs
+  {
+    reason: "The cache of a sync no longer has old values that nobody reads",
+    what: /^kv\.value\.(items\[\]\.oldQuantity|quests\[\]\.oldState|skills\[\]\.oldXp): .* -> nothing /,
+  },
+  {
+    reason: "The same sync twice at once makes its activities only once",
+    scenario: "two at once",
+    kind: /^(the same sync twice|a sync and a drop)$/,
+    what: /^(row (clan_)?activities: missing|kv\.value\.items\[\]\.(id|quantity): |call: 2 -> 1 items)/,
+  },
+  {
+    reason: "Feeds don't have the activities that were made twice",
+    scenario: "two at once",
+    kind: /^(profile|progress|activities)$/,
+    what: /^body\.(recentItems|recentActivities|events|activities)\b/,
+  },
+  {
+    reason: "No empty row of items for who never opened their log",
+    kind: /^sync, only loot$/,
+    what: /^row player_items: missing .*"ids":\[\]/,
+  },
+  {
+    reason: "Half an XP is refused",
+    kind: /^half an XP$/,
+    what: /^(row (accounts|player_history): missing|kv: missing|status: 200 -> 400|body\.)/,
+  },
+  {
+    reason: "The day's XP is saved by the next sync, as half an XP was refused",
+    kind: /^a name with markup$/,
+    what: /^row player_history: extra/,
+  },
+  {
+    reason: "Who gets their name in a circle keeps their model",
+    kind: /^circle, the last$/,
+    what: /^file: "file delete" -> /,
+  },
+
+  // Reads
+  {
+    reason: "A number with spaces around it is refused",
+    kind: /^strange (question|name), /,
+    path: /[/=]%20/,
+    what: /^(status: (200|404) -> 400|header\.cache-control: .* -> nothing|body\.)/,
+  },
+  {
+    reason: "A body that isn't JSON is the asker's mistake, not ours",
+    kind: /^batch, (not JSON|empty)$/,
+    what: /^(status: 500 -> 400|body\.|errors in the log: 1 -> 0 )/,
+  },
+  {
+    reason: "A body that doesn't say it's JSON is refused",
+    kind: /^batch, no type$/,
+    what: /^(status: 400 -> 415|header\.content-type: |body: )/,
+  },
+  {
+    reason: "Who tries many unknown API keys has to slow down",
+    kind: /^v1 with a key: /,
+    what: /^rate limit(\[\]\.key)?: .*V1_RATE_LIMIT_PARTNER|^rate limit: 1 -> 2 items/,
+  },
+  {
+    reason: "What isn't there isn't counted for the rate limit",
+    kind: /^(POST|DELETE) instead of GET$/,
+    path: /\/v1\//,
+    what: /^rate limit: missing/,
+  },
+  {
+    reason: "HEAD has the headers that GET has",
+    kind: /^HEAD instead of GET$/,
+    what: /^header\.cache-control: nothing -> /,
+  },
+  {
+    reason: "Browsers read the headers of OPTIONS the same way",
+    kind: /^OPTIONS instead of GET$/,
+    what: /^header\.access-control-allow-(methods: "GET,POST,DELETE,OPTIONS" -> "GET, POST, DELETE, OPTIONS"|methods: "GET,HEAD,PUT,POST,DELETE,PATCH" -> "GET, HEAD, PUT, PATCH, POST, DELETE"|headers: nothing -> "")/,
+  },
+];
+
+/** Why a difference is fine, or nothing if nobody said that it is. */
+export const reasonFor = (where: Where, what: string) =>
+  ACCEPTED.find(
+    (accepted) =>
+      accepted.what.test(what) &&
+      (accepted.scenario ?? where.scenario) === where.scenario &&
+      (accepted.kind?.test(where.kind) ?? true) &&
+      (accepted.path?.test(where.path) ?? true),
+  )?.reason;

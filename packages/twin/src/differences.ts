@@ -1,4 +1,4 @@
-import { Array, Predicate, Record } from "effect";
+import { Array, Order, Predicate, Record } from "effect";
 
 import type { Change } from "./copies.ts";
 import type { Answer, Happened } from "./side.ts";
@@ -86,6 +86,7 @@ const compare = (
   after: unknown,
   path: string,
   ids: NewIds,
+  isSorted = false,
 ): ReadonlyArray<string> => {
   // Written in another way now. Following them shows if they mean the same.
   if (path.endsWith("Cursor") && before !== null && after !== null) return [];
@@ -98,6 +99,13 @@ const compare = (
   }
   if (Object.is(before, after)) return [];
   if (Array.isArray(before) && Array.isArray(after)) {
+    // The old code has them in the order the database happens to give.
+    if (path.endsWith("combatAchievementTiers") && !isSorted) {
+      const [a, b] = [before, after].map((tiers) =>
+        Array.sortWith(tiers, canonical, Order.String),
+      );
+      return compare(a, b, path, ids, true);
+    }
     const shared = Math.min(before.length, after.length);
     const rest = before.length > shared ? before[shared] : after[shared];
     return [
@@ -249,28 +257,41 @@ const notesOf = ({ notes }: Happened, kinds: ReadonlyArray<string>) =>
     note.kind !== "error" && kinds.includes(note.kind) ? [note] : [],
   );
 
+/** What is left there. How often it was written on the way is nobody's concern. */
+const left = (things: ReadonlyArray<Thing>) =>
+  things.map((thing) => ({
+    ...thing,
+    value: Array.isArray(thing.value) ? thing.value.at(-1) : thing.value,
+  }));
+
 const storageOf = (happened: Happened): ReadonlyArray<Thing> => [
-  ...grouped(
-    notesOf(happened, ["kv put", "kv delete"]),
-    "kv",
-    ({ key }) => key,
-    (note) =>
-      note.kind === "kv put" ? { ...note, value: read(note.value) } : note.kind,
+  ...left(
+    grouped(
+      notesOf(happened, ["kv put", "kv delete"]),
+      "kv",
+      ({ key }) => key,
+      (note) =>
+        note.kind === "kv put"
+          ? { ...note, value: read(note.value) }
+          : note.kind,
+    ),
   ),
-  ...grouped(
-    notesOf(happened, ["file put", "file delete"]),
-    "file",
-    ({ key }) => key,
-    (note) =>
-      note.kind === "file put"
-        ? {
-            ...note,
-            bytes:
-              note.bytes === null
-                ? null
-                : hashOf(Buffer.from(note.bytes, "base64")),
-          }
-        : note.kind,
+  ...left(
+    grouped(
+      notesOf(happened, ["file put", "file delete"]),
+      "file",
+      ({ key }) => key,
+      (note) =>
+        note.kind === "file put"
+          ? {
+              ...note,
+              bytes:
+                note.bytes === null
+                  ? null
+                  : hashOf(Buffer.from(note.bytes, "base64")),
+            }
+          : note.kind,
+    ),
   ),
   ...grouped(
     happened.notes.flatMap((note) =>

@@ -1,5 +1,6 @@
-import { Array, Console, Effect, Order } from "effect";
+import { Array, Console, Effect, Order, Result } from "effect";
 
+import { reasonFor } from "./accepted.ts";
 import { IGNORED_COLUMNS, IGNORED_TABLES } from "./differences.ts";
 import type { Visit } from "./twin.ts";
 
@@ -33,6 +34,8 @@ export const report = Effect.fnUntraced(function* (
   },
 ) {
   const { hide, showsSteps } = options;
+  let unexplained = 0;
+  const reasons = new Map<string, number>();
   for (const { scenario, visits, failure } of played) {
     const did = [
       count(visits.length, "step"),
@@ -46,7 +49,19 @@ export const report = Effect.fnUntraced(function* (
         "call",
       ),
     ];
-    const different = visits.filter(({ different }) => different.length > 0);
+    const different = visits.flatMap((visit) => {
+      const [accepted, left] = Array.partition(visit.different, (what) => {
+        const reason = reasonFor({ ...visit, scenario }, what);
+        return reason === undefined
+          ? Result.fail(what)
+          : Result.succeed(reason);
+      });
+      for (const reason of new Set(accepted)) {
+        reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+      }
+      return left.length > 0 ? [{ ...visit, different: left }] : [];
+    });
+    unexplained += different.length;
     const verdict =
       failure !== null
         ? "STOPPED"
@@ -118,12 +133,16 @@ export const report = Effect.fnUntraced(function* (
     yield* Console.log(`  ${kind}: ${times.join(", ")}`);
   }
 
-  const different = visits.filter(({ different }) => different.length > 0);
+  if (reasons.size > 0) yield* Console.log("\nDifferent, as we want it");
+  for (const [reason, times] of reasons) {
+    yield* Console.log(`  ${reason} (${count(times, "step")})`);
+  }
+
   yield* Console.log(
-    `\n${count(visits.length, "step")}, ${different.length} different`,
+    `\n${count(visits.length, "step")}, ${unexplained} different`,
   );
   return (
-    different.length === 0 &&
+    unexplained === 0 &&
     played.every(({ visits, failure }) => failure === null && visits.length > 0)
   );
 });
