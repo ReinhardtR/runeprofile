@@ -10,14 +10,16 @@ export type MetricsResult = Query.Result<typeof GetMetrics>;
 
 const Metric = <M>(
   h: Html.H<M>,
-  options: { readonly name: string; readonly count: number },
+  options: { readonly name: string; readonly count: number | undefined },
 ) =>
   h.div
     .class("flex flex-col gap-y-1")
     .children(
       h.p
         .class("text-3xl font-bold text-secondary-foreground solid-text-shadow")
-        .children(withCommas(options.count)),
+        .children(
+          options.count === undefined ? "\u00a0" : withCommas(options.count),
+        ),
       h.p.class("font-bold text-primary").children(options.name),
     );
 
@@ -31,19 +33,17 @@ export const Metrics = <M>(
   return h.div
     .class(
       "flex items-center gap-x-6 rounded-3xl bg-background/80 px-6 py-3 transition-opacity duration-700",
-      metrics
-        ? "opacity-100 animate-in fade-in"
-        : "pointer-events-none opacity-0",
+      metrics ? "opacity-100 animate-in fade-in" : "invisible opacity-0",
     )
     .children(
       Metric(h, {
         name: "Profiles",
-        count: metrics?.totalAccounts ?? 0,
+        count: metrics?.totalAccounts,
       }).class(itemClass && `${itemClass} w-34`),
       h.div.class("h-14 w-px shrink-0 bg-border"),
       Metric(h, {
         name: "Activities",
-        count: metrics?.totalActivities ?? 0,
+        count: metrics?.totalActivities,
       }).class(itemClass && `${itemClass} w-40`),
     );
 };

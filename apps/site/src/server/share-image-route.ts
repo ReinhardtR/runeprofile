@@ -3,10 +3,13 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { Models } from "../api/models.ts";
 import { SiteClient } from "../api/site-client.ts";
+import { playerIn } from "../profile/queries.ts";
 
 declare const caches: { readonly default: Cache };
 
 const CACHE_CONTROL = "public, max-age=3600, s-maxage=86400";
+
+const notFound = HttpServerResponse.text("Not found", { status: 404 });
 
 /** Drawing one takes long, so each is kept for a day where it was asked for. */
 export const shareImageRoute = HttpRouter.use(
@@ -31,7 +34,9 @@ export const shareImageRoute = HttpRouter.use(
 
     const respond = Effect.fnUntraced(function* (url: string) {
       const { file = "" } = yield* HttpRouter.params;
-      const image = yield* makeImage(file.replace(/\.png$/, ""));
+      const player = playerIn({ username: file.replace(/\.png$/, "") });
+      if (Option.isNone(player)) return notFound;
+      const image = yield* makeImage(player.value.username);
       const response = HttpServerResponse.uint8Array(image, {
         contentType: "image/png",
         headers: { "cache-control": CACHE_CONTROL },
@@ -54,9 +59,7 @@ export const shareImageRoute = HttpRouter.use(
         const kept = yield* Effect.promise(() => caches.default.match(url));
         return kept ? HttpServerResponse.raw(kept) : yield* respond(url);
       }).pipe(
-        Effect.catchTag("AccountNotFound", () =>
-          Effect.succeed(HttpServerResponse.text("Not found", { status: 404 })),
-        ),
+        Effect.catchTag("AccountNotFound", () => Effect.succeed(notFound)),
         Effect.catch((error) =>
           Effect.logError("No image to share", Cause.fail(error)).pipe(
             Effect.as(HttpServerResponse.empty({ status: 500 })),

@@ -43,3 +43,12 @@ it.live("draws a picture for everyone who asks at the same time", () =>
     assert.deepStrictEqual(site.logged, []);
   }),
 );
+
+it.live("doesn't find a picture for a name that nobody can have", () =>
+  Effect.gen(function* () {
+    const site = yield* freshSite();
+    const { status } = yield* site.get("/og/A%20name%20too%20long.png");
+    assert.strictEqual(status, 404);
+    assert.deepStrictEqual(site.logged, []);
+  }),
+);

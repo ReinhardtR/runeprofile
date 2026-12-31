@@ -85,18 +85,17 @@ const openSession = Effect.gen(function* () {
   // Both work only once and are private, so they don't stay in the address bar.
   yield* router.replace(router.location().route);
 
+  // Whatever goes wrong, someone can still be logged in from before.
+  let problem: string | undefined;
   const token = hash.slice(1);
   if (token) {
-    return yield* customize.logIn({ payload: { token } }).pipe(
-      HttpApiClientError.wrap,
-      Effect.match({
-        onSuccess: (customization): Session => ({ customization }),
-        onFailure: (error): Session => ({
-          customization: null,
-          problem: messageOf(error),
-        }),
-      }),
-    );
+    const loggedIn = yield* customize
+      .logIn({ payload: { token } })
+      .pipe(HttpApiClientError.wrap, Effect.result);
+    if (Result.isSuccess(loggedIn)) {
+      return { customization: loggedIn.success } satisfies Session;
+    }
+    problem = messageOf(loggedIn.failure);
   }
 
   const params = new URLSearchParams(search);
@@ -108,9 +107,7 @@ const openSession = Effect.gen(function* () {
     return yield* Effect.never;
   }
 
-  let problem = params.has("error")
-    ? "Your Patreon wasn't connected."
-    : undefined;
+  if (params.has("error")) problem = "Your Patreon wasn't connected.";
   if (code && state) {
     const connected = yield* customize
       .finishPatreon({ payload: { code, state } })
@@ -266,7 +263,11 @@ export const CustomizeSession = Component.define({
   subscriptions: () => [
     Subscription.make(
       "openSession",
-      Stream.fromEffect(openSession).pipe(
+      Stream.fromEventListener(window, "hashchange").pipe(
+        // A login link in a tab that is already here changes only the hash.
+        Stream.filter(() => window.location.hash.length > 1),
+        Stream.merge(Stream.succeed(undefined)),
+        Stream.mapEffect(() => openSession),
         Stream.map((session) => SessionMessage.Opened({ session })),
       ),
     ),
