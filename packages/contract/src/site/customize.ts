@@ -151,9 +151,9 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     success: Customization,
     error: [withCode(LoginLinkExpired), withCode(AccountNotFound)],
   }).annotate(RateLimitPolicy, "customize"),
+  /** Null for who isn't logged in. */
   HttpApiEndpoint.get("get", "/customize/session", {
-    success: Customization,
-    error: noProfile,
+    success: Schema.NullOr(Customization),
   }),
   HttpApiEndpoint.post("logOut", "/customize/logout"),
   HttpApiEndpoint.post("saveLook", "/customize/look", {

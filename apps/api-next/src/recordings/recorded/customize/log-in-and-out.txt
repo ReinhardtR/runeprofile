@@ -45,12 +45,12 @@ vary: Origin
 --------------------------------------------------------------------------------
 
 GET /customize/session
-401
+200
 cache-control: no-store
 content-type: application/json
 vary: Origin
 
-{"code": "NotLoggedIn", "message": "Open this page from the RuneProfile plugin to log in."}
+"null"
 
 --------------------------------------------------------------------------------
 

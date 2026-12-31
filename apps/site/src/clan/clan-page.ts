@@ -155,9 +155,12 @@ export const ClanPage = Html.component({
       if (Option.isNone(asked)) return ClanNotFound(h);
       const { name } = asked.value;
       const { clan, moments } = h.queries;
-      if (AsyncResult.isFailure(clan)) return ErrorPage(h);
+      const failure = AsyncResult.builder(clan)
+        .onErrorTag("ClanNotFound", () => ClanNotFound(h))
+        .onFailure(() => ErrorPage(h))
+        .orNull();
+      if (failure) return failure;
       const loaded = Option.getOrUndefined(AsyncResult.value(clan));
-      if (loaded?.total === 0) return ClanNotFound(h);
       return h.div.children(
         Header(h, {}),
         h.main
