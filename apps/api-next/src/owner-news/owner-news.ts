@@ -9,6 +9,7 @@ import {
 } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
+import { HARDCORE_MAIN_ACCOUNT_TYPE_ID } from "@runeprofile/runescape/account-types";
 import type { SupportTier } from "@runeprofile/runescape/cosmetics";
 import {
   type FakeProfile,
@@ -33,9 +34,9 @@ const linksOf = (username: string, profile: FakeProfile) =>
   [
     link(
       "Hiscores",
-      `https://secure.runescape.com/m=hiscore_oldschool/hiscorepersonal?user1=${encodeURIComponent(username)}`,
+      `https://secure.runescape.com/m=hiscore_oldschool${profile.accountType === HARDCORE_MAIN_ACCOUNT_TYPE_ID ? "_hardcore_mains" : ""}/hiscorepersonal?user1=${encodeURIComponent(username)}`,
     ),
-    ...(profile.sameNameSyncedAt
+    ...(profile.sameNameUpdatedAt
       ? [link("Profile with this name", profileUrl(username))]
       : []),
   ].join(" · ");

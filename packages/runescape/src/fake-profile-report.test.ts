@@ -21,7 +21,7 @@ const describeOne = (profile: Partial<FakeProfile> = {}) =>
       quests: { [QUESTS[0]!.id]: QuestState.FINISHED },
       items: { 1: 1, 2: 0, 3: 5 },
       hiscores: null,
-      sameNameSyncedAt: null,
+      sameNameUpdatedAt: null,
       ...profile,
     },
     NOW,
@@ -31,7 +31,7 @@ describe("what an admin sees of a fake profile", () => {
   test("has nothing to compare for a name the hiscores don't know", () => {
     expect(describeOne()).toEqual({
       Sign: "Many skills at exactly the XP of level 99",
-      "Set to exactly 99": "23 of 24 skills",
+      "Set to exactly 99": "23 skills",
       "Account type": "Ironman",
       "Total level": "2,278",
       "Total XP": "299,791,913",
@@ -51,23 +51,32 @@ describe("what an admin sees of a fake profile", () => {
         { xp },
       );
     change("Attack", 83);
-    change("Magic", 0);
+    change("Magic", 5);
     // Unranked.
     change("Hunter", -1);
     change("Sailing", 0);
-    skills.push({ name: "Overall", xp: 1 });
+    skills.push({ name: "Overall", xp: 260_700_000 });
     expect(describeOne({ hiscores: { skills } })).toMatchObject({
-      "Total level": "2,278 (hiscores 1,985)",
-      "Total XP": "299,791,913 (hiscores 260,688,703)",
+      "Total level": "2,278 (hiscores at least 1,985)",
+      "Total XP": "299,791,913 (hiscores 260,700,000)",
       Hiscores: "Known, with other XP",
-      "Furthest off":
-        "Magic 99 (hiscores 1)\nHunter 99 (hiscores 1)\nAttack 99 (hiscores 2)",
+      "Furthest off": "Magic 99 (hiscores 1)\nAttack 99 (hiscores 2)",
     });
   });
 
   test("leaves out skills we don't know", () => {
     const skills = { ...setTo99, "[x](https://evil.example)": 13_034_431 };
-    expect(describeOne({ skills })).toEqual(describeOne());
+    expect(describeOne({ skills })).toEqual({
+      ...describeOne(),
+      "Set to exactly 99": "24 skills",
+    });
+  });
+
+  test("never has an empty value, which Discord refuses", () => {
+    expect(describeOne({ clan: { name: " " } }).Clan).toBe("None");
+    expect(
+      describeOne({ sameNameUpdatedAt: undefined })["Profile with this name"],
+    ).toBe("Couldn't be looked up");
   });
 
   test.each([
@@ -75,9 +84,11 @@ describe("what an admin sees of a fake profile", () => {
     ["2026-12-31T10:59:00Z", "1 hour ago"],
     ["2026-12-29T13:00:00Z", "47 hours ago"],
     ["2026-12-01T12:00:00Z", "30 days ago"],
-  ])("says when the profile with the name synced: %s", (at, text) => {
+  ])("says when the profile with the name changed: %s", (at, text) => {
     expect(
-      describeOne({ sameNameSyncedAt: new Date(at) })["Profile with this name"],
-    ).toBe(`Yes, on another account that synced ${text}`);
+      describeOne({ sameNameUpdatedAt: new Date(at) })[
+        "Profile with this name"
+      ],
+    ).toBe(`Yes, of another account, last updated ${text}`);
   });
 });

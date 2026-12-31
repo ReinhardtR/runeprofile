@@ -19,8 +19,8 @@ export type FakeProfile = {
   hiscores: {
     readonly skills: ReadonlyArray<{ name: string; xp: number }>;
   } | null;
-  /** When the profile that already has this name last synced. */
-  sameNameSyncedAt: Date | null;
+  /** Of the profile that already has this name. Undefined if we couldn't look. */
+  sameNameUpdatedAt: Date | null | undefined;
 };
 
 const count = (amount: number, what: string) =>
@@ -37,7 +37,7 @@ export function describeFakeProfile(
   profile: FakeProfile,
   now: Date,
 ): Record<string, string> {
-  const { sign, skills, quests, items, hiscores, sameNameSyncedAt } = profile;
+  const { sign, skills, quests, items, hiscores, sameNameUpdatedAt } = profile;
   const official = new Map(
     hiscores?.skills.map(({ name, xp }) => [name.toLowerCase(), xp]),
   );
@@ -54,13 +54,21 @@ export function describeFakeProfile(
     };
   });
   const totalOf = (key: "xp" | "officialXp" | "level" | "officialLevel") =>
-    levels.reduce((sum, skill) => sum + skill[key], 0).toLocaleString("en");
-  const compared = (synced: string, known: string) =>
-    hiscores ? `${synced} (hiscores ${known})` : synced;
+    levels.reduce((sum, skill) => sum + skill[key], 0);
+  const compared = (synced: number, known: number, isAtLeast: boolean) => {
+    const official = `${isAtLeast ? "at least " : ""}${known.toLocaleString("en")}`;
+    return `${synced.toLocaleString("en")}${hiscores ? ` (hiscores ${official})` : ""}`;
+  };
+  // The hiscores don't say what someone has in a skill they aren't ranked in.
+  const hasUnranked = levels.some(({ officialXp }) => officialXp === 0);
+  const overallXp = Math.max(0, official.get("overall") ?? 0);
 
-  const setTo99 = levels.filter(({ xp }) => xp === XP_AT_99).length;
+  const setTo99 = Object.values(skills).filter((xp) => xp === XP_AT_99);
   const furthestOff = levels
-    .filter(({ level, officialLevel }) => level !== officialLevel)
+    .filter(
+      ({ officialXp, level, officialLevel }) =>
+        officialXp > 0 && level !== officialLevel,
+    )
     .sort(
       (a, b) =>
         Math.abs(b.level - b.officialLevel) -
@@ -78,20 +86,31 @@ export function describeFakeProfile(
 
   return {
     Sign: FAKE_SIGNS[sign],
-    "Set to exactly 99": `${setTo99} of ${SKILLS.length} skills`,
+    "Set to exactly 99": count(setTo99.length, "skill"),
     "Account type":
       AccountTypes.find(({ id }) => id === profile.accountType)?.name ??
       "Unknown",
-    "Total level": compared(totalOf("level"), totalOf("officialLevel")),
-    "Total XP": compared(totalOf("xp"), totalOf("officialXp")),
+    "Total level": compared(
+      totalOf("level"),
+      totalOf("officialLevel"),
+      hasUnranked,
+    ),
+    "Total XP": compared(
+      totalOf("xp"),
+      overallXp || totalOf("officialXp"),
+      hasUnranked && overallXp === 0,
+    ),
     Hiscores: hiscores ? "Known, with other XP" : "Unknown name",
     ...(hiscores &&
       furthestOff.length > 0 && { "Furthest off": furthestOff.join("\n") }),
     Quests: `${questsDone} of ${QUESTS.length} done`,
     "Collection log": count(itemsLogged.length, "item"),
-    Clan: profile.clan?.name || "None",
-    "Profile with this name": sameNameSyncedAt
-      ? `Yes, on another account that synced ${ago(sameNameSyncedAt, now)}`
-      : "No",
+    Clan: profile.clan?.name?.trim() || "None",
+    "Profile with this name":
+      sameNameUpdatedAt === undefined
+        ? "Couldn't be looked up"
+        : sameNameUpdatedAt
+          ? `Yes, of another account, last updated ${ago(sameNameUpdatedAt, now)}`
+          : "No",
   };
 }

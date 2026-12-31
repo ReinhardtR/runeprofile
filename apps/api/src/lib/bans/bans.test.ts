@@ -394,12 +394,12 @@ describe("a new profile that looks fake", () => {
     const fields = lastNews.fields.map(({ name, value }) => [name, value]);
     expect(Object.fromEntries(fields)).toMatchObject({
       Name: "me",
-      "Set to exactly 99": "18 of 24 skills",
+      "Set to exactly 99": "18 skills",
       "Total XP": "234,619,758 \\(hiscores 5,000\\)",
       "Collection log": "1 item",
       Clan: "The Pax",
       "Profile with this name":
-        "Yes, on another account that synced less than an hour ago",
+        "Yes, of another account, last updated less than an hour ago",
     });
     expect(JSON.stringify(lastNews)).not.toContain(ME);
   });

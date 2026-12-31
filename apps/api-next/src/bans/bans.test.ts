@@ -283,11 +283,11 @@ describe("a new profile that looks fake", () => {
       const fields = news?.fields.map(({ name, value }) => [name, value]) ?? [];
       assert.deepInclude(Object.fromEntries(fields), {
         Name: "me",
-        "Set to exactly 99": "18 of 24 skills",
+        "Set to exactly 99": "18 skills",
         "Total XP": "234,619,758 \\(hiscores 5,000\\)",
         Clan: "The Pax",
         "Profile with this name":
-          "Yes, on another account that synced less than an hour ago",
+          "Yes, of another account, last updated less than an hour ago",
       });
       assert.notInclude(JSON.stringify(news), ME);
     }).pipe(onOwnDatabase),
