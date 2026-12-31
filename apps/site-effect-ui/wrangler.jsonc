@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "runeprofile-site-effect-ui",
+  "compatibility_date": "2026-07-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "placement": {
+    "region": "aws:us-east-1"
+  },
+  "main": "src/main.ts",
+  "assets": {
+    "run_worker_first": ["/"]
+  },
+  "workers_dev": false,
+  "services": [
+    {
+      "binding": "API",
+      "service": "runeprofile-api",
+      "remote": true
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

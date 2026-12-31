@@ -1,0 +1,188 @@
+/*
+ * The in-game interface look: sprites from the Dark Vanilla resource pack
+ * (github.com/nickyGyul/pack-dark-vanilla-nichy), darkened to suit the site.
+ * The frame is at half its original brightness, the plate at 92%. Both are
+ * stored at 3x, so they stay sharp when drawn at sizes that aren't a whole
+ * multiple of the original. The stone is our own: a large seamless tile of soft
+ * patches and wear, in the same shade as the pack's darkened stone.
+ *
+ * Supporters can swap all of it with these variables, see panel-themes.css.
+ *
+ * Kept in the components layer so utility classes can override any of it.
+ */
+@layer components {
+  /* The window: a metal frame around a tiled stone fill. */
+  .osrs-panel {
+    border: 3px solid transparent;
+    border-image: url("../assets/osrs/frame.png") 30 / 15px repeat;
+    /* The color is for while the stone loads. */
+    background: var(--osrs-stone, url("../assets/osrs/stone.webp")) padding-box
+      var(--osrs-stone-color, transparent);
+    font-family: var(--font-runescape);
+  }
+
+  /* A themed frame lies over the stone and under the content. */
+  .osrs-panel:has(> .osrs-panel-frame) {
+    isolation: isolate;
+    border-color: var(--osrs-dark-border);
+    border-image: none;
+  }
+
+  /* 7.5px past the panel on all sides, which is OUTSET in panel-frames. */
+  .osrs-panel-frame {
+    --reach: calc(3px + 7.5px);
+    position: absolute;
+    z-index: -1;
+    top: calc(-1 * var(--reach));
+    left: calc(-1 * var(--reach));
+    width: calc(100% + 2 * var(--reach));
+    height: calc(100% + 2 * var(--reach));
+    max-width: none;
+    pointer-events: none;
+    transition: opacity 400ms ease-out;
+  }
+
+  /* Browsers reset this on buttons. */
+  .osrs-panel :where(button) {
+    text-shadow: inherit;
+  }
+
+  /* Soft shade where the stone meets the frame. */
+  .osrs-panel::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    box-shadow: inset 0 0 10px rgb(0 0 0 / 0.35);
+    pointer-events: none;
+  }
+
+  /*
+   * A tile in the stone, as behind the skills: a dark outline, a thin rim and a
+   * barely visible fold halfway down.
+   */
+  .osrs-button {
+    --tile-top: var(--osrs-tile-top, rgb(255 255 255 / 0.054));
+    --tile-bottom: var(--osrs-tile-bottom, rgb(255 255 255 / 0.038));
+    padding: 4px;
+    border-radius: 3px;
+    background: linear-gradient(
+      var(--tile-top) calc(50% - 4px),
+      var(--tile-bottom) calc(50% + 4px)
+    );
+    box-shadow:
+      inset 0 0 0 1px #080808,
+      inset 0 0 0 2px var(--osrs-tile-rim, rgb(255 255 255 / 0.085));
+  }
+
+  button.osrs-button:hover {
+    --tile-top: var(--osrs-tile-hover-top, rgb(255 255 255 / 0.116));
+    --tile-bottom: var(--osrs-tile-hover-bottom, rgb(255 255 255 / 0.1));
+  }
+
+  /* A button with metal corners. */
+  .osrs-plate {
+    border: 12px solid transparent;
+    border-image: var(--osrs-plate, url("../assets/osrs/plate.png")) 27 / 12px
+      repeat;
+    background: rgb(255 255 255 / 0.03);
+  }
+
+  button.osrs-plate:hover {
+    background-color: rgb(255 255 255 / 0.08);
+  }
+
+  .osrs-plate[data-selected="true"] {
+    background-color: rgb(255 255 255 / 0.15);
+  }
+
+  /* Its own stone, which scrolls along. Otherwise the content seems to slide
+     over the panel's texture. */
+  .osrs-scroll-content {
+    background: var(--osrs-stone, url("../assets/osrs/stone.webp")) local;
+  }
+
+  /*
+   * The 16px sprites are shown at 22px. Stored larger they stay sharp: the
+   * buttons at 3x, and the thumb at 2x to keep it a little softer.
+   */
+  .osrs-scroll-track {
+    width: 22px;
+    background: var(--osrs-scroll-track, url("../assets/osrs/scroll-track.png"))
+      0 0 / 22px auto repeat-y;
+  }
+
+  .osrs-scroll-thumb {
+    border: 7px solid transparent;
+    border-image: var(
+        --osrs-scroll-thumb,
+        url("../assets/osrs/scroll-thumb.png")
+      )
+      10 fill / 7px stretch;
+    touch-action: none;
+  }
+
+  .osrs-scroll-up,
+  .osrs-scroll-down {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    background-size: 100% 100%;
+  }
+
+  .osrs-scroll-up {
+    background-image: var(
+      --osrs-scroll-up,
+      url("../assets/osrs/scroll-up.png")
+    );
+  }
+
+  .osrs-scroll-down {
+    background-image: var(
+      --osrs-scroll-down,
+      url("../assets/osrs/scroll-down.png")
+    );
+  }
+
+  :is(.osrs-scroll-up, .osrs-scroll-down, .osrs-scroll-thumb):hover {
+    filter: brightness(1.2);
+  }
+
+  :is(.osrs-button, .osrs-plate):focus-visible {
+    outline: 1px solid var(--osrs-orange);
+    outline-offset: -1px;
+  }
+
+  /*
+   * Draws the profile larger on big windows, like the game's stretched mode.
+   * Every step fits the whole profile, which is about 746px tall and 988px wide
+   * with its margins, plus 64px for the side panel. The larger steps leave room
+   * around it on purpose, as filling the window looks oversized.
+   */
+  .profile-scale {
+    --profile-scale: 1;
+    zoom: var(--profile-scale);
+  }
+
+  @media (min-width: 1280px) and (min-height: 895px) {
+    .profile-scale {
+      --profile-scale: 1.2;
+      /* Beats the utility that sets the normal, roomier margin. */
+      padding-block: 20px 12px !important;
+    }
+  }
+  @media (min-width: 1800px) and (min-height: 1195px) {
+    .profile-scale {
+      --profile-scale: 1.5;
+    }
+  }
+  @media (min-width: 2540px) and (min-height: 1865px) {
+    .profile-scale {
+      --profile-scale: 2;
+    }
+  }
+
+  /* For the 3D canvas, which measures itself in unscaled pixels. */
+  .profile-unscaled {
+    zoom: calc(1 / var(--profile-scale, 1));
+  }
+}
