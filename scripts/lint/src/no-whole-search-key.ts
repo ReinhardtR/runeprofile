@@ -51,7 +51,7 @@ export const noWholeSearchKey = defineRule({
             (/^(values|entries|stringify)$/.test(call.name) &&
               /^(Object|JSON|Struct|Record)$/.test(from) &&
               call.args.some(isWhole)) ||
-            (call.name === "print" && /Route$/.test(from))
+            (call.name === "print" && from.endsWith("Route"))
           );
         }
         default:
