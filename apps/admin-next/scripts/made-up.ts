@@ -16,6 +16,7 @@ const uuid = (n: number) =>
 const EXAMPLE = idOf("Example");
 const IRON = idOf("Ex Iron");
 const OLD = idOf("Ex Old");
+const ULTIMATE = idOf("Ex Ultimate");
 
 const LOGO = `${uuid(1)}.png`;
 
@@ -112,11 +113,23 @@ const rows = Effect.gen(function* () {
     activity(3, IRON, "level_up", { name: "Attack", level: 99 }),
     activity(4, IRON, "level_up", { level: 99, name: "Attack" }),
     activity(5, EXAMPLE, "quest_state_changed", { questId: 1 }),
-    activity(6, OLD, "level_up", { name: "Fishing", level: 82 }, daysAgo(2)),
-    activity(7, OLD, "level_up", { name: "Fishing", level: 82 }, daysAgo(1)),
-    activity(8, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(4)),
-    activity(9, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
-    activity(10, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
+    activity(
+      6,
+      ULTIMATE,
+      "level_up",
+      { name: "Fishing", level: 82 },
+      daysAgo(2),
+    ),
+    activity(
+      7,
+      ULTIMATE,
+      "level_up",
+      { name: "Fishing", level: 82 },
+      daysAgo(1),
+    ),
+    activity(8, IRON, "new_item_obtained", { itemId: 11920 }, daysAgo(4)),
+    activity(9, IRON, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
+    activity(10, IRON, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
   ]);
 
   yield* insert("discord_watches", [
