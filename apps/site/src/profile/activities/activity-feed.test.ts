@@ -1,5 +1,5 @@
 import { layer } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Ref } from "effect";
 import { Component } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -60,19 +60,56 @@ layer(feedWhere(Effect.never))("while the picked kind loads", (it) => {
   );
 });
 
-layer(feedWhere(Effect.sync(() => new Response(null, { status: 500 }))))(
-  "when the picked kind can't be loaded",
-  (it) => {
-    it.effect("says so, and not that there is nothing", () =>
-      Effect.gen(function* () {
-        const play = yield* pickLevelUps;
-        yield* play
-          .expect(
-            Locator.text("Couldn't load the activity. Try again in a bit."),
-          )
-          .toExist();
-        yield* play.expect(Locator.text("None tracked yet")).toBeAbsent();
-      }),
-    );
-  },
-);
+const failedAnswer = Effect.sync(() => new Response(null, { status: 500 }));
+const tryAgain = HtmlLocator.role("button", { name: "Try again" });
+
+layer(
+  Layer.unwrap(
+    Effect.map(Ref.make(true), (isFirst) =>
+      feedWhere(
+        Effect.flatMap(Ref.getAndSet(isFirst, false), (isFirst) =>
+          isFirst ? failedAnswer : Effect.sync(() => everything.clone()),
+        ),
+      ),
+    ),
+  ),
+)("when the picked kind can't be loaded", (it) => {
+  it.effect("says so, and can be asked for it again", () =>
+    Effect.gen(function* () {
+      const play = yield* pickLevelUps;
+      yield* play.expect(Locator.text("Couldn't load the activity.")).toExist();
+      yield* play.expect(Locator.text("None tracked yet")).toBeAbsent();
+      yield* play.click(tryAgain);
+      yield* play.expect(petLine).toExist();
+    }),
+  );
+});
+
+layer(
+  FakeAnswers((url) =>
+    !url.pathname.endsWith("/activities")
+      ? undefined
+      : url.searchParams.has("cursor")
+        ? failedAnswer
+        : Effect.sync(() =>
+            Response.json({
+              activities: [pet],
+              nextCursor: "older",
+              hasMore: true,
+            }),
+          ),
+  ).pipe(Layer.provideMerge(ApiFake([])), Layer.provideMerge(TestHost.layer())),
+)("when older ones can't be loaded", (it) => {
+  it.effect("says so on the button, and keeps the list", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Feed, { username: "Example" });
+      yield* play.click(HtmlLocator.role("button", { name: "Load more" }));
+      yield* play
+        .expect(
+          HtmlLocator.role("button", { name: "Couldn't load more. Try again" }),
+        )
+        .toExist();
+      yield* play.expect(petLine).toExist();
+    }),
+  );
+});

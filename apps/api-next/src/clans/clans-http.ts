@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import type { ClanActivity } from "@runeprofile/contract/site/clans";
+import { ClanNotFound } from "@runeprofile/contract/site/errors";
 import { withDropName } from "@runeprofile/domain/activity-names";
 
 import { addToLog } from "../platform/request-log.ts";
@@ -31,6 +32,7 @@ export const ClansHttp = HttpApiBuilder.group(
           },
           { concurrency: "unbounded" },
         );
+        if (total === 0) return yield* new ClanNotFound();
         const { rows, ...cursors } = members;
         return {
           name: rows[0]?.clan.name ?? name,

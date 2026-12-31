@@ -34,7 +34,11 @@ const Result = <M>(h: Html.H<M>, { username, perks }: ProfileSearchResult) => [
 /** Finds a player from any page. */
 export const SearchDialog = Html.component({
   name: "SearchDialog",
-  model: Schema.Struct({ query: Schema.String }),
+  model: Schema.Struct({
+    query: Schema.String,
+    /** Someone was picked, so the page changes. */
+    hasPicked: Schema.Boolean,
+  }),
   message: Message,
   reads: { search: PlayerSearch },
   queries: {
@@ -48,21 +52,24 @@ export const SearchDialog = Html.component({
   restore: false,
 })
   .make({
-    init: () => ({ query: "" }),
+    init: () => ({ query: "", hasPicked: false }),
     update: {
       RequestedClose: ($) =>
         $.send(PlayerSearch, PlayerSearchMessage.ClosedSearch()),
-      Settled: ($, { open }) => (open ? $.model : { query: "" }),
-      Typed: (_, { query }) => ({ query }),
+      Settled: ($, { open }) =>
+        $.evolve({ hasPicked: false, ...(!open && { query: "" }) }),
+      Typed: ($, { query }) => $.evolve({ query }),
       Picked: ($, { username }) =>
-        $.send(PlayerSearch, PlayerSearchMessage.ClosedSearch()).run(
-          Router.push(
-            AppRoute,
-            AppRoute.Profile({ params: { username } }),
-          ).pipe(Command.asNoop),
-        ),
+        $.evolve({ hasPicked: true })
+          .send(PlayerSearch, PlayerSearchMessage.ClosedSearch())
+          .run(
+            Router.push(
+              AppRoute,
+              AppRoute.Profile({ params: { username } }),
+            ).pipe(Command.asNoop),
+          ),
     },
-    view: (h, { query }) => {
+    view: (h, { query, hasPicked }) => {
       const { results } = h.queries;
       const players =
         query === ""
@@ -80,6 +87,8 @@ export const SearchDialog = Html.component({
           // A full modal keeps blocking what password managers put on the
           // page. They undo that, and the page hangs (Effect bug 12478).
           modal: "trap-focus",
+          // On the button that opened it, a second Enter would open it again.
+          finalFocus: !hasPicked,
         },
         onEmit: {
           RequestedOpen: () => undefined,
@@ -98,7 +107,7 @@ export const SearchDialog = Html.component({
                 .popup(h.div)
                 .attr("aria-label", "Search for a player")
                 .class(
-                  "holds-page fixed left-1/2 top-1/2 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-hidden border bg-popover text-popover-foreground shadow-lg duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:rounded-lg",
+                  "holds-page fixed left-1/2 top-1/2 flex max-h-dvh w-full max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden border bg-popover text-popover-foreground shadow-lg duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:rounded-lg",
                 )
                 .children(
                   Autocomplete(h, {
@@ -122,22 +131,24 @@ export const SearchDialog = Html.component({
                       Settled: () => undefined,
                     },
                     view: (search) =>
-                      h.div.children(
-                        h.div.class("flex items-center border-b px-3").children(
-                          (isSearching
-                            ? LoaderIcon(h).class("animate-spin")
-                            : SearchIcon(h)
-                          ).class("mr-2 size-5 shrink-0 opacity-50"),
-                          search
-                            .input(h.input)
-                            .attrs({
-                              placeholder: "Search by username...",
-                              "aria-label": "Username",
-                            })
-                            .class(
-                              "flex h-12 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground",
-                            ),
-                        ),
+                      h.div.class("flex min-h-0 flex-col").children(
+                        h.div
+                          .class("flex shrink-0 items-center border-b px-3")
+                          .children(
+                            (isSearching
+                              ? LoaderIcon(h).class("animate-spin")
+                              : SearchIcon(h)
+                            ).class("mr-2 size-5 shrink-0 opacity-50"),
+                            search
+                              .input(h.input)
+                              .attrs({
+                                placeholder: "Search by username...",
+                                "aria-label": "Username",
+                              })
+                              .class(
+                                "flex h-12 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground",
+                              ),
+                          ),
                         search
                           .empty(h.div)
                           .children(

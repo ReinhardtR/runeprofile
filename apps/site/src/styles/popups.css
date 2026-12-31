@@ -30,6 +30,11 @@
     scrollbar-gutter: stable;
   }
 
+  /* Or the second click of a double click is for the page behind the dialog. */
+  [data-dialog-backdrop][data-closed] {
+    pointer-events: auto !important;
+  }
+
   .tip {
     @apply overflow-hidden rounded-md border border-border bg-card px-3 py-1.5 text-xs;
   }

@@ -23,6 +23,16 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^(status: 200 -> 204|header\.content-type: "application\/json" -> nothing|body: )/,
   },
   {
+    reason: "Who isn't logged in gets an answer, not an error",
+    path: /^GET \/customize\/session$/,
+    what: /^(status: 401 -> 200|body: \{"code":"NotLoggedIn",.* -> null)/,
+  },
+  {
+    reason: "A clan that nobody is in isn't there",
+    path: /^GET \/clans\/[^/]+$/,
+    what: /^(status: 200 -> 404|body\.((code|message): nothing -> |total: 0 -> nothing|members: \[\] -> nothing|(name|page|nextCursor|prevCursor|hasMore|hasPrev): .* -> nothing))/,
+  },
+  {
     reason: "Nobody but Discord comes to the address for Discord",
     path: /^GET \/discord$/,
     what: /^(status: 200 -> 404|body: |header\.)/,

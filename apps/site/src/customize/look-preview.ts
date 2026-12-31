@@ -5,6 +5,7 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 
 import { Badge, Cosmetics } from "@runeprofile/domain/perks";
 
+import { tryAgainFor } from "../components/try-again.ts";
 import { CharacterCard } from "../profile/character-card.ts";
 import { ProfileView, ProfileViewEvents } from "../profile/profile-view.ts";
 import { GetProfile } from "../profile/queries.ts";
@@ -13,6 +14,8 @@ import { Notice } from "./customize-layout.ts";
 
 const Resized = UiSchema.TaggedEnum({ Resized: { isWide: Schema.Boolean } });
 const Message = Schema.Union([Resized, ProfileViewEvents]);
+
+const TryAgain = tryAgainFor(GetProfile);
 
 /** A real profile, with a look that isn't saved yet. */
 export const LookPreview = Html.component({
@@ -66,7 +69,13 @@ export const LookPreview = Html.component({
                 .class("flex justify-center py-6")
                 .children(CharacterCard(h, { props: { profile } }));
         })
-        .onFailure(() => Notice(h, "Could not load the profile."))
+        .onFailure((_, { waiting }) =>
+          Notice(
+            h,
+            "Could not load the profile.",
+            TryAgain(h, { props: { isAsking: waiting } }),
+          ),
+        )
         .orElse(() => Notice(h, "Loading")),
     );
   },

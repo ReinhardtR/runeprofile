@@ -126,9 +126,7 @@ const openSession = Effect.gen(function* () {
       // The looks can still be tried out, so this never blocks the page.
       onFailure: (error): Session => ({
         customization: null,
-        problem:
-          problem ??
-          (error._tag === "NotLoggedIn" ? undefined : messageOf(error)),
+        problem: problem ?? messageOf(error),
       }),
     }),
   );

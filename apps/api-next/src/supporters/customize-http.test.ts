@@ -129,6 +129,11 @@ const patreons = Effect.gen(function* () {
 
 const codeOf = ({ status, body }: Answer) => [status, body.code];
 
+const assertLoggedOut = Effect.fnUntraced(function* (browser: Browser) {
+  const { status, body } = yield* browser.get("/customize/session");
+  assert.deepStrictEqual([status, body], [200, null]);
+});
+
 const withPlayers = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.forEach(["Alice", "Bob", "Carol"], (name) =>
     insertMember(name, { clanRank: 126, clanName: `Clan of ${name}` }),
@@ -159,8 +164,7 @@ describe("the login", () => {
         copy.cookies.set(name, value);
       yield* browser.post("/customize/logout");
       assert.strictEqual(browser.cookies.size, 0);
-      const answer = yield* copy.get("/customize/session");
-      assert.deepStrictEqual(codeOf(answer), [401, "NotLoggedIn"]);
+      yield* assertLoggedOut(copy);
     }).pipe(withPlayers),
   );
 
@@ -193,8 +197,8 @@ describe("the login", () => {
       const username = "Alice";
       for (const session of ["", "a".repeat(64), "'"]) {
         browser.cookies.set("__Host-session", session);
+        yield* assertLoggedOut(browser);
         const answers = [
-          yield* browser.get("/customize/session"),
           yield* browser.get("/customize/clan"),
           yield* browser.post("/customize/look", { username, look: {} }),
           yield* browser.post("/customize/patreon/start", { username }),

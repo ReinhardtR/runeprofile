@@ -9,10 +9,10 @@ import { itemAtlasQuery } from "../api/item-atlas.ts";
 import { Models } from "../api/models.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
 import { formatRelativeTime } from "../format/dates.ts";
-import { ErrorPage } from "../layout/error-page.ts";
 import { Footer } from "../layout/footer.ts";
 import { shareImage, sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
+import { pageFailureFor } from "../layout/page-failure.ts";
 import { PlayerNotFound } from "../layout/player-not-found.ts";
 import { playerIn } from "../profile/queries.ts";
 import { AppRoute, ProgressRoute } from "../routes.ts";
@@ -44,6 +44,8 @@ const Model = Schema.Struct({
   selection: Schema.NullOr(DayRange),
 });
 type Model = typeof Model.Type;
+
+const ProgressFailure = pageFailureFor(GetProgress);
 
 /** What a player gained over time, and when. */
 export const ProgressPage = Html.component({
@@ -150,7 +152,7 @@ export const ProgressPage = Html.component({
           ),
         )
         .onErrorTag("AccountNotFound", () => PlayerNotFound(h, { username }))
-        .onFailure(() => ErrorPage(h))
+        .onFailure((_, failure) => ProgressFailure(h, failure))
         .orElse(() => h.div.class("min-h-screen"));
     },
   })

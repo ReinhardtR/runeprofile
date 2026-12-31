@@ -13,7 +13,7 @@ import { NamePerks } from "@runeprofile/domain/perks";
 
 import { CachePolicy } from "../cache-policy.ts";
 import { ActivityTypes, isStorable, pageFields, pageQuery } from "../paging.ts";
-import { InvalidCursor, withCode } from "./errors.ts";
+import { ClanNotFound, InvalidCursor, withCode } from "./errors.ts";
 
 export const ClanName = Schema.Trim.check(
   Schema.isMinLength(1),
@@ -62,7 +62,7 @@ export class ClansGroup extends HttpApiGroup.make("clans").add(
     params,
     query: pageQuery({ max: 100, default: 10 }),
     success: Clan,
-    error: withCode(InvalidCursor),
+    error: [withCode(ClanNotFound), withCode(InvalidCursor)],
   }),
   HttpApiEndpoint.get("members", "/clans/:name/members", {
     params,

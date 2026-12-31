@@ -30,8 +30,6 @@ export class GetItemAtlas extends Query.Service<GetItemAtlas>()(
     error: ItemAtlasUnavailable,
     staleTime: "Infinity",
     idleTimeToLive: "Infinity",
-    refetchOnVisibility: false,
-    refetchOnConnectivity: false,
     server: false,
   },
 ) {

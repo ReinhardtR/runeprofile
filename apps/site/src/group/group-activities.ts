@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect";
+import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -12,6 +12,7 @@ import { type ItemAtlasResult, itemAtlasQuery } from "../api/item-atlas.ts";
 import { GameIcon } from "../components/game-icon.ts";
 import { Pagination } from "../components/pagination.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
+import { NotLoaded, tryAgainFor } from "../components/try-again.ts";
 import { formatRelativeTime } from "../format/dates.ts";
 import { AppRoute } from "../routes.ts";
 import { SupporterName } from "../supporter/supporter-name.ts";
@@ -88,6 +89,8 @@ const Row = <M>(
   );
 };
 
+const TryAgain = tryAgainFor(GetGroupActivities);
+
 const Message = UiSchema.TaggedEnum({ PickedPage: { page: Schema.Finite } });
 
 /** What the members did, a page at a time. */
@@ -112,11 +115,26 @@ export const GroupActivities = Html.component({
   update: ($, event) => $.emit(event),
   view: (h) => {
     const { activities, atlas } = h.queries;
-    const loaded = Option.getOrUndefined(AsyncResult.value(activities));
+    // When only this page failed, the one before it isn't what they asked for.
+    const loaded = AsyncResult.isSuccess(activities)
+      ? activities.value
+      : undefined;
     const total = loaded ? Math.ceil(loaded.total / loaded.pageSize) : 0;
     return h.div.class("relative flex flex-col").children(
       h.p.class("font-semibold text-primary").children("Activities"),
+      AsyncResult.isFailure(activities) &&
+        NotLoaded(
+          h,
+          "Couldn't load the activity.",
+          TryAgain(h, { props: { isAsking: activities.waiting } }),
+        ),
       loaded?.activities.map((activity) => Row(h, { activity, atlas })),
+      loaded &&
+        loaded.page > total &&
+        total > 0 &&
+        h.p
+          .class("py-16 text-center text-sm text-muted-foreground")
+          .children("Nothing on this page."),
       loaded &&
         total > 1 &&
         Pagination(h, {

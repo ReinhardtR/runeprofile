@@ -6,8 +6,12 @@ import { ClanLinks } from "@runeprofile/domain/clan";
 
 import { GetClan, GetClanMoments } from "../clan/queries.ts";
 import { Spotlight } from "../clan/spotlight.ts";
+import { tryAgainFor } from "../components/try-again.ts";
 import { GetExampleClan } from "../home/queries.ts";
 import { Notice } from "./customize-layout.ts";
+
+const TryClanAgain = tryAgainFor(GetClan);
+const TryExampleAgain = tryAgainFor(GetExampleClan);
 
 /** The top of the clan's real page, or of our example without a clan. */
 export const ClanPreview = Html.component({
@@ -51,7 +55,13 @@ export const ClanPreview = Html.component({
     const shown = Option.getOrUndefined(AsyncResult.value(example));
     return h.div.class("contents").children(
       AsyncResult.isFailure(clan) || AsyncResult.isFailure(example)
-        ? Notice(h, "Could not load the clan.")
+        ? Notice(
+            h,
+            "Could not load the clan.",
+            clanName
+              ? TryClanAgain(h, { props: { isAsking: clan.waiting } })
+              : TryExampleAgain(h, { props: { isAsking: example.waiting } }),
+          )
         : h.div.class("mx-auto w-full max-w-[1140px] px-4 py-6").children(
             Spotlight(h, {
               props: {
