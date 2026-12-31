@@ -7,7 +7,7 @@ import { readHiscoreSprites } from "./hiscore-sprites.ts";
 import { encodePng } from "./png.ts";
 
 /** Base64 PNGs by name. */
-export type Sheet = ReadonlyMap<string, string>;
+type Sheet = ReadonlyMap<string, string>;
 
 const CLAN_RANK_GRAPHIC = 3798;
 

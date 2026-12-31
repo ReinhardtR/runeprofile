@@ -36,7 +36,7 @@ const ListedCache = Schema.Struct({
   disk_store_valid: Schema.Boolean,
 });
 
-export interface LiveCache {
+interface LiveCache {
   readonly id: number;
   readonly scope: string;
   readonly timestamp: string;
@@ -48,7 +48,7 @@ const newestFirst = Order.flip(
   ),
 );
 
-export const latestLiveCache = (
+const latestLiveCache = (
   caches: ReadonlyArray<typeof ListedCache.Type>,
 ): Option.Option<LiveCache> =>
   Array.head(

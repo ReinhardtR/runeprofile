@@ -5,8 +5,8 @@ import { SqlClient } from "effect/sql";
 import { Database } from "@runeprofile/database";
 import { Postgres, insert } from "@runeprofile/database/testing";
 
-import * as App from "../app.ts";
-import { envOf, patreonNews, standIn } from "../recordings/testing/world.ts";
+import { type Init, startApi } from "../recordings/testing/whole-api.ts";
+import { patreonNews } from "../recordings/testing/world.ts";
 import { png } from "../testing/images.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 
@@ -17,7 +17,6 @@ interface Answer {
   readonly body: any;
 }
 
-/** The whole API. */
 class Api extends Context.Service<
   Api,
   {
@@ -29,22 +28,12 @@ class Api extends Context.Service<
 >()("runeprofile/testing/Api") {
   static readonly layer = Layer.unwrap(
     Effect.map(Postgres.url, (url) => {
-      standIn();
-      const app = App.make(envOf(url));
-      const send = Effect.fnUntraced(function* (
-        path: string,
-        init: RequestInit<IncomingRequestCfProperties> = {},
-      ) {
-        const background: Array<Promise<unknown>> = [];
-        const response = yield* Effect.promise(() =>
-          app.fetch(new Request(`https://api.runeprofile.com${path}`, init), {
-            waitUntil: (work) => void background.push(work),
-          }),
+      const ask = startApi(url);
+      const send = Effect.fnUntraced(function* (path: string, init?: Init) {
+        const { text, ...answer } = yield* Effect.promise(() =>
+          ask(path, init),
         );
-        const text = yield* Effect.promise(() => response.text());
-        const body = text === "" ? null : JSON.parse(text);
-        yield* Effect.promise(() => Promise.all(background));
-        return { status: response.status, headers: response.headers, body };
+        return { ...answer, body: text === "" ? null : JSON.parse(text) };
       });
       return Layer.merge(
         Layer.succeed(Api, { send }),

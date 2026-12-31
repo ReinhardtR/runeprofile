@@ -11,7 +11,7 @@ const lit = (color: Rgb, light: number): Rgb => mix([0, 0, 0], color, light);
 const css = (color: Rgb) => `rgb(${color.map(Math.round).join(" ")})`;
 
 /** Nothing is transparent. */
-export type Paint = (x: number, y: number) => Rgb | undefined;
+type Paint = (x: number, y: number) => Rgb | undefined;
 
 export interface Sprite {
   readonly name: string;

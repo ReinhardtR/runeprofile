@@ -12,7 +12,8 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import type { Bundle } from "./bundle.ts";
 import { Copies, type Tables } from "./copies.ts";
-import { NewIds, differences, errorsOf } from "./differences.ts";
+import { differences, errorsOf } from "./differences.ts";
+import { NewIds } from "./new-ids.ts";
 import * as Side from "./side.ts";
 import type { Answer, Happened, Play, Request } from "./side.ts";
 import type { StandIns } from "./sites.ts";

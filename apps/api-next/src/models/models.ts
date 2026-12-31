@@ -3,7 +3,7 @@ import { type Headers, HttpServerResponse } from "effect/http";
 
 import { Bucket, type BucketError } from "../platform/bucket.ts";
 
-export interface ModelFile {
+interface ModelFile {
   readonly bytes: Uint8Array;
   readonly contentType: string;
 }

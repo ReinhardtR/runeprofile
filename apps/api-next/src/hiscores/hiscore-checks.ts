@@ -22,7 +22,6 @@ import {
   DAYS_BETWEEN_CHECKS,
   hasAllSkills,
   minutesAfterMiss,
-  nextCheckAfter,
 } from "@runeprofile/domain/hiscore-checks";
 import type { HiscoreEntry } from "@runeprofile/domain/hiscores";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
@@ -33,13 +32,10 @@ import { currentDay } from "../history/history.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as CircuitBreaker from "./circuit-breaker.ts";
 import * as HiscoreChecksSql from "./hiscore-checks-sql.ts";
-import {
-  type ClaimedCheck,
-  ON_HOLD,
-  SOMEONE_ELSE,
-} from "./hiscore-checks-sql.ts";
+import { type ClaimedCheck, SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
 import { HiscoreGains, type StoreOutcome } from "./hiscore-gains.ts";
 import { Hiscores } from "./hiscores.ts";
+import * as NextCheck from "./next-check.ts";
 
 /**
  * How many players to look up each minute. The job is off without it. In KV, so
@@ -73,9 +69,6 @@ const SPREAD_OVER = Duration.toMillis("45 seconds");
  */
 const LAST_REQUEST_AT = Duration.toMillis("50 seconds");
 
-const DAY_MINUTES = 24 * 60;
-/** The clock of the database, that says whose turn it is, isn't ours. */
-const EARLY = "1 hour";
 /** After no answer. That says nothing about the player. */
 const DOWN_RETRY_MINUTES = 30;
 
@@ -122,6 +115,7 @@ export class HiscoreChecks extends Context.Service<
     HiscoreChecks,
     Effect.gen(function* () {
       const queries = yield* HiscoreChecksSql.make;
+      const nextCheck = NextCheck.make(queries);
       const hiscores = yield* Hiscores;
       const hiscoreGains = yield* HiscoreGains;
       const activityMessages = yield* ActivityMessages;
@@ -148,93 +142,6 @@ export class HiscoreChecks extends Context.Service<
         if ((yield* checksPerMinute) > 0) yield* queries.request(username);
       });
 
-      /** After numbers of someone else, no check changes that they wait. */
-      const saveCheck = Effect.fnUntraced(function* (
-        { id: accountId, misses }: ClaimedCheck,
-        check: Omit<Parameters<typeof queries.save>[0], "accountId">,
-      ) {
-        yield* misses === SOMEONE_ELSE
-          ? queries.keepOnHold({
-              accountId,
-              checkedAt: yield* DateTime.now,
-              ...(check.xpKnownAt && { xpKnownAt: check.xpKnownAt }),
-            })
-          : queries.save({ accountId, ...check });
-      });
-
-      const retry = Effect.fnUntraced(function* (
-        claimed: ClaimedCheck,
-        minutes: number,
-        misses?: number,
-      ) {
-        yield* saveCheck(claimed, {
-          nextCheckAt: DateTime.add(yield* DateTime.now, { minutes }),
-          ...(misses !== undefined && { misses }),
-        });
-      });
-
-      /** They have to sync first, or someone has to open their page. */
-      const holdOff = Effect.fnUntraced(function* (
-        claimed: ClaimedCheck,
-        misses: number,
-      ) {
-        yield* saveCheck(claimed, {
-          nextCheckAt: ON_HOLD,
-          checkedAt: yield* DateTime.now,
-          misses,
-        });
-      });
-
-      const retryTomorrow = Effect.fnUntraced(function* (
-        claimed: ClaimedCheck,
-      ) {
-        const minutes = DateTime.toEpochMillis(yield* DateTime.now) / MINUTE;
-        yield* retry(claimed, DAY_MINUTES - (minutes % DAY_MINUTES));
-      });
-
-      /** The plugin was first, so there was nothing to ask. */
-      const leaveToPlugin = (claimed: ClaimedCheck, now: DateTime.Utc) =>
-        saveCheck(claimed, {
-          nextCheckAt: DateTime.add(now, { days: DAYS_BETWEEN_CHECKS }),
-          misses: 0,
-        });
-
-      const planNext = Effect.fnUntraced(function* (
-        claimed: ClaimedCheck,
-        { hasGained }: { readonly hasGained: boolean },
-      ) {
-        const { updatedAt, confirmedAt, gainedAt } = claimed;
-        const now = yield* DateTime.now;
-        const times = {
-          synced: Timestamp.toDateTime(updatedAt),
-          gained: gainedAt && Timestamp.toDateTime(gainedAt),
-        };
-        const planned =
-          confirmedAt !== null && confirmedAt > updatedAt
-            ? nextCheckAfter(Timestamp.toDateTime(confirmedAt), times)
-            : now;
-        // A page was opened, or it's someone we ask about each day.
-        const isExtra =
-          !hasGained &&
-          (planned === null ||
-            DateTime.isGreaterThan(planned, DateTime.addDuration(now, EARLY)));
-        yield* saveCheck(claimed, {
-          checkedAt: now,
-          xpKnownAt: now,
-          misses: 0,
-          ...(isExtra
-            ? { nextCheckAt: planned }
-            : {
-                nextCheckAt: nextCheckAfter(
-                  now,
-                  hasGained ? { ...times, gained: now } : times,
-                ),
-                confirmedAt: now,
-              }),
-          ...(hasGained && { gainedAt: now }),
-        });
-      });
-
       /** Why there is no use to ask about someone, if there isn't. */
       const findReasonToSkip = Effect.fnUntraced(function* (
         claimed: ClaimedCheck,
@@ -242,11 +149,11 @@ export class HiscoreChecks extends Context.Service<
         const { username, updatedAt, totalsDay } = claimed;
         const now = yield* DateTime.now;
         if (isPlaceholderUsername(username)) {
-          yield* saveCheck(claimed, { nextCheckAt: null, checkedAt: now });
+          yield* nextCheck.save(claimed, { nextCheckAt: null, checkedAt: now });
           return "no_name" as const;
         }
         if (claimed.isNameContested) {
-          yield* saveCheck(claimed, {
+          yield* nextCheck.save(claimed, {
             nextCheckAt: DateTime.add(now, { days: DAYS_BETWEEN_CHECKS }),
             checkedAt: now,
           });
@@ -255,13 +162,13 @@ export class HiscoreChecks extends Context.Service<
         // The hiscores are behind until a player logs out.
         const age = DateTime.distance(Timestamp.toDateTime(updatedAt), now);
         if (Duration.toDays(age) < 1) {
-          yield* leaveToPlugin(claimed, now);
+          yield* nextCheck.leaveToPlugin(claimed, now);
           return "synced" as const;
         }
         // A day has to be from the plugin or from the hiscores, or there would
         // be no going back to it.
         if (totalsDay >= (yield* currentDay)) {
-          yield* retryTomorrow(claimed);
+          yield* nextCheck.retryTomorrow(claimed);
           return "not_today" as const;
         }
         return null;
@@ -295,7 +202,7 @@ export class HiscoreChecks extends Context.Service<
         },
       ) {
         if (answer === "down") {
-          yield* retry(claimed, DOWN_RETRY_MINUTES);
+          yield* nextCheck.retry(claimed, DOWN_RETRY_MINUTES);
           return answer;
         }
         if (answer === "not_found") {
@@ -303,21 +210,23 @@ export class HiscoreChecks extends Context.Service<
           const minutes = minutesAfterMiss(misses);
           // Kept, so the next time is one try and not five.
           yield* minutes === null
-            ? holdOff(claimed, misses)
-            : retry(claimed, minutes, misses);
+            ? nextCheck.holdOff(claimed, misses)
+            : nextCheck.retry(claimed, minutes, misses);
           return answer;
         }
         const stored = yield* hiscoreGains.store(claimed, answer);
         if ("activities" in stored) {
           // First, as nobody finds these again when the rest fails.
           if (stored.activities.length > 0) yield* startPosting(stored);
-          yield* planNext(claimed, { hasGained: stored.result === "gained" });
+          yield* nextCheck.planAfterAnswer(claimed, {
+            hasGained: stored.result === "gained",
+          });
         } else if (stored.result === "synced") {
-          yield* leaveToPlugin(claimed, yield* DateTime.now);
+          yield* nextCheck.leaveToPlugin(claimed, yield* DateTime.now);
         } else if (stored.result === "not_today") {
-          yield* retryTomorrow(claimed);
+          yield* nextCheck.retryTomorrow(claimed);
         } else {
-          yield* holdOff(claimed, SOMEONE_ELSE);
+          yield* nextCheck.holdOff(claimed, SOMEONE_ELSE);
         }
         return stored.result;
       });

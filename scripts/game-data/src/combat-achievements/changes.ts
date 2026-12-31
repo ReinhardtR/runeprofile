@@ -51,7 +51,7 @@ export const compareAchievements = (
   };
 };
 
-export type AchievementChanges = ReturnType<typeof compareAchievements>;
+type AchievementChanges = ReturnType<typeof compareAchievements>;
 
 export const hasChanges = (changes: AchievementChanges) =>
   changes.newTasks.length > 0 ||

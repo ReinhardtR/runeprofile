@@ -26,7 +26,7 @@ interface KnownDrop extends WikiDrop {
   readonly rate: Rarity;
 }
 
-export const parseRarity = (rarity: string): Rarity | undefined => {
+const parseRarity = (rarity: string): Rarity | undefined => {
   if (rarity === "Always") return { chance: 1, outOf: 1 };
   const match = /^~?([\d,.]+)\/([\d,.]+)$/.exec(rarity.trim());
   if (!match) return undefined;

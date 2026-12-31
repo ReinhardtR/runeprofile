@@ -60,7 +60,6 @@ export const patreonMember = (
   },
 });
 
-/** The ids of our tiers. */
 export const TIER = { supporter: "3", clan: "6" };
 
 const newPatreon = () => ({
@@ -273,7 +272,6 @@ export const TestLayer = Services.pipe(
   Layer.provideMerge(Postgres.layer),
   Layer.provideMerge(RealTime),
 );
-export type TestServices = Layer.Success<typeof TestLayer>;
 
 export const ME = accountIdOf("me");
 

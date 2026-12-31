@@ -1,43 +1,30 @@
 import { Effect } from "effect";
-import { afterAll, assert, beforeAll, describe, it, vi } from "vitest";
+import { assert, describe, it, vi } from "vitest";
 
 import * as App from "./app.ts";
 import type { Jobs } from "./jobs.ts";
 import { Background } from "./platform/background.ts";
 import { ID } from "./recordings/testing/seed.ts";
-import { envOf, standIn } from "./recordings/testing/world.ts";
+import {
+  type Init,
+  NO_DATABASE,
+  startApi,
+} from "./recordings/testing/whole-api.ts";
+import { envOf } from "./recordings/testing/world.ts";
 
-/** Nothing listens there. */
-const NO_DATABASE = "postgresql://nobody@127.0.0.1:1/none";
+const ask = startApi(NO_DATABASE);
 
-beforeAll(standIn);
-afterAll(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-const send = async (path: string, init: RequestInit = {}) => {
+const send = async (path: string, init?: Init) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
-  const work: Array<Promise<unknown>> = [];
-  const answer = App.make(envOf(NO_DATABASE)).fetch(
-    new Request(`https://api.runeprofile.com${path}`, init) as Request<
-      unknown,
-      IncomingRequestCfProperties
-    >,
-    { waitUntil: (promise) => void work.push(promise) },
-  );
-  const isKeptAlive = work.length > 0;
-  const response = await answer;
-  await Promise.all(work);
+  log.mockClear();
+  error.mockClear();
+  const { text, ...answer } = await ask(path, init);
   return {
-    status: response.status,
-    headers: response.headers,
-    body: await response.json().catch(() => null),
+    ...answer,
+    body: text.startsWith("{") ? JSON.parse(text) : null,
     lines: log.mock.calls.map(([line]) => line),
     errors: error.mock.calls,
-    isKeptAlive,
   };
 };
 

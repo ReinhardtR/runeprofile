@@ -7,7 +7,7 @@ import { type Item, type Items, findItem, findStackVariant } from "./items.ts";
 import type { Model } from "./model.ts";
 import { HEIGHT, WIDTH } from "./triangles.ts";
 
-export interface Artwork {
+interface Artwork {
   readonly items: Items;
   readonly models: ReadonlyMap<number, Model>;
   readonly textures: ReadonlyMap<number, Texture>;

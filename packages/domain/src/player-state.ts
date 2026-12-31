@@ -4,7 +4,7 @@ import { SKILL_METRICS } from "@runeprofile/runescape/history-metrics";
 import { QuestState } from "@runeprofile/runescape/quests";
 
 /** What a list has when we don't know the XP of the skill in that place. */
-export const UNKNOWN_XP = -1;
+const UNKNOWN_XP = -1;
 
 /**
  * The XP of each skill, in the order of their metrics. It has null for one that

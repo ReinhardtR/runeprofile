@@ -4,7 +4,7 @@ import { HttpClientRequest } from "effect/http";
 import * as DiscordClient from "./discord-client.ts";
 import { WATCH } from "./watch-command.ts";
 
-export class CommandsRefused extends Schema.TaggedError<CommandsRefused>()(
+class CommandsRefused extends Schema.TaggedError<CommandsRefused>()(
   "CommandsRefused",
   { status: Schema.Finite, body: Schema.String },
 ) {

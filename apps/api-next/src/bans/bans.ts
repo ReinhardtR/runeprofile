@@ -14,7 +14,7 @@ import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import * as PlayersSql from "../players/players-sql.ts";
 import { Players } from "../players/players.ts";
-import { progressKey } from "../syncs/progress-cache.ts";
+import { forgetProgress } from "../syncs/progress-cache.ts";
 import * as BansSql from "./bans-sql.ts";
 
 interface Ban {
@@ -107,10 +107,7 @@ export class Bans extends Context.Service<
         );
 
         if (shown === null) return name;
-        yield* Effect.ignore(kv.remove(progressKey(accountId)), {
-          log: "Error",
-          message: "Forgetting progress failed",
-        });
+        yield* forgetProgress(kv, accountId);
         if (!isPlaceholderUsername(shown)) yield* names.grantFreed(shown);
         if (removesProfile) yield* players.remove(accountId);
         return shown;

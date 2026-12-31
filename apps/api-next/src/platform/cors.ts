@@ -1,9 +1,11 @@
 import { Effect } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http";
 
+import { SITE } from "./site.ts";
+
 const forTheSite = HttpMiddleware.cors({
   allowedOrigins: [
-    "https://runeprofile.com",
+    SITE,
     "https://www.runeprofile.com",
     "https://runeprofile.pages.dev",
     "https://runeprofile-web.reinhardt.workers.dev",

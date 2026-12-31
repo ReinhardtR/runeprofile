@@ -6,13 +6,11 @@ import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
 import { QUESTS } from "@runeprofile/runescape/quests";
 import { SKILLS } from "@runeprofile/runescape/skills";
 
-import * as App from "../app.ts";
-import { envOf, standIn } from "../recordings/testing/world.ts";
+import { startApi } from "../recordings/testing/whole-api.ts";
 import { ME } from "../testing/world.ts";
 
 const KB = 1024;
 
-/** The whole API. */
 class Api extends Context.Service<
   Api,
   {
@@ -20,27 +18,18 @@ class Api extends Context.Service<
       path: string,
       body: BodyInit,
       headers?: Record<string, string>,
-    ) => Effect.Effect<{ readonly status: number; readonly body: string }>;
+    ) => Effect.Effect<{ readonly status: number; readonly text: string }>;
   }
 >()("runeprofile/testing/Api") {
   static readonly layer = Layer.effect(
     Api,
-    Effect.gen(function* () {
-      const url = yield* Postgres.url;
-      standIn();
-      const app = App.make(envOf(url));
+    Effect.map(Postgres.url, (url) => {
+      const send = startApi(url);
       return Api.of({
         post: (path, body, headers = { "content-type": "application/json" }) =>
-          Effect.promise(async () => {
-            const background: Array<Promise<unknown>> = [];
-            const init = { method: "POST", body, headers, duplex: "half" };
-            const response = await app.fetch(
-              new Request(`https://api.runeprofile.com${path}`, init),
-              { waitUntil: (work) => void background.push(work) },
-            );
-            await Promise.all(background);
-            return { status: response.status, body: await response.text() };
-          }),
+          Effect.promise(() =>
+            send(path, { method: "POST", body, headers, duplex: "half" }),
+          ),
       });
     }),
   );
@@ -84,9 +73,9 @@ layer(Api.layer, { excludeTestServices: true })("the plugin", (it) => {
                     headers,
                   );
             assert.strictEqual((yield* send(max)).status, 400);
-            assert.deepStrictEqual(yield* send(max + 1), {
+            assert.deepInclude(yield* send(max + 1), {
               status: 413,
-              body: JSON.stringify({
+              text: JSON.stringify({
                 code: "RequestTooLarge",
                 message: "This request is too large.",
               }),
@@ -119,12 +108,12 @@ layer(Api.layer, { excludeTestServices: true })("the plugin", (it) => {
   it.effect("gets a short answer to a list of nonsense", () =>
     Effect.gen(function* () {
       const api = yield* Api;
-      const { status, body } = yield* api.post(
+      const { status, text } = yield* api.post(
         "/profiles/activities",
         JSON.stringify({ id: ME, activities: Array(10_000).fill(0) }),
       );
       assert.strictEqual(status, 400);
-      assert.isBelow(body.length, KB);
+      assert.isBelow(text.length, KB);
     }),
   );
 
@@ -159,10 +148,10 @@ layer(Api.layer, { excludeTestServices: true })("the plugin", (it) => {
         yield* Effect.forEach(bad, statusOf),
         bad.map(() => 400),
       );
-      const text = yield* api.post("/profiles", JSON.stringify(sync), {
+      const plain = yield* api.post("/profiles", JSON.stringify(sync), {
         "content-type": "text/plain",
       });
-      assert.strictEqual(text.status, 415);
+      assert.strictEqual(plain.status, 415);
 
       // Things that a sync isn't worth losing for.
       const fine = [

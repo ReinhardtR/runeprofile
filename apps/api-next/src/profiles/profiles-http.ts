@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { AccountNotFound } from "@runeprofile/contract/site/errors";
-import { dropNameField } from "@runeprofile/domain/activity-names";
+import { withDropName } from "@runeprofile/domain/activity-names";
 
 import { Activities, type FeedItem } from "../activities/activities.ts";
 import { HiscoreChecks } from "../hiscores/hiscore-checks.ts";
@@ -25,8 +25,7 @@ const toActivities = ({ rows, nextCursor, hasMore }: Page<FeedItem>) => ({
   activities: rows.map(({ id, createdAt, activity }) => ({
     id,
     createdAt,
-    ...activity,
-    ...dropNameField(activity),
+    ...withDropName(activity),
   })),
   nextCursor,
   hasMore,

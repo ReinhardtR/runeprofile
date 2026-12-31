@@ -19,7 +19,7 @@ import {
 import { Models } from "../models/models.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
-import { progressKey } from "../syncs/progress-cache.ts";
+import { forgetProgress } from "../syncs/progress-cache.ts";
 import { type Claimant, NameProof } from "./name-proof.ts";
 import * as NamesSql from "./names-sql.ts";
 import type { Holder, Move, NameClaim } from "./names-sql.ts";
@@ -32,7 +32,7 @@ const MAX_CHAIN = 10;
 /** Moving files takes time, and a cron has only so much of it. */
 const SWEEP_SIZE = 50;
 
-export interface NameDecision {
+interface NameDecision {
   readonly username: string;
   /** Their name in the game, when someone else keeps it for now. */
   readonly pendingUsername: string | null;
@@ -197,10 +197,7 @@ export class Names extends Context.Service<
                 [
                   // Otherwise their next sync thinks that they have the old
                   // name, and takes the files of who has it now.
-                  Effect.ignoreCause(kv.remove(progressKey(id)), {
-                    log: "Error",
-                    message: "Forgetting progress failed",
-                  }),
+                  forgetProgress(kv, id),
                   Effect.ignoreCause(models.rename(from, to), {
                     log: "Error",
                     message: "Renaming models failed",

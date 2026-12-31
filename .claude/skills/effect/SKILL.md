@@ -36,6 +36,8 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
   `const activityMessages = yield* ActivityMessages`, then `activityMessages.post(news)`. Never
   `const { post } = yield* ActivityMessages`, and give a function around it a name that says as
   much (`postToDiscord`). Taking plain values out (`const { token } = yield* DiscordBot`) is fine.
+- One thing has one word. _Account_ is the row, _player_ the person, _profile_ what the site shows.
+  _Activity_ is what a player did, _news_ what we tell on Discord. A _claim_ is on a name.
 - Service methods: `Effect.fn("Clans.rename")`. Use `Effect.fnUntraced` in loops and other
   hot paths. Pure rules stay plain functions.
 - Expected failures are `Schema.TaggedError`. A broken database is a defect, not a typed error.

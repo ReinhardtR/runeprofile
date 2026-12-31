@@ -83,7 +83,7 @@ export const MAX_NEWS_AGE_DAYS = DAYS_BETWEEN_CHECKS + 1;
 /** Players we haven't seen for longer are only checked when someone looks. */
 export const FORGOTTEN_AFTER_DAYS = 90;
 
-export interface LastTimes {
+interface LastTimes {
   readonly synced: DateTime.Utc;
   /** The last check that found a gain. */
   readonly gained: DateTime.Utc | null;

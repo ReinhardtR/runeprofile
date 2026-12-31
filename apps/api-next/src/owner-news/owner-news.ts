@@ -16,6 +16,8 @@ import {
   describeFakeProfile,
 } from "@runeprofile/runescape/fake-profile-report";
 
+import { profileUrl } from "../platform/site.ts";
+
 const TIER_NAMES: Record<SupportTier, string> = {
   supporter: "Supporter",
   clan: "Clan Supporter",
@@ -26,9 +28,6 @@ const BANS_PAGE = "https://admin.runeprofile.com/bans";
 /** Discord ends a link at the first bracket. */
 const link = (text: string, url: string) =>
   `[${text}](${url.replace(/[()]/g, (bracket) => (bracket === "(" ? "%28" : "%29"))})`;
-
-const profileUrl = (username: string) =>
-  `https://runeprofile.com/${encodeURIComponent(username)}`;
 
 const linksOf = (username: string, profile: FakeProfile) =>
   [

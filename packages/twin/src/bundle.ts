@@ -8,10 +8,10 @@ import { unstable_readConfig } from "wrangler";
 import { SECRETS } from "./secrets.ts";
 import type { Bindings } from "./step.ts";
 
-export class BuildFailed extends Schema.TaggedError<BuildFailed>()(
-  "BuildFailed",
-  { directory: Schema.String, output: Schema.String },
-) {}
+class BuildFailed extends Schema.TaggedError<BuildFailed>()("BuildFailed", {
+  directory: Schema.String,
+  output: Schema.String,
+}) {}
 
 export interface Bundle {
   readonly worker: Omit<V4WorkerOptions, "script" | "scriptPath"> & {

@@ -14,13 +14,13 @@ import {
 import { ClanPages } from "../clans/clan-pages.ts";
 import { readForm } from "../platform/forms.ts";
 import { addToLog } from "../platform/request-log.ts";
+import { SITE } from "../platform/site.ts";
 import { SESSION_LIFETIME, Sessions } from "../sessions/sessions.ts";
 import { Api } from "../site/api.ts";
 import { Patreon } from "./patreon.ts";
 import { REPLACE_TOKEN_LIFETIME, ReplaceTokens } from "./replace-tokens.ts";
 import { Supporters } from "./supporters.ts";
 
-const SITE = "https://runeprofile.com";
 const DEV_SITE = "http://localhost:3001";
 /** Patreon only sends people back to the ones that we registered. */
 const DEV_SITES = new Set([DEV_SITE, "http://localhost:3002"]);

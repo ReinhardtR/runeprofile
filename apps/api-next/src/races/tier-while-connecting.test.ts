@@ -5,32 +5,16 @@ import { SqlClient } from "effect/sql";
 import { insert } from "@runeprofile/database/testing";
 
 import type { PatreonEvent } from "../supporters/patreon.ts";
-import { Supporters } from "../supporters/supporters.ts";
-import { asRequest } from "../testing/request.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf } from "../testing/rows.ts";
+import { askSupporters, withPlayers } from "../testing/supporters.ts";
 import {
   TIER,
-  TestLayer,
   World,
   makeSlow,
   patreonMember,
   sleep,
 } from "../testing/world.ts";
 
-const NAMES = ["Alice", "Bob", "Carol", "Dan"] as const;
-
-const withPlayers = <A, E, R>(test: Effect.Effect<A, E, R>) =>
-  Effect.forEach(NAMES, (name) => insertMember(name)).pipe(
-    Effect.andThen(test),
-    Effect.provide(TestLayer),
-  );
-
-const askSupporters = <A, E, R>(
-  what: (supporters: Supporters["Service"]) => Effect.Effect<A, E, R>,
-) =>
-  Supporters.use((supporters) =>
-    Effect.map(asRequest(what(supporters)), ({ answer }) => answer),
-  );
 const connect = (name: string) =>
   askSupporters((supporters) =>
     supporters.connect(accountIdOf(name), { userId: "u1", tier: "supporter" }),
@@ -63,9 +47,13 @@ const patreons = Effect.gen(function* () {
 it.effect("a Patreon never gets on more than two profiles", () =>
   Effect.gen(function* () {
     yield* makeSlow("supporters");
-    const answers = yield* Effect.forEach(NAMES, connect, {
-      concurrency: "unbounded",
-    });
+    const answers = yield* Effect.forEach(
+      ["Alice", "Bob", "Carol", "Dan"],
+      connect,
+      {
+        concurrency: "unbounded",
+      },
+    );
     assert.lengthOf(yield* patreons, 2);
     assert.lengthOf(
       answers.filter(({ replaceOneOf }) => replaceOneOf === null),

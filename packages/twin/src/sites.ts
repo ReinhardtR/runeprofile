@@ -41,7 +41,7 @@ export interface Reply {
   readonly after?: Duration.Input;
 }
 
-export interface Question extends Omit<Call, "status"> {
+interface Question extends Omit<Call, "status"> {
   readonly path: string;
   readonly query: URLSearchParams;
   /** How often this address was asked something, this time included. */
@@ -56,6 +56,9 @@ export const PATREON = {
   supporterTier: "30399865",
   clanTier: "30399869",
 };
+
+/** Whose Patreon it is in the scenarios. */
+export const PATRON_ID = "twin-patron";
 
 /** A patron like Patreon describes one. */
 export const patron = (userId: string, tiers: ReadonlyArray<string>) => ({

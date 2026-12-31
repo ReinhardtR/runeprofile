@@ -36,7 +36,7 @@ export const storedTotalsOf = (player: {
 });
 
 /** How much was gained on a day. Days without gains are left out. */
-export type Gain = readonly [day: number, amount: number];
+type Gain = readonly [day: number, amount: number];
 
 export interface MetricProgress {
   readonly name: string;

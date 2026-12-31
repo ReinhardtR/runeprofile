@@ -101,7 +101,7 @@ const removeTypeFromList = (
     : { settings: withFilters(settings, { types }) };
 };
 
-export type FilterKind = "all" | "list" | "threshold";
+type FilterKind = "all" | "list" | "threshold";
 
 /** Null when there is nothing to remove. */
 export const removeFilter = (

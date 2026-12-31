@@ -37,9 +37,7 @@ const typeOf = (columns: Values): QuestType => {
 };
 
 /** Gives the problem when a quest has something we don't know. */
-export const toQuests = (
-  rows: ReadonlyArray<Row>,
-): ReadonlyArray<Quest> | string => {
+const toQuests = (rows: ReadonlyArray<Row>): ReadonlyArray<Quest> | string => {
   const points = ({ columns }: Row) => numberAt(columns, POINTS_COLUMN) ?? 0;
   const quests: Array<Quest> = [];
   for (const row of rows) {

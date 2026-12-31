@@ -36,8 +36,6 @@ export const countObtained = (items: SavedItems) => {
   return COLLECTION_LOG_ITEM_IDS.filter((id) => quantityOf(id) > 0).length;
 };
 
-/* ---------- for the plugin ---------- */
-
 /**
  * As a player types it in the chat: without capitals, accents, apostrophes or
  * other punctuation.
@@ -73,8 +71,6 @@ export const fillPage = (
     logCounters: countersOf({ counters: getLogCounters(page) }, records),
   };
 };
-
-/* ---------- for the public API ---------- */
 
 /** Finds a tab or a page of one. */
 export const findByName = <A extends { readonly name: string }>(

@@ -38,12 +38,12 @@ export const OUR_ITEMS: ReadonlyMap<number, number> = new Map(
   [...REAL_ITEMS].map(([ours, real]) => [real, ours]),
 );
 
-export interface CachedItem {
+interface CachedItem {
   readonly id: number;
   readonly name: string | undefined;
 }
 
-export interface CachedPage {
+interface CachedPage {
   readonly id: number;
   readonly name: string;
   readonly items: ReadonlyArray<CachedItem>;

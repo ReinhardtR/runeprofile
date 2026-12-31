@@ -1,44 +1,26 @@
-import { afterAll, assert, beforeAll, describe, it, vi } from "vitest";
+import { assert, describe, it, vi } from "vitest";
 
-import * as App from "../app.ts";
 import {
-  envOf,
-  signLikeDiscord,
-  standIn,
-} from "../recordings/testing/world.ts";
+  type Init,
+  NO_DATABASE,
+  startApi,
+} from "../recordings/testing/whole-api.ts";
+import { signLikeDiscord } from "../recordings/testing/world.ts";
 
-/** Nothing listens there. */
-const NO_DATABASE = "postgresql://nobody@127.0.0.1:1/none";
+const ask = startApi(NO_DATABASE);
 
-beforeAll(standIn);
-afterAll(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
-
-const send = async (init: RequestInit) => {
+const send = async (init: Init) => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
   log.mockClear();
-  const response = await App.make(envOf(NO_DATABASE)).fetch(
-    new Request("https://api.runeprofile.com/discord", init) as Request<
-      unknown,
-      IncomingRequestCfProperties
-    >,
-    { waitUntil: () => {} },
-  );
-  return {
-    status: response.status,
-    text: await response.text(),
-    line: log.mock.calls[0]?.[0],
-  };
+  const { status, text } = await ask("/discord", init);
+  return { status, text, line: log.mock.calls[0]?.[0] };
 };
 
-const signed = (body: string, seconds?: number) => ({
+const signed = (body: string) => ({
   method: "POST",
   body,
-  headers: signLikeDiscord(body, seconds),
+  headers: signLikeDiscord(body),
 });
 const PING = JSON.stringify({ type: 1 });
 
@@ -102,7 +84,7 @@ describe("a command", () => {
         method: "POST",
         body,
         duplex: "half",
-      } as RequestInit);
+      });
       assert.strictEqual(status, 413);
       assert.deepStrictEqual(JSON.parse(text), {
         code: "RequestTooLarge",

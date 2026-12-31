@@ -7,35 +7,21 @@ import type { Cosmetics, SupportTier } from "@runeprofile/domain/perks";
 
 import { Clans } from "../clans/clans.ts";
 import { Profiles } from "../profiles/profiles.ts";
-import { asRequest } from "../testing/request.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf } from "../testing/rows.ts";
+import {
+  type Name,
+  askSupporters,
+  withPlayers,
+} from "../testing/supporters.ts";
 import { tagOf } from "../testing/tag-of.ts";
 import {
   TIER,
-  TestLayer,
   World,
   patreonMember as member,
   whenAsked,
 } from "../testing/world.ts";
 import { Patreon } from "./patreon.ts";
 import { Supporters } from "./supporters.ts";
-
-const NAMES = ["Alice", "Bob", "Carol", "Dan"] as const;
-type Name = (typeof NAMES)[number];
-
-const withPlayers = <A, E, R>(test: Effect.Effect<A, E, R>) =>
-  Effect.forEach(NAMES, (name) => insertMember(name)).pipe(
-    Effect.andThen(test),
-    Effect.provide(TestLayer),
-  );
-
-/** Does it like a request does, with the work after it. */
-const askSupporters = <A, E, R>(
-  what: (supporters: Supporters["Service"]) => Effect.Effect<A, E, R>,
-) =>
-  Supporters.use((supporters) =>
-    Effect.map(asRequest(what(supporters)), ({ answer }) => answer),
-  );
 
 const support = (name: Name, columns: object) =>
   insert("supporters", { accountId: accountIdOf(name), ...columns });

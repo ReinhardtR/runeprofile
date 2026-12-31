@@ -69,7 +69,7 @@ const findNormals = ({ vertices, faceCount, corners, kinds }: Model) => {
   return { faces, sums };
 };
 
-export interface Lamp {
+interface Lamp {
   readonly ambient: number;
   readonly contrast: number;
 }
@@ -93,7 +93,7 @@ const lightModel = (model: Model, { ambient, contrast }: Lamp) => {
   };
 };
 
-export interface Pose {
+interface Pose {
   readonly xAngle: number;
   readonly yAngle: number;
   readonly zAngle: number;

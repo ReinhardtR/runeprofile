@@ -4,7 +4,7 @@ import { at } from "./ints.ts";
 const brighten = (part: number, brightness: number) =>
   Math.trunc((part / 256) ** brightness * 256);
 
-export const withBrightness = (rgb: number, brightness: number): number =>
+const withBrightness = (rgb: number, brightness: number): number =>
   (brighten(rgb >> 16, brightness) << 16) |
   (brighten((rgb >> 8) & 255, brightness) << 8) |
   brighten(rgb & 255, brightness);

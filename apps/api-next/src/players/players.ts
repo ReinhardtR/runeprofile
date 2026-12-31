@@ -12,7 +12,7 @@ import { runInBackground } from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
-import { progressKey } from "../syncs/progress-cache.ts";
+import { forgetProgress } from "../syncs/progress-cache.ts";
 import * as PlayersSql from "./players-sql.ts";
 
 export interface LockedPlayer extends PlayersSql.LockedRow {
@@ -111,10 +111,7 @@ export class Players extends Context.Service<
           message: "Removing models failed",
         });
         yield* removeClanImages(bucket, images);
-        yield* runInBackground(
-          "Forgetting progress",
-          kv.remove(progressKey(id)),
-        );
+        yield* runInBackground("Forgetting progress", forgetProgress(kv, id));
       });
 
       return Players.of({

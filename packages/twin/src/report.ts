@@ -4,7 +4,7 @@ import { reasonFor } from "./accepted.ts";
 import { IGNORED_COLUMNS, IGNORED_TABLES } from "./differences.ts";
 import type { Visit } from "./twin.ts";
 
-export interface Played {
+interface Played {
   readonly scenario: string;
   readonly visits: ReadonlyArray<Visit>;
   /** Why it couldn't go on. */

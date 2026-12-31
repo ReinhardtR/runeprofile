@@ -2,8 +2,7 @@ import { Config, Context, Effect, Layer, Option, Redacted } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import { runInBackground } from "../platform/background.ts";
-
-const SITE = "https://runeprofile.com";
+import { SITE } from "../platform/site.ts";
 
 /**
  * The images of players that show when someone shares a link. The website

@@ -144,7 +144,7 @@ const uploadAtlas = Effect.fn("uploadAtlas")(function* (icons: Icons) {
   );
 });
 
-export interface SyncOptions {
+interface SyncOptions {
   readonly isForced: boolean;
   /** Drawn from the latest cache when there is neither a folder nor a cache. */
   readonly iconsFolder: Option.Option<string>;

@@ -7,6 +7,8 @@ import {
 } from "@runeprofile/runescape/collection-log";
 import { getCombatAchievementTaskByIndex } from "@runeprofile/runescape/combat-achievements";
 
+import { profileUrl } from "../platform/site.ts";
+
 export const itemLabelOf = (itemId: number) =>
   droppedItemNameOf(itemId) ?? `Unknown Item (${itemId})`;
 
@@ -56,4 +58,4 @@ const searchOf = Activity.match({
 
 /** The part of the player's profile that shows it. */
 export const linkTo = (username: string, activity: Activity) =>
-  `https://runeprofile.com/${encodeURIComponent(username)}${searchOf(activity)}`;
+  `${profileUrl(username)}${searchOf(activity)}`;

@@ -10,7 +10,7 @@ export interface PageQuery {
   readonly limit: number;
 }
 
-export interface PageRequest<Cursor> {
+interface PageRequest<Cursor> {
   readonly cursor: Cursor | null;
   readonly direction: Direction;
   readonly limit: number;

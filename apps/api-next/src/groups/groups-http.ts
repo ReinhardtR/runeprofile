@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { dropNameField } from "@runeprofile/domain/activity-names";
+import { withDropName } from "@runeprofile/domain/activity-names";
 import { itemNameOf } from "@runeprofile/domain/item-names";
 import { itemsOf } from "@runeprofile/domain/player-state";
 
@@ -44,8 +44,7 @@ export const GroupsHttp = HttpApiBuilder.group(
           ...counts,
           activities: rows.map(({ activity, ...row }) => ({
             ...row,
-            ...activity,
-            ...dropNameField(activity),
+            ...withDropName(activity),
           })),
         };
       }),

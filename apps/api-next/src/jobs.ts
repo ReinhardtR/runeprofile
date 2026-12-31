@@ -7,7 +7,7 @@ import { Names } from "./names/names.ts";
 import { Sessions } from "./sessions/sessions.ts";
 import { Supporters } from "./supporters/supporters.ts";
 
-export interface Job<Services> {
+interface Job<Services> {
   /** For the logs. */
   readonly what: string;
   readonly run: Effect.Effect<unknown, never, Services>;

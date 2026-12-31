@@ -1,7 +1,8 @@
 import { Clock, DateTime, Effect, Layer, Ref } from "effect";
 import { HttpClient } from "effect/http";
 
-import { NewIds, differences } from "./differences.ts";
+import { differences } from "./differences.ts";
+import { NewIds } from "./new-ids.ts";
 import type { Answer, Happened, Request } from "./side.ts";
 import { parseText } from "./sites.ts";
 import { NOTHING, type Path, Twin, type Visit, visitor } from "./twin.ts";

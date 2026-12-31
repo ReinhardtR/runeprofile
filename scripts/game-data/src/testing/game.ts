@@ -46,7 +46,7 @@ export const plainItem: Item = {
   placeholderTemplate: -1,
 };
 
-export const makeItem = (item: Partial<CacheItem>): CacheItem => ({
+const makeItem = (item: Partial<CacheItem>): CacheItem => ({
   ...plainItem,
   isTradeable: true,
   wearpos1: -1,

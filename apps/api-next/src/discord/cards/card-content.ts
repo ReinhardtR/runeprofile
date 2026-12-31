@@ -37,7 +37,7 @@ export interface Theme {
   readonly sheen?: string;
 }
 
-export interface CardContent {
+interface CardContent {
   readonly theme: Theme;
   /** What the player did, for those who can't see the card. */
   readonly verb: string;

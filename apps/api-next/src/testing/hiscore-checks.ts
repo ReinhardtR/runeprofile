@@ -141,7 +141,7 @@ export const openProfile = Effect.fnUntraced(function* (username: string) {
   yield* asRequest(hiscoreChecks.request(username));
 });
 
-export interface CheckRow {
+interface CheckRow {
   readonly username: string;
   /** Null when they have no turn. */
   readonly daysUntilNext: number | null;
@@ -154,7 +154,7 @@ export interface CheckRow {
   readonly hasGained: boolean;
 }
 
-export const checkRows = Effect.gen(function* () {
+const checkRows = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   return yield* sql<CheckRow>`
     select

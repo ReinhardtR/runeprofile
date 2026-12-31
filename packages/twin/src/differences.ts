@@ -1,6 +1,7 @@
 import { Array, Order, Predicate, Record } from "effect";
 
 import type { Change } from "./copies.ts";
+import { type NewIds, idsIn, withoutIds } from "./new-ids.ts";
 import type { Answer, Happened } from "./side.ts";
 import { hashOf, parseText } from "./sites.ts";
 
@@ -43,46 +44,6 @@ const show = (value: unknown) => {
   const text = canonical(value);
   return text.length > 160 ? `${text.slice(0, 160)}…` : text;
 };
-
-/* ---------- new ids ---------- */
-
-/** What the worker and the database make instead of random ids. */
-const NEW_ID = /7e57[0-9a-f]{4}/g;
-const idsIn = (text: string): ReadonlyArray<string> => text.match(NEW_ID) ?? [];
-const withoutIds = (text: string) => text.replaceAll(NEW_ID, "<new>");
-
-/** Which new id of one side is which of the other. Each belongs to one. */
-export class NewIds {
-  readonly #after = new Map<string, string>();
-  readonly #before = new Map<string, string>();
-
-  #canBe(before: string, after: string) {
-    return (
-      (this.#after.get(before) ?? after) === after &&
-      (this.#before.get(after) ?? before) === before
-    );
-  }
-
-  fits(before: string, after: string) {
-    const theirs = idsIn(after);
-    return idsIn(before).every((id, i) => this.#canBe(id, theirs[i] ?? ""));
-  }
-
-  /** Whether the texts say the same. Remembers which ids go together. */
-  areSame(before: string, after: string) {
-    if (withoutIds(before) !== withoutIds(after)) return false;
-    const theirs = idsIn(after);
-    return idsIn(before).every((id, i) => {
-      const other = theirs[i] ?? "";
-      if (!this.#canBe(id, other)) return false;
-      this.#after.set(id, other);
-      this.#before.set(other, id);
-      return true;
-    });
-  }
-}
-
-/* ---------- values ---------- */
 
 /** Where two values aren't the same. The order of keys means nothing in JSON. */
 const compare = (
@@ -140,8 +101,6 @@ const compare = (
   }
   return [`${path}: ${show(before)} -> ${show(after)}`];
 };
-
-/* ---------- things with a name ---------- */
 
 /** A row, a key in storage, or a place that is called. */
 interface Thing {

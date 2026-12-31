@@ -297,7 +297,7 @@ const keys = Effect.gen(function* () {
   }
 });
 
-/* ---------- strange questions ---------- */
+/* ---------- strange requests ---------- */
 
 const strange = Effect.gen(function* () {
   const twin = yield* Twin;
@@ -386,7 +386,7 @@ const strange = Effect.gen(function* () {
   ]) {
     for (const query of queries) {
       yield* twin.get(
-        `strange question, ${feed.split("/")[1]} feed`,
+        `strange request, ${feed.split("/")[1]} feed`,
         `${feed}?${query}`,
       );
     }
@@ -415,7 +415,7 @@ const strange = Effect.gen(function* () {
     `/v1/groups/${"g".repeat(100)}`,
     `/v1/groups/${"g".repeat(101)}`,
   ]) {
-    yield* twin.get("strange question", path);
+    yield* twin.get("strange request", path);
   }
 
   for (const method of ["HEAD", "OPTIONS", "POST", "DELETE"]) {
@@ -523,6 +523,6 @@ export const reads: Area = {
   "what is the same for everyone": theRest,
   models,
   "API keys": keys,
-  "strange questions": strange,
+  "strange requests": strange,
   hiscores,
 };

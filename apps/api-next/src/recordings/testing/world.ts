@@ -227,17 +227,17 @@ const limiter = (name: string) => ({
 const discordKeys = generateKeyPairSync("ed25519");
 
 /** The headers Discord sends along with a command. */
-export const signLikeDiscord = (
-  body: string,
-  seconds = Math.floor(NOW.getTime() / 1000),
-) => ({
-  "x-signature-timestamp": String(seconds),
-  "x-signature-ed25519": sign(
-    null,
-    Buffer.from(`${seconds}${body}`),
-    discordKeys.privateKey,
-  ).toString("hex"),
-});
+export const signLikeDiscord = (body: string) => {
+  const seconds = Math.floor(NOW.getTime() / 1000);
+  return {
+    "x-signature-timestamp": String(seconds),
+    "x-signature-ed25519": sign(
+      null,
+      Buffer.from(`${seconds}${body}`),
+      discordKeys.privateKey,
+    ).toString("hex"),
+  };
+};
 
 const PATREON_WEBHOOK_SECRET = "webhook-secret";
 
@@ -305,7 +305,6 @@ export const standIn = () => {
       },
     }),
   });
-  vi.stubGlobal("fetch", callElsewhere);
   vi.spyOn(crypto, "randomUUID").mockImplementation(() =>
     uuid(900 + ++world.ids),
   );

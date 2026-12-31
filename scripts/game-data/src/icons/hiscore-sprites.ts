@@ -4,7 +4,7 @@ import { GameCache } from "../cache/game-cache.ts";
 import { asSourceError } from "../platform/source-error.ts";
 
 /** What isn't a boss. The game doesn't have a list of these. */
-export const OTHER_SPRITES: ReadonlyArray<readonly [string, number]> = [
+const OTHER_SPRITES: ReadonlyArray<readonly [string, number]> = [
   ["Overall", 222],
   ["Attack", 197],
   ["Defence", 199],

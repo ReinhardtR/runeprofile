@@ -14,7 +14,7 @@ import {
 import {
   ClanInfo,
   CollectionLogCount,
-} from "../profiles/public-accounts-api.ts";
+} from "../profiles/public-account-schemas.ts";
 import { Timestamp } from "../public/documentation.ts";
 import { BadRequest, NotFound, withCode } from "../public/errors.ts";
 

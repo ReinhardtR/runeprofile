@@ -5,7 +5,7 @@ import { AccountId } from "@runeprofile/domain/account";
 
 const Numbers = Schema.Array(Schema.Finite);
 
-const Month = Schema.Struct({
+export const Month = Schema.Struct({
   month: Schema.String,
   days: Numbers,
   metrics: Numbers,

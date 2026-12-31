@@ -52,13 +52,13 @@ const namesIn = (values: Values) =>
 
 const withoutApostrophes = (name: string) => name.replaceAll("'", "");
 
-export const sortBosses = (names: Iterable<string>): ReadonlyArray<string> =>
+const sortBosses = (names: Iterable<string>): ReadonlyArray<string> =>
   [...names].sort((a, b) =>
     withoutApostrophes(a).localeCompare(withoutApostrophes(b), "en"),
   );
 
 /** The variables that hold which tasks are done, in the order of their name. */
-export const completionVarps = (
+const completionVarps = (
   names: ReadonlyMap<number, string>,
 ): ReadonlyArray<number> | string => {
   const found = [...names]

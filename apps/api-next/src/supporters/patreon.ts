@@ -23,6 +23,13 @@ import { PatreonError } from "@runeprofile/contract/site/errors";
 import type { SupportTier } from "@runeprofile/domain/perks";
 
 import { Kv, type KvError } from "../platform/kv.ts";
+import {
+  Campaign,
+  EventBody,
+  Identity,
+  Members,
+  tierIdsOf,
+} from "./patreon-answers.ts";
 import * as PatreonSettings from "./patreon-settings.ts";
 
 const LOGIN_PAGE = "https://www.patreon.com/oauth2/authorize";
@@ -34,67 +41,6 @@ const CREATOR_TOKEN_KEY = "patreon:creator-refresh-token";
 const TIME_LIMIT = "10 seconds";
 /** Ten times what a page of 500 members is. */
 const MAX_ANSWER_SIZE = ByteSize.mebibytes(5);
-
-const maybe = <S extends Schema.Top>(schema: S) =>
-  Schema.optional(Schema.NullOr(schema));
-
-const Reference = Schema.Struct({ id: Schema.String });
-
-const Member = Schema.Struct({
-  attributes: maybe(
-    Schema.Struct({
-      full_name: maybe(Schema.String),
-      pledge_relationship_start: maybe(Schema.String),
-    }),
-  ),
-  relationships: Schema.Struct({
-    currently_entitled_tiers: Schema.Struct({ data: Schema.Array(Reference) }),
-    // Null when they deleted their Patreon account.
-    user: Schema.optional(Schema.Struct({ data: maybe(Reference) })),
-  }),
-});
-interface Member extends Schema.Schema.Type<typeof Member> {}
-
-const Identity = Schema.Struct({
-  data: Schema.Struct({
-    ...Reference.fields,
-    relationships: maybe(
-      Schema.Struct({
-        memberships: maybe(Schema.Struct({ data: Schema.Array(Reference) })),
-      }),
-    ),
-  }),
-  included: Schema.optional(
-    Schema.Array(
-      Schema.Union([
-        Schema.Struct({ type: Schema.Literal("member"), ...Member.fields }),
-        // Or one that we can't read.
-        Schema.Struct({ type: Schema.String }),
-      ]),
-    ),
-  ),
-});
-
-const Campaign = Schema.Struct({
-  data: Schema.Struct({
-    relationships: Schema.Struct({
-      tiers: Schema.Struct({ data: Schema.Array(Reference) }),
-    }),
-  }),
-});
-
-const Members = Schema.Struct({
-  data: Schema.Array(Schema.Struct({ ...Reference.fields, ...Member.fields })),
-  meta: Schema.Struct({
-    pagination: Schema.Struct({
-      cursors: maybe(Schema.Struct({ next: maybe(Schema.String) })),
-      /** Of all pages. Without it, we can't know if someone was left out. */
-      total: Schema.Finite,
-    }),
-  }),
-});
-
-const EventBody = Schema.fromJsonString(Schema.Struct({ data: Member }));
 
 /** Someone on Patreon, and what they support us with right now. */
 export interface Patron {
@@ -110,9 +56,6 @@ export interface PatreonEvent extends Patron {
   /** When they began to pay, if Patreon says so. Another one after a break. */
   readonly memberSince: string | null;
 }
-
-const tierIdsOf = (member: Member) =>
-  member.relationships.currently_entitled_tiers.data.map(({ id }) => id);
 
 class TooLarge extends Schema.TaggedError<TooLarge>()("TooLarge", {}) {}
 

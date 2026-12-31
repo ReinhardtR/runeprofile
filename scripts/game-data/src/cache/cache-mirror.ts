@@ -8,7 +8,7 @@ const Commit = Schema.Struct({
   commit: Schema.Struct({ message: Schema.String }),
 });
 
-export interface MirrorCommit {
+interface MirrorCommit {
   readonly sha: string;
   readonly message: string;
 }

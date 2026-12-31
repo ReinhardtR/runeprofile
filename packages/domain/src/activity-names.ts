@@ -55,11 +55,13 @@ export const namesInActivity: (activity: Activity) => Record<string, string> =
     maxed: noNames,
   });
 
-/**
- * The name of an item that dropped, for next to an activity. The website knows
- * all other names itself.
- */
-export const dropNameField = (activity: Activity): { itemName?: string } =>
+/** With the name of what dropped. The website knows all other names itself. */
+export const withDropName = (
+  activity: Activity,
+): Activity & { readonly itemName?: string } =>
   activity.type === "valuable_drop"
-    ? itemNameField(droppedItemNameOf(activity.data.itemId))
-    : {};
+    ? {
+        ...activity,
+        ...itemNameField(droppedItemNameOf(activity.data.itemId)),
+      }
+    : activity;

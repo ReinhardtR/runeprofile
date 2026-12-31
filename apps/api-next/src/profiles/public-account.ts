@@ -34,7 +34,7 @@ import {
 import { publicLogOf } from "./collection-log.ts";
 import { combatAccountOf } from "./profile.ts";
 import type { PlayerRow } from "./profiles-sql.ts";
-import type { AccountSummary, FullProfile } from "./public-accounts-api.ts";
+import type { AccountSummary, FullProfile } from "./public-account-schemas.ts";
 
 /** What players saved, as the public API gives it: with all they don't have. */
 

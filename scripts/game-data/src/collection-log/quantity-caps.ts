@@ -4,7 +4,7 @@ import {
   MAX_COLLECTION_LOG_QUANTITY,
 } from "@runeprofile/runescape";
 
-export interface ItemCount {
+interface ItemCount {
   readonly item: number;
   readonly holders: number;
   readonly max_quantity: number;
@@ -15,7 +15,7 @@ export interface ItemCount {
 const MIN_ACCOUNTS_ABOVE_DEFAULT_CAP = 2;
 const MIN_HOLDERS_FOR_COUNT_ONCE = 100;
 
-export interface Caps {
+interface Caps {
   readonly uncapped: ReadonlyArray<number>;
   readonly countOnce: ReadonlyArray<number>;
 }

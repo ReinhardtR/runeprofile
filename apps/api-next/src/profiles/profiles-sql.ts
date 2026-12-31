@@ -10,6 +10,7 @@ import { PerksOfSupport } from "@runeprofile/domain/perks";
 import { SavedXp } from "@runeprofile/domain/player-state";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
+import { Month } from "../history/history-sql.ts";
 import { support } from "../supporters/supporters-sql.ts";
 import { SavedClan, SavedItems, savedClan, savedItems } from "./player-sql.ts";
 
@@ -61,14 +62,7 @@ const ProgressRow = Schema.Struct({
   killCounts: Schema.NullOr(BossRecords.fields.killCounts),
   highestKillCounts: Schema.NullOr(BossRecords.fields.killCounts),
   items: SavedItems,
-  months: Schema.Array(
-    Schema.Struct({
-      month: Schema.String,
-      days: Numbers,
-      metrics: Numbers,
-      totals: Numbers,
-    }),
-  ),
+  months: Schema.Array(Month),
   events: Schema.Array(
     Schema.Struct({ day: Schema.Finite, activity: nullIfInvalid(Activity) }),
   ),

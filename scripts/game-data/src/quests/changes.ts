@@ -50,7 +50,7 @@ export const compareQuests = (
   };
 };
 
-export type QuestChanges = ReturnType<typeof compareQuests>;
+type QuestChanges = ReturnType<typeof compareQuests>;
 
 export const hasChanges = ({ added, changed, removed }: QuestChanges) =>
   added.length + changed.length + removed.length > 0;

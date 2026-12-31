@@ -57,10 +57,6 @@ export const Activity = Schema.Union([
   }),
 ]).pipe(Schema.toTaggedUnion("type"));
 export type Activity = typeof Activity.Type;
-export type ActivityOf<Type extends ActivityType> = Extract<
-  Activity,
-  { readonly type: Type }
->;
 
 export const ActivityType = Schema.Literals(Activity.discriminants);
 export type ActivityType = Activity["type"];

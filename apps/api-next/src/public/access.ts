@@ -9,7 +9,7 @@ import { ApiKeys } from "./api-keys.ts";
 import { RateLimitExceeded, Unauthorized, withCode } from "./errors.ts";
 
 /** None for a request without a key. */
-export class CurrentApiKey extends Context.Service<
+class CurrentApiKey extends Context.Service<
   CurrentApiKey,
   Option.Option<ApiKey>
 >()("runeprofile/public/CurrentApiKey") {}

@@ -4,7 +4,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { CachePolicy } from "@runeprofile/contract/cache-policy";
 import { FileNotFound, withCode } from "@runeprofile/contract/site/errors";
 
-export const ClanImageName = Schema.String.check(
+const ClanImageName = Schema.String.check(
   Schema.isPattern(/^[0-9a-f-]{36}\.(png|jpg)$/),
 );
 
