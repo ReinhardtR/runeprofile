@@ -5,15 +5,15 @@ export const PERKS: Record<
   { readonly label: string; readonly hint: string }
 > = {
   isEarlySupporter: {
-    label: "Early Supporter",
-    hint: "Supporter perks for life, for Ko-fi donors",
+    label: "Early supporter",
+    hint: "For life, for Ko-fi donors",
   },
   hasFreeClanPerks: {
-    label: "Free Clan Perks",
-    hint: "Clan perks without Patreon",
+    label: "Free clan perks",
+    hint: "Without Patreon",
   },
   isClanEditor: {
-    label: "Clan Editor",
-    hint: "Can change their clan's page without being its owner. Still needs clan perks",
+    label: "Clan editor",
+    hint: "Without being the owner",
   },
 };

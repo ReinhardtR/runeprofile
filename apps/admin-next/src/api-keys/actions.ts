@@ -6,6 +6,7 @@ export const ActiveButton = actionButton({
   name: "ActiveButton",
   props: ApiKey,
   variant: "ghost",
+  size: "small",
   label: ({ isActive }) => (isActive ? "Deactivate" : "Activate"),
   fullLabel: ({ isActive, name }) =>
     `${isActive ? "Deactivate" : "Activate"} ${name}`,
@@ -22,6 +23,7 @@ export const TierButton = actionButton({
   name: "TierButton",
   props: ApiKey,
   variant: "ghost",
+  size: "small",
   label: (key) => `Make ${otherTier(key)}`,
   fullLabel: (key) => `Make ${otherTier(key)}: ${key.name}`,
   ask: (key) => ({
@@ -35,7 +37,8 @@ export const TierButton = actionButton({
 export const RemoveKeyButton = actionButton({
   name: "RemoveKeyButton",
   props: ApiKey,
-  variant: "danger",
+  variant: "quietDanger",
+  size: "small",
   label: () => "Delete",
   fullLabel: ({ name }) => `Delete ${name}`,
   ask: ({ name }) => ({

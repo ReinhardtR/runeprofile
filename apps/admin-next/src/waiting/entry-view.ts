@@ -8,7 +8,7 @@ import { SentPageView } from "../clan-pages/sent-page-view.ts";
 import { Person } from "../components/person.ts";
 import { DiscrepancyDecision } from "../discrepancies/discrepancy-decision.ts";
 import { DuplicatesPanel } from "../duplicates/duplicates-panel.ts";
-import { NameClaimView } from "../names/name-claim-view.ts";
+import { NameDecision } from "../names/name-decision.ts";
 import type { Entry } from "./entries.ts";
 import { QUEUES } from "./queues.ts";
 
@@ -34,7 +34,11 @@ const bodyOf = <M>(
 ) => {
   switch (entry.queue) {
     case "names":
-      return NameClaimView(h, { claim: entry.of });
+      return NameDecision(h, {
+        key: "name",
+        props: entry.of,
+        onEmit: { Given: () => undefined },
+      });
     case "clan-pages":
       return SentPageView(h, entry.of);
     case "refused":

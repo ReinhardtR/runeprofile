@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { insertAccount } from "../testing/rows.ts";
+import { accountIdOf, insertAccount } from "../testing/rows.ts";
 import { withWorker } from "../testing/worker.ts";
 
 const LONG_AGO = "2020-01-01 00:00:00";
@@ -36,6 +36,26 @@ describe("the wanted names", () => {
           ],
         );
         assert.strictEqual(claims[0]?.updatedAt, "2026-01-02 03:04:05");
+      }),
+    ),
+  );
+
+  it.live("are checked by the API, for who still waits", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        yield* insertAccount("Wants", { pendingUsername: "Here" });
+        yield* insertAccount("Here");
+        const check = (username: string) =>
+          client.names.check({ payload: { accountId: accountIdOf(username) } });
+        assert.deepStrictEqual(yield* check("Wants"), {
+          hiscores: "unavailable",
+          claimant: { totalLevel: 0, fit: null },
+          holder: { totalLevel: 0, fit: null },
+        });
+        assert.strictEqual(
+          (yield* Effect.flip(check("Here"))).message,
+          "This player doesn't wait for a name anymore.",
+        );
       }),
     ),
   );

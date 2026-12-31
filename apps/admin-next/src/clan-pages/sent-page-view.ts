@@ -94,15 +94,16 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
     warnings.map((warning) =>
       h.p.key(warning).class("text-warning").children(warning),
     ),
-    h.div
-      .class("flex items-center gap-2")
-      .children(
-        status === "pending" &&
-          ApproveButton(h, { key: "approve", props: seen }),
-        status === "blocked"
-          ? UnblockButton(h, { key: "unblock", props: seen })
-          : BlockButton(h, { key: "block", props: { ...seen, status } }),
-      ),
+    h.div.class("flex items-center gap-2").children(
+      status === "pending" &&
+        ApproveButton(h, { key: `approve ${accountId}`, props: seen }),
+      status === "blocked"
+        ? UnblockButton(h, { key: `unblock ${accountId}`, props: seen })
+        : BlockButton(h, {
+            key: `block ${accountId}`,
+            props: { ...seen, status },
+          }),
+    ),
   );
 };
 

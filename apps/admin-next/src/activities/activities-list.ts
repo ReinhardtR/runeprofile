@@ -147,7 +147,7 @@ export const ActivitiesList = Html.component({
               Message.OpenedDialog({ dialog: Dialog.Raw({ activity }) }),
           }),
           RemoveActivityButton(h, {
-            key: "remove",
+            key: `remove ${activity.id}`,
             props: { accountId, activityId: activity.id, about },
             onEmit: { Done: () => Message.Deleted() },
           }),

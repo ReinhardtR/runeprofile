@@ -17,6 +17,8 @@ import {
   skillIcon,
 } from "@runeprofile/ui/sprites";
 
+import diaryIcon from "../../../site/src/assets/icons/achievement-diaries.png";
+import questIcon from "../../../site/src/assets/icons/quest.png";
 import { itemName } from "../items/item-name.ts";
 import type { SavedActivity } from "./activities-api.ts";
 
@@ -43,6 +45,7 @@ const describe = Activity.match({
   }),
   achievement_diary_tier_completed: ({ data }) => ({
     title: `Finished the ${getAchievementDiaryTierName(data.tier) ?? UNKNOWN} diary of ${getAchievementDiaryAreaName(data.areaId) ?? UNKNOWN}`,
+    icon: diaryIcon,
   }),
   combat_achievement_tier_completed: ({ data }) => ({
     title: `Finished every ${tier(data.tierId)} combat task`,
@@ -61,6 +64,7 @@ const describe = Activity.match({
   },
   quest_completed: ({ data }) => ({
     title: `Finished ${getQuestById(data.questId)?.name ?? UNKNOWN}`,
+    icon: questIcon,
   }),
   maxed: () => ({ title: "Maxed", icon: miscIcon("max_cape") }),
   xp_milestone: ({ data }) => ({

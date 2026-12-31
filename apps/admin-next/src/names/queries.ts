@@ -10,4 +10,13 @@ export class ListNameClaims extends UiHttpApi.QueryService<ListNameClaims>()(
   { ...inBrowser, group: "names", endpoint: "list", tags: [NamesTag] },
 ) {}
 
-export const layer = Layer.mergeAll(ListNameClaims.layer, GiveFreeName.layer);
+export class CheckName extends UiHttpApi.QueryService<CheckName>()(
+  "names/CheckName",
+  { ...inBrowser, group: "names", endpoint: "check", tags: [NamesTag] },
+) {}
+
+export const layer = Layer.mergeAll(
+  ListNameClaims.layer,
+  CheckName.layer,
+  GiveFreeName.layer,
+);

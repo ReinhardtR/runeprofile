@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { readFile } from "node:fs/promises";
@@ -27,6 +27,9 @@ const activity = (
 
 const rows = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const now = yield* DateTime.now;
+  const daysAgo = (days: number) =>
+    DateTime.formatIso(DateTime.subtract(now, { days }));
   yield* insert("bans", [
     {
       accountId: idOf("Ex Banned"),
@@ -103,6 +106,11 @@ const rows = Effect.gen(function* () {
     activity(3, IRON, "level_up", { name: "Attack", level: 99 }),
     activity(4, IRON, "level_up", { level: 99, name: "Attack" }),
     activity(5, EXAMPLE, "quest_state_changed", { questId: 1 }),
+    activity(6, OLD, "level_up", { name: "Fishing", level: 82 }, daysAgo(2)),
+    activity(7, OLD, "level_up", { name: "Fishing", level: 82 }, daysAgo(1)),
+    activity(8, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(4)),
+    activity(9, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
+    activity(10, OLD, "new_item_obtained", { itemId: 11920 }, daysAgo(3)),
   ]);
 
   yield* insert("discord_watches", [

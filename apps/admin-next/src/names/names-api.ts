@@ -2,9 +2,11 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { Query } from "effect/ui";
 
+import { NameCheck } from "@runeprofile/contract/admin-rpc";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 
 import { WantedName } from "../accounts/account.ts";
+import { NotDone } from "../api/not-done.ts";
 import { Timestamp } from "../api/timestamp.ts";
 
 export const NamesTag = Query.Tag("names");
@@ -24,5 +26,11 @@ export class NamesApi extends HttpApiGroup.make("names")
   .add(
     /** Free names first, then those of who is gone the longest. */
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(NameClaim) }),
+    /** Whose XP the game's hiscores have for the name that someone wants. */
+    HttpApiEndpoint.post("check", "/check", {
+      payload: Schema.Struct({ accountId: AccountId }),
+      success: NameCheck,
+      error: NotDone,
+    }),
   )
   .prefix("/names") {}

@@ -1,83 +1,152 @@
-import type { Html } from "effect/ui/html";
+import { Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { UiSchema, type View } from "effect/ui";
+import { Html } from "effect/ui/html";
 
+import type { NameCheck } from "@runeprofile/contract/admin-rpc";
 import { boxClass } from "@runeprofile/ui/box";
 import { Facts } from "@runeprofile/ui/facts";
-import { Tag } from "@runeprofile/ui/tag";
+import { withCommas } from "@runeprofile/ui/numbers";
+import { Tag, type TagColor } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
-import type { Holder } from "../accounts/account.ts";
 import { HiscoresLink } from "../components/hiscores-link.ts";
+import { problemOf } from "../components/loaded.ts";
 import { Person } from "../components/person.ts";
-import type { NameClaim } from "./names-api.ts";
+import { daysAgo } from "./days-ago.ts";
+import { NameClaim } from "./names-api.ts";
+import { CheckName } from "./queries.ts";
 import { ClearNameButton, GiveNameButton } from "./wanted-name-actions.ts";
 
-const daysText = (days: number) => `${days} ${days === 1 ? "day" : "days"}`;
+const Message = UiSchema.TaggedEnum({ Given: {} });
 
-const HolderBox = <M>(h: Html.H<M>, holder: Holder | null) =>
-  h.section.class(boxClass, "flex flex-col items-start gap-3").children(
-    h.h3.class("text-title").children("Has the name now"),
-    holder === null
-      ? h.p.key("nobody").class("text-muted-foreground").children("Nobody.")
-      : h.div
-          .key("holder")
-          .class("flex flex-col items-start gap-3")
-          .children(
-            Person(h, holder),
-            Facts(h, [
-              ["Last sync", TimeAgo(h, holder.updatedAt)],
-              [
-                "Plays",
-                holder.isStale
-                  ? Tag(h, `Not for ${daysText(holder.idleDays)}`, "success")
-                  : Tag(h, "Maybe still", "warning"),
-              ],
-            ]),
-          ),
-  );
+const Events = UiSchema.TaggedEnum({ Given: { username: Schema.String } });
+
+const FITS: Record<
+  NonNullable<NameCheck["claimant"]["fit"]>,
+  readonly [text: string, color: TagColor]
+> = {
+  match: ["Match", "success"],
+  close: ["Close, not the same", "warning"],
+  mismatch: ["Don't match", "danger"],
+};
+
+const WITHOUT_FIT = {
+  known: "No XP on them",
+  unknown: "Not on them",
+  unavailable: "Don't answer",
+};
 
 /** Who has a name and who wants it, and the choice between them. */
-export const NameClaimView = <M>(
-  h: Html.H<M>,
-  options: {
-    readonly claim: NameClaim;
-    readonly onGiven?: () => M | undefined;
+export const NameDecision = Html.component({
+  name: "NameDecision",
+  props: NameClaim,
+  model: Schema.Null,
+  message: Message,
+  events: Events,
+  queries: {
+    check: {
+      query: CheckName,
+      args: ({ props: { accountId } }) => ({ payload: { accountId } }),
+    },
   },
-) => {
-  const { accountId, accountType, updatedAt, username, wantedName } =
-    options.claim;
-  const { holder, name } = wantedName;
-  const props = { accountId, username, wantedName };
-  return h.div.class("flex flex-col gap-4.5").children(
-    h.p
-      .class("text-muted-foreground")
-      .children(
-        holder === null
-          ? `${username} synced as ${name}. No other profile has that name, so it can go to them.`
-          : `${username} synced as ${name}, but that name is of another profile. Whoever loses it gets a placeholder until they sync.`,
+}).make({
+  init: () => null,
+  update: {
+    Given: ($) => $.emit(Events.Given({ username: $.props.wantedName.name })),
+  },
+  view: (h) => {
+    const { accountId, updatedAt, username, wantedName } = h.props;
+    const { holder, name } = wantedName;
+    const { check } = h.queries;
+    const props = { accountId, username, wantedName };
+    const problem = problemOf(check);
+
+    const factsOf = (
+      who: "claimant" | "holder",
+      lastSync: View.Input<typeof Message.Type>,
+    ) => {
+      const found = AsyncResult.isSuccess(check) ? check.value : null;
+      const owner = found?.[who] ?? null;
+      const pending = problem === null ? "…" : "Unknown";
+      return Facts(h, [
+        [
+          "Total level",
+          owner === null ? pending : withCommas(owner.totalLevel),
+        ],
+        ["Last sync", lastSync],
+        [
+          "Hiscores",
+          found === null || owner === null
+            ? pending
+            : owner.fit === null
+              ? Tag(h, WITHOUT_FIT[found.hiscores])
+              : Tag(h, ...FITS[owner.fit]),
+        ],
+      ]);
+    };
+
+    return h.div.class("flex flex-col gap-4.5").children(
+      h.p
+        .class("text-muted-foreground")
+        .children(
+          holder === null
+            ? `${username} synced as ${name}. No other profile has that name, so it can go to them.`
+            : `${username} synced as ${name}, but that name is of another profile. Whoever loses it gets a placeholder until they sync.`,
+        ),
+      problem !== null &&
+        h.p
+          .key("problem")
+          .class("text-danger")
+          .attr("role", "alert")
+          .children(`Could not check the hiscores. ${problem}`),
+      h.div.class("grid gap-4.5 md:grid-cols-2").children(
+        h.section.class(boxClass, "flex flex-col items-start gap-3").children(
+          h.h3.class("text-title").children("Has the name now"),
+          holder === null
+            ? h.p
+                .key("nobody")
+                .class("text-muted-foreground")
+                .children("Nobody")
+            : h.div
+                .key("holder")
+                .class("flex flex-col items-start gap-3")
+                .children(
+                  Person(h, holder),
+                  factsOf(
+                    "holder",
+                    holder.idleDays === 0
+                      ? TimeAgo(h, holder.updatedAt)
+                      : daysAgo(holder.idleDays),
+                  ),
+                ),
+        ),
+        h.section
+          .class(boxClass, "flex flex-col items-start gap-3")
+          .children(
+            h.h3.class("text-title").children("Wants it"),
+            Person(h, h.props),
+            factsOf("claimant", TimeAgo(h, updatedAt)),
+          ),
       ),
-    h.div.class("grid gap-4.5 md:grid-cols-2").children(
-      HolderBox(h, holder),
-      h.section.class(boxClass, "flex flex-col items-start gap-3").children(
-        h.h3.class("text-title").children("Wants it"),
-        Person(h, options.claim),
-        Facts(h, [
-          ["Last sync", TimeAgo(h, updatedAt)],
-          ["Type", accountType.name],
-        ]),
+      h.div.class("flex flex-wrap items-center gap-2").children(
+        GiveNameButton(h, {
+          key: "give",
+          props: {
+            ...props,
+            isDoubtful:
+              AsyncResult.isSuccess(check) &&
+              check.value.claimant.fit === "mismatch",
+          },
+          onEmit: { Done: () => Message.Given() },
+        }),
+        ClearNameButton(h, {
+          key: "clear",
+          props,
+          onEmit: { Done: () => undefined },
+        }),
+        h.span.class("ml-auto").children(HiscoresLink(h, name)),
       ),
-    ),
-    h.div.class("flex flex-wrap items-center gap-2").children(
-      GiveNameButton(h, {
-        key: "give",
-        props,
-        onEmit: { Done: () => options.onGiven?.() },
-      }),
-      ClearNameButton(h, {
-        key: "clear",
-        props,
-        onEmit: { Done: () => undefined },
-      }),
-      h.span.class("ml-auto").children(HiscoresLink(h, name)),
-    ),
-  );
-};
+    );
+  },
+});

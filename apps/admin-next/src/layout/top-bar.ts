@@ -80,22 +80,25 @@ export const TopBar = Html.component({
                 "aria-current": isAboutPlayers ? "page" : undefined,
               })
               .children("Players"),
-            MenuButton(h, {
-              key: "tools",
-              props: {
-                label: "Tools",
-                items: Tool.literals.map((value) => ({
-                  value,
-                  label: TOOLS[value],
-                })),
-              },
-              onEmit: {
-                Picked: ({ value }) =>
-                  isTool(value)
-                    ? Message.PickedTool({ tool: value })
-                    : undefined,
-              },
-            }),
+            // The button has room around its label, unlike the links.
+            h.div.class("-ml-4").children(
+              MenuButton(h, {
+                key: "tools",
+                props: {
+                  label: "Tools",
+                  items: Tool.literals.map((value) => ({
+                    value,
+                    label: TOOLS[value],
+                  })),
+                },
+                onEmit: {
+                  Picked: ({ value }) =>
+                    isTool(value)
+                      ? Message.PickedTool({ tool: value })
+                      : undefined,
+                },
+              }),
+            ),
           ),
         h.div.class("ml-auto").children(Search(h, { key: "search" })),
       );

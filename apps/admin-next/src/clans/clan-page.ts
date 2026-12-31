@@ -54,40 +54,43 @@ export const ClanPage = Html.component({
           .children(ExternalIcon(h).class("size-4"), "On the site"),
       ],
       children: [
-        Loaded(h, pages, (pages) => {
+        Loaded(h, AsyncResult.all({ members, pages }), ({ members, pages }) => {
           const sent = pages.filter(isThis);
-          return (
-            sent.length > 0 &&
-            h.div
-              .key("pages")
-              .class("grid items-start gap-4.5 lg:grid-cols-2")
-              .children(sent.map((page) => SentPageBox(h, page)))
-          );
-        }),
-        Loaded(h, members, (members) =>
-          members.length === 0
-            ? Nothing(h, "Nobody here has a profile").key("nobody")
-            : h.table
-                .key("members")
-                .class(tableClass)
-                .children(
-                  h.thead(h.tr(h.th("Player"), h.th("Rank"), h.th("Synced"))),
-                  h.tbody(
-                    members.map((member) =>
-                      h.tr
-                        .key(member.username)
-                        .attr("data-row", "")
-                        .children(
-                          h.td(Person(h, member)),
-                          h.td(member.clanTitle ?? ""),
-                          h.td
-                            .class("text-muted-foreground")
-                            .children(TimeAgo(h, member.updatedAt)),
+          return h.div
+            .key("clan")
+            .class("flex flex-col gap-6")
+            .children(
+              sent.length > 0 &&
+                h.div
+                  .key("pages")
+                  .class("grid items-start gap-4.5 lg:grid-cols-2")
+                  .children(sent.map((page) => SentPageBox(h, page))),
+              members.length === 0
+                ? Nothing(h, "Nobody here has a profile").key("nobody")
+                : h.table
+                    .key("members")
+                    .class(tableClass)
+                    .children(
+                      h.thead(
+                        h.tr(h.th("Player"), h.th("Rank"), h.th("Synced")),
+                      ),
+                      h.tbody(
+                        members.map((member) =>
+                          h.tr
+                            .key(member.username)
+                            .attr("data-row", "")
+                            .children(
+                              h.td(Person(h, member)),
+                              h.td(member.clanTitle ?? ""),
+                              h.td
+                                .class("text-muted-foreground")
+                                .children(TimeAgo(h, member.updatedAt)),
+                            ),
                         ),
+                      ),
                     ),
-                  ),
-                ),
-        ),
+            );
+        }),
       ],
     });
   },

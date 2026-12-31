@@ -29,7 +29,7 @@ export const BanRow = <M>(h: Html.H<M>, ban: Ban) => {
     ],
     actions: [
       UnbanButton(h, {
-        key: "unban",
+        key: `unban ${accountId}`,
         props: { accountId, username, hasProfile },
       }),
     ],

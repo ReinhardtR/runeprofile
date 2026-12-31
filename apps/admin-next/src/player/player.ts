@@ -29,7 +29,7 @@ import { ListPossibleDuplicates } from "../duplicates/queries.ts";
 import { ItemsList } from "../items/items-list.ts";
 import { NewestItems } from "../items/newest-items.ts";
 import { ListItems } from "../items/queries.ts";
-import { NameClaimView } from "../names/name-claim-view.ts";
+import { NameDecision } from "../names/name-decision.ts";
 import { AppRoute, PlayerRoute } from "../routes.ts";
 import { PlayerClan } from "./player-clan.ts";
 import { PlayerHistory } from "./player-history.ts";
@@ -226,9 +226,16 @@ export const Player = Html.component({
               .class("flex flex-col gap-3 border-b pb-4.5")
               .children(
                 h.h2.class("text-title").children(`Who is ${wantedName.name}?`),
-                NameClaimView(h, {
-                  claim: { ...account, accountId: id, wantedName },
-                  onGiven: () => Message.Renamed({ username: wantedName.name }),
+                NameDecision(h, {
+                  key: "name",
+                  props: {
+                    accountId: id,
+                    username,
+                    accountType,
+                    updatedAt: account.updatedAt,
+                    wantedName,
+                  },
+                  onEmit: { Given: (event) => Message.Renamed(event) },
                 }),
               ),
           search.tab === undefined &&

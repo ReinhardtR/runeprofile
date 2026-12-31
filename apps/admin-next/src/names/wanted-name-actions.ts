@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { ClearName, GiveName } from "../accounts/queries.ts";
 import { actionButton } from "../components/action-button.ts";
+import { daysAgo } from "./days-ago.ts";
 import { grantOf, isFree } from "./give-names.ts";
 import { NameClaim } from "./names-api.ts";
 
@@ -13,18 +14,30 @@ const props = Schema.Struct({
 
 export const GiveNameButton = actionButton({
   name: "GiveNameButton",
-  props,
+  props: Schema.Struct({
+    ...props.fields,
+    /** The hiscores have the XP of someone else for that name. */
+    isDoubtful: Schema.Boolean,
+  }),
   variant: "primary",
   label: ({ username }) => `Give it to ${username}`,
-  ask: ({ username, wantedName }) => {
+  ask: ({ isDoubtful, username, wantedName }) => {
     const { holder, name } = wantedName;
-    return holder === null || isFree(wantedName)
-      ? null
-      : {
+    const isActive = holder !== null && !isFree(wantedName);
+    const reasons = [
+      isDoubtful &&
+        `The hiscores have other XP for ${name} than ${username} has.`,
+      isActive &&
+        `${holder.username} synced ${daysAgo(holder.idleDays)}, so they may still play with it.`,
+      holder !== null && `${holder.username} gets a placeholder name.`,
+    ].filter((reason) => reason !== false);
+    return isDoubtful || isActive
+      ? {
           title: `Give ${name} to ${username}?`,
-          description: `${holder.username} synced ${holder.idleDays} days ago, so they may still play with it. They get a placeholder name.`,
+          description: reasons.join(" "),
           isDangerous: true,
-        };
+        }
+      : null;
   },
   run: (props) => GiveName.make({ payload: grantOf(props) }),
   done: ({ username, wantedName }) => `${username} is ${wantedName.name} now`,

@@ -75,6 +75,7 @@ export const bindingsOf = (
         recorded("updateAccount", api.updateAccount(update)),
       deleteAccount: (id) => recorded("deleteAccount", api.deleteAccount(id)),
       giveName: (grant) => recorded("giveName", api.giveName(grant)),
+      checkName: (id) => recorded("checkName", api.checkName(id)),
     },
     ASSETS: {
       fetch: async (request) =>

@@ -81,10 +81,16 @@ export const ApiKeysPage = Html.component({
                             .children(TimeAgo(h, key.createdAt)),
                           h.td(
                             h.div.class("flex justify-end gap-2").children(
-                              TierButton(h, { key: "tier", props: key }),
-                              ActiveButton(h, { key: "active", props: key }),
+                              TierButton(h, {
+                                key: `tier ${key.id}`,
+                                props: key,
+                              }),
+                              ActiveButton(h, {
+                                key: `active ${key.id}`,
+                                props: key,
+                              }),
                               RemoveKeyButton(h, {
-                                key: "remove",
+                                key: `remove ${key.id}`,
                                 props: key,
                               }),
                             ),

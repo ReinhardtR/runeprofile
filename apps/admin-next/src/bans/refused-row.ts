@@ -33,7 +33,7 @@ export const RefusedRow = <M>(h: Html.H<M>, profile: RefusedProfile) => {
     ],
     actions: [
       RefusedActions(h, {
-        key: "actions",
+        key: `actions ${accountId}`,
         props: { accountId, username, isAllowed },
       }),
     ],
