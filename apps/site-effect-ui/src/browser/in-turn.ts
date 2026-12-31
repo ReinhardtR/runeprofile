@@ -3,7 +3,8 @@ import { Component } from "effect/ui";
 
 let turn = Promise.resolve();
 
-const nextTurn = () =>
+/** Ends in a task of its own, after everyone who asked before. */
+export const nextTurn = () =>
   (turn = turn.then(() => Effect.runPromise(Effect.yieldNow)));
 
 /**

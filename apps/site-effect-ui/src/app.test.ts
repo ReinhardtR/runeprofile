@@ -42,3 +42,12 @@ layer(appAt("/Nobody"), { buildPerTest: true })("an unknown player", (it) => {
     }),
   );
 });
+
+layer(appAt("/%20"), { buildPerTest: true })("a blank name", (it) => {
+  it.effect("is an unknown player too", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+      yield* play.expect(Locator.text("Account not found.")).toExist();
+    }),
+  );
+});

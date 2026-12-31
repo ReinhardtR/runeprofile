@@ -14,7 +14,7 @@ import { Footer } from "../layout/footer.ts";
 import { shareImage, sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
 import { PlayerNotFound } from "../layout/player-not-found.ts";
-import { MAX_USERNAME_LENGTH } from "../profile/queries.ts";
+import { isUsername } from "../profile/queries.ts";
 import { AppRoute, ProgressRoute } from "../routes.ts";
 import { PlayerPortrait } from "../scene/player-portrait.ts";
 import { SupporterName } from "../supporter/supporter-name.ts";
@@ -57,9 +57,7 @@ export const ProgressPage = Html.component({
       query: GetProgress,
       args: ({ props }) => {
         const { username } = props.route.params;
-        return username.length > MAX_USERNAME_LENGTH
-          ? undefined
-          : { params: { username } };
+        return isUsername(username) ? { params: { username } } : undefined;
       },
     },
   },
@@ -127,7 +125,7 @@ export const ProgressPage = Html.component({
     view: (h, model) => {
       const { params, search } = h.props.route;
       const { username } = params;
-      if (username.length > MAX_USERNAME_LENGTH) {
+      if (!isUsername(username)) {
         return PlayerNotFound(h, { username });
       }
       return AsyncResult.builder(h.queries.progress)

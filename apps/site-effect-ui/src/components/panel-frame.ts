@@ -4,6 +4,7 @@ import type { Html } from "effect/ui/html";
 
 import type { PanelTheme } from "@runeprofile/runescape";
 
+import { nextTurn } from "../browser/in-turn.ts";
 import { observeSize } from "../browser/observe.ts";
 import * as Cosmetics from "../supporter/cosmetics.ts";
 
@@ -18,6 +19,8 @@ const DrawFrame = Mount.make(
       const { drawPanelFrame } = yield* Effect.promise(
         () => import("../supporter/panel-frames/draw.ts"),
       );
+      // Drawing them all at once blocks a slow phone for 0.1 s.
+      yield* Effect.promise(nextTurn);
       const widened = yield* Queue.make<void>();
       const drawn = { width: 0, height: 0 };
 

@@ -13,6 +13,8 @@ const element = (id: string) =>
 
 const Main = Layer.effectDiscard(
   Effect.gen(function* () {
+    // Starting the code took long enough on a slow phone.
+    yield* Effect.yieldNow;
     const app = yield* element("app");
     const state = yield* element("state");
     const root = yield* HtmlHydrate.hydrateEffect(

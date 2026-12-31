@@ -15,7 +15,7 @@ import {
   GetHiscores,
   GetProfile,
   ListActivities,
-  MAX_USERNAME_LENGTH,
+  isUsername,
 } from "./queries.ts";
 
 export const ProfilePage = Html.component({
@@ -28,9 +28,7 @@ export const ProfilePage = Html.component({
       query: GetProfile,
       args: ({ props }) => {
         const { username } = props.route.params;
-        return username.length > MAX_USERNAME_LENGTH
-          ? undefined
-          : { params: { username } };
+        return isUsername(username) ? { params: { username } } : undefined;
       },
       // Otherwise every tab the player opens saves the profile in history.
       restore: false,
@@ -55,7 +53,7 @@ export const ProfilePage = Html.component({
     view: (h) => {
       const { params, search } = h.props.route;
       const { username } = params;
-      if (username.length > MAX_USERNAME_LENGTH) {
+      if (!isUsername(username)) {
         return PlayerNotFound(h, { username });
       }
       return AsyncResult.builder(h.queries.profile)
