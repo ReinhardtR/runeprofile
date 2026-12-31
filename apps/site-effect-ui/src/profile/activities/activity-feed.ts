@@ -4,95 +4,16 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { ActivityType } from "@runeprofile/domain/activity";
-import {
-  MAX_SKILL_XP,
-  getAchievementDiaryAreaName,
-  getAchievementDiaryTierName,
-  getCombatAchievementTaskByIndex,
-  getKcBossName,
-  getQuestById,
-} from "@runeprofile/runescape";
 
-import {
-  ActivityPicture,
-  itemName,
-  tierName,
-} from "../../activities/activity-picture.ts";
-import { Activity } from "../../activities/activity.ts";
-import {
-  type Phrase,
-  PhraseText,
-  linked,
-  thing,
-} from "../../activities/phrases.ts";
+import { ActivityPicture } from "../../activities/activity-picture.ts";
+import { PhraseText } from "../../activities/phrases.ts";
+import { sentenceOf } from "../../activities/sentences.ts";
 import { itemAtlasQuery } from "../../api/item-atlas.ts";
 import { buttonClass } from "../../components/button.ts";
 import { LoaderIcon } from "../../components/icons.ts";
 import { formatRelativeTime } from "../../format/dates.ts";
-import { abbreviated, withCommas } from "../../format/numbers.ts";
 import { ListActivities } from "../queries.ts";
 import { TypeFilter } from "./type-filter.ts";
-
-const GRANDMASTER = 6;
-
-type Sentence = ReadonlyArray<Phrase>;
-
-const sentenceOf = Activity.match({
-  new_item_obtained: ({ data }): Sentence => [
-    "Obtained",
-    linked(itemName(data.itemId)),
-  ],
-  level_up: ({ data: { name, level } }): Sentence => [
-    "Reached level",
-    thing(`${level} in ${name}`),
-  ],
-  xp_milestone: ({ data: { name, xp } }): Sentence => [
-    "Reached",
-    {
-      thing: `${abbreviated(xp)} XP in ${name}`,
-      isMilestone: xp >= MAX_SKILL_XP,
-    },
-  ],
-  kc_milestone: ({ data: { boss, kc } }): Sentence => [
-    kc === 1 ? "Got" : "Reached",
-    thing(
-      `${kc === 1 ? "first" : withCommas(kc)} KC at ${getKcBossName(boss)}`,
-    ),
-  ],
-  achievement_diary_tier_completed: ({ data: { areaId, tier } }): Sentence => {
-    const area = getAchievementDiaryAreaName(areaId) ?? "Unknown";
-    const name = getAchievementDiaryTierName(tier) ?? "Unknown";
-    return ["Completed the", thing(`${name} diary in ${area}`)];
-  },
-  combat_achievement_tier_completed: (): Sentence | undefined => undefined,
-  combat_achievement_tier_reached: ({ data: { tierId } }): Sentence => [
-    "Reached the",
-    {
-      thing: `${tierName(tierId)} Combat Achievement Tier`,
-      isMilestone: tierId === GRANDMASTER,
-    },
-  ],
-  combat_achievement_task_completed: ({ data: { taskIndex } }): Sentence => [
-    "Completed",
-    thing(getCombatAchievementTaskByIndex(taskIndex)?.name ?? "Unknown Task"),
-  ],
-  quest_completed: ({ data: { questId } }): Sentence => {
-    const quest = getQuestById(questId);
-    return ["Completed", quest ? linked(quest.name) : thing("Unknown")];
-  },
-  maxed: (): Sentence => [{ thing: "Maxed", isMilestone: true }, "all skills."],
-  pet_obtained: ({ data: { itemId, count } }): Sentence => [
-    count > 1 ? "Received a duplicate pet" : "Received a new pet",
-    linked(itemName(itemId)),
-    ...(count > 1 ? [thing(`(x${count})`)] : []),
-  ],
-  valuable_drop: ({ data: { value }, itemName }): Sentence => [
-    "Received",
-    itemName ? linked(itemName) : "a valuable drop",
-    "worth",
-    thing(`${withCommas(value)} gp`),
-  ],
-});
 
 const ROW =
   "mt-3 flex min-h-16 flex-row items-center gap-x-2 rounded-md border bg-card px-4 py-2.5";

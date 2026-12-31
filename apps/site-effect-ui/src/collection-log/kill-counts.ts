@@ -3,8 +3,8 @@ import type { Html } from "effect/ui/html";
 import type { KillCount } from "@runeprofile/domain/boss-records";
 import type { CollectionLogPage } from "@runeprofile/runescape";
 
-import { withCommas } from "../../format/numbers.ts";
-import type { Hiscores } from "../queries.ts";
+import { withCommas } from "../format/numbers.ts";
+import type { Hiscores } from "../profile/queries.ts";
 
 export interface PageKillCount {
   readonly label: string;

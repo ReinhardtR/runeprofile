@@ -6,8 +6,8 @@ import { Autocomplete, Popover } from "effect/ui/kit";
 import { Profile } from "@runeprofile/contract/site/profiles";
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape";
 
-import { ChevronDownIcon, SearchIcon } from "../../components/icons.ts";
-import { popupBox } from "../../components/popup.ts";
+import { ChevronDownIcon, SearchIcon } from "../components/icons.ts";
+import { popupBox } from "../components/popup.ts";
 import {
   findPage,
   ownedItems,

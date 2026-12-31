@@ -12,7 +12,7 @@ import type { TipParts } from "../components/tips.ts";
 import { AppRoute } from "../routes.ts";
 import { SupporterName } from "../supporter/supporter-name.ts";
 
-export type Entry = (typeof EventLeaderboards.Type)["clog"][number];
+export type Entry = EventLeaderboards["clog"][number];
 
 /** The race to get every item, or the most purples. */
 export interface Board {

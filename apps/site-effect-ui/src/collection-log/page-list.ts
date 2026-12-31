@@ -3,7 +3,7 @@ import { ToggleGroup } from "effect/ui/kit";
 
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape";
 
-import { ScrollArea } from "../../components/scroll-area.ts";
+import { ScrollArea } from "../components/scroll-area.ts";
 import {
   type LogPage,
   type OwnedItems,

@@ -6,12 +6,13 @@ import {
   type KillCounts,
 } from "@runeprofile/runescape";
 
-import type { ItemAtlasResult } from "../../api/item-atlas.ts";
-import { newTab, wikiUrl } from "../../components/external-links.ts";
-import { ItemIcon } from "../../components/item-icon.ts";
-import { ScrollArea } from "../../components/scroll-area.ts";
-import { Tips } from "../../components/tips.ts";
-import { formatRelativeTime } from "../../format/dates.ts";
+import type { ItemAtlasResult } from "../api/item-atlas.ts";
+import { type Detail, DetailList } from "../components/detail-list.ts";
+import { newTab, wikiUrl } from "../components/external-links.ts";
+import { ItemIcon } from "../components/item-icon.ts";
+import { ScrollArea } from "../components/scroll-area.ts";
+import { Tips } from "../components/tips.ts";
+import { formatRelativeTime } from "../format/dates.ts";
 import { DropRates } from "./drop-rates.ts";
 import type { OwnedItem, OwnedItems } from "./owned-items.ts";
 
@@ -34,16 +35,23 @@ const ItemDetails = <M>(
     readonly id: number;
     readonly owned: OwnedItem | undefined;
     readonly killCounts: KillCounts | undefined;
+    readonly shares: ReadonlyArray<Detail> | undefined;
   },
 ) => {
-  const { id, owned, killCounts } = options;
+  const { id, owned, killCounts, shares } = options;
+  const quantity = owned?.quantity ?? 0;
   return h.div(
-    h.p.class("text-sm font-semibold").children(itemName(id)),
+    shares
+      ? DetailList(h, [
+          { label: itemName(id), value: `${quantity}` },
+          ...shares,
+        ])
+      : h.p.class("text-sm font-semibold").children(itemName(id)),
     owned?.obtainedAt &&
       h.p
         .class("mt-1 text-xs text-muted-foreground")
         .children(`Obtained ${formatRelativeTime(owned.obtainedAt)}`),
-    DropRates(h, { itemId: id, quantity: owned?.quantity ?? 0, killCounts }),
+    DropRates(h, { itemId: id, quantity, killCounts }),
   );
 };
 
@@ -55,10 +63,12 @@ export const ItemGrid = <M>(
     readonly owned: OwnedItems;
     readonly atlas: Atlas;
     /** Shows the player's luck next to the drop rates. */
-    readonly killCounts: KillCounts | undefined;
+    readonly killCounts?: KillCounts | undefined;
+    /** Who has how many of an item, in the log of a group. */
+    readonly sharesOf?: (id: number) => ReadonlyArray<Detail> | undefined;
   },
 ) => {
-  const { page, owned, atlas, killCounts } = options;
+  const { page, owned, atlas, killCounts, sharesOf } = options;
   const triggerId = (id: number) => h.id("item", `${id}`);
 
   return Tips(h, {
@@ -97,6 +107,7 @@ export const ItemGrid = <M>(
                 id: shown,
                 owned: owned.get(shown),
                 killCounts,
+                shares: sharesOf?.(shown),
               }),
           ),
         ),

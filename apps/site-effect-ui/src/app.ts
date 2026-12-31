@@ -5,6 +5,11 @@ import { Html } from "effect/ui/html";
 import { AlertBanner } from "./alerts/alert-banner.ts";
 import { SiteClient } from "./api/site-client.ts";
 import { GetClan, GetClanMoments } from "./clan/queries.ts";
+import {
+  GetGroup,
+  GetGroupActivities,
+  GetGroupHiscores,
+} from "./group/queries.ts";
 import { GetEventLeaderboards, GetMetrics } from "./home/queries.ts";
 import { siteHead } from "./layout/head.ts";
 import { PageNotFound } from "./layout/page-not-found.ts";
@@ -33,6 +38,9 @@ const AliasesPage = Component.lazy("AliasesPage", () =>
 const ClanPage = Component.lazy("ClanPage", () =>
   import("./clan/clan-page.ts").then((module) => module.ClanPage),
 );
+const GroupPage = Component.lazy("GroupPage", () =>
+  import("./group/group-page.ts").then((module) => module.GroupPage),
+);
 const TermsPage = Component.lazy("TermsPage", () =>
   import("./legal/terms-page.ts").then((module) => module.TermsPage),
 );
@@ -48,6 +56,9 @@ const pageQueries = Layer.mergeAll(
   GetProfile.layer,
   GetClan.layer,
   GetClanMoments.layer,
+  GetGroup.layer,
+  GetGroupActivities.layer,
+  GetGroupHiscores.layer,
   GetMetrics.layer,
   GetEventLeaderboards.layer,
 ).pipe(Layer.provideMerge(SiteClient.layer));
@@ -78,7 +89,7 @@ export const App = Html.component({
         Customize: () => [],
         CustomizeClan: () => [],
         Clan: (route) => [Router.page(ClanPage, { route })],
-        Group: () => [],
+        Group: (route) => [Router.page(GroupPage, { route })],
         Progress: () => [],
         NotFound: () => [],
       }),
@@ -103,7 +114,8 @@ export const App = Html.component({
           CustomizeClan: () => PageNotFound(h),
           Clan: (route) =>
             ClanPage(h, { key: AppRoute.printPath(route), props: { route } }),
-          Group: () => PageNotFound(h),
+          Group: (route) =>
+            GroupPage(h, { key: AppRoute.printPath(route), props: { route } }),
           Progress: () => PageNotFound(h),
           NotFound: () => PageNotFound(h),
         }),
