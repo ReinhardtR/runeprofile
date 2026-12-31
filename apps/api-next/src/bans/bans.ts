@@ -106,9 +106,10 @@ export class Bans extends Context.Service<
         }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
 
         if (shown === null) return name;
-        yield* Effect.catch(kv.remove(progressKey(accountId)), (error) =>
-          Effect.logError("Forgetting progress failed", error),
-        );
+        yield* Effect.ignore(kv.remove(progressKey(accountId)), {
+          log: "Error",
+          message: "Forgetting progress failed",
+        });
         if (!isPlaceholderUsername(shown)) yield* names.grantFreed(shown);
         if (removesProfile) yield* players.remove(accountId);
         return shown;

@@ -1,4 +1,4 @@
-import { Array, Schema } from "effect";
+import { Array, Equal, Record, Schema } from "effect";
 
 import { isGroupIronman } from "@runeprofile/runescape/account-types";
 import { ACHIEVEMENT_DIARIES } from "@runeprofile/runescape/achievement-diaries";
@@ -145,14 +145,6 @@ const reportedQuest = (quests: Numbers) => (id: number) => {
   return state !== undefined && QUEST_STATES.has(state) ? state : undefined;
 };
 
-const isEmpty = (numbers: Numbers) => Object.keys(numbers).length === 0;
-
-export const areSame = (a: Numbers, b: Numbers) =>
-  Object.keys(a).length === Object.keys(b).length && isPartOf(a, b);
-
-export const isPartOf = (part: Numbers, whole: Numbers) =>
-  Object.entries(part).every(([id, value]) => whole[id] === value);
-
 /**
  * What a report adds to what is saved. Progress in the game only goes up, so
  * something lower is old news, unless the player asked for a resync.
@@ -190,7 +182,8 @@ export const changesIn = (
       mayLower,
     ),
     combatVarps:
-      isEmpty(varps) || areSame(varps, saved.combatAchievementVarps ?? {})
+      Record.isEmptyReadonlyRecord(varps) ||
+      Equal.equals(varps, saved.combatAchievementVarps)
         ? null
         : varps,
     items: changesOf(

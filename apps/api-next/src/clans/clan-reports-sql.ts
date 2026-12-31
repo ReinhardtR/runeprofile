@@ -3,7 +3,6 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { AccountId } from "@runeprofile/domain/account";
 
-/** What a player's game says about their clan: who owns it, and since when. */
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 

@@ -27,12 +27,12 @@ export class History extends Context.Service<
      * is over. For a transaction that has their account locked, and is about to
      * change their XP or kill counts.
      */
-    readonly closeLastDay: <R>(
+    readonly closeLastDay: (
       player: LastDay,
       /** The caller saves the same one: midnight can pass in between. */
       today: string,
-      skills: Effect.Effect<Progress["skills"], never, R>,
-    ) => Effect.Effect<void, never, R>;
+      skills: Effect.Effect<Progress["skills"]>,
+    ) => Effect.Effect<void>;
   }
 >()("runeprofile/History") {
   static readonly layer = Layer.effect(
@@ -42,10 +42,10 @@ export class History extends Context.Service<
       const queries = yield* HistorySql.make;
 
       const closeDay = Effect.fnUntraced(
-        function* <R>(
+        function* (
           { id, totalsDay, bosses }: LastDay,
           today: string,
-          skills: Effect.Effect<Progress["skills"], never, R>,
+          skills: Effect.Effect<Progress["skills"]>,
         ) {
           const last = yield* queries.findLastMonth(id);
           const month = withDay(Option.getOrNull(last), {
@@ -62,9 +62,7 @@ export class History extends Context.Service<
         },
         // Only this is undone when it fails: a day is not worth a sync.
         sql.withTransaction,
-        Effect.catchCause((cause) =>
-          Effect.logError("Closing a day failed", cause),
-        ),
+        Effect.ignoreCause({ log: "Error", message: "Closing a day failed" }),
       );
 
       return History.of({

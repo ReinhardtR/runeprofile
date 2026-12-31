@@ -1,5 +1,4 @@
 import {
-  Array,
   type Cause,
   Context,
   DateTime,
@@ -17,7 +16,6 @@ import type {
 } from "@runeprofile/contract/site/errors";
 import { accountTypeOf } from "@runeprofile/domain/account";
 import type { Activity } from "@runeprofile/domain/activity";
-import { withReported } from "@runeprofile/domain/boss-progress";
 import {
   type Changes,
   NO_PROGRESS,
@@ -40,11 +38,9 @@ import {
 } from "@runeprofile/runescape/usernames";
 
 import { Activities } from "../activities/activities.ts";
-import * as BansSql from "../bans/bans-sql.ts";
 import { FakeProfiles } from "../bans/fake-profiles.ts";
-import * as BossRecordsSql from "../boss-records/boss-records-sql.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
-import * as ClanReportsSql from "../clans/clan-reports-sql.ts";
+import { ClanReports } from "../clans/clan-reports.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { History, currentDay } from "../history/history.ts";
 import { ModelFiles } from "../models/model-files.ts";
@@ -102,15 +98,13 @@ export class Syncs extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const queries = yield* SyncsSql.make;
-      const bossRecordsQueries = yield* BossRecordsSql.make;
-      const clanReportsQueries = yield* ClanReportsSql.make;
-      const bansQueries = yield* BansSql.make;
       const players = yield* Players;
       const names = yield* Names;
       const history = yield* History;
       const activities = yield* Activities;
       const bossRecords = yield* BossRecords;
       const fakeProfiles = yield* FakeProfiles;
+      const clanReports = yield* ClanReports;
       const activityMessages = yield* ActivityMessages;
       const modelFiles = yield* ModelFiles;
       const kv = yield* Kv;
@@ -122,8 +116,7 @@ export class Syncs extends Context.Service<
       }: PlayerReport) {
         const username = yield* Effect.sync(placeholderUsername);
         const created = yield* queries.create({ id, username, accountType });
-        // Being let in lasts until there is a profile.
-        yield* bansQueries.forgetRefusal(id);
+        yield* fakeProfiles.forget(id);
         return Option.isSome(created);
       });
 
@@ -137,53 +130,42 @@ export class Syncs extends Context.Service<
           combatTiers,
           combatVarps,
         }: Changes,
-      ) => {
-        const combatRows = combatTiers.map(({ id, to }) => ({
-          accountId,
-          id,
-          completedCount: to,
-        }));
-        return Effect.all(
+      ) =>
+        Effect.all(
           [
-            ...(skills.length > 0
-              ? [queries.saveSkills({ accountId, skills })]
-              : []),
-            ...(quests.length > 0
-              ? [queries.saveQuests({ accountId, quests })]
-              : []),
-            ...(diaryTiers.length > 0
-              ? [queries.saveDiaries({ accountId, tiers: diaryTiers })]
-              : []),
-            ...(items.length > 0
-              ? [queries.saveItems({ accountId, items })]
-              : []),
-            ...(Array.isArrayNonEmpty(combatRows)
-              ? [queries.saveCombatTiers(combatRows)]
-              : []),
-            ...(combatVarps
-              ? [queries.saveCombatVarps({ accountId, varps: combatVarps })]
-              : []),
+            skills.length > 0
+              ? queries.saveSkills({ accountId, skills })
+              : Effect.void,
+            quests.length > 0
+              ? queries.saveQuests({ accountId, quests })
+              : Effect.void,
+            diaryTiers.length > 0
+              ? queries.saveDiaries({ accountId, tiers: diaryTiers })
+              : Effect.void,
+            items.length > 0
+              ? queries.saveItems({ accountId, items })
+              : Effect.void,
+            combatTiers.length > 0
+              ? queries.saveCombatTiers({ accountId, tiers: combatTiers })
+              : Effect.void,
+            combatVarps
+              ? queries.saveCombatVarps({ accountId, varps: combatVarps })
+              : Effect.void,
           ],
           { concurrency: "unbounded", discard: true },
         );
-      };
 
-      /** Nothing for someone without a profile, unless it may make one. */
       const saveReport = Effect.fnUntraced(function* (
         report: PlayerReport,
-        cached: Option.Option<typeof CachedProgress.Type>,
+        cached: Option.Option<CachedProgress>,
         goals: Goals,
         { mayCreate }: { readonly mayCreate: boolean },
       ) {
         const { id, clan } = report;
         const isNew = mayCreate && (yield* createProfile(report));
-        const player = Option.getOrNull(yield* players.lock(id));
-        if (player === null) return null;
+        const player = yield* players.lock(id);
 
-        const isCached = ({
-          updatedAt,
-          username,
-        }: typeof CachedProgress.Type) =>
+        const isCached = ({ updatedAt, username }: CachedProgress) =>
           updatedAt === player.updatedAt && username === player.username;
         const before: Progress = isNew
           ? NO_PROGRESS
@@ -200,11 +182,10 @@ export class Syncs extends Context.Service<
         });
         const loot = areItemsReplaced ? [] : changesByLoot(before, goals);
         const changes = { ...reported, items: [...reported.items, ...loot] };
-        const bossChange = withReported(player.bosses, report, { isResync });
 
         const today = yield* currentDay;
         yield* history.closeLastDay(
-          { ...player, id },
+          player,
           today,
           Effect.succeed(before.skills),
         );
@@ -241,12 +222,6 @@ export class Syncs extends Context.Service<
           today,
         });
         yield* saveChanges(id, changes);
-        if (bossChange) {
-          yield* bossRecordsQueries.save({
-            accountId: id,
-            ...bossChange.records,
-          });
-        }
 
         const added: ReadonlyArray<Activity> = [
           ...(isNew || isResync
@@ -265,17 +240,16 @@ export class Syncs extends Context.Service<
               )),
           ...petsAmong(loot),
         ];
-        const milestones = bossChange?.activities ?? [];
         yield* activities.add({
           accountId: id,
           clanName: clan?.name ?? null,
           activities: added,
         });
-        yield* activities.add({
-          accountId: id,
-          clanName: clan ? clan.name : player.clanName,
-          activities: milestones,
-        });
+        const { bosses, milestones } = yield* bossRecords.add(
+          clan ? { ...player, clanName: clan.name } : player,
+          report,
+          { isResync },
+        );
 
         return {
           isNew,
@@ -288,7 +262,7 @@ export class Syncs extends Context.Service<
           },
           resolution,
           formerName: player.username,
-          bosses: bossChange?.records ?? player.bosses,
+          bosses,
           activities: [...added, ...milestones],
         };
       });
@@ -306,19 +280,6 @@ export class Syncs extends Context.Service<
           detectedAt: DateTime.formatIso(yield* DateTime.now),
         });
       });
-
-      const saveClanReport = ({ id, clan }: PlayerReport) => {
-        if (!clan) return Effect.void;
-        if (!clan.name) return clanReportsQueries.forget(id);
-        // Older plugins send neither.
-        if (!clan.joinedOn && !clan.owner) return Effect.void;
-        return clanReportsQueries.save({
-          accountId: id,
-          clanName: clan.name,
-          joinedOn: clan.joinedOn,
-          ownerName: clan.owner,
-        });
-      };
 
       const sync = Effect.fn("Syncs.sync")(function* (report: PlayerReport) {
         const { id } = report;
@@ -342,21 +303,26 @@ export class Syncs extends Context.Service<
           return Effect.catchCauseIf(saving, isLostRace, () => saving);
         };
 
-        let saved = yield* trySaving({ mayCreate: false });
-        if (saved === null) {
-          yield* fakeProfiles.refuse(report);
-          saved = yield* trySaving({ mayCreate: true });
-        }
-        if (saved === null) return yield* Effect.die("A new profile is gone");
+        const saved = yield* Effect.catchTag(
+          trySaving({ mayCreate: false }),
+          "AccountNotFound",
+          () =>
+            fakeProfiles
+              .refuse(report)
+              .pipe(
+                Effect.andThen(trySaving({ mayCreate: true })),
+                Effect.catchTag("AccountNotFound", Effect.die),
+              ),
+        );
         const { isNew, before, progress, resolution, formerName } = saved;
         const { username } = progress;
 
         yield* names.finish(resolution.moves);
         if (!isNew) {
-          yield* Effect.catch(
-            modelFiles.rename(formerName, username),
-            (error) => Effect.logError("Renaming models failed", error),
-          );
+          yield* Effect.ignore(modelFiles.rename(formerName, username), {
+            log: "Error",
+            message: "Renaming models failed",
+          });
         }
 
         const background = yield* Background;
@@ -379,11 +345,11 @@ export class Syncs extends Context.Service<
         yield* background.run(
           "Saving progress for the next sync",
           Effect.gen(function* () {
-            yield* Effect.catch(
+            yield* Effect.ignore(
               kv.put(progressKey(id), CachedProgress, progress, {
                 expiresIn: "1 day",
               }),
-              (error) => Effect.logError("Saving progress failed", error),
+              { log: "Error", message: "Saving progress failed" },
             );
             // After it, as it forgets that progress when they get the name.
             if (pendingUsername !== null && holder !== null) {
@@ -401,7 +367,12 @@ export class Syncs extends Context.Service<
             names.grantFreed(freedName),
           );
         }
-        yield* background.run("Saving a clan report", saveClanReport(report));
+        if (report.clan) {
+          yield* background.run(
+            "Saving a clan report",
+            clanReports.save(id, report.clan),
+          );
+        }
         if (!isNew) {
           yield* background.run(
             "Saving an item discrepancy",

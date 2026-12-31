@@ -4,6 +4,8 @@ import { SqlClient } from "effect/sql";
 import { AccountNotFound, Banned } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
 import type { BossProgress } from "@runeprofile/domain/boss-progress";
+import { skillsOf } from "@runeprofile/domain/player-state";
+import type { Progress } from "@runeprofile/domain/progress";
 
 import { ModelFiles } from "../models/model-files.ts";
 import * as Background from "../platform/background.ts";
@@ -13,6 +15,7 @@ import { progressKey } from "../syncs/progress-cache.ts";
 import * as PlayersSql from "./players-sql.ts";
 
 export interface LockedPlayer extends PlayersSql.LockedRow {
+  readonly id: AccountId;
   readonly bosses: BossProgress | null;
 }
 
@@ -29,7 +32,9 @@ export class Players extends Context.Service<
      */
     readonly lock: (
       id: AccountId,
-    ) => Effect.Effect<Option.Option<LockedPlayer>, Banned>;
+    ) => Effect.Effect<LockedPlayer, Banned | AccountNotFound>;
+    /** The ones we know the XP of. */
+    readonly skills: (id: AccountId) => Effect.Effect<Progress["skills"]>;
     readonly setDefaultClogPage: (
       id: AccountId,
       page: string,
@@ -58,7 +63,13 @@ export class Players extends Context.Service<
         // Whoever bans them has to wait for the lock too.
         const { isBanned, bosses } = yield* queries.findStanding(id);
         if (isBanned) return yield* new Banned();
-        return Option.map(account, (row) => ({ ...row, bosses }));
+        if (Option.isNone(account)) return yield* new AccountNotFound();
+        return { ...account.value, id, bosses };
+      });
+
+      const skills = Effect.fn("Players.skills")(function* (id: AccountId) {
+        const saved = yield* queries.findXp(id);
+        return skillsOf(Option.isSome(saved) ? saved.value.xp : null);
       });
 
       const setDefaultClogPage = Effect.fn("Players.setDefaultClogPage")(
@@ -86,16 +97,18 @@ export class Players extends Context.Service<
           };
         }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
 
-        yield* Effect.catch(modelFiles.remove(username), (error) =>
-          Effect.logError("Removing models failed", error),
-        );
+        yield* Effect.ignore(modelFiles.remove(username), {
+          log: "Error",
+          message: "Removing models failed",
+        });
         if (Array.isArrayNonEmpty(images)) {
           yield* bucket
             .remove(Array.map(images, (name) => `clan-images/${name}`))
             .pipe(
-              Effect.catch((error) =>
-                Effect.logError("Removing clan images failed", error),
-              ),
+              Effect.ignore({
+                log: "Error",
+                message: "Removing clan images failed",
+              }),
             );
         }
         yield* background.run(
@@ -104,7 +117,7 @@ export class Players extends Context.Service<
         );
       });
 
-      return Players.of({ get, lock, setDefaultClogPage, remove });
+      return Players.of({ get, lock, skills, setDefaultClogPage, remove });
     }),
   );
 }

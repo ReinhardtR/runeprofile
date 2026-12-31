@@ -40,6 +40,8 @@ export class FakeProfiles extends Context.Service<
     readonly refuse: (
       profile: NewProfile,
     ) => Effect.Effect<void, NotRealGame | Unverified>;
+    /** Being let in lasts until there is a profile. */
+    readonly forget: (id: AccountId) => Effect.Effect<void>;
   }
 >()("runeprofile/FakeProfiles") {
   static readonly layer = Layer.effect(
@@ -63,13 +65,14 @@ export class FakeProfiles extends Context.Service<
           getHiscoreLeaderboardForAccountType(accountType),
           "normal" as const,
         ]);
-        const lookups = yield* Effect.all(
-          boards.map((board) => hiscores.find(username, board)),
-          { concurrency: "unbounded", mode: "result" },
+        const [found, failures] = yield* Effect.partition(
+          boards,
+          (board) => hiscores.find(username, board),
+          { concurrency: "unbounded" },
         );
-        const entries = Array.getSomes(Array.getSuccesses(lookups));
+        const entries = Array.getSomes(found);
         if (entries.some((entry) => isOnHiscores(entry, skills))) return;
-        if (Array.getFailures(lookups).length > 0) {
+        if (failures.length > 0) {
           return yield* new Unverified();
         }
 
@@ -111,7 +114,7 @@ export class FakeProfiles extends Context.Service<
         return yield* new NotRealGame();
       });
 
-      return FakeProfiles.of({ refuse });
+      return FakeProfiles.of({ refuse, forget: queries.forgetRefusal });
     }),
   );
 }

@@ -1,4 +1,12 @@
-import { Array, Clock, Context, Effect, Layer, Option } from "effect";
+import {
+  Array,
+  Context,
+  DateTime,
+  Duration,
+  Effect,
+  Layer,
+  Option,
+} from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
@@ -23,8 +31,6 @@ export const isSameName = (a: string, b: string) =>
 const MAX_CHAIN = 10;
 /** Moving files takes time, and a cron has only so much of it. */
 const SWEEP_SIZE = 50;
-
-const DAY = 86_400_000;
 
 export interface Resolution {
   readonly username: string;
@@ -85,9 +91,11 @@ export class Names extends Context.Service<
       const nameProof = yield* NameProof;
 
       const isStale = Effect.fnUntraced(function* ({ updatedAt }: Holder) {
-        const lastSync = Timestamp.toDateTime(updatedAt).epochMilliseconds;
-        const idle = (yield* Clock.currentTimeMillis) - lastSync;
-        return idle >= STALE_HOLDER_DAYS * DAY;
+        const idle = DateTime.distance(
+          Timestamp.toDateTime(updatedAt),
+          yield* DateTime.now,
+        );
+        return Duration.toDays(idle) >= STALE_HOLDER_DAYS;
       });
 
       /** Everyone who has to move for a name, the one who has it first. */
@@ -191,12 +199,14 @@ export class Names extends Context.Service<
               [
                 // Otherwise their next sync thinks that they have the old
                 // name, and takes the files of who has it now.
-                Effect.catchCause(kv.remove(progressKey(id)), (cause) =>
-                  Effect.logError("Forgetting progress failed", cause),
-                ),
-                Effect.catchCause(modelFiles.rename(from, to), (cause) =>
-                  Effect.logError("Renaming models failed", cause),
-                ),
+                Effect.ignoreCause(kv.remove(progressKey(id)), {
+                  log: "Error",
+                  message: "Forgetting progress failed",
+                }),
+                Effect.ignoreCause(modelFiles.rename(from, to), {
+                  log: "Error",
+                  message: "Renaming models failed",
+                }),
               ],
               { concurrency: "unbounded" },
             ),
@@ -216,9 +226,10 @@ export class Names extends Context.Service<
           }
         },
         // Someone can take the name first. The others keep waiting.
-        Effect.catchCause((cause) =>
-          Effect.logError("Giving a name to who waits for it failed", cause),
-        ),
+        Effect.ignoreCause({
+          log: "Error",
+          message: "Giving a name to who waits for it failed",
+        }),
       );
 
       /** As if they synced again. Says if they got the name. */

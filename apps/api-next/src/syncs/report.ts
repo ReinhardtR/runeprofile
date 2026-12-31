@@ -6,16 +6,11 @@ import { readClientVariables } from "@runeprofile/runescape/client-variables";
 /** What a plugin sent, of whatever version it is. */
 export const reportOf = ({
   hardcoreMain,
-  varps,
-  varbits,
   clan,
   gimGroupSize,
   ...sync
 }: Sync) => {
-  const variables = readClientVariables({
-    ...(varps && { varps }),
-    ...(varbits && { varbits }),
-  });
+  const variables = readClientVariables(sync);
   const accountType = resolveAccountType(sync.accountType, hardcoreMain);
   return {
     ...sync,
