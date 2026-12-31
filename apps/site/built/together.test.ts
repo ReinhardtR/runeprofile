@@ -7,7 +7,7 @@ import { freshSite } from "./site.ts";
 for (const [page, [path, text]] of Object.entries(PAGES)) {
   it.live(`${page} for visitors who come together`, () =>
     Effect.gen(function* () {
-      const site = yield* freshSite;
+      const site = yield* freshSite();
       const visit = Effect.gen(function* () {
         const response = yield* site.get(path);
         const html = yield* Effect.promise(() => response.text());

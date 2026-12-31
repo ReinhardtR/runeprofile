@@ -1,11 +1,13 @@
 import accountTypeIcons from "#assets/account-type-icons-shadowed.json";
 import cardTexture from "#assets/card/background-noshadow.png?inline";
+import clogRankSheet from "#assets/collection-log-rank-icons.json?raw";
+import caTierSheet from "#assets/combat-achievement-tier-icons.json?raw";
 import boldFont from "#assets/fonts/runescape-bold.ttf?inline";
 import regularFont from "#assets/fonts/runescape.ttf?inline";
 import caIcon from "#assets/icons/combat-achievements-small.png?inline";
 import skillsIcon from "#assets/icons/skills.png?inline";
 import logoImage from "#assets/misc/logo.png?inline";
-import { Cause, Effect, Number, Result } from "effect";
+import { Cause, Effect, Number, Result, Schema } from "effect";
 import { Base64 } from "effect/encoding";
 
 import type { Profile } from "@runeprofile/contract/site/profiles";
@@ -17,7 +19,6 @@ import { SKILLS } from "@runeprofile/runescape/skills";
 import { getLevelFromXP } from "@runeprofile/runescape/xp";
 
 import { clogRankAt } from "../collection-log/ranks.ts";
-import { caTierIcon, clogRankIcon } from "../components/sprites.ts";
 import { withCommas } from "../format/numbers.ts";
 
 const WIDTH = 1200;
@@ -32,6 +33,16 @@ const accountTypes: Readonly<
 > = accountTypeIcons;
 
 const SHADOW = "text-shadow: 2px 2px 0 rgba(0,0,0,0.9);";
+
+const readSheet = Schema.decodeSync(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
+);
+// The build makes files of the icons in src/components/sprites.ts, and a
+// Worker can't fetch those.
+const caTierIcons = readSheet(caTierSheet);
+const clogRankIcons = readSheet(clogRankSheet);
+
+const png = (base64: string) => `data:image/png;base64,${base64}`;
 
 const Chip = (icon: string | undefined, label: string, value: number) => `
   <div style="display: flex; flex-direction: column; gap: 16px; background-color: rgba(0,0,0,0.7); padding: 24px 22px 22px 22px; border-radius: 4px; border-style: solid; border-width: 2px; border-top-color: #4b473d; border-left-color: #45413a; border-bottom-color: #24221e; border-right-color: #2b2924;">
@@ -53,12 +64,13 @@ const Chips = (profile: Profile) => {
   const tasks = Number.sumAll(
     combatAchievementTiers.map(({ completedCount }) => completedCount),
   );
-  const tierIcon = caTierIcon(`${profile.combatAchievementTierReached}`);
+  const rankIcon = clogRankIcons[clogRankAt(items.length)];
+  const tierIcon = caTierIcons[`${profile.combatAchievementTierReached}`];
   return `
     <div style="display: flex; gap: 32px;">
       ${Chip(skillsIcon, "Total Lvl", totalLevel)}
-      ${Chip(clogRankIcon(clogRankAt(items.length)), "Clog", items.length)}
-      ${Chip(tierIcon ?? caIcon, "CAs", tasks)}
+      ${Chip(rankIcon && png(rankIcon), "Clog", items.length)}
+      ${Chip(tierIcon ? png(tierIcon) : caIcon, "CAs", tasks)}
     </div>`;
 };
 
@@ -71,7 +83,7 @@ const Name = ({ username, accountType, perks }: Profile) => {
     <div style="display: flex; align-items: center; gap: 8px;">
       ${
         icon
-          ? `<img src="data:image/png;base64,${icon.data}" width="${icon.width}" height="${icon.height}" />`
+          ? `<img src="${png(icon.data)}" width="${icon.width}" height="${icon.height}" />`
           : ""
       }
       ${
@@ -125,7 +137,7 @@ const Card = (content: string) => `
 
 /** Their upper body, with the head at a quarter of the width. */
 const drawPlayer = Effect.fn("drawPlayer")(function* (model: ArrayBuffer) {
-  const png = yield* Effect.tryPromise(() =>
+  const image = yield* Effect.tryPromise(() =>
     renderModelToPng(model, {
       width: WIDTH,
       height: HEIGHT,
@@ -139,7 +151,7 @@ const drawPlayer = Effect.fn("drawPlayer")(function* (model: ArrayBuffer) {
       supersample: 2,
     }),
   );
-  return `data:image/png;base64,${Base64.encode(png)}`;
+  return png(Base64.encode(image));
 });
 
 /** A Worker can't fetch its own files, so the fonts are in its code. */

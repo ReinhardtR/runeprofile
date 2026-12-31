@@ -24,10 +24,14 @@ const modules = ["index.js", "assets/*.{js,wasm}"]
     contents: readFileSync(join(SERVER, path)),
   }));
 
-const answers: Readonly<Record<string, unknown>> = exampleSite;
+type Answers = Readonly<Record<string, unknown>>;
 
-/** The built site on a new worker, with an API that takes a moment. */
-export const freshSite = Effect.gen(function* () {
+/**
+ * The built site on a new worker, with an API that takes a moment. It has a
+ * JSON answer, a `Response` or nothing for a path.
+ */
+export const freshSite = Effect.fnUntraced(function* (other: Answers = {}) {
+  const answers: Answers = { ...exampleSite, ...other };
   const logged: Array<string> = [];
   const site = yield* Effect.acquireRelease(
     Effect.sync(
@@ -42,9 +46,10 @@ export const freshSite = Effect.gen(function* () {
                 await setTimeout(100);
                 const { pathname } = new URL(request.url);
                 const answer = answers[pathname];
-                return answer
-                  ? Response.json(answer)
-                  : new Response(null, { status: 404 });
+                if (!answer) return new Response(null, { status: 404 });
+                return answer instanceof Response
+                  ? answer.clone()
+                  : Response.json(answer);
               },
             },
             telemetry: { enabled: false },
