@@ -16,15 +16,20 @@ export const Retries = Context.Reference<number>("runeprofile/site/Retries", {
 /** Changes nothing, but its list of names doesn't fit in a URL. */
 const READ_WITH_POST = /\/hiscores\/batch$/;
 
+/** Without these, a page says at once that it can't be shown. */
+const WHOLE_PAGE = /\/(profiles\/[^/]+(\/progress)?|(clans|groups)\/[^/]+)$/;
+
 /** The page shows something else without these, so nobody should wait. */
-const TRIED_ONCE =
+const HAS_STAND_IN =
   /\/(clans\/[^/]+\/moments|metrics\/example-clan|customize\/session)$/;
 
 type Tried =
   HttpClientError.HttpClientError | HttpClientResponse.HttpClientResponse;
 
 const canTryAgain = ({ method, url }: HttpClientRequest.HttpClientRequest) =>
-  (method === "GET" || READ_WITH_POST.test(url)) && !TRIED_ONCE.test(url);
+  (method === "GET" || READ_WITH_POST.test(url)) &&
+  !WHOLE_PAGE.test(url) &&
+  !HAS_STAND_IN.test(url);
 
 /** Only for another try. The first one goes out at once. */
 const whenPageInUse = <A, E, R>(attempt: Effect.Effect<A, E, R>) =>

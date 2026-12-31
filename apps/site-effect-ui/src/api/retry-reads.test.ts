@@ -54,7 +54,7 @@ layer(Layer.empty)("reading from the API", (it) => {
     Effect.gen(function* () {
       const { client, tries } = clientWith([status(503)]);
       const reading = yield* Effect.forkChild(
-        client.get("http://api.test/clans/Example"),
+        client.get("http://api.test/clans/Example/members"),
       );
       const seen: Array<number> = [];
       for (const wait of [999, 1, 1999, 1, 3999, 1] as const) {
@@ -70,7 +70,7 @@ layer(Layer.empty)("reading from the API", (it) => {
     Effect.gen(function* () {
       const { client } = clientWith([cutOff, status(200)]);
       const reading = yield* Effect.forkChild(
-        client.get("http://api.test/clans/Example"),
+        client.get("http://api.test/clans/Example/members"),
       );
       yield* TestClock.withLive(Effect.sleep("10 millis"));
       yield* TestClock.adjust("1 second");
@@ -81,16 +81,18 @@ layer(Layer.empty)("reading from the API", (it) => {
   it.effect("tries once when another try can't help", () =>
     Effect.gen(function* () {
       const missing = clientWith([status(404)]);
-      yield* missing.client.get("http://api.test/clans/Example");
+      yield* missing.client.get("http://api.test/clans/Example/members");
       const busy = clientWith([status(429, { "retry-after": "60" })]);
-      yield* busy.client.get("http://api.test/clans/Example");
+      yield* busy.client.get("http://api.test/clans/Example/members");
       const moments = clientWith([status(500)]);
       yield* moments.client.get("http://api.test/clans/Example/moments");
+      const page = clientWith([status(500)]);
+      yield* page.client.get("http://api.test/profiles/Example");
       const onServer = clientWith([status(500)], 0);
-      yield* onServer.client.get("http://api.test/clans/Example");
+      yield* onServer.client.get("http://api.test/clans/Example/members");
       assert.deepStrictEqual(
-        [missing, busy, moments, onServer].map(({ tries }) => tries()),
-        [1, 1, 1, 1],
+        [missing, busy, moments, page, onServer].map(({ tries }) => tries()),
+        [1, 1, 1, 1, 1],
       );
     }),
   );
@@ -114,7 +116,7 @@ layer(Layer.empty)("reading from the API", (it) => {
     Effect.gen(function* () {
       const { client, tries } = clientWith([status(500)]);
       const reading = yield* Effect.forkChild(
-        client.get("http://api.test/clans/Example"),
+        client.get("http://api.test/clans/Example/members"),
       );
       yield* TestClock.adjust("500 millis");
       yield* Fiber.interrupt(reading);
@@ -128,7 +130,7 @@ layer(Layer.empty)("reading from the API", (it) => {
       page.onLine = false;
       const { client, tries } = clientWith([status(500), status(200)]);
       const reading = yield* Effect.forkChild(
-        client.get("http://api.test/clans/Example"),
+        client.get("http://api.test/clans/Example/members"),
       );
       yield* TestClock.adjust("1 minute");
       assert.strictEqual(tries(), 1);
@@ -146,13 +148,13 @@ layer(Layer.empty)("reading from the API", (it) => {
       Effect.gen(function* () {
         tab.visibilityState = "hidden";
         const found = yield* clientWith([status(200)]).client.get(
-          "http://api.test/clans/Example",
+          "http://api.test/clans/Example/members",
         );
         assert.strictEqual(found.status, 200);
 
         const { client, tries } = clientWith([status(500), status(200)]);
         const reading = yield* Effect.forkChild(
-          client.get("http://api.test/clans/Example"),
+          client.get("http://api.test/clans/Example/members"),
         );
         yield* TestClock.adjust("1 minute");
         assert.strictEqual(tries(), 1);
