@@ -52,6 +52,21 @@ describe("records", () => {
     });
   });
 
+  it("don't grow forever", () => {
+    const names = (prefix: string) =>
+      Object.fromEntries(
+        Array.from({ length: 1000 }, (_, index) => [`${prefix}${index}`, 1]),
+      );
+    const me = player();
+    me.sync({ ...names("a"), zulrah: 1 });
+    me.sync({ ...names("b"), zulrah: 2 });
+    assert.strictEqual(
+      Object.keys(me.records()?.killCounts ?? {}).length,
+      1001,
+    );
+    assert.strictEqual(me.records()?.killCounts["zulrah"], 2);
+  });
+
   it("that we know already are no news", () => {
     const saved = {
       killCounts: { zulrah: 10, nex: 2 },

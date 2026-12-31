@@ -312,7 +312,34 @@ describe("loot", () => {
       );
     }).pipe(onOwnDatabase),
   );
+
+  it.effect("isn't added to a whole log that has it already", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const items = itemsOf(COLLECTION_LOG_ITEM_IDS.slice(0, 40));
+      const [first = 0] = COLLECTION_LOG_ITEM_IDS;
+      yield* sync({ items: { ...items, [first]: 5 } });
+      yield* sql`update accounts set force_resync_items = true`;
+      yield* sync({ items, itemDeltas: { [first]: 1 } });
+      const [saved] = yield* sql<{ quantities: ReadonlyArray<number> }>`
+        select quantities from player_items
+      `;
+      assert.deepStrictEqual(new Set(saved?.quantities), new Set([1]));
+    }).pipe(onOwnDatabase),
+  );
 });
+
+it.effect("what we remember of a player isn't used after a rename", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sync();
+    // What we remember says 1,000,000 too, and that there is nothing to save.
+    yield* sql`update accounts set username = 'Someone'`;
+    yield* sql`update player_skills set xp = '{5}'`;
+    yield* sync();
+    assert.deepStrictEqual(yield* xpOf(), [1_000_000]);
+  }).pipe(onOwnDatabase),
+);
 
 /**
  * Lets them all wait for the player, so none of them can be done early. Tests

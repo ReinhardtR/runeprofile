@@ -5,6 +5,7 @@ import {
   Effect,
   Layer,
   Option,
+  Record,
   Schema,
 } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
@@ -282,19 +283,15 @@ export class Syncs extends Context.Service<
       });
 
       const sync = Effect.fn("Syncs.sync")(function* (report: PlayerReport) {
-        const { id } = report;
+        const { id, itemDeltas = {} } = report;
         const cached = yield* kv
           .get(progressKey(id), CachedProgress)
           .pipe(orMiss);
         // Decided before waiting for the lock. So when the same loot is sent
         // twice at once, the second one finds that its goals are reached.
-        const goals = report.itemDeltas
-          ? itemGoals(
-              yield* queries.findItems(id),
-              report.itemDeltas,
-              report.items,
-            )
-          : [];
+        const goals = Record.isEmptyReadonlyRecord(itemDeltas)
+          ? []
+          : itemGoals(yield* queries.findItems(id), itemDeltas, report.items);
         const trySaving = (options: { readonly mayCreate: boolean }) => {
           const saving = saveReport(report, cached, goals, options).pipe(
             sql.withTransaction,

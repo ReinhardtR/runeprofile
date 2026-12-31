@@ -5,7 +5,10 @@ import { AccountId } from "@runeprofile/domain/account";
 import { isStorable } from "../paging.ts";
 
 /** Some plugins send a name as it is in the chat, like `<img=22>Example`. */
-export const Username = Schema.String.pipe(
+export const Username = Schema.String.check(
+  // Looking for the ends of the tags in a very long one takes seconds.
+  Schema.isMaxLength(200),
+).pipe(
   Schema.decodeTo(
     Schema.Trim.check(
       Schema.isMinLength(1),

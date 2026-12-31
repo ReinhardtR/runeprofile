@@ -5,6 +5,9 @@ export class BucketError extends Schema.TaggedError<BucketError>()(
   { key: Schema.String, cause: Schema.Defect() },
 ) {}
 
+/** A file takes a fraction of a second. Nobody should wait for one that hangs. */
+const TIME_LIMIT = "5 seconds";
+
 /** Our files, in Cloudflare R2. */
 export class Bucket extends Context.Service<
   Bucket,
@@ -29,7 +32,12 @@ export class Bucket extends Context.Service<
       Effect.tryPromise({
         try: run,
         catch: (cause) => new BucketError({ key, cause }),
-      });
+      }).pipe(
+        Effect.timeout(TIME_LIMIT),
+        Effect.catchTag("TimeoutError", (cause) =>
+          Effect.fail(new BucketError({ key, cause })),
+        ),
+      );
     return Layer.succeed(Bucket, {
       get: Effect.fn("Bucket.get")((key: string) =>
         Effect.promise(() => bucket.get(key)).pipe(

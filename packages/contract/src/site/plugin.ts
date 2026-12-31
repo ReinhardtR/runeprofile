@@ -38,6 +38,20 @@ const detail = <S extends Schema.Top>(schema: S) =>
     schema.pipe(Schema.catchDecoding(() => Effect.succeedNone)),
   );
 
+/** The game keeps it in a byte. We sort by the opposite of it. */
+const Rank = Schema.Int.check(
+  Schema.isBetween({ minimum: -128, maximum: 127 }),
+);
+
+/** A clan adds them up, and the total has to stay a number. */
+const ValuableDrop = Activity.cases.valuable_drop.mapFields((fields) => ({
+  ...fields,
+  data: fields.data.mapFields(({ itemId, value }) => ({
+    itemId,
+    value: value.check(Schema.isBetween({ minimum: 0, maximum: 1e15 })),
+  })),
+}));
+
 const isDay = Schema.makeFilter((text: string) =>
   Option.exists(
     DateTime.make(`${text}T00:00:00Z`),
@@ -48,7 +62,7 @@ const isDay = Schema.makeFilter((text: string) =>
 const ReportedClan = Schema.Struct({
   /** Empty for who has no clan, or doesn't share it. */
   name: Text,
-  rank: Int32,
+  rank: Rank,
   icon: Int32,
   title: Text,
   joinedOn: detail(Schema.String.check(isDay)),
@@ -189,7 +203,7 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
   HttpApiEndpoint.post("addActivities", "/profiles/activities", {
     payload: Schema.Struct({
       id: AccountIdParam,
-      activities: Schema.Array(Activity.cases.valuable_drop),
+      activities: Schema.Array(ValuableDrop),
     }),
     success: answer("Activities added successfully"),
     error: [withCode(Banned), withCode(AccountNotFound)],

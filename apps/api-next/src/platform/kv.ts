@@ -8,8 +8,8 @@ import {
   Schema,
 } from "effect";
 
+/** Without the key, as that can have the id of a player. This gets logged. */
 export class KvError extends Schema.TaggedError<KvError>()("KvError", {
-  key: Schema.String,
   cause: Schema.Defect(),
 }) {}
 
@@ -54,22 +54,22 @@ export class Kv extends Context.Service<
   }
 >()("runeprofile/Kv") {
   static readonly layer = (kv: KVNamespace) => {
-    const attempt = <A>(key: string, run: () => Promise<A>) =>
+    const attempt = <A>(run: () => Promise<A>) =>
       Effect.tryPromise({
         try: run,
-        catch: (cause) => new KvError({ key, cause }),
+        catch: (cause) => new KvError({ cause }),
       });
 
     const read = (key: string) =>
-      attempt(key, () => kv.get(key)).pipe(
+      attempt(() => kv.get(key)).pipe(
         Effect.timeout(READ_LIMIT),
         Effect.catchTag("TimeoutError", (cause) =>
-          Effect.fail(new KvError({ key, cause })),
+          Effect.fail(new KvError({ cause })),
         ),
       );
 
     const write = (key: string, text: string, { expiresIn }: PutOptions = {}) =>
-      attempt(key, () =>
+      attempt(() =>
         kv.put(
           key,
           text,
@@ -101,7 +101,7 @@ export class Kv extends Context.Service<
         yield* write(key, text, options);
       }),
       remove: Effect.fn("Kv.remove")((key: string) =>
-        attempt(key, () => kv.delete(key)),
+        attempt(() => kv.delete(key)),
       ),
       mark: Effect.fn("Kv.mark")(write),
       isMarked: Effect.fn("Kv.isMarked")((key: string) =>

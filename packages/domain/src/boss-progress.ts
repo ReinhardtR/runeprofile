@@ -21,6 +21,16 @@ export const BossProgress = Schema.Struct({
 });
 export type BossProgress = typeof BossProgress.Type;
 
+/** Players have 149 at most. The names come from the plugin, so from anyone. */
+const MAX_BOSSES = 1000;
+
+const add = (known: Numbers, reported: Numbers): Numbers => ({
+  ...known,
+  ...(Record.size(known) < MAX_BOSSES
+    ? reported
+    : Record.filter(reported, (_, boss) => Record.has(known, boss))),
+});
+
 const NO_RECORDS: BossProgress = {
   killCounts: {},
   personalBests: {},
@@ -102,8 +112,8 @@ export const withReported = (
   });
   return {
     records: {
-      killCounts: { ...before.killCounts, ...killCounts },
-      personalBests: { ...before.personalBests, ...personalBests },
+      killCounts: add(before.killCounts, killCounts),
+      personalBests: add(before.personalBests, personalBests),
       highestKillCounts: isResync
         ? { ...highestBefore(before), ...counts }
         : highest,
