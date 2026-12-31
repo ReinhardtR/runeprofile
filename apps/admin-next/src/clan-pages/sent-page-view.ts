@@ -70,16 +70,14 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
   const seen = { accountId, clanName, updatedAt };
   const notices = noticesOf(page);
   return h.div.class("flex flex-col gap-4").children(
-    h.div
-      .class("flex gap-3")
-      .children(
-        Picture(h, { file: page.logo, label: "logo", size: "size-28" }),
-        Picture(h, {
-          file: page.banner,
-          label: "banner",
-          size: "h-28 min-w-0 grow",
-        }),
-      ),
+    h.div.class("flex gap-3").children(
+      Picture(h, { file: page.logo, label: "logo", size: "size-28" }),
+      Picture(h, {
+        file: page.banner,
+        label: "banner",
+        size: "h-28 min-w-0 grow",
+      }),
+    ),
     Facts(h, [
       [
         "From",

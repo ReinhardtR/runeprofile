@@ -76,14 +76,12 @@ export const ApiKeysPage = Html.component({
                           h.td
                             .class("text-muted-foreground")
                             .children(TimeAgo(h, key.createdAt)),
-                          h.td
-                            .class("w-px")
-                            .children(
-                              TierButton(h, {
-                                key: `tier ${key.id}`,
-                                props: key,
-                              }),
-                            ),
+                          h.td.class("w-px").children(
+                            TierButton(h, {
+                              key: `tier ${key.id}`,
+                              props: key,
+                            }),
+                          ),
                           h.td.class("w-px").children(
                             ActiveButton(h, {
                               key: `active ${key.id}`,
