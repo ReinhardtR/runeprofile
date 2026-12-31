@@ -1,11 +1,11 @@
-import defaultClogPageImage from "#assets/guide/default-clog-page.png";
-import dropsTabImage from "#assets/guide/drops-tab.png";
-import installPluginImage from "#assets/guide/install-plugin.png";
-import logCommandImage from "#assets/guide/log-command.png";
-import profileExampleImage from "#assets/guide/profile-example.png";
-import profileTabImage from "#assets/guide/profile-tab.png";
-import updateModelImage from "#assets/guide/update-model.png";
-import updateProfileImage from "#assets/guide/update-profile.png";
+import defaultClogPageImage from "#assets/guide/default-clog-page.webp";
+import dropsTabImage from "#assets/guide/drops-tab.webp";
+import installPluginImage from "#assets/guide/install-plugin.webp";
+import logCommandImage from "#assets/guide/log-command.webp";
+import profileExampleImage from "#assets/guide/profile-example.webp";
+import profileTabImage from "#assets/guide/profile-tab.webp";
+import updateModelImage from "#assets/guide/update-model.webp";
+import updateProfileImage from "#assets/guide/update-profile.webp";
 
 import { type ArticleSection, articlePage } from "../article/article-page.ts";
 import {
@@ -136,6 +136,8 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       }),
       Image(h, {
         src: installPluginImage,
+        width: "1532",
+        height: "956",
         alt: "Installing RuneProfile from the RuneLite Plugin Hub",
       }),
     ],
@@ -196,6 +198,8 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       ),
       Image(h, {
         src: profileTabImage,
+        width: "237",
+        height: "308",
         alt: "The Profile tab of the RuneProfile plugin panel",
       }),
       Subheading(h).children("Drops tab"),
@@ -245,6 +249,8 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         ),
       Image(h, {
         src: updateProfileImage,
+        width: "932",
+        height: "680",
         alt: "The RuneProfile sync button in the Collection Log window",
       }),
       Subheading(h).children("Instant sync on new collection log items"),
@@ -279,6 +285,8 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       ),
       Image(h, {
         src: updateModelImage,
+        width: "1532",
+        height: "956",
         alt: "Updating your player model from the plugin panel",
       }),
     ],
@@ -299,6 +307,8 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       ),
       Image(h, {
         src: profileExampleImage,
+        width: "987",
+        height: "766",
         alt: "An example RuneProfile profile page",
       }),
     ],
@@ -407,6 +417,8 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       }),
       Image(h, {
         src: dropsTabImage,
+        width: "235",
+        height: "395",
         alt: "The Drops tab listing recent valuable drops",
       }),
     ],
@@ -427,7 +439,12 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         TextLink(h, "/info/alias").children("Aliases"),
         " page.",
       ),
-      Image(h, { src: logCommandImage, alt: "Using the !log chat command" }),
+      Image(h, {
+        src: logCommandImage,
+        width: "1532",
+        height: "956",
+        alt: "Using the !log chat command",
+      }),
     ],
   },
   {
@@ -439,6 +456,8 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       ),
       Image(h, {
         src: defaultClogPageImage,
+        width: "1049",
+        height: "724",
         alt: "Setting a default collection log page",
       }),
     ],

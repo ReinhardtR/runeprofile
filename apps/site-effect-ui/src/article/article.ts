@@ -42,15 +42,20 @@ export const TextLink = <M>(h: Html.H<M>, href: string) =>
 
 export const Image = <M>(
   h: Html.H<M>,
-  attributes: { readonly src: string; readonly alt: string },
+  attributes: {
+    readonly src: string;
+    readonly alt: string;
+    readonly width: string;
+    readonly height: string;
+  },
 ) =>
   h.figure
     .class("my-6 flex flex-col items-center")
     .children(
       h.img
-        .attrs(attributes)
+        .attrs({ ...attributes, loading: "lazy" })
         .class(
-          "max-w-full rounded-lg border border-border bg-card/50 shadow-md",
+          "box-content max-w-[calc(100%-2px)] rounded-lg border border-border bg-card/50 shadow-md",
         ),
     );
 
