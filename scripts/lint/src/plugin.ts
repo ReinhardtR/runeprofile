@@ -16,6 +16,7 @@ import { noNoopMessage } from "./no-noop-message.ts";
 import { noOverriddenKitAttributes } from "./no-overridden-kit-attributes.ts";
 import { noRawEventAttribute } from "./no-raw-event-attribute.ts";
 import { noWholeSearchKey } from "./no-whole-search-key.ts";
+import { onlyThemeLook } from "./only-theme-look.ts";
 import { pointerLeaves } from "./pointer-leaves.ts";
 import { preferMessageConstructor } from "./prefer-message-constructor.ts";
 
@@ -38,6 +39,7 @@ export default definePlugin({
     "no-overridden-kit-attributes": noOverriddenKitAttributes,
     "no-raw-event-attribute": noRawEventAttribute,
     "no-whole-search-key": noWholeSearchKey,
+    "only-theme-look": onlyThemeLook,
     "pointer-leaves": pointerLeaves,
     "prefer-message-constructor": preferMessageConstructor,
   },
