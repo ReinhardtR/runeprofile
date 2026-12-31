@@ -39,6 +39,7 @@ for (const [page, [url, text]] of Object.entries(PAGES)) {
   layer(site)(page, (it) => {
     it.effect("is right, and taken over as the server sent it", () =>
       Effect.gen(function* () {
+        const { location } = yield* Router.Router;
         // This also loads the code of its parts. Code that arrives halfway a
         // render on the server would be missing in what it sends.
         const title = yield* Effect.scoped(
@@ -49,6 +50,7 @@ for (const [page, [url, text]] of Object.entries(PAGES)) {
           }),
         );
         assert.include(title, "RuneProfile");
+        assert.strictEqual(location().url, url, "it changed its own address");
 
         const { html, adopted } = yield* ssr(App, Router.props(AppRoute));
         assert.include(html, text);

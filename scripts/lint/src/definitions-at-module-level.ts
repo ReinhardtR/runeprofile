@@ -11,12 +11,8 @@ import {
 
 type Fn = NonNullable<ReturnType<typeof functionAround>>;
 
-const DEFINES = new Set(
-  (
-    "Html.component Html.define Component.define Component.lazy Component.headless Mount.make Mount.makeStream " +
-    "Command.make Command.Service Query.Service Query.InfiniteService Query.StreamService Feature.Service"
-  ).split(" "),
-);
+const DEFINES =
+  /^(Html\.component|Component\.(define|lazy)|Mount\.make(Stream)?|Command\.make|(Command|Feature|Query|UiHttpApi|UiRpc)\.\w*Service)$/;
 
 export const definitionsAtModuleLevel = defineRule({
   meta: {
@@ -68,7 +64,7 @@ export const definitionsAtModuleLevel = defineRule({
         const call = methodCall(node);
         if (call?.object.type === "Identifier") {
           const name = `${call.object.name}.${call.name}`;
-          if (DEFINES.has(name)) return check(node, name);
+          if (DEFINES.test(name)) return check(node, name);
         }
         const made = madeHere(node);
         if (made) check(made, sourceCode.getText(made.callee));

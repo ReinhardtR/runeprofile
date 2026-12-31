@@ -140,6 +140,16 @@ new RuleTester().run("definitions-at-module-level", definitionsAtModuleLevel, {
       errors: [definition("Command.make")],
     },
     {
+      name: "a query inside a function",
+      code: `
+        const load = (id) => Effect.gen(function* () {
+          class GetNote extends UiHttpApi.QueryService()("GetNote", {}) {}
+          return yield* Query.fetch(GetNote, { id });
+        });
+      `,
+      errors: [definition("UiHttpApi.QueryService")],
+    },
+    {
       name: "one for each round of a loop",
       code: `for (const color of COLORS) mounts.set(color, Mount.make("Paint", {}, paint(color)));`,
       errors: [definition("Mount.make")],

@@ -16,18 +16,32 @@ const page = Layer.mergeAll(
   KeyValueStore.layerMemory,
 ).pipe(Layer.provideMerge(TestHost.layer()));
 
+const completed = HtmlLocator.role("combobox", { name: "Completed" });
+const incomplete = HtmlLocator.role("option", { name: "Incomplete" });
 const firstTask = HtmlLocator.role("button", { name: /^Noxious Foe/ });
 
-layer(page)("the combat tasks", (it) => {
+layer(page, { buildPerTest: true })("the combat tasks", (it) => {
   it.effect("are a new list with other filters, from the top", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
       yield* play.click(firstTask);
       yield* play.expect(firstTask).toHaveAttribute("aria-expanded", "true");
 
-      yield* play.click(HtmlLocator.role("combobox", { name: "Completed" }));
-      yield* play.click(HtmlLocator.role("option", { name: "Incomplete" }));
+      yield* play.click(completed);
+      yield* play.click(incomplete);
       yield* play.expect(firstTask).toHaveAttribute("aria-expanded", "false");
+    }),
+  );
+
+  it.effect("show no filter as picked after clearing them", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+      yield* play.click(completed);
+      yield* play.click(incomplete);
+      yield* play.expect(completed).toHaveText("Incomplete");
+
+      yield* play.click(HtmlLocator.role("button", { name: "Clear filters" }));
+      yield* play.expect(completed).toHaveText("All");
     }),
   );
 });

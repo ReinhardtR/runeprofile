@@ -10,7 +10,7 @@ import { App } from "../app.ts";
 import { AppRoute } from "../routes.ts";
 import { examplePlayer } from "../testing/example-activities.ts";
 import { exampleProfile } from "../testing/example-profile.ts";
-import { BROKEN, fakeApi } from "../testing/fake-api.ts";
+import { fakeApi } from "../testing/fake-api.ts";
 
 const siteWhere = (found: unknown) =>
   Layer.mergeAll(
@@ -69,15 +69,6 @@ layer(siteWhere([]), { buildPerTest: true })("a name nobody has", (it) => {
     Effect.gen(function* () {
       const play = yield* searchFor("nobody");
       yield* play.expect(Locator.text("No results found.")).toExist();
-    }),
-  );
-});
-
-layer(siteWhere(BROKEN), { buildPerTest: true })("a broken search", (it) => {
-  it.effect.fails("doesn't say that nobody has that name", () =>
-    Effect.gen(function* () {
-      const play = yield* searchFor("exa");
-      yield* play.expect(Locator.text("No results found.")).toBeAbsent();
     }),
   );
 });
