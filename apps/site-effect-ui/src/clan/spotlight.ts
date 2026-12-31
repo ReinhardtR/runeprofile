@@ -166,6 +166,7 @@ const Story = <M>(
   const { highlight, atlas } = options;
   const { title, itemId, value, detail, items } = highlight;
   return h.div
+    .key("story")
     .class("absolute bottom-6 left-6 max-w-[55%] @4xl:max-w-[290px]")
     .children(
       h.p.class("text-xs font-medium text-foreground/80").children(title),
@@ -274,31 +275,35 @@ const Title = <M>(
   },
 ) => {
   const { heading, name, total, branding } = options;
-  return h.div
-    .class("absolute inset-x-6 top-6 flex items-start gap-x-4")
-    .children(
-      branding?.logoUrl &&
-        h.img
-          .attrs({ src: branding.logoUrl, alt: "" })
-          .class("size-16 shrink-0 rounded-md object-cover shadow-md"),
-      h.div
-        .class("min-w-0")
-        .children(
-          h[heading]
-            .class(
-              "text-3xl font-bold leading-tight text-secondary-foreground [text-shadow:0_1px_6px_rgb(0_0_0/0.6)]",
-            )
-            .children(name),
-          total === undefined
-            ? Skeleton(h).class("h-5 w-20")
-            : h.p
-                .class(
-                  "text-sm text-foreground/80 [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]",
-                )
-                .children(`${total} ${total === 1 ? "member" : "members"}`),
-          branding && BrandingLinks(h, branding.links),
-        ),
-    );
+  return (
+    h.div
+      // Or its element becomes the story once that is there.
+      .key("title")
+      .class("absolute inset-x-6 top-6 flex items-start gap-x-4")
+      .children(
+        branding?.logoUrl &&
+          h.img
+            .attrs({ src: branding.logoUrl, alt: "" })
+            .class("size-16 shrink-0 rounded-md object-cover shadow-md"),
+        h.div
+          .class("min-w-0")
+          .children(
+            h[heading]
+              .class(
+                "text-3xl font-bold leading-tight text-secondary-foreground [text-shadow:0_1px_6px_rgb(0_0_0/0.6)]",
+              )
+              .children(name),
+            total === undefined
+              ? Skeleton(h).class("h-5 w-20")
+              : h.p
+                  .class(
+                    "text-sm text-foreground/80 [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]",
+                  )
+                  .children(`${total} ${total === 1 ? "member" : "members"}`),
+            branding && BrandingLinks(h, branding.links),
+          ),
+      )
+  );
 };
 
 /** The clan's standouts of the last 7 days: one player large, the rest to pick from. */
