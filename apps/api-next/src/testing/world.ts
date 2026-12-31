@@ -26,6 +26,7 @@ const Message = Schema.Struct({
   embeds: Schema.Tuple([
     Schema.Struct({
       title: Schema.String,
+      description: Schema.optional(Schema.String),
       fields: Schema.Array(
         Schema.Struct({ name: Schema.String, value: Schema.String }),
       ),

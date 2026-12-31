@@ -271,6 +271,28 @@ describe("a new profile that looks fake", () => {
     }).pipe(onOwnDatabase),
   );
 
+  it.effect("is reported with what tells if it could be a real player", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* sync({ id: OTHER });
+      world.hiscores = { skills: { Overall: 5_000, Attack: 5_000 } };
+      yield* tagOf(sync({ ...fake, ...CLAN, username: "me" }));
+      const [news] = world.news;
+      assert.include(news?.description, "https://runeprofile.com/me");
+      assert.include(news?.description, "Never banned by itself");
+      const fields = news?.fields.map(({ name, value }) => [name, value]) ?? [];
+      assert.deepInclude(Object.fromEntries(fields), {
+        Name: "me",
+        "Set to exactly 99": "18 of 24 skills",
+        "Total XP": "234,619,758 \\(hiscores 5,000\\)",
+        Clan: "The Pax",
+        "Profile with this name":
+          "Yes, on another account that synced less than an hour ago",
+      });
+      assert.notInclude(JSON.stringify(news), ME);
+    }).pipe(onOwnDatabase),
+  );
+
   it.effect("is one as soon as they sync something normal", () =>
     Effect.gen(function* () {
       yield* tagOf(sync(fake));
@@ -321,6 +343,7 @@ describe("a new profile that looks fake", () => {
         news.at(-1)?.title,
         "Account banned, it kept looking fake",
       );
+      assert.include(news.at(-1)?.description, "on 4 different days");
       assert.strictEqual(yield* tagOf(sync()), "Banned");
     }).pipe(onOwnDatabase),
   );

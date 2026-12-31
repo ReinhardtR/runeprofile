@@ -1,7 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 
-import { Database, refusedProfiles } from "@runeprofile/db";
+import { Database, accounts, lower, refusedProfiles } from "@runeprofile/db";
 import {
+  FakeProfile,
   FakeSign,
   HISCORE_LEADERBOARDS,
   HiscoreData,
@@ -53,6 +54,8 @@ type NewProfile = {
   accountType: number;
   skills: SkillXp;
   quests: Record<number, number>;
+  items: Record<number, number>;
+  clan?: { name: string };
 };
 
 export function getFakeSign({
@@ -90,6 +93,25 @@ async function fetchHiscores(username: string, accountType: number) {
       (result) => result && result !== "unavailable",
     ) as HiscoreData[],
     isComplete: !results.includes("unavailable"),
+  };
+}
+
+/** Only its own numbers and those of the hiscores, for in our own Discord. */
+async function getReport(
+  db: Database,
+  profile: NewProfile,
+  sign: FakeSign,
+  hiscores: HiscoreData | undefined,
+): Promise<FakeProfile> {
+  const [holder] = await db
+    .select({ updatedAt: accounts.updatedAt })
+    .from(accounts)
+    .where(eq(lower(accounts.username), profile.username.toLowerCase()));
+  return {
+    ...profile,
+    sign,
+    hiscores: hiscores ?? null,
+    sameNameSyncedAt: holder ? new Date(holder.updatedAt) : null,
   };
 }
 
@@ -153,13 +175,24 @@ export async function refuseFakeProfile(
       isAutomatic: true,
       deletesProfile: false,
     });
-    waitUntil(announceAutomaticBan(env as OwnerNewsEnv, username, sign));
+    const { days } = refused;
+    waitUntil(
+      getReport(db, profile, sign, hiscores.found[0]).then((report) =>
+        announceAutomaticBan(env as OwnerNewsEnv, username, report, days),
+      ),
+    );
   } else if (!before) {
     waitUntil(
-      announceRefusedProfile(env as OwnerNewsEnv, username, {
-        sign,
-        isOnHiscores,
-      }),
+      getReport(db, profile, sign, hiscores.found[0]).then((report) =>
+        announceRefusedProfile(
+          env as OwnerNewsEnv,
+          username,
+          report,
+          isOnHiscores
+            ? "Gets a profile once it syncs normal data. Never banned by itself, because the hiscores know the name."
+            : `Gets a profile once it syncs normal data. Banned if this happens on ${BAN_MIN_DAYS_REFUSED} different days, at least ${BAN_MIN_DAYS_SINCE_FIRST} days after today.`,
+        ),
+      ),
     );
   }
   throw RuneProfileNotRealGameError;
