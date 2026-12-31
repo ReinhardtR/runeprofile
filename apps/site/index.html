@@ -33,7 +33,9 @@
           },
           true,
         );
-        addEventListener("DOMContentLoaded", function () {
+        // Not sooner: Safari can be done with the document before its styles.
+        addEventListener("load", function () {
+          loaded = true;
           var styles = getComputedStyle(document.documentElement);
           if (!styles.getPropertyValue("--background")) recover();
           // Stylesheets come first in the head, so they can fail before we listen.
@@ -47,9 +49,6 @@
               } catch (e) {}
               if (!ok) recover();
             });
-        });
-        addEventListener("load", function () {
-          loaded = true;
         });
         addEventListener("code-missing", recover);
       })();
