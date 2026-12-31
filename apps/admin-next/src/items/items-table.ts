@@ -1,7 +1,7 @@
 import type { Html } from "effect/ui/html";
 
 import type { AccountId } from "@runeprofile/domain/account";
-import { checkboxClass, tableClass } from "@runeprofile/ui/table";
+import { Checkbox, Table, checkboxCellClass } from "@runeprofile/ui/table";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import { ItemIcon } from "../components/item-icon.ts";
@@ -21,20 +21,19 @@ export const ItemsTable = <M>(
   },
 ) => {
   const { accountId, items, selected } = options;
-  return h.table
-    .class(tableClass)
-    .attr("aria-busy", `${options.isLoading}`)
-    .children(
+  return Table(h, {
+    isLoading: options.isLoading,
+    children: [
       h.thead(
         h.tr(
-          h.th.class("w-8").children(
-            h.input
-              .class(checkboxClass)
-              .attrs({ type: "checkbox", "aria-label": "Select all" })
-              .checked(selected.length === items.length)
-              .on("click", () => options.onSelectAll()),
+          h.th.class(checkboxCellClass).children(
+            Checkbox(h, {
+              label: "Select all",
+              isChecked: selected.length === items.length,
+              onClick: () => options.onSelectAll(),
+            }),
           ),
-          h.th("Item"),
+          h.th.class("min-w-48").children("Item"),
           h.th.class("w-64").children("Quantity"),
           h.th.class("w-44").children("When"),
         ),
@@ -46,15 +45,12 @@ export const ItemsTable = <M>(
             .key(`${item.id}`)
             .attr("data-row", "")
             .children(
-              h.td(
-                h.input
-                  .class(checkboxClass)
-                  .attrs({
-                    type: "checkbox",
-                    "aria-label": `Select ${name} (${item.id})`,
-                  })
-                  .checked(selected.includes(item.id))
-                  .on("click", ({ shift }) => options.onSelect(item.id, shift)),
+              h.td.class(checkboxCellClass).children(
+                Checkbox(h, {
+                  label: `Select ${name} (${item.id})`,
+                  isChecked: selected.includes(item.id),
+                  onClick: (withShift) => options.onSelect(item.id, withShift),
+                }),
               ),
               h.td(
                 h.div
@@ -79,5 +75,6 @@ export const ItemsTable = <M>(
             );
         }),
       ),
-    );
+    ],
+  });
 };

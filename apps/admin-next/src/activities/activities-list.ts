@@ -126,35 +126,33 @@ export const ActivitiesList = Html.component({
     const actionsFor = (activity: SavedActivity) => {
       const form = formOf(activity);
       const about = nameOf(activity);
-      return h.div
-        .class(
-          "flex justify-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100",
-        )
-        .children(
-          form !== null &&
-            IconButton(h, {
-              label: `Edit ${about}`,
-              icon: PencilIcon,
-              onClick: () =>
-                Message.OpenedDialog({
-                  dialog: Dialog.Edit({ id: activity.id, isNew: false, form }),
-                }),
-            }),
+      return h.div.class("flex justify-end gap-1").children(
+        form !== null &&
           IconButton(h, {
-            label: `Raw data of ${about}`,
-            icon: CodeIcon,
+            label: `Edit ${about}`,
+            icon: PencilIcon,
+            variant: "row",
             onClick: () =>
-              Message.OpenedDialog({ dialog: Dialog.Raw({ activity }) }),
+              Message.OpenedDialog({
+                dialog: Dialog.Edit({ id: activity.id, isNew: false, form }),
+              }),
           }),
-          RemoveActivityButton(h, {
-            key: `remove ${activity.id}`,
-            props: { accountId, activityId: activity.id, about },
-            onEmit: { Done: () => Message.Deleted() },
-          }),
-        );
+        IconButton(h, {
+          label: `Raw data of ${about}`,
+          icon: CodeIcon,
+          variant: "row",
+          onClick: () =>
+            Message.OpenedDialog({ dialog: Dialog.Raw({ activity }) }),
+        }),
+        RemoveActivityButton(h, {
+          key: `remove ${activity.id}`,
+          props: { accountId, activityId: activity.id, about },
+          onEmit: { Done: () => Message.Deleted() },
+        }),
+      );
     };
 
-    return h.div.class("flex flex-col gap-3.5").children(
+    return h.div.class("flex flex-col gap-4").children(
       Loaded(h, h.queries.page, ({ activities, counts }, isLoading) => {
         const total = Array.reduce(counts, 0, (sum, { count }) => sum + count);
         const { page = 1, type } = search;
@@ -164,9 +162,9 @@ export const ActivitiesList = Html.component({
             : (counts.find((one) => one.type === type)?.count ?? 0);
         return h.div
           .key("list")
-          .class("flex flex-col gap-3.5")
+          .class("flex flex-col gap-4")
           .children(
-            h.div.class("flex items-center gap-2").children(
+            h.div.class("flex flex-wrap items-center gap-2").children(
               h.div.class("w-60").children(
                 SelectField(h, {
                   key: "type",

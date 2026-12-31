@@ -16,7 +16,7 @@ import { Pages } from "../pages.ts";
 import { PlayerName } from "../player-name.ts";
 import { SelectField } from "../select-field.ts";
 import { SwitchField } from "../switch-field.ts";
-import { checkboxClass, tableClass } from "../table.ts";
+import { Checkbox, Table, checkboxCellClass } from "../table.ts";
 import { TabLinks } from "../tabs.ts";
 import { Tag } from "../tag.ts";
 import { TextField } from "../text-field.ts";
@@ -30,6 +30,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedDelete: {},
   Submitted: {},
   Closed: {},
+  PickedPlayer: { username: Schema.String },
 });
 
 const FRUIT = ["Apple", "Pear", "Plum"].map((label) => ({
@@ -37,7 +38,14 @@ const FRUIT = ["Apple", "Pear", "Plum"].map((label) => ({
   label,
 }));
 
-const VARIANTS = ["primary", "secondary", "ghost", "quietDanger"] as const;
+const VARIANTS = [
+  "primary",
+  "secondary",
+  "ghost",
+  "quietDanger",
+  "row",
+  "rowDanger",
+] as const;
 
 const players = [
   {
@@ -57,6 +65,7 @@ export const Gallery = Html.component({
     isOn: Schema.Boolean,
     isDeleting: Schema.Boolean,
     isBusy: Schema.Boolean,
+    picked: Schema.String,
   }),
   message: Message,
 }).make({
@@ -66,6 +75,7 @@ export const Gallery = Html.component({
     isOn: true,
     isDeleting: false,
     isBusy: false,
+    picked: "Example",
   }),
   update: {
     Typed: ($, { text }) => $.evolve({ text }),
@@ -73,9 +83,10 @@ export const Gallery = Html.component({
     Toggled: ($, { isOn }) => $.evolve({ isOn }),
     ClickedDelete: ($) => $.evolve({ isDeleting: true }),
     Submitted: ($) => $.evolve({ isBusy: true }),
+    PickedPlayer: ($, { username }) => $.evolve({ picked: username }),
     Closed: ($) => $.evolve({ isDeleting: false }),
   },
-  view: (h, { fruit, isBusy, isDeleting, isOn, text }) =>
+  view: (h, { fruit, isBusy, isDeleting, isOn, picked, text }) =>
     ToastList(h, {
       children: [
         h.main.class("mx-auto grid max-w-page gap-6 p-6").children(
@@ -141,30 +152,34 @@ export const Gallery = Html.component({
               onToggle: (isOn) => Message.Toggled({ isOn }),
             }),
           ),
-          h.table.class(tableClass).children(
-            h.thead(h.tr(h.th(), h.th("Player"), h.th("Synced"))),
-            h.tbody(
-              players.map((player) =>
-                h.tr.key(player.username).children(
-                  h.td(
-                    h.input.class(checkboxClass).attrs({
-                      type: "checkbox",
-                      "aria-label": `Select ${player.username}`,
-                    }),
+          Table(h, {
+            children: [
+              h.thead(h.tr(h.th(), h.th("Player"), h.th("Synced"))),
+              h.tbody(
+                players.map((player) =>
+                  h.tr.key(player.username).children(
+                    h.td.class(checkboxCellClass).children(
+                      Checkbox(h, {
+                        label: `Select ${player.username}`,
+                        isChecked: player.username === picked,
+                        onClick: () =>
+                          Message.PickedPlayer({ username: player.username }),
+                      }),
+                    ),
+                    h.td(
+                      h.div
+                        .class("flex items-center gap-2")
+                        .children(
+                          Face(h, { username: player.username, size: "small" }),
+                          PlayerName(h, player),
+                        ),
+                    ),
+                    h.td(TimeAgo(h, "2026-06-01 12:00:00")),
                   ),
-                  h.td(
-                    h.div
-                      .class("flex items-center gap-2.5")
-                      .children(
-                        Face(h, { username: player.username, size: "small" }),
-                        PlayerName(h, player),
-                      ),
-                  ),
-                  h.td(TimeAgo(h, "2026-06-01 12:00:00")),
                 ),
               ),
-            ),
-          ),
+            ],
+          }),
           h.div.class("grid grid-cols-4").children(
             BigNumber(h, {
               label: "Players",

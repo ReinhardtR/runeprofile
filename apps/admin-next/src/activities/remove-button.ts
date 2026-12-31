@@ -35,7 +35,7 @@ export const RemoveActivityButton = actionButton({
     activityId: Schema.String,
     about: Schema.String,
   }),
-  variant: "quietDanger",
+  variant: "rowDanger",
   icon: TrashIcon,
   label: () => "Delete",
   fullLabel: ({ about }) => `Delete "${about}"`,
