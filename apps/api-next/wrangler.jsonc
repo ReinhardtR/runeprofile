@@ -129,5 +129,15 @@
         "period": 60,
       },
     },
+    {
+      // Per-IP limit on asking the hiscores through us. They have a limit of
+      // their own, for all of us together. A page of the website asks once.
+      "name": "HISCORES_RATE_LIMIT",
+      "namespace_id": "1007",
+      "simple": {
+        "limit": 30,
+        "period": 60,
+      },
+    },
   ],
 }

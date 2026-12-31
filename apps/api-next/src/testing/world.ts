@@ -239,6 +239,7 @@ const Outside = Layer.unwrap(
         search: noLimit,
         customize: noLimit,
         plugin: noLimit,
+        hiscores: noLimit,
         public: noLimit,
         publicWithKey: noLimit,
         publicPartner: noLimit,

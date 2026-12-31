@@ -5,6 +5,7 @@ type Name =
   | "search"
   | "customize"
   | "plugin"
+  | "hiscores"
   | "public"
   | "publicWithKey"
   | "publicPartner";

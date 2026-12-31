@@ -1,6 +1,6 @@
 import { assert, layer } from "@effect/vitest";
 import { Context, Effect, Layer } from "effect";
-import { afterAll, vi } from "vitest";
+import { beforeEach, vi } from "vitest";
 
 import { Postgres } from "@runeprofile/database/testing";
 
@@ -56,7 +56,7 @@ class Visitor extends Context.Service<
   );
 }
 
-afterAll(startOver);
+beforeEach(startOver);
 
 layer(Visitor.layer, { excludeTestServices: true })(
   "who sends too much",
@@ -94,6 +94,19 @@ layer(Visitor.layer, { excludeTestServices: true })(
         assert.strictEqual(status, 200);
         assert.include(notes, "rate limit plugin for 192.0.2.1");
         assert.deepInclude(log.mock.lastCall?.[0], { over_rate_limit: true });
+      }),
+    );
+
+    it.effect("can't ask the hiscores through us", () =>
+      Effect.gen(function* () {
+        const send = yield* Visitor;
+        const body = { usernames: ["Example"], leaderboard: "normal" };
+        const path = "/hiscores/batch";
+        assert.include((yield* send(path, body)).notes, "hiscore_oldschool");
+        hitRateLimit();
+        const { status, notes } = yield* send(path, body);
+        assert.strictEqual(status, 429);
+        assert.strictEqual(notes, "rate limit hiscores for 192.0.2.1");
       }),
     );
 
