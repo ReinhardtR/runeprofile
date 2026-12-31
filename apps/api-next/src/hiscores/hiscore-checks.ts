@@ -148,7 +148,11 @@ export class HiscoreChecks extends Context.Service<
         check: Omit<Parameters<typeof queries.save>[0], "accountId">,
       ) {
         yield* misses === SOMEONE_ELSE
-          ? queries.keepOnHold({ accountId, checkedAt: yield* DateTime.now })
+          ? queries.keepOnHold({
+              accountId,
+              checkedAt: yield* DateTime.now,
+              ...(check.xpKnownAt && { xpKnownAt: check.xpKnownAt }),
+            })
           : queries.save({ accountId, ...check });
       });
 
@@ -208,6 +212,7 @@ export class HiscoreChecks extends Context.Service<
             DateTime.isGreaterThan(planned, DateTime.addDuration(now, EARLY)));
         yield* save(claimed, {
           checkedAt: now,
+          xpKnownAt: now,
           misses: 0,
           ...(isExtra
             ? { nextCheckAt: planned }

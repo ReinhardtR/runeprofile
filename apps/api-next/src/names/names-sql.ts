@@ -5,6 +5,8 @@ import { Timestamp } from "@runeprofile/database";
 import { AccountId } from "@runeprofile/domain/account";
 import { STALE_HOLDER_DAYS } from "@runeprofile/runescape/usernames";
 
+import { keepXpKnownAt } from "../players/xp-known-at-sql.ts";
+
 const Claim = Schema.Struct({
   id: AccountId,
   username: Schema.String,
@@ -69,6 +71,7 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: Schema.Struct({ id: AccountId, username: Schema.String }),
       execute: ({ id, username }) => sql`
+        ${keepXpKnownAt(sql, sql`id = ${id}`)}
         update accounts set username = ${username}, updated_at = now()
         where id = ${id}
       `,
@@ -81,6 +84,7 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: Schema.Struct({ id: AccountId, username: Schema.String }),
       execute: ({ id, username }) => sql`
+        ${keepXpKnownAt(sql, sql`id = ${id}`)}
         update accounts set
           username = ${username},
           clan_name = null,
@@ -99,6 +103,7 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: AccountId,
       execute: (id) => sql`
+        ${keepXpKnownAt(sql, sql`id = ${id}`)}
         update accounts set
           username = pending_username,
           pending_username = null,

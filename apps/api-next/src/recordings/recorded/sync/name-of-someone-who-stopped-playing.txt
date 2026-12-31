@@ -13,6 +13,8 @@ vary: Origin
 ~ accounts <id of dan> updated_at: "2026-01-12T12:00:00" -> "2026-01-15T12:00:00"
 ~ boss_records <id of carol> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
 ~ boss_records <id of carol> kill_counts: {} -> {"zulrah": 5}
++ hiscore_checks <id of carol> {"activity_ids": [], "checked_at": null, "confirmed_at": null, "gained_at": null, "kill_reports": null, "misses": 0, "next_check_at": null, "raised_from": null, "xp_known_at": "2026-01-15T12:00:00"}
++ hiscore_checks <id of dan> {"activity_ids": [], "checked_at": null, "confirmed_at": null, "gained_at": null, "kill_reports": null, "misses": 0, "next_check_at": null, "raised_from": null, "xp_known_at": "2026-01-12T12:00:00"}
 + name_changes <id of carol> 2026-01-15 12:00:00 {"new_name": "Dan", "old_name": "Carol"}
 + player_history <id of carol> 2026-01-01 {"days": [13, 13], "metrics": [1, 173], "totals": [1000000, 490]}
 

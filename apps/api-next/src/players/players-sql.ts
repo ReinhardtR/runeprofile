@@ -6,6 +6,8 @@ import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 import { BossProgress, KillReport } from "@runeprofile/domain/boss-progress";
 import { SavedXp } from "@runeprofile/domain/player-state";
 
+import { keepXpKnownAt } from "./xp-known-at-sql.ts";
+
 export const Player = Schema.Struct({
   username: Schema.String,
   accountType: StoredAccountType,
@@ -132,6 +134,7 @@ export const make = Effect.gen(function* () {
               raised_from is not null
               or not isfinite(next_check_at)
               or misses < 0
+              or xp_known_at is not null
             )
         ) as hiscores
       `,
@@ -153,6 +156,7 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: Schema.Struct({ id: AccountId, page: Schema.String }),
       execute: ({ id, page }) => sql`
+        ${keepXpKnownAt(sql, sql`id = ${id}`)}
         update accounts set default_clog_page = ${page}, updated_at = now()
         where id = ${id}
       `,

@@ -64,15 +64,16 @@ const isSameAs =
 
 const NOTHING: ReturnType<typeof totalsAfter> = { skills: [], killCounts: {} };
 
-/** When we last knew all their numbers, by a sync or a check. */
-const knownAt = ({ updatedAt, checkedAt, totalsDay }: Claimed) => {
-  const synced = Timestamp.toDateTime(updatedAt);
-  // Neither has to bring numbers: the game can still be loading, or the check
-  // was about someone else. Only the day tells.
+/** When we last knew their XP, by a sync or a check. */
+const knownAt = (claimed: Claimed) => {
+  const { updatedAt, xpKnownAt, confirmedAt, totalsDay } = claimed;
+  const known = Timestamp.toDateTime(xpKnownAt ?? updatedAt);
   return DateTime.min(
-    checkedAt === null
-      ? synced
-      : DateTime.max(synced, Timestamp.toDateTime(checkedAt)),
+    // All that there is for a check from before we kept track of it.
+    confirmedAt === null
+      ? known
+      : DateTime.max(known, Timestamp.toDateTime(confirmedAt)),
+    // And for a sync without any XP from before that.
     DateTime.add(DateTime.makeUnsafe(`${totalsDay}T00:00:00Z`), { days: 1 }),
   );
 };

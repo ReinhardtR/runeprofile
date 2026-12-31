@@ -26,8 +26,8 @@ const Claimed = Schema.Struct({
   updatedAt: Timestamp.Timestamp,
   /** Someone else says the name is theirs, or they have another one now. */
   isNameContested: Schema.Boolean,
-  /** The last check, whatever came of it. */
-  checkedAt: Schema.NullOr(Timestamp.Timestamp),
+  /** When we last knew their XP, if that isn't when they last changed. */
+  xpKnownAt: Schema.NullOr(Timestamp.Timestamp),
   /** The last one that decided when the next one is. */
   confirmedAt: Schema.NullOr(Timestamp.Timestamp),
   /** The last one that found something they gained. */
@@ -74,7 +74,7 @@ export const make = Effect.gen(function* () {
             select from accounts as others
             where lower(others.pending_username) = lower(accounts.username)
           ) as is_name_contested,
-          checked_at,
+          xp_known_at,
           confirmed_at,
           gained_at,
           misses
@@ -92,6 +92,7 @@ export const make = Effect.gen(function* () {
           Schema.Union([Time, Schema.Literal(ON_HOLD)]),
         ),
         checkedAt: Schema.optionalKey(Time),
+        xpKnownAt: Schema.optionalKey(Time),
         confirmedAt: Schema.optionalKey(Time),
         gainedAt: Schema.optionalKey(Time),
         misses: Schema.optionalKey(Schema.Int),
@@ -107,10 +108,14 @@ export const make = Effect.gen(function* () {
   /** For who had numbers of someone else, unless they synced since. */
   const keepOnHold = flow(
     SqlSchema.void({
-      Request: Schema.Struct({ accountId: AccountId, checkedAt: Time }),
-      execute: ({ accountId, checkedAt }) => sql`
+      Request: Schema.Struct({
+        accountId: AccountId,
+        checkedAt: Time,
+        xpKnownAt: Schema.optionalKey(Time),
+      }),
+      execute: ({ accountId, ...check }) => sql`
         update hiscore_checks
-        set next_check_at = ${ON_HOLD}, checked_at = ${checkedAt}
+        set ${sql.update({ ...check, nextCheckAt: ON_HOLD })}
         where account_id = ${accountId} and misses = ${SOMEONE_ELSE}
       `,
     }),
@@ -169,10 +174,10 @@ export const make = Effect.gen(function* () {
         on conflict (account_id) do update
         set next_check_at = excluded.next_check_at, misses = 0
         where hiscore_checks.next_check_at is null
-          -- They synced since the last one.
-          and hiscore_checks.checked_at < (
+          -- They had none, or synced since the last one.
+          and coalesce(hiscore_checks.checked_at < (
             select updated_at from accounts where id = hiscore_checks.account_id
-          )
+          ), true)
       `,
     }),
     Effect.orDie,

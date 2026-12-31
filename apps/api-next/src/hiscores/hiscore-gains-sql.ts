@@ -55,6 +55,7 @@ export const make = Effect.gen(function* () {
           raised_from = null,
           activity_ids = '{}',
           kill_reports = null,
+          xp_known_at = null,
           next_check_at = case
             when isfinite(next_check_at) and misses >= 0 then next_check_at
           end,

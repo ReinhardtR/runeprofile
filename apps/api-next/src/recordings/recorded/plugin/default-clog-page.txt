@@ -7,3 +7,4 @@ vary: Origin
 
 ~ accounts <id of bob> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
 ~ accounts <id of bob> default_clog_page: null -> "Vorkath"
++ hiscore_checks <id of bob> {"activity_ids": [], "checked_at": null, "confirmed_at": null, "gained_at": null, "kill_reports": null, "misses": 0, "next_check_at": null, "raised_from": null, "xp_known_at": "2026-01-14T12:00:00"}

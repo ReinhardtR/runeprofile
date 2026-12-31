@@ -7,6 +7,8 @@ import { insert } from "@runeprofile/database/testing";
 import { placeholderUsername } from "@runeprofile/runescape/usernames";
 
 import { BossRecords } from "../boss-records/boss-records.ts";
+import { Names } from "../names/names.ts";
+import { Players } from "../players/players.ts";
 import {
   ago,
   check,
@@ -365,6 +367,101 @@ describe("a check", () => {
       ]);
     }).pipe(Effect.provide(TestLayer)),
   );
+
+  describe("is no news from longer than 8 days ago", () => {
+    /** Reached 99 while nobody knew, 20 days after their last sync. */
+    const start = Effect.fnUntraced(function* (columns = {}) {
+      const world = yield* World;
+      yield* insertIdle("Example", 20, ALMOST_99, columns);
+      world.hiscoresOf.set("Example", ranked(AT_99));
+      return world;
+    });
+    const isNoNews = Effect.gen(function* () {
+      const world = yield* World;
+      assert.deepInclude(yield* check("Example"), { gained: 1 });
+      assert.lengthOf(world.posted, 0);
+      assert.deepStrictEqual((yield* saved("Example")).events, []);
+    });
+    const example = { id: accountIdOf("Example"), username: "Example" };
+    const reportKills = Effect.flatMap(BossRecords, (bossRecords) =>
+      asRequest(
+        bossRecords.report(example.id, {
+          killCounts: { zulrah: 7 },
+          personalBests: {},
+        }),
+      ),
+    );
+
+    it.effect("after a loading game and new kills", () =>
+      Effect.gen(function* () {
+        yield* start();
+        yield* sync({ ...example, skills: { Attack: 0 } });
+        yield* reportKills;
+        yield* later(2);
+        yield* isNoNews;
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("after a check without numbers and new kills", () =>
+      Effect.gen(function* () {
+        const world = yield* start();
+        world.hiscoresOf.set("Example", null);
+        yield* check("Example");
+        yield* reportKills;
+        yield* later(2);
+        world.hiscoresOf.set("Example", ranked(AT_99));
+        yield* isNoNews;
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("after they get the name they waited for", () =>
+      Effect.gen(function* () {
+        yield* start({
+          username: "Old Example",
+          pendingUsername: "Example",
+          // Kill counts, that came later than the XP.
+          totalsDay: yield* dayAgo(0),
+        });
+        const names = yield* Names;
+        yield* names.sweepStaleClaims;
+        yield* later(2);
+        yield* isNoNews;
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("after they choose a page of their log", () =>
+      Effect.gen(function* () {
+        yield* start({ totalsDay: yield* dayAgo(0) });
+        const players = yield* Players;
+        yield* players.setDefaultClogPage(example.id, "Zulrah");
+        yield* later(2);
+        yield* isNoNews;
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("but is when a check since knew their XP", () =>
+      Effect.gen(function* () {
+        const world = yield* start();
+        world.hiscoresOf.set("Example", ranked(ALMOST_99));
+        yield* check("Example");
+        yield* later(2);
+        world.hiscoresOf.set("Example", ranked(AT_99));
+        yield* check("Example");
+        assert.lengthOf(world.posted, 1);
+      }).pipe(Effect.provide(TestLayer)),
+    );
+
+    it.effect("but is when a sync since had it", () =>
+      Effect.gen(function* () {
+        const world = yield* start();
+        yield* sync({ ...example, skills: { Attack: 0 } });
+        yield* sync({ ...example, skills: ALMOST_99 });
+        yield* later(2);
+        yield* check("Example");
+        assert.lengthOf(world.posted, 1);
+      }).pipe(Effect.provide(TestLayer)),
+    );
+  });
 
   describe("still posts what it stored", () => {
     /** One reaches 99, and telling Discord takes most of the minute. */

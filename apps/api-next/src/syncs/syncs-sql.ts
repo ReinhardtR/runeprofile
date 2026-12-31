@@ -13,6 +13,8 @@ import { Progress } from "@runeprofile/domain/progress";
 import { SKILL_METRICS } from "@runeprofile/runescape/history-metrics";
 import { QuestState } from "@runeprofile/runescape/quests";
 
+import { keepXpKnownAt } from "../players/xp-known-at-sql.ts";
+
 const Numbers = Schema.Array(Schema.Finite);
 
 /** Everything is null for who never had any of it. */
@@ -154,6 +156,7 @@ export const make = Effect.gen(function* () {
       }),
       Result: Schema.Struct({ updatedAt: Timestamp.Timestamp }),
       execute: ({ id, clan, ...account }) => sql`
+        ${account.today === null ? keepXpKnownAt(sql, sql`id = ${id}`) : sql``}
         update accounts set
           username = ${account.username},
           pending_username = ${account.pendingUsername},
