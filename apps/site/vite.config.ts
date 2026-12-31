@@ -1,33 +1,14 @@
-import { type PluginConfig, cloudflare } from "@cloudflare/vite-plugin";
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { DevToolsVite } from "@effect/ui-devtools/node";
 import tailwindcss from "@tailwindcss/vite";
 import { plugin as htmlServer } from "effect/ui/html/HtmlServerVite";
 import { createHash } from "node:crypto";
 import { type Plugin, defineConfig, loadEnv } from "vite";
 
-type AuxiliaryWorker = NonNullable<PluginConfig["auxiliaryWorkers"]>[number];
+import { localApi } from "./scripts/local-api.ts";
 
 /** Set by scripts/dev.ts. Without it the site uses the live API. */
 const { LOCAL_DATABASE } = process.env;
-
-/** The API, but nothing it asks for leaves this computer. */
-const localApi = (localConnectionString: string): AuxiliaryWorker => ({
-  configPath: "../api-next/wrangler.jsonc",
-  config: (config) => {
-    config.main = "../api-next/src/testing/local/worker.ts";
-    config.hyperdrive = [
-      { binding: "HYPERDRIVE", id: "local", localConnectionString },
-    ];
-    Object.assign(config.vars, {
-      DISCORD_APPLICATION_ID: "1",
-      DISCORD_PUBLIC_KEY: "00",
-      DISCORD_TOKEN: "local",
-      PATREON_CLIENT_SECRET: "local",
-      PATREON_WEBHOOK_SECRET: "local",
-      PATREON_CREATOR_REFRESH_TOKEN: "local",
-    });
-  },
-});
 
 /** Where agents find the devtools, when the usual port is taken. */
 const { DEVTOOLS_PORT = "4774" } = loadEnv(
