@@ -630,6 +630,12 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20260721.1
         version: 5.20261225.1
+      '@effect/platform-node':
+        specifier: 4.2.3
+        version: 4.2.3(effect@4.2.3)(redis@6.4.0)
+      '@effect/ui-devtools':
+        specifier: 4.2.3
+        version: 4.2.3(@effect/platform-node@4.2.3(effect@4.2.3)(redis@6.4.0))(effect@4.2.3)
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
@@ -1581,6 +1587,16 @@ packages:
   '@effect/tsgo@0.81.1':
     resolution: {integrity: sha512-liAZwhn4FL0bZhk1okjYGDxD37Wl1iZwdH+z/7F1PMwqOTW+CkRP1My5/5sDs5OwNLYJa2oSPemOQJSxVIgH4Q==}
     hasBin: true
+
+  '@effect/ui-devtools@4.2.3':
+    resolution: {integrity: sha512-AwBfEnPj3uiCs+RgOrbR7yXgWwO6OzPKvGlNLVbP4WL7ZqmDGVqctxbJ5EoVq0mAsbu0HnvHv7j/7cNgW1SQ2A==}
+    hasBin: true
+    peerDependencies:
+      '@effect/platform-node': ^4.2.3
+      effect: ^4.2.3
+    peerDependenciesMeta:
+      '@effect/platform-node':
+        optional: true
 
   '@effect/vitest@4.2.3':
     resolution: {integrity: sha512-+CUFXhWGzpPxSqjBW+crPtbHO8DhjcjJJQY98I7wySjGnd/utzj02K2NkyD6aEmjitvtPejDdv0FYTXkFLZ5pw==}
@@ -9033,6 +9049,12 @@ snapshots:
       '@effect/tsgo-linux-x64': 0.81.1
       '@effect/tsgo-win32-arm64': 0.81.1
       '@effect/tsgo-win32-x64': 0.81.1
+
+  '@effect/ui-devtools@4.2.3(@effect/platform-node@4.2.3(effect@4.2.3)(redis@6.4.0))(effect@4.2.3)':
+    dependencies:
+      effect: 4.2.3
+    optionalDependencies:
+      '@effect/platform-node': 4.2.3(effect@4.2.3)(redis@6.4.0)
 
   '@effect/vitest@4.2.3(effect@4.2.3)(vitest@5.1.2)':
     dependencies:
