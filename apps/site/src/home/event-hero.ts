@@ -3,7 +3,7 @@ import heroImage from "#assets/misc/fractured-archive-hero.webp";
 // The trailer without its black intro and outro, upscaled to 1440p and muted.
 import loopAv1 from "#assets/misc/fractured-archive-loop-av1.mp4";
 import loopH264 from "#assets/misc/fractured-archive-loop-h264.mp4";
-import logo from "#assets/misc/logo.png";
+import logo from "#assets/misc/logo.webp";
 import type { Html } from "effect/ui/html";
 
 import {

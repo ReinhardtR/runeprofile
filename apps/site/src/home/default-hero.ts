@@ -4,7 +4,7 @@ import combatAchievementsIcon from "#assets/icons/combat-achievements.png";
 import hiscoresIcon from "#assets/icons/hiscores.png";
 import questsIcon from "#assets/icons/quest.png";
 import skillsIcon from "#assets/icons/skills.png";
-import heroImage from "#assets/misc/hero-image.png";
+import heroImage from "#assets/misc/hero-image.avif";
 import type { Html } from "effect/ui/html";
 
 import { buttonClass } from "../components/button.ts";

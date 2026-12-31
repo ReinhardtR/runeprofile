@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Cause, Effect, Option } from "effect";
 
 import { Models } from "../api/models.ts";
 
@@ -17,7 +17,7 @@ export const loadPlayer = Effect.fn("loadPlayer")(function* (username: string) {
   return yield* models.player(username).pipe(
     Effect.flatMap(Option.match({ onNone: () => fallback, onSome: parse })),
     Effect.tapError((error) =>
-      Effect.logWarning("Showing the default player model", error),
+      Effect.logWarning("Showing the default player model", Cause.fail(error)),
     ),
     Effect.catch(() => fallback),
   );
@@ -31,6 +31,8 @@ export const loadPet = Effect.fn("loadPet")(
       ? Option.none()
       : Option.some(yield* parse(bytes.value));
   },
-  Effect.tapError((error) => Effect.logWarning("Showing no pet", error)),
+  Effect.tapError((error) =>
+    Effect.logWarning("Showing no pet", Cause.fail(error)),
+  ),
   Effect.orElseSucceed(() => Option.none()),
 );

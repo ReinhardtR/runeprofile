@@ -1,9 +1,9 @@
+import { Dice } from "../../../../apps/site/src/supporter/dice.ts";
 import {
-  Dice,
   type Rgb,
   mix,
   rgb,
-} from "../../../../apps/web/src/features/supporter/panel-frames/relief.ts";
+} from "../../../../apps/site/src/supporter/panel-frames/relief.ts";
 import type { Material } from "./materials.ts";
 
 const BLACK: Rgb = [8, 8, 8];

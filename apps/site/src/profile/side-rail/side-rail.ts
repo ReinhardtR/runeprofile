@@ -1,5 +1,5 @@
 import hiscoresIcon from "#assets/icons/hiscores.png";
-import logo from "#assets/misc/logo.png";
+import logo from "#assets/misc/logo.webp";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
@@ -8,6 +8,7 @@ import { DialogTrigger } from "effect/ui/kit";
 
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape";
 
+import { brokenPage, page, preloading } from "../../browser/page.ts";
 import { buttonClass } from "../../components/button.ts";
 import {
   DISCORD_INVITE_URL,
@@ -30,10 +31,16 @@ import {
   PlayerSearch,
   PlayerSearchMessage,
 } from "../../search/player-search.ts";
-import { ActivityFeed } from "../activities/activity-feed.ts";
 import { GetHiscores } from "../queries.ts";
 import { HiscoresList } from "./hiscores-list.ts";
 import { SideSheet } from "./side-sheet.ts";
+
+const ActivityFeed = page("ActivityFeed", () =>
+  import("../activities/activity-feed.ts").then(
+    (module) => module.ActivityFeed,
+  ),
+);
+const PreloadActivityFeed = preloading("PreloadActivityFeed", ActivityFeed);
 
 const Sheet = Schema.Literals(["activities", "hiscores"]);
 
@@ -211,45 +218,52 @@ export const SideRail = Html.component({
       "pointer-events-none absolute inset-y-0 right-16 z-40 flex",
     );
 
-    return h.div.class("contents").children(
-      Rail,
-      SheetSpace.children(
-        SideSheet(h, {
-          key: "hiscores",
-          props: { id: sheetId("hiscores"), isOpen: sheet === "hiscores" },
-          onEmit: () => Message.RequestedClose({ sheet: "hiscores" }),
-          view: ({ portal, popup, title }) =>
-            h.div
-              .class("contents")
-              .children(
-                portal(h.div)?.children(
-                  popup(h.div).children(
-                    title(h.h2).children("Hiscores"),
-                    AsyncResult.isSuccess(hiscores) &&
-                      HiscoresList(h, hiscores.value),
+    return h.div
+      .class("contents")
+      .onMount(PreloadActivityFeed())
+      .children(
+        Rail,
+        SheetSpace.children(
+          SideSheet(h, {
+            key: "hiscores",
+            props: { id: sheetId("hiscores"), isOpen: sheet === "hiscores" },
+            onEmit: () => Message.RequestedClose({ sheet: "hiscores" }),
+            view: ({ portal, popup, title }) =>
+              h.div
+                .class("contents")
+                .children(
+                  portal(h.div)?.children(
+                    popup(h.div).children(
+                      title(h.h2).children("Hiscores"),
+                      AsyncResult.isSuccess(hiscores) &&
+                        HiscoresList(h, hiscores.value),
+                    ),
                   ),
                 ),
-              ),
-        }),
-      ),
-      SheetSpace.children(
-        SideSheet(h, {
-          key: "activities",
-          props: { id: sheetId("activities"), isOpen: sheet === "activities" },
-          onEmit: () => Message.RequestedClose({ sheet: "activities" }),
-          view: ({ portal, popup, title }) =>
-            h.div
-              .class("contents")
-              .children(
+          }),
+        ),
+        SheetSpace.children(
+          SideSheet(h, {
+            key: "activities",
+            props: {
+              id: sheetId("activities"),
+              isOpen: sheet === "activities",
+            },
+            onEmit: () => Message.RequestedClose({ sheet: "activities" }),
+            view: ({ portal, popup, title }) =>
+              h.div.class("contents").children(
                 portal(h.div)?.children(
                   popup(h.div).children(
                     title(h.h2).children("Activities"),
-                    ActivityFeed(h, { props: { username } }),
+                    ActivityFeed(h, {
+                      props: { username },
+                      fallback: brokenPage(h),
+                    }),
                   ),
                 ),
               ),
-        }),
-      ),
-    );
+          }),
+        ),
+      );
   },
 });

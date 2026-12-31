@@ -7,6 +7,7 @@ import {
   TextLink,
 } from "../article/article.ts";
 import { DISCORD_INVITE_URL } from "../components/external-links.ts";
+import { AppRoute } from "../routes.ts";
 import { legalHead } from "./head.ts";
 
 const SECTIONS: ReadonlyArray<ArticleSection> = [
@@ -66,7 +67,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         "You can remove your profile at any time using the ",
         Strong(h).children("Delete Profile"),
         " button in the plugin's Profile tab. See the ",
-        TextLink(h, "/legal/privacy").children("Privacy Policy"),
+        TextLink(h, AppRoute.Privacy.href()).children("Privacy Policy"),
         " for what happens to your data afterwards.",
       ),
     ],
@@ -107,7 +108,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
     content: (h) => [
       Paragraph(h).children(
         "The Discord bot posts RuneProfile activity - level ups, valuable drops, quest completions, collection log items and similar - into the channels a server configures with the ",
-        TextLink(h, "/info/discord-bot").children("/watch commands"),
+        TextLink(h, AppRoute.DiscordBot.href()).children("/watch commands"),
         ".",
       ),
       List(h).children(

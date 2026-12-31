@@ -3,6 +3,8 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 
+const Message = UiSchema.TaggedEnum({ RequestedClose: {} });
+
 /** Slides out from behind the rail, and stays in view as the page scrolls. */
 export const SideSheet = Html.component({
   name: "SideSheet",
@@ -11,8 +13,8 @@ export const SideSheet = Html.component({
     isOpen: Schema.Boolean,
   }),
   model: Schema.Null,
-  message: UiSchema.TaggedEnum({ RequestedClose: {} }),
-  events: UiSchema.TaggedEnum({ RequestedClose: {} }),
+  message: Message,
+  events: Message,
 }).make({
   init: () => null,
   update: ($, event) => $.emit(event),
@@ -29,9 +31,7 @@ export const SideSheet = Html.component({
       onEmit: {
         RequestedOpen: () => undefined,
         RequestedClose: ({ reason }) =>
-          reason === "focus-out"
-            ? undefined
-            : ({ _tag: "RequestedClose" } as const),
+          reason === "focus-out" ? undefined : Message.RequestedClose(),
         Settled: () => undefined,
       },
       parts: ({ portal, popup, title }) => ({

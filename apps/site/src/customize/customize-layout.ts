@@ -1,4 +1,4 @@
-import logo from "#assets/misc/logo.png";
+import logo from "#assets/misc/logo.webp";
 import { Schema } from "effect";
 import type { View } from "effect/ui";
 import { UiSchema } from "effect/ui";

@@ -40,9 +40,8 @@ const Table = <M>(h: Html.H<M>, { columns, rows }: PersonalBestTable) =>
           h.th
             .class("whitespace-nowrap text-left font-normal")
             .children(row.label),
-          row.seconds.map((seconds, index) =>
+          row.seconds.map((seconds) =>
             h.td
-              .key(`${index}`)
               .class(
                 "pl-4 text-right",
                 seconds === null ? "text-osrs-gray" : "text-osrs-white",

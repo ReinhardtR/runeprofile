@@ -40,31 +40,40 @@ to ours (server, API, dialogs), `routing` has pages, `auth` signing in. Their fi
   `pageQueries` there, or `client.ts` and `main.ts` fail with an error that names neither.
 - What every page imports, every visitor downloads. `routes.ts` and each `search.ts` are such files:
   write six words out rather than import the table they come from.
+- What isn't on the screen at first can come later: `page`, `brokenPage` and `preloading` in
+  `browser/page.ts`, see `CombatAchievements` in `profile/main-panel.ts`. Effect drops a click on a part
+  whose code isn't there yet. `PressAgain` does it again once it is.
 
 ## Start the site and look at it
 
-`pnpm dev` alone talks to the **live API** (`remote` in `wrangler.jsonc`). Don't use it to try things.
+`pnpm dev` starts the site with a local API, a new Postgres and made-up players who have played for
+weeks, and prints their addresses. `/api/local/login` logs in as "Example". Nothing leaves your
+computer. `pnpm --filter @runeprofile/site dev:live` is the site on the **live API**: only to look.
 
-- One component: its case at `/__workbench/<Component>/<case>`, with made-up answers. Nothing else runs:
-  `CLOUDFLARE_VITE_FORCE_LOCAL=true pnpm --filter @runeprofile/site dev`
-- The whole site with a local API and made-up players, from your checkout, when these tools are there:
-  `T=~/.t3/scratch/runeprofile-website/tools`, then `node $T/start.mjs` and `node $T/stop.mjs`.
-  `node $T/browse.mjs open:/Example "click:tab=Quests" picture:quests` drives a real browser,
-  `answers.mjs` makes the API slow or broken. See `TOOLS.md` in the folder above.
+- One component: its case at `/__workbench/<Component>/<case>`, with made-up answers.
+- `pnpm look /Example "click:button=Raids"` takes a picture at 390 and at 1440 wide, and prints what the
+  browser complained about. `FULL=1` for the whole page. The steps are at the top of
+  `apps/site/scripts/steps.ts`.
+- `slow:/activities=3000` and `fail:/activities=500` are steps too: that API call is slow or broken from
+  there on. Put `reload` after it to see it on a first visit.
+- A second one next to it: give all three commands the same `PORT` and `DEVTOOLS_PORT`.
+- The players are in `apps/api-next/src/testing/local/players.ts`. Something to show that nobody has? Add
+  it there.
 
-Look at a picture of what you changed, 390 and 1440 wide. Tests missed a profile 150 px too tall.
+Look at a picture of what you changed. Tests missed a profile 150 px too tall, and names in black on black.
 
 ## Which test
 
-| To know                                       | Write                                               | Example in `apps/site/src`    |
-| --------------------------------------------- | --------------------------------------------------- | ----------------------------- |
-| what a rule gives                             | a test of the function                              | `clan/day-entries.test.ts`    |
-| what messages do to the state                 | `Story`, and `Story.explore` when the order matters | `progress/orders.test.ts`     |
-| what is shown for these props                 | `HtmlScene`                                         | `clan/spotlight.test.ts`      |
-| what clicks, keys and answers of the API do   | `HtmlPlay`                                          | `search/search.test.ts`       |
-| that it goes well in an odd state             | a case, nothing more                                | `clan/feed.cases.ts`          |
-| that a page works with and without the server | an entry in `PAGES`, types ask for it               | `testing/every-route.test.ts` |
-| sizes, scrolling, 3D, animations              | nothing here can: use a real browser                |                               |
+| To know                                         | Write                                               | Example in `apps/site/src`    |
+| ----------------------------------------------- | --------------------------------------------------- | ----------------------------- |
+| what a rule gives                               | a test of the function                              | `clan/day-entries.test.ts`    |
+| what messages do to the state                   | `Story`, and `Story.explore` when the order matters | `progress/orders.test.ts`     |
+| what is shown for these props                   | `HtmlScene`                                         | `clan/spotlight.test.ts`      |
+| what clicks, keys and answers of the API do     | `HtmlPlay`                                          | `search/search.test.ts`       |
+| that it goes well in an odd state               | a case, nothing more                                | `clan/feed.cases.ts`          |
+| that a page works with and without the server   | an entry in `PAGES`, types ask for it               | `testing/every-route.test.ts` |
+| real focus, or taking over what the server sent | `HtmlPlay` with `// @vitest-environment happy-dom`  | `browser/early-press.test.ts` |
+| sizes, scrolling, 3D, animations, CSS           | nothing here can: `pnpm look`                       |                               |
 
 - Every Play and Scene checks the view after each step, and every case is mounted by a test. So give a
   component that shows a list or an answer cases for: many and repeated items, none, and `BROKEN`.
@@ -94,12 +103,12 @@ caused it. What is further in was caused by the line above it. Read it from belo
 
 ## Ask the running page
 
-`pnpm --filter @runeprofile/site trace /Example click:tab=Quests` prints the messages of a click, for one
-of the two servers above (`$T` needs `SITE=http://localhost:5520 DEVTOOLS_PORT=5524`). It helps with:
+`pnpm trace /Example click:tab=Quests` prints the messages of a click, while `pnpm dev` runs. It takes the
+steps of `look`, and helps with:
 
 - What did my click cause? `< #12` is the line it came from. One you didn't ask for stands out.
 - What was made anew? `Unmounted` and `Mounted` after the click: look for a key, or `lazy` in a view.
-- What came late? Two clicks in one trace, with `answers.mjs` making the first one slow.
+- What came late? Two clicks in one trace, with `slow:` before the first and `slow:…=0` before the second.
 
 It doesn't help when the page or the code already shows it, and what is never asked leaves no line.
 

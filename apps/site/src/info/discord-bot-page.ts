@@ -1,7 +1,7 @@
 import levelUpCard from "#assets/discord-cards/level-up.webp";
 import questCard from "#assets/discord-cards/quest.webp";
 import valuableDropCard from "#assets/discord-cards/valuable-drop.webp";
-import logo from "#assets/misc/logo.png";
+import logo from "#assets/misc/logo.webp";
 import { Array, Predicate } from "effect";
 import type { Html } from "effect/ui/html";
 
@@ -351,7 +351,9 @@ const FAQ_ITEMS: ReadonlyArray<Question> = [
       "I got a new collection log item, why is the bot not sending a message for it?",
     answer: (h) => [
       "The bot works as a side effect of your profile updates, so it sends the message once the new item is on your profile. Auto Sync helps here, as new collection log items are updated to your profile instantly - assuming it's set up correctly. See the ",
-      TextLink(h, "/info/guide#updating-profile").children("guide"),
+      TextLink(h, `${AppRoute.Guide.href()}#updating-profile`).children(
+        "guide",
+      ),
       " if you're running into this.",
     ],
   },
@@ -383,7 +385,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         h.li.children(
           Strong(h).children("Activity cards"),
           " - every activity comes as an image with the player's 3D model on it. Players without one get a default character, see ",
-          TextLink(h, "/info/guide#update-model").children(
+          TextLink(h, `${AppRoute.Guide.href()}#update-model`).children(
             "how to upload yours",
           ),
           ". Prefer something smaller? Switch a channel to embeds with ",

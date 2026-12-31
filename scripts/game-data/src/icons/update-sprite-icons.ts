@@ -9,7 +9,7 @@ import {
   renderSheet,
 } from "./sprite-sheets.ts";
 
-const WEB = "apps/web/src/core/assets";
+const SITE = "apps/site/src/assets";
 const DISCORD_CARDS = [
   "apps/api/src/internal/discord/cards",
   "apps/api-next/src/discord/cards",
@@ -58,11 +58,11 @@ export const updateSpriteIcons = Effect.fn("updateSpriteIcons")(function* () {
 
   const summary = [
     ...(yield* update("Hiscore icons", yield* drawHiscoreIcons, [
-      `${WEB}/hiscore-icons.json`,
+      `${SITE}/hiscore-icons.json`,
       ...DISCORD_CARDS.map((cards) => `${cards}/hiscore-icons.json`),
     ])),
     ...(yield* update("Clan rank icons", yield* drawClanRankIcons, [
-      `${WEB}/clan-rank-icons.json`,
+      `${SITE}/clan-rank-icons.json`,
     ])),
   ];
   if (summary.length > 0) {

@@ -1,8 +1,10 @@
 import type { Html } from "effect/ui/html";
 
 import type { EventLeaderboards } from "@runeprofile/contract/site/metrics";
-import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
-import type { FrontpageEvent } from "@runeprofile/runescape/frontpage-event";
+import {
+  FRONTPAGE_EVENT_ITEM_NAMES,
+  type FrontpageEvent,
+} from "@runeprofile/runescape/frontpage-event";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
 import { GameIcon } from "../components/game-icon.ts";
@@ -123,7 +125,7 @@ export const EntryItems = <M>(
     ObtainedBar(h, { board, entry }),
     h.div.class("grid grid-cols-6 gap-1 rounded-md bg-black/40 p-1.5").children(
       board.itemIds.map((id) => {
-        const name = COLLECTION_LOG_ITEMS[id];
+        const name = FRONTPAGE_EVENT_ITEM_NAMES[id];
         const quantity =
           entry.items.find((item) => item.id === id)?.quantity ?? 0;
         return h.div

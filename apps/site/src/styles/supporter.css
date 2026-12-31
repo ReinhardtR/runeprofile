@@ -1,3 +1,11 @@
+/* Before the effects, because a name in one goes without it. */
+.solid-text-shadow {
+  text-shadow:
+    1px 1px black,
+    1.5px 1.5px black,
+    2px 2px black;
+}
+
 /* The letters are the gradient, so their shadow has to be a filter. */
 .name-effect {
   background-image: var(--name-gradient);

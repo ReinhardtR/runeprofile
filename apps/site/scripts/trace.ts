@@ -1,10 +1,7 @@
-// Opens a page of `pnpm dev` in Chrome, does the steps, and prints what they
-// caused: messages, what those changed and ran, and what was made anew.
+// Opens a page of `pnpm dev` in Chrome, does the steps of `steps.ts`, and prints
+// what they caused: messages, what those changed and ran, what was made anew.
 //
 //   pnpm trace /Example/progress "click:tab=Kills" "click:button=Show all"
-//
-//   click: or hover:<role>=<name>      type:<role>=<name>=<text>
-//   press:<key>   back   wait:<milliseconds>
 //
 // A step doesn't wait for what the one before it loads. `< #12` was caused by
 // that line, and a line without it by the visitor or the browser.
@@ -13,9 +10,10 @@ import { NodeRuntime } from "@effect/platform-node";
 import { Console, Effect, Layer, Schedule, Schema } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
-import { type Page, chromium } from "playwright-core";
 
-const { SITE = "http://localhost:3002", DEVTOOLS_PORT = "4774" } = process.env;
+import { SITE, browser, doSteps, short } from "./steps.ts";
+
+const { DEVTOOLS_PORT = "4774" } = process.env;
 const QUIET = process.env["QUIET"]?.split(",") ?? [];
 
 const { String, Finite, Unknown, optional } = Schema;
@@ -48,32 +46,6 @@ const isSaid = ({ tag, label, path }: typeof Row.Type) =>
   !QUIET.includes(label);
 const nameOf = ({ path = "", instance = 0 }: typeof Row.Type) =>
   `${/[^/[\]]+(\[[^\]]*\])?$/.exec(path)?.[0].replace("[]", "")}#${instance}`;
-const short = (value: unknown, max = 160) => {
-  const text = JSON.stringify(value) ?? "nothing";
-  return text.length > max ? `${text.slice(0, max)}...` : text;
-};
-
-const act = (page: Page, step: string) => {
-  const [, name = "", value = ""] = /^(\w+):?(.*)$/s.exec(step) ?? [];
-  const [role, label, text = ""] = value.split("=");
-  const element = page.locator(`role=${role}[name*=${short(label)}i]`).first();
-  const steps: Partial<Record<string, () => Promise<unknown>>> = {
-    click: () => element.click(),
-    hover: () => element.hover(),
-    type: () => element.pressSequentially(text),
-    press: () => page.keyboard.press(value),
-    back: () => page.goBack(),
-    wait: () => page.waitForTimeout(Number(value)),
-  };
-  const showNames = Effect.gen(function* () {
-    const tree = yield* Effect.tryPromise(() => page.ariaSnapshot());
-    const same = tree.split("\n").filter((line) => line.includes(`- ${role} `));
-    yield* Console.error(`Can't ${step}. There is:\n${same.join("\n")}`);
-  });
-  return Effect.tryPromise(steps[name] ?? (() => Promise.reject())).pipe(
-    Effect.tapError(() => showNames),
-  );
-};
 
 const trace = Effect.gen(function* () {
   const [path = "/", ...steps] = process.argv.slice(2);
@@ -95,12 +67,8 @@ const trace = Effect.gen(function* () {
     Effect.map((all) => all.filter(({ host }) => host === "browser")),
   );
 
-  const browser = yield* Effect.acquireRelease(
-    Effect.tryPromise(() => chromium.launch({ channel: "chrome" })),
-    (browser) => Effect.promise(() => browser.close()),
-  );
-  const page = yield* Effect.tryPromise(() => browser.newPage());
-  page.setDefaultTimeout(5000);
+  const chrome = yield* browser;
+  const page = yield* Effect.tryPromise(() => chrome.newPage());
   const { length } = yield* sessions;
   yield* Effect.tryPromise(() => page.goto(SITE + path));
   const newest = sessions.pipe(
@@ -140,7 +108,7 @@ const trace = Effect.gen(function* () {
 
   yield* rest;
   const { last: after = 0 } = yield* newest;
-  for (const step of steps) yield* act(page, step);
+  yield* doSteps(page, steps);
   yield* rest;
   const query = { session, after, limit: 500 };
   const { rows } = yield* ask("list_entries", Rows, query);
