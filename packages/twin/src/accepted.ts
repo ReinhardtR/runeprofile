@@ -158,7 +158,7 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
   {
     reason: "After numbers of someone else, only a sync gives them a turn",
     path: /^\* \* \* \* \*$/,
-    what: /^row hiscore_checks\.next_check_at: null -> "/,
+    what: /^row hiscore_checks\.(next_check_at: null -> "infinity"|misses: 0 -> -1) /,
   },
   {
     reason: "After numbers of someone else, only a sync gives them a turn",
@@ -171,14 +171,25 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^row hiscore_checks: extra /,
   },
   {
-    reason: "Nobody gets a turn after 90 days without a sync",
-    kind: /^daily, /,
+    reason:
+      "Turns come 58 and 88 days after a sync, so there is none after day 90",
+    kind: /^daily, (plans|after (someone else|they are back))$/,
     what: /^row hiscore_checks\.next_check_at: "/,
+  },
+  {
+    reason: "We remember when we last knew the XP of who gets another name",
+    what: /^row hiscore_checks: extra .*"checked_at":null,.*"next_check_at":null,/,
+  },
+  {
+    reason:
+      "A skill that the plugin says is 0 is known, so training it is news",
+    scenario: "checks of someone with a skill at 0",
+    what: /^(row player_skills\.xp\[\]: -1 -> null |kv\.value\.skills: 22 -> 23 items|row hiscore_checks\.(gained_at: null -> |activity_ids: 0 -> 1 )|row activities: extra |body\.recentActivities: 0 -> 1 items)/,
   },
   {
     reason: "The hiscores are down after five questions in a row, not fewer",
     kind: /^each minute, hiscores down$/,
-    what: /^kv\.value\.(until: \d+ -> 0|minutes: 2 -> 0|failures: nothing -> 4) \("hiscore-checks-paused"\)/,
+    what: /^kv\.value\.(until: \d+ -> 0|minutes: 2 -> 0|failures: nothing -> 3) \("hiscore-checks-paused"\)/,
   },
   {
     reason: "A check in between doesn't move the turn of the week",

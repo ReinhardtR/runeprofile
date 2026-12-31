@@ -111,9 +111,11 @@ export const report = Effect.fnUntraced(function* (
   }
 
   const visits = played.flatMap(({ visits }) => visits);
-  const columns = Object.entries(IGNORED_COLUMNS).map((one) => one.join("."));
+  const columns = Object.entries(IGNORED_COLUMNS).flatMap(([table, names]) =>
+    names.map((name) => `${table}.${name}`),
+  );
   yield* Console.log(
-    `\nNot compared, as only the old code has them: ${[...IGNORED_TABLES, ...columns].join(", ")}`,
+    `\nNot compared, as only one side has them: ${[...IGNORED_TABLES, ...columns].join(", ")}`,
   );
 
   yield* Console.log("\nMilliseconds until the answer, before -> after");

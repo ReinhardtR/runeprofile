@@ -15,7 +15,7 @@ import {
 import { SqlClient, SqlSchema } from "effect/sql";
 import { fileURLToPath } from "node:url";
 
-import { Database } from "@runeprofile/database";
+import { Database, Migrations } from "@runeprofile/database";
 
 /** The old code and the new code have other tables. */
 export type Tables = "old" | "new";
@@ -132,6 +132,14 @@ export class Copies extends Context.Service<
         const setup = yield* fs.readFileString(
           fileURLToPath(new URL("./copies.sql", import.meta.url)),
         );
+        const migrations = yield* fs.readDirectory(
+          fileURLToPath(
+            new URL(
+              "./migrations",
+              import.meta.resolve("@runeprofile/database"),
+            ),
+          ),
+        );
         const urlOf = (database: string) => {
           const url = new URL(server);
           url.pathname = database;
@@ -164,7 +172,8 @@ export class Copies extends Context.Service<
               `There is no database ${tables}_clean yet: run pnpm database`,
             );
           }
-          const hash = Hash.string(setup + source.value.oid) >>> 0;
+          const version = setup + migrations.join() + source.value.oid;
+          const hash = Hash.string(version) >>> 0;
           const name = `twin_template_${tables}_${hash.toString(16)}`;
           const known = yield* databasesLike(`twin\\_template\\_${tables}\\_%`);
           if (known.some((database) => database.name === name)) return name;
@@ -177,6 +186,8 @@ export class Copies extends Context.Service<
           );
           yield* Effect.gen(function* () {
             const sql = yield* SqlClient.SqlClient;
+            // Those that came after the data was loaded.
+            if (tables === "new") yield* Migrations.run;
             yield* sql.unsafe(setup).unprepared;
           }).pipe(
             Effect.provide(

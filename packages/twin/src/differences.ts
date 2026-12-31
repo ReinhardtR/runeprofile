@@ -22,8 +22,12 @@ export const IGNORED_TABLES = [
   "quests",
   "skills",
 ];
-export const IGNORED_COLUMNS: { readonly [table: string]: string } = {
-  accounts: "banned",
+/** Only one side has these. */
+export const IGNORED_COLUMNS: {
+  readonly [table: string]: ReadonlyArray<string>;
+} = {
+  accounts: ["banned"],
+  hiscore_checks: ["kill_reports", "xp_known_at"],
 };
 
 const canonical = (value: unknown): string =>
@@ -202,7 +206,8 @@ const rowsOf = (changes: ReadonlyArray<Change>): ReadonlyArray<Thing> => {
   for (const { table, key, before, after } of changes) {
     if (IGNORED_TABLES.includes(table)) continue;
     const clean = (row: Change["before"]) =>
-      row && Record.remove(row, IGNORED_COLUMNS[table] ?? "");
+      row &&
+      Record.filter(row, (_, name) => !IGNORED_COLUMNS[table]?.includes(name));
     const nameOf = (row: Change["before"]) =>
       key.map((column) => String(row?.[column])).join(" ");
     if (before === null && after === null) {

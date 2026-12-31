@@ -309,6 +309,15 @@ const otherWrites = Effect.gen(function* () {
   yield* visit(username);
 });
 
+/**
+ * The old code looks at bans while it caches what we have of a player, unless
+ * that is cached already. Which one is first is up to chance.
+ */
+const syncBeforeBan = (sync: Player.Sync) =>
+  Effect.flatMap(Twin, (twin) =>
+    twin.send("sync, before a ban", Player.send(sync)),
+  );
+
 const refused = Effect.gen(function* () {
   const twin = yield* Twin;
   const player = yield* Player.findQuiet;
@@ -326,6 +335,7 @@ const refused = Effect.gen(function* () {
     Player.post("/profiles/boss-records", { id: Player.accountId("nobody") }),
     { status: 404 },
   );
+  yield* syncBeforeBan(sync);
   yield* twin.arrange(
     (sql) =>
       sql`insert into bans (account_id, username, reason) values (${player.id}, ${player.username}, 'test')`,
@@ -552,6 +562,7 @@ const banned = Effect.gen(function* () {
   const { id } = player;
   const sync = Player.syncOf(player);
   const no = { status: 403 };
+  yield* syncBeforeBan(sync);
   yield* twin.arrange(
     (sql) =>
       sql`insert into bans (account_id, username, reason) values (${id}, ${player.username}, 'test')`,

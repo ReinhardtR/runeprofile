@@ -186,11 +186,7 @@ const hiscores = Effect.gen(function* () {
   if (!gains || !same || !isSomeoneElse) {
     return yield* Effect.die("Too few players");
   }
-  // The old code looks at Patreon and plans at the same time, and who pays
-  // decides who is planned.
-  yield* twin.arrange(
-    (sql) => sql`update supporters set patreon_user_id = null`,
-  );
+  yield* planOnly;
   yield* twin.send("off", EACH_MINUTE);
   yield* twin.putKv("hiscore-checks-per-minute", "240");
   yield* twin.send("daily, plans", DAILY);
@@ -233,7 +229,10 @@ const hiscores = Effect.gen(function* () {
   );
 
   yield* twin.arrange(
-    (sql) => sql`update hiscore_checks set next_check_at = twin.now()`,
+    (sql) => sql`
+      update hiscore_checks set next_check_at = twin.now()
+      where account_id <> ${isSomeoneElse.id}
+    `,
   );
   yield* twin.change({ hiscores: () => ({ status: 503, body: "" }) });
   yield* twin.later("2 days");
@@ -255,12 +254,26 @@ const opened = Effect.gen(function* () {
   });
 });
 
-/** The checks of one player, who is asked about each time we say so. */
-const checksOf = Effect.fnUntraced(function* (player: Player.Player) {
+/**
+ * The old code does everything of the day at once, so who gets another name or
+ * loses what they paid for would be planned or not by chance.
+ */
+const planOnly = Effect.gen(function* () {
   const twin = yield* Twin;
   yield* twin.arrange(
     (sql) => sql`update supporters set patreon_user_id = null`,
   );
+  yield* twin.arrange(
+    (sql) => sql`update accounts set pending_username = null`,
+  );
+});
+
+/** The checks of one player, who is asked about each time we say so. */
+const checksOf = Effect.fnUntraced(function* (
+  player: Pick<Player.Player, "id" | "username">,
+) {
+  const twin = yield* Twin;
+  yield* planOnly;
   yield* twin.putKv("hiscore-checks-per-minute", "60");
   const makeDue = twin.arrange(
     (sql) => sql`
@@ -327,6 +340,37 @@ const strangers = Effect.gen(function* () {
   yield* twin.send("daily, after they are back", DAILY);
 });
 
+/** The plugin says that one skill is 0, and nothing of another. */
+const untrained = Effect.gen(function* () {
+  const twin = yield* Twin;
+  const quiet = Player.syncOf(yield* Player.findQuiet);
+  const { Runecraft: _, Sailing: __, ...skills } = quiet.skills;
+  const player = {
+    ...quiet,
+    id: Player.accountId("twin/new"),
+    username: "Twin New",
+    skills: { ...skills, Runecraft: 0 },
+  };
+  const trained = { ...skills, Runecraft: 5_000, Sailing: 90_000 };
+  const checks = yield* checksOf(player);
+  yield* twin.send("sync, a skill at 0", Player.send(player));
+  yield* checks.open;
+  yield* twin.later("3 days");
+  yield* checks.makeDue;
+  yield* twin.change({ hiscores: Player.onHiscores(skills) });
+  yield* twin.send("each minute, still at 0", EACH_MINUTE);
+  yield* twin.later("3 days");
+  yield* checks.makeDue;
+  yield* twin.change({ hiscores: Player.onHiscores(trained) });
+  yield* twin.send("each minute, trained since", EACH_MINUTE);
+  yield* checks.open;
+  yield* twin.send(
+    "sync, trained since",
+    Player.send({ ...player, skills: trained }),
+  );
+  yield* checks.open;
+});
+
 /** Opened between two turns of the week, and nothing gained. */
 const between = Effect.gen(function* () {
   const twin = yield* Twin;
@@ -352,5 +396,6 @@ export const crons: Area = {
   "asking for a check": opened,
   "checks around a loading sync": loading,
   "checks that find someone else": strangers,
+  "checks of someone with a skill at 0": untrained,
   "checks between two turns": between,
 };
