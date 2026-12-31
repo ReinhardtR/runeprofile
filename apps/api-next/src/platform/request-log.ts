@@ -3,8 +3,6 @@ import { Hex } from "effect/encoding";
 
 import type { AccountId } from "@runeprofile/domain/account";
 
-import { hideAccountIds } from "./hide-account-ids.ts";
-
 type Fields = { readonly [field: string]: unknown };
 
 /** Of the fast reads that went well. Polling makes millions a day. */
@@ -55,6 +53,7 @@ const wordsOf = (path: string) =>
 /** Never logs where a player is: no country, and no IP address. */
 export const make = Effect.fnUntraced(function* (
   request: Request<unknown, { readonly colo?: string }>,
+  toSafeLine: (line: Fields) => Fields,
 ) {
   const start = yield* Clock.currentTimeMillis;
   const added = yield* Ref.make<Fields>({});
@@ -78,7 +77,7 @@ export const make = Effect.fnUntraced(function* (
       user_agent: headers.get("user-agent"),
       ...(yield* Ref.get(added)),
     };
-    yield* Console.log(hideAccountIds(line));
+    yield* Console.log(toSafeLine(line));
   });
 
   return {

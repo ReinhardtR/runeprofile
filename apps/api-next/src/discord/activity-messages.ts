@@ -1,5 +1,6 @@
 import {
   Array,
+  Cause,
   Clock,
   Context,
   Duration,
@@ -221,7 +222,10 @@ export class ActivityMessages extends Context.Service<
         const error = yield* postAll.pipe(
           Effect.catch(
             Effect.fnUntraced(function* (error) {
-              yield* Effect.logError("Posting to a channel failed", error);
+              yield* Effect.logError(
+                "Posting to a channel failed",
+                Cause.fail(error),
+              );
               if (isAboutChannel(error)) yield* refusals.refused("posts");
               return error;
             }),
@@ -260,7 +264,10 @@ export class ActivityMessages extends Context.Service<
               // The other channels go on.
               Effect.catchDefect((error) =>
                 Effect.as(
-                  Effect.logError("Posting to a channel broke", error),
+                  Effect.logError(
+                    "Posting to a channel broke",
+                    Cause.die(error),
+                  ),
                   { ...NOTHING_POSTED, error },
                 ),
               ),

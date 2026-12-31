@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { FailedToUploadFile } from "@runeprofile/contract/site/errors";
@@ -44,7 +44,7 @@ export const ModelUploadHttp = HttpApiBuilder.group(
           })
           .pipe(
             Effect.tapError((error) =>
-              Effect.logError("Uploading a model failed", error),
+              Effect.logError("Uploading a model failed", Cause.fail(error)),
             ),
             Effect.mapError(() => new FailedToUploadFile()),
           );

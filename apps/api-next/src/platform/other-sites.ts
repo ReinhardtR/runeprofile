@@ -13,9 +13,16 @@ interface GetOptions {
   readonly timeLimit: Duration.Input;
 }
 
-/** Requests share the answers, so looking up a name often can't flood a site. */
+/**
+ * Requests share the answers, so looking up a name often can't flood a site.
+ * Not that a name isn't there: Cloudflare would keep that for 3 minutes, while
+ * a new player can appear at any moment.
+ */
 const requestInit: RequestInit = {
-  cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 300 } },
+  cf: {
+    cacheEverything: true,
+    cacheTtlByStatus: { "200-299": 300, "300-599": -1 },
+  },
 };
 
 /** Wise Old Man asks for a way to contact us. */

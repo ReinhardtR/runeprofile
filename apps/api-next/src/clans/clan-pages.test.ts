@@ -1,7 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit, Fiber } from "effect";
+import { Effect, Exit } from "effect";
 import { SqlClient } from "effect/sql";
-import { TestClock } from "effect/testing";
 
 import { insert } from "@runeprofile/database/testing";
 import type { ClanLinks } from "@runeprofile/domain/clan";
@@ -14,7 +13,7 @@ import { jpeg, png } from "../testing/images.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
-import { TestLayer, World, sleep } from "../testing/world.ts";
+import { TestLayer, World, whileNewsIsDown } from "../testing/world.ts";
 import { type ClanPageChanges, ClanPages } from "./clan-pages.ts";
 import { Clans } from "./clans.ts";
 
@@ -191,15 +190,8 @@ describe("our approval", () => {
       const askAgain = ClanPages.use((pages) => pages.tellOfWaiting);
       const clansTold = () => world.news.map(({ fields }) => fields[0]?.value);
 
-      world.isNewsDown = true;
-      const saving = yield* Effect.forkChild(savePage("Owner"));
-      while (saving.pollUnsafe() === undefined) {
-        yield* sleep(3);
-        yield* TestClock.adjust("250 millis");
-      }
-      yield* Fiber.join(saving);
+      yield* whileNewsIsDown(savePage("Owner"));
       assert.isEmpty(world.news);
-      world.isNewsDown = false;
 
       // Not yet: the save itself can still be telling.
       yield* askAgain;
@@ -215,6 +207,31 @@ describe("our approval", () => {
       world.kv.clear();
       yield* askAgain;
       assert.lengthOf(world.news, 1);
+    }).pipe(withClan),
+  );
+
+  it.effect("is remembered with one write, as KV takes one a second", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      const writes: Array<string> = [];
+      const { kv } = world;
+      const [set, remove] = [kv.set.bind(kv), kv.delete.bind(kv)];
+      kv.set = (key, value) => {
+        writes.push(`put ${value}`);
+        return set(key, value);
+      };
+      kv.delete = (key) => {
+        writes.push("delete");
+        return remove(key);
+      };
+
+      yield* savePage("Owner");
+      assert.deepStrictEqual(writes, ["put the pax"]);
+
+      // What we heard of before says nothing about this one.
+      yield* changeRows("accounts", { clanName: "Other" });
+      yield* whileNewsIsDown(savePage("Owner"));
+      assert.deepStrictEqual(writes, ["put the pax", "delete"]);
     }).pipe(withClan),
   );
 

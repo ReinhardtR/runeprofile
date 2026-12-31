@@ -53,7 +53,8 @@ Its examples were checked against Effect **4.2.3**. When anything here disagrees
 - A transaction doesn't start another one, and an answer isn't streamed from the database: the
   connection closes when the background work is done.
 - Log with `Effect.logError("What failed", cause)`, never `Console`. Only the line per request
-  (`request-log.ts`) has its own shape.
+  (`request-log.ts`) has its own shape. An error on its own doesn't say why: `Cause.fail(error)`,
+  `Cause.die(defect)`. `log-line.ts` hides secrets in every line, and shortens long ones.
 - What goes in and has to come out the same gets a property test: `it.prop(name, [Schema], ...)`.
 - Look here before writing or installing: retries and polling `Schedule`, a service that is down
   `persistence/CircuitBreaker`, secrets `Config.Redacted`, body size `HttpIncomingMessage.MaxBodySize`,

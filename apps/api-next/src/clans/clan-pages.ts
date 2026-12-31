@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Predicate } from "effect";
+import { Cause, Context, Effect, Layer, Option, Predicate } from "effect";
 
 import type { ClanCustomization } from "@runeprofile/contract/site/customize";
 import {
@@ -92,24 +92,41 @@ export class ClanPages extends Context.Service<
       /** Has the clan. A page can wait for one after another. */
       const toldKey = (id: AccountId) => `clan-page-told:${id}`;
 
+      /** Says whether we heard it. */
       const tell = Effect.fnUntraced(function* ({
         accountId,
         clanName,
         username,
       }: ClanPagesSql.WaitingPage) {
-        if (yield* ownerNews.clanReview(clanName, username)) {
+        const isHeard = yield* ownerNews.clanReview(clanName, username);
+        if (isHeard) {
           yield* kv.mark(toldKey(accountId), clanName.toLowerCase(), {
             expiresIn: "90 days",
           });
+        }
+        return isHeard;
+      });
+
+      const tellOnce = Effect.fnUntraced(function* (
+        page: ClanPagesSql.WaitingPage,
+      ) {
+        const told = yield* kv.getText(toldKey(page.accountId));
+        if (!Option.contains(told, page.clanName.toLowerCase())) {
+          yield* tell(page);
         }
       });
 
       const tellOfWaiting = Effect.gen(function* () {
         for (const page of yield* queries.findWaiting()) {
-          const told = yield* kv.getText(toldKey(page.accountId));
-          if (!Option.contains(told, page.clanName.toLowerCase())) {
-            yield* tell(page);
-          }
+          yield* tellOnce(page).pipe(
+            // The other pages go on. This one is told again in an hour.
+            Effect.catch((error) =>
+              Effect.logError(
+                "Remembering a clan page failed",
+                Cause.fail(error),
+              ),
+            ),
+          );
         }
       }).pipe(Effect.orDie, Effect.withSpan("ClanPages.tellOfWaiting"));
 
@@ -237,11 +254,12 @@ export class ClanPages extends Context.Service<
         if (!isForTheirClan(before)) {
           yield* runInBackground(
             "Telling of a clan page",
-            Effect.andThen(
-              // From when they had a page for this clan before.
-              Effect.ignore(kv.remove(toldKey(accountId))),
-              tell({ ...before, accountId }),
-            ),
+            Effect.gen(function* () {
+              if (yield* tell({ ...before, accountId })) return;
+              // From when they had a page for this clan before. Only now, as KV
+              // takes one write a second for a key.
+              yield* kv.remove(toldKey(accountId));
+            }),
           );
         }
       });

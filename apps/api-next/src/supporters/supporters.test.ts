@@ -19,6 +19,7 @@ import {
   World,
   patreonMember as member,
   whenAsked,
+  whileNewsIsDown,
 } from "../testing/world.ts";
 import { Patreon } from "./patreon.ts";
 import { Supporters } from "./supporters.ts";
@@ -413,6 +414,17 @@ describe("our Discord hears", () => {
 
       yield* disconnect("Alice");
       yield* connect("Alice");
+      assert.deepStrictEqual(yield* told, [alice]);
+    }).pipe(withPlayers),
+  );
+
+  it.effect("of it when they begin again, if Discord was down before", () =>
+    Effect.gen(function* () {
+      yield* whileNewsIsDown(connect("Alice"));
+      assert.deepStrictEqual(yield* told, []);
+
+      yield* sendEvent("members:update", member("u1", []));
+      yield* sendEvent("members:update", member("u1", [TIER.supporter]));
       assert.deepStrictEqual(yield* told, [alice]);
     }).pipe(withPlayers),
   );
