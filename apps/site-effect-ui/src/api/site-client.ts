@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, flow } from "effect";
 import { HttpClient } from "effect/http";
 import { HttpApi, HttpApiClient } from "effect/http-api";
 
@@ -9,6 +9,7 @@ import { MetricsGroup } from "@runeprofile/contract/site/metrics";
 import { ProfilesGroup } from "@runeprofile/contract/site/profiles";
 
 import { ApiUrl } from "./api-url.ts";
+import { Retries, retryReads } from "./retry-reads.ts";
 
 /** Without what only the plugin uses, which would be in every download. */
 export class SiteApi extends HttpApi.make("site").add(
@@ -28,7 +29,10 @@ export class SiteClient extends Context.Service<
     Effect.gen(function* () {
       return yield* HttpApiClient.make(SiteApi, {
         baseUrl: yield* ApiUrl,
-        transformClient: HttpClient.timeout("10 seconds"),
+        transformClient: flow(
+          HttpClient.timeout("10 seconds"),
+          retryReads(yield* Retries),
+        ),
       });
     }),
   );

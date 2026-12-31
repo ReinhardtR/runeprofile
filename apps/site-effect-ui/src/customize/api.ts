@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Effect, Layer, Schema, flow } from "effect";
 import { HttpClient } from "effect/http";
 import {
   HttpApi,
@@ -8,8 +8,10 @@ import {
 import { UiHttpApi } from "effect/ui";
 
 import { CustomizeGroup } from "@runeprofile/contract/site/customize";
+import { UPLOAD_TIME_LIMIT } from "@runeprofile/contract/time-limit";
 
 import { ApiUrl } from "../api/api-url.ts";
+import { Retries, retryReads } from "../api/retry-reads.ts";
 import { fromSite, inBrowser } from "../api/site-client.ts";
 
 /** Apart from the rest of the API, so only these pages download it. */
@@ -25,7 +27,10 @@ export class CustomizeClient extends Context.Service<
       return yield* HttpApiClient.make(CustomizeApi, {
         baseUrl: yield* ApiUrl,
         // Patreon can be slow, and so can sending two pictures from a phone.
-        transformClient: HttpClient.timeout("1 minute"),
+        transformClient: flow(
+          HttpClient.timeout(UPLOAD_TIME_LIMIT),
+          retryReads(yield* Retries),
+        ),
       });
     }),
   );

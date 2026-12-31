@@ -3,6 +3,8 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import type { AsyncResult } from "effect/reactivity";
 import { Query } from "effect/ui";
 
+import { retryReads } from "./retry-reads.ts";
+
 /** Every collection log icon on one image, and where each icon is on it. */
 export const ItemAtlas = Schema.Struct({
   atlas: Schema.String,
@@ -37,6 +39,7 @@ export class GetItemAtlas extends Query.Service<GetItemAtlas>()(
     Effect.gen(function* () {
       const http = (yield* HttpClient.HttpClient).pipe(
         HttpClient.timeout("30 seconds"),
+        retryReads(1),
         HttpClient.filterStatusOk,
         // The CDN refuses requests with the tracing headers Effect adds.
         HttpClient.transformResponse(

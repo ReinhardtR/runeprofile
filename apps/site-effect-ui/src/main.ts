@@ -3,6 +3,7 @@ import { FetchHttpClient, HttpRouter } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
 
 import { ApiUrl } from "./api/api-url.ts";
+import { Retries } from "./api/retry-reads.ts";
 import pages from "./server/pages.ts";
 
 interface Env {
@@ -20,7 +21,10 @@ const makePages = (env: Env) =>
           env.API.fetch(input, init),
         ),
       ),
-      Layer.provide(Layer.succeed(ApiUrl, API_WORKER_URL)),
+      Layer.provide([
+        Layer.succeed(ApiUrl, API_WORKER_URL),
+        Layer.succeed(Retries, 0),
+      ]),
     ),
     { disableLogger: true },
   );
