@@ -115,42 +115,65 @@ export const App = Html.component({
     ],
     head: () => siteHead,
     view: (h, { route }) => {
-      const fallback = brokenPage(h, LoadingPage(h));
+      const fallbackOf = (page: Parameters<typeof brokenPage>[1]) =>
+        brokenPage(h, page, LoadingPage(h));
       return h.div.children(
         AlertBanner(h, {}),
         AppRoute.match(route, {
-          Home: () => HomePage(h, { key: "home", fallback }),
+          Home: () =>
+            HomePage(h, { key: "home", fallback: fallbackOf(HomePage) }),
           Profile: (route) =>
             ProfilePage(h, {
               key: AppRoute.printPath(route),
               props: { route },
-              fallback,
+              fallback: fallbackOf(ProfilePage),
             }),
-          Guide: () => GuidePage(h, { key: "guide", fallback }),
-          DiscordBot: () => DiscordBotPage(h, { key: "discord-bot", fallback }),
-          Aliases: () => AliasesPage(h, { key: "aliases", fallback }),
-          Terms: () => TermsPage(h, { key: "terms", fallback }),
-          Privacy: () => PrivacyPage(h, { key: "privacy", fallback }),
-          Customize: () => CustomizePage(h, { key: "customize", fallback }),
+          Guide: () =>
+            GuidePage(h, { key: "guide", fallback: fallbackOf(GuidePage) }),
+          DiscordBot: () =>
+            DiscordBotPage(h, {
+              key: "discord-bot",
+              fallback: fallbackOf(DiscordBotPage),
+            }),
+          Aliases: () =>
+            AliasesPage(h, {
+              key: "aliases",
+              fallback: fallbackOf(AliasesPage),
+            }),
+          Terms: () =>
+            TermsPage(h, { key: "terms", fallback: fallbackOf(TermsPage) }),
+          Privacy: () =>
+            PrivacyPage(h, {
+              key: "privacy",
+              fallback: fallbackOf(PrivacyPage),
+            }),
+          Customize: () =>
+            CustomizePage(h, {
+              key: "customize",
+              fallback: fallbackOf(CustomizePage),
+            }),
           CustomizeClan: () =>
-            CustomizeClanPage(h, { key: "customize-clan", fallback }),
+            CustomizeClanPage(h, {
+              key: "customize-clan",
+              fallback: fallbackOf(CustomizeClanPage),
+            }),
           Clan: (route) =>
             ClanPage(h, {
               key: AppRoute.printPath(route),
               props: { route },
-              fallback,
+              fallback: fallbackOf(ClanPage),
             }),
           Group: (route) =>
             GroupPage(h, {
               key: AppRoute.printPath(route),
               props: { route },
-              fallback,
+              fallback: fallbackOf(GroupPage),
             }),
           Progress: (route) =>
             ProgressPage(h, {
               key: AppRoute.printPath(route),
               props: { route },
-              fallback,
+              fallback: fallbackOf(ProgressPage),
             }),
           NotFound: () => PageNotFound(h),
         }),

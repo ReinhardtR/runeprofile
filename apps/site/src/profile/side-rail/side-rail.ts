@@ -261,7 +261,7 @@ export const SideRail = Html.component({
                     title(h.h2).children("Activities"),
                     ActivityFeed(h, {
                       props: { username },
-                      fallback: brokenPage(h),
+                      fallback: brokenPage(h, ActivityFeed),
                     }),
                   ),
                 ),

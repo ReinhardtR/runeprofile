@@ -15,25 +15,48 @@ class CodeMissing extends Data.TaggedError("CodeMissing")<{
  * Heard by the script in `index.html`, which reloads at most once a minute. Not
  * while offline: the browser would have nothing to show.
  */
-export const ReloadForCode = Mount.make("ReloadForCode", {}, () =>
-  pageInUse.pipe(
-    Effect.andThen(
-      Effect.sync(() => window.dispatchEvent(new Event("code-missing"))),
-    ),
-    Effect.andThen(Effect.never),
-  ),
+const reloadForCode = Effect.andThen(
+  pageInUse,
+  Effect.sync(() => window.dispatchEvent(new Event("code-missing"))),
 );
 
-/** A page, or a part of one, whose code is loaded when someone goes there. */
+export const ReloadForCode = Mount.make("ReloadForCode", {}, () =>
+  Effect.andThen(reloadForCode, Effect.never),
+);
+
+/** Whether it is in the page that the server sent. */
+const isFromServer = (name: string) =>
+  document.getElementById("state")?.textContent.includes(`/${name}[`);
+
+/**
+ * A page, or a part of one, whose code is loaded when someone goes there. Give
+ * it `brokenPage` as its fallback.
+ *
+ * When the code can't be loaded, nothing happens until it is needed: what the
+ * server sent can still be read, and what was only loaded early gets another
+ * try.
+ */
 export const page = <const C extends Component.Mountable.Any>(
   name: string,
   load: () => Promise<C>,
-) =>
-  lazyPart(name, () =>
-    load().catch((cause: unknown) => {
-      throw new CodeMissing({ cause });
-    }),
+) => {
+  const needed = Promise.withResolvers<void>();
+  const part = lazyPart(name, () =>
+    load()
+      .catch((cause: unknown) => {
+        if (!globalThis.document) throw cause;
+        if (isFromServer(name)) Effect.runFork(reloadForCode);
+        return needed.promise.then(load);
+      })
+      .catch((cause: unknown) => {
+        throw new CodeMissing({ cause });
+      }),
   );
+  const NeedCode = Mount.make(`Need${name}`, {}, () =>
+    Effect.andThen(Effect.sync(needed.resolve), Effect.never),
+  );
+  return Object.assign(part, { NeedCode });
+};
 
 /**
  * What stands in for a page that can't be shown. A tab that was open during a
@@ -42,11 +65,14 @@ export const page = <const C extends Component.Mountable.Any>(
 export const brokenPage =
   <M>(
     h: Html.H<M>,
+    { NeedCode }: Pick<ReturnType<typeof page>, "NeedCode">,
     /** For as long as the code is on its way. */
     waiting?: View.Content<M>,
   ) =>
   (result: Component.Lazy.Result) => {
-    if (!AsyncResult.isFailure(result)) return h.div.children(waiting);
+    if (!AsyncResult.isFailure(result)) {
+      return h.div.onMount(NeedCode()).children(waiting);
+    }
     return Cause.squash(result.cause) instanceof CodeMissing
       ? h.div.onMount(ReloadForCode()).children(NoConnection(h))
       : ErrorPage(h);

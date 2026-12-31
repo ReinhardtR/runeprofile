@@ -98,7 +98,7 @@ export const MainPanel = Html.component({
                 CombatAchievements(h, {
                   props: { profile, filters },
                   onEmit: (event) => event,
-                  fallback: brokenPage(h),
+                  fallback: brokenPage(h, CombatAchievements),
                 }),
               ),
         h.button
