@@ -4,6 +4,8 @@ import { Html, HtmlFiles } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
 
 import { buttonClass } from "@runeprofile/ui/button";
+import { CubeIcon } from "@runeprofile/ui/icons";
+import { Nothing } from "@runeprofile/ui/nothing";
 import { failed } from "@runeprofile/ui/toasts";
 
 import { Section } from "../components/section.ts";
@@ -86,12 +88,12 @@ export const ModelsPage = Html.component({
           )
           .children(
             file === null
-              ? h.p
+              ? h.div
                   .key("none")
                   .class(
-                    "grid h-140 place-items-center rounded-box border border-dashed text-muted-foreground",
+                    "grid h-140 place-items-center rounded-box border border-dashed",
                   )
-                  .children("Drop a file here.")
+                  .children(Nothing(h, "Drop a file here", { icon: CubeIcon }))
               : ModelView(h, {
                   key: `${opened}`,
                   player: file.bytes,

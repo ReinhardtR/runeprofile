@@ -12,6 +12,7 @@ import { TimeAgo } from "@runeprofile/ui/time-ago";
 import { Loaded } from "../components/loaded.ts";
 import { Section } from "../components/section.ts";
 import { ActiveButton, RemoveKeyButton, TierButton } from "./actions.ts";
+import { TIER_LABELS } from "./api-keys-api.ts";
 import { NewKeyDialog } from "./new-key-dialog.ts";
 import { ListApiKeys } from "./queries.ts";
 
@@ -69,7 +70,7 @@ export const ApiKeysPage = Html.component({
                           h.td(
                             Tag(
                               h,
-                              key.tier,
+                              TIER_LABELS[key.tier],
                               key.tier === "partner" ? "success" : "plain",
                             ),
                           ),

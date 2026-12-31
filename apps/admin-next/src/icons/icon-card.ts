@@ -26,7 +26,7 @@ export const IconCard = <M>(
   return h.li
     .key(icon.name)
     .class(
-      "flex w-min flex-col items-center gap-1.5 rounded-box border bg-card p-2",
+      "flex w-min flex-col items-center justify-between gap-1.5 rounded-box border bg-card p-2",
     )
     .children(
       h.button
@@ -48,7 +48,9 @@ export const IconCard = <M>(
               width: `${size}`,
               height: `${size}`,
             }),
-          h.span.class("w-24 truncate text-center text-xs").children(icon.name),
+          h.span
+            .class("w-24 text-center text-xs wrap-anywhere")
+            .children(icon.name.replaceAll("_", " ")),
         ),
       h.div.class("flex gap-2 text-xs").children(
         SIZES.map(({ label, scale }) =>

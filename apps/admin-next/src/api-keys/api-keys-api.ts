@@ -11,6 +11,11 @@ export const ApiKeysTag = Query.Tag("api-keys");
 export const Tier = Schema.Literals(["standard", "partner"]);
 export type Tier = typeof Tier.Type;
 
+export const TIER_LABELS: Record<Tier, string> = {
+  standard: "Standard",
+  partner: "Partner",
+};
+
 export const ApiKey = Schema.Struct({
   id: Schema.String,
   name: Schema.String,

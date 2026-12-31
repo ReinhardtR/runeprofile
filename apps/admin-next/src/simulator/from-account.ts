@@ -186,7 +186,9 @@ export const FromAccount = Html.component({
                       selected.length > MAX_SIMULATED,
                   )
                   .on("click", Message.ClickedSend())
-                  .children(`Send ${selected.length}`),
+                  .children(
+                    selected.length === 0 ? "Send" : `Send ${selected.length}`,
+                  ),
                 h.button
                   .class(buttonClass())
                   .attr("type", "button")

@@ -22,15 +22,19 @@ export const ModelView = <M, R = never>(
   },
 ) => {
   const { controls, key, onShown, pet, player, shown, spins } = options;
+  const refused = shown?.refusals ?? [];
+  const isEmpty = shown?.player === null;
   return h.div.class("grid grid-cols-[minmax(0,1fr)_16rem] gap-6").children(
-    h.div.class("flex flex-col gap-3").children(
-      shown?.refusals.map((refusal) =>
-        h.p
-          .key(refusal)
-          .class("text-danger")
+    h.div.class("relative flex flex-col gap-3").children(
+      refused.length > 0 &&
+        h.div
+          .key("refused")
+          .class(
+            "flex flex-col gap-3 text-center text-danger",
+            isEmpty && "absolute inset-0 m-auto h-fit max-w-md",
+          )
           .attr("role", "alert")
-          .children(refusal),
-      ),
+          .children(refused.map((refusal) => h.p(refusal))),
       h.canvas
         .key(key)
         .class("h-140 w-full touch-none rounded-box border bg-sunken")

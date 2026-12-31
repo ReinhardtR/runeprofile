@@ -81,7 +81,7 @@ export const TopBar = Html.component({
               })
               .children("Players"),
             // The button has room around its label, unlike the links.
-            h.div.class("-ml-4").children(
+            h.div.class("-ml-2.5").children(
               MenuButton(h, {
                 key: "tools",
                 props: {

@@ -14,10 +14,13 @@ import { failed } from "@runeprofile/ui/toasts";
 
 import { messageOf } from "../api/api-error.ts";
 import { readFields } from "../components/read-fields.ts";
-import { NewApiKey, Tier } from "./api-keys-api.ts";
+import { NewApiKey, TIER_LABELS, Tier } from "./api-keys-api.ts";
 import { CreateApiKey } from "./queries.ts";
 
-const TIERS = Tier.literals.map((tier) => ({ value: tier, label: tier }));
+const TIERS = Tier.literals.map((tier) => ({
+  value: tier,
+  label: TIER_LABELS[tier],
+}));
 
 const isTier = Schema.is(Tier);
 

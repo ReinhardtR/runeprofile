@@ -34,7 +34,7 @@ export const RefusedActions = Html.component({
       }),
       h.button
         .key("ban")
-        .class(buttonClass({ variant: "danger" }))
+        .class(buttonClass())
         .attrs({ type: "button", "aria-label": `Ban ${username}` })
         .on("click", Message.ClickedBan())
         .children("Ban"),

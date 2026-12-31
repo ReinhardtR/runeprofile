@@ -73,10 +73,14 @@ const factsOf = (
 
 /** A copy of the bytes, since sorting a shown model rewrites them. */
 export const load = (bytes: Uint8Array) =>
-  loadModel(new Uint8Array(bytes).buffer).then((model) => ({
-    object: model.object,
-    facts: factsOf(bytes, model),
-  }));
+  loadModel(new Uint8Array(bytes).buffer).then((model) => {
+    const facts = factsOf(bytes, model);
+    if (facts.triangles === 0) {
+      parseModel(bytes);
+      throw new Error("there is nothing in it");
+    }
+    return { object: model.object, facts };
+  });
 
 /** From the game's units, where up is Z, to ours. */
 const upright = (object: Object3D) => {

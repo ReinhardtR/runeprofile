@@ -14,6 +14,7 @@ const local = (localConnectionString: string): PluginConfig => {
     config: (config) => {
       config.main = "src/local/main.ts";
       config.hyperdrive = hyperdrive;
+      config.vars = { ...config.vars, DISCORD_CHANNEL_ID: "1" };
       config.services?.push({
         binding: "LOCAL_API",
         service: "runeprofile-api",
