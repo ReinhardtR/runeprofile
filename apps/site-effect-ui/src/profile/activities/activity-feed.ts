@@ -5,7 +5,7 @@ import { Html } from "effect/ui/html";
 
 import { ActivityType } from "@runeprofile/domain/activity";
 
-import { ActivityPicture } from "../../activities/activity-picture.ts";
+import { FeedPicture } from "../../activities/activity-picture.ts";
 import { PhraseText } from "../../activities/phrases.ts";
 import { sentenceOf } from "../../activities/sentences.ts";
 import { itemAtlasQuery } from "../../api/item-atlas.ts";
@@ -91,15 +91,7 @@ export const ActivityFeed = Html.component({
           .children(
             h.div
               .class("flex size-9 shrink-0 items-center justify-center")
-              .children(
-                ActivityPicture(h, {
-                  activity,
-                  atlas,
-                  itemSize: 36,
-                  iconSize: 28,
-                  class: "drop-shadow-solid-sm",
-                }),
-              ),
+              .children(FeedPicture(h, { activity, atlas })),
             h.div
               .class("flex min-w-0 flex-1 flex-col gap-y-0.5")
               .children(

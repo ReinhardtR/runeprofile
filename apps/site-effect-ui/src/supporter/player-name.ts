@@ -10,7 +10,10 @@ import { SupporterName } from "./supporter-name.ts";
 
 const ICON = { size: 16, class: "shrink-0 drop-shadow-solid-sm" };
 
-/** A clan member's rank, account type and name, linked to their profile. */
+/**
+ * A clan member's rank, account type and name, linked to their profile. In the
+ * size of the text around it.
+ */
 export const PlayerName = <M>(
   h: Html.H<M>,
   options: {
@@ -24,7 +27,7 @@ export const PlayerName = <M>(
   return h.a
     .attr("href", AppRoute.Profile.href({ params: { username } }))
     .class(
-      "inline-flex min-w-0 items-center gap-x-1.5 font-runescape font-bold leading-none text-osrs-white solid-text-shadow hover:underline",
+      "inline-flex min-w-0 items-center gap-x-1.5 font-runescape font-bold text-osrs-white solid-text-shadow hover:underline",
     )
     .children(
       GameIcon(h, {

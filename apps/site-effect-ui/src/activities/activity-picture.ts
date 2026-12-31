@@ -25,6 +25,7 @@ interface Picture {
   readonly name: string;
   readonly itemId?: number;
   readonly src?: string | undefined;
+  readonly isSmooth?: boolean;
 }
 
 export const itemName = (itemId: number) =>
@@ -60,8 +61,13 @@ const pictureOf = Activity.match({
   achievement_diary_tier_completed: (): Picture => ({
     name: "Achievement Diary",
     src: diariesIcon,
+    isSmooth: true,
   }),
-  quest_completed: (): Picture => ({ name: "Quest", src: questsIcon }),
+  quest_completed: (): Picture => ({
+    name: "Quest",
+    src: questsIcon,
+    isSmooth: true,
+  }),
   combat_achievement_tier_completed: ({ data }) => tier(data.tierId),
   combat_achievement_tier_reached: ({ data }) => tier(data.tierId),
   combat_achievement_task_completed: ({ data }) =>
@@ -81,9 +87,15 @@ export const ActivityPicture = <M>(
   },
 ) => {
   const { activity, atlas, itemSize, iconSize } = options;
-  const { itemId, name, src } = pictureOf(activity);
+  const { itemId, name, src, isSmooth } = pictureOf(activity);
   return itemId === undefined
-    ? GameIcon(h, { src, alt: name, size: iconSize, class: options.class })
+    ? GameIcon(h, {
+        src,
+        alt: name,
+        size: iconSize,
+        isSmooth,
+        class: options.class,
+      })
     : ItemIcon(h, {
         atlas,
         id: itemId,
@@ -91,4 +103,26 @@ export const ActivityPicture = <M>(
         size: itemSize,
         class: options.class,
       });
+};
+
+const SMALLER: ReadonlySet<Activity["type"]> = new Set([
+  "level_up",
+  "xp_milestone",
+  "kc_milestone",
+  "quest_completed",
+]);
+
+/** The same in front of a sentence about it. */
+export const FeedPicture = <M>(
+  h: Html.H<M>,
+  options: { readonly activity: Activity; readonly atlas: ItemAtlasResult },
+) => {
+  const { activity } = options;
+  const isItem = pictureOf(activity).itemId !== undefined;
+  return ActivityPicture(h, {
+    ...options,
+    itemSize: 36,
+    iconSize: SMALLER.has(activity.type) ? 26 : 28,
+    class: isItem ? "drop-shadow-2xl" : "drop-shadow-solid-sm",
+  });
 };

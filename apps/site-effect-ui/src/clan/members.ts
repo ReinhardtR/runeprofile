@@ -29,7 +29,7 @@ const Rank = <M>(
             h.li
               .key(member.username)
               .class("flex min-w-0")
-              .children(MemberName(h, member).class("text-lg")),
+              .children(MemberName(h, member).class("text-lg leading-none")),
           ),
         ),
     );

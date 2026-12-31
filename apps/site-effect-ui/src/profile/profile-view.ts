@@ -9,18 +9,15 @@ import { ActivityStrip } from "./activities/activity-strip.ts";
 import { CharacterCard } from "./character-card.ts";
 import { filtersOf, searchOf } from "./combat-achievements/filters.ts";
 import { MainPanel, MainPanelEvents } from "./main-panel.ts";
-import { NameContested } from "./name-contested.ts";
 import { ProfileSearch } from "./search.ts";
-import { SideRail } from "./side-rail/side-rail.ts";
 import { StatsPanel, StatsPanelEvents } from "./stats/stats-panel.ts";
 
-const PROFILE_ID = "profile";
+export const PROFILE_ID = "profile";
 
 const CharacterCardInTurn = inTurn(PROFILE_ID, CharacterCard);
 const StatsPanelInTurn = inTurn(PROFILE_ID, StatsPanel);
 const MainPanelInTurn = inTurn(PROFILE_ID, MainPanel);
 const ActivityStripInTurn = inTurn(PROFILE_ID, ActivityStrip);
-const SideRailInTurn = inTurn(PROFILE_ID, SideRail);
 
 const Message = Schema.Union([StatsPanelEvents, MainPanelEvents]);
 
@@ -52,8 +49,9 @@ const Panels = (
   const filters = filtersOf(search);
   const theme = profile.perks?.panelTheme;
   return h.div
+    .id(PROFILE_ID)
     .class(
-      "profile-scale flex w-full min-w-0 flex-col items-center justify-center gap-8 py-16 xl:flex-row xl:gap-4",
+      "flex w-full min-w-0 flex-col items-center justify-center gap-8 py-16 xl:flex-row xl:gap-4",
     )
     .children(
       h.div.class("flex flex-wrap justify-center gap-4 xl:flex-col").children(
@@ -107,7 +105,7 @@ export const ProfileViewEvents = UiSchema.TaggedEnum({
   ChangedSearch: { change: ProfileSearch },
 });
 
-/** All panels of a profile, wherever its search is kept. */
+/** The panels of a profile, wherever its search is kept. */
 export const ProfileView = Html.component({
   name: "ProfileView",
   props: Schema.Struct({ profile: Profile, search: ProfileSearch }),
@@ -122,29 +120,5 @@ export const ProfileView = Html.component({
         change: searchChange(message, $.props.search),
       }),
     ),
-  view: (h) => {
-    const { profile, search } = h.props;
-    return (
-      // A grid, so the rail has its width before it has arrived.
-      h.div
-        .id(PROFILE_ID)
-        .class(
-          "relative grid min-h-screen grid-cols-[minmax(0,1fr)_4rem] overflow-x-clip",
-        )
-        .children(
-          h.div
-            .class("flex w-full min-w-0 flex-col")
-            .children(
-              profile.nameContested && NameContested(h, profile.username),
-              Panels(h, profile, search),
-            ),
-          SideRailInTurn(h, {
-            props: {
-              username: profile.username,
-              accountTypeId: profile.accountType.id,
-            },
-          }),
-        )
-    );
-  },
+  view: (h) => Panels(h, h.props.profile, h.props.search),
 });

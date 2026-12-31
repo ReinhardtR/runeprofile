@@ -43,6 +43,12 @@ const DrawGroup = Mount.make(
   (canvas: HTMLCanvasElement, { usernames }) =>
     drawGroup(canvas, usernames).pipe(
       Effect.catch((error) => Effect.logWarning("Showing no group", error)),
+      // The names are links, so they show without the group too.
+      Effect.andThen(
+        Effect.sync(() => {
+          canvas.dataset.loaded = "";
+        }),
+      ),
       Effect.andThen(Effect.never),
     ),
 );

@@ -4,19 +4,24 @@ import { Command, Component, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Models } from "../api/models.ts";
+import { inTurn } from "../browser/in-turn.ts";
 import { ErrorPage } from "../layout/error-page.ts";
 import { Footer } from "../layout/footer.ts";
 import { PlayerNotFound } from "../layout/player-not-found.ts";
 import { AppRoute, ProfileRoute } from "../routes.ts";
 import { profileHead } from "./head.ts";
+import { NameContested } from "./name-contested.ts";
 import { PROFILE_END_ID } from "./profile-end.ts";
-import { ProfileView, ProfileViewEvents } from "./profile-view.ts";
+import { PROFILE_ID, ProfileView, ProfileViewEvents } from "./profile-view.ts";
 import {
   GetHiscores,
   GetProfile,
   ListActivities,
   isUsername,
 } from "./queries.ts";
+import { SideRail } from "./side-rail/side-rail.ts";
+
+const SideRailInTurn = inTurn(PROFILE_ID, SideRail);
 
 export const ProfilePage = Html.component({
   name: "ProfilePage",
@@ -57,18 +62,40 @@ export const ProfilePage = Html.component({
         return PlayerNotFound(h, { username });
       }
       return AsyncResult.builder(h.queries.profile)
-        .onSuccess((profile) =>
-          h.div.children(
-            ProfileView(h, {
-              props: { profile, search },
-              onEmit: (event) => event,
-            }),
+        .onSuccess((profile) => {
+          const panels = h.div
+            .class("profile-scale flex w-full min-w-0")
+            .children(
+              ProfileView(h, {
+                props: { profile, search },
+                onEmit: (event) => event,
+              }),
+            );
+          return h.div.children(
+            // A grid, so the rail has its width before it has arrived.
+            h.div
+              .class(
+                "relative grid min-h-screen grid-cols-[minmax(0,1fr)_4rem] overflow-x-clip",
+              )
+              .children(
+                profile.nameContested
+                  ? h.div
+                      .class("flex w-full min-w-0 flex-col")
+                      .children(NameContested(h, profile.username), panels)
+                  : panels,
+                SideRailInTurn(h, {
+                  props: {
+                    username: profile.username,
+                    accountTypeId: profile.accountType.id,
+                  },
+                }),
+              ),
             // After the profile, not around it: Chrome stops waiting as soon as
             // the element opens.
             h.div.id(PROFILE_END_ID).attr("hidden", ""),
             Footer(h),
-          ),
-        )
+          );
+        })
         .onErrorTag("AccountNotFound", () => PlayerNotFound(h, { username }))
         .onFailure(() => ErrorPage(h))
         .orElse(() => h.div.class("min-h-screen"));

@@ -28,9 +28,3 @@
     @apply overflow-hidden rounded-md border border-border bg-card px-3 py-1.5 text-xs;
   }
 }
-
-/* The page behind a dialog stays where it is, as wide as with a scrollbar. */
-html:has([role="dialog"][aria-modal="true"]) {
-  overflow: hidden;
-  scrollbar-gutter: stable;
-}

@@ -43,7 +43,7 @@ const Message = UiSchema.TaggedEnum({
   PressedSearch: {},
 });
 
-const BUTTON = `${buttonClass({ variant: "none", size: "none" })} relative size-14 shrink-0`;
+const BUTTON = `${buttonClass({ variant: "none", size: "none" })} relative size-14 shrink-0 text-primary-foreground shadow`;
 const PLAIN = "bg-accent hover:bg-secondary";
 
 const Cover = <M>(h: Html.H<M>, icon: ReturnType<typeof CloseIcon<M>>) =>
@@ -152,20 +152,28 @@ export const SideRail = Html.component({
               SheetButton("activities").children(
                 ActivityIcon(h).class("size-6 stroke-secondary-foreground"),
               ),
-              SheetButton("hiscores")
-                .disabled(!AsyncResult.isSuccess(hiscores))
-                .children(
-                  h.img.attrs({
-                    src: hiscoresIcon,
-                    alt: "",
-                    width: "25",
-                    height: "25",
-                  }),
-                  AsyncResult.isInitial(hiscores) &&
-                    Cover(h, LoaderIcon(h).class("animate-spin")),
-                  hasFailed &&
-                    Cover(h, CloseIcon(h).class("stroke-destructive")),
-                ),
+              (hasFailed
+                ? tips
+                    .trigger(h.button.id(tipId("hiscores")))
+                    .attrs({
+                      type: "button",
+                      "aria-label": tipOf[tipId("hiscores")],
+                    })
+                    .class(BUTTON, PLAIN, "cursor-not-allowed!")
+                : SheetButton("hiscores").disabled(
+                    AsyncResult.isInitial(hiscores),
+                  )
+              ).children(
+                h.img.attrs({
+                  src: hiscoresIcon,
+                  alt: "",
+                  width: "24",
+                  height: "24",
+                }),
+                AsyncResult.isInitial(hiscores) &&
+                  Cover(h, LoaderIcon(h).class("animate-spin")),
+                hasFailed && Cover(h, CloseIcon(h).class("stroke-destructive")),
+              ),
               tips
                 .trigger(h.button.id(tipId("search")))
                 .attrs({ type: "button", "aria-label": tipOf[tipId("search")] })

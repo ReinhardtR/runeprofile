@@ -17,7 +17,7 @@ import { caTierIcon } from "../../components/sprites.ts";
 import { CaFilters, filterTasks } from "./filters.ts";
 import { caProgress } from "./progress.ts";
 
-const ROW_HEIGHT = 52;
+const ROW_HEIGHT = 53;
 const ROWS_OUT_OF_VIEW = 12;
 
 const Message = UiSchema.TaggedEnum({ ToggledTask: { index: Schema.Finite } });
@@ -43,7 +43,7 @@ const TaskRow = <M>(
     .attrs({ type: "button", "aria-expanded": `${isExpanded}` })
     .on("click", onToggle)
     .class(
-      "group flex w-full cursor-pointer gap-x-2 border-b border-osrs-groove px-2 py-1 text-left outline-none hover:bg-white/10 focus-visible:bg-white/10",
+      "group flex min-h-[53px] w-full cursor-pointer gap-x-2 border-b border-osrs-groove px-2 py-1 text-left outline-none hover:bg-white/10 focus-visible:bg-white/10",
       isExpanded ? "bg-white/[0.08]" : isStriped && "bg-white/[0.03]",
     )
     .children(

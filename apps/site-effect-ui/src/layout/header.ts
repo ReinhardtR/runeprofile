@@ -85,7 +85,7 @@ export const Header = Html.component({
                   .on("click", Message.PressedSearch())
                   .class(
                     buttonClass({ variant: "none", size: "none" }),
-                    "relative h-8 w-full justify-start rounded-[0.5rem] border border-input bg-background py-2 pl-2 pr-4 text-sm font-normal text-muted-foreground shadow-none hover:bg-accent hover:text-accent-foreground sm:pr-12 md:w-40 lg:w-64",
+                    "relative h-8 w-full justify-start rounded-[0.5rem]! border border-input bg-background py-2 pl-2 pr-4 text-sm font-normal text-muted-foreground shadow-none hover:bg-accent hover:text-accent-foreground sm:pr-12 md:w-40 lg:w-64",
                   )
                   .children(
                     SearchIcon(h).class("mr-1 h-4 w-4"),

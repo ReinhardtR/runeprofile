@@ -5,7 +5,7 @@ import { Html } from "effect/ui/html";
 
 import type { GroupActivity } from "@runeprofile/contract/site/groups";
 
-import { ActivityPicture } from "../activities/activity-picture.ts";
+import { FeedPicture } from "../activities/activity-picture.ts";
 import { PhraseText } from "../activities/phrases.ts";
 import { sentenceAfterName } from "../activities/sentences.ts";
 import { type ItemAtlasResult, itemAtlasQuery } from "../api/item-atlas.ts";
@@ -16,13 +16,6 @@ import { formatRelativeTime } from "../format/dates.ts";
 import { AppRoute } from "../routes.ts";
 import { SupporterName } from "../supporter/supporter-name.ts";
 import { GetGroupActivities } from "./queries.ts";
-
-const SMALLER: ReadonlySet<string> = new Set([
-  "level_up",
-  "xp_milestone",
-  "kc_milestone",
-  "quest_completed",
-]);
 
 /**
  * All of it opens the profile. The link lies over the row and not around it,
@@ -57,15 +50,7 @@ const Row = <M>(
           .children(
             h.div
               .class("flex size-9 flex-row items-center justify-center")
-              .children(
-                ActivityPicture(h, {
-                  activity,
-                  atlas,
-                  itemSize: 36,
-                  iconSize: SMALLER.has(activity.type) ? 26 : 28,
-                  class: "drop-shadow-solid-sm",
-                }),
-              ),
+              .children(FeedPicture(h, { activity, atlas })),
             h.div
               .class("flex flex-1 flex-col gap-x-1 lg:flex-row lg:items-center")
               .children(

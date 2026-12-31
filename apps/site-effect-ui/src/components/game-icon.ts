@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 
-/** A small picture from the game, kept sharp when it is scaled. */
+/** A small picture from the game, kept sharp when it is scaled unless it is smooth. */
 export const GameIcon = <M>(
   h: Html.H<M>,
   options: {
@@ -8,6 +8,7 @@ export const GameIcon = <M>(
     readonly src: string | undefined;
     readonly alt: string;
     readonly size: number;
+    readonly isSmooth?: boolean | undefined;
     readonly class?: string | undefined;
   },
 ) =>
@@ -18,5 +19,5 @@ export const GameIcon = <M>(
     .style({
       width: `${options.size}px`,
       height: `${options.size}px`,
-      imageRendering: "pixelated",
+      imageRendering: options.isSmooth ? "auto" : "pixelated",
     });
