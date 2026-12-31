@@ -18,7 +18,7 @@ const drawGroup = Effect.fnUntraced(function* (
   const [models, { createGroupStage }] = yield* Effect.all(
     [
       Effect.forEach(usernames, loadPlayer, { concurrency: "unbounded" }),
-      Effect.promise(() => import("../scene/group-stage.ts")),
+      Effect.tryPromise(() => import("../scene/group-stage.ts")),
     ],
     { concurrency: "unbounded" },
   );
@@ -37,12 +37,14 @@ const drawGroup = Effect.fnUntraced(function* (
   );
 });
 
-const DrawGroup = Mount.make(
+export const DrawGroup = Mount.make(
   "DrawGroup",
   { args: { usernames: Schema.Array(Schema.String) } },
   (canvas: HTMLCanvasElement, { usernames }) =>
     drawGroup(canvas, usernames).pipe(
-      Effect.catch((error) => Effect.logWarning("Showing no group", error)),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Showing no group", cause),
+      ),
       // The names are links, so they show without the group too.
       Effect.andThen(
         Effect.sync(() => {

@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import { Models } from "../api/models.ts";
 
 const parse = Effect.fnUntraced(function* (bytes: ArrayBuffer) {
-  const { loadModel } = yield* Effect.promise(
+  const { loadModel } = yield* Effect.tryPromise(
     () => import("@runeprofile/model-renderer"),
   );
   // A copy, since sorting a shown model rewrites its bytes in place.

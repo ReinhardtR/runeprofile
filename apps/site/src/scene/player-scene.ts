@@ -23,7 +23,7 @@ const openStage = Effect.fnUntraced(function* (
   canvas: HTMLCanvasElement,
   { framing }: SceneArgs,
 ) {
-  const { createPlayerStage } = yield* Effect.promise(
+  const { createPlayerStage } = yield* Effect.tryPromise(
     () => import("./player-stage.ts"),
   );
   const stage = yield* Effect.acquireRelease(
@@ -134,9 +134,9 @@ export const DrawScene = Mount.make(
   { args: SceneArgs },
   (canvas: HTMLCanvasElement, args, changes) =>
     drawScene(canvas, args, changes).pipe(
-      Effect.catch((error) => {
+      Effect.catchCause((cause) => {
         delete canvas.dataset.loading;
-        return Effect.logWarning("Showing no player", error);
+        return Effect.logWarning("Showing no player", cause);
       }),
       Effect.andThen(Effect.never),
     ),
