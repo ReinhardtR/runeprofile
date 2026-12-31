@@ -6,6 +6,7 @@ type Name =
   | "customize"
   | "plugin"
   | "hiscores"
+  | "fakeProfileNews"
   | "public"
   | "publicWithKey"
   | "publicPartner";

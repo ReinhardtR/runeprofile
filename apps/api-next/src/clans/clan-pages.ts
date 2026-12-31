@@ -19,6 +19,7 @@ import {
 import { OwnerNews } from "../owner-news/owner-news.ts";
 import { runInBackground } from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
+import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import * as PlayersSql from "../players/players-sql.ts";
 import * as SupportersSql from "../supporters/supporters-sql.ts";
@@ -73,6 +74,8 @@ export class ClanPages extends Context.Service<
       | ClanPageElsewhere
       | InvalidImage
     >;
+    /** Of the pages that we have to approve, and never heard of. */
+    readonly tellOfWaiting: Effect.Effect<void>;
   }
 >()("runeprofile/ClanPages") {
   static readonly layer = Layer.effect(
@@ -84,6 +87,31 @@ export class ClanPages extends Context.Service<
       const playersQueries = yield* PlayersSql.make;
       const bucket = yield* Bucket;
       const ownerNews = yield* OwnerNews;
+      const kv = yield* Kv;
+
+      /** Has the clan. A page can wait for one after another. */
+      const toldKey = (id: AccountId) => `clan-page-told:${id}`;
+
+      const tell = Effect.fnUntraced(function* ({
+        accountId,
+        clanName,
+        username,
+      }: ClanPagesSql.WaitingPage) {
+        if (yield* ownerNews.clanReview(clanName, username)) {
+          yield* kv.mark(toldKey(accountId), clanName.toLowerCase(), {
+            expiresIn: "90 days",
+          });
+        }
+      });
+
+      const tellOfWaiting = Effect.gen(function* () {
+        for (const page of yield* queries.findWaiting()) {
+          const told = yield* kv.getText(toldKey(page.accountId));
+          if (!Option.contains(told, page.clanName.toLowerCase())) {
+            yield* tell(page);
+          }
+        }
+      }).pipe(Effect.orDie, Effect.withSpan("ClanPages.tellOfWaiting"));
 
       const findEditor = Effect.fnUntraced(function* (id: AccountId) {
         const editor = yield* queries.findEditor(id);
@@ -209,12 +237,16 @@ export class ClanPages extends Context.Service<
         if (!isForTheirClan(before)) {
           yield* runInBackground(
             "Telling of a clan page",
-            ownerNews.clanReview(before.clanName, before.username),
+            Effect.andThen(
+              // From when they had a page for this clan before.
+              Effect.ignore(kv.remove(toldKey(accountId))),
+              tell({ ...before, accountId }),
+            ),
           );
         }
       });
 
-      return ClanPages.of({ customization, save });
+      return ClanPages.of({ customization, save, tellOfWaiting });
     }),
   );
 }

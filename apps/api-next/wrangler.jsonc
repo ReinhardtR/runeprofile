@@ -139,5 +139,15 @@
         "period": 60,
       },
     },
+    {
+      // Anyone can make profiles that look fake. Our own Discord takes 30
+      // messages a minute, and there has to be room for the other news.
+      "name": "FAKE_PROFILE_NEWS_RATE_LIMIT",
+      "namespace_id": "1008",
+      "simple": {
+        "limit": 10,
+        "period": 60,
+      },
+    },
   ],
 }

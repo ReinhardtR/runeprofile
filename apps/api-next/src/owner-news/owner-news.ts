@@ -6,6 +6,7 @@ import {
   Layer,
   Option,
   Redacted,
+  Schedule,
 } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
@@ -16,6 +17,7 @@ import {
   describeFakeProfile,
 } from "@runeprofile/runescape/fake-profile-report";
 
+import { RateLimiters } from "../platform/rate-limiters.ts";
 import { profileUrl } from "../platform/site.ts";
 
 const TIER_NAMES: Record<SupportTier, string> = {
@@ -59,10 +61,11 @@ interface News {
 export class OwnerNews extends Context.Service<
   OwnerNews,
   {
+    /** Says whether we heard it. */
     readonly clanReview: (
       clanName: string,
       username: string,
-    ) => Effect.Effect<void>;
+    ) => Effect.Effect<boolean>;
     readonly newMember: (member: {
       readonly name: string | null;
       readonly tier: SupportTier | null;
@@ -86,7 +89,16 @@ export class OwnerNews extends Context.Service<
   static readonly layer = Layer.effect(
     OwnerNews,
     Effect.gen(function* () {
-      const httpClient = yield* HttpClient.HttpClient;
+      const limiters = yield* RateLimiters;
+      const httpClient = (yield* HttpClient.HttpClient).pipe(
+        HttpClient.timeout("5 seconds"),
+        // Discord says when it takes more.
+        HttpClient.retryTransient({
+          schedule: Schedule.exponential("1 second").pipe(
+            Schedule.while(HttpClient.retryAfterAtMost("10 seconds")),
+          ),
+        }),
+      );
       const webhook = yield* Config.option(
         Config.Redacted("CLAN_REVIEW_WEBHOOK_URL"),
       );
@@ -97,7 +109,7 @@ export class OwnerNews extends Context.Service<
             onNone: () => "",
             onSome: Redacted.value,
           });
-          if (url === "") return;
+          if (url === "") return false;
           const { status } = yield* HttpClientRequest.post(url).pipe(
             HttpClientRequest.bodyJsonUnsafe({
               // Nor do they get to ping anyone.
@@ -117,21 +129,32 @@ export class OwnerNews extends Context.Service<
             }),
             httpClient.execute,
           );
-          if (status >= 300)
-            yield* Effect.logError("Owner news failed", status);
+          if (status < 300) return true;
+          yield* Effect.logError("Owner news failed", status);
+          return false;
         },
         (telling) =>
           telling.pipe(
-            Effect.timeout("10 seconds"),
+            // Work in the background gets 24.
+            Effect.timeout("20 seconds"),
             // Not the error: it has the URL, which lets anyone post there.
             Effect.catch((error) =>
               Effect.logError(
                 "Owner news failed",
                 error._tag === "TimeoutError" ? error._tag : error.reason._tag,
-              ),
+              ).pipe(Effect.as(false)),
             ),
           ),
       );
+
+      /** Anyone can cause these. All of them are on the bans page. */
+      const tellOfFake = Effect.fnUntraced(function* (news: News) {
+        if (yield* limiters.allows("fakeProfileNews", "all")) {
+          yield* tellOwner(news);
+        } else {
+          yield* Effect.logWarning("Too much news about fake profiles");
+        }
+      });
 
       return OwnerNews.of({
         clanReview: (clanName, username) =>
@@ -141,23 +164,27 @@ export class OwnerNews extends Context.Service<
             fields: { Clan: clanName, "Sent in by": username },
           }),
         newMember: ({ name, tier }) =>
-          tellOwner({
-            title: "New Patreon member",
-            fields: {
-              Name: name?.trim() || "Hidden",
-              Tier: tier ? TIER_NAMES[tier] : "Not known yet",
-            },
-          }),
+          Effect.asVoid(
+            tellOwner({
+              title: "New Patreon member",
+              fields: {
+                Name: name?.trim() || "Hidden",
+                Tier: tier ? TIER_NAMES[tier] : "Not known yet",
+              },
+            }),
+          ),
         patreonConnected: (username, tier) =>
-          tellOwner({
-            title: "Patreon connected to a profile",
-            url: profileUrl(username),
-            fields: { Profile: username, Tier: TIER_NAMES[tier] },
-          }),
+          Effect.asVoid(
+            tellOwner({
+              title: "Patreon connected to a profile",
+              url: profileUrl(username),
+              fields: { Profile: username, Tier: TIER_NAMES[tier] },
+            }),
+          ),
         refusedProfile: Effect.fn("OwnerNews.refusedProfile")(
           function* (username, profile, next) {
             const now = yield* DateTime.nowAsDate;
-            yield* tellOwner({
+            yield* tellOfFake({
               title: "New profile refused, it looks fake",
               url: BANS_PAGE,
               description: `${linksOf(username, profile)}\n${next}`,
@@ -168,7 +195,7 @@ export class OwnerNews extends Context.Service<
         automaticBan: Effect.fn("OwnerNews.automaticBan")(
           function* (username, profile, daysRefused) {
             const now = yield* DateTime.nowAsDate;
-            yield* tellOwner({
+            yield* tellOfFake({
               title: "Account banned, it kept looking fake",
               url: BANS_PAGE,
               description: `${linksOf(username, profile)}\nRefused on ${daysRefused} different days. Can be undone on the bans page.`,
