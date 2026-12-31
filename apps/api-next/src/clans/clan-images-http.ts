@@ -6,6 +6,7 @@ import { FileNotFound } from "@runeprofile/contract/site/errors";
 
 import { Bucket } from "../platform/bucket.ts";
 import { Api } from "../site/api.ts";
+import { pictureKey } from "./clan-pictures.ts";
 
 export const ClanImagesHttp = HttpApiBuilder.group(
   Api,
@@ -16,7 +17,7 @@ export const ClanImagesHttp = HttpApiBuilder.group(
       "get",
       Effect.fnUntraced(function* ({ params: { fileName } }) {
         // Usernames, the other keys in this bucket, can't contain a slash.
-        const image = yield* bucket.get(`clan-images/${fileName}`);
+        const image = yield* bucket.get(pictureKey(fileName));
         if (Option.isNone(image)) return yield* new FileNotFound();
         return HttpServerResponse.raw(image.value.body, {
           contentType: fileName.endsWith(".png") ? "image/png" : "image/jpeg",
