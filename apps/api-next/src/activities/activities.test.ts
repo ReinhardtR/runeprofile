@@ -8,13 +8,14 @@ import {
 
 import { Clans } from "../clans/clans.ts";
 import { readBothWays } from "../testing/pages.ts";
+import { asRequest } from "../testing/request.ts";
 import {
   accountIdOf,
   insertActivity,
   insertMember,
   uuid,
 } from "../testing/rows.ts";
-import { TestLayer, sync } from "../testing/world.ts";
+import { TestLayer, World, sync } from "../testing/world.ts";
 import { Activities, type FeedItem } from "./activities.ts";
 
 const onOwnDatabase = Effect.provide(TestLayer);
@@ -208,5 +209,39 @@ it.effect("a group's activities have numbered pages of ten", () =>
     assert.deepStrictEqual(yield* levelsOn(3), []);
     const { total } = yield* activities.pageOfGroup("Nobody", 1);
     assert.strictEqual(total, 0);
+  }).pipe(onOwnDatabase),
+);
+
+it.effect("two of the same drop are two, also at the same moment", () =>
+  Effect.gen(function* () {
+    const activities = yield* Activities;
+    const clans = yield* Clans;
+    const world = yield* World;
+    const alice = accountIdOf("Alice");
+    yield* insertMember("Alice");
+    const drop = {
+      type: "valuable_drop",
+      data: { itemId: 24777, value: 7_000_000 },
+    } as const;
+
+    yield* asRequest(activities.report(alice, [drop, drop]));
+    yield* Effect.all(
+      Array.makeBy(2, () => asRequest(activities.report(alice, [drop]))),
+      { concurrency: "unbounded" },
+    );
+
+    for (const { rows } of [
+      yield* activities.ofAccount(alice, FIRST),
+      yield* clans.activities("The Pax", FIRST),
+    ]) {
+      assert.deepStrictEqual(
+        rows.map(({ activity }) => activity),
+        [drop, drop, drop, drop],
+      );
+    }
+    assert.lengthOf(
+      world.posted.flatMap(({ activities }) => activities),
+      4,
+    );
   }).pipe(onOwnDatabase),
 );
