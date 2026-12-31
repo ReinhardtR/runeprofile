@@ -2,6 +2,10 @@ import { Effect } from "effect";
 import { Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
+/** The second is for Safari before 18.2. */
+export const noScrollbarClass =
+  "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
 const MIN_THUMB_HEIGHT = 24;
 const BUTTON_STEP = 50;
 
@@ -138,7 +142,8 @@ export const ScrollArea = <M, C extends View.Children<M>>(
     .children(
       h.div
         .class(
-          "osrs-scroll-content min-w-0 flex-1 overflow-auto scrollbar-hide",
+          noScrollbarClass,
+          "osrs-scroll-content min-w-0 flex-1 overflow-auto",
           options.contentClass,
         )
         .attr("data-scroll", "content")

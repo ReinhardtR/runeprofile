@@ -2,9 +2,10 @@ import { Effect, Fiber, Option, Schema, Stream, SubscriptionRef } from "effect";
 import { Component, Mount } from "effect/ui";
 import { type Html, HtmlMount } from "effect/ui/html";
 
+import { LoaderIcon } from "@runeprofile/ui/icons";
+
 import { loadCode } from "../browser/load-code.ts";
 import { observeSize } from "../browser/observe.ts";
-import { LoaderIcon } from "../components/icons.ts";
 import * as Cosmetics from "../supporter/cosmetics.ts";
 import { loadPet, loadPlayer } from "./load-models.ts";
 import type { PlayerStage } from "./player-stage.ts";

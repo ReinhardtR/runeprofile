@@ -1,9 +1,9 @@
 import type { Html } from "effect/ui/html";
 
 import type { NamePerks } from "@runeprofile/domain/perks";
+import { StyledName } from "@runeprofile/ui/styled-name";
 
 import { Badge } from "./badge.ts";
-import { StyledName } from "./styled-name.ts";
 
 /** A name with everything a supporter gets on it. Goes in a flex row. */
 export const SupporterName = <M>(

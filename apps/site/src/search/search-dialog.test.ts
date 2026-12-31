@@ -102,7 +102,7 @@ layer(Site, { excludeTestServices: true })("the search", (it) => {
         said.add(text);
         return text?.includes(username) || null;
       });
-      assert.deepStrictEqual([...said], ["", "Searching", username]);
+      assert.deepStrictEqual([...said], ["", "Searching…", username]);
     }),
   );
 
@@ -125,8 +125,7 @@ layer(BrokenSite, { excludeTestServices: true })("a failed search", (it) => {
       yield* typeName;
       yield* eventually(
         () =>
-          dialog()?.textContent.includes("Couldn't search for players.") ||
-          null,
+          dialog()?.textContent.includes("Couldn't search for players") || null,
       );
     }),
   );

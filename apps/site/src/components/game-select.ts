@@ -3,6 +3,8 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
 
+import { overPageClass } from "@runeprofile/ui/popup";
+
 import { PanelTheme } from "../supporter/cosmetics.ts";
 import { ScrollArea } from "./scroll-area.ts";
 
@@ -70,7 +72,7 @@ export const GameSelect = Html.component({
             ),
           select
             .positioner(h.div)
-            .class("popup-layer w-(--anchor-width)")
+            .class(overPageClass, "w-(--anchor-width)")
             .children(
               select
                 .popup(h.div)

@@ -2,12 +2,13 @@ import logo from "#assets/misc/logo.webp";
 import type { Html } from "effect/ui/html";
 
 import { BigLink, JoinDiscord } from "../components/big-link.ts";
-import { buttonClass } from "../components/button.ts";
 import { PATREON_URL, newTab } from "../components/external-links.ts";
 import { BotIcon, PatreonIcon } from "../components/icons.ts";
 import { AppRoute } from "../routes.ts";
+import { containerClass } from "./container.ts";
 
-const LINK = `${buttonClass({ variant: "link", size: "none" })} h-auto text-primary-foreground/80 hover:text-primary-foreground`;
+const LINK =
+  "font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
 
 const INFORMATION = [
   { label: "Guide", href: AppRoute.Guide.href() },
@@ -42,8 +43,10 @@ const Column = <M>(
     }>;
   },
 ) =>
-  h.div.class("col-span-1 flex flex-col items-start space-y-2").children(
-    h.h3.class("mb-1 text-xs font-bold uppercase").children(options.title),
+  h.div.class("flex flex-col items-start gap-2").children(
+    h.h3
+      .class("mb-1 text-xs font-semibold text-faint-foreground")
+      .children(options.title),
     options.links.map(({ label, href }) =>
       h.a
         .key(href)
@@ -59,79 +62,73 @@ const Trademark = <M>(
 ) =>
   h.a
     .attrs({ href: options.href, ...newTab })
-    .class(LINK)
-    .children(
-      h.span.class("underline underline-offset-4").children(options.label),
-    );
+    .class("underline underline-offset-4 hover:text-foreground")
+    .children(options.label);
 
 export const Footer = <M>(h: Html.H<M>) =>
-  h.footer
-    .class("relative z-50 w-full border-t border-primary bg-background pt-3")
-    .children(
-      h.div
-        .class(
-          "min-h-64 container m-auto mx-auto grid grid-cols-2 gap-6 p-8 pb-8 pt-10 lg:grid-cols-6",
-        )
-        .children(
-          h.div.class("col-span-2 flex flex-col items-start").children(
-            h.a.attr("href", AppRoute.Home.href()).children(
-              h.img.attrs({
-                src: logo,
-                width: "40",
-                height: "40",
-                alt: "RuneProfile Logo",
-              }),
-              h.p.class("text-xl font-bold").children("RuneProfile"),
-            ),
+  h.footer.class("relative z-50 border-t bg-background").children(
+    h.div
+      .class(
+        containerClass,
+        "grid grid-cols-2 gap-x-6 gap-y-8 pt-12 lg:grid-cols-6",
+      )
+      .children(
+        h.div
+          .class("col-span-2 flex flex-col items-start lg:col-span-3")
+          .children(
+            h.a
+              .attr("href", AppRoute.Home.href())
+              .class("flex items-center gap-2")
+              .children(
+                h.img.class("rounded-control").attrs({
+                  src: logo,
+                  width: "40",
+                  height: "40",
+                  alt: "RuneProfile Logo",
+                }),
+                h.p.class("text-heading").children("RuneProfile"),
+              ),
             h.a
               .attrs({
                 href: AppRoute.Profile.href({ params: { username: "pgn" } }),
                 ...newTab,
               })
-              .class(
-                buttonClass({ variant: "link", size: "none" }),
-                "group h-auto text-primary-foreground/80 hover:text-secondary-foreground",
-              )
+              .class(LINK, "group mt-3 mb-5 hover:text-mark")
               .children(
-                h.p.children(
-                  "Developed ",
-                  h.span
-                    .class("hidden group-hover:inline")
-                    .children("with ❤️ and xp waste "),
-                  "by pgn",
-                ),
+                "Developed ",
+                h.span
+                  .class("hidden group-hover:inline")
+                  .children("with ❤️ and xp waste "),
+                "by pgn",
               ),
-            JoinDiscord(h),
-            BigLink(h, {
-              href: PATREON_URL,
-              variant: "outline",
-              children: [
-                PatreonIcon(h).class("mr-2 size-5 shrink-0"),
-                "Support on Patreon",
-              ],
-            }).class("px-4"),
-            BigLink(h, {
-              href: AppRoute.DiscordBot.href(),
-              variant: "outline",
-              children: [BotIcon(h).class("mr-2 h-5 w-5"), "Discord Bot"],
-            }),
+            h.div.class("flex flex-col gap-3").children(
+              JoinDiscord(h),
+              BigLink(h, {
+                href: PATREON_URL,
+                children: [
+                  PatreonIcon(h).class("size-5"),
+                  "Support on Patreon",
+                ],
+              }),
+              BigLink(h, {
+                href: AppRoute.DiscordBot.href(),
+                children: [BotIcon(h).class("size-5"), "Discord Bot"],
+              }),
+            ),
           ),
-          h.div.class(
-            "hidden col-span-1 lg:flex flex-col items-start space-y-2",
-          ),
-          Column(h, { title: "Information", links: INFORMATION }),
-          Column(h, { title: "GITHUB", links: GITHUB }),
-          Column(h, { title: "RuneScape", links: RUNESCAPE }),
-        ),
-      h.p.class("col-span-6 mb-16 px-8 text-sm text-center").children(
-        Trademark(h, {
-          label: "Old School RuneScape",
-          href: "https://oldschool.runescape.com/",
-        }),
-        h.span(" is a trademark of "),
-        Trademark(h, {
-          label: "Jagex Ltd.",
-          href: "https://www.jagex.com/",
-        }),
+        Column(h, { title: "Information", links: INFORMATION }),
+        Column(h, { title: "GitHub", links: GITHUB }),
+        Column(h, { title: "RuneScape", links: RUNESCAPE }),
       ),
-    );
+    h.p.class("px-4 pt-12 pb-16 text-center text-muted-foreground").children(
+      Trademark(h, {
+        label: "Old School RuneScape",
+        href: "https://oldschool.runescape.com/",
+      }),
+      " is a trademark of ",
+      Trademark(h, {
+        label: "Jagex Ltd.",
+        href: "https://www.jagex.com/",
+      }),
+    ),
+  );
