@@ -30,13 +30,21 @@ interface Player {
   readonly daysOfTen: number;
   readonly accountType?: number;
   readonly clan?: { readonly rank: number; readonly title: string };
-  readonly isInGroup?: boolean;
+  readonly group?: { readonly name: string; readonly size: number };
 }
 
 const CLAN = "The Pax";
-const GROUP = "Example Grp";
 const member = (rank: number, title: string) => ({ clan: { rank, title } });
-const inGroup = { accountType: 4, isInGroup: true };
+const inGroup = { accountType: 4, group: { name: "Example Grp", size: 3 } };
+const inBigGroup = {
+  accountType: 5,
+  group: { name: "Example Five", size: 5 },
+  progress: 0.2,
+  since: 0,
+  daysOfTen: 0,
+};
+/** As wide as a name can be. */
+const WIDE_NAME = "WWWWWWWWWWWW";
 
 const PLAYERS: ReadonlyArray<Player> = [
   {
@@ -96,6 +104,15 @@ const PLAYERS: ReadonlyArray<Player> = [
     progress: 0.2,
     since: 30,
     daysOfTen: 5,
+  },
+  { ...inBigGroup, username: "Ex Five One" },
+  { ...inBigGroup, username: "Ex Five Two" },
+  { ...inBigGroup, username: "Ex Five Four" },
+  { ...inBigGroup, username: "Ex Five Five" },
+  {
+    ...inBigGroup,
+    ...member(50, "Sergeant"),
+    username: WIDE_NAME,
   },
   { username: "Ex Old", progress: 0.4, since: 300, daysOfTen: 0 },
   { username: "Ex New", progress: 0, since: 0, daysOfTen: 0 },
@@ -185,7 +202,10 @@ const syncOf = (player: Player, played: number): typeof Sync.Encoded => {
     ...(clan && {
       clan: { name: CLAN, icon: clan.rank % 60, owner: "Example", ...clan },
     }),
-    ...(player.isInGroup && { groupName: GROUP, gimGroupSize: 3 }),
+    ...(player.group && {
+      groupName: player.group.name,
+      gimGroupSize: player.group.size,
+    }),
     varps: Object.fromEntries(varps),
     varbits: Object.fromEntries(varbits),
     items: Object.fromEntries(items.map((id) => [id, 1 + (id % 3)])),
@@ -297,7 +317,8 @@ export const makeUpPlayers = Effect.gen(function* () {
       (account_id, cosmetics, patreon_tier, has_free_clan_perks)
     values
       (${example}, ${JSON.stringify(look)}, 'clan', true),
-      (${idOf("Ex Iron")}, ${JSON.stringify({ nameEffect: "frost" })}, 'supporter', false)
+      (${idOf("Ex Iron")}, ${JSON.stringify({ nameEffect: "frost" })}, 'supporter', false),
+      (${idOf(WIDE_NAME)}, ${JSON.stringify({ nameEffect: "frost" })}, 'supporter', false)
   `;
   const links = { discord: "https://discord.gg/example" };
   yield* sql`
