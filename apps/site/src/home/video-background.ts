@@ -65,26 +65,28 @@ export const VideoBackground = Html.component({
     const { sources, poster } = h.props;
     const visible = "opacity-100 transition-opacity duration-1000";
     const hidden = "opacity-0 transition-opacity duration-1000";
-    return h.div.class("absolute inset-0 overflow-hidden bg-background").children(
-      h.img
-        .attrs({ src: poster, alt: "" })
-        .class(COVER, hasGivenUp && !isPlaying ? visible : hidden),
-      isStarted &&
-        h.video
-          .attrs({
-            loop: "",
-            playsinline: "",
-            preload: "auto",
-            disablepictureinpicture: "",
-            "aria-hidden": "true",
-          })
-          .class(COVER, "pointer-events-none", isPlaying ? visible : hidden)
-          .onMount(PlayVideo())
-          .children(
-            sources.map(({ src, type }) =>
-              h.source.key(src).attrs({ src, type }),
+    return h.div
+      .class("absolute inset-0 overflow-hidden bg-background")
+      .children(
+        h.img
+          .attrs({ src: poster, alt: "" })
+          .class(COVER, hasGivenUp && !isPlaying ? visible : hidden),
+        isStarted &&
+          h.video
+            .attrs({
+              loop: "",
+              playsinline: "",
+              preload: "auto",
+              disablepictureinpicture: "",
+              "aria-hidden": "true",
+            })
+            .class(COVER, "pointer-events-none", isPlaying ? visible : hidden)
+            .onMount(PlayVideo())
+            .children(
+              sources.map(({ src, type }) =>
+                h.source.key(src).attrs({ src, type }),
+              ),
             ),
-          ),
-    );
+      );
   },
 });

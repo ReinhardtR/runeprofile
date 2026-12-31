@@ -7,8 +7,6 @@ import skillsIcon from "#assets/icons/skills.png";
 import heroImage from "#assets/misc/hero-image.avif";
 import type { Html } from "effect/ui/html";
 
-import { buttonClass } from "@runeprofile/ui/button";
-
 import { HeroLinks } from "./hero-links.ts";
 import { Metrics, type MetricsResult } from "./metrics.ts";
 
@@ -84,8 +82,7 @@ export const DefaultHero = <M>(
         .attr("type", "button")
         .on("click", options.onScroll)
         .class(
-          buttonClass({ variant: "ghost" }),
-          "animate-appear text-foreground",
+          "h-control animate-appear rounded-control px-3.5 font-medium underline-offset-4 drop-shadow-solid hover:underline",
         )
         .children("Scroll to Profile Example"),
     ),

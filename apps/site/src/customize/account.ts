@@ -37,7 +37,7 @@ const LogOut = Html.component({
       .disabled(runningIn(h.reads.session) !== undefined)
       .on("click", LogOutMessage.Clicked())
       .class(
-        "mt-1 shrink-0 text-xs text-muted-foreground underline-offset-4 hover:underline",
+        "-my-1 shrink-0 py-2 text-xs text-muted-foreground underline-offset-4 hover:underline",
       )
       .children("Log out"),
 });

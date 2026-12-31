@@ -42,11 +42,11 @@ export const Metrics = <M>(
       Metric(h, {
         name: "Profiles",
         count: metrics?.totalAccounts,
-      }).class(itemClass && `${itemClass} w-34`),
+      }).class(itemClass && `${itemClass} w-28 sm:w-34`),
       h.div.class("h-10 w-px shrink-0 bg-border-strong"),
       Metric(h, {
         name: "Activities",
         count: metrics?.totalActivities,
-      }).class(itemClass && `${itemClass} w-40`),
+      }).class(itemClass && `${itemClass} w-28 sm:w-40`),
     );
 };
