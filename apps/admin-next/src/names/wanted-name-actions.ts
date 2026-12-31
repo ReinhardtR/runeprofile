@@ -1,53 +1,41 @@
 import { Schema } from "effect";
 
-import { AccountId } from "@runeprofile/domain/account";
-
-import { WantedName } from "../accounts/account.ts";
 import { ClearName, GiveName } from "../accounts/queries.ts";
 import { actionButton } from "../components/action-button.ts";
+import { grantOf, isFree } from "./give-names.ts";
+import { NameClaim } from "./names-api.ts";
 
 const props = Schema.Struct({
-  accountId: AccountId,
-  username: Schema.String,
-  wantedName: WantedName,
+  accountId: NameClaim.fields.accountId,
+  username: NameClaim.fields.username,
+  wantedName: NameClaim.fields.wantedName,
 });
 
-/** Another account can have the name. That one gets a placeholder. */
 export const GiveNameButton = actionButton({
   name: "GiveNameButton",
   props,
-  label: () => "Resolve",
-  ask: ({ username, wantedName: { holder, name } }) => ({
-    title: `Rename ${username} to ${name}?`,
-    description:
-      holder === null
-        ? "The name is free, so nobody else changes."
-        : `${holder.username} hasn't synced for ${holder.idleDays} days and gets a placeholder name.`,
-    isDangerous: holder !== null && !holder.isStale,
-  }),
-  run: ({ accountId, username, wantedName: { holder, name } }) =>
-    GiveName.make({
-      payload: {
-        accountId,
-        username,
-        wantedName: {
-          name,
-          holder: holder && {
-            username: holder.username,
-            updatedAt: holder.updatedAt,
-          },
-        },
-      },
-    }),
-  done: ({ username, wantedName }) =>
-    `Renamed ${username} to ${wantedName.name}`,
+  variant: "primary",
+  label: ({ username }) => `Give it to ${username}`,
+  ask: ({ username, wantedName }) => {
+    const { holder, name } = wantedName;
+    return holder === null || isFree(wantedName)
+      ? null
+      : {
+          title: `Give ${name} to ${username}?`,
+          description: `${holder.username} synced ${holder.idleDays} days ago, so they may still play with it. They get a placeholder name.`,
+          isDangerous: true,
+        };
+  },
+  run: (props) => GiveName.make({ payload: grantOf(props) }),
+  done: ({ username, wantedName }) => `${username} is ${wantedName.name} now`,
 });
 
 export const ClearNameButton = actionButton({
   name: "ClearNameButton",
   props,
-  label: () => "Clear",
+  label: () => "Leave it",
   run: ({ accountId, wantedName }) =>
     ClearName.make({ payload: { accountId, name: wantedName.name } }),
-  done: ({ username }) => `Cleared the name that ${username} waits for`,
+  done: ({ username, wantedName }) =>
+    `${username} doesn't wait for ${wantedName.name} anymore`,
 });

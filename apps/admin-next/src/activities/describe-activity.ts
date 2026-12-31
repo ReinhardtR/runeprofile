@@ -2,70 +2,82 @@ import { Result, Schema } from "effect";
 
 import { Activity } from "@runeprofile/domain/activity";
 import {
-  COLLECTION_LOG_ITEMS,
-  getAchievementDiaryById,
+  getAchievementDiaryAreaName,
+  getAchievementDiaryTierName,
   getCombatAchievementTaskByIndex,
   getCombatAchievementTierName,
+  getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
+import { withCommas } from "@runeprofile/ui/numbers";
+import {
+  caTierIcon,
+  hiscoreIcon,
+  miscIcon,
+  skillIcon,
+} from "@runeprofile/ui/sprites";
 
+import { itemName } from "../items/item-name.ts";
 import type { SavedActivity } from "./activities-api.ts";
 
 interface Description {
   readonly title: string;
-  readonly detail?: string;
   readonly itemId?: number;
+  readonly icon?: string | undefined;
 }
 
-const amount = new Intl.NumberFormat("en-US");
+const UNKNOWN = "something we don't know";
 
-const item = (itemId: number, suffix = ""): Description => ({
-  title: `${COLLECTION_LOG_ITEMS[itemId] ?? "Unknown item"}${suffix}`,
-  detail: `Item ${itemId}`,
-  itemId,
-});
-
-const tierOf = (tierId: number) =>
-  getCombatAchievementTierName(tierId) ?? "Unknown tier";
+const skill = (name: string) => skillIcon(name.toLowerCase());
+const tier = (tierId: number) =>
+  getCombatAchievementTierName(tierId) ?? UNKNOWN;
 
 const describe = Activity.match({
-  level_up: ({ data }) => ({ title: `${data.name} → Level ${data.level}` }),
-  new_item_obtained: ({ data }) => item(data.itemId),
+  level_up: ({ data }) => ({
+    title: `Reached level ${data.level} in ${data.name}`,
+    icon: skill(data.name),
+  }),
+  new_item_obtained: ({ data }) => ({
+    title: `Got ${itemName(data.itemId)}`,
+    itemId: data.itemId,
+  }),
   achievement_diary_tier_completed: ({ data }) => ({
-    title: `${getAchievementDiaryById(data.areaId)?.name ?? "Unknown diary"}, tier ${data.tier}`,
-    detail: `Area ${data.areaId}`,
+    title: `Finished the ${getAchievementDiaryTierName(data.tier) ?? UNKNOWN} diary of ${getAchievementDiaryAreaName(data.areaId) ?? UNKNOWN}`,
   }),
   combat_achievement_tier_completed: ({ data }) => ({
-    title: tierOf(data.tierId),
-    detail: `Tier ${data.tierId}`,
+    title: `Finished every ${tier(data.tierId)} combat task`,
+    icon: caTierIcon(`${data.tierId}`),
   }),
   combat_achievement_tier_reached: ({ data }) => ({
-    title: tierOf(data.tierId),
-    detail: `Tier ${data.tierId}`,
+    title: `Reached the ${tier(data.tierId)} combat tier`,
+    icon: caTierIcon(`${data.tierId}`),
   }),
   combat_achievement_task_completed: ({ data }) => {
     const task = getCombatAchievementTaskByIndex(data.taskIndex);
     return {
-      title:
-        task === undefined
-          ? "Unknown task"
-          : `${task.name}, ${tierOf(task.tierId)}`,
-      detail: `Task ${data.taskIndex}`,
+      title: `Finished the combat task ${task === undefined ? UNKNOWN : `${task.name} (${tier(task.tierId)})`}`,
+      icon: caTierIcon(`${task?.tierId}`),
     };
   },
   quest_completed: ({ data }) => ({
-    title: getQuestById(data.questId)?.name ?? "Unknown quest",
-    detail: `Quest ${data.questId}`,
+    title: `Finished ${getQuestById(data.questId)?.name ?? UNKNOWN}`,
   }),
-  maxed: () => ({ title: "Maxed" }),
+  maxed: () => ({ title: "Maxed", icon: miscIcon("max_cape") }),
   xp_milestone: ({ data }) => ({
-    title: `${data.name} → ${amount.format(data.xp)} XP`,
+    title: `Reached ${withCommas(data.xp)} XP in ${data.name}`,
+    icon: skill(data.name),
   }),
-  valuable_drop: ({ data }) =>
-    item(data.itemId, `, ${amount.format(data.value)} gp`),
-  pet_obtained: ({ data }) => item(data.itemId, ` ×${data.count}`),
+  valuable_drop: ({ data }) => ({
+    title: `Got a drop of ${withCommas(data.value)} gp: ${itemName(data.itemId)}`,
+    itemId: data.itemId,
+  }),
+  pet_obtained: ({ data }) => ({
+    title: `Got the pet ${itemName(data.itemId)}${data.count > 1 ? `, number ${data.count}` : ""}`,
+    itemId: data.itemId,
+  }),
   kc_milestone: ({ data }) => ({
-    title: `${data.boss} → ${amount.format(data.kc)} KC`,
+    title: `Reached ${withCommas(data.kc)} KC at ${getKcBossName(data.boss)}`,
+    icon: hiscoreIcon(data.boss),
   }),
 }) satisfies (activity: Activity) => Description;
 
@@ -78,10 +90,23 @@ export const describeActivity = ({
 }: Pick<SavedActivity, "data" | "type">): Description =>
   Result.match(read({ type, data }), {
     onSuccess: describe,
-    onFailure: () => ({ title: "Unreadable", detail: JSON.stringify(data) }),
+    onFailure: () => ({ title: `Unreadable: ${JSON.stringify(data)}` }),
   });
 
-export const typeLabel = (type: string): string => {
-  const words = type.replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+const LABELS: Readonly<Record<string, string>> = {
+  level_up: "Level",
+  new_item_obtained: "Collection log",
+  achievement_diary_tier_completed: "Diary",
+  combat_achievement_tier_completed: "Combat tier, old way",
+  combat_achievement_tier_reached: "Combat tier",
+  combat_achievement_task_completed: "Combat task",
+  quest_completed: "Quest",
+  maxed: "Maxed",
+  xp_milestone: "XP",
+  valuable_drop: "Drop",
+  pet_obtained: "Pet",
+  kc_milestone: "Kill count",
 };
+
+/** A type that we don't know keeps its own name. */
+export const typeLabel = (type: string): string => LABELS[type] ?? type;

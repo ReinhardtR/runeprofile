@@ -1,61 +1,47 @@
 import { Schema } from "effect";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Menu, ToastProvider } from "effect/ui/kit";
+import { ToastProvider } from "effect/ui/kit";
+
+import { buttonClass } from "@runeprofile/ui/button";
+import { ExternalIcon, PencilIcon, RefreshIcon } from "@runeprofile/ui/icons";
+import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { messageOf } from "../api/api-error.ts";
-import { BanDialog } from "../bans/ban-dialog.ts";
-import { failed, succeeded } from "../components/toasts.ts";
+import { outside } from "../components/profile-link.ts";
 import { Account } from "./account.ts";
-import { DeleteAccountDialog } from "./delete-account-dialog.ts";
 import { EditAccountDialog } from "./edit-account-dialog.ts";
-import { PerksDialog } from "./perks-dialog.ts";
-import { PERKS } from "./perks.ts";
 import { SetResync } from "./queries.ts";
 
-const Dialog = Schema.Literals(["Edit", "Perks", "Ban", "Delete"]);
-
 const Message = UiSchema.TaggedEnum({
-  OpenedDialog: { dialog: Dialog },
-  ClosedDialog: {},
+  ClickedEdit: {},
+  ClosedEdit: {},
   Renamed: { username: Schema.String },
-  RequestedMenu: { isOpen: Schema.Boolean },
-  PickedResync: {},
+  ClickedResync: {},
   SavedResync: { isQueued: Schema.Boolean },
   FailedResync: { reason: Schema.String },
 });
 
 const Events = UiSchema.TaggedEnum({ Renamed: { username: Schema.String } });
 
-const itemsFor = (account: Account) => [
-  {
-    value: "Resync",
-    label: account.isResyncQueued ? "Cancel resync" : "Queue a full resync",
-  },
-  ...(account.bannedName === null ? [{ value: "Ban", label: "Ban" }] : []),
-  { value: "Delete", label: "Delete" },
-];
-
+/** What is done the most, and undone the easiest. */
 export const AccountActions = Html.component({
   name: "AccountActions",
   props: Schema.Struct({ account: Account }),
-  model: Schema.Struct({
-    dialog: Schema.NullOr(Dialog),
-    isMenuOpen: Schema.Boolean,
-  }),
+  model: Schema.Struct({ isEditing: Schema.Boolean }),
   message: Message,
   events: Events,
 }).make({
-  init: () => ({ dialog: null, isMenuOpen: false }),
+  init: () => ({ isEditing: false }),
   update: {
-    OpenedDialog: (_, { dialog }) => ({ dialog, isMenuOpen: false }),
-    ClosedDialog: ($) => $.evolve({ dialog: null }),
-    Renamed: ($, message) => $.evolve({ dialog: null }).emit(message),
-    RequestedMenu: ($, { isOpen }) => $.evolve({ isMenuOpen: isOpen }),
-    PickedResync: ($) => {
+    ClickedEdit: () => ({ isEditing: true }),
+    ClosedEdit: () => ({ isEditing: false }),
+    Renamed: ($, { username }) =>
+      $.set({ isEditing: false }).emit(Events.Renamed({ username })),
+    ClickedResync: ($) => {
       const { id, isResyncQueued } = $.props.account;
       const isQueued = !isResyncQueued;
-      return $.evolve({ isMenuOpen: false }).run(
+      return $.run(
         SetResync.make({ payload: { accountId: id, isQueued } }).pipe(
           Command.match({
             onSuccess: () => Message.SavedResync({ isQueued }),
@@ -71,95 +57,46 @@ export const AccountActions = Html.component({
         succeeded(
           isQueued
             ? `The next sync of ${$.props.account.username} sends everything`
-            : `No resync for ${$.props.account.username}`,
+            : `The next sync of ${$.props.account.username} is a normal one`,
         ),
       ),
     FailedResync: ($, { reason }) =>
-      $.send(ToastProvider, failed("Could not change the resync", reason)),
+      $.send(ToastProvider, failed("Could not change the next sync", reason)),
   },
-  view: (h, { dialog, isMenuOpen }) => {
+  view: (h, { isEditing }) => {
     const { account } = h.props;
-    const close = { Closed: () => Message.ClosedDialog() };
-    const items = itemsFor(account);
-    return h.div.class("row").children(
+    return h.div.class("flex flex-col gap-2").children(
       h.button
-        .class("button")
-        .on("click", Message.OpenedDialog({ dialog: "Edit" }))
-        .children("Edit"),
+        .class(buttonClass({ variant: "primary" }))
+        .attr("type", "button")
+        .on("click", Message.ClickedEdit())
+        .children(PencilIcon(h).class("size-4"), "Edit"),
       h.button
-        .class("button")
-        .attr(
-          "title",
-          account.perks.map((perk) => PERKS[perk].label).join(", ") ||
-            "No perks given",
-        )
-        .on("click", Message.OpenedDialog({ dialog: "Perks" }))
+        .class(buttonClass())
+        .attr("type", "button")
+        .disabled(h.isRunning(SetResync))
+        .on("click", Message.ClickedResync())
         .children(
-          "Perks",
-          account.perks.length > 0 && ` (${account.perks.length})`,
+          RefreshIcon(h).class("size-4"),
+          account.isResyncQueued
+            ? "Don't ask for a full sync"
+            : "Ask for a full sync",
         ),
-      Menu(h, {
-        key: "more",
-        props: { open: isMenuOpen, items, align: "end" },
-        onEmit: {
-          RequestedOpen: () => Message.RequestedMenu({ isOpen: true }),
-          RequestedClose: () => Message.RequestedMenu({ isOpen: false }),
-          Picked: ({ value }) =>
-            value === "Ban" || value === "Delete"
-              ? Message.OpenedDialog({ dialog: value })
-              : Message.PickedResync(),
-          Highlighted: () => undefined,
-          RequestedQuery: () => undefined,
-          Settled: () => undefined,
-        },
-        view: (menu) =>
-          h.div(
-            menu
-              .trigger({ element: h.button.class("button") })
-              .children("More"),
-            menu
-              .positioner(h.div)
-              .children(
-                menu
-                  .popup(h.div.class("options"))
-                  .children(
-                    items.map(({ label, value }) =>
-                      menu
-                        .item({ element: h.div.class("option"), value })
-                        .children(label),
-                    ),
-                  ),
-              ),
-          ),
-      }),
-      account.isResyncQueued &&
-        h.span.key("resync").class("badge").children("Resync queued"),
-      dialog === "Edit" &&
+      h.a
+        .class(buttonClass({ variant: "ghost" }))
+        .attrs({
+          href: `https://runeprofile.com/${encodeURIComponent(account.username)}`,
+          ...outside,
+        })
+        .children(ExternalIcon(h).class("size-4"), "On the site"),
+      isEditing &&
         EditAccountDialog(h, {
           key: "edit",
           props: { account },
           onEmit: {
-            ...close,
+            Closed: () => Message.ClosedEdit(),
             Renamed: ({ username }) => Message.Renamed({ username }),
           },
-        }),
-      dialog === "Perks" &&
-        PerksDialog(h, { key: "perks", props: { account }, onEmit: close }),
-      dialog === "Ban" &&
-        BanDialog(h, {
-          key: "ban",
-          props: {
-            accountId: account.id,
-            username: account.username,
-            hasProfile: true,
-          },
-          onEmit: close,
-        }),
-      dialog === "Delete" &&
-        DeleteAccountDialog(h, {
-          key: "delete",
-          props: { accountId: account.id, username: account.username },
-          onEmit: close,
         }),
     );
   },

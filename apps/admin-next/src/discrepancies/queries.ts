@@ -4,8 +4,8 @@ import { UiHttpApi } from "effect/ui";
 import { ActivitiesTag } from "../activities/activities-api.ts";
 import { inBrowser, target } from "../api/admin-client.ts";
 import { ItemsTag } from "../items/items-api.ts";
-import { HandleNext } from "./auto-reconcile.ts";
 import { DiscrepanciesTag } from "./discrepancies-api.ts";
+import { FixKnownMistake, IgnoreDiscrepancy } from "./handle-many.ts";
 
 export class ListDiscrepancies extends UiHttpApi.QueryService<ListDiscrepancies>()(
   "discrepancies/ListDiscrepancies",
@@ -63,5 +63,6 @@ export const layer = Layer.mergeAll(
   Reconcile.layer,
   RemoveDifferentItems.layer,
   Dismiss.layer,
-  HandleNext.layer,
+  FixKnownMistake.layer,
+  IgnoreDiscrepancy.layer,
 );

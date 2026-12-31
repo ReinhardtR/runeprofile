@@ -46,32 +46,40 @@ const insertPlayers = Effect.gen(function* () {
 const createdAt = "2026-02-01 10:11:12";
 
 describe("the activities of a player", () => {
-  it.live("come 50 at a time, newest first, with how many there are", () =>
+  it.live("come 20 at a time, newest first, with how many there are", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
         yield* insertPlayers;
         yield* insert(
           "activities",
-          Array.from({ length: 60 }, (_, n) => ({
+          Array.from({ length: 30 }, (_, n) => ({
             id: uuid(n),
             accountId: ALICE,
-            type: n < 50 ? "level_up" : "maxed",
+            type: n < 25 ? "level_up" : "maxed",
             data: {},
             createdAt: `2026-01-01 00:00:${String(n).padStart(2, "0")}`,
           })),
         );
-        const list = (page: number) =>
-          client.activities.list({ payload: { accountId: ALICE, page } });
+        const list = (page: number, type: string | null = null) =>
+          client.activities.list({ payload: { accountId: ALICE, page, type } });
         const { activities, counts } = yield* list(1);
-        assert.strictEqual(activities.length, 50);
-        assert.strictEqual(activities[0]?.id, uuid(59));
-        assert.deepStrictEqual(counts, [
-          { type: "level_up", count: 50 },
-          { type: "maxed", count: 10 },
-        ]);
+        assert.strictEqual(activities.length, 20);
+        assert.strictEqual(activities[0]?.id, uuid(29));
+        const both = [
+          { type: "level_up", count: 25 },
+          { type: "maxed", count: 5 },
+        ];
+        assert.deepStrictEqual(counts, both);
         const second = yield* list(2);
         assert.strictEqual(second.activities.length, 10);
         assert.strictEqual(second.activities[9]?.id, uuid(0));
+
+        const maxed = yield* list(1, "maxed");
+        assert.deepStrictEqual(
+          maxed.activities.map(({ id }) => id),
+          [29, 28, 27, 26, 25].map(uuid),
+        );
+        assert.deepStrictEqual(maxed.counts, both);
       }),
     ),
   );

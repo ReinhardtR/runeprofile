@@ -5,12 +5,13 @@ import { ToastProvider } from "effect/ui/kit";
 
 import { AccountChanges } from "@runeprofile/contract/admin-rpc";
 import { placeholderUsername } from "@runeprofile/runescape/usernames";
+import { linkClass } from "@runeprofile/ui/button";
+import { ModalForm } from "@runeprofile/ui/modal-form";
+import { TextField } from "@runeprofile/ui/text-field";
+import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { messageOf } from "../api/api-error.ts";
-import { TextField } from "../components/fields.ts";
-import { ModalForm } from "../components/modal-form.ts";
 import { readFields } from "../components/read-fields.ts";
-import { failed, succeeded } from "../components/toasts.ts";
 import { Account } from "./account.ts";
 import { UpdateAccount } from "./queries.ts";
 
@@ -128,14 +129,14 @@ export const EditAccountDialog = Html.component({
         ),
         h.div(
           h.button
-            .class("link")
+            .class(linkClass)
             .attr("type", "button")
             .on("click", () =>
               Message.ClickedArchive({ archivedName: placeholderUsername() }),
             )
             .children("Archive"),
           h.span
-            .class("hint")
+            .class("text-muted-foreground")
             .children(" fills in a placeholder name and empties the rest."),
         ),
       ],

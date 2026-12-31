@@ -5,11 +5,11 @@ import { ToastProvider } from "effect/ui/kit";
 
 import { AccountId } from "@runeprofile/domain/account";
 import { ActivityType } from "@runeprofile/domain/activity";
+import { ModalForm } from "@runeprofile/ui/modal-form";
+import { TextField } from "@runeprofile/ui/text-field";
+import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { type Failure, messageOf } from "../api/api-error.ts";
-import { TextField } from "../components/fields.ts";
-import { ModalForm } from "../components/modal-form.ts";
-import { failed, succeeded } from "../components/toasts.ts";
 import { ActivityFields } from "./activity-fields.ts";
 import { ActivityForm, readForm } from "./activity-form.ts";
 import { CreateActivity, UpdateActivity } from "./queries.ts";

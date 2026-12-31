@@ -9,12 +9,12 @@ import {
   ResendResult,
 } from "@runeprofile/contract/admin-rpc";
 import { AccountId } from "@runeprofile/domain/account";
+import { ModalForm } from "@runeprofile/ui/modal-form";
+import { SwitchField } from "@runeprofile/ui/switch-field";
+import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { messageOf } from "../api/api-error.ts";
 import { Loaded } from "../components/loaded.ts";
-import { ModalForm } from "../components/modal-form.ts";
-import { failed, succeeded } from "../components/toasts.ts";
-import { ToggleField } from "../components/toggle-field.ts";
 import { ChannelOption } from "./channel-option.ts";
 import { ListResendChannels, ResendActivities } from "./queries.ts";
 import { outcomeOf } from "./resend-outcome.ts";
@@ -109,31 +109,33 @@ export const ResendDialog = Html.component({
         isTooMany &&
           h.p
             .key("too-many")
-            .class("error")
+            .class("text-danger")
             .children(
               `Select at most ${MAX_RESENT_ACTIVITIES} activities at a time.`,
             ),
         Loaded(h, channels, (channels) =>
           channels.length === 0
             ? h.p
-                .class("hint")
+                .class("text-muted-foreground")
                 .children(
                   "No Discord channel watches this player or their clan.",
                 )
-            : h.fieldset.class("stack max-h-64 overflow-y-auto").children(
-                h.legend("Channel"),
-                channels.map((channel) =>
-                  ChannelOption(h, {
-                    channel,
-                    isPicked: channel.channelId === channelId,
-                    onPick: Message.PickedChannel({
-                      channelId: channel.channelId,
+            : h.fieldset
+                .class("flex max-h-64 flex-col gap-2 overflow-y-auto")
+                .children(
+                  h.legend.class("mb-2 font-medium").children("Channel"),
+                  channels.map((channel) =>
+                    ChannelOption(h, {
+                      channel,
+                      isPicked: channel.channelId === channelId,
+                      onPick: Message.PickedChannel({
+                        channelId: channel.channelId,
+                      }),
                     }),
-                  }),
+                  ),
                 ),
-              ),
         ),
-        ToggleField(h, {
+        SwitchField(h, {
           label: "Ignore the channel's filters",
           isOn: ignoreFilters,
           onToggle: (isOn) => Message.ToggledFilters({ ignoreFilters: isOn }),

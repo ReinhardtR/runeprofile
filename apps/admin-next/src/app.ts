@@ -1,39 +1,67 @@
-import { Schema } from "effect";
+import { Array, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Component, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlHead } from "effect/ui/html";
 
-import { AccountPage } from "./accounts/account-page.ts";
-import { AccountsPage } from "./accounts/accounts-page.ts";
+import { SearchIcon } from "@runeprofile/ui/icons";
+import { Loading, Nothing } from "@runeprofile/ui/nothing";
+import { ToastList } from "@runeprofile/ui/toast-list";
+
 import { ApiKeysPage } from "./api-keys/api-keys-page.ts";
 import { clients } from "./api/clients.ts";
-import { BansPage } from "./bans/bans-page.ts";
-import { ClanPagesPage } from "./clan-pages/clan-pages-page.ts";
-import { ToastList } from "./components/toast-list.ts";
-import { DiscrepanciesPage } from "./discrepancies/discrepancies-page.ts";
-import { DuplicatesPage } from "./duplicates/duplicates-page.ts";
-import { HomePage } from "./home/home-page.ts";
+import { ClanPage } from "./clans/clan-page.ts";
+import { ArrowKeys } from "./components/arrow-keys.ts";
 import { IconsPage } from "./icons/icons-page.ts";
-import { Sidebar } from "./layout/sidebar.ts";
-import { NamesPage } from "./names/names-page.ts";
+import { TopBar } from "./layout/top-bar.ts";
+import { PlayerPage } from "./player/player-page.ts";
+import { PlayersPage } from "./players/players-page.ts";
 import { AppRoute } from "./routes.ts";
 import { SimulatorPage } from "./simulator/simulator-page.ts";
+import { WaitingPage } from "./waiting/waiting-page.ts";
 
 const ModelsPage = Component.lazy("ModelsPage", () =>
   import("./models/models-page.ts").then((module) => module.ModelsPage),
 );
 
-const Message = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
+const Message = UiSchema.TaggedEnum({
+  ChangedRoute: { route: AppRoute },
+  HandledItems: { key: Schema.String },
+});
+
+/** These have columns that go up to the edges. */
+const FULL = ["Waiting", "Player"];
+
+/** Another page starts from scratch. The same page with another tab doesn't. */
+const pageKey = (route: AppRoute) =>
+  AppRoute.match(route, {
+    Player: ({ params }) => `player ${params.username}`,
+    Clan: ({ params }) => `clan ${params.name}`,
+    Waiting: ({ _tag }) => _tag,
+    Players: ({ _tag }) => _tag,
+    ApiKeys: ({ _tag }) => _tag,
+    Icons: ({ _tag }) => _tag,
+    Models: ({ _tag }) => _tag,
+    DiscordPreview: ({ _tag }) => _tag,
+    NotFound: ({ _tag }) => _tag,
+  });
 
 export const App = Html.component({
   name: "App",
   props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
+  model: Schema.Struct({
+    route: AppRoute,
+    /** The lists of wrong items can still have these for a minute. */
+    handledItems: Schema.Array(Schema.String),
+  }),
   message: Message,
 })
   .make({
-    init: ($) => ({ route: $.props.route }),
-    update: { ChangedRoute: (_, { route }) => ({ route }) },
+    init: ($) => ({ route: $.props.route, handledItems: [] }),
+    update: {
+      ChangedRoute: ($, { route }) => $.evolve({ route }),
+      HandledItems: ($, { key }) =>
+        $.evolve({ handledItems: Array.append(key) }),
+    },
     subscriptions: ({ model }) => [
       Router.subscription(AppRoute, model.route, (route) =>
         Message.ChangedRoute({ route }),
@@ -43,58 +71,45 @@ export const App = Html.component({
       Head.titleTemplate((title) => `${title} · RuneProfile admin`),
       HtmlHead.lang("en"),
     ],
-    view: (h, { route }) =>
-      ToastList(h, {
+    view: (h, { handledItems, route }) => {
+      const onEmit = {
+        HandledItems: ({ key }: { readonly key: string }) =>
+          Message.HandledItems({ key }),
+      };
+      return ToastList(h, {
         children: [
-          h.div.class("layout").children(
-            Sidebar(h, route._tag),
-            h.main.class("page").children(
+          TopBar(h, { key: "top-bar", props: { route, handledItems } }),
+          h.main
+            .key(pageKey(route))
+            .class(!FULL.includes(route._tag) && "mx-auto max-w-page p-6")
+            .onMount(ArrowKeys())
+            .children(
               AppRoute.match(route, {
-                Home: () => HomePage(h, { key: "home" }),
-                Accounts: (route) =>
-                  AccountsPage(h, { key: "accounts", props: { route } }),
-                Activities: (route) =>
-                  AccountPage(h, {
-                    key: route.params.username,
-                    props: { route },
-                  }),
-                Items: (route) =>
-                  AccountPage(h, {
-                    key: route.params.username,
-                    props: { route },
-                  }),
-                Bans: (route) => BansPage(h, { key: "bans", props: { route } }),
-                PendingNames: () => NamesPage(h, { key: "names" }),
-                ClanPages: () => ClanPagesPage(h, { key: "clan-pages" }),
-                ApiKeys: () => ApiKeysPage(h, { key: "api-keys" }),
-                Duplicates: () => DuplicatesPage(h, { key: "duplicates" }),
-                Discrepancies: () =>
-                  DiscrepanciesPage(h, { key: "discrepancies" }),
-                Models: (route) =>
+                Waiting: (route) =>
+                  WaitingPage(h, { props: { route, handledItems }, onEmit }),
+                Player: (route) =>
+                  PlayerPage(h, { props: { route, handledItems }, onEmit }),
+                Clan: (route) => ClanPage(h, { props: { route } }),
+                Players: (route) => PlayersPage(h, { props: { route } }),
+                ApiKeys: () => ApiKeysPage(h, {}),
+                Icons: (route) => IconsPage(h, { props: { route } }),
+                Models: () =>
                   ModelsPage(h, {
-                    key: "models",
-                    props: { route },
                     fallback: (result) =>
-                      h.p
-                        .class("hint")
-                        .children(
-                          AsyncResult.isFailure(result)
-                            ? "The viewer didn't load. Reload the page."
-                            : "Loading…",
-                        ),
+                      AsyncResult.isFailure(result)
+                        ? Nothing(h, "The viewer didn't load", {
+                            hint: "Reload the page.",
+                          })
+                        : Loading(h),
                   }),
-                Icons: (route) =>
-                  IconsPage(h, { key: "icons", props: { route } }),
-                Simulator: () => SimulatorPage(h, { key: "simulator" }),
+                DiscordPreview: (route) =>
+                  SimulatorPage(h, { props: { route } }),
                 NotFound: () =>
-                  h.h1
-                    .key("not-found")
-                    .class("title")
-                    .children("This page doesn't exist"),
+                  Nothing(h, "This page doesn't exist", { icon: SearchIcon }),
               }),
             ),
-          ),
         ],
-      }),
+      });
+    },
   })
   .pipe(Component.provide(clients));

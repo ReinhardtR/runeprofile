@@ -1,0 +1,52 @@
+import {
+  BanIcon,
+  CopyIcon,
+  CubeIcon,
+  ImageIcon,
+  PencilIcon,
+} from "@runeprofile/ui/icons";
+
+import type { Queue } from "../routes.ts";
+
+/** What can wait, in words. */
+export const QUEUES: Record<
+  Queue,
+  {
+    readonly title: string;
+    /** Of one of them. */
+    readonly kind: string;
+    readonly hint: string;
+    readonly icon: typeof PencilIcon;
+  }
+> = {
+  names: {
+    title: "Names",
+    kind: "Name",
+    hint: "They go to who wants them by themselves, once the other one hasn't synced for 30 days and they sync again.",
+    icon: PencilIcon,
+  },
+  "clan-pages": {
+    title: "Clan pages",
+    kind: "Clan page",
+    hint: "The first page of a clan shows once you approve it. Later changes show right away.",
+    icon: ImageIcon,
+  },
+  refused: {
+    title: "Refused",
+    kind: "Refused",
+    hint: "Their first sync has data that the real game can't produce.",
+    icon: BanIcon,
+  },
+  items: {
+    title: "Items",
+    kind: "Items",
+    hint: "Their collection log in the game has other items than here. The first hundred.",
+    icon: CubeIcon,
+  },
+  activities: {
+    title: "Double",
+    kind: "Double",
+    hint: "They did the same thing more than once, so it was saved too often.",
+    icon: CopyIcon,
+  },
+};

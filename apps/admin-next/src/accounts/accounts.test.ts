@@ -88,6 +88,27 @@ describe("finding accounts", () => {
     ),
   );
 
+  it.live("opens someone who is banned by the name they had", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        yield* insertAccount("~abc");
+        yield* insert("bans", {
+          accountId: accountIdOf("~abc"),
+          username: "Alice",
+          reason: "abuse",
+        });
+        const banned = yield* find(client, "alice");
+        assert.strictEqual(banned.id, accountIdOf("~abc"));
+        assert.strictEqual(banned.bannedName, "Alice");
+
+        // Someone else can have that name since.
+        yield* insertAccount("Alice");
+        const { id } = yield* find(client, "alice");
+        assert.strictEqual(id, ALICE);
+      }),
+    ),
+  );
+
   it.live("gives at most 25", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
@@ -107,10 +128,17 @@ describe("finding accounts", () => {
         const sql = yield* SqlClient.SqlClient;
         yield* sql`
           update accounts set
-            force_resync_items = true, updated_at = '2026-01-15 12:00:00.123456'
+            force_resync_items = true,
+            updated_at = '2026-01-15 12:00:00.123456',
+            created_at = '2026-01-01 12:00:00'
           where id = ${ALICE}
         `;
-        yield* insert("supporters", { accountId: ALICE, isClanEditor: true });
+        yield* insert("supporters", {
+          accountId: ALICE,
+          isClanEditor: true,
+          patreonTier: "clan",
+          cosmetics: { nameEffect: "gold", backdrop: "not-there-anymore" },
+        });
         const { wantedName, ...alice } = yield* find(client, "ALICE");
         assert.deepStrictEqual(alice, {
           id: ALICE,
@@ -124,6 +152,12 @@ describe("finding accounts", () => {
           groupName: null,
           isResyncQueued: true,
           perks: ["isClanEditor"],
+          support: {
+            cosmetics: { nameEffect: "gold" },
+            isEarlySupporter: false,
+            patreonTier: "clan",
+          },
+          createdAt: "2026-01-01 12:00:00" as Account["createdAt"],
           updatedAt: "2026-01-15 12:00:00.123456" as Account["updatedAt"],
         });
         assert.strictEqual(wantedName?.name, "Bob");

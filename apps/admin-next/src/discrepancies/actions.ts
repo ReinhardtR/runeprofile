@@ -21,39 +21,37 @@ export const ReconcileButton = actionButton({
     toChange: Schema.Finite,
     falseActivities: Schema.Finite,
   }),
-  label: () => "Reconcile all",
+  variant: "danger",
+  label: () => "Take over the game's items",
   ask: ({ falseActivities, toChange, toRemove, username }) => ({
-    title: `Give ${username} the items the game says?`,
+    title: `Give ${username} the items that the game says?`,
     description: `Deletes ${toRemove} items and ${falseActivities} activities, and changes ${toChange} quantities. This can't be undone.`,
     isDangerous: true,
   }),
   run: ({ accountId, detectedAt }) =>
     Reconcile.make({ payload: { accountId, detectedAt } }),
   done: ({ username }, reconciled) =>
-    `Reconciled ${username}: ${reconciledText(reconciled)}`,
+    `Fixed ${username}: ${reconciledText(reconciled)}`,
 });
 
 export const DismissButton = actionButton({
   name: "DismissButton",
   props: Schema.Struct(seen),
-  label: () => "Dismiss",
-  ask: ({ username }) => ({
-    title: `Forget this about ${username}?`,
-    description:
-      "For a false alarm. Nothing changes, and it comes back when a sync finds it again.",
-  }),
+  label: () => "Ignore",
   run: ({ accountId, detectedAt }) =>
     Dismiss.make({ payload: { accountId, detectedAt } }),
-  done: ({ username }) => `Dismissed ${username}`,
+  done: ({ username }) =>
+    `Ignored ${username}, until a sync finds a difference again`,
 });
 
-export const RemoveItemsButton = actionButton({
+export const RemoveDifferentItemsButton = actionButton({
   name: "RemoveDifferentItemsButton",
   props: Schema.Struct({
     ...seen,
     itemIds: Schema.NonEmptyArray(ItemId),
   }),
-  label: ({ itemIds }) => `Delete ${itemIds.length} selected`,
+  variant: "danger",
+  label: ({ itemIds }) => `Only delete the ${itemIds.length} selected`,
   ask: ({ itemIds, username }) => ({
     title: `Delete ${itemIds.length} items of ${username}?`,
     description:

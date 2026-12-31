@@ -3,19 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { AccountId } from "@runeprofile/domain/account";
 
-import {
-  ITEMS_PER_PAGE,
-  Item,
-  ItemFilter,
-  ItemId,
-  type ItemSort,
-  Quantity,
-} from "./items-api.ts";
-
-const SORT_COLUMNS = {
-  id: "id",
-  loggedAt: "logged_at",
-} satisfies Record<ItemSort, string>;
+import { Item, ItemId, Quantity } from "./items-api.ts";
 
 const Selection = Schema.Struct({
   accountId: AccountId,
@@ -27,38 +15,14 @@ export const make = Effect.gen(function* () {
 
   const list = flow(
     SqlSchema.findAll({
-      Request: ItemFilter,
+      Request: AccountId,
       Result: Item,
-      execute: ({ accountId, itemId, page, sort }) => sql`
+      execute: (accountId) => sql`
         select item.*
         from player_items, unnest(ids, quantities, player_items.logged_at)
           as item(id, quantity, logged_at)
         where account_id = ${accountId}
-          and (${itemId}::int is null or item.id = ${itemId}::int)
-        order by item.${sql(SORT_COLUMNS[sort])} desc, item.id desc
-        limit ${ITEMS_PER_PAGE}
-        offset ${(page - 1) * ITEMS_PER_PAGE}
-      `,
-    }),
-    Effect.orDie,
-  );
-
-  const count = flow(
-    SqlSchema.findOne({
-      Request: ItemFilter,
-      Result: Schema.Struct({
-        matching: Schema.Finite,
-        unique: Schema.Finite,
-        quantity: Schema.Finite,
-      }),
-      execute: ({ accountId, itemId }) => sql`
-        select
-          count(*)::int as "unique",
-          (count(*) filter (where item.id = coalesce(${itemId}::int, item.id)))::int
-            as matching,
-          coalesce(sum(item.quantity), 0)::float8 as quantity
-        from player_items, unnest(ids, quantities) as item(id, quantity)
-        where account_id = ${accountId}
+        order by item.logged_at desc, item.id desc
       `,
     }),
     Effect.orDie,
@@ -139,5 +103,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { list, count, lock, findWithAll, remove, setQuantities, clear };
+  return { list, lock, findWithAll, remove, setQuantities, clear };
 });

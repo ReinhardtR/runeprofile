@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { Schema } from "effect";
 
+import viteConfig from "../../vite.config.ts?raw";
 import text from "../../wrangler.jsonc?raw";
 import { AccessConfig } from "./access-config.ts";
 
@@ -26,7 +27,7 @@ it("is deployed with a login that can work", () => {
 });
 
 it("uses nothing of production while developing", () => {
-  assert.notMatch(text, /"remote"/);
-  const [{ localConnectionString }] = config.hyperdrive;
-  assert.strictEqual(new URL(localConnectionString).hostname, "127.0.0.1");
+  assert.notMatch(text, /"remote"|localConnectionString/);
+  assert.match(viteConfig, /remoteBindings: false/);
+  assert.match(viteConfig, /command === "serve" && local\(localDatabase\(\)\)/);
 });

@@ -10,7 +10,7 @@ export const DuplicatesHttp = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const queries = yield* DuplicatesSql.make;
     return handlers.handleAll({
-      find: ({ payload }) => queries.find(payload.types),
+      find: ({ payload }) => queries.find(payload),
       list: ({ payload }) => queries.list(payload),
     });
   }),

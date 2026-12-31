@@ -5,6 +5,7 @@ import * as Activities from "../activities/queries.ts";
 import * as ApiKeys from "../api-keys/queries.ts";
 import * as Bans from "../bans/queries.ts";
 import * as ClanPages from "../clan-pages/queries.ts";
+import * as Clans from "../clans/queries.ts";
 import * as Discrepancies from "../discrepancies/queries.ts";
 import * as Duplicates from "../duplicates/queries.ts";
 import { GetIcons } from "../icons/icons.ts";
@@ -20,6 +21,7 @@ export const clients = Layer.mergeAll(
   ApiKeys.layer,
   Bans.layer,
   ClanPages.layer,
+  Clans.layer,
   Discrepancies.layer,
   Duplicates.layer,
   GetIcons.layer,

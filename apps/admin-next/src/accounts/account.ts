@@ -3,6 +3,7 @@ import { Query } from "effect/ui";
 
 import { EditableAccount } from "@runeprofile/contract/admin-rpc";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
+import { Support } from "@runeprofile/domain/perks";
 import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
 
 import { Timestamp } from "../api/timestamp.ts";
@@ -41,6 +42,9 @@ export const Account = Schema.Struct({
   bannedName: Schema.NullOr(Schema.String),
   isResyncQueued: Schema.Boolean,
   perks: Schema.Array(Perk),
+  /** With what they picked, also when it doesn't show anymore. */
+  support: Schema.NullOr(Support),
+  createdAt: Timestamp,
   updatedAt: Timestamp,
   wantedName: Schema.NullOr(WantedName),
 });

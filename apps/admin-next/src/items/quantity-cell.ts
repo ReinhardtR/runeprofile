@@ -4,10 +4,13 @@ import { Html } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
 
 import { AccountId } from "@runeprofile/domain/account";
+import { buttonClass } from "@runeprofile/ui/button";
+import { inputClass } from "@runeprofile/ui/input";
+import { withCommas } from "@runeprofile/ui/numbers";
+import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { messageOf } from "../api/api-error.ts";
 import { readFields } from "../components/read-fields.ts";
-import { failed, succeeded } from "../components/toasts.ts";
 import { itemName } from "./item-name.ts";
 import { Item, Quantity } from "./items-api.ts";
 import { SetItemQuantity } from "./queries.ts";
@@ -79,38 +82,51 @@ export const QuantityCell = Html.component({
         failed("Could not save the quantity", reason),
       ),
   },
-  view: (h, { draft, isBusy }) =>
-    draft === null
+  view: (h, { draft, isBusy }) => {
+    const { id, quantity } = h.props.item;
+    const name = `${itemName(id)} (${id})`;
+    return draft === null
       ? h.button
           .key("quantity")
-          .class("link")
-          .attr("title", "Change the quantity")
+          .class(
+            buttonClass({ variant: "ghost", size: "small" }),
+            "tabular-nums",
+          )
+          .attrs({
+            type: "button",
+            title: "Change the quantity",
+            "aria-label": `${quantity} × ${name}, change`,
+          })
           .on("click", Message.ClickedEdit())
-          .children(`${h.props.item.quantity}`)
+          .children(withCommas(quantity))
       : h.form
           .key("form")
-          .class("row")
+          .class("flex items-center gap-1")
           .on("submit", Message.Submitted())
           .children(
             h.input
-              .class("input w-28")
+              .class(inputClass, "h-control-small w-24")
               .attrs({
                 type: "number",
                 min: "0",
-                "aria-label": "Quantity, 0 removes the item",
+                "aria-label": `Quantity of ${name}, 0 removes it`,
                 autofocus: "",
               })
               .value(draft)
-              .on("input", ({ value }) => Message.UpdatedDraft({ value })),
+              .on("input", ({ value }) => Message.UpdatedDraft({ value }))
+              .on("keydown", ({ key }) =>
+                key === "Escape" ? Message.Cancelled() : undefined,
+              ),
             h.button
-              .class("link")
+              .class(buttonClass({ variant: "primary", size: "small" }))
               .attr("type", "submit")
               .disabled(isBusy)
               .children("Save"),
             h.button
-              .class("link")
+              .class(buttonClass({ variant: "ghost", size: "small" }))
               .attr("type", "button")
               .on("click", Message.Cancelled())
               .children("Cancel"),
-          ),
+          );
+  },
 });

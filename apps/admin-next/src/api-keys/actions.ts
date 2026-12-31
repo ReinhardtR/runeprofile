@@ -5,7 +5,10 @@ import { RemoveApiKey, SetKeyActive, SetKeyTier } from "./queries.ts";
 export const ActiveButton = actionButton({
   name: "ActiveButton",
   props: ApiKey,
+  variant: "ghost",
   label: ({ isActive }) => (isActive ? "Deactivate" : "Activate"),
+  fullLabel: ({ isActive, name }) =>
+    `${isActive ? "Deactivate" : "Activate"} ${name}`,
   run: ({ id, isActive }) =>
     SetKeyActive.make({ payload: { id, isActive: !isActive } }),
   done: ({ isActive, name }) =>
@@ -18,7 +21,9 @@ const otherTier = ({ tier }: ApiKey) =>
 export const TierButton = actionButton({
   name: "TierButton",
   props: ApiKey,
+  variant: "ghost",
   label: (key) => `Make ${otherTier(key)}`,
+  fullLabel: (key) => `Make ${otherTier(key)}: ${key.name}`,
   ask: (key) => ({
     title: `Change ${key.name} from ${key.tier} to ${otherTier(key)}?`,
   }),
@@ -30,7 +35,9 @@ export const TierButton = actionButton({
 export const RemoveKeyButton = actionButton({
   name: "RemoveKeyButton",
   props: ApiKey,
+  variant: "danger",
   label: () => "Delete",
+  fullLabel: ({ name }) => `Delete ${name}`,
   ask: ({ name }) => ({
     title: `Delete the key of ${name}?`,
     description:

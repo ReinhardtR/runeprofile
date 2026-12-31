@@ -13,6 +13,7 @@ export const UnbanButton = actionButton({
     hasProfile: Schema.Boolean,
   }),
   label: () => "Unban",
+  fullLabel: ({ username }) => `Unban ${username}`,
   ask: ({ hasProfile, username }) => ({
     title: `Unban ${username}?`,
     description: hasProfile
@@ -31,6 +32,8 @@ export const AllowButton = actionButton({
     isAllowed: Schema.Boolean,
   }),
   label: ({ isAllowed }) => (isAllowed ? "Undo" : "Let in"),
+  fullLabel: ({ isAllowed, username }) =>
+    isAllowed ? `Undo letting in ${username}` : `Let in ${username}`,
   run: ({ accountId, isAllowed }) =>
     SetAllowed.make({ payload: { accountId, isAllowed: !isAllowed } }),
   done: ({ isAllowed, username }) =>

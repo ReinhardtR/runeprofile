@@ -10,7 +10,7 @@ export const ItemsHttp = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const items = yield* Items;
     return handlers.handleAll({
-      list: ({ payload }) => items.list(payload),
+      list: ({ payload }) => items.list(payload.accountId),
       setQuantity: ({ payload }) => items.setQuantity(payload),
       remove: ({ payload }) => items.remove(payload),
       clear: ({ payload }) => items.clear(payload.accountId),

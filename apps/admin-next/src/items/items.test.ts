@@ -26,44 +26,25 @@ const itemsOf = Effect.fnUntraced(function* (username: string) {
 });
 
 describe("the items of a player", () => {
-  it.live("are sorted and filtered, with how many there are", () =>
+  it.live("are all listed, newest first", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
         yield* insertPlayers;
-        const list = (
-          sort: "id" | "loggedAt",
-          itemId: number | null = null,
-          page = 1,
-        ) =>
-          client.items.list({
-            payload: { accountId: ALICE, page, sort, itemId },
-          });
-        const all = yield* list("id");
+        const items = yield* client.items.list({
+          payload: { accountId: ALICE },
+        });
         assert.deepStrictEqual(
-          all.items.map(({ id, quantity }) => [id, quantity]),
+          items.map(({ id, quantity }) => [id, quantity]),
           [
-            [30, 2],
-            [20, 5],
             [10, 1],
+            [20, 5],
+            [30, 2],
           ],
         );
-        assert.strictEqual(all.matching, 3);
-        assert.strictEqual(all.unique, 3);
-        assert.strictEqual(all.quantity, 8);
-        // The later the item, the earlier they got it.
-        const byDate = yield* list("loggedAt");
-        assert.deepStrictEqual(
-          byDate.items.map(({ id }) => id),
-          [10, 20, 30],
-        );
-        const one = yield* list("id", 20);
-        assert.deepStrictEqual(
-          one.items.map(({ id }) => id),
-          [20],
-        );
-        assert.strictEqual(one.matching, 1);
-        assert.strictEqual(one.unique, 3);
-        assert.deepStrictEqual((yield* list("id", null, 2)).items, []);
+        const nobody = yield* client.items.list({
+          payload: { accountId: accountIdOf("Nobody") },
+        });
+        assert.deepStrictEqual(nobody, []);
       }),
     ),
   );

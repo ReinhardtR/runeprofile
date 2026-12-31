@@ -16,7 +16,10 @@ describe("the wanted names", () => {
         yield* insertAccount("Wants 1", { pendingUsername: "here" });
         yield* insertAccount("Wants 2", { pendingUsername: "Gone" });
         yield* insertAccount("Wants 3", { pendingUsername: "Longer" });
-        yield* insertAccount("Wants 4", { pendingUsername: "Free" });
+        yield* insertAccount("Wants 4", {
+          pendingUsername: "Free",
+          updatedAt: "2026-01-02 03:04:05",
+        });
         const claims = yield* client.names.list();
         assert.deepStrictEqual(
           claims.map(({ username, wantedName: { holder, name } }) => [
@@ -32,49 +35,7 @@ describe("the wanted names", () => {
             ["Wants 1", "here", "Here", false],
           ],
         );
-      }),
-    ),
-  );
-
-  it.live("of stale holders are given in one go, and the rest stays", () =>
-    withWorker(({ client }) =>
-      Effect.gen(function* () {
-        yield* insertAccount("Here");
-        yield* insertAccount("Wants here", { pendingUsername: "Here" });
-        yield* insertAccount("Wants free", { pendingUsername: "Free" });
-        yield* insertAccount("Gone", { updatedAt: LONG_AGO });
-        yield* insertAccount("First", { pendingUsername: "Gone" });
-        yield* insertAccount("Second", { pendingUsername: "Gone" });
-        const outcome = yield* client.names.giveStale();
-        assert.deepStrictEqual(
-          outcome.given.map(({ username }) => username),
-          ["First"],
-        );
-        // Someone who plays has it since.
-        assert.deepStrictEqual(
-          outcome.failed.map(({ username, name }) => [username, name]),
-          [["Second", "Gone"]],
-        );
-        const left = yield* client.names.list();
-        assert.sameMembers(
-          left.map(({ username }) => username),
-          ["Second", "Wants here", "Wants free"],
-        );
-      }),
-    ),
-  );
-
-  it.live("are given 25 at a time", () =>
-    withWorker(({ client }) =>
-      Effect.gen(function* () {
-        for (let n = 10; n < 40; n++) {
-          yield* insertAccount(`Gone ${n}`, { updatedAt: LONG_AGO });
-          yield* insertAccount(`New ${n}`, { pendingUsername: `Gone ${n}` });
-        }
-        const { failed, given } = yield* client.names.giveStale();
-        assert.strictEqual(given.length, 25);
-        assert.deepStrictEqual(failed, []);
-        assert.strictEqual((yield* client.names.list()).length, 5);
+        assert.strictEqual(claims[0]?.updatedAt, "2026-01-02 03:04:05");
       }),
     ),
   );

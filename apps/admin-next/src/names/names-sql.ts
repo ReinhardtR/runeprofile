@@ -1,14 +1,17 @@
 import { Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { AccountId } from "@runeprofile/domain/account";
+import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 
 import { Holder } from "../accounts/account.ts";
 import { holder } from "../accounts/accounts-sql.ts";
+import { Timestamp } from "../api/timestamp.ts";
 
 const Row = Schema.Struct({
   accountId: AccountId,
   username: Schema.String,
+  accountType: StoredAccountType,
+  updatedAt: Timestamp,
   name: Schema.String,
   holder: Schema.NullOr(Holder),
 });
@@ -26,6 +29,8 @@ export const make = Effect.gen(function* () {
           select
             id as account_id,
             username,
+            account_type,
+            updated_at,
             pending_username as name,
             ${holder(sql)} as holder
           from accounts

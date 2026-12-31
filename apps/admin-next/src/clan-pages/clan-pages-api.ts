@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { Query } from "effect/ui";
 
-import { AccountId } from "@runeprofile/domain/account";
+import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 import { ClanPage, ClanPageStatus } from "@runeprofile/domain/clan";
 import { SupportTier } from "@runeprofile/domain/perks";
 
@@ -16,6 +16,7 @@ export const SentPage = Schema.Struct({
   ...ClanPage.fields,
   accountId: AccountId,
   username: Schema.String,
+  accountType: StoredAccountType,
   clanName: Schema.String,
   status: ClanPageStatus,
   updatedAt: Timestamp,

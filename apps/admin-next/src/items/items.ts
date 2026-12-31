@@ -6,13 +6,14 @@ import type { AccountId } from "@runeprofile/domain/account";
 import { type NotDone, notDone } from "../api/not-done.ts";
 import { ProfileCache } from "../platform/profile-cache.ts";
 import { transaction } from "../platform/transaction.ts";
-import type { ItemFilter, ItemPage } from "./items-api.ts";
+import type { Item } from "./items-api.ts";
 import * as ItemsSql from "./items-sql.ts";
 
 export class Items extends Context.Service<
   Items,
   {
-    readonly list: (filter: ItemFilter) => Effect.Effect<ItemPage>;
+    /** Newest first. */
+    readonly list: (accountId: AccountId) => Effect.Effect<ReadonlyArray<Item>>;
     /** All of them, or none when they don't have one. */
     readonly remove: (selection: {
       readonly accountId: AccountId;
@@ -52,10 +53,7 @@ export class Items extends Context.Service<
       });
 
       return Items.of({
-        list: Effect.fn("Items.list")(function* (filter) {
-          const items = yield* queries.list(filter);
-          return { items, ...(yield* queries.count(filter)) };
-        }),
+        list: queries.list,
 
         remove: Effect.fn("Items.remove")(function* (selection) {
           const { accountId, itemIds } = selection;

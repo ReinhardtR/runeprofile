@@ -4,7 +4,12 @@ import { Command, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
 
-import { failed } from "../components/toasts.ts";
+import { buttonClass } from "@runeprofile/ui/button";
+import { labelClass } from "@runeprofile/ui/input";
+import { Loading } from "@runeprofile/ui/nothing";
+import { failed } from "@runeprofile/ui/toasts";
+
+import { Section } from "../components/section.ts";
 import { AppRoute } from "../routes.ts";
 import { Download, type Scale, downloadIcons } from "./download-icons.ts";
 import { IconCard } from "./icon-card.ts";
@@ -78,9 +83,7 @@ export const IconsPage = Html.component({
   head: () => [Head.title("Icons")],
   view: (h, { isBusy, percent, selected }) => {
     const { files } = h.queries;
-    if (!AsyncResult.isSuccess(files)) {
-      return h.p.class("hint").children("Loading…");
-    }
+    if (!AsyncResult.isSuccess(files)) return Loading(h).key("loading");
     const { file: wanted } = h.props.route.search;
     const file =
       files.value.find(({ name }) => name === wanted) ??
@@ -90,98 +93,124 @@ export const IconsPage = Html.component({
       Message.ClickedDownload({
         download: { folder, icons, scale, asZip: true },
       });
-    return h.section.class("stack").children(
-      h.h1.class("title").children("Icons"),
-      h.nav.class("grid grid-cols-4 gap-2").children(
-        files.value.map((other) =>
-          h.a
-            .key(other.name)
-            .class("sidebar-link card")
-            .attrs({
-              href: AppRoute.Icons.href({ search: { file: other.name } }),
-              "aria-current": other === file ? "page" : undefined,
-            })
-            .children(
-              other.name,
-              h.span
-                .class("hint block text-xs")
+    const isAll = selected.length === icons.length;
+    const downloads = [
+      ["Download all", file.name, 1],
+      ["2x", `${file.name}-2x`, 2],
+      ["4x", `${file.name}-4x`, 4],
+    ] as const;
+    return h.div
+      .key("icons")
+      .class("grid grid-cols-[15rem_minmax(0,1fr)] gap-6")
+      .children(
+        h.nav
+          .class("flex flex-col gap-0.5")
+          .attr("aria-label", "Files")
+          .children(
+            files.value.map((other) =>
+              h.a
+                .key(other.name)
+                .class(
+                  "rounded-control px-3 py-1.5 hover:bg-muted aria-[current=page]:bg-picked",
+                )
+                .attrs({
+                  href: AppRoute.Icons.href({ search: { file: other.name } }),
+                  "aria-current": other === file ? "page" : undefined,
+                })
                 .children(
-                  `${other.icons.length} icons, ${kilobytes(other)} KB`,
+                  h.span
+                    .class("block truncate font-semibold")
+                    .children(other.name),
+                  h.span
+                    .class("block text-xs text-muted-foreground")
+                    .children(
+                      `${other.icons.length} icons, ${kilobytes(other)} KB`,
+                    ),
                 ),
             ),
-        ),
-      ),
-      h.div.class("row").children(
-        h.button
-          .class("button")
-          .on(
-            "click",
-            Message.Selected({
-              names:
-                selected.length === icons.length
-                  ? []
-                  : icons.map(({ name }) => name),
-            }),
-          )
-          .children(
-            selected.length === icons.length ? "Select none" : "Select all",
           ),
-        h.button
-          .class("button")
-          .disabled(isBusy || selected.length === 0)
-          .on("click", () =>
-            zip(
-              `${file.name}-selected`,
-              icons.filter(({ name }) => selected.includes(name)),
-              1,
-            ),
-          )
-          .children(`Download selected (${selected.length})`),
-        h.button
-          .class("button")
-          .disabled(isBusy)
-          .on("click", () => zip(file.name, icons, 1))
-          .children("Download all"),
-        h.button
-          .class("button")
-          .disabled(isBusy)
-          .on("click", () => zip(`${file.name}-2x`, icons, 2))
-          .children("All at 2x"),
-        h.button
-          .class("button")
-          .disabled(isBusy)
-          .on("click", () => zip(`${file.name}-4x`, icons, 4))
-          .children("All at 4x"),
-        h.label.class("row ml-auto").children(
-          "Size",
-          h.input
-            .attrs({ type: "range", min: "25", max: "200", step: "25" })
-            .value(`${percent}`)
-            .on("input", ({ value }) =>
-              Message.UpdatedSize({ percent: Number(value) }),
-            ),
-          h.span.class("hint w-10").children(`${percent}%`),
-        ),
-      ),
-      h.ul.class("flex flex-wrap gap-3").children(
-        icons.map((icon) =>
-          IconCard(h, {
-            icon,
-            size: Math.max(32, (64 * percent) / 100),
-            isSelected: selected.includes(icon.name),
-            onToggle: Message.Toggled({ name: icon.name }),
-            onDownload: (scale) =>
-              Message.ClickedDownload({
-                download: {
-                  folder: file.name,
-                  icons: [icon],
-                  scale,
-                  asZip: false,
-                },
-              }),
-          }),
-        ),
-      ),
-    );
+        Section(h, {
+          title: file.name,
+          count: icons.length,
+          hint: "As the site has them. Click icons to pick a few.",
+          actions: downloads.map(([label, folder, scale]) =>
+            h.button
+              .key(label)
+              .class(buttonClass())
+              .attr("type", "button")
+              .disabled(isBusy)
+              .on("click", () => zip(folder, icons, scale))
+              .children(label),
+          ),
+          children: [
+            h.div
+              .key("bar")
+              .class("flex items-center gap-2")
+              .children(
+                h.button
+                  .class(buttonClass({ variant: "ghost" }))
+                  .attr("type", "button")
+                  .on(
+                    "click",
+                    Message.Selected({
+                      names: isAll ? [] : icons.map(({ name }) => name),
+                    }),
+                  )
+                  .children(isAll ? "Pick none" : "Pick all"),
+                selected.length > 0 &&
+                  h.button
+                    .key("selected")
+                    .class(buttonClass({ variant: "primary" }))
+                    .attr("type", "button")
+                    .disabled(isBusy)
+                    .on("click", () =>
+                      zip(
+                        `${file.name}-selected`,
+                        icons.filter(({ name }) => selected.includes(name)),
+                        1,
+                      ),
+                    )
+                    .children(`Download the ${selected.length} picked`),
+                h.label.class("ml-auto flex items-center gap-2.5").children(
+                  h.span.class(labelClass).children("Size"),
+                  h.input
+                    .class("accent-mark")
+                    .attrs({
+                      type: "range",
+                      min: "25",
+                      max: "200",
+                      step: "25",
+                    })
+                    .value(`${percent}`)
+                    .on("input", ({ value }) =>
+                      Message.UpdatedSize({ percent: Number(value) }),
+                    ),
+                ),
+              ),
+            h.ul
+              .key("icons")
+              .class("flex flex-wrap gap-2.5")
+              .children(
+                icons.map((icon) =>
+                  IconCard(h, {
+                    icon,
+                    size: Math.max(32, (64 * percent) / 100),
+                    isSelected: selected.includes(icon.name),
+                    onToggle: Message.Toggled({ name: icon.name }),
+                    onDownload: (scale) =>
+                      Message.ClickedDownload({
+                        download: {
+                          folder: file.name,
+                          icons: [icon],
+                          scale,
+                          asZip: false,
+                        },
+                      }),
+                  }),
+                ),
+              ),
+          ],
+        }),
+      );
   },
 });

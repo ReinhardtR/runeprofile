@@ -1,14 +1,19 @@
 import { Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import { Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { toMinute } from "../api/timestamp.ts";
+import { buttonClass } from "@runeprofile/ui/button";
+import { Nothing } from "@runeprofile/ui/nothing";
+import { tableClass } from "@runeprofile/ui/table";
+import { Tag } from "@runeprofile/ui/tag";
+import { TimeAgo } from "@runeprofile/ui/time-ago";
+
 import { Loaded } from "../components/loaded.ts";
+import { Section } from "../components/section.ts";
 import { ActiveButton, RemoveKeyButton, TierButton } from "./actions.ts";
 import { NewKeyDialog } from "./new-key-dialog.ts";
 import { ListApiKeys } from "./queries.ts";
-
-const HEADINGS = ["Name", "Tier", "Status", "Made (UTC)", ""];
 
 const Message = UiSchema.TaggedEnum({ ClickedNew: {}, ClosedNew: {} });
 
@@ -24,56 +29,77 @@ export const ApiKeysPage = Html.component({
     ClosedNew: () => ({ isMaking: false }),
   },
   head: () => [Head.title("API keys")],
-  view: (h, { isMaking }) =>
-    h.section.class("stack").children(
-      h.div
-        .class("row justify-between")
-        .children(
-          h.h1.class("title").children("API keys"),
-          h.button
-            .class("button button-main")
-            .on("click", Message.ClickedNew())
-            .children("New key"),
-        ),
-      Loaded(h, h.queries.keys, (keys) =>
-        keys.length === 0
-          ? h.p.class("hint").children("No keys yet.")
-          : h.table
-              .class("table")
-              .children(
-                h.caption
-                  .class("hint text-left")
-                  .children(
-                    `${keys.length} ${keys.length === 1 ? "key" : "keys"}`,
+  view: (h, { isMaking }) => {
+    const { keys } = h.queries;
+    return Section(h, {
+      title: "API keys",
+      count: AsyncResult.isSuccess(keys) ? keys.value.length : null,
+      hint: "For apps that use the public API. A partner may ask for more in a minute.",
+      actions: [
+        h.button
+          .class(buttonClass({ variant: "primary" }))
+          .attr("type", "button")
+          .on("click", Message.ClickedNew())
+          .children("New key"),
+      ],
+      children: [
+        Loaded(h, keys, (keys) =>
+          keys.length === 0
+            ? Nothing(h, "No keys yet.").key("none")
+            : h.table
+                .key("keys")
+                .class(tableClass)
+                .children(
+                  h.thead(
+                    h.tr(
+                      h.th("Name"),
+                      h.th("Tier"),
+                      h.th("Status"),
+                      h.th("Made"),
+                      h.th(),
+                    ),
                   ),
-                h.thead(h.tr(HEADINGS.map((heading) => h.th(heading)))),
-                h.tbody(
-                  keys.map((key) =>
-                    h.tr
-                      .key(key.id)
-                      .children(
-                        h.td(key.name),
-                        h.td(h.span.class("badge").children(key.tier)),
-                        h.td(key.isActive ? "Works" : "Deactivated"),
-                        h.td(toMinute(key.createdAt)),
-                        h.td(
-                          h.div
-                            .class("row justify-end")
-                            .children(
+                  h.tbody(
+                    keys.map((key) =>
+                      h.tr
+                        .key(key.id)
+                        .attr("data-row", "")
+                        .children(
+                          h.td(key.name),
+                          h.td(
+                            Tag(
+                              h,
+                              key.tier,
+                              key.tier === "partner" ? "success" : "plain",
+                            ),
+                          ),
+                          h.td(
+                            key.isActive ? "Works" : Tag(h, "Off", "warning"),
+                          ),
+                          h.td
+                            .class("text-muted-foreground")
+                            .children(TimeAgo(h, key.createdAt)),
+                          h.td(
+                            h.div.class("flex justify-end gap-2").children(
                               TierButton(h, { key: "tier", props: key }),
                               ActiveButton(h, { key: "active", props: key }),
-                              RemoveKeyButton(h, { key: "remove", props: key }),
+                              RemoveKeyButton(h, {
+                                key: "remove",
+                                props: key,
+                              }),
                             ),
+                          ),
                         ),
-                      ),
+                    ),
                   ),
                 ),
-              ),
-      ),
-      isMaking &&
-        NewKeyDialog(h, {
-          key: "new",
-          onEmit: { Closed: () => Message.ClosedNew() },
-        }),
-    ),
+        ),
+        isMaking &&
+          NewKeyDialog(h, {
+            key: "new",
+            onEmit: { Closed: () => Message.ClosedNew() },
+          }),
+      ],
+    });
+  },
 });

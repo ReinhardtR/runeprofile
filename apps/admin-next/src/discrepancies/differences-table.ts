@@ -1,5 +1,7 @@
 import type { Html } from "effect/ui/html";
 
+import { checkboxClass, tableClass } from "@runeprofile/ui/table";
+
 import { toMinute } from "../api/timestamp.ts";
 import { ItemIcon } from "../components/item-icon.ts";
 import { itemName } from "../items/item-name.ts";
@@ -15,47 +17,57 @@ export const DifferencesTable = <M>(
   },
 ) => {
   const { items, selected } = options;
-  return h.table.class("table").children(
+  return h.table.class(tableClass).children(
     h.thead(
       h.tr(
-        h.th(
+        h.th.class("w-8").children(
           h.input
-            .attrs({ type: "checkbox", "aria-label": "Select all" })
+            .class(checkboxClass)
+            .attrs({ type: "checkbox", "aria-label": "Select all items" })
             .checked(selected.length === items.length)
             .on("click", () => options.onSelectAll()),
         ),
         h.th("Item"),
-        h.th("In the game"),
         h.th("Here"),
-        h.th("Difference"),
-        h.th(),
-        h.th("Announced (UTC)"),
-        h.th("ID"),
+        h.th("In the game"),
+        h.th("What to do"),
+        h.th("Last announced (UTC)"),
       ),
     ),
     h.tbody(
       items.map(({ announcedAt, itemId, realQuantity, storedQuantity }) => {
         const name = itemName(itemId);
-        const difference = realQuantity - storedQuantity;
-        return h.tr.key(`${itemId}`).children(
-          h.td(
-            h.input
-              .attrs({ type: "checkbox", "aria-label": `Select ${name}` })
-              .checked(selected.includes(itemId))
-              .on("click", ({ shift }) => options.onSelect(itemId, shift)),
-          ),
-          h.td(h.div.class("row").children(ItemIcon(h, itemId), name)),
-          h.td(`${realQuantity}`),
-          h.td(`${storedQuantity}`),
-          h.td(`${difference > 0 ? "+" : ""}${difference}`),
-          h.td(
-            h.span
-              .class("badge")
-              .children(realQuantity === 0 ? "Delete" : "Change"),
-          ),
-          h.td(announcedAt === null ? "" : toMinute(announcedAt)),
-          h.td.class("mono").children(`${itemId}`),
-        );
+        return h.tr
+          .key(`${itemId}`)
+          .attr("data-row", "")
+          .children(
+            h.td(
+              h.input
+                .class(checkboxClass)
+                .attrs({
+                  type: "checkbox",
+                  "aria-label": `Select ${name} (${itemId})`,
+                })
+                .checked(selected.includes(itemId))
+                .on("click", ({ shift }) => options.onSelect(itemId, shift)),
+            ),
+            h.td(
+              h.div
+                .class("flex items-center gap-2")
+                .attr("title", `Item ${itemId}`)
+                .children(ItemIcon(h, itemId), name),
+            ),
+            h.td.class("tabular-nums").children(`${storedQuantity}`),
+            h.td.class("tabular-nums").children(`${realQuantity}`),
+            h.td(
+              realQuantity === 0
+                ? h.span.class("text-danger").children("Delete")
+                : `Change to ${realQuantity}`,
+            ),
+            h.td
+              .class("text-muted-foreground")
+              .children(announcedAt === null ? "Never" : toMinute(announcedAt)),
+          );
       }),
     ),
   );

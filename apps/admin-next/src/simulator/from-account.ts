@@ -4,6 +4,12 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Activity } from "@runeprofile/domain/activity";
+import { perksOf } from "@runeprofile/domain/perks";
+import { buttonClass } from "@runeprofile/ui/button";
+import { SearchIcon } from "@runeprofile/ui/icons";
+import { inputClass } from "@runeprofile/ui/input";
+import { Nothing } from "@runeprofile/ui/nothing";
+import { PlayerName } from "@runeprofile/ui/player-name";
 
 import { Account } from "../accounts/account.ts";
 import { SearchAccounts } from "../accounts/queries.ts";
@@ -49,7 +55,7 @@ const playerOf = ({ accountType, username }: Account) => ({
 const activityOf = ({ data, type }: SavedActivity) =>
   readActivity({ type, data });
 
-/** What someone really did, up to the 50 newest. */
+/** What someone really did, newest first. */
 export const FromAccount = Html.component({
   name: "FromAccount",
   props: Schema.Struct({ canSend: Schema.Boolean }),
@@ -76,7 +82,7 @@ export const FromAccount = Html.component({
       args: ({ model: { account } }) =>
         account === null
           ? undefined
-          : { payload: { accountId: account.id, page: 1 } },
+          : { payload: { accountId: account.id, page: 1, type: null } },
     },
   },
 }).make({
@@ -122,79 +128,86 @@ export const FromAccount = Html.component({
     }
   },
   view: (h, { account, selected, term }) =>
-    h.div.class("stack").children(
+    h.div.class("flex flex-col gap-3.5").children(
       h.input
-        .class("input max-w-md")
+        .class(inputClass, "max-w-md")
         .attrs({
           type: "search",
-          "aria-label": "Search accounts",
-          placeholder: "Name or account ID",
+          "aria-label": "Find a player",
+          placeholder: "Find a player",
         })
         .value(term)
         .on("input", ({ value }) => Message.UpdatedTerm({ term: value })),
       term.trim() !== "" &&
         Loaded(h, h.queries.accounts, (accounts) =>
           accounts.length === 0
-            ? h.p.class("hint").children("No results.")
-            : h.div.class("row").children(
-                accounts.map((other) =>
-                  h.button
-                    .key(other.id)
-                    .class("button")
-                    .attr(
-                      "aria-pressed",
-                      other.id === account?.id ? "true" : "false",
-                    )
-                    .disabled(!isPlayer(playerOf(other)))
-                    .on("click", Message.PickedAccount({ account: other }))
-                    .children(
-                      other.username,
-                      h.span
-                        .class("hint")
-                        .children(
-                          ` ${other.accountType.name}${other.clanName === null ? "" : `, ${other.clanName}`}`,
-                        ),
-                    ),
+            ? Nothing(h, "Nobody has that name", { icon: SearchIcon }).key(
+                "nobody",
+              )
+            : h.div
+                .key("accounts")
+                .class("flex flex-wrap items-center gap-2")
+                .children(
+                  accounts.map((other) =>
+                    h.button
+                      .key(other.id)
+                      .class(buttonClass(), "aria-pressed:bg-picked")
+                      .attrs({
+                        type: "button",
+                        "aria-pressed": `${other.id === account?.id}`,
+                      })
+                      .disabled(!isPlayer(playerOf(other)))
+                      .on("click", Message.PickedAccount({ account: other }))
+                      .children(
+                        PlayerName(h, {
+                          ...other,
+                          perks: perksOf(other.support),
+                        }),
+                      ),
+                  ),
                 ),
-              ),
         ),
       account !== null &&
         Loaded(h, h.queries.page, ({ activities }) => {
           const readable = activities.filter((one) =>
             Option.isSome(activityOf(one)),
           );
-          return h.div.class("stack").children(
-            h.div.class("row").children(
-              h.strong(`Activities of ${account.username}`),
-              h.button
-                .class("button")
-                .disabled(selected.length === 0)
-                .on("click", Message.ClickedPreview())
-                .children("Preview the first"),
-              h.button
-                .class("button button-main")
-                .disabled(
-                  !h.props.canSend ||
-                    selected.length === 0 ||
-                    selected.length > MAX_SIMULATED,
-                )
-                .on("click", Message.ClickedSend())
-                .children(`Send ${selected.length}`),
-              selected.length > MAX_SIMULATED &&
-                h.span
-                  .class("error")
-                  .children(`At most ${MAX_SIMULATED} at a time.`),
-            ),
-            readable.length === 0
-              ? h.p.class("hint").children("No activities.")
-              : ActivitiesTable(h, {
-                  activities: readable,
-                  selected,
-                  onSelect: (id, withShift) =>
-                    Message.Toggled({ id, withShift }),
-                  onSelectAll: () => Message.ToggledAll(),
-                }),
-          );
+          return h.div
+            .key("activities")
+            .class("flex flex-col gap-3.5")
+            .children(
+              h.div.class("flex items-center gap-2").children(
+                h.button
+                  .class(buttonClass({ variant: "primary" }))
+                  .attr("type", "button")
+                  .disabled(
+                    !h.props.canSend ||
+                      selected.length === 0 ||
+                      selected.length > MAX_SIMULATED,
+                  )
+                  .on("click", Message.ClickedSend())
+                  .children(`Send ${selected.length}`),
+                h.button
+                  .class(buttonClass())
+                  .attr("type", "button")
+                  .disabled(selected.length === 0)
+                  .on("click", Message.ClickedPreview())
+                  .children("Preview the first"),
+                selected.length > MAX_SIMULATED &&
+                  h.span
+                    .class("text-danger")
+                    .children(`At most ${MAX_SIMULATED} at a time.`),
+              ),
+              readable.length === 0
+                ? Nothing(h, "No activities").key("none")
+                : ActivitiesTable(h, {
+                    activities: readable,
+                    selected,
+                    onSelect: (id, withShift) =>
+                      Message.Toggled({ id, withShift }),
+                    onSelectAll: () => Message.ToggledAll(),
+                  }).key("table"),
+            );
         }),
     ),
 });

@@ -23,6 +23,7 @@ export class Activities extends Context.Service<
     readonly list: (filter: {
       readonly accountId: AccountId;
       readonly page: number;
+      readonly type: string | null;
     }) => Effect.Effect<{
       readonly activities: ReadonlyArray<SavedActivity>;
       readonly counts: ReadonlyArray<{

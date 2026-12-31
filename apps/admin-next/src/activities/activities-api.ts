@@ -16,7 +16,7 @@ import { Timestamp } from "../api/timestamp.ts";
 
 export const ActivitiesTag = Query.Tag("activities");
 
-export const ACTIVITIES_PER_PAGE = 50;
+export const ACTIVITIES_PER_PAGE = 20;
 
 /** As saved, also when it isn't something we know. */
 export const SavedActivity = Schema.Struct({
@@ -62,10 +62,12 @@ export class ActivitiesApi extends HttpApiGroup.make("activities")
       payload: Schema.Struct({
         accountId: AccountId,
         page: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+        /** Null for all of them. */
+        type: Schema.NullOr(Schema.String),
       }),
       success: Schema.Struct({
         activities: Schema.Array(SavedActivity),
-        /** Most first. */
+        /** Of every type, most first. */
         counts: Schema.Array(
           Schema.Struct({ type: Schema.String, count: Schema.Finite }),
         ),

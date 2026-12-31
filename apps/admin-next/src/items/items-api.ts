@@ -9,8 +9,6 @@ import { Timestamp } from "../api/timestamp.ts";
 
 export const ItemsTag = Query.Tag("items");
 
-export const ITEMS_PER_PAGE = 50;
-
 export const ItemId = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: 2147483647 }),
 );
@@ -23,33 +21,14 @@ export const Item = Schema.Struct({
 });
 export interface Item extends Schema.Schema.Type<typeof Item> {}
 
-export const ItemSort = Schema.Literals(["id", "loggedAt"]);
-export type ItemSort = typeof ItemSort.Type;
-
-export const ItemFilter = Schema.Struct({
-  accountId: AccountId,
-  page: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-  sort: ItemSort,
-  itemId: Schema.NullOr(ItemId),
-});
-export interface ItemFilter extends Schema.Schema.Type<typeof ItemFilter> {}
-
-export const ItemPage = Schema.Struct({
-  items: Schema.Array(Item),
-  /** How many the filter lets through. */
-  matching: Schema.Finite,
-  unique: Schema.Finite,
-  quantity: Schema.Finite,
-});
-export interface ItemPage extends Schema.Schema.Type<typeof ItemPage> {}
-
 const success = HttpApiSchema.NoContent;
 
 export class ItemsApi extends HttpApiGroup.make("items")
   .add(
+    /** All of them, newest first. */
     HttpApiEndpoint.post("list", "/list", {
-      payload: ItemFilter,
-      success: ItemPage,
+      payload: Schema.Struct({ accountId: AccountId }),
+      success: Schema.Array(Item),
     }),
     /** Zero takes the item away. */
     HttpApiEndpoint.post("setQuantity", "/set-quantity", {

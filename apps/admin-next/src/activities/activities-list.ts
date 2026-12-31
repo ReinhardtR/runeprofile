@@ -1,49 +1,60 @@
-import { Array, DateTime, Effect, Schema } from "effect";
+import { Array, DateTime, Effect, Equal, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, UiSchema } from "effect/ui";
+import { Command, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { AccountId } from "@runeprofile/domain/account";
+import { buttonClass } from "@runeprofile/ui/button";
+import { CodeIcon, PencilIcon, PlusIcon } from "@runeprofile/ui/icons";
+import { Nothing } from "@runeprofile/ui/nothing";
+import { Pages } from "@runeprofile/ui/pages";
+import { SelectField } from "@runeprofile/ui/select-field";
 
+import { IconButton } from "../components/icon-button.ts";
 import { Loaded } from "../components/loaded.ts";
-import { Pages } from "../components/pages.ts";
 import { select, selectAll } from "../components/selection.ts";
-import { AppRoute } from "../routes.ts";
-import { ACTIVITIES_PER_PAGE } from "./activities-api.ts";
-import { ActivitiesTable } from "./activities-table.ts";
+import { AppRoute, PlayerRoute } from "../routes.ts";
+import { ACTIVITIES_PER_PAGE, SavedActivity } from "./activities-api.ts";
+import { ActivitiesTable, nameOf } from "./activities-table.ts";
 import { ActivityDialog } from "./activity-dialog.ts";
 import { ActivityForm, formOf, newActivityForm } from "./activity-form.ts";
 import { typeLabel } from "./describe-activity.ts";
 import { ListActivities } from "./queries.ts";
-import { RemoveActivitiesButton } from "./remove-button.ts";
+import { RawActivityDialog } from "./raw-activity-dialog.ts";
+import {
+  RemoveActivitiesButton,
+  RemoveActivityButton,
+} from "./remove-button.ts";
 import { ResendDialog } from "./resend-dialog.ts";
 
-const Editing = Schema.Struct({
-  id: Schema.String,
-  isNew: Schema.Boolean,
-  form: ActivityForm,
+const ALL = "all";
+
+const Dialog = UiSchema.TaggedEnum({
+  Edit: { id: Schema.String, isNew: Schema.Boolean, form: ActivityForm },
+  Resend: {},
+  Raw: { activity: SavedActivity },
 });
 
 const Message = UiSchema.TaggedEnum({
-  ChangedPage: {},
+  ChangedList: {},
+  PickedType: { type: Schema.String },
   ToggledActivity: { id: Schema.String, withShift: Schema.Boolean },
   ToggledAll: {},
   ClickedAdd: {},
-  OpenedForm: { editing: Editing },
-  ClickedResend: {},
+  OpenedDialog: { dialog: Dialog },
   Deleted: {},
   ClosedDialog: {},
 });
 
 const StartAdding = Command.make("StartAdding", {}, () =>
   Effect.map(DateTime.now, (now) =>
-    Message.OpenedForm({
-      editing: {
+    Message.OpenedDialog({
+      dialog: Dialog.Edit({
         id: SecureRandom.uuidV4Unsafe(),
         isNew: true,
         form: newActivityForm(DateTime.formatIso(now).slice(0, 19)),
-      },
+      }),
     }),
   ),
 );
@@ -52,132 +63,197 @@ const nothing = { selected: [], last: null };
 
 export const ActivitiesList = Html.component({
   name: "ActivitiesList",
-  props: Schema.Struct({
-    accountId: AccountId,
-    route: AppRoute.subset(["Activities"]),
-  }),
+  props: Schema.Struct({ accountId: AccountId, route: PlayerRoute }),
   model: Schema.Struct({
     selected: Schema.Array(Schema.String),
     last: Schema.NullOr(Schema.String),
-    editing: Schema.NullOr(Editing),
-    isResending: Schema.Boolean,
+    dialog: Schema.NullOr(Dialog),
   }),
   message: Message,
   queries: {
     page: {
       query: ListActivities,
-      args: ({ props: { accountId, route } }) => ({
-        payload: { accountId, page: route.search.page },
-      }),
+      args: ({ props: { accountId, route } }) => {
+        const { page = 1, type = null } = route.search;
+        return { payload: { accountId, page, type } };
+      },
     },
   },
 }).make({
-  init: () => ({ ...nothing, editing: null, isResending: false }),
+  init: () => ({ ...nothing, dialog: null }),
   onPropsChange: (props, previous) =>
-    props.route.search.page === previous.route.search.page
+    Equal.equals(props.route.search, previous.route.search)
       ? undefined
-      : Message.ChangedPage(),
+      : Message.ChangedList(),
   update: ($, message) => {
     const { page } = $.queries;
     const ids = AsyncResult.isSuccess(page)
       ? page.value.activities.map(({ id }) => id)
       : [];
     switch (message._tag) {
-      case "ChangedPage":
+      case "ChangedList":
       case "Deleted":
         return $.evolve(nothing);
+      case "PickedType":
+        return $.run(
+          Router.patchSearch(
+            AppRoute,
+            $.props.route,
+            {
+              type: message.type === ALL ? undefined : message.type,
+              page: undefined,
+            },
+            { history: "push" },
+          ).pipe(Command.asNoop),
+        );
       case "ToggledActivity":
         return $.evolve(select(ids, $.model, message.id, message.withShift));
       case "ToggledAll":
         return $.evolve(selectAll(ids, $.model));
       case "ClickedAdd":
-        return $.run(StartAdding.make({}));
-      case "OpenedForm":
-        return $.evolve({ editing: message.editing });
-      case "ClickedResend":
-        return $.evolve({ isResending: true });
+        return $.run(StartAdding.make());
+      case "OpenedDialog":
+        return $.evolve({ dialog: message.dialog });
       case "ClosedDialog":
-        return $.evolve({ editing: null, isResending: false });
+        return $.evolve({ dialog: null });
     }
   },
-  view: (h, { editing, isResending, selected }) => {
+  view: (h, { dialog, selected }) => {
     const { accountId, route } = h.props;
+    const { params, search } = route;
     const close = { Closed: () => Message.ClosedDialog() };
-    return h.div.class("stack").children(
-      Loaded(h, h.queries.page, ({ activities, counts }, isLoading) => {
-        const total = Array.reduce(counts, 0, (sum, { count }) => sum + count);
-        return h.div.class("stack").children(
-          h.div.class("row").children(
-            h.strong(`${total} activities`),
-            counts.map(({ count, type }) =>
-              h.span
-                .key(type)
-                .class("badge")
-                .children(`${typeLabel(type)} ${count}`),
-            ),
-          ),
-          h.div.class("row").children(
-            h.button
-              .class("button")
-              .on("click", Message.ClickedAdd())
-              .children("Add activity"),
-            h.button
-              .class("button")
-              .disabled(selected.length === 0)
-              .on("click", Message.ClickedResend())
-              .children("Resend to Discord"),
-            Array.isReadonlyArrayNonEmpty(selected) &&
-              RemoveActivitiesButton(h, {
-                key: "delete",
-                props: { accountId, activityIds: selected },
-                onEmit: { Done: () => Message.Deleted() },
-              }),
-            h.span
-              .key("selected")
-              .class("hint")
-              .children(selected.length > 0 && `${selected.length} selected`),
-          ),
-          activities.length === 0
-            ? h.p.class("hint").children("No activities here.")
-            : ActivitiesTable(h, {
-                activities,
-                selected,
-                isLoading,
-                onSelect: (id, withShift) =>
-                  Message.ToggledActivity({ id, withShift }),
-                onSelectAll: () => Message.ToggledAll(),
-                onEdit: (activity) => {
-                  const form = formOf(activity);
-                  return form === null
-                    ? undefined
-                    : Message.OpenedForm({
-                        editing: { id: activity.id, isNew: false, form },
-                      });
-                },
-              }),
-          Pages(h, {
-            page: route.search.page,
-            perPage: ACTIVITIES_PER_PAGE,
-            total,
-            hrefOf: (page) =>
-              AppRoute.Activities.href({
-                params: route.params,
-                search: { page },
-              }),
+
+    const actionsFor = (activity: SavedActivity) => {
+      const form = formOf(activity);
+      const about = nameOf(activity);
+      return h.div
+        .class(
+          "flex justify-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100",
+        )
+        .children(
+          form !== null &&
+            IconButton(h, {
+              label: `Edit ${about}`,
+              icon: PencilIcon,
+              onClick: () =>
+                Message.OpenedDialog({
+                  dialog: Dialog.Edit({ id: activity.id, isNew: false, form }),
+                }),
+            }),
+          IconButton(h, {
+            label: `Raw data of ${about}`,
+            icon: CodeIcon,
+            onClick: () =>
+              Message.OpenedDialog({ dialog: Dialog.Raw({ activity }) }),
+          }),
+          RemoveActivityButton(h, {
+            key: "remove",
+            props: { accountId, activityId: activity.id, about },
+            onEmit: { Done: () => Message.Deleted() },
           }),
         );
+    };
+
+    return h.div.class("flex flex-col gap-3.5").children(
+      Loaded(h, h.queries.page, ({ activities, counts }, isLoading) => {
+        const total = Array.reduce(counts, 0, (sum, { count }) => sum + count);
+        const { page = 1, type } = search;
+        const matching =
+          type === undefined
+            ? total
+            : (counts.find((one) => one.type === type)?.count ?? 0);
+        return h.div
+          .key("list")
+          .class("flex flex-col gap-3.5")
+          .children(
+            h.div.class("flex items-center gap-2").children(
+              h.div.class("w-60").children(
+                SelectField(h, {
+                  key: "type",
+                  props: {
+                    label: "Kind",
+                    isLabelHidden: true,
+                    value: type ?? ALL,
+                    items: [
+                      { value: ALL, label: `All ${total} activities` },
+                      ...counts.map(({ count, type }) => ({
+                        value: type,
+                        label: `${typeLabel(type)} (${count})`,
+                      })),
+                    ],
+                  },
+                  onEmit: {
+                    Picked: ({ value }) => Message.PickedType({ type: value }),
+                  },
+                }),
+              ),
+              Array.isReadonlyArrayNonEmpty(selected) &&
+                h.div
+                  .key("selected")
+                  .class("flex items-center gap-2")
+                  .children(
+                    h.button
+                      .class(buttonClass())
+                      .attr("type", "button")
+                      .on(
+                        "click",
+                        Message.OpenedDialog({ dialog: Dialog.Resend() }),
+                      )
+                      .children(`Resend ${selected.length} to Discord`),
+                    RemoveActivitiesButton(h, {
+                      key: "delete",
+                      props: { accountId, activityIds: selected },
+                      onEmit: { Done: () => Message.Deleted() },
+                    }),
+                  ),
+              h.button
+                .key("add")
+                .class(buttonClass(), "ml-auto")
+                .attr("type", "button")
+                .on("click", Message.ClickedAdd())
+                .children(PlusIcon(h).class("size-4"), "Add one"),
+            ),
+            activities.length === 0
+              ? Nothing(h, "No activities").key("nothing")
+              : ActivitiesTable(h, {
+                  activities,
+                  selected,
+                  isLoading,
+                  onSelect: (id, withShift) =>
+                    Message.ToggledActivity({ id, withShift }),
+                  onSelectAll: () => Message.ToggledAll(),
+                  actions: actionsFor,
+                }).key("table"),
+            Pages(h, {
+              page,
+              perPage: ACTIVITIES_PER_PAGE,
+              total: matching,
+              hrefOf: (page) =>
+                AppRoute.Player.href({ params, search: { ...search, page } }),
+            }),
+          );
       }),
-      editing !== null &&
+      dialog?._tag === "Edit" &&
         ActivityDialog(h, {
-          key: editing.id,
-          props: { accountId, ...editing },
+          key: dialog.id,
+          props: {
+            accountId,
+            id: dialog.id,
+            isNew: dialog.isNew,
+            form: dialog.form,
+          },
           onEmit: close,
         }),
-      isResending &&
+      dialog?._tag === "Resend" &&
         ResendDialog(h, {
           key: "resend",
           props: { accountId, activityIds: selected },
           onEmit: close,
+        }),
+      dialog?._tag === "Raw" &&
+        RawActivityDialog(h, {
+          activity: dialog.activity,
+          onClose: () => Message.ClosedDialog(),
         }),
     );
   },

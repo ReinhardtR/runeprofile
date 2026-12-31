@@ -20,6 +20,7 @@ export const make = Effect.gen(function* () {
           page.account_id, page.clan_name, status, logo, banner, links,
           page.updated_at,
           accounts.username,
+          account_type,
           accounts.updated_at as last_synced_at,
           coalesce(lower(accounts.clan_name) = lower(page.clan_name), false)
             as is_in_clan,

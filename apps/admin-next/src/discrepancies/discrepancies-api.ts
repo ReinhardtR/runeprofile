@@ -28,6 +28,17 @@ export const Discrepancy = Schema.Struct({
 });
 export interface Discrepancy extends Schema.Schema.Type<typeof Discrepancy> {}
 
+export const ListedDiscrepancy = Schema.Struct({
+  accountId: AccountId,
+  username: Schema.String,
+  detectedAt: Schema.String,
+  toRemove: Schema.Finite,
+  toChange: Schema.Finite,
+});
+export interface ListedDiscrepancy extends Schema.Schema.Type<
+  typeof ListedDiscrepancy
+> {}
+
 export const DiscrepancyDetails = Schema.Struct({
   ...Discrepancy.fields,
   /** Or the account was deleted since. */
@@ -60,15 +71,7 @@ export class DiscrepanciesApi extends HttpApiGroup.make("discrepancies")
   .add(
     /** Newest first, of the first hundred. */
     HttpApiEndpoint.get("list", "/", {
-      success: Schema.Array(
-        Schema.Struct({
-          accountId: AccountId,
-          username: Schema.String,
-          detectedAt: Schema.String,
-          toRemove: Schema.Finite,
-          toChange: Schema.Finite,
-        }),
-      ),
+      success: Schema.Array(ListedDiscrepancy),
     }),
     /** Null when there is none. */
     HttpApiEndpoint.post("find", "/find", {

@@ -2,9 +2,9 @@ import { Record, Schema } from "effect";
 import type { Html } from "effect/ui/html";
 
 import { ActivityType } from "@runeprofile/domain/activity";
+import { SelectField } from "@runeprofile/ui/select-field";
+import { TextField } from "@runeprofile/ui/text-field";
 
-import { TextField } from "../components/fields.ts";
-import { SelectField } from "../components/select-field.ts";
 import { type TypedActivity, fieldsOf } from "./activity-form.ts";
 import { typeLabel } from "./describe-activity.ts";
 
@@ -43,10 +43,10 @@ export const ActivityFields = <M>(
 ) => {
   const { errors, typed } = options;
   const names = Record.keys(fieldsOf(typed.type));
-  return h.div.class("stack").children(
+  return h.div.class("flex flex-col gap-4").children(
     SelectField(h, {
       key: "type",
-      props: { label: "Type", value: typed.type, items: TYPES },
+      props: { label: "Kind", value: typed.type, items: TYPES },
       onEmit: {
         Picked: ({ value }) =>
           isType(value) ? options.onPickType(value) : undefined,
@@ -62,6 +62,8 @@ export const ActivityFields = <M>(
       }),
     ),
     names.length === 0 &&
-      h.p.class("hint").children("This type has no other details."),
+      h.p
+        .class("text-muted-foreground")
+        .children("This kind has no other details."),
   );
 };

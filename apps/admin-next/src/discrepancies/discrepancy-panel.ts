@@ -2,28 +2,26 @@ import { Array, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { toMinute } from "../api/timestamp.ts";
-import { Facts } from "../components/facts.ts";
-import { ProfileLink } from "../components/profile-link.ts";
 import { select, selectAll } from "../components/selection.ts";
 import { ItemId } from "../items/items-api.ts";
 import {
   DismissButton,
   ReconcileButton,
-  RemoveItemsButton,
+  RemoveDifferentItemsButton,
 } from "./actions.ts";
 import { DifferencesTable } from "./differences-table.ts";
 import { DiscrepancyDetails } from "./discrepancies-api.ts";
+import { keyOf } from "./handle-many.ts";
+import { needsALook } from "./needs-a-look.ts";
 
 const Message = UiSchema.TaggedEnum({
   ToggledItem: { id: ItemId, withShift: Schema.Boolean },
   ToggledAll: {},
   Removed: {},
-  Reconciled: {},
-  Dismissed: {},
+  Handled: {},
 });
 
-const Events = UiSchema.TaggedEnum({ Reconciled: {}, Dismissed: {} });
+const Events = UiSchema.TaggedEnum({ Handled: { key: Schema.String } });
 
 const nothing = { selected: [], last: null };
 
@@ -48,9 +46,8 @@ export const DiscrepancyPanel = Html.component({
         return selectAll(ids, $.model);
       case "Removed":
         return nothing;
-      case "Reconciled":
-      case "Dismissed":
-        return $.emit(message);
+      case "Handled":
+        return $.emit(Events.Handled({ key: keyOf($.props.discrepancy) }));
     }
   },
   view: (h, { selected }) => {
@@ -58,37 +55,40 @@ export const DiscrepancyPanel = Html.component({
     const { accountId, detectedAt, falseActivities, items, username } =
       discrepancy;
     const toRemove = items.filter((item) => item.realQuantity === 0).length;
-    const toChange = items.length - toRemove;
     const seen = { accountId, detectedAt, username };
-    return h.div.class("stack").children(
-      Facts(h, [
-        ["Seen (UTC)", toMinute(detectedAt)],
-        ["Different items", `${items.length}`],
-        ["To delete", `${toRemove}`],
-        ["To change", `${toChange}`],
-        ["False activities", `${falseActivities}`],
-        ["Items in the game", `${discrepancy.inputItemCount}`],
-        ["Items here", `${discrepancy.storedItemCount}`],
-        ["Account", discrepancy.hasAccount ? "Exists" : "Deleted"],
-      ]),
-      h.div.class("row").children(
+    const reason = needsALook(discrepancy);
+    return h.div.class("flex flex-col gap-4.5").children(
+      h.p
+        .class("text-muted-foreground")
+        .children(
+          reason === null
+            ? "All of it comes from an old bug of ours, so it can be fixed."
+            : h.span.class("text-warning").children(reason),
+          ` The game counts ${discrepancy.inputItemCount} items, and here there are ${discrepancy.storedItemCount}.`,
+          !discrepancy.hasAccount && " The profile was deleted since.",
+        ),
+      h.div.class("flex flex-wrap items-center gap-2").children(
         ReconcileButton(h, {
           key: "reconcile",
-          props: { ...seen, falseActivities, toChange, toRemove },
-          onEmit: { Done: () => Message.Reconciled() },
+          props: {
+            ...seen,
+            falseActivities,
+            toRemove,
+            toChange: items.length - toRemove,
+          },
+          onEmit: { Done: () => Message.Handled() },
         }),
         DismissButton(h, {
           key: "dismiss",
           props: seen,
-          onEmit: { Done: () => Message.Dismissed() },
+          onEmit: { Done: () => Message.Handled() },
         }),
         Array.isReadonlyArrayNonEmpty(selected) &&
-          RemoveItemsButton(h, {
+          RemoveDifferentItemsButton(h, {
             key: "remove",
             props: { ...seen, itemIds: selected },
             onEmit: { Done: () => Message.Removed() },
           }),
-        ProfileLink(h, username).key("profile"),
       ),
       DifferencesTable(h, {
         items,

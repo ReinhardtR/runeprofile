@@ -4,14 +4,16 @@ import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
 
+import { buttonClass } from "@runeprofile/ui/button";
+import { CopyButton } from "@runeprofile/ui/copy-button";
+import { Modal } from "@runeprofile/ui/modal";
+import { ModalForm } from "@runeprofile/ui/modal-form";
+import { SelectField } from "@runeprofile/ui/select-field";
+import { TextField } from "@runeprofile/ui/text-field";
+import { failed } from "@runeprofile/ui/toasts";
+
 import { messageOf } from "../api/api-error.ts";
-import { CopyButton } from "../components/copy-button.ts";
-import { TextField } from "../components/fields.ts";
-import { ModalForm } from "../components/modal-form.ts";
-import { Modal } from "../components/modal.ts";
 import { readFields } from "../components/read-fields.ts";
-import { SelectField } from "../components/select-field.ts";
-import { failed } from "../components/toasts.ts";
 import { NewApiKey, Tier } from "./api-keys-api.ts";
 import { CreateApiKey } from "./queries.ts";
 
@@ -114,19 +116,20 @@ export const NewKeyDialog = Html.component({
           onClose: () => undefined,
           children: [
             h.div
-              .class("row")
+              .class("flex items-center gap-2")
               .children(
-                h.code.class("mono break-all").children(key),
+                h.code
+                  .class("rounded-control bg-muted p-3 break-all")
+                  .children(key),
                 CopyButton(h, { props: { label: "Copy the key", value: key } }),
               ),
-            h.div
-              .class("row justify-end")
-              .children(
-                h.button
-                  .class("button button-main")
-                  .on("click", Message.RequestedClose())
-                  .children("I have it"),
-              ),
+            h.div.class("flex justify-end").children(
+              h.button
+                .class(buttonClass({ variant: "primary" }))
+                .attr("type", "button")
+                .on("click", Message.RequestedClose())
+                .children("I have it"),
+            ),
           ],
         }),
 });

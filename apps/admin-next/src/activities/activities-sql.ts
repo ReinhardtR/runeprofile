@@ -20,11 +20,16 @@ export const make = Effect.gen(function* () {
 
   const list = flow(
     SqlSchema.findAll({
-      Request: Schema.Struct({ accountId: AccountId, page: Schema.Int }),
+      Request: Schema.Struct({
+        accountId: AccountId,
+        page: Schema.Int,
+        type: Schema.NullOr(Schema.String),
+      }),
       Result: SavedActivity,
-      execute: ({ accountId, page }) => sql`
+      execute: ({ accountId, page, type }) => sql`
         select id, type, data, created_at from activities
         where account_id = ${accountId}
+          and (${type}::text is null or type = ${type}::text)
         order by created_at desc, id desc
         limit ${ACTIVITIES_PER_PAGE}
         offset ${(page - 1) * ACTIVITIES_PER_PAGE}

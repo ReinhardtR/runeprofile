@@ -1,8 +1,9 @@
-import { Duration, Layer } from "effect";
+import { Layer } from "effect";
 import { UiHttpApi } from "effect/ui";
 
 import { ActivitiesTag } from "../activities/activities-api.ts";
 import { inBrowser } from "../api/admin-client.ts";
+import { RemoveExtra } from "./remove-extra.ts";
 
 export class FindDuplicateAccounts extends UiHttpApi.QueryService<FindDuplicateAccounts>()(
   "duplicates/FindDuplicateAccounts",
@@ -10,8 +11,9 @@ export class FindDuplicateAccounts extends UiHttpApi.QueryService<FindDuplicateA
     ...inBrowser,
     group: "duplicates",
     endpoint: "find",
-    // It takes long, and someone goes through it one by one.
-    staleTime: Duration.infinity,
+    tags: [ActivitiesTag],
+    // It takes the database a while.
+    staleTime: "5 minutes",
   },
 ) {}
 
@@ -28,4 +30,5 @@ export class ListPossibleDuplicates extends UiHttpApi.QueryService<ListPossibleD
 export const layer = Layer.mergeAll(
   FindDuplicateAccounts.layer,
   ListPossibleDuplicates.layer,
+  RemoveExtra.layer,
 );

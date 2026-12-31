@@ -6,3 +6,6 @@ export type Timestamp = typeof Timestamp.Type;
 
 export const toMinute = (timestamp: string): string =>
   timestamp.slice(0, 16).replace("T", " ");
+
+export const toSecond = (timestamp: string): string =>
+  timestamp.slice(0, 19).replace("T", " ");

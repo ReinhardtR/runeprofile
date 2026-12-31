@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { AccountId } from "@runeprofile/domain/account";
+import { buttonClass } from "@runeprofile/ui/button";
 
 import { AllowButton } from "./actions.ts";
 import { BanDialog } from "./ban-dialog.ts";
@@ -26,15 +27,15 @@ export const RefusedActions = Html.component({
   },
   view: (h, { isBanning }) => {
     const { accountId, isAllowed, username } = h.props;
-    return h.div.class("row justify-end").children(
-      isAllowed && h.span.class("hint").children("Let in at the next sync"),
+    return h.div.class("flex items-center gap-2").children(
       AllowButton(h, {
         key: "allow",
         props: { accountId, username, isAllowed },
       }),
       h.button
         .key("ban")
-        .class("button")
+        .class(buttonClass({ variant: "danger" }))
+        .attrs({ type: "button", "aria-label": `Ban ${username}` })
         .on("click", Message.ClickedBan())
         .children("Ban"),
       isBanning &&

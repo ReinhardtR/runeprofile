@@ -44,8 +44,16 @@ const local = (localConnectionString: string): PluginConfig => {
   };
 };
 
-/** Set by scripts/dev.ts. */
-const { LOCAL_DATABASE } = process.env;
+/** Set by scripts/dev.ts, and never the one of production. */
+const localDatabase = () => {
+  const { LOCAL_DATABASE = "" } = process.env;
+  if (!URL.canParse(LOCAL_DATABASE)) throw new Error("Start it with pnpm dev");
+  const { hostname } = new URL(LOCAL_DATABASE);
+  if (hostname !== "127.0.0.1" && hostname !== "localhost") {
+    throw new Error(`${hostname} is not this computer`);
+  }
+  return LOCAL_DATABASE;
+};
 
 /** Fails the build when it would have the way in without a login. */
 const noLocalLogin: Plugin = {
@@ -80,7 +88,7 @@ export default defineConfig(({ command }) => ({
     htmlServer({ entry: "/src/main.ts", serverOutDir: "dist/server" }),
     cloudflare({
       viteEnvironment: { name: "ssr" },
-      ...(command === "serve" && local(LOCAL_DATABASE ?? "")),
+      ...(command === "serve" && local(localDatabase())),
     }),
     tailwindcss(),
     noLocalLogin,

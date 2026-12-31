@@ -24,7 +24,17 @@ const Row = Schema.Struct({
 export interface Row extends Schema.Schema.Type<typeof Row> {}
 
 /** Two of its characters mean something in a pattern. */
-const literally = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+export const literally = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+
+/** As in apps/api-next. */
+export const support = (sql: SqlClient.SqlClient) => sql`(
+  select json_build_object(
+    'cosmetics', cosmetics,
+    'isEarlySupporter', is_early_supporter,
+    'patreonTier', patreon_tier
+  )
+  from supporters where account_id = accounts.id
+)`;
 
 /** Who has the name that `accounts` waits for. */
 export const holder = (sql: SqlClient.SqlClient) => sql`(
@@ -44,13 +54,15 @@ export const make = Effect.gen(function* () {
 
   const select = (where: Statement.Fragment, order: Statement.Fragment) => sql`
     select
-      accounts.id, accounts.username, accounts.updated_at, account_type,
+      accounts.id, accounts.username, accounts.updated_at, accounts.created_at,
+      account_type,
       clan_name, clan_rank, clan_icon, clan_title, group_name,
       bans.username as banned_name,
       force_resync or force_resync_items as is_resync_queued,
       is_early_supporter is true as is_early_supporter,
       has_free_clan_perks is true as has_free_clan_perks,
       is_clan_editor is true as is_clan_editor,
+      ${support(sql)} as support,
       pending_username,
       ${holder(sql)} as holder
     from accounts
@@ -83,15 +95,18 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** Someone who is banned keeps the name they had, but only for the admin. */
   const find = flow(
     SqlSchema.findOneOption({
       Request: Schema.String,
       Result: Row,
-      execute: (username) =>
-        select(
-          sql`lower(accounts.username) = ${username.toLowerCase()}`,
-          sql`accounts.id`,
-        ),
+      execute: (username) => {
+        const hasName = sql`lower(accounts.username) = ${username.toLowerCase()}`;
+        return select(
+          sql`${hasName} or lower(bans.username) = ${username.toLowerCase()}`,
+          sql`${hasName} desc, accounts.id`,
+        );
+      },
     }),
     Effect.orDie,
   );

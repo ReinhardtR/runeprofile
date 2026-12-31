@@ -1,5 +1,7 @@
 import type { Html } from "effect/ui/html";
 
+import { linkClass } from "@runeprofile/ui/button";
+
 import type { Scale } from "./download-icons.ts";
 import type { Icon } from "./icons.ts";
 
@@ -23,10 +25,14 @@ export const IconCard = <M>(
   const { icon, isSelected, size } = options;
   return h.li
     .key(icon.name)
-    .class("card flex flex-col items-center gap-2 p-2")
+    .class(
+      "flex w-min flex-col items-center gap-1.5 rounded-box border bg-card p-2",
+    )
     .children(
       h.button
-        .class("icon-pick")
+        .class(
+          "flex min-w-24 flex-col items-center gap-2 rounded-control p-2 hover:bg-muted aria-pressed:bg-picked",
+        )
         .attrs({
           type: "button",
           title: icon.name,
@@ -34,19 +40,21 @@ export const IconCard = <M>(
         })
         .on("click", () => options.onToggle)
         .children(
-          h.img.class("object-contain", size > 64 && "pixelated").attrs({
-            src: `data:image/png;base64,${icon.png}`,
-            alt: "",
-            width: `${size}`,
-            height: `${size}`,
-          }),
-          h.span.class("w-full truncate text-xs").children(icon.name),
+          h.img
+            .class("object-contain", size > 64 && "[image-rendering:pixelated]")
+            .attrs({
+              src: `data:image/png;base64,${icon.png}`,
+              alt: "",
+              width: `${size}`,
+              height: `${size}`,
+            }),
+          h.span.class("w-24 truncate text-center text-xs").children(icon.name),
         ),
       h.div.class("flex gap-2 text-xs").children(
         SIZES.map(({ label, scale }) =>
           h.button
             .key(label)
-            .class("link")
+            .class(linkClass)
             .attrs({
               type: "button",
               "aria-label": `Download ${icon.name}, ${label}`,

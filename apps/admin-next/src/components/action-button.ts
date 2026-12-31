@@ -3,11 +3,18 @@ import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
 
-import { type Failure, messageOf } from "../api/api-error.ts";
-import { ModalForm } from "./modal-form.ts";
-import { failed, succeeded } from "./toasts.ts";
+import {
+  type ButtonSize,
+  type ButtonVariant,
+  buttonClass,
+} from "@runeprofile/ui/button";
+import type { TrashIcon } from "@runeprofile/ui/icons";
+import { ModalForm } from "@runeprofile/ui/modal-form";
+import { failed, succeeded } from "@runeprofile/ui/toasts";
 
-interface Question {
+import { type Failure, messageOf } from "../api/api-error.ts";
+
+export interface Question {
   readonly title: string;
   readonly description?: string;
   readonly isDangerous?: boolean;
@@ -28,13 +35,21 @@ export const actionButton = <P extends object, E, A, R>(options: {
   readonly name: string;
   readonly props: Schema.Codec<P, E>;
   readonly label: (props: P) => string;
+  /** The label and what it is about, for who can't see what is next to it. */
+  readonly fullLabel?: (props: P) => string;
+  /** Instead of the label, that is then only for who can't see it. */
+  readonly icon?: typeof TrashIcon;
+  readonly variant?: ButtonVariant;
+  readonly size?: ButtonSize;
   readonly isDisabled?: (props: P) => boolean;
-  /** Asks first. */
-  readonly ask?: (props: P) => Question;
+  /** Asks first, unless this has no question. */
+  readonly ask?: (props: P) => Question | null;
   readonly run: (props: P) => Command.Unmatched<A, Failure, R, "Effect">;
   readonly done: (props: P, answer: A) => string;
 }) => {
-  const { ask, done, isDisabled, label, name, props, run } = options;
+  const { done, fullLabel, icon, isDisabled, label, name, props, run } =
+    options;
+  const ask = (props: P) => options.ask?.(props) ?? null;
   const send = (props: P) =>
     run(props).pipe(
       Command.match({
@@ -55,7 +70,7 @@ export const actionButton = <P extends object, E, A, R>(options: {
     update: {
       Clicked: ($) => {
         if ($.model.isBusy) return $.model;
-        return ask === undefined
+        return ask($.props) === null
           ? $.evolve({ isBusy: true }).run(send($.props))
           : $.evolve({ isAsking: true });
       },
@@ -71,26 +86,37 @@ export const actionButton = <P extends object, E, A, R>(options: {
       Failed: ($, { reason }) =>
         $.set({ isAsking: false, isBusy: false }).send(
           ToastProvider,
-          failed(`Not done: ${label($.props)}`, reason),
+          failed(`Not done: ${(fullLabel ?? label)($.props)}`, reason),
         ),
     },
-    view: (h, { isAsking, isBusy }) =>
-      h.span(
+    view: (h, { isAsking, isBusy }) => {
+      const question = isAsking ? ask(h.props) : null;
+      return h.span(
         h.button
-          .class("button")
-          .attr("type", "button")
+          .class(
+            buttonClass({
+              variant: options.variant ?? "secondary",
+              size:
+                options.size ?? (icon === undefined ? "normal" : "smallIcon"),
+            }),
+          )
+          .attrs({
+            type: "button",
+            "aria-label": (fullLabel ?? (icon && label))?.(h.props),
+            title: icon && label(h.props),
+          })
           .disabled(isBusy || isDisabled?.(h.props) === true)
           .on("click", Message.Clicked())
-          .children(label(h.props)),
-        isAsking &&
-          ask !== undefined &&
+          .children(icon?.(h).class("size-4") ?? label(h.props)),
+        question !== null &&
           ModalForm(h, {
-            ...ask(h.props),
+            ...question,
             submit: label(h.props),
             isBusy,
             onSubmit: () => Message.Confirmed(),
             onClose: () => Message.Cancelled(),
           }),
-      ),
+      );
+    },
   });
 };

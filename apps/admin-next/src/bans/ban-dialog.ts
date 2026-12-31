@@ -6,13 +6,13 @@ import { ToastProvider } from "effect/ui/kit";
 import { AccountId } from "@runeprofile/domain/account";
 import { BanReason } from "@runeprofile/domain/bans";
 import { BAN_REASONS } from "@runeprofile/runescape";
+import { ModalForm } from "@runeprofile/ui/modal-form";
+import { SelectField } from "@runeprofile/ui/select-field";
+import { SwitchField } from "@runeprofile/ui/switch-field";
+import { TextField } from "@runeprofile/ui/text-field";
+import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { messageOf } from "../api/api-error.ts";
-import { TextField } from "../components/fields.ts";
-import { ModalForm } from "../components/modal-form.ts";
-import { SelectField } from "../components/select-field.ts";
-import { failed, succeeded } from "../components/toasts.ts";
-import { ToggleField } from "../components/toggle-field.ts";
 import { BanAccount } from "./queries.ts";
 
 const REASONS = Struct.keys(BAN_REASONS).map((value) => ({
@@ -123,7 +123,7 @@ export const BanDialog = Html.component({
           onUpdate: (value) => Message.UpdatedNote({ note: value }),
         }),
         hasProfile &&
-          ToggleField(h, {
+          SwitchField(h, {
             label: "Also delete the profile",
             hint: "For fake accounts. This can't be undone.",
             isOn: deletesProfile,
