@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import type { Profile } from "@runeprofile/contract/site/profiles";
 import {
   COLLECTION_LOG_ITEM_IDS,
@@ -93,7 +95,11 @@ const PAGES: ReadonlyArray<LogPage> = COLLECTION_LOG_TABS.flatMap((tab) =>
   tab.pages.map((page) => ({ tab, page })),
 );
 
-/** A page by its name in lowercase, or the first page of the log. */
-export const findPage = (name: string): LogPage | undefined =>
-  PAGES.find(({ page }) => page.name.toLowerCase() === name.toLowerCase()) ??
-  PAGES[0];
+const pageNamed = (name: string | null | undefined) =>
+  PAGES.find(({ page }) => page.name.toLowerCase() === name?.toLowerCase());
+
+/** The first of these names that is a page, or else the first page of the log. */
+export const findPage = (
+  ...names: ReadonlyArray<string | null | undefined>
+): LogPage | undefined =>
+  names.map(pageNamed).find(Predicate.isNotUndefined) ?? PAGES[0];

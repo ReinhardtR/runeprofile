@@ -49,7 +49,7 @@ export const MainPanel = Html.component({
   props: Schema.Struct({
     profile: Profile,
     panel: MainPanelName,
-    pageName: Schema.String,
+    pageName: Schema.optional(Schema.String),
     filters: CaFilters,
   }),
   model: Schema.Null,

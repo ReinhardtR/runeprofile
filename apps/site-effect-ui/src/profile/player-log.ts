@@ -80,7 +80,10 @@ const BossButton = (h: Html.H<typeof PlayerLogEvents.Type>, bossName: string) =>
 /** The collection log of a player, open on one page. */
 export const PlayerLog = Html.component({
   name: "PlayerLog",
-  props: Schema.Struct({ profile: Profile, pageName: Schema.String }),
+  props: Schema.Struct({
+    profile: Profile,
+    pageName: Schema.optional(Schema.String),
+  }),
   model: Schema.Null,
   message: PlayerLogEvents,
   events: PlayerLogEvents,
@@ -104,7 +107,7 @@ export const PlayerLog = Html.component({
   update: ($, event) => $.emit(event),
   view: (h) => {
     const { profile, pageName } = h.props;
-    const selected = findPage(pageName);
+    const selected = findPage(pageName, profile.defaultClogPage);
     if (!selected) return h.div;
 
     const { page } = selected;

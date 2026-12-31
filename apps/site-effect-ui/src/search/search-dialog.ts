@@ -69,7 +69,12 @@ export const SearchDialog = Html.component({
       const isSearching = query !== "" && results.waiting;
 
       return Dialog(h, {
-        props: { open: h.reads.search.isOpen },
+        props: {
+          open: h.reads.search.isOpen,
+          // A full modal keeps blocking what password managers put on the
+          // page. They undo that, and the page hangs (Effect bug 12478).
+          modal: "trap-focus",
+        },
         onEmit: {
           RequestedOpen: () => undefined,
           RequestedClose: () => Message.RequestedClose(),

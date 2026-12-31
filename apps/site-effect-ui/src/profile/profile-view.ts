@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
 
+import { inTurn } from "../browser/in-turn.ts";
 import { ActivityStrip } from "./activities/activity-strip.ts";
 import { CharacterCard } from "./character-card.ts";
 import { filtersOf, searchOf } from "./combat-achievements/filters.ts";
@@ -12,6 +13,14 @@ import { NameContested } from "./name-contested.ts";
 import { ProfileSearch } from "./search.ts";
 import { SideRail } from "./side-rail/side-rail.ts";
 import { StatsPanel, StatsPanelEvents } from "./stats/stats-panel.ts";
+
+const PROFILE_ID = "profile";
+
+const CharacterCardInTurn = inTurn(PROFILE_ID, CharacterCard);
+const StatsPanelInTurn = inTurn(PROFILE_ID, StatsPanel);
+const MainPanelInTurn = inTurn(PROFILE_ID, MainPanel);
+const ActivityStripInTurn = inTurn(PROFILE_ID, ActivityStrip);
+const SideRailInTurn = inTurn(PROFILE_ID, SideRail);
 
 const Message = Schema.Union([StatsPanelEvents, MainPanelEvents]);
 
@@ -48,8 +57,8 @@ const Panels = (
     )
     .children(
       h.div.class("flex flex-wrap justify-center gap-4 xl:flex-col").children(
-        CharacterCard(h, { props: { profile } }),
-        StatsPanel(h, {
+        CharacterCardInTurn(h, { props: { profile } }),
+        StatsPanelInTurn(h, {
           props: { profile, tab, caTier: filters.tierId },
           onEmit: (event) => event,
         }),
@@ -61,18 +70,18 @@ const Panels = (
           "flex flex-wrap items-center justify-center gap-6 lg:w-[680px] xl:min-h-[720px] xl:flex-col xl:flex-nowrap xl:justify-start",
         )
         .children(
-          MainPanel(h, {
+          MainPanelInTurn(h, {
             props: {
               profile,
               // The task list comes along with the combat achievements tab,
               // unless the other panel was picked on purpose.
               panel: search["ca-panel"] ?? (tab === "cas" ? "cas" : "clog"),
-              pageName: search.page ?? profile.defaultClogPage ?? "",
+              pageName: search.page,
               filters,
             },
             onEmit: (event) => event,
           }),
-          ActivityStrip(h, {
+          ActivityStripInTurn(h, {
             key: "collections",
             props: {
               title: "Latest Collections",
@@ -81,7 +90,7 @@ const Panels = (
               theme,
             },
           }),
-          ActivityStrip(h, {
+          ActivityStripInTurn(h, {
             key: "activities",
             props: {
               title: "Latest Activities",
@@ -118,6 +127,7 @@ export const ProfileView = Html.component({
     return (
       // A grid, so the rail has its width before it has arrived.
       h.div
+        .id(PROFILE_ID)
         .class(
           "relative grid min-h-screen grid-cols-[minmax(0,1fr)_4rem] overflow-x-clip",
         )
@@ -128,7 +138,7 @@ export const ProfileView = Html.component({
               profile.nameContested && NameContested(h, profile.username),
               Panels(h, profile, search),
             ),
-          SideRail(h, {
+          SideRailInTurn(h, {
             props: {
               username: profile.username,
               accountTypeId: profile.accountType.id,

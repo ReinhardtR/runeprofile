@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { ownedItems } from "./owned-items.ts";
+import { findPage, ownedItems } from "./owned-items.ts";
 
 const item = (id: number, createdAt: string, quantity = 1) => ({
   id,
@@ -38,5 +38,12 @@ describe("ownedItems", () => {
       ...syncOf(11, "2026-01-02", 50),
     ]);
     assert.strictEqual(owned.get(50)?.obtainedAt, "2026-01-02");
+  });
+});
+
+describe("findPage", () => {
+  it("opens a player's own page when a link has an unknown one", () => {
+    assert.strictEqual(findPage("nope", "zulrah")?.page.name, "Zulrah");
+    assert.strictEqual(findPage("ZULRAH", "vorkath")?.page.name, "Zulrah");
   });
 });

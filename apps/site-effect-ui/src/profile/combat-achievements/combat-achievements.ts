@@ -3,7 +3,10 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { Profile } from "@runeprofile/contract/site/profiles";
-import { getCombatAchievementTierThresholds } from "@runeprofile/runescape";
+import {
+  COMBAT_ACHIEVEMENT_TASKS,
+  getCombatAchievementTierThresholds,
+} from "@runeprofile/runescape";
 
 import { ProgressBar } from "../../components/progress-bar.ts";
 import { BossList } from "./boss-list.ts";
@@ -41,6 +44,12 @@ const MissingTasks = <M>(h: Html.H<M>) =>
           "This profile was last updated before individual task tracking was added. Update via the RuneLite plugin to view tasks.",
         ),
     );
+
+/** The monster comes from the URL, and only this panel has the list of them. */
+const knownFilters = (filters: CaFilters): CaFilters =>
+  COMBAT_ACHIEVEMENT_TASKS.some(({ monster }) => monster === filters.monster)
+    ? filters
+    : { ...filters, monster: "all" };
 
 const PointsBar = <M>(h: Html.H<M>, profile: Profile) => {
   const points = profile.totalCombatAchievementPoints ?? 0;
@@ -83,7 +92,8 @@ export const CombatAchievements = Html.component({
       $.emit(CombatAchievementsEvents.ChangedFilters({ changes })),
   },
   view: (h, { bossQuery }) => {
-    const { profile, filters } = h.props;
+    const { profile } = h.props;
+    const filters = knownFilters(h.props.filters);
     if (isMissingTasks(profile)) return MissingTasks(h);
 
     const isTaskView = filters.view === "tasks";

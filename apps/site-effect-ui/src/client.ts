@@ -21,7 +21,8 @@ const Main = Layer.effectDiscard(
       app,
       JSON.parse(state.textContent),
     );
-    yield* root.adopted;
+    // Parts of the front page wait until someone scrolls to them.
+    yield* root.adopted.pipe(Effect.timeoutOption("3 seconds"));
     performance.mark("hydrated");
     // Only when nothing else has to run.
     yield* Effect.yieldNowWith(1);
