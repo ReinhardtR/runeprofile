@@ -1,6 +1,6 @@
 import { Array, Order } from "effect";
 
-import type { PlayerRoute } from "../routes.ts";
+import type { ItemOrder, PlayerRoute } from "../routes.ts";
 import { itemName } from "./item-name.ts";
 import type { Item } from "./items-api.ts";
 
@@ -8,11 +8,17 @@ export const ITEMS_PER_PAGE = 100;
 
 type Search = PlayerRoute["search"];
 
-const ORDERS = {
-  name: Order.mapInput(Order.String, ({ id }: Item) => itemName(id)),
-  quantity: Order.mapInput(
+/** Of items that are newest first. */
+const ORDERS: Record<
+  ItemOrder,
+  (items: ReadonlyArray<Item>) => ReadonlyArray<Item>
+> = {
+  oldest: Array.reverse,
+  name: Array.sortWith(({ id }) => itemName(id), Order.String),
+  id: Array.sortWith(({ id }) => id, Order.Number),
+  quantity: Array.sortWith(
+    ({ quantity }) => quantity,
     Order.flip(Order.Number),
-    ({ quantity }: Item) => quantity,
   ),
 };
 
@@ -25,8 +31,7 @@ export const shownItems = (
   const matching = items.filter(
     ({ id }) => itemName(id).toLowerCase().includes(term) || `${id}` === term,
   );
-  const sorted =
-    sort === undefined ? matching : Array.sort(matching, ORDERS[sort]);
+  const sorted = sort === undefined ? matching : ORDERS[sort](matching);
   const from = (page - 1) * ITEMS_PER_PAGE;
   return {
     total: matching.length,
