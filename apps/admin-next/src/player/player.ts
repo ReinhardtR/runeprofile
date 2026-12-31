@@ -33,6 +33,7 @@ import { ListItems } from "../items/queries.ts";
 import { ModelOfPlayer } from "../models/model-of-player.ts";
 import { NameDecision } from "../names/name-decision.ts";
 import { AppRoute, PlayerRoute } from "../routes.ts";
+import { PlayerBan } from "./player-ban.ts";
 import { PlayerClan } from "./player-clan.ts";
 import { PlayerHistory } from "./player-history.ts";
 import { PlayerLook } from "./player-look.ts";
@@ -189,14 +190,14 @@ export const Player = Html.component({
                     : `${clanTitle ?? "Member"} of ${clanName}, synced `,
                   TimeAgo(h, account.updatedAt),
                 ),
-              account.bannedName !== null &&
-                Tag(h, "Banned", "danger").key("banned"),
               account.isResyncQueued &&
                 Tag(h, "Next sync is a full one", "warning").key("resync"),
               !account.isResyncQueued &&
                 account.isLogQuiet &&
                 Tag(h, "Next full log isn't posted", "warning").key("log"),
             ),
+            account.bannedName !== null &&
+              PlayerBan(h, { account, ban }).key("ban"),
             AccountActions(h, {
               key: "actions",
               props: { account },
@@ -204,8 +205,8 @@ export const Player = Html.component({
                 Renamed: ({ username }) => Message.Renamed({ username }),
               },
             }),
-            PlayerLook(h, account),
             PlayerHistory(h, { account, ban }),
+            PlayerLook(h, account),
             BanOrDelete(h, { key: "ban-or-delete", props: { account } }),
           ),
         h.div.class("flex min-w-0 flex-col gap-4 p-6").children(

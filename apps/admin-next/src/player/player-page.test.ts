@@ -120,7 +120,7 @@ describe("the page of a player", () => {
               accountId,
               username: "Ex Banned",
               reason: "abuse",
-              note: null,
+              note: "Told twice",
               isAutomatic: false,
               createdAt: "1969-12-31 12:00:00",
               hiddenAs: "~hidden",
@@ -134,6 +134,10 @@ describe("the page of a player", () => {
           yield* play.expect(Locator.text(/~hidden/)).toBeAbsent();
           yield* play.expect(button("Ask for a full sync")).toExist();
           yield* play.expect(button("Edit")).toBeAbsent();
+          yield* play
+            .expect(role("heading", { name: "Banned for abuse" }))
+            .toExist();
+          yield* play.expect(Locator.text("Told twice")).toHaveCount(2);
           yield* play.click(button("Unban Ex Banned"));
           yield* play
             .expect(role("dialog", { name: "Unban Ex Banned?" }))
