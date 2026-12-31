@@ -54,13 +54,13 @@ class Api extends Context.Service<
 }
 
 /** Keeps the cookies that it gets. */
-const newBrowser = Effect.map(Api, ({ send }) => {
+const newBrowser = Effect.map(Api, (api) => {
   const cookies = new Map<string, string>();
   const ask = Effect.fnUntraced(function* (
     path: string,
     { headers, ...init }: RequestInit<IncomingRequestCfProperties> = {},
   ) {
-    const answer = yield* send(path, {
+    const answer = yield* api.send(path, {
       ...init,
       headers: {
         ...Object.fromEntries(new Headers(headers)),
@@ -93,8 +93,10 @@ const newBrowser = Effect.map(Api, ({ send }) => {
 type Browser = Effect.Success<typeof newBrowser>;
 
 const linkOf = Effect.fnUntraced(function* (name: string) {
-  const { post } = yield* newBrowser;
-  const { body } = yield* post("/customize/link", { id: accountIdOf(name) });
+  const browser = yield* newBrowser;
+  const { body } = yield* browser.post("/customize/link", {
+    id: accountIdOf(name),
+  });
   return new URL(body.url).hash.slice(1);
 });
 
@@ -139,9 +141,9 @@ const withPlayers = <A, E, R>(test: Effect.Effect<A, E, R>) =>
 describe("the login", () => {
   it.live("is in a cookie that scripts and other sites can't use", () =>
     Effect.gen(function* () {
-      const { post } = yield* newBrowser;
+      const browser = yield* newBrowser;
       const token = yield* linkOf("Alice");
-      const { headers } = yield* post("/customize/session", { token });
+      const { headers } = yield* browser.post("/customize/session", { token });
       const [cookie, ...others] = headers.getSetCookie();
       assert.lengthOf(others, 0);
       assert.match(
@@ -191,19 +193,25 @@ describe("the login", () => {
 
   it.live("is needed for everything", () =>
     Effect.gen(function* () {
-      const { get, post, postForm, cookies } = yield* newBrowser;
+      const browser = yield* newBrowser;
       const username = "Alice";
       for (const session of ["", "a".repeat(64), "'"]) {
-        cookies.set("__Host-session", session);
+        browser.cookies.set("__Host-session", session);
         const answers = [
-          yield* get("/customize/session"),
-          yield* get("/customize/clan"),
-          yield* post("/customize/look", { username, look: {} }),
-          yield* post("/customize/patreon/start", { username }),
-          yield* post("/customize/patreon/finish", { code: "c", state: "s" }),
-          yield* post("/customize/patreon/replace", { username, replace: "B" }),
-          yield* post("/customize/patreon/disconnect", { username }),
-          yield* postForm("/customize/clan", { username, links: "{}" }),
+          yield* browser.get("/customize/session"),
+          yield* browser.get("/customize/clan"),
+          yield* browser.post("/customize/look", { username, look: {} }),
+          yield* browser.post("/customize/patreon/start", { username }),
+          yield* browser.post("/customize/patreon/finish", {
+            code: "c",
+            state: "s",
+          }),
+          yield* browser.post("/customize/patreon/replace", {
+            username,
+            replace: "B",
+          }),
+          yield* browser.post("/customize/patreon/disconnect", { username }),
+          yield* browser.postForm("/customize/clan", { username, links: "{}" }),
         ];
         for (const answer of answers) {
           assert.deepStrictEqual(codeOf(answer), [401, "NotLoggedIn"]);
@@ -302,7 +310,7 @@ describe("news from Patreon", () => {
 
   it.live("may come twice, but only from Patreon", () =>
     Effect.gen(function* () {
-      const { send } = yield* Api;
+      const api = yield* Api;
       yield* insert("supporters", {
         accountId: accountIdOf("Alice"),
         patreonUserId: "patron-1",
@@ -311,14 +319,17 @@ describe("news from Patreon", () => {
         { "x-patreon-event": "members:pledge:create" },
         { ...pledge.headers, "x-patreon-signature": "0".repeat(32) },
       ]) {
-        const answer = yield* send(path, { ...pledge, headers });
+        const answer = yield* api.send(path, { ...pledge, headers });
         assert.deepStrictEqual(codeOf(answer), [401, "InvalidSignature"]);
       }
       const sql = yield* SqlClient.SqlClient;
       const tiers = sql`select patreon_tier as tier from supporters`;
       assert.deepStrictEqual(yield* tiers, [{ tier: null }]);
 
-      const twice = [yield* send(path, pledge), yield* send(path, pledge)];
+      const twice = [
+        yield* api.send(path, pledge),
+        yield* api.send(path, pledge),
+      ];
       for (const { status, body } of twice) {
         assert.deepStrictEqual([status, body], [200, { message: "Received" }]);
       }
@@ -328,10 +339,10 @@ describe("news from Patreon", () => {
 
   it.live("is never more than 128 KB", () =>
     Effect.gen(function* () {
-      const { send } = yield* Api;
+      const api = yield* Api;
       const statusOf = (size: number) =>
         Effect.map(
-          send(path, { ...pledge, body: "a".repeat(size) }),
+          api.send(path, { ...pledge, body: "a".repeat(size) }),
           ({ status }) => status,
         );
       assert.strictEqual(yield* statusOf(128 * 1024), 401);
@@ -398,10 +409,10 @@ describe("the page of a clan", () => {
       const both = yield* save(browser, { logo: file(MB), banner: file(MB) });
       assert.deepStrictEqual(codeOf(both), [400, "InvalidImage"]);
 
-      const { send } = yield* Api;
+      const api = yield* Api;
       const statusOf = (size: number) =>
         Effect.map(
-          send("/customize/clan", {
+          api.send("/customize/clan", {
             method: "POST",
             headers: { "content-type": "multipart/form-data; boundary=x" },
             body: "a".repeat(size),

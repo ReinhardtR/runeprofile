@@ -25,7 +25,9 @@ export default defineConfig({
     "packages/model-renderer/**",
   ],
   options: { typeAware: true },
+  jsPlugins: ["./scripts/lint/src/plugin.ts"],
   rules: {
+    "runeprofile/keep-service-name": "error",
     "eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }],
     "eslint/no-warning-comments": "error",
     // The Migrator wants its files as 0001_name.

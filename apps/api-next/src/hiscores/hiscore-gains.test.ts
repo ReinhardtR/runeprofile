@@ -152,13 +152,13 @@ describe("the first sync after the hiscores had more", () => {
   it.effect("until then, a name is judged by what they synced", () =>
     Effect.gen(function* () {
       yield* start;
-      const { reportedSkills } = yield* HiscoreGains;
-      assert.deepStrictEqual(yield* reportedSkills(EXAMPLE.id), [
+      const hiscoreGains = yield* HiscoreGains;
+      assert.deepStrictEqual(yield* hiscoreGains.reportedSkills(EXAMPLE.id), [
         { name: "Attack", xp: 1_000 },
         { name: "Mining", xp: 2_000 },
       ]);
       yield* sync({ ...EXAMPLE, skills: { Attack: 9_100, Cooking: 500 } });
-      assert.deepStrictEqual(yield* reportedSkills(EXAMPLE.id), [
+      assert.deepStrictEqual(yield* hiscoreGains.reportedSkills(EXAMPLE.id), [
         { name: "Attack", xp: 9_100 },
         { name: "Mining", xp: 2_000 },
         { name: "Cooking", xp: 500 },
@@ -171,7 +171,7 @@ describe("what the hiscores had of someone else", () => {
   it.effect("goes from every month, also when there was nothing before", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      const { reportedSkills } = yield* HiscoreGains;
+      const hiscoreGains = yield* HiscoreGains;
       yield* insertIdle("Example", 9, {});
       world.hiscores = ranked({ Attack: 9_000, Cooking: 500 }, { Zulrah: 400 });
       yield* check("Example");
@@ -179,7 +179,10 @@ describe("what the hiscores had of someone else", () => {
       world.hiscores = ranked({ Attack: 9_500, Cooking: 500 }, { Zulrah: 600 });
       yield* check("Example");
       assert.isNotEmpty((yield* saved("Example")).history);
-      assert.deepStrictEqual(yield* reportedSkills(EXAMPLE.id), []);
+      assert.deepStrictEqual(
+        yield* hiscoreGains.reportedSkills(EXAMPLE.id),
+        [],
+      );
 
       yield* sync({ ...EXAMPLE, skills: { Attack: 1_000 } });
       assert.deepInclude(yield* saved("Example"), {

@@ -220,8 +220,8 @@ describe("a cron", () => {
         { what: "The first", run: Effect.die("broken") },
         {
           what: "The second",
-          run: Effect.flatMap(Background, ({ run }) =>
-            run(
+          run: Effect.flatMap(Background, (background) =>
+            background.run(
               "Telling",
               Effect.sync(() => done.push("told")).pipe(
                 Effect.delay("10 millis"),

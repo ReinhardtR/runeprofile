@@ -165,14 +165,16 @@ export class Patreon extends Context.Service<
     Effect.gen(function* () {
       const httpClient = yield* HttpClient.HttpClient;
       const kv = yield* Kv;
-      const { isSetUp, required } = yield* PatreonSettings.make;
+      const patreonSettings = yield* PatreonSettings.make;
 
       /** Only our own paid tiers count, so free members get nothing. */
       const tierOf = Effect.fnUntraced(function* (
         ids: ReadonlyArray<string>,
       ): Effect.fn.Return<Patron["tier"], PatreonError> {
-        const clan = yield* required("PATREON_CLAN_TIER_ID");
-        const supporter = yield* required("PATREON_SUPPORTER_TIER_ID");
+        const clan = yield* patreonSettings.required("PATREON_CLAN_TIER_ID");
+        const supporter = yield* patreonSettings.required(
+          "PATREON_SUPPORTER_TIER_ID",
+        );
         if (ids.includes(clan)) return "clan";
         return ids.includes(supporter) ? "supporter" : null;
       });
@@ -213,8 +215,10 @@ export class Patreon extends Context.Service<
         const request = HttpClientRequest.post("/token").pipe(
           HttpClientRequest.bodyUrlParams({
             ...params,
-            client_id: yield* required("PATREON_CLIENT_ID"),
-            client_secret: yield* required("PATREON_CLIENT_SECRET"),
+            client_id: yield* patreonSettings.required("PATREON_CLIENT_ID"),
+            client_secret: yield* patreonSettings.required(
+              "PATREON_CLIENT_SECRET",
+            ),
           }),
         );
         return yield* ask(request, schema);
@@ -229,7 +233,7 @@ export class Patreon extends Context.Service<
       }) {
         const query = UrlParams.fromInput({
           response_type: "code",
-          client_id: yield* required("PATREON_CLIENT_ID"),
+          client_id: yield* patreonSettings.required("PATREON_CLIENT_ID"),
           redirect_uri: redirectUri,
           // Who they are, and their membership to us. Not their email.
           scope: "identity",
@@ -277,7 +281,9 @@ export class Patreon extends Context.Service<
         body: string,
         signature: string,
       ) {
-        const secret = yield* required("PATREON_WEBHOOK_SECRET");
+        const secret = yield* patreonSettings.required(
+          "PATREON_WEBHOOK_SECRET",
+        );
         // Patreon only has MD5, which Effect's own `Mac` doesn't.
         const expected = createHmac("md5", secret).update(body).digest();
         return Result.match(Hex.decode(signature), {
@@ -315,7 +321,7 @@ export class Patreon extends Context.Service<
             }),
           );
         const useFirst = Effect.flatMap(
-          required("PATREON_CREATOR_REFRESH_TOKEN"),
+          patreonSettings.required("PATREON_CREATOR_REFRESH_TOKEN"),
           refresh,
         );
         const latest = yield* kv.getText(CREATOR_TOKEN_KEY);
@@ -333,7 +339,7 @@ export class Patreon extends Context.Service<
       });
 
       const members = Effect.gen(function* () {
-        const campaign = `/v2/campaigns/${yield* required("PATREON_CAMPAIGN_ID")}`;
+        const campaign = `/v2/campaigns/${yield* patreonSettings.required("PATREON_CAMPAIGN_ID")}`;
         const withToken = HttpClientRequest.bearerToken(yield* creatorToken);
 
         const { data } = yield* ask(
@@ -346,8 +352,8 @@ export class Patreon extends Context.Service<
         );
         const existing = data.relationships.tiers.data.map(({ id }) => id);
         const ours = [
-          yield* required("PATREON_CLAN_TIER_ID"),
-          yield* required("PATREON_SUPPORTER_TIER_ID"),
+          yield* patreonSettings.required("PATREON_CLAN_TIER_ID"),
+          yield* patreonSettings.required("PATREON_SUPPORTER_TIER_ID"),
         ];
         if (!ours.every((id) => existing.includes(id))) {
           yield* Effect.logError("Patreon doesn't know our tiers");
@@ -398,7 +404,7 @@ export class Patreon extends Context.Service<
       });
 
       return Patreon.of({
-        isSetUp,
+        isSetUp: patreonSettings.isSetUp,
         loginPage,
         whoIs,
         isSigned,

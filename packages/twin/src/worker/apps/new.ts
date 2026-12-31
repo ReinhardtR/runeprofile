@@ -31,9 +31,12 @@ export default {
         {
           what: "Telling Discord",
           run: Effect.gen(function* () {
-            const messages = yield* ActivityMessages;
-            const { run } = yield* Background;
-            yield* run("Telling Discord", messages.post(news));
+            const activityMessages = yield* ActivityMessages;
+            const background = yield* Background;
+            yield* background.run(
+              "Telling Discord",
+              activityMessages.post(news),
+            );
           }),
         },
       ],

@@ -1,0 +1,17 @@
+{
+  "name": "@runeprofile/lint",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@oxlint/plugins": "1.99.0"
+  },
+  "devDependencies": {
+    "oxlint": "1.99.0",
+    "vitest": "catalog:"
+  }
+}

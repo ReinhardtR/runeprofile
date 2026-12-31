@@ -38,11 +38,11 @@ layer(Postgres.layer)("Background", (it) => {
       const done: Array<string> = [];
       yield* asRequest(
         Effect.gen(function* () {
-          const { run } = yield* Background;
-          yield* run(
+          const background = yield* Background;
+          yield* background.run(
             "First",
-            Effect.flatMap(Background, (inner) =>
-              inner.run(
+            Effect.flatMap(Background, (background) =>
+              background.run(
                 "Second",
                 Effect.sync(() => done.push("second")),
               ),
@@ -56,12 +56,12 @@ layer(Postgres.layer)("Background", (it) => {
 
   it.effect("stops all that is left in time, and says what", () =>
     Effect.gen(function* () {
-      const waitLonger = Effect.flatMap(Background, ({ run }) =>
-        run("Waiting longer", Effect.never),
+      const waitLonger = Effect.flatMap(Background, (background) =>
+        background.run("Waiting longer", Effect.never),
       );
       const request = yield* asRequest(
-        Effect.flatMap(Background, ({ run }) =>
-          run(
+        Effect.flatMap(Background, (background) =>
+          background.run(
             "Waiting",
             Effect.andThen(Effect.sleep("15 seconds"), waitLonger),
           ),

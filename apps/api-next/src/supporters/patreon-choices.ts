@@ -33,11 +33,11 @@ export class PatreonChoices extends Context.Service<
     PatreonChoices,
     Effect.gen(function* () {
       const mac = yield* Mac.Mac;
-      const { required } = yield* PatreonSettings.make;
+      const patreonSettings = yield* PatreonSettings.make;
 
       const encoder = new TextEncoder();
       const signingKey = Effect.flatMap(
-        required("PATREON_CLIENT_SECRET"),
+        patreonSettings.required("PATREON_CLIENT_SECRET"),
         (secret) =>
           Effect.orDie(Mac.key(Mac.hmacSha256, encoder.encode(secret))),
       );

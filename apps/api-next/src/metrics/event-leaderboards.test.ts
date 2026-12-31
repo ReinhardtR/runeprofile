@@ -151,7 +151,7 @@ describe("the leaderboards of the event", () => {
         const [, name = "none"] = /concurrently (\S+)/.exec(index) ?? [];
         const sql = yield* SqlClient.SqlClient;
         yield* sql.unsafe(index).unprepared;
-        const { findBest } = yield* MetricsSql.make;
+        const queries = yield* MetricsSql.make;
 
         const plan = yield* sql.withTransaction(
           Effect.gen(function* () {
@@ -160,7 +160,7 @@ describe("the leaderboards of the event", () => {
             yield* sql`set local enable_bitmapscan = on`;
             const { clogItemIds = [], purpleItemIds = [] } =
               FRONTPAGE_EVENT ?? {};
-            yield* findBest({ clogItemIds, purpleItemIds });
+            yield* queries.findBest({ clogItemIds, purpleItemIds });
             return yield* sql<{ readonly scans: number }>`
               select pg_stat_get_xact_numscans(${name}::regclass)::int as scans
             `;
@@ -174,11 +174,14 @@ describe("the leaderboards of the event", () => {
 it.effect("the numbers of accounts and activities are estimates", () =>
   Effect.gen(function* () {
     yield* insertMember("Alice");
-    const { estimateCounts } = yield* MetricsSql.make;
-    assert.strictEqual((yield* estimateCounts(undefined)).totalAccounts, 0);
+    const queries = yield* MetricsSql.make;
+    assert.strictEqual(
+      (yield* queries.estimateCounts(undefined)).totalAccounts,
+      0,
+    );
     const sql = yield* SqlClient.SqlClient;
     yield* sql`analyze accounts`;
-    assert.deepStrictEqual(yield* estimateCounts(undefined), {
+    assert.deepStrictEqual(yield* queries.estimateCounts(undefined), {
       totalAccounts: 1,
       totalActivities: 0,
     });
