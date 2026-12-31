@@ -1,0 +1,34 @@
+import { assert, it } from "@effect/vitest";
+import { Effect, Layer } from "effect";
+import { TestClock } from "effect/testing";
+
+import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
+import { JOBS } from "./jobs.ts";
+import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
+import { Names } from "./names/names.ts";
+import { Sessions } from "./sessions/sessions.ts";
+import { Supporters } from "./supporters/supporters.ts";
+
+it.effect("plans the checks of the day when Patreon never answers", () =>
+  Effect.gen(function* () {
+    let isPlanned = false;
+    const { run } = JOBS["15 4 * * *"]!.find(
+      ({ what }) => what === "Checking who supports us",
+    )!;
+    const services = Layer.mergeAll(
+      Layer.mock(Names, {}),
+      Layer.mock(Sessions, {}),
+      Layer.mock(EventLeaderboards, {}),
+      Layer.mock(Supporters, { check: Effect.never }),
+      Layer.mock(HiscoreChecks, {
+        plan: Effect.sync(() => void (isPlanned = true)),
+      }),
+    );
+    yield* Effect.forkChild(Effect.provide(run, services), {
+      startImmediately: true,
+    });
+    // All that a cron gets.
+    yield* TestClock.adjust("15 minutes");
+    assert.isTrue(isPlanned);
+  }),
+);

@@ -38,11 +38,13 @@ export const JOBS: Jobs<
     },
     {
       what: "Checking who supports us",
-      run: Effect.flatMap(
-        Supporters,
-        (supporters) => Effect.orDie(supporters.check),
+      run: Effect.flatMap(Supporters, (supporters) => supporters.check).pipe(
+        // A cron gets 15 minutes for all of it.
+        Effect.timeout("10 minutes"),
+        Effect.orDie,
         // Who pays decides who gets a check each day.
-      ).pipe(Effect.ensuring(planHiscoreChecks)),
+        Effect.ensuring(planHiscoreChecks),
+      ),
     },
     {
       what: "Removing expired tokens",

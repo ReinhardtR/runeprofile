@@ -22,6 +22,7 @@ export const orMiss = Effect.catch((error: KvError) =>
 
 /** Takes a few milliseconds. Without the value, the database has the answer. */
 const READ_LIMIT = "2 seconds";
+const WRITE_LIMIT = "10 seconds";
 
 interface PutOptions {
   /** Kept forever without it. */
@@ -71,33 +72,37 @@ export class Kv extends Context.Service<
   }
 >()("runeprofile/Kv") {
   static readonly layer = (kv: KVNamespace) => {
-    const attempt = <A>(run: () => Promise<A>) =>
+    const attempt = <A>(run: () => Promise<A>, limit: Duration.Input) =>
       Effect.tryPromise({
         try: run,
         catch: (cause) => new KvError({ cause }),
-      });
-
-    const read = (key: string, { maxAge }: GetOptions = {}) =>
-      attempt(() =>
-        maxAge === undefined
-          ? kv.get(key)
-          : kv.get(key, { cacheTtl: Duration.toSeconds(maxAge) }),
-      ).pipe(
-        Effect.timeout(READ_LIMIT),
+      }).pipe(
+        Effect.timeout(limit),
         Effect.catchTag("TimeoutError", (cause) =>
           Effect.fail(new KvError({ cause })),
         ),
       );
 
+    const read = (key: string, { maxAge }: GetOptions = {}) =>
+      attempt(
+        () =>
+          maxAge === undefined
+            ? kv.get(key)
+            : kv.get(key, { cacheTtl: Duration.toSeconds(maxAge) }),
+        READ_LIMIT,
+      );
+
     const write = (key: string, text: string, { expiresIn }: PutOptions = {}) =>
-      attempt(() =>
-        kv.put(
-          key,
-          text,
-          expiresIn === undefined
-            ? undefined
-            : { expirationTtl: Duration.toSeconds(expiresIn) },
-        ),
+      attempt(
+        () =>
+          kv.put(
+            key,
+            text,
+            expiresIn === undefined
+              ? undefined
+              : { expirationTtl: Duration.toSeconds(expiresIn) },
+          ),
+        WRITE_LIMIT,
       );
 
     return Layer.succeed(Kv, {
@@ -129,7 +134,7 @@ export class Kv extends Context.Service<
         write(key, text),
       ),
       remove: Effect.fn("Kv.remove")((key: string) =>
-        attempt(() => kv.delete(key)),
+        attempt(() => kv.delete(key), WRITE_LIMIT),
       ),
       mark: Effect.fn("Kv.mark")(write),
       isMarked: Effect.fn("Kv.isMarked")((key: string) =>
