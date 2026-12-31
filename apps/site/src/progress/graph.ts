@@ -173,7 +173,7 @@ const Stats = (h: H, options: GraphOptions) => {
       );
 
   return h.dl
-    .class("mb-5 flex flex-wrap gap-x-8 gap-y-2.5")
+    .class("mb-5 grid grid-cols-2 gap-x-8 gap-y-2.5 sm:flex sm:flex-wrap")
     .children(
       isSkill && stat("Level", Levels(h, levelsIn(series, range))),
       isLog

@@ -22,7 +22,10 @@ export const FlushSection = <R = never>(
 ) =>
   h.section
     .class("min-w-0 rounded-box border bg-card p-1.5")
-    .children(Title(h, options).class("px-3 pb-2 pt-2.5"), options.children);
+    .children(
+      Title(h, options).class("px-2.5 pb-2 pt-2.5 sm:px-3.5 sm:pt-3.5"),
+      options.children,
+    );
 
 export const Section = <R = never>(
   h: H,
@@ -55,13 +58,15 @@ export const Empty = (h: H, text = "Nothing in these days.") =>
   h.p.class("text-sm text-muted-foreground").children(text);
 
 export const EmptyRows = (h: H, text: string) =>
-  h.p.class("px-3 pb-3 text-sm text-muted-foreground").children(text);
+  h.p
+    .class("px-2.5 pb-3 text-sm sm:px-3.5 text-muted-foreground")
+    .children(text);
 
 export const TWO_COLUMNS = "grid items-start gap-4 md:grid-cols-2";
 export const ROWS = {
   /** Fills the first column before the second. */
   class: "md:columns-2 md:gap-x-5",
-  buttonClass: "mx-3 mb-2 mt-1",
+  buttonClass: "mx-2.5 mb-2 mt-1 sm:mx-3.5",
 };
 export const LINES = { class: "grid gap-y-2", buttonClass: "mt-3" };
 
@@ -224,7 +229,7 @@ export const SeriesRow = (
     })
     .on("click", Message.PickedSeries({ id: series.id }))
     .class(
-      "grid w-full break-inside-avoid grid-cols-[24px_minmax(0,1fr)_18%_72px] items-center gap-x-3 rounded-control px-3 py-1.5 text-left text-sm -outline-offset-2 hover:bg-muted/50 aria-pressed:bg-picked sm:grid-cols-[24px_minmax(0,1fr)_30%_72px]",
+      "grid w-full break-inside-avoid grid-cols-[24px_minmax(0,1fr)_18%_72px] items-center gap-x-3 rounded-control px-2.5 py-1.5 text-left text-sm -outline-offset-2 hover:bg-muted/50 aria-pressed:bg-picked sm:grid-cols-[24px_minmax(0,1fr)_30%_72px] sm:px-3.5",
       options.class,
     )
     .children(
