@@ -10,6 +10,7 @@ import { CloseIcon, LoaderIcon, SearchIcon } from "../components/icons.ts";
 import { AppRoute } from "../routes.ts";
 import { BadgeImage, badgeSpace } from "../supporter/badge-image.ts";
 import { StyledName } from "../supporter/styled-name.ts";
+import { bestMatches } from "./best-matches.ts";
 import { HoldPage } from "./hold-page.ts";
 import { PlayerSearch, PlayerSearchMessage } from "./player-search.ts";
 import { SearchPlayers } from "./search-players.ts";
@@ -66,7 +67,10 @@ export const SearchDialog = Html.component({
       const players =
         query === ""
           ? []
-          : Option.getOrElse(AsyncResult.value(results), () => []);
+          : bestMatches(
+              Option.getOrElse(AsyncResult.value(results), () => []),
+              query,
+            );
       const isSearching = query !== "" && results.waiting;
 
       return Dialog(h, {
