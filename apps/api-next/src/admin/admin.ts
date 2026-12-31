@@ -41,7 +41,6 @@ import { ShareImages } from "../models/share-images.ts";
 import * as NamesSql from "../names/names-sql.ts";
 import { Names, isSameName } from "../names/names.ts";
 import * as Transactions from "../platform/transactions.ts";
-import * as PlayersSql from "../players/players-sql.ts";
 import { Players } from "../players/players.ts";
 import * as AdminSql from "./admin-sql.ts";
 
@@ -72,7 +71,9 @@ export class Admin extends Context.Service<
     readonly resendActivities: (
       resend: Resend,
     ) => Effect.Effect<ResendResult, AccountNotFound | NotDone>;
-    readonly banAccount: (ban: NewBan) => Effect.Effect<void, AccountNotFound>;
+    readonly banAccount: (
+      ban: NewBan,
+    ) => Effect.Effect<void, AccountNotFound | NotDone>;
     readonly updateAccount: (
       update: AccountUpdate,
     ) => Effect.Effect<void, AccountNotFound | NotDone>;
@@ -97,7 +98,6 @@ export class Admin extends Context.Service<
       const queries = yield* AdminSql.make;
       const discordQueries = yield* DiscordSql.make;
       const namesQueries = yield* NamesSql.make;
-      const playersQueries = yield* PlayersSql.make;
       const activityMessages = yield* ActivityMessages;
       const shareImages = yield* ShareImages;
       const playerPictures = yield* PlayerPictures;
@@ -224,15 +224,25 @@ export class Admin extends Context.Service<
         reason,
         note,
         deletesProfile,
+        expectsNoProfile = false,
       }: NewBan) {
         const refused = yield* queries.findRefusedName(accountId);
-        const shown = yield* bans.ban({
-          accountId,
-          reason,
-          note,
-          removesProfile: deletesProfile,
-          ...Option.getOrUndefined(refused),
-        });
+        const shown = yield* bans
+          .ban({
+            accountId,
+            reason,
+            note,
+            removesProfile: deletesProfile,
+            expectsNoProfile,
+            ...Option.getOrUndefined(refused),
+          })
+          .pipe(
+            Effect.catchTag("HasProfile", () =>
+              notDone(
+                "They got a real profile since you looked. Nothing was done. Look at it first.",
+              ),
+            ),
+          );
         yield* shareImages.purge(shown);
       });
 
@@ -242,9 +252,12 @@ export class Admin extends Context.Service<
       }: AccountUpdate) {
         const from = yield* transaction(
           Effect.gen(function* () {
-            const account = yield* playersQueries.lock(accountId);
-            if (Option.isNone(account)) return yield* new AccountNotFound();
-            const { username } = account.value;
+            const { username } = yield* players.lock(accountId).pipe(
+              // It would show their profile again, while they stay banned.
+              Effect.catchTag("Banned", () =>
+                notDone("They are banned, so their profile can't be changed."),
+              ),
+            );
             if (changes.username !== undefined) {
               const holder = yield* namesQueries.findHolder({
                 name: changes.username,

@@ -335,6 +335,21 @@ describe("a ban", () => {
     ),
   );
 
+  it.live("of someone we refused leaves a profile they got since", () =>
+    withAdmin(({ admin }) =>
+      Effect.gen(function* () {
+        const before = yield* everything;
+        assert.strictEqual(
+          yield* messageOf(
+            admin.banAccount({ ...ban, expectsNoProfile: true }),
+          ),
+          "They got a real profile since you looked. Nothing was done. Look at it first.",
+        );
+        assert.deepStrictEqual(yield* everything, before);
+      }),
+    ),
+  );
+
   it.live("needs a reason that we know", () =>
     withAdmin(({ admin }) =>
       Effect.gen(function* () {
@@ -420,6 +435,38 @@ describe("changing a player", () => {
             admin.updateAccount({ accountId: "nobody", changes: {} }),
           ),
           "Account not found.",
+        );
+        assert.deepStrictEqual(yield* everything, before);
+      }),
+    ),
+  );
+
+  it.live("takes a no-break space for a normal one", () =>
+    withAdmin(({ admin }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const username = "New\u00a0Name";
+        yield* Effect.promise(() => admin.updateAccount(update({ username })));
+        assert.deepStrictEqual(
+          yield* sql`select username from accounts where id = ${ALICE}`,
+          [{ username: "New Name" }],
+        );
+      }),
+    ),
+  );
+
+  it.live("does nothing while they are banned", () =>
+    withAdmin(({ admin }) =>
+      Effect.gen(function* () {
+        yield* insert("bans", {
+          accountId: ALICE,
+          username: "Alice",
+          reason: "abuse",
+        });
+        const before = yield* everything;
+        assert.strictEqual(
+          yield* messageOf(admin.updateAccount(update({ username: "New" }))),
+          "They are banned, so their profile can't be changed.",
         );
         assert.deepStrictEqual(yield* everything, before);
       }),
