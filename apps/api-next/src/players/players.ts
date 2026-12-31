@@ -1,5 +1,4 @@
 import { Array, Context, Effect, Layer, Option, Predicate } from "effect";
-import { SqlClient } from "effect/sql";
 
 import { AccountNotFound, Banned } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
@@ -11,6 +10,7 @@ import { ModelFiles } from "../models/model-files.ts";
 import * as Background from "../platform/background.ts";
 import { Bucket } from "../platform/bucket.ts";
 import { Kv } from "../platform/kv.ts";
+import * as Transactions from "../platform/transactions.ts";
 import { progressKey } from "../syncs/progress-cache.ts";
 import * as PlayersSql from "./players-sql.ts";
 
@@ -33,6 +33,11 @@ export class Players extends Context.Service<
     readonly lock: (
       id: AccountId,
     ) => Effect.Effect<LockedPlayer, Banned | AccountNotFound>;
+    /**
+     * For a transaction about someone who may have no profile yet, as there is
+     * nothing to lock then. Before `lock`.
+     */
+    readonly reserve: (id: AccountId) => Effect.Effect<void>;
     /** The ones we know the XP of. */
     readonly skills: (id: AccountId) => Effect.Effect<Progress["skills"]>;
     readonly setDefaultClogPage: (
@@ -46,7 +51,7 @@ export class Players extends Context.Service<
   static readonly layer = Layer.effect(
     Players,
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
+      const transaction = yield* Transactions.make;
       const queries = yield* PlayersSql.make;
       const modelFiles = yield* ModelFiles;
       const bucket = yield* Bucket;
@@ -82,20 +87,22 @@ export class Players extends Context.Service<
 
       const remove = Effect.fn("Players.remove")(function* (id: AccountId) {
         const background = yield* Background.Background;
-        const { username, images } = yield* Effect.gen(function* () {
-          const account = yield* queries.lock(id);
-          if (Option.isNone(account)) return yield* new AccountNotFound();
-          const page = yield* queries.findClanImages(id);
-          yield* queries.removeProgress(id);
-          yield* queries.remove(id);
-          return {
-            username: account.value.username,
-            images: Option.match(page, {
-              onNone: () => [],
-              onSome: ({ logo, banner }) => [logo, banner],
-            }).filter(Predicate.isNotNull),
-          };
-        }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
+        const { username, images } = yield* transaction(
+          Effect.gen(function* () {
+            const account = yield* queries.lock(id);
+            if (Option.isNone(account)) return yield* new AccountNotFound();
+            const page = yield* queries.findClanImages(id);
+            yield* queries.removeProgress(id);
+            yield* queries.remove(id);
+            return {
+              username: account.value.username,
+              images: Option.match(page, {
+                onNone: () => [],
+                onSome: ({ logo, banner }) => [logo, banner],
+              }).filter(Predicate.isNotNull),
+            };
+          }),
+        );
 
         yield* Effect.ignore(modelFiles.remove(username), {
           log: "Error",
@@ -117,7 +124,14 @@ export class Players extends Context.Service<
         );
       });
 
-      return Players.of({ get, lock, skills, setDefaultClogPage, remove });
+      return Players.of({
+        get,
+        lock,
+        reserve: queries.reserve,
+        skills,
+        setDefaultClogPage,
+        remove,
+      });
     }),
   );
 }

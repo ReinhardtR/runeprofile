@@ -2,10 +2,10 @@ import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { RaceLayer, syncOf } from "../testing/races.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { TestLayer, sync } from "../testing/world.ts";
 
-// The old code too. Whoever is gone gets a new `updated_at` as well, so for
+// Whoever is gone gets a new `updated_at` as well, so for
 // the next weeks they look like someone who still plays under that name.
 it.effect("gives a freed name to who still plays", () =>
   Effect.gen(function* () {
@@ -18,11 +18,11 @@ it.effect("gives a freed name to who still plays", () =>
       where username = 'Gone'
     `;
 
-    yield* syncOf({ id: accountIdOf("Wanted"), username: "Other" });
+    yield* sync({ id: accountIdOf("Wanted"), username: "Other" });
 
     assert.deepStrictEqual(
       yield* sql`select id from accounts where username = 'Wanted'`,
       [{ id: accountIdOf("Plays") }],
     );
-  }).pipe(Effect.provide(RaceLayer)),
+  }).pipe(Effect.provide(TestLayer)),
 );

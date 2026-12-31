@@ -291,8 +291,8 @@ describe("loot", () => {
   it("adds to items that are in the log", () => {
     const owned = { 1249: 1, 2366: 2 };
     assert.deepStrictEqual(goals({ 1249: 1, 2366: 3, 2577: 1 }, { owned }), [
-      { id: 1249, quantity: 2 },
-      { id: 2366, quantity: 5 },
+      { id: 1249, from: 1, to: 2 },
+      { id: 2366, from: 2, to: 5 },
     ]);
     assert.deepStrictEqual(goals({ 1249: 1 }, { owned: { 1249: 0 } }), []);
     assert.deepStrictEqual(goals({ 0: 1 }, { owned: { 0: 1 } }), []);
@@ -311,9 +311,9 @@ describe("loot", () => {
     assert.sameDeepMembers(
       [...goals(added, { owned })],
       [
-        { id: 1249, quantity: DEFAULT_COLLECTION_LOG_QUANTITY_CAP },
-        { id: 2366, quantity: DEFAULT_COLLECTION_LOG_QUANTITY_CAP + 50 },
-        { id: uncapped, quantity: MAX_COLLECTION_LOG_QUANTITY },
+        { id: 1249, from: 249, to: DEFAULT_COLLECTION_LOG_QUANTITY_CAP },
+        { id: 2366, from: 300, to: 300 },
+        { id: uncapped, from: 65_533, to: MAX_COLLECTION_LOG_QUANTITY },
       ],
     );
   });
@@ -324,7 +324,7 @@ describe("loot", () => {
     assert.deepStrictEqual(goals({ 1249: 0, 2366: -3 }, { owned }), []);
     assert.deepStrictEqual(goals({ 1249: 0.5 }, { owned }), []);
     assert.deepStrictEqual(goals({ [uncapped]: 999_999 }, { owned }), [
-      { id: uncapped, quantity: 1 + MAX_ADDED },
+      { id: uncapped, from: 1, to: 1 + MAX_ADDED },
     ]);
   });
 
@@ -337,7 +337,7 @@ describe("loot", () => {
   });
 
   it("changes nothing the second time", () => {
-    const goal = [{ id: 1249, quantity: 3 }];
+    const goal = [{ id: 1249, from: 2, to: 3 }];
     const saved = (quantity: number) => ({
       ...NO_PROGRESS,
       items: [{ id: 1249, quantity }],
@@ -349,6 +349,14 @@ describe("loot", () => {
     assert.deepStrictEqual(changesByLoot(saved(4), goal), []);
     assert.deepStrictEqual(changesByLoot(saved(0), goal), []);
     assert.deepStrictEqual(changesByLoot(NO_PROGRESS, goal), []);
+  });
+
+  it("is added to what a whole log took down in the meantime", () => {
+    const saved = { ...NO_PROGRESS, items: [{ id: 1249, quantity: 3 }] };
+    assert.deepStrictEqual(
+      changesByLoot(saved, [{ id: 1249, from: 50, to: 51 }]),
+      [{ id: 1249, from: 3, to: 4 }],
+    );
   });
 });
 

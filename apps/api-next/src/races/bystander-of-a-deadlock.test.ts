@@ -3,21 +3,21 @@ import { Effect, Exit, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { BossRecords } from "../boss-records/boss-records.ts";
-import { RaceLayer, makeSlow, sleep, syncOf } from "../testing/races.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf } from "../testing/rows.ts";
+import { TestLayer, makeSlow, sleep, sync } from "../testing/world.ts";
 
 // Two players who swap names wait for each other. Postgres ends whoever finds
-// that out first: here a report that only waited for one of them. Syncs try
-// again, reports of records, bans and deletes don't.
+// that out first: here a report that only waited for one of them. So
+// everything that waits for a player has to try again.
 it.effect("saves records while two players swap names", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const records = yield* BossRecords;
     const one = accountIdOf("one");
     const two = accountIdOf("two");
-    yield* syncOf({ id: one, username: "Foo" });
-    yield* syncOf({ id: two, username: "Bar" });
+    yield* sync({ id: one, username: "Foo" });
+    yield* sync({ id: two, username: "Bar" });
     // They asked for it at the same moment before, so now both wait.
     yield* sql`
       update accounts set pending_username
@@ -30,8 +30,8 @@ it.effect("saves records while two players swap names", () =>
     const swap = yield* Effect.forkChild(
       Effect.all(
         [
-          syncOf({ id: one, username: "Bar" }),
-          syncOf({ id: two, username: "Foo" }),
+          sync({ id: one, username: "Bar" }),
+          sync({ id: two, username: "Foo" }),
         ],
         { concurrency: "unbounded" },
       ),
@@ -50,5 +50,5 @@ it.effect("saves records while two players swap names", () =>
       from boss_records where account_id = ${one}
     `;
     assert.strictEqual(saved?.kills, 6);
-  }).pipe(Effect.provide(RaceLayer)),
+  }).pipe(Effect.provide(TestLayer)),
 );

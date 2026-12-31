@@ -160,7 +160,14 @@ export const changesIn = (
   },
 ): Changes => {
   const mayLower = { mayLower: resync.profile };
-  const varps = report.combatAchievementVarps;
+  // Each bit is a task, so an older report has some of the bits.
+  const varps = resync.profile
+    ? report.combatAchievementVarps
+    : Record.union(
+        report.combatAchievementVarps,
+        saved.combatAchievementVarps ?? {},
+        (reported, known) => reported | known,
+      );
   const tiers = report.combatAchievementTiers ?? {};
   const reportedTiers = diaryTierCounts(report.achievementDiaryTiers);
   return {
@@ -223,24 +230,35 @@ export const itemGoals = (
   added: Numbers,
   /** What the log itself says goes first. */
   items: Numbers,
-): ReadonlyArray<{ readonly id: number; readonly quantity: number }> =>
+): ReadonlyArray<Change> =>
   owned.flatMap(({ id, quantity }) => {
     const more = Math.min(Math.floor(added[id] ?? 0), MAX_ADDED);
     const cap = getCollectionLogQuantityCap(id);
     const canGrow = LOGGED_ITEMS.has(id) && quantity > 0 && cap > 1;
     return canGrow && more > 0 && items[id] === undefined
-      ? [{ id, quantity: Math.min(quantity + more, Math.max(quantity, cap)) }]
+      ? [
+          {
+            id,
+            from: quantity,
+            to: Math.min(quantity + more, Math.max(quantity, cap)),
+          },
+        ]
       : [];
   });
 
-/** Nothing for a goal that another sync reached already. */
+/**
+ * Nothing for a goal that another sync reached already. When a whole log took
+ * the item down in the meantime, the loot is added to that.
+ */
 export const changesByLoot = (
   saved: Progress,
-  goals: ReturnType<typeof itemGoals>,
+  goals: ReadonlyArray<Change>,
 ): ReadonlyArray<Change> => {
-  const quantities = new Map(goals.map(({ id, quantity }) => [id, quantity]));
+  const goalOf = new Map(goals.map((goal) => [goal.id, goal]));
   return saved.items.flatMap(({ id, quantity: from }) => {
-    const to = quantities.get(id) ?? 0;
+    const goal = goalOf.get(id);
+    if (goal === undefined) return [];
+    const to = goal.to - Math.max(goal.from - from, 0);
     return from > 0 && to > from ? [{ id, from, to }] : [];
   });
 };

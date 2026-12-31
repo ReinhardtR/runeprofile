@@ -7,7 +7,6 @@ import {
   Layer,
   Option,
 } from "effect";
-import { SqlClient } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
@@ -19,6 +18,7 @@ import {
 
 import { ModelFiles } from "../models/model-files.ts";
 import { Kv } from "../platform/kv.ts";
+import * as Transactions from "../platform/transactions.ts";
 import { progressKey } from "../syncs/progress-cache.ts";
 import { type Claimant, NameProof } from "./name-proof.ts";
 import * as NamesSql from "./names-sql.ts";
@@ -84,7 +84,7 @@ export class Names extends Context.Service<
   static readonly layer = Layer.effect(
     Names,
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
+      const transaction = yield* Transactions.make;
       const queries = yield* NamesSql.make;
       const modelFiles = yield* ModelFiles;
       const kv = yield* Kv;
@@ -238,19 +238,21 @@ export class Names extends Context.Service<
         evictable?: Holder,
       ) {
         const { id, username, pendingUsername } = claim;
-        const settled = yield* Effect.gen(function* () {
-          const isStillThere = yield* queries.lockClaim(claim);
-          if (Option.isNone(isStillThere)) return null;
-          const resolution = yield* resolve({
-            id,
-            current: username,
-            reported: pendingUsername,
-            ...(evictable && { evictable }),
-          });
-          if (resolution.pendingUsername !== null) return null;
-          yield* queries.givePending(id);
-          return resolution;
-        }).pipe(sql.withTransaction, Effect.orDie);
+        const settled = yield* transaction(
+          Effect.gen(function* () {
+            const isStillThere = yield* queries.lockClaim(claim);
+            if (Option.isNone(isStillThere)) return null;
+            const resolution = yield* resolve({
+              id,
+              current: username,
+              reported: pendingUsername,
+              ...(evictable && { evictable }),
+            });
+            if (resolution.pendingUsername !== null) return null;
+            yield* queries.givePending(id);
+            return resolution;
+          }),
+        );
         if (settled === null) return false;
         yield* finish([
           ...settled.moves,

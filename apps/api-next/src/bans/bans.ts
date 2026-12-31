@@ -1,5 +1,4 @@
 import { Context, Effect, Layer, Option } from "effect";
-import { SqlClient } from "effect/sql";
 
 import { AccountNotFound } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
@@ -12,6 +11,7 @@ import {
 import { ModelFiles } from "../models/model-files.ts";
 import { Names } from "../names/names.ts";
 import { Kv } from "../platform/kv.ts";
+import * as Transactions from "../platform/transactions.ts";
 import * as PlayersSql from "../players/players-sql.ts";
 import { Players } from "../players/players.ts";
 import { progressKey } from "../syncs/progress-cache.ts";
@@ -43,7 +43,7 @@ export class Bans extends Context.Service<
   static readonly layer = Layer.effect(
     Bans,
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
+      const transaction = yield* Transactions.make;
       const queries = yield* BansSql.make;
       const playersQueries = yield* PlayersSql.make;
       const players = yield* Players;
@@ -78,32 +78,35 @@ export class Bans extends Context.Service<
         removesProfile,
         username: given,
       }: Ban) {
-        const { shown, name } = yield* Effect.gen(function* () {
-          // Waits for a sync, which would bring the name back otherwise.
-          const account = Option.getOrNull(
-            yield* playersQueries.lock(accountId),
-          );
-          const shown = account?.username ?? null;
-          // Someone who waits for their name, or is hidden already, has one
-          // that we made up.
-          const name =
-            account && isPlaceholderUsername(account.username)
-              ? (account.pendingUsername ??
-                account.reportedName ??
-                account.username)
-              : (shown ?? given);
-          if (name === undefined) return yield* new AccountNotFound();
-          yield* queries.save({
-            accountId,
-            username: name,
-            reason,
-            note,
-            isAutomatic,
-          });
-          yield* queries.forgetRefusal(accountId);
-          if (shown !== null) yield* hideProfile(accountId, shown);
-          return { shown, name };
-        }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
+        const { shown, name } = yield* transaction(
+          Effect.gen(function* () {
+            yield* playersQueries.reserve(accountId);
+            // Waits for a sync, which would bring the name back otherwise.
+            const account = Option.getOrNull(
+              yield* playersQueries.lockWithAllTheirs(accountId),
+            );
+            const shown = account?.username ?? null;
+            // Someone who waits for their name, or is hidden already, has one
+            // that we made up.
+            const name =
+              account && isPlaceholderUsername(account.username)
+                ? (account.pendingUsername ??
+                  account.reportedName ??
+                  account.username)
+                : (shown ?? given);
+            if (name === undefined) return yield* new AccountNotFound();
+            yield* queries.save({
+              accountId,
+              username: name,
+              reason,
+              note,
+              isAutomatic,
+            });
+            yield* queries.forgetRefusal(accountId);
+            if (shown !== null) yield* hideProfile(accountId, shown);
+            return { shown, name };
+          }),
+        );
 
         if (shown === null) return name;
         yield* Effect.ignore(kv.remove(progressKey(accountId)), {

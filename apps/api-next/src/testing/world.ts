@@ -1,6 +1,7 @@
 import { Clock, ConfigProvider, Context, Effect, Layer, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import { type HttpBody, HttpClient, HttpClientResponse } from "effect/http";
+import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import { Sync } from "@runeprofile/contract/site/plugin";
@@ -176,3 +177,19 @@ export const sync = Effect.fnUntraced(function* (body: Body = {}) {
   const { answer } = yield* asRequest(syncs.sync(reportOf(payload)));
   return answer;
 });
+
+/** Every row saved in the table takes half a second, inside the transaction. */
+export const makeSlow = Effect.fnUntraced(function* (table: string) {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`
+    create or replace function slow() returns trigger language plpgsql
+    as $$ begin perform pg_sleep(0.5); return new; end $$
+  `;
+  yield* sql`
+    create trigger slow before insert on ${sql(table)}
+    for each row execute function slow()
+  `;
+});
+
+/** Waits for real: what runs at the same time gets this far first. */
+export const sleep = (ms: number) => TestClock.withLive(Effect.sleep(ms));

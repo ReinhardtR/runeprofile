@@ -3,11 +3,11 @@ import { Effect, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { Bans } from "../bans/bans.ts";
-import { RaceLayer, makeSlow, sleep, syncOf } from "../testing/races.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf } from "../testing/rows.ts";
+import { TestLayer, makeSlow, sleep, sync } from "../testing/world.ts";
 
-// The old code too. There is no row to wait for yet, so the ban finds no
+// There is no row to wait for yet, so the ban finds no
 // profile, and the sync no ban.
 it.effect("removes a profile that is made during the ban", () =>
   Effect.gen(function* () {
@@ -17,7 +17,7 @@ it.effect("removes a profile that is made during the ban", () =>
     yield* makeSlow("player_skills");
 
     const firstSync = yield* Effect.forkChild(
-      Effect.exit(syncOf({ id: accountId, username: "Example" })),
+      Effect.exit(sync({ id: accountId, username: "Example" })),
     );
     yield* sleep(300);
     yield* asRequest(
@@ -32,5 +32,5 @@ it.effect("removes a profile that is made during the ban", () =>
 
     assert.lengthOf(yield* sql`select from bans`, 1);
     assert.deepStrictEqual(yield* sql`select username from accounts`, []);
-  }).pipe(Effect.provide(RaceLayer)),
+  }).pipe(Effect.provide(TestLayer)),
 );

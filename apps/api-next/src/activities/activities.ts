@@ -1,5 +1,4 @@
 import { Array, Context, Effect, Layer, Option } from "effect";
-import { SqlClient } from "effect/sql";
 
 import {
   type AccountNotFound,
@@ -11,6 +10,7 @@ import type { Activity } from "@runeprofile/domain/activity";
 
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { Background } from "../platform/background.ts";
+import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import * as ActivitiesSql from "./activities-sql.ts";
 
@@ -38,7 +38,7 @@ export class Activities extends Context.Service<
   static readonly layer = Layer.effect(
     Activities,
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
+      const transaction = yield* Transactions.make;
       const queries = yield* ActivitiesSql.make;
       const players = yield* Players;
       const activityMessages = yield* ActivityMessages;
@@ -72,17 +72,22 @@ export class Activities extends Context.Service<
         accountId: AccountId,
         activities: ReadonlyArray<Activity>,
       ) {
-        const player = yield* players.get(accountId);
-        if (activities.length === 0) return;
-        const { clanName } = player;
-        yield* add({ accountId, clanName, activities }).pipe(
-          sql.withTransaction,
-          Effect.orDie,
+        const { username, accountType, clanName } = yield* transaction(
+          Effect.tap(players.lock(accountId), ({ clanName }) =>
+            add({ accountId, clanName, activities }),
+          ),
         );
+        if (activities.length === 0) return;
         const background = yield* Background;
         yield* background.run(
           "Posting activities",
-          activityMessages.post({ accountId, ...player, activities }),
+          activityMessages.post({
+            accountId,
+            username,
+            accountType,
+            clanName,
+            activities,
+          }),
         );
       });
 

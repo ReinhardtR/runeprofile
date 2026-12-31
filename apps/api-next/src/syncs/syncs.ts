@@ -1,5 +1,4 @@
 import {
-  type Cause,
   Context,
   DateTime,
   Effect,
@@ -8,7 +7,6 @@ import {
   Record,
   Schema,
 } from "effect";
-import { SqlClient, SqlError } from "effect/sql";
 
 import type {
   Banned,
@@ -48,6 +46,7 @@ import { ModelFiles } from "../models/model-files.ts";
 import { Names, isSameName } from "../names/names.ts";
 import { Background } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
+import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import { CachedProgress, progressKey } from "./progress-cache.ts";
 import type { PlayerReport } from "./report.ts";
@@ -71,17 +70,6 @@ const Discrepancy = Schema.Struct({
   storedItemCount: Schema.Finite,
 });
 
-const LOST_RACES = new Set(["UniqueViolation", "DeadlockError"]);
-
-/** Someone else took the name, or moved the same players, a moment before. */
-const isLostRace = (cause: Cause.Cause<unknown>) =>
-  cause.reasons.some(
-    (reason) =>
-      reason._tag === "Die" &&
-      SqlError.isSqlError(reason.defect) &&
-      LOST_RACES.has(reason.defect.reason._tag),
-  );
-
 /** What the plugin sends about a player, now and then while they play. */
 export class Syncs extends Context.Service<
   Syncs,
@@ -97,7 +85,7 @@ export class Syncs extends Context.Service<
   static readonly layer = Layer.effect(
     Syncs,
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
+      const transaction = yield* Transactions.make;
       const queries = yield* SyncsSql.make;
       const players = yield* Players;
       const names = yield* Names;
@@ -116,6 +104,7 @@ export class Syncs extends Context.Service<
         accountType,
       }: PlayerReport) {
         const username = yield* Effect.sync(placeholderUsername);
+        yield* players.reserve(id);
         const created = yield* queries.create({ id, username, accountType });
         yield* fakeProfiles.forget(id);
         return Option.isSome(created);
@@ -292,13 +281,8 @@ export class Syncs extends Context.Service<
         const goals = Record.isEmptyReadonlyRecord(itemDeltas)
           ? []
           : itemGoals(yield* queries.findItems(id), itemDeltas, report.items);
-        const trySaving = (options: { readonly mayCreate: boolean }) => {
-          const saving = saveReport(report, cached, goals, options).pipe(
-            sql.withTransaction,
-            Effect.catchTag("SqlError", Effect.die),
-          );
-          return Effect.catchCauseIf(saving, isLostRace, () => saving);
-        };
+        const trySaving = (options: { readonly mayCreate: boolean }) =>
+          transaction(saveReport(report, cached, goals, options));
 
         const saved = yield* Effect.catchTag(
           trySaving({ mayCreate: false }),

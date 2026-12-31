@@ -137,6 +137,8 @@ export const make = Effect.gen(function* () {
         from (
           select id, username from accounts
           where lower(pending_username) = ${name.toLowerCase()}
+          -- Who still plays goes first.
+          order by updated_at desc
           limit 1
           for no key update
         ) as waiting

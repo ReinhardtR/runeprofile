@@ -51,12 +51,12 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** For a transaction. Others that change this player wait for the end of it. */
-  const lock = flow(
-    SqlSchema.findOneOption({
-      Request: AccountId,
-      Result: LockedRow,
-      execute: (id) => sql`
+  const lockWith = (strength: "no key update" | "update") =>
+    flow(
+      SqlSchema.findOneOption({
+        Request: AccountId,
+        Result: LockedRow,
+        execute: (id) => sql`
         select
           username,
           account_type,
@@ -69,8 +69,23 @@ export const make = Effect.gen(function* () {
           coalesce(totals_day, updated_at::date)::text as totals_day,
           updated_at
         from accounts where id = ${id}
-        for no key update
+        for ${sql.literal(strength)}
       `,
+      }),
+      Effect.orDie,
+    );
+
+  /** For a transaction. Others that change this player wait for the end of it. */
+  const lock = lockWith("no key update");
+
+  /** Who saves a session or anything else of theirs waits too. */
+  const lockWithAllTheirs = lockWith("update");
+
+  const reserve = flow(
+    SqlSchema.void({
+      Request: AccountId,
+      execute: (id) =>
+        sql`select pg_advisory_xact_lock(hashtextextended(${id}, 0))`,
     }),
     Effect.orDie,
   );
@@ -152,6 +167,8 @@ export const make = Effect.gen(function* () {
   return {
     find,
     lock,
+    lockWithAllTheirs,
+    reserve,
     findStanding,
     findXp,
     setDefaultClogPage,

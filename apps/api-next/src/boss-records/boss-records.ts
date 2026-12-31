@@ -1,5 +1,4 @@
 import { Context, Effect, Layer, Option, Schedule } from "effect";
-import { SqlClient } from "effect/sql";
 
 import type {
   AccountNotFound,
@@ -24,6 +23,7 @@ import { Hiscores } from "../hiscores/hiscores.ts";
 import { History, currentDay } from "../history/history.ts";
 import { Background } from "../platform/background.ts";
 import { Kv } from "../platform/kv.ts";
+import * as Transactions from "../platform/transactions.ts";
 import { type LockedPlayer, Players } from "../players/players.ts";
 import * as BossRecordsSql from "./boss-records-sql.ts";
 
@@ -74,7 +74,7 @@ export class BossRecords extends Context.Service<
   static readonly layer = Layer.effect(
     BossRecords,
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
+      const transaction = yield* Transactions.make;
       const queries = yield* BossRecordsSql.make;
       const players = yield* Players;
       const activities = yield* Activities;
@@ -109,18 +109,20 @@ export class BossRecords extends Context.Service<
         id: AccountId,
         reported: Reported,
       ) {
-        const { player, milestones } = yield* Effect.gen(function* () {
-          const player = yield* players.lock(id);
-          yield* history.closeLastDay(
-            player,
-            yield* currentDay,
-            players.skills(id),
-          );
-          const { milestones } = yield* add(player, reported, {
-            isResync: false,
-          });
-          return { player, milestones };
-        }).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die));
+        const { player, milestones } = yield* transaction(
+          Effect.gen(function* () {
+            const player = yield* players.lock(id);
+            yield* history.closeLastDay(
+              player,
+              yield* currentDay,
+              players.skills(id),
+            );
+            const { milestones } = yield* add(player, reported, {
+              isResync: false,
+            });
+            return { player, milestones };
+          }),
+        );
 
         if (milestones.length === 0) return;
         const background = yield* Background;
@@ -182,11 +184,9 @@ export class BossRecords extends Context.Service<
         }
         // Someone else can have the name, or they are behind.
         if (!isOnHiscores(entry.value, player.skills)) return [];
-        return yield* raiseKillCounts(
-          player.id,
-          getHiscoreBossKillCounts(entry.value),
+        return yield* transaction(
+          raiseKillCounts(player.id, getHiscoreBossKillCounts(entry.value)),
         ).pipe(
-          sql.withTransaction,
           // They can be gone by now.
           Effect.catchTag("AccountNotFound", () => Effect.succeed([])),
         );
