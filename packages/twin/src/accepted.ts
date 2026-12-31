@@ -53,6 +53,16 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     path: /^GET \/metrics\/example-clan$/,
     what: /^body\.clan\.(nextCursor|prevCursor|hasMore|hasPrev): .* -> nothing/,
   },
+  {
+    reason: "Players have small pictures",
+    path: /^GET \/profiles\/models\/[^/]+\/(face|portrait)\b/,
+    what: /^(status: 404 -> |header\.|body)/,
+  },
+  {
+    reason: "Players have small pictures",
+    path: /^(GET|POST) \/profiles\/models\b/,
+    what: /^(file: extra "player-pictures\/|errors in the log: 0 -> [12] .*A model can't be drawn)/,
+  },
 
   {
     reason: "Refusing somebody isn't logged as an error",

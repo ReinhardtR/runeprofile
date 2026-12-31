@@ -21,5 +21,6 @@ export const make = (settings: object) => {
     forRequest: ({ headers }: Pick<Request, "headers">) =>
       forRun({ ray: headers.get("cf-ray") }),
     forCron: (cron: string) => forRun({ cron }),
+    forAdmin: forRun({ caller: "admin" }),
   };
 };

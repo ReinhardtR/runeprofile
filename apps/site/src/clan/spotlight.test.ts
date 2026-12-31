@@ -39,6 +39,9 @@ describe("the spotlight of a clan", () => {
       scene
         .expect(HtmlLocator.role("button", { name: "Show Example, Owner" }))
         .toExist();
+      scene
+        .expect(Locator.attr("src", "/api/profiles/models/Example/face"))
+        .toBeAbsent();
     }),
   );
 

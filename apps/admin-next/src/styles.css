@@ -1,0 +1,6 @@
+@import "@runeprofile/ui/theme.css";
+
+/* Or the page moves when a dialog takes the scrollbar away. */
+html {
+  scrollbar-gutter: stable;
+}

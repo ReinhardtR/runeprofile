@@ -1,0 +1,38 @@
+{
+  "name": "@runeprofile/admin-next",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:built": "vite build && vitest run --config vitest.built.config.ts"
+  },
+  "dependencies": {
+    "@effect/sql-pg": "catalog:",
+    "@runeprofile/contract": "workspace:*",
+    "@runeprofile/database": "workspace:*",
+    "@runeprofile/domain": "workspace:*",
+    "@runeprofile/model-renderer": "workspace:*",
+    "@runeprofile/runescape": "workspace:*",
+    "@runeprofile/ui": "workspace:*",
+    "effect": "catalog:",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.46.0",
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@runeprofile/api-next": "workspace:*",
+    "@tailwindcss/vite": "^4.0.9",
+    "@types/three": "^0.174.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "miniflare": "5.20261103.0-beta",
+    "tailwindcss": "^4.0.9",
+    "vite": "^8.1.7",
+    "vitest": "catalog:",
+    "wrangler": "^4.113.0"
+  }
+}

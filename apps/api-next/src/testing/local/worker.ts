@@ -4,15 +4,25 @@ import { Effect } from "effect";
 import * as App from "../../app.ts";
 import { hiscoresOf, idOf, makeUpPlayers } from "./players.ts";
 
+/** Who plays with the name that they wait for in the admin. */
+const PLAYS_AS: Readonly<Record<string, string>> = {
+  "Ex Free": "Ex Ultimate",
+  "Ex New": "Ex Maxed",
+};
+
 /** Nothing that the API asks leaves this computer. */
 globalThis.fetch = (input, init) => {
   const { hostname, searchParams } = new URL(new Request(input, init).url);
   const isHiscores = hostname.endsWith("runescape.com");
-  const entry = isHiscores && hiscoresOf(searchParams.get("player") ?? "");
+  const name = searchParams.get("player") ?? "";
+  const entry = isHiscores && hiscoresOf(PLAYS_AS[name] ?? name);
   return Promise.resolve(
     entry ? Response.json(entry) : new Response(null, { status: 404 }),
   );
 };
+
+/** For the admin's `pnpm dev`. */
+export { AdminRpc } from "../../main.ts";
 
 const app = App.make(env);
 

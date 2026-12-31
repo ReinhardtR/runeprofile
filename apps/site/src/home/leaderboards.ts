@@ -74,9 +74,7 @@ const Frame = <M>(h: Html.H<M>, spot: Spot, username: string | null) => {
       }),
       h.div
         .class("absolute inset-0", !username && "opacity-60 brightness-0")
-        .children(
-          PlayerPortrait(h, { username, yaw, cropTop: 0.5, headroomTop: 0.1 }),
-        ),
+        .children(PlayerPortrait(h, { username, yaw })),
     );
 };
 

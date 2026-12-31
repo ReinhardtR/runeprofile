@@ -24,6 +24,9 @@ import { type Claimant, NameProof } from "./name-proof.ts";
 import * as NamesSql from "./names-sql.ts";
 import type { Holder, Move, NameClaim } from "./names-sql.ts";
 
+/** Someone as they were when we decided about their name. */
+type Seen = Pick<Holder, "id" | "updatedAt">;
+
 export const isSameName = (a: string, b: string) =>
   a.toLowerCase() === b.toLowerCase();
 
@@ -48,8 +51,8 @@ interface ReportedName {
   readonly id: AccountId;
   readonly current: string;
   readonly reported: string;
-  /** Someone we have proof against, as they were at the time. */
-  readonly evictable?: Holder;
+  /** Someone who may lose their name, by proof or because we decided so. */
+  readonly evictable?: Seen;
 }
 
 /**
@@ -80,6 +83,14 @@ export class Names extends Context.Service<
       claimant: Claimant,
       holder: Holder,
     ) => Effect.Effect<void>;
+    /**
+     * Because we decided so ourselves, also when the other one still plays.
+     * Says if they got it: not when something changed since we looked.
+     */
+    readonly give: (
+      claim: NameClaim,
+      holder: Seen | null,
+    ) => Effect.Effect<boolean>;
     readonly sweepStaleClaims: Effect.Effect<void>;
   }
 >()("runeprofile/Names") {
@@ -100,21 +111,21 @@ export class Names extends Context.Service<
         return Duration.toDays(idle) >= STALE_HOLDER_DAYS;
       });
 
+      const isSeen = (holder: Holder, seen: Seen | undefined) =>
+        holder.id === seen?.id && holder.updatedAt === seen.updatedAt;
+
       /** Everyone who has to move for a name, the one who has it first. */
       const findChain = Effect.fnUntraced(function* (
         first: Holder,
         current: string,
-        evictable: Holder | undefined,
+        evictable: Seen | undefined,
       ) {
         const chain: Array.NonEmptyArray<Holder> = [first];
         while (chain.length <= MAX_CHAIN) {
           const last = Array.lastNonEmpty(chain);
           const wanted = last.pendingUsername;
           if (wanted === null) {
-            const isProven =
-              last.id === evictable?.id &&
-              last.updatedAt === evictable.updatedAt;
-            return isProven || (yield* isStale(last))
+            return isSeen(last, evictable) || (yield* isStale(last))
               ? { chain, evicted: last, isCircle: false }
               : null;
           }
@@ -162,7 +173,12 @@ export class Names extends Context.Service<
           pendingUsername: reported,
           holder: holder.value.pendingUsername === null ? holder.value : null,
         };
-        const found = yield* findChain(holder.value, current, evictable);
+        const found =
+          (yield* findChain(holder.value, current, evictable)) ??
+          // They wait for a name themselves, that isn't coming.
+          (isSeen(holder.value, evictable)
+            ? { chain: [holder.value], evicted: holder.value, isCircle: false }
+            : null);
         if (found === null) return parked;
         const { chain, evicted, isCircle } = found;
         const locked = yield* queries.lockUnchanged(chain);
@@ -181,7 +197,7 @@ export class Names extends Context.Service<
         for (const { id, username: from, pendingUsername: to } of Array.reverse(
           chain,
         )) {
-          if (to === null) continue;
+          if (to === null || id === evicted?.id) continue;
           yield* queries.givePending(id);
           moves.push({ id, from, to });
         }
@@ -237,7 +253,7 @@ export class Names extends Context.Service<
       /** As if they synced again. Says if they got the name. */
       const settleClaim = Effect.fn("Names.settleClaim")(function* (
         claim: NameClaim,
-        evictable?: Holder,
+        evictable?: Seen,
       ) {
         const { id, username, pendingUsername } = claim;
         const settled = yield* transaction(
@@ -292,6 +308,7 @@ export class Names extends Context.Service<
         moveFiles,
         grantFreed,
         takeWithProof,
+        give: (claim, holder) => settleClaim(claim, holder ?? undefined),
         sweepStaleClaims,
       });
     }),

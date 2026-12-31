@@ -16,6 +16,12 @@ const EDGES = [
 const BLOCKED_STORAGE =
   "A browser can block or fill it up, and then this throws. Only src/browser/storage.ts may touch it.";
 
+const LAYER_STORAGE = {
+  object: "KeyValueStore",
+  property: "layerStorage",
+  message: BLOCKED_STORAGE,
+};
+
 const SHARED_WORK =
   "On Cloudflare a request can't wait for what another one started. Fine in what only the browser runs.";
 
@@ -94,7 +100,11 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/site/src/**"],
+      files: [
+        "apps/site/src/**",
+        "apps/admin-next/src/**",
+        "packages/ui/src/**",
+      ],
       rules: {
         "runeprofile/definitions-at-module-level": "error",
         "runeprofile/keyed-child-in-list": "error",
@@ -119,11 +129,17 @@ export default defineConfig({
         ],
         "eslint/no-restricted-properties": [
           "error",
-          {
-            object: "KeyValueStore",
-            property: "layerStorage",
-            message: BLOCKED_STORAGE,
-          },
+          LAYER_STORAGE,
+          ...SHARES_WORK,
+        ],
+      },
+    },
+    {
+      files: ["apps/site/src/**"],
+      rules: {
+        "eslint/no-restricted-properties": [
+          "error",
+          LAYER_STORAGE,
           {
             object: "Component",
             property: "lazy",

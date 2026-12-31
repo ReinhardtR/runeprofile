@@ -17,6 +17,7 @@ import { Hiscores } from "./hiscores/hiscores.ts";
 import { History } from "./history/history.ts";
 import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
 import { Models } from "./models/models.ts";
+import { PlayerPictures } from "./models/player-pictures.ts";
 import { ShareImages } from "./models/share-images.ts";
 import { NameProof } from "./names/name-proof.ts";
 import { Names } from "./names/names.ts";
@@ -48,6 +49,7 @@ const Sync = Layer.mergeAll(Syncs.layer, HiscoreChecks.layer).pipe(
 /** Everything but what tests replace. */
 export const Services = Layer.mergeAll(
   Profiles.layer,
+  PlayerPictures.layer,
   Groups.layer,
   Clans.layer,
   ClanMoments.layer,

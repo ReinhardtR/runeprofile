@@ -249,6 +249,7 @@ const Outside = Layer.unwrap(
           Effect.suspend(() => world.whilePosting).pipe(
             Effect.andThen(Effect.sync(() => void world.posted.push(news))),
           ),
+        postAgain: () => Effect.die("Only the admin does this"),
       }),
       Digest.layerWebCrypto,
       Mac.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto)),

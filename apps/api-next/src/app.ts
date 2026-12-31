@@ -16,6 +16,8 @@ import type { SqlClient } from "effect/sql";
 
 import { RequestDatabase } from "@runeprofile/database";
 
+import * as AdminCalls from "./admin/admin-calls.ts";
+import { Admin } from "./admin/admin.ts";
 import { ClanImagesHttp } from "./clans/clan-images-http.ts";
 import { ClansHttp } from "./clans/clans-http.ts";
 import { PublicClansHttp } from "./clans/public-clans-http.ts";
@@ -100,7 +102,8 @@ const PublicRoutes = HttpApiBuilder.layer(PublicApi, {
   ]),
 );
 
-const AllServices = Services.pipe(
+const AllServices = Admin.layer.pipe(
+  Layer.provideMerge(Services),
   Layer.provideMerge(
     ActivityMessages.layer.pipe(
       Layer.provideMerge([Cards.layer, DiscordMessages.layer]),
@@ -217,7 +220,18 @@ export const make = (env: Env, jobs: Jobs<AppServices> = JOBS) => {
     ).pipe(Effect.ensuring(end), Effect.provide(context));
   });
 
+  const runForAdmin = Effect.fnUntraced(function* <A, E>(
+    call: Effect.Effect<A, E, Admin>,
+  ) {
+    const { context, end } = yield* begin(logs.forAdmin);
+    return yield* call.pipe(Effect.ensuring(end), Effect.provide(context));
+  });
+
   return {
+    /** For the admin app, which is another worker. */
+    admin: AdminCalls.make((call) =>
+      runtime.runPromise(runForAdmin(call), { scheduler }),
+    ),
     fetch: async (request: IncomingRequest, work: Work) => {
       const served = Effect.runPromise(serve(request), { scheduler });
       // From the start, or Cloudflare stops halfway when the visitor leaves.
