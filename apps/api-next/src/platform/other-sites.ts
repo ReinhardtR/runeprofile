@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Context, type Duration, Effect, Layer, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
 /** For whatever went wrong: down, slow, or an answer that makes no sense. */
@@ -8,6 +8,10 @@ export class SiteUnavailable extends Schema.TaggedError<SiteUnavailable>()(
 ) {}
 
 const TIME_LIMIT = "4 seconds";
+
+interface GetOptions {
+  readonly timeLimit: Duration.Input;
+}
 
 /** Requests share the answers, so looking up a name often can't flood a site. */
 const requestInit: RequestInit = {
@@ -30,6 +34,7 @@ export class OtherSites extends Context.Service<
     readonly get: <A, I>(
       url: string,
       schema: Schema.Codec<A, I>,
+      options?: GetOptions,
     ) => Effect.Effect<Option.Option<A>, SiteUnavailable>;
   }
 >()("runeprofile/OtherSites") {
@@ -39,7 +44,11 @@ export class OtherSites extends Context.Service<
       const httpClient = yield* HttpClient.HttpClient;
       return OtherSites.of({
         get: Effect.fn("OtherSites.get")(
-          <A, I>(url: string, schema: Schema.Codec<A, I>) =>
+          <A, I>(
+            url: string,
+            schema: Schema.Codec<A, I>,
+            { timeLimit }: GetOptions = { timeLimit: TIME_LIMIT },
+          ) =>
             httpClient.get(url, { headers }).pipe(
               Effect.flatMap((response) =>
                 response.status === 404
@@ -49,7 +58,7 @@ export class OtherSites extends Context.Service<
                       Effect.asSome,
                     ),
               ),
-              Effect.timeout(TIME_LIMIT),
+              Effect.timeout(timeLimit),
               Effect.mapError((cause) => new SiteUnavailable({ cause })),
               Effect.provideService(FetchHttpClient.RequestInit, requestInit),
             ),

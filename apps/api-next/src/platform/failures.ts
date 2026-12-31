@@ -4,6 +4,7 @@ import {
   Duration,
   Effect,
   Predicate,
+  Ref,
   Schema,
   SchemaIssue,
   type Types,
@@ -14,6 +15,7 @@ import { type HttpApiEndpoint, HttpApiError } from "effect/http-api";
 import { TimeLimit } from "@runeprofile/contract/time-limit";
 
 import { addToLog } from "./request-log.ts";
+import { OnSaving } from "./transactions.ts";
 
 const Issue = Schema.Struct({
   code: Schema.String,
@@ -95,7 +97,10 @@ const isInvalidAnswer = ({ kind }: HttpApiError.HttpApiSchemaError) =>
 export const answerFailures =
   <Invalid, Unexpected>(answers: {
     readonly invalid: (issues: Issues) => Invalid;
-    readonly unexpected: () => Unexpected;
+    /** Something can be saved, also when we never heard that it was. */
+    readonly unexpected: (options: {
+      readonly mayBeSaved: boolean;
+    }) => Unexpected;
   }) =>
   <R>(
     answer: Effect.Effect<
@@ -111,8 +116,10 @@ export const answerFailures =
         route: endpoint.path,
         path: loggablePath(originalUrl, endpoint.path),
       });
+      const mayBeSaved = yield* Ref.make(false);
       const duration = Context.get(endpoint.annotations, TimeLimit);
       return yield* answer.pipe(
+        Effect.provideService(OnSaving, Ref.set(mayBeSaved, true)),
         Effect.timeoutOrElse({
           duration,
           orElse: () =>
@@ -132,7 +139,9 @@ export const answerFailures =
           Effect.gen(function* () {
             yield* Effect.logError("Answering failed", cause);
             yield* addToLog({ error_message: Cause.pretty(cause) });
-            return yield* Effect.fail(answers.unexpected());
+            return yield* Effect.fail(
+              answers.unexpected({ mayBeSaved: yield* Ref.get(mayBeSaved) }),
+            );
           }),
         ),
       );

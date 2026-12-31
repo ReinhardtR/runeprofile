@@ -38,7 +38,7 @@ export interface Happened {
   readonly changes: ReadonlyArray<Change>;
   readonly notes: ReadonlyArray<Note>;
   readonly calls: ReadonlyArray<Sites.Call>;
-  /** How long the answers took, without the work after them. */
+  /** How long the answers took, without the work after them. For a cron all of it. */
   readonly milliseconds: number;
   /** Where the next step goes on counting. */
   readonly ids: number;

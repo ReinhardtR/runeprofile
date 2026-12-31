@@ -2,6 +2,7 @@ import { Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { AccountId } from "@runeprofile/domain/account";
+import { Activity } from "@runeprofile/domain/activity";
 import { KillReport } from "@runeprofile/domain/boss-progress";
 
 const Ids = Schema.Array(Schema.String);
@@ -82,19 +83,15 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Gives the kill milestones among them. */
+  /** Gives what they were. */
   const removeActivities = flow(
     SqlSchema.findAll({
       Request: Schema.Struct({ accountId: AccountId, ids: Ids }),
-      Result: Milestone,
+      Result: Activity,
       execute: ({ accountId, ids }) => sql`
-        with removed as (
-          delete from activities
-          where id = any(${ids}::text[]) and account_id = ${accountId}
-          returning type, data
-        )
-        select data->>'boss' as boss, (data->>'kc')::int as kc
-        from removed where type = 'kc_milestone'
+        delete from activities
+        where id = any(${ids}::text[]) and account_id = ${accountId}
+        returning type, data
       `,
     }),
     Effect.orDie,

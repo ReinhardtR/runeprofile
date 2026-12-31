@@ -8,6 +8,7 @@ import { HiscoresError } from "@runeprofile/contract/site/errors";
 
 import { BodyLimit } from "../platform/body-limit.ts";
 import { Caches, EdgeCache } from "../platform/edge-cache.ts";
+import { OtherSites } from "../platform/other-sites.ts";
 import { RateLimiters } from "../platform/rate-limiters.ts";
 import { Api, Failures, NoStore, RateLimits } from "../site/api.ts";
 import { HiscoresHttp } from "./hiscores-http.ts";
@@ -33,6 +34,7 @@ const TestLayer = HiscoresHttp.pipe(
       NoStore.layer,
     ),
   ),
+  Layer.provide(OtherSites.layer),
   Layer.provide([
     Layer.succeed(HttpClient.HttpClient, hiscores),
     Layer.succeed(Caches, { open: () => Promise.reject(new Error("None")) }),

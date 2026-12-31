@@ -14,7 +14,7 @@ import type {
   Unverified,
 } from "@runeprofile/contract/site/errors";
 import { accountTypeOf } from "@runeprofile/domain/account";
-import type { Activity } from "@runeprofile/domain/activity";
+import { Activity } from "@runeprofile/domain/activity";
 import {
   type Changes,
   NO_PROGRESS,
@@ -53,6 +53,8 @@ import { type LockedPlayer, Players } from "../players/players.ts";
 import { CachedProgress, progressKey } from "./progress-cache.ts";
 import type { PlayerReport } from "./report.ts";
 import * as SyncsSql from "./syncs-sql.ts";
+
+const isSameActivity = Schema.toEquivalence(Activity);
 
 type Goals = ReturnType<typeof itemGoals>;
 
@@ -166,7 +168,7 @@ export class Syncs extends Context.Service<
           updatedAt === locked.updatedAt &&
           username === locked.username &&
           !isRaised(locked);
-        const { player, before, missed } =
+        const { player, before, missed, wasPosted } =
           yield* hiscoreGains.confirmOrTakeBack(
             locked,
             report.skills,
@@ -276,6 +278,7 @@ export class Syncs extends Context.Service<
           formerName: player.username,
           bosses,
           activities: [...missed, ...added, ...milestones],
+          wasPosted,
         };
       });
 
@@ -328,16 +331,21 @@ export class Syncs extends Context.Service<
           });
         }
 
-        const postToDiscord = (activities: ReadonlyArray<Activity>) =>
-          activities.length === 0
+        const postToDiscord = (activities: ReadonlyArray<Activity>) => {
+          const news = activities.filter(
+            (activity) =>
+              !saved.wasPosted.some((known) => isSameActivity(known, activity)),
+          );
+          return news.length === 0
             ? Effect.void
             : activityMessages.post({
                 accountId: id,
                 username,
                 accountType: accountTypeOf(report.accountType),
                 clanName: report.clan?.name ?? null,
-                activities,
+                activities: news,
               });
+        };
         const postedToDiscord = yield* Effect.cached(
           postToDiscord(saved.activities),
         );

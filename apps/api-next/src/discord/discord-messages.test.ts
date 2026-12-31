@@ -84,6 +84,7 @@ it.effect("cards go along as files, each in an embed of its own", () =>
     assert(request.body._tag === "FormData");
     const { formData } = request.body;
     assert.deepStrictEqual(JSON.parse(formData.get("payload_json") as string), {
+      allowed_mentions: { parse: [] },
       embeds: [
         { image: { url: "attachment://activity-0.png" }, color: 0x0d0d0c },
         HELLO,
@@ -101,6 +102,19 @@ it.effect("cards go along as files, each in an embed of its own", () =>
       new Uint8Array(yield* Effect.promise(() => file.arrayBuffer())),
       Uint8Array.of(2),
     );
+  }),
+);
+
+it.effect("mentions no one, whatever a player is called", () =>
+  Effect.gen(function* () {
+    const { postHello, requests } = yield* setUp(ok());
+    yield* postHello;
+    const body = requests[0]?.body;
+    assert(body?._tag === "Uint8Array");
+    assert.deepStrictEqual(JSON.parse(new TextDecoder().decode(body.body)), {
+      allowed_mentions: { parse: [] },
+      embeds: [HELLO],
+    });
   }),
 );
 

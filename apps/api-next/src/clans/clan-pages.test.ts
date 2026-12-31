@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit } from "effect";
+import { Effect, Exit, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 
 import { insert } from "@runeprofile/database/testing";
 import type { ClanLinks } from "@runeprofile/domain/clan";
@@ -13,7 +14,7 @@ import { jpeg, png } from "../testing/images.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
-import { TestLayer, World } from "../testing/world.ts";
+import { TestLayer, World, sleep } from "../testing/world.ts";
 import { type ClanPageChanges, ClanPages } from "./clan-pages.ts";
 import { Clans } from "./clans.ts";
 
@@ -180,6 +181,40 @@ describe("our approval", () => {
           ["Other", "Owner"],
         ],
       );
+    }).pipe(withClan),
+  );
+
+  it.effect("is asked for again until our Discord takes it", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      const sql = yield* SqlClient.SqlClient;
+      const askAgain = ClanPages.use((pages) => pages.tellOfWaiting);
+      const clansTold = () => world.news.map(({ fields }) => fields[0]?.value);
+
+      world.isNewsDown = true;
+      const saving = yield* Effect.forkChild(savePage("Owner"));
+      while (saving.pollUnsafe() === undefined) {
+        yield* sleep(3);
+        yield* TestClock.adjust("250 millis");
+      }
+      yield* Fiber.join(saving);
+      assert.isEmpty(world.news);
+      world.isNewsDown = false;
+
+      // Not yet: the save itself can still be telling.
+      yield* askAgain;
+      assert.isEmpty(world.news);
+      yield* sql`
+        update clan_pages set updated_at = now() - interval '6 minutes'
+      `;
+      yield* askAgain;
+      yield* askAgain;
+      assert.deepStrictEqual(clansTold(), ["The Pax"]);
+
+      yield* setStatus("approved");
+      world.kv.clear();
+      yield* askAgain;
+      assert.lengthOf(world.news, 1);
     }).pipe(withClan),
   );
 

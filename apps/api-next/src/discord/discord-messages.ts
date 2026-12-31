@@ -9,6 +9,7 @@ import {
 import { DiscordBot } from "./discord-bot.ts";
 import * as DiscordClient from "./discord-client.ts";
 import type { Embed } from "./embeds.ts";
+import { NO_MENTIONS } from "./no-mentions.ts";
 
 export interface Card {
   readonly png: Uint8Array<ArrayBuffer>;
@@ -71,7 +72,7 @@ const bodyOf = (contents: Contents) => {
       : content,
   );
   if (cards.length === 0) {
-    return HttpClientRequest.bodyJsonUnsafe({ embeds });
+    return HttpClientRequest.bodyJsonUnsafe({ ...NO_MENTIONS, embeds });
   }
   const attachments = cards.map((card, id) => ({
     id,
@@ -79,7 +80,10 @@ const bodyOf = (contents: Contents) => {
     description: card.alt,
   }));
   const form = new FormData();
-  form.append("payload_json", JSON.stringify({ embeds, attachments }));
+  form.append(
+    "payload_json",
+    JSON.stringify({ ...NO_MENTIONS, embeds, attachments }),
+  );
   cards.forEach((card, i) => {
     const file = new Blob([card.png], { type: "image/png" });
     form.append(`files[${i}]`, file, fileNameOf(card));

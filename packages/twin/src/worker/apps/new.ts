@@ -18,6 +18,22 @@ const News = Schema.Struct({
 
 const app = App.make(env);
 
+let news: typeof News.Type | undefined;
+/** Made once, like the API itself: that takes a few milliseconds. */
+const teller = App.make(env, {
+  news: [
+    {
+      what: "Telling Discord",
+      run: Effect.gen(function* () {
+        const activityMessages = yield* ActivityMessages;
+        const background = yield* Background;
+        if (news === undefined) return;
+        yield* background.run("Telling Discord", activityMessages.post(news));
+      }),
+    },
+  ],
+});
+
 /** The new API, and `/news` to tell Discord what a player did. */
 export default {
   ...app,
@@ -25,23 +41,8 @@ export default {
     if (new URL(request.url).pathname !== "/news") {
       return app.fetch(request, work);
     }
-    const news = Schema.decodeUnknownSync(News)(await request.json());
-    const { scheduled } = App.make(env, {
-      news: [
-        {
-          what: "Telling Discord",
-          run: Effect.gen(function* () {
-            const activityMessages = yield* ActivityMessages;
-            const background = yield* Background;
-            yield* background.run(
-              "Telling Discord",
-              activityMessages.post(news),
-            );
-          }),
-        },
-      ],
-    });
-    work.waitUntil(scheduled({ cron: "news" }));
+    news = Schema.decodeUnknownSync(News)(await request.json());
+    work.waitUntil(teller.scheduled({ cron: "news" }));
     return new Response();
   },
 } satisfies ExportedHandler<Env>;

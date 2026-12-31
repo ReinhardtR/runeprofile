@@ -134,6 +134,9 @@ const newWorld = (kv: Map<string, string>, files: Map<string, string>) => ({
   posted: new Array<PlayerNews>(),
   /** What happens while something is posted there. */
   whilePosting: Effect.void as Effect.Effect<unknown>,
+  takesFakeProfileNews: true,
+  /** Whether our own Discord is down. */
+  isNewsDown: false,
   /** What we heard about ourselves. */
   news: new Array<(typeof Message.Type.embeds)[0]>(),
   /** Requests to other sites that know players, by host. */
@@ -201,6 +204,12 @@ const Outside = Layer.unwrap(
       Effect.fnUntraced(function* (request, url) {
         const { hostname, searchParams } = url;
         if (hostname === "webhook.test") {
+          if (world.isNewsDown) {
+            return HttpClientResponse.fromWeb(
+              request,
+              Response.json({ retry_after: 1 }, { status: 429 }),
+            );
+          }
           world.news.push(yield* Effect.orDie(readNews(request.body)));
           return HttpClientResponse.fromWeb(
             request,
@@ -238,6 +247,11 @@ const Outside = Layer.unwrap(
       RateLimiters.layer({
         search: noLimit,
         customize: noLimit,
+        plugin: noLimit,
+        hiscores: noLimit,
+        fakeProfileNews: {
+          limit: async () => ({ success: world.takesFakeProfileNews }),
+        },
         public: noLimit,
         publicWithKey: noLimit,
         publicPartner: noLimit,

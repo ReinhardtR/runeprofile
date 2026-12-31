@@ -254,8 +254,12 @@ export const wrap = (worker: ExportedHandler, watched: object) => ({
       const body = await response?.arrayBuffer();
       // The clock only moves when there was something to wait for.
       await scheduler.wait(0);
-      const milliseconds = performance.now() - start;
+      const answered = performance.now() - start;
       await Promise.race([settle(), tooLong()]);
+      // Nobody waits for the answer of a cron, and one side does all its work
+      // after it.
+      const milliseconds =
+        step.cron === null ? answered : performance.now() - start;
       for (const reason of unhandled.values()) noteError("Unhandled:", reason);
       unhandled.clear();
       return Response.json({

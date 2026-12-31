@@ -5,4 +5,6 @@ vary: Origin
 
 {"code": "HiscoresError", "message": "Failed to fetch hiscores."}
 
+rate limit hiscores for 192.0.2.1
+
 GET https://services.runescape.com/m=hiscore_oldschool_ironman/index_lite.json?player=Broken

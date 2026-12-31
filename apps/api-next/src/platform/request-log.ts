@@ -1,4 +1,9 @@
 import { Clock, Console, Context, Effect, Random, Ref } from "effect";
+import { Hex } from "effect/encoding";
+
+import type { AccountId } from "@runeprofile/domain/account";
+
+import { hideAccountIds } from "./hide-account-ids.ts";
 
 type Fields = { readonly [field: string]: unknown };
 
@@ -24,6 +29,29 @@ export const RequestLog = Context.Reference<RequestLog>(
 export const addToLog = (fields: Fields) =>
   RequestLog.use((log) => log.add(fields));
 
+/**
+ * Who it is about, without the id. This gives the same in the database:
+ * `left(encode(sha256(id::bytea), 'hex'), 12)`.
+ */
+export const addAccountToLog = Effect.fnUntraced(function* (id: AccountId) {
+  const hash = yield* Effect.promise(() =>
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(id)),
+  );
+  yield* addToLog({ account: Hex.encode(new Uint8Array(hash)).slice(0, 12) });
+});
+
+const WORD = /^[a-z0-9._-]{0,20}$/;
+
+/**
+ * For a path that we don't know, where someone's id or token can be anywhere.
+ * Those have capitals or are longer.
+ */
+const wordsOf = (path: string) =>
+  path
+    .split("/")
+    .map((part) => (WORD.test(part) ? part : "…"))
+    .join("/");
+
 /** Never logs where a player is: no country, and no IP address. */
 export const make = Effect.fnUntraced(function* (
   request: Request<unknown, { readonly colo?: string }>,
@@ -37,10 +65,10 @@ export const make = Effect.fnUntraced(function* (
     const isKept = status >= 400 || duration >= SLOW_MS || !READS.has(method);
     const sampleRate = isKept ? 1 : SAMPLE_RATE;
     if ((yield* Random.next) >= sampleRate) return;
-    yield* Console.log({
+    const line = {
       event: "http_request",
       method,
-      path: new URL(request.url).pathname,
+      path: wordsOf(new URL(request.url).pathname),
       status,
       duration_ms: duration,
       sample_rate: sampleRate,
@@ -49,7 +77,8 @@ export const make = Effect.fnUntraced(function* (
       colo: request.cf?.colo ?? null,
       user_agent: headers.get("user-agent"),
       ...(yield* Ref.get(added)),
-    });
+    };
+    yield* Console.log(hideAccountIds(line));
   });
 
   return {

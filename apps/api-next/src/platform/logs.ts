@@ -1,7 +1,13 @@
 import { Context, Logger, References } from "effect";
 
+import { hideAccountIds } from "./hide-account-ids.ts";
+
 /** Cloudflare makes every field of a logged object searchable. */
-const loggers = new Set([Logger.withLeveledConsole(Logger.formatStructured)]);
+const loggers = new Set([
+  Logger.withLeveledConsole(
+    Logger.map(Logger.formatStructured, hideAccountIds),
+  ),
+]);
 
 const forRun = (annotations: { readonly [name: string]: unknown }) =>
   Context.make(Logger.CurrentLoggers, loggers).pipe(

@@ -4,6 +4,7 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { HISCORE_LEADERBOARDS } from "@runeprofile/runescape/hiscores";
 
 import { CachePolicy } from "../cache-policy.ts";
+import { RateLimitPolicy } from "../rate-limit-policy.ts";
 import { HiscoresError, withCode } from "./errors.ts";
 import { Username } from "./players.ts";
 
@@ -36,7 +37,9 @@ export class HiscoresGroup extends HttpApiGroup.make("hiscores").add(
     params: { leaderboard: Leaderboard, username: Username },
     success: Hiscores,
     error: withCode(HiscoresError),
-  }).annotate(CachePolicy, { cache: "hiscores", control: "max-age=300" }),
+  })
+    .annotate(CachePolicy, { cache: "hiscores", control: "max-age=300" })
+    .annotate(RateLimitPolicy, "hiscores"),
   HttpApiEndpoint.post("batch", "/hiscores/batch", {
     payload: Schema.Struct({
       usernames: Schema.Array(Username).check(
@@ -47,5 +50,5 @@ export class HiscoresGroup extends HttpApiGroup.make("hiscores").add(
     }),
     /** By username. Null when we couldn't get it. */
     success: Schema.Record(Schema.String, Schema.NullOr(Hiscores)),
-  }),
+  }).annotate(RateLimitPolicy, "hiscores"),
 ) {}

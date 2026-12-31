@@ -5,7 +5,7 @@ import { readClientVariables } from "@runeprofile/runescape/client-variables";
 
 import { Activities } from "../activities/activities.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
-import { addToLog } from "../platform/request-log.ts";
+import { addAccountToLog, addToLog } from "../platform/request-log.ts";
 import { Players } from "../players/players.ts";
 import { Api } from "../site/api.ts";
 import { reportOf } from "../syncs/report.ts";
@@ -21,6 +21,7 @@ export const PluginHttp = HttpApiBuilder.group(
     const activities = yield* Activities;
     return handlers.handleAll({
       sync: Effect.fnUntraced(function* ({ payload }) {
+        yield* addAccountToLog(payload.id);
         yield* addToLog({
           username: payload.username,
           event_source: payload.eventSource ?? "unknown",
@@ -35,6 +36,7 @@ export const PluginHttp = HttpApiBuilder.group(
 
       bossRecords: Effect.fnUntraced(function* ({ payload }) {
         const { id, killCounts, personalBests } = payload;
+        yield* addAccountToLog(id);
         const variables = readClientVariables(payload);
         yield* bossRecords.report(id, {
           killCounts: { ...killCounts, ...variables.killCounts },
@@ -44,16 +46,19 @@ export const PluginHttp = HttpApiBuilder.group(
       }),
 
       setDefaultClogPage: Effect.fnUntraced(function* ({ payload }) {
+        yield* addAccountToLog(payload.id);
         yield* players.setDefaultClogPage(payload.id, payload.page);
         return { message: "Default collection log page set successfully" };
       }),
 
       addActivities: Effect.fnUntraced(function* ({ payload }) {
+        yield* addAccountToLog(payload.id);
         yield* activities.report(payload.id, payload.activities);
         return { message: "Activities added successfully" };
       }),
 
       deleteActivity: Effect.fnUntraced(function* ({ params }) {
+        yield* addAccountToLog(params.id);
         yield* activities.remove({
           id: params.activityId,
           accountId: params.id,
@@ -62,6 +67,7 @@ export const PluginHttp = HttpApiBuilder.group(
       }),
 
       deleteProfile: Effect.fnUntraced(function* ({ params }) {
+        yield* addAccountToLog(params.id);
         yield* players.remove(params.id);
         return { message: "Profile deleted successfully" };
       }),

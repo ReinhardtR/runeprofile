@@ -4,7 +4,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import { FailedToUploadFile } from "@runeprofile/contract/site/errors";
 
 import { readForm } from "../platform/forms.ts";
-import { addToLog } from "../platform/request-log.ts";
+import { addAccountToLog, addToLog } from "../platform/request-log.ts";
 import { Players } from "../players/players.ts";
 import { Api } from "../site/api.ts";
 import { ModelForm } from "./model-upload-api.ts";
@@ -30,6 +30,7 @@ export const ModelUploadHttp = HttpApiBuilder.group(
           payload,
           ModelForm,
         );
+        yield* addAccountToLog(accountId);
         yield* addToLog({
           model_bytes: model.bytes.byteLength,
           pet_model_bytes: petModel?.bytes.byteLength ?? null,

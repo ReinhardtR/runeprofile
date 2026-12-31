@@ -209,11 +209,18 @@ export class Names extends Context.Service<
           ),
       );
 
+      const grant = Effect.fnUntraced(function* (name: string) {
+        const waiting = yield* queries.lockWaiting(name);
+        if (Option.isSome(waiting))
+          yield* queries.givePending(waiting.value.id);
+        return waiting;
+      }, transaction);
+
       const grantFreed = Effect.fn("Names.grantFreed")(
         function* (freed: string) {
           let name = freed;
           for (let step = 0; step < MAX_CHAIN; step++) {
-            const granted = yield* queries.grant(name);
+            const granted = yield* grant(name);
             if (Option.isNone(granted)) return;
             yield* moveFiles([granted.value]);
             name = granted.value.from;

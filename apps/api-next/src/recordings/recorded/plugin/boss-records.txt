@@ -12,12 +12,16 @@ vary: Origin
 ~ boss_records <id of alice> highest_kill_counts: null -> {"Vorkath": 3, "Zulrah": 500}
 + clan_activities 00000901-0000-4000-8000-000000000000 {"activity_type": "kc_milestone", "clan_name": "the pax", "created_at": "2026-01-15T12:00:00"}
 
+rate limit plugin for 192.0.2.1
+
 POST https://discord.com/api/v10/channels/clan-channel/messages (Bot discord-token) payload_json {
+  "allowed_mentions": {"parse": []}
   "attachments": [{"description": "Alice hit a KC milestone", "filename": "activity-0.png", "id": 0}]
   "embeds": [{"color": 855308, "image": {"url": "attachment://activity-0.png"}}]
 }
 files[0] image/png <4938 bytes, 97f92cc0a51b>
 POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
+  "allowed_mentions": {"parse": []}
   "embeds": [
     {
       "color": 3003583
