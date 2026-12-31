@@ -2,6 +2,9 @@ import { actionButton } from "../components/action-button.ts";
 import { ApiKey } from "./api-keys-api.ts";
 import { RemoveApiKey, SetKeyActive, SetKeyTier } from "./queries.ts";
 
+/** The API remembers a key that long. */
+const STILL_WORKS = "can work for 5 more minutes";
+
 export const ActiveButton = actionButton({
   name: "ActiveButton",
   props: ApiKey,
@@ -13,7 +16,7 @@ export const ActiveButton = actionButton({
   run: ({ id, isActive }) =>
     SetKeyActive.make({ payload: { id, isActive: !isActive } }),
   done: ({ isActive, name }) =>
-    `${isActive ? "Turned off" : "Turned on"} ${name}`,
+    isActive ? `Turned off ${name}. It ${STILL_WORKS}.` : `Turned on ${name}`,
 });
 
 const otherTier = ({ tier }: ApiKey) =>
@@ -43,8 +46,7 @@ export const RemoveKeyButton = actionButton({
   fullLabel: ({ name }) => `Delete ${name}`,
   ask: ({ name }) => ({
     title: `Delete the key of ${name}?`,
-    description:
-      "Whoever uses it is refused from then on. This can't be undone.",
+    description: `It ${STILL_WORKS}. This can't be undone.`,
     isDangerous: true,
   }),
   run: ({ id }) => RemoveApiKey.make({ payload: { id } }),
