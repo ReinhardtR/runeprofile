@@ -19,17 +19,19 @@ const formatter = (locale: string, options: Intl.DateTimeFormatOptions) => {
     );
 };
 
-const dayOfMonth = formatter("en-US", { day: "numeric" });
-const month = formatter("en-US", { month: "long" });
-const year = formatter("en-US", { year: "numeric" });
+const dayMonthYear = formatter("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 const time = formatter("en-US", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
 });
 
-const day = (date: DateTime.Utc) =>
-  `${dayOfMonth(date)}. ${month(date)} ${year(date)}`;
+/** Like "2. January 2026". */
+const day = (date: DateTime.Utc) => dayMonthYear(date).replace(" ", ". ");
 
 const dayOfYear = formatter("en-GB", {
   weekday: "long",

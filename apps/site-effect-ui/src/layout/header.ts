@@ -1,5 +1,5 @@
 import logo from "#assets/misc/logo.png";
-import { Schema, Stream } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -19,7 +19,8 @@ const Message = UiSchema.TaggedEnum({
 const WatchScroll = Mount.makeStream("WatchScroll", {}, () =>
   Stream.fromEventListener(window, "scroll", { passive: true }).pipe(
     Stream.map(() => undefined),
-    Stream.prepend([undefined]),
+    // Not while the page starts, as it makes the browser lay it all out.
+    Stream.merge(Stream.fromEffect(Effect.yieldNow)),
     Stream.map(() => window.scrollY < TOP_HEIGHT),
     Stream.changes,
   ),

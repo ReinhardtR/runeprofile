@@ -6,7 +6,9 @@ import { Autocomplete, Popover } from "effect/ui/kit";
 import { Profile } from "@runeprofile/contract/site/profiles";
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape";
 
+import { bestMatches } from "../components/best-matches.ts";
 import { ChevronDownIcon, SearchIcon } from "../components/icons.ts";
+import { pickable, pickedName } from "../components/pickable.ts";
 import { popupBox } from "../components/popup.ts";
 import {
   findPage,
@@ -16,7 +18,7 @@ import {
 } from "./owned-items.ts";
 
 const PAGES = COLLECTION_LOG_TABS.flatMap((tab) =>
-  tab.pages.map(({ name }) => ({ value: name, label: name, group: tab.name })),
+  tab.pages.map(({ name }) => ({ ...pickable(name), group: tab.name })),
 );
 
 const Message = UiSchema.TaggedEnum({
@@ -101,15 +103,17 @@ const PageSearch = (
       open: false,
       inline: true,
       value: options.query,
-      items: PAGES,
+      items: bestMatches(PAGES, ({ value }) => value, options.query),
+      filter: "none",
       autoHighlight: "always",
+      keepHighlight: true,
     },
     onEmit: {
       RequestedOpen: () => undefined,
       RequestedClose: () => undefined,
       Updated: ({ value, reason }) =>
         reason === "item-press"
-          ? Message.Picked({ pageName: value })
+          ? Message.Picked({ pageName: pickedName(value) })
           : Message.Typed({ query: value }),
       Highlighted: () => undefined,
       Settled: () => undefined,
@@ -148,7 +152,7 @@ const PageSearch = (
                       "px-2 py-1.5 text-xs font-medium text-muted-foreground",
                     )
                     .children(key),
-                  items.map(({ value, label }) =>
+                  items.map(({ value }) =>
                     search
                       .item({ element: h.div, value })
                       .class(
@@ -156,7 +160,7 @@ const PageSearch = (
                         toneOf(value) ??
                           "data-highlighted:text-accent-foreground",
                       )
-                      .children(label),
+                      .children(value),
                   ),
                 ),
             ),

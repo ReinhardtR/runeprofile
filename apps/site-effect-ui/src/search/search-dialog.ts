@@ -6,11 +6,12 @@ import { Autocomplete, Dialog } from "effect/ui/kit";
 
 import type { Found } from "@runeprofile/contract/site/profiles";
 
+import { bestMatches } from "../components/best-matches.ts";
 import { CloseIcon, LoaderIcon, SearchIcon } from "../components/icons.ts";
+import { pickable, pickedName } from "../components/pickable.ts";
 import { AppRoute } from "../routes.ts";
 import { BadgeImage, badgeSpace } from "../supporter/badge-image.ts";
 import { StyledName } from "../supporter/styled-name.ts";
-import { bestMatches } from "./best-matches.ts";
 import { HoldPage } from "./hold-page.ts";
 import { PlayerSearch, PlayerSearchMessage } from "./player-search.ts";
 import { SearchPlayers } from "./search-players.ts";
@@ -69,6 +70,7 @@ export const SearchDialog = Html.component({
           ? []
           : bestMatches(
               Option.getOrElse(AsyncResult.value(results), () => []),
+              ({ username }) => username,
               query,
             );
       const isSearching = query !== "" && results.waiting;
@@ -106,19 +108,17 @@ export const SearchDialog = Html.component({
                       open: false,
                       inline: true,
                       value: query,
-                      items: players.map(({ username }) => ({
-                        value: username,
-                        label: username,
-                      })),
+                      items: players.map(({ username }) => pickable(username)),
                       filter: "none",
                       autoHighlight: "always",
+                      keepHighlight: true,
                     },
                     onEmit: {
                       RequestedOpen: () => undefined,
                       RequestedClose: () => undefined,
                       Updated: ({ value, reason }) =>
                         reason === "item-press"
-                          ? Message.Picked({ username: value })
+                          ? Message.Picked({ username: pickedName(value) })
                           : Message.Typed({ query: value }),
                       Highlighted: () => undefined,
                       Settled: () => undefined,

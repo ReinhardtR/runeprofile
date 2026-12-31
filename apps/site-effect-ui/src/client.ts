@@ -5,6 +5,7 @@ import { Router } from "effect/ui";
 import { BrowserRouter, HtmlHydrate } from "effect/ui/html";
 
 import { App } from "./app.ts";
+import { nextTurn } from "./browser/in-turn.ts";
 import { AppRoute } from "./routes.ts";
 import { preloadSearch } from "./search/search-launcher.ts";
 
@@ -17,17 +18,16 @@ const Main = Layer.effectDiscard(
     yield* Effect.yieldNow;
     const app = yield* element("app");
     const state = yield* element("state");
-    const root = yield* HtmlHydrate.hydrateEffect(
+    yield* HtmlHydrate.hydrateEffect(
       App,
       Router.props(AppRoute),
       app,
       JSON.parse(state.textContent),
     );
-    // Parts of the front page wait until someone scrolls to them.
-    yield* root.adopted.pipe(Effect.timeoutOption("3 seconds"));
+    // After the parts of the page that take their turn. Not after all of them,
+    // as some wait until someone scrolls there.
+    yield* Effect.promise(nextTurn);
     performance.mark("hydrated");
-    // Only when nothing else has to run.
-    yield* Effect.yieldNowWith(1);
     yield* Effect.tryPromise(preloadSearch).pipe(Effect.ignore());
   }),
 ).pipe(

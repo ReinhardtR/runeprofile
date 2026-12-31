@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import type { Group } from "@runeprofile/contract/site/groups";
 
 import { Models } from "../api/models.ts";
+import { inTurn } from "../browser/in-turn.ts";
 import { GameIcon } from "../components/game-icon.ts";
 import { accountTypeIcon } from "../components/sprites.ts";
 import { ErrorPage } from "../layout/error-page.ts";
@@ -20,6 +21,11 @@ import { GroupLog } from "./group-log.ts";
 import { GroupScene } from "./group-scene.ts";
 import { GetGroup } from "./queries.ts";
 import { mostCommon } from "./shared-log.ts";
+
+const PAGE_ID = "group";
+
+const GroupLogInTurn = inTurn(PAGE_ID, GroupLog);
+const GroupActivitiesInTurn = inTurn(PAGE_ID, GroupActivities);
 
 const Message = UiSchema.TaggedEnum({ PickedPage: { page: Schema.Finite } });
 
@@ -111,6 +117,7 @@ export const GroupPage = Html.component({
           h.div.children(
             Header(h, {}),
             h.div
+              .id(PAGE_ID)
               .class(
                 "container relative mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-8",
               )
@@ -127,7 +134,7 @@ export const GroupPage = Html.component({
                     .class("flex flex-col gap-x-8 gap-y-8 lg:flex-row")
                     .children(
                       h.div.class("w-full lg:max-w-[680px]").children(
-                        GroupLog(h, {
+                        GroupLogInTurn(h, {
                           props: {
                             members: group.members,
                             pageName: search.page,
@@ -135,7 +142,7 @@ export const GroupPage = Html.component({
                         }),
                       ),
                       h.div.class("flex-1 lg:min-w-[400px]").children(
-                        GroupActivities(h, {
+                        GroupActivitiesInTurn(h, {
                           props: {
                             name: params.name,
                             page: search.activityPage ?? 1,
