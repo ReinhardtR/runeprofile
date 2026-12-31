@@ -20,6 +20,10 @@ export const RequestLog = Context.Reference<RequestLog>(
   },
 );
 
+/** Adds to the line of the request that this runs in. */
+export const addToLog = (fields: Fields) =>
+  RequestLog.use((log) => log.add(fields));
+
 /** Never logs where a player is: no country, and no IP address. */
 export const make = Effect.fnUntraced(function* (
   request: Request<unknown, { readonly colo?: string }>,

@@ -48,12 +48,10 @@ const insertOwner = Effect.fnUntraced(function* (
 });
 
 const read = Effect.gen(function* () {
-  const { get, count } = yield* EventLeaderboards;
-  yield* count;
-  const { counted } = yield* asRequest(get).pipe(
-    Effect.map(({ answer }) => answer),
-  );
-  return yield* Effect.fromOption(counted).pipe(Effect.orDie);
+  const eventLeaderboards = yield* EventLeaderboards;
+  yield* eventLeaderboards.count;
+  const { answer } = yield* asRequest(eventLeaderboards.get);
+  return yield* Effect.fromOption(answer.counted).pipe(Effect.orDie);
 });
 
 describe("the leaderboards of the event", () => {
@@ -104,12 +102,12 @@ describe("the leaderboards of the event", () => {
   it.effect("put who was there first above the others", () =>
     Effect.gen(function* () {
       yield* insertOwner("Late", { [BOW]: 1 }, "2026-11-02 00:00:00");
-      yield* insertOwner("Early", { [BOW]: 1 }, "2026-11-01 00:00:00");
+      yield* insertOwner("Zeroth", { [BOW]: 1 }, "2026-11-01 00:00:00");
       const { clog, purples } = yield* read;
       for (const board of [clog, purples]) {
         assert.deepStrictEqual(
           board.map(({ username }) => username),
-          ["Early", "Late"],
+          ["Zeroth", "Late"],
         );
       }
     }).pipe(onOwnDatabase),
@@ -117,8 +115,8 @@ describe("the leaderboards of the event", () => {
 
   it.effect("aren't there before the first count", () =>
     Effect.gen(function* () {
-      const { get } = yield* EventLeaderboards;
-      const { answer } = yield* asRequest(get);
+      const eventLeaderboards = yield* EventLeaderboards;
+      const { answer } = yield* asRequest(eventLeaderboards.get);
       assert.deepStrictEqual(answer, { isLive: true, counted: Option.none() });
     }).pipe(onOwnDatabase),
   );
@@ -127,9 +125,9 @@ describe("the leaderboards of the event", () => {
     "need an event that started",
     (event) =>
       Effect.gen(function* () {
-        const { get, count } = yield* EventLeaderboards;
-        yield* count;
-        const { answer } = yield* asRequest(get);
+        const eventLeaderboards = yield* EventLeaderboards;
+        yield* eventLeaderboards.count;
+        const { answer } = yield* asRequest(eventLeaderboards.get);
         assert.deepStrictEqual(answer, {
           isLive: false,
           counted: Option.none(),

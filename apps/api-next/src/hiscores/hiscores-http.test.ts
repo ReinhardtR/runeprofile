@@ -1,32 +1,60 @@
-import { afterAll, assert, beforeAll, it, vi } from "vitest";
+import { assert, it } from "@effect/vitest";
+import { Effect, Fiber, Layer } from "effect";
+import { HttpClient, HttpClientResponse, HttpServer } from "effect/http";
+import { HttpApiTest } from "effect/http-api";
+import { TestClock } from "effect/testing";
 
-import * as App from "../app.ts";
-import { envOf, standIn } from "../recordings/testing/world.ts";
+import { Caches, EdgeCache } from "../platform/edge-cache.ts";
+import { RateLimiters } from "../platform/rate-limiters.ts";
+import { Api, Failures, SearchLimit } from "../site/api.ts";
+import { HiscoresHttp } from "./hiscores-http.ts";
 
-beforeAll(standIn);
-afterAll(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+const EMPTY = { skills: [], activities: [] };
+
+/** Never answers for someone who is called Slow, and says nothing of Blank. */
+const hiscores = HttpClient.make((request, url) => {
+  const player = url.searchParams.get("player");
+  const answer = player === "Blank" ? new Response("") : Response.json(EMPTY);
+  return player === "Slow"
+    ? Effect.never
+    : Effect.succeed(HttpClientResponse.fromWeb(request, answer));
 });
 
-it("doesn't keep an empty answer of the hiscores", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  const fetch = vi.fn(async () => new Response(""));
-  vi.stubGlobal("fetch", fetch);
-  const app = App.make(envOf("postgresql://nobody@127.0.0.1:1/none"));
-  const ask = async () => {
-    const work: Array<Promise<unknown>> = [];
-    const { status } = await app.fetch(
-      new Request(
-        "https://api.runeprofile.com/hiscores/normal/Example",
-      ) as Request<unknown, IncomingRequestCfProperties>,
-      { waitUntil: (promise) => void work.push(promise) },
+const TestLayer = HiscoresHttp.pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(EdgeCache.layer, SearchLimit.layer, Failures.layer),
+  ),
+  Layer.provide([
+    Layer.succeed(HttpClient.HttpClient, hiscores),
+    Layer.succeed(Caches, { open: () => Promise.reject(new Error("None")) }),
+    Layer.succeed(RateLimiters, { allows: () => Effect.succeed(true) }),
+  ]),
+  Layer.provideMerge(HttpServer.layerServices),
+);
+
+it.effect("hiscores that hang don't keep those of others", () =>
+  Effect.gen(function* () {
+    const client = yield* HttpApiTest.groups(Api, ["hiscores"]);
+    const usernames = ["Example", "Slow"];
+    const asking = yield* Effect.forkChild(
+      client.hiscores.batch({ payload: { usernames, leaderboard: "normal" } }),
     );
-    await Promise.all(work);
-    return status;
-  };
+    yield* TestClock.adjust("20 seconds");
+    assert.deepStrictEqual(yield* Fiber.join(asking), {
+      Example: EMPTY,
+      Slow: null,
+    });
+  }).pipe(Effect.provide(TestLayer)),
+);
 
-  assert.deepStrictEqual([await ask(), await ask()], [500, 500]);
-  assert.strictEqual(fetch.mock.calls.length, 2);
-});
+it.effect("an empty answer isn't one, as it would be kept for minutes", () =>
+  Effect.gen(function* () {
+    const client = yield* HttpApiTest.groups(Api, ["hiscores"]);
+    const error = yield* Effect.flip(
+      client.hiscores.get({
+        params: { leaderboard: "normal", username: "Blank" },
+      }),
+    );
+    assert.strictEqual(error._tag, "HiscoresError");
+  }).pipe(Effect.provide(TestLayer)),
+);

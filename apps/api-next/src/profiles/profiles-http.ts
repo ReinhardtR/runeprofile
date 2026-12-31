@@ -6,12 +6,9 @@ import { dropNameOf } from "@runeprofile/domain/activity-names";
 
 import { Activities, type FeedItem } from "../activities/activities.ts";
 import type { Page } from "../paging/page.ts";
-import { RequestLog } from "../platform/request-log.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { Profiles } from "./profiles.ts";
-
-const log = (fields: { readonly [field: string]: unknown }) =>
-  Effect.flatMap(RequestLog, (log) => log.add(fields));
 
 /** Someone who types `!log` in the game reads this one. */
 const syncFirst = () =>
@@ -42,24 +39,24 @@ export const ProfilesHttp = HttpApiBuilder.group(
     return handlers.handleAll({
       search: Effect.fnUntraced(function* ({ query: { q } }) {
         const found = yield* profiles.search(q.trim());
-        yield* log({ search_query: q, result_count: found.length });
+        yield* addToLog({ search_query: q, result_count: found.length });
         return found;
       }),
 
       get: Effect.fnUntraced(function* ({ params: { username } }) {
-        yield* log({ username });
+        yield* addToLog({ username });
         return yield* profiles.get(username);
       }),
 
       progress: Effect.fnUntraced(function* ({ params: { username } }) {
-        yield* log({ username });
+        yield* addToLog({ username });
         return yield* profiles.progress(username);
       }),
 
       collectionLogPage: Effect.fnUntraced(function* ({
         params: { username, page },
       }) {
-        yield* log({ username, clog_page: page });
+        yield* addToLog({ username, clog_page: page });
         return yield* profiles
           .collectionLogPage(username, page)
           .pipe(Effect.catchTag("AccountNotFound", () => syncFirst()));
@@ -69,14 +66,14 @@ export const ProfilesHttp = HttpApiBuilder.group(
         params: { username },
         query,
       }) {
-        yield* log({ username });
+        yield* addToLog({ username });
         return toActivities(
           yield* activities.ofPlayer(username, { ...query, ...NEWEST_FIRST }),
         );
       }),
 
       account: Effect.fnUntraced(function* ({ params: { id } }) {
-        yield* log({ account_id: id });
+        yield* addToLog({ account_id: id });
         return yield* profiles.account(id);
       }),
 
@@ -84,7 +81,7 @@ export const ProfilesHttp = HttpApiBuilder.group(
         params: { id },
         query,
       }) {
-        yield* log({ account_id: id });
+        yield* addToLog({ account_id: id });
         return toActivities(
           yield* activities.ofAccount(id, { ...query, ...NEWEST_FIRST }),
         );

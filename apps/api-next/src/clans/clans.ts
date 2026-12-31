@@ -1,27 +1,15 @@
-import { Context, type DateTime, Effect, Layer, Option } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 
 import type { Member } from "@runeprofile/contract/site/clans";
 import type { InvalidCursor } from "@runeprofile/contract/site/errors";
-import type { Activity, ActivityType } from "@runeprofile/domain/activity";
 import type { ClanPage } from "@runeprofile/domain/clan";
 
-import { ActivityCursor, MemberCursor } from "../paging/cursor.ts";
+import { type FeedQuery, type Known, readFeed } from "../activities/feed.ts";
+import { MemberCursor } from "../paging/cursor.ts";
 import { type Page, type PageQuery, readPage } from "../paging/page.ts";
 import * as ClansSql from "./clans-sql.ts";
 
-export interface FeedItem extends ClansSql.FeedRow {
-  readonly activity: Activity;
-}
-
-const isKnown = (row: ClansSql.FeedRow): row is FeedItem =>
-  row.activity !== null;
-
-interface ActivitiesQuery extends PageQuery {
-  /** Nothing for all of them. */
-  readonly activityTypes?: ReadonlyArray<ActivityType>;
-  readonly from?: DateTime.Utc;
-  readonly to?: DateTime.Utc;
-}
+export type FeedItem = Known<ClansSql.FeedRow>;
 
 /** A clan is a name that players sync with. Capitals don't matter in it. */
 export class Clans extends Context.Service<
@@ -39,7 +27,7 @@ export class Clans extends Context.Service<
     /** Newest first. */
     readonly activities: (
       clan: string,
-      query: ActivitiesQuery,
+      query: FeedQuery,
     ) => Effect.Effect<Page<FeedItem>, InvalidCursor>;
   }
 >()("runeprofile/Clans") {
@@ -69,23 +57,11 @@ export class Clans extends Context.Service<
       });
 
       const activities = Effect.fn("Clans.activities")(
-        (clan: string, query: ActivitiesQuery) =>
-          readPage(query, {
-            schema: ActivityCursor,
-            query: (request) =>
-              queries.findActivities({
-                clan,
-                types: query.activityTypes ?? [],
-                from: query.from ?? null,
-                to: query.to ?? null,
-                ...request,
-              }),
-            cursorOf: ({ id, addedAt }) => ({ id, at: addedAt }),
-          }).pipe(
-            Effect.map((page) => ({
-              ...page,
-              rows: page.rows.filter(isKnown),
-            })),
+        (clan: string, query: FeedQuery) =>
+          readFeed(
+            query,
+            (request) => queries.findActivities({ clan, ...request }),
+            ({ addedAt }) => addedAt,
           ),
       );
 

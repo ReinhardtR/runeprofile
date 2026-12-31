@@ -150,7 +150,8 @@ it.effect("a group's activities have numbered pages of ten", () =>
     yield* insertMember("Alice", GROUP);
     yield* insertMember("Bob", GROUP);
     for (let i = 0; i < 12; i++) {
-      yield* add(i, i % 2 ? "Alice" : "Bob", `2026-12-${10 + i} 10:00:00`);
+      // One did more than a page by themselves.
+      yield* add(i, i === 5 ? "Bob" : "Alice", `2026-12-${10 + i} 10:00:00`);
     }
     const activities = yield* Activities;
 

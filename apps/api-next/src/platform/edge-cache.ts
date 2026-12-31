@@ -13,10 +13,10 @@ export class Caches extends Context.Service<
   Pick<CacheStorage, "open">
 >()("runeprofile/Caches") {}
 
-/** Not for errors, and an endpoint that sets its own knows better. */
+/** An endpoint that sets its own knows better. Errors don't get here. */
 const withControl =
   (control: string) => (response: HttpServerResponse.HttpServerResponse) =>
-    response.status >= 400 || "cache-control" in response.headers
+    "cache-control" in response.headers
       ? response
       : HttpServerResponse.setHeader(response, "cache-control", control);
 

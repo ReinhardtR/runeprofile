@@ -1,30 +1,17 @@
-import { Context, type DateTime, Effect, Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
 
 import {
   AccountNotFound,
   type InvalidCursor,
 } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
-import type { Activity, ActivityType } from "@runeprofile/domain/activity";
 
-import { ActivityCursor } from "../paging/cursor.ts";
-import { type Page, type PageQuery, readPage } from "../paging/page.ts";
+import type { Page } from "../paging/page.ts";
 import * as ActivitiesSql from "./activities-sql.ts";
 import { Players } from "./activities-sql.ts";
+import { type FeedQuery, type Known, isKnown, readFeed } from "./feed.ts";
 
-export interface FeedItem extends ActivitiesSql.FeedRow {
-  readonly activity: Activity;
-}
-
-const isKnown = (row: ActivitiesSql.FeedRow): row is FeedItem =>
-  row.activity !== null;
-
-export interface ActivitiesQuery extends PageQuery {
-  /** Nothing for all of them. */
-  readonly activityTypes?: ReadonlyArray<ActivityType>;
-  readonly from?: DateTime.Utc;
-  readonly to?: DateTime.Utc;
-}
+export type FeedItem = Known<ActivitiesSql.FeedRow>;
 
 const PAGE_SIZE = 10;
 
@@ -35,15 +22,15 @@ export class Activities extends Context.Service<
     /** Empty without a profile. */
     readonly ofAccount: (
       id: AccountId,
-      query: ActivitiesQuery,
+      query: FeedQuery,
     ) => Effect.Effect<Page<FeedItem>, InvalidCursor>;
     readonly ofPlayer: (
       username: string,
-      query: ActivitiesQuery,
+      query: FeedQuery,
     ) => Effect.Effect<Page<FeedItem>, InvalidCursor | AccountNotFound>;
     readonly ofGroup: (
       name: string,
-      query: ActivitiesQuery,
+      query: FeedQuery,
     ) => Effect.Effect<Page<FeedItem>, InvalidCursor | AccountNotFound>;
     /** By the number of the page, from 1. */
     readonly pageOfGroup: (
@@ -62,26 +49,16 @@ export class Activities extends Context.Service<
     Effect.gen(function* () {
       const queries = yield* ActivitiesSql.make;
 
-      const read = (players: Players, query: ActivitiesQuery) =>
-        readPage(query, {
-          schema: ActivityCursor,
-          query: (request) =>
-            queries.find({
-              players,
-              types: query.activityTypes ?? [],
-              from: query.from ?? null,
-              to: query.to ?? null,
-              offset: 0,
-              ...request,
-            }),
-          cursorOf: ({ id, createdAt }) => ({ id, at: createdAt }),
-        }).pipe(
-          Effect.map((page) => ({ ...page, rows: page.rows.filter(isKnown) })),
+      const read = (players: Players, query: FeedQuery) =>
+        readFeed(
+          query,
+          (request) => queries.find({ players, offset: 0, ...request }),
+          ({ createdAt }) => createdAt,
         );
 
       const readOrFail = Effect.fnUntraced(function* (
         players: Players,
-        query: ActivitiesQuery,
+        query: FeedQuery,
       ) {
         const page = yield* read(players, query);
         // Whoever did something exists.
@@ -93,15 +70,15 @@ export class Activities extends Context.Service<
       });
 
       const ofAccount = Effect.fn("Activities.ofAccount")(
-        (id: AccountId, query: ActivitiesQuery) =>
+        (id: AccountId, query: FeedQuery) =>
           read(Players.cases.Account.make({ id }), query),
       );
       const ofPlayer = Effect.fn("Activities.ofPlayer")(
-        (username: string, query: ActivitiesQuery) =>
+        (username: string, query: FeedQuery) =>
           readOrFail(Players.cases.Username.make({ username }), query),
       );
       const ofGroup = Effect.fn("Activities.ofGroup")(
-        (name: string, query: ActivitiesQuery) =>
+        (name: string, query: FeedQuery) =>
           readOrFail(Players.cases.Group.make({ name }), query),
       );
 
