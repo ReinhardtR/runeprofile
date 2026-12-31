@@ -50,6 +50,8 @@ export const memoryBucket = (
 ) => {
   const files = new Map<string, string>();
   const bucket = {
+    // No test that draws a picture gives someone a model here.
+    head: async () => null,
     get: async (key: string) => {
       if (isBroken(key)) throw new Error("R2 is down");
       const text = files.get(key);

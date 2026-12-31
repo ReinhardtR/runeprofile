@@ -1,0 +1,112 @@
+// @vitest-environment happy-dom
+import { assert, describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { Router } from "effect/ui";
+import { HtmlHydrate, HtmlServer } from "effect/ui/html";
+
+import { App } from "./app.ts";
+import { AppRoute } from "./routes.ts";
+import { exampleApi } from "./testing/with-app.ts";
+
+const soon = Effect.sleep("60 millis");
+
+const press = (key: string, more: KeyboardEventInit = {}) =>
+  Effect.suspend(() => {
+    (document.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...more,
+      }),
+    );
+    return soon;
+  });
+
+const focused = () => document.activeElement?.textContent ?? "";
+const title = () => document.querySelector("#open-entry h2")?.textContent;
+
+/** The page as in a browser, where something can have the focus. */
+const inBrowser = <A, E, R>(url: string, test: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const props = Router.props(AppRoute);
+    const { html, state } = yield* HtmlServer.renderToHtml(App, props);
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.replaceChildren(container);
+    yield* HtmlHydrate.hydrateEffect(App, props, container, state);
+    yield* Effect.sleep("150 millis");
+    return yield* test;
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([
+      Router.memory({ routes: AppRoute, url }),
+      exampleApi().layer,
+    ]),
+  );
+
+describe("without a mouse", () => {
+  it.live("goes over what waits, into it and back", () =>
+    inBrowser(
+      "/",
+      Effect.gen(function* () {
+        yield* press("ArrowDown");
+        const first = focused();
+        yield* press("ArrowDown");
+        assert.notStrictEqual(focused(), first);
+        assert.include(focused(), "The Pax has a new page");
+        assert.strictEqual(title(), "Is this fine for The Pax?");
+        yield* press("Enter");
+        assert.strictEqual(
+          document.activeElement?.closest("section")?.id,
+          "open-entry",
+        );
+        yield* press("Escape");
+        assert.include(focused(), "The Pax has a new page");
+        yield* press("ArrowUp");
+        assert.strictEqual(focused(), first);
+      }),
+    ),
+  );
+
+  it.live("goes over the rows of a player, in the same column", () =>
+    inBrowser(
+      "/player/Example",
+      Effect.gen(function* () {
+        const label = () => document.activeElement?.getAttribute("aria-label");
+        yield* press("ArrowDown");
+        assert.match(`${label()}`, /^Select .*11:00:00$/);
+        yield* press("ArrowDown");
+        assert.match(`${label()}`, /^Select .*10:00:00$/);
+        document
+          .querySelector<HTMLElement>('[aria-label^="Delete Reached"]')
+          ?.focus();
+        yield* press("ArrowDown");
+        assert.match(`${label()}`, /^Delete .*10:00:00$/);
+      }),
+    ),
+  );
+
+  it.live("opens the search from anywhere, and closes it", () =>
+    inBrowser(
+      "/api-keys",
+      Effect.gen(function* () {
+        const dialog = () => document.querySelector("[role=dialog]");
+        yield* press("k", { ctrlKey: true });
+        yield* soon;
+        assert.isNotNull(dialog());
+        const field = document.querySelector<HTMLInputElement>(
+          "[role=dialog] input",
+        );
+        assert.isNotNull(field);
+        assert.strictEqual(document.activeElement, field);
+        field.value = "exam";
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        yield* soon;
+        yield* press("Escape");
+        yield* soon;
+        assert.isNull(dialog());
+      }),
+    ),
+  );
+});

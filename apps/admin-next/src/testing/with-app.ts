@@ -1,0 +1,102 @@
+import { Effect, Layer, type Scope } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { TestClock } from "effect/testing";
+import { Router } from "effect/ui";
+import { HtmlPlay } from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
+
+import { App } from "../app.ts";
+import { AppRoute } from "../routes.ts";
+import { exampleAnswers } from "./example-answers.ts";
+
+type Answer =
+  { readonly json: unknown; readonly status?: number } | "broken" | "slow";
+
+const open = HtmlPlay.make(App, Router.props(AppRoute));
+
+interface Admin {
+  readonly play: Effect.Success<typeof open>;
+  /** By path, without `/api`. Can be changed on the way. */
+  readonly answers: Map<string, Answer>;
+  /** What was asked, with what was sent along. */
+  readonly asked: Array<{ readonly path: string; readonly body: unknown }>;
+  /** Only what isn't a question. */
+  readonly done: () => ReadonlyArray<string>;
+  readonly url: () => string;
+}
+
+export const json = (json: unknown, status = 200): Answer => ({ json, status });
+export const refused = (message: string): Answer =>
+  json({ _tag: "NotDone", message }, 409);
+
+/** Either only the name of a group, or one of these in it. */
+const QUESTION =
+  /^\/[a-z-]+(\/(list|find|search|check|refused|defaults|preview|list-[a-z]+))?$/;
+
+type Answers = Readonly<Record<string, Answer>>;
+
+/** An API that has the example players, unless `answers` say otherwise. */
+export const exampleApi = (more: Answers = {}) => {
+  const asked: Array<{ readonly path: string; readonly body: unknown }> = [];
+  const answers = new Map<string, Answer>([
+    ...Object.entries(exampleAnswers).map(
+      ([path, answer]) => [path, json(answer)] as const,
+    ),
+    ...Object.entries(more),
+  ]);
+  const client = HttpClient.make((request, url) => {
+    const path = url.pathname.replace("/api", "");
+    const { body } = request;
+    asked.push({
+      path,
+      body:
+        body._tag === "Uint8Array"
+          ? JSON.parse(new TextDecoder().decode(body.body))
+          : null,
+    });
+    const answer = answers.get(path);
+    if (answer === "slow") return Effect.never;
+    return Effect.succeed(
+      HttpClientResponse.fromWeb(
+        request,
+        answer === undefined || answer === "broken"
+          ? new Response(null, { status: answer === "broken" ? 500 : 204 })
+          : Response.json(answer.json, { status: answer.status ?? 200 }),
+      ),
+    );
+  }).pipe(
+    HttpClient.mapRequest(HttpClientRequest.prependUrl("http://admin.test")),
+  );
+  return {
+    asked,
+    answers,
+    layer: Layer.succeed(HttpClient.HttpClient, client),
+  };
+};
+
+/** Opens an address of the admin. */
+export const withApp = <A, E>(
+  options: { readonly url: string; readonly answers?: Answers },
+  test: (
+    admin: Admin,
+  ) => Effect.Effect<A, E, Router.Router | Scope.Scope | TestHost.TestHost>,
+) => {
+  const { answers, asked, layer } = exampleApi(options.answers);
+  const outside = Layer.mergeAll(
+    Router.memory({ routes: AppRoute, url: options.url }),
+    layer,
+  ).pipe(Layer.provideMerge(TestHost.layer()));
+  return Effect.gen(function* () {
+    const router = yield* Router.Router;
+    const play = yield* open;
+    yield* TestClock.adjust("1 second");
+    return yield* test({
+      play,
+      answers,
+      asked,
+      done: () =>
+        asked.map(({ path }) => path).filter((path) => !QUESTION.test(path)),
+      url: () => router.location().url,
+    });
+  }).pipe(Effect.scoped, Effect.provide(outside));
+};

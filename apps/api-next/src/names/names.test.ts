@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { Timestamp } from "@runeprofile/database";
 import { insert } from "@runeprofile/database/testing";
 import type { AccountId } from "@runeprofile/domain/account";
 import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
@@ -374,5 +375,98 @@ describe("the daily check", () => {
           [FOUR, "Zed waits for Qux"],
         ]);
       }).pipe(onOwnDatabase),
+  );
+});
+
+describe("a name that we give ourselves", () => {
+  const claimOf = (
+    id: AccountId,
+    username: string,
+    pendingUsername: string,
+  ) => ({
+    id,
+    username,
+    pendingUsername,
+  });
+  const seen = Effect.fnUntraced(function* (id: AccountId) {
+    const sql = yield* SqlClient.SqlClient;
+    const [holder] = yield* sql<{ readonly updatedAt: string }>`
+      select updated_at from accounts where id = ${id}
+    `;
+    return { id, updatedAt: Timestamp.Timestamp.make(holder?.updatedAt ?? "") };
+  });
+  const give = Effect.fnUntraced(function* (
+    ...input: Parameters<Names["Service"]["give"]>
+  ) {
+    const names = yield* Names;
+    return (yield* asRequest(names.give(...input))).answer;
+  });
+
+  it.effect("is taken from someone who still plays", () =>
+    Effect.gen(function* () {
+      const { files } = yield* World;
+      files.set("foo", "of one").set("bar", "of two");
+      yield* add(ONE, "Foo", { clanName: "The Pax" });
+      yield* add(TWO, "Bar", { pendingUsername: "Foo" });
+      yield* add(THREE, "Other", { pendingUsername: "Bar" });
+      yield* add(FOUR, "Bystander", { pendingUsername: "Someone" });
+      assert.isTrue(yield* give(claimOf(TWO, "Bar", "Foo"), yield* seen(ONE)));
+      yield* assertNames([
+        [ONE, "(made up)"],
+        [TWO, "Foo"],
+        [THREE, "Bar"],
+        [FOUR, "Bystander waits for Someone"],
+      ]);
+      assert.strictEqual(files.get("foo"), "of two");
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("is taken from someone who waits for a name themselves", () =>
+    Effect.gen(function* () {
+      yield* add(ONE, "Foo", { pendingUsername: "Baz" });
+      yield* add(TWO, "Bar", { pendingUsername: "Foo" });
+      yield* add(THREE, "Baz");
+      const claim = claimOf(TWO, "Bar", "Foo");
+      assert.isFalse(yield* give(claim, null));
+      assert.isTrue(yield* give(claim, yield* seen(ONE)));
+      yield* assertNames([
+        [ONE, "(made up) waits for Baz"],
+        [TWO, "Foo"],
+        [THREE, "Baz"],
+      ]);
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("stays when anything changed since we looked", () =>
+    Effect.gen(function* () {
+      yield* add(ONE, "Foo");
+      yield* add(TWO, "Bar", { pendingUsername: "Foo" });
+      const holder = yield* seen(ONE);
+      const claim = claimOf(TWO, "Bar", "Foo");
+      yield* syncAs(ONE, "Foo");
+      const before = yield* shownNames;
+      assert.isFalse(yield* give(claim, holder));
+      assert.isFalse(yield* give(claim, null));
+      const latest = yield* seen(ONE);
+      assert.isFalse(yield* give({ ...claim, username: "Old" }, latest));
+      assert.isFalse(yield* give({ ...claim, pendingUsername: "Baz" }, latest));
+      assert.deepStrictEqual(yield* shownNames, before);
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("is given once, also when asked twice at the same time", () =>
+    Effect.gen(function* () {
+      yield* add(ONE, "Foo");
+      yield* add(TWO, "Bar", { pendingUsername: "Foo" });
+      const once = give(claimOf(TWO, "Bar", "Foo"), yield* seen(ONE));
+      const given = yield* Effect.all([once, once, once], {
+        concurrency: "unbounded",
+      });
+      assert.lengthOf(given.filter(Boolean), 1);
+      yield* assertNames([
+        [ONE, "(made up)"],
+        [TWO, "Foo"],
+      ]);
+    }).pipe(onOwnDatabase),
   );
 });

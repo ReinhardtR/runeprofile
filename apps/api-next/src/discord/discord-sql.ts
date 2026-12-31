@@ -20,6 +20,18 @@ const Watch = Schema.Struct({
 /** Still has to go through `parseDiscordChannelSettings`. */
 const StoredSettings = Schema.Unknown;
 
+const Watched = Schema.Struct({
+  accountId: AccountId,
+  clan: Schema.NullOr(Schema.String),
+});
+
+/** A channel that hears of a player. */
+const Watcher = Schema.Struct({
+  channel: Channel,
+  settings: Schema.NullOr(StoredSettings),
+});
+export interface Watcher extends Schema.Schema.Type<typeof Watcher> {}
+
 const Name = Schema.Struct({ name: Schema.String });
 const namesOf = Effect.map(Array.map(({ name }: typeof Name.Type) => name));
 
@@ -186,25 +198,42 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** The channels that watch a player, or the clan they are in. */
+  /** A watch on a player, or on the clan they are in. */
+  const watches = ({ accountId, clan }: typeof Watched.Encoded) => sql`
+    ((target_type = 'player' and target_id = ${accountId})
+      or (target_type = 'clan' and lower(target_id) = ${clan?.toLowerCase()}))
+  `;
+
   const findWatchers = flow(
     SqlSchema.findAll({
-      Request: Schema.Struct({
-        accountId: AccountId,
-        clan: Schema.NullOr(Schema.String),
-      }),
-      Result: Schema.Struct({
-        channel: Channel,
-        settings: Schema.NullOr(StoredSettings),
-      }),
-      execute: ({ accountId, clan }) => sql`
+      Request: Watched,
+      Result: Watcher,
+      execute: (watched) => sql`
         select channel_id as channel, settings
         from (
           select distinct channel_id from discord_watches
-          where (target_type = 'player' and target_id = ${accountId})
-            or (target_type = 'clan' and lower(target_id) = ${clan?.toLowerCase()})
+          where ${watches(watched)}
         ) watchers
         left join discord_channel_settings using (channel_id)
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** The same channels, with why each of them hears of the player. */
+  const findWatches = flow(
+    SqlSchema.findAll({
+      Request: Watched,
+      Result: Schema.Struct({
+        channelId: Channel,
+        via: Schema.Array(Watch.fields.type),
+      }),
+      execute: (watched) => sql`
+        select channel_id, array_agg(distinct target_type) as via
+        from discord_watches
+        where ${watches(watched)}
+        group by channel_id
+        order by min(created_at), channel_id
       `,
     }),
     Effect.orDie,
@@ -234,6 +263,7 @@ export const make = Effect.gen(function* () {
     saveSettings,
     removeSettings,
     findWatchers,
+    findWatches,
     findPerks,
   };
 });

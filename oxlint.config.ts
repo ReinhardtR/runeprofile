@@ -79,7 +79,11 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/site/src/**"],
+      files: [
+        "apps/site/src/**",
+        "apps/admin-next/src/**",
+        "packages/ui/src/**",
+      ],
       rules: {
         "runeprofile/definitions-at-module-level": "error",
         "runeprofile/keyed-child-in-list": "error",

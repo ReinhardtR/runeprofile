@@ -37,10 +37,10 @@ This project is a monorepo managed using Turborepo.
 
 - `apps/site`: The website, in Effect UI.
 - `apps/api-next`: The API, in Effect.
-- `apps/admin`: Internal admin app (`admin.runeprofile.com`).
+- `apps/admin-next`: The admin app (`admin.runeprofile.com`), in Effect UI. `pnpm dev:admin` starts it with made-up players.
 - `packages/runescape`: Shared package for RuneScape related data and utilities.
 - `packages/database`: Database migrations and client.
-- `apps/web`, `apps/api` and `packages/db`: What the ones above replace. Start them with `pnpm dev:old`.
+- `apps/web`, `apps/api`, `apps/admin` and `packages/db`: What the ones above replace. `pnpm dev:old` starts the first two.
 - `scripts/game-data`: Reads the OSRS cache and updates our game data and icons (collection log, combat achievements, quests, drop rates).
 
 ## Development

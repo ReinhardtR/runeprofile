@@ -1,0 +1,49 @@
+import type { Html } from "effect/ui/html";
+
+import { FAKE_SIGNS } from "@runeprofile/runescape";
+import { boxClass } from "@runeprofile/ui/box";
+import { Facts } from "@runeprofile/ui/facts";
+import { Tag } from "@runeprofile/ui/tag";
+import { TimeAgo } from "@runeprofile/ui/time-ago";
+
+import { HiscoresLink } from "../components/hiscores-link.ts";
+import { Person } from "../components/person.ts";
+import type { RefusedProfile } from "./bans-api.ts";
+import { hiscoresText } from "./hiscores-text.ts";
+import { RefusedActions } from "./refused-actions.ts";
+
+/** What speaks against someone whose first sync can't be from the real game. */
+export const RefusedView = <M>(h: Html.H<M>, profile: RefusedProfile) => {
+  const { accountId, days, isAllowed, isOnHiscores, sign, username } = profile;
+  return h.div.class("flex flex-col gap-4.5").children(
+    h.p
+      .class("text-muted-foreground")
+      .children(
+        "They have no profile yet. They get one by themselves once they sync normal data. Who keeps trying for a week, with a name that the hiscores never knew, is banned.",
+      ),
+    h.section.class(boxClass, "flex flex-col items-start gap-3").children(
+      Person(h, { username }),
+      Facts(h, [
+        ["Refused for", sign === null ? "Unknown" : FAKE_SIGNS[sign]],
+        [
+          "Tried",
+          h.span.children(
+            `On ${days} ${days === 1 ? "day" : "days"}, last `,
+            TimeAgo(h, profile.lastRefusedAt),
+          ),
+        ],
+        [
+          "Hiscores",
+          Tag(h, hiscoresText(profile), isOnHiscores ? "warning" : "danger"),
+        ],
+      ]),
+    ),
+    h.div.class("flex flex-wrap items-center gap-2").children(
+      RefusedActions(h, {
+        key: "actions",
+        props: { accountId, username, isAllowed },
+      }),
+      h.span.class("ml-auto").children(HiscoresLink(h, username)),
+    ),
+  );
+};

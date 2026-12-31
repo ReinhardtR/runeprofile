@@ -1,0 +1,403 @@
+import { Array, Schema } from "effect";
+import { Base64 } from "effect/encoding";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Head, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Form, ToastProvider } from "effect/ui/kit";
+
+import { accountTypeOf } from "@runeprofile/domain/account";
+import { Activity, ActivityType } from "@runeprofile/domain/activity";
+import { AccountTypes } from "@runeprofile/runescape";
+import { boxClass } from "@runeprofile/ui/box";
+import { buttonClass } from "@runeprofile/ui/button";
+import { CloseIcon } from "@runeprofile/ui/icons";
+import { SelectField } from "@runeprofile/ui/select-field";
+import { TabLinks } from "@runeprofile/ui/tabs";
+import { TextField } from "@runeprofile/ui/text-field";
+import { failed, succeeded } from "@runeprofile/ui/toasts";
+
+import { ActivityFields } from "../activities/activity-fields.ts";
+import { TypedActivity, readTyped } from "../activities/activity-form.ts";
+import { messageOf } from "../api/api-error.ts";
+import { IconButton } from "../components/icon-button.ts";
+import { Loaded } from "../components/loaded.ts";
+import { Section } from "../components/section.ts";
+import { AppRoute } from "../routes.ts";
+import { FromAccount } from "./from-account.ts";
+import { PRESETS } from "./presets.ts";
+import {
+  GetSimulatorDefaults,
+  PreviewCard,
+  SendSimulation,
+} from "./queries.ts";
+import { Format, SimulatedPlayer } from "./simulator-api.ts";
+
+const TABS = [
+  { tab: undefined, label: "From a player" },
+  { tab: "manual", label: "By hand" },
+  { tab: "presets", label: "One of each kind" },
+] as const;
+
+const FORMATS = [
+  { value: "cards", label: "Cards (images)" },
+  { value: "embeds", label: "Embeds" },
+];
+
+const TYPES = AccountTypes.map(({ id, name }) => ({
+  value: `${id}`,
+  label: name,
+}));
+
+const Preview = Schema.Struct({
+  label: Schema.String,
+  player: SimulatedPlayer,
+  activity: Activity,
+});
+
+const Message = UiSchema.TaggedEnum({
+  UpdatedChannel: { channelId: Schema.String },
+  PickedFormat: { format: Format },
+  UpdatedName: { rsn: Schema.String },
+  PickedAccountType: { id: Schema.Int },
+  PickedType: { type: ActivityType },
+  UpdatedField: { name: Schema.String, value: Schema.String },
+  Submitted: {},
+  ClickedPreviewTyped: {},
+  RequestedSend: {
+    player: SimulatedPlayer,
+    activities: Schema.NonEmptyArray(Activity),
+  },
+  RequestedPreview: { preview: Preview },
+  ClosedPreview: {},
+  Sent: { count: Schema.Finite },
+  Failed: { reason: Schema.String },
+});
+
+const isFormat = Schema.is(Format);
+const isPlayer = Schema.is(SimulatedPlayer);
+const allPresets = Array.map(PRESETS, ({ activity }) => activity);
+
+const playerOf = (model: {
+  readonly rsn: string;
+  readonly typeId: number;
+}) => ({
+  rsn: model.rsn.trim() || "TestPlayer",
+  accountType: accountTypeOf(model.typeId),
+});
+
+export const SimulatorPage = Html.component({
+  name: "SimulatorPage",
+  props: Schema.Struct({ route: AppRoute.subset(["DiscordPreview"]) }),
+  model: Schema.Struct({
+    /** Null until someone types another one than the default. */
+    channelId: Schema.NullOr(Schema.String),
+    format: Format,
+    rsn: Schema.String,
+    typeId: Schema.Int,
+    typed: TypedActivity,
+    errors: Schema.Record(Schema.String, Schema.String),
+    preview: Schema.NullOr(Preview),
+    isBusy: Schema.Boolean,
+  }),
+  message: Message,
+  queries: {
+    defaults: { query: GetSimulatorDefaults, args: () => ({}) },
+    card: {
+      query: PreviewCard,
+      dropPrevious: true,
+      args: ({ model: { preview } }) =>
+        preview === null
+          ? undefined
+          : { payload: { ...preview.player, activity: preview.activity } },
+    },
+  },
+}).make({
+  init: () => ({
+    channelId: null,
+    format: "cards",
+    rsn: "",
+    typeId: 0,
+    typed: { type: "level_up", data: {} },
+    errors: {},
+    preview: null,
+    isBusy: false,
+  }),
+  update: ($, message) => {
+    const { defaults } = $.queries;
+    const channelId =
+      $.model.channelId ??
+      (AsyncResult.isSuccess(defaults) ? defaults.value.channelId : "");
+    const send = (
+      player: SimulatedPlayer,
+      activities: Array.NonEmptyReadonlyArray<Activity>,
+    ) =>
+      $.model.isBusy || channelId.trim() === "" || !isPlayer(player)
+        ? $.model
+        : $.evolve({ isBusy: true, errors: {} }).run(
+            SendSimulation.make({
+              payload: {
+                rsn: player.rsn,
+                accountType: player.accountType,
+                activities,
+                channelId: channelId.trim(),
+                format: $.model.format,
+              },
+            }).pipe(
+              Command.match({
+                onSuccess: ({ sent }) => Message.Sent({ count: sent }),
+                onFailure: (failure) =>
+                  Message.Failed({ reason: messageOf(failure) }),
+              }),
+            ),
+          );
+    switch (message._tag) {
+      case "UpdatedChannel":
+        return $.evolve({ channelId: message.channelId });
+      case "PickedFormat":
+        return $.evolve({ format: message.format });
+      case "UpdatedName":
+        return $.evolve({ rsn: message.rsn });
+      case "PickedAccountType":
+        return $.evolve({ typeId: message.id });
+      case "PickedType":
+        return $.evolve({
+          typed: { type: message.type, data: {} },
+          errors: {},
+        });
+      case "UpdatedField":
+        return $.evolve({
+          typed: ({ data, type }) => ({
+            type,
+            data: { ...data, [message.name]: message.value },
+          }),
+        });
+      case "Submitted": {
+        const { activity, errors } = readTyped($.model.typed);
+        return activity === null
+          ? $.evolve({ errors })
+          : send(playerOf($.model), [activity]);
+      }
+      case "ClickedPreviewTyped": {
+        const { activity, errors } = readTyped($.model.typed);
+        return activity === null
+          ? $.evolve({ errors })
+          : $.evolve({
+              errors: {},
+              preview: {
+                label: "By hand",
+                player: playerOf($.model),
+                activity,
+              },
+            });
+      }
+      case "RequestedSend":
+        return send(message.player, message.activities);
+      case "RequestedPreview":
+        return $.evolve({ preview: message.preview });
+      case "ClosedPreview":
+        return $.evolve({ preview: null });
+      case "Sent":
+        return $.evolve({ isBusy: false }).send(
+          ToastProvider,
+          succeeded(`Sent ${message.count} to Discord`),
+        );
+      case "Failed":
+        return $.evolve({ isBusy: false }).send(
+          ToastProvider,
+          failed("Could not send", message.reason),
+        );
+    }
+  },
+  head: () => [Head.title("Discord preview")],
+  view: (h, model) => {
+    const { errors, format, isBusy, preview, typed } = model;
+    const { tab } = h.props.route.search;
+    const { card, defaults } = h.queries;
+    const player = playerOf(model);
+    const isTooLong = !isPlayer(player);
+    const fallback = AsyncResult.isSuccess(defaults)
+      ? defaults.value.channelId
+      : "";
+    const channelId = model.channelId ?? fallback;
+    const canSend = !isBusy && channelId.trim() !== "" && !isTooLong;
+    return Section(h, {
+      title: "Discord preview",
+      count: null,
+      hint: "See what we post for an activity, or post it in a channel of your own. Nothing is saved, and nobody else gets it.",
+      actions: [],
+      children: [
+        h.div.class("grid max-w-3xl grid-cols-2 gap-3.5").children(
+          TextField(h, {
+            key: "channel",
+            label: "Discord channel ID",
+            value: channelId,
+            onUpdate: (channelId) => Message.UpdatedChannel({ channelId }),
+          }),
+          SelectField(h, {
+            key: "format",
+            props: { label: "Message", value: format, items: FORMATS },
+            onEmit: {
+              Picked: ({ value }) =>
+                isFormat(value)
+                  ? Message.PickedFormat({ format: value })
+                  : undefined,
+            },
+          }),
+        ),
+        TabLinks(h, {
+          label: "What to post",
+          tabs: TABS.map((one) => ({
+            label: one.label,
+            href: AppRoute.DiscordPreview.href({ search: { tab: one.tab } }),
+            isOpen: one.tab === tab,
+          })),
+        }),
+        preview !== null &&
+          h.section
+            .key("preview")
+            .class(boxClass, "flex flex-col gap-3")
+            .children(
+              h.header.class("flex items-center justify-between").children(
+                h.h2.class("text-title").children(preview.label),
+                IconButton(h, {
+                  label: "Close the preview",
+                  icon: CloseIcon,
+                  onClick: () => Message.ClosedPreview(),
+                }),
+              ),
+              Loaded(h, card, (png) =>
+                h.img.class("w-full max-w-2xl rounded-control").attrs({
+                  src: `data:image/png;base64,${Base64.encode(png)}`,
+                  alt: `The card for ${preview.label}`,
+                }),
+              ),
+            ),
+        tab !== undefined &&
+          h.div
+            .key("player")
+            .class("grid max-w-3xl grid-cols-2 gap-3.5")
+            .children(
+              TextField(h, {
+                key: "rsn",
+                label: "Player, or else TestPlayer",
+                value: model.rsn,
+                error: isTooLong ? "At most 12 characters." : undefined,
+                onUpdate: (rsn) => Message.UpdatedName({ rsn }),
+              }),
+              SelectField(h, {
+                key: "account-type",
+                props: {
+                  label: "Account type",
+                  value: `${model.typeId}`,
+                  items: TYPES,
+                },
+                onEmit: {
+                  Picked: ({ value }) =>
+                    Message.PickedAccountType({ id: Number(value) }),
+                },
+              }),
+            ),
+        tab === undefined &&
+          FromAccount(h, {
+            key: "account",
+            props: { canSend },
+            onEmit: {
+              Sent: ({ activities, player }) =>
+                Message.RequestedSend({ player, activities }),
+              Previewed: ({ activity, label, player }) =>
+                Message.RequestedPreview({
+                  preview: { activity, label, player },
+                }),
+            },
+          }),
+        tab === "manual" &&
+          Form(h, {
+            key: "manual",
+            onEmit: { Submitted: () => Message.Submitted() },
+            view: (form) =>
+              form
+                .root(h.form.class("flex max-w-3xl flex-col gap-3.5"))
+                .children(
+                  ActivityFields(h, {
+                    typed,
+                    errors,
+                    onPickType: (type) => Message.PickedType({ type }),
+                    onUpdate: (name, value) =>
+                      Message.UpdatedField({ name, value }),
+                  }),
+                  h.div.class("flex items-center gap-2").children(
+                    h.button
+                      .class(buttonClass({ variant: "primary" }))
+                      .attr("type", "submit")
+                      .disabled(!canSend)
+                      .children("Send to Discord"),
+                    h.button
+                      .class(buttonClass())
+                      .attr("type", "button")
+                      .disabled(isTooLong)
+                      .on("click", Message.ClickedPreviewTyped())
+                      .children("Preview"),
+                  ),
+                ),
+          }),
+        tab === "presets" &&
+          h.div
+            .key("presets")
+            .class("flex flex-col items-start gap-3.5")
+            .children(
+              h.button
+                .class(buttonClass({ variant: "primary" }))
+                .attr("type", "button")
+                .disabled(!canSend)
+                .on(
+                  "click",
+                  Message.RequestedSend({ player, activities: allPresets }),
+                )
+                .children(`Send all ${PRESETS.length}`),
+              h.ul.class("w-full max-w-3xl").children(
+                PRESETS.map(({ activity, label }) =>
+                  h.li
+                    .key(label)
+                    .attr("data-row", "")
+                    .class(
+                      "flex h-row items-center gap-2 border-t border-line px-3 hover:bg-muted/60",
+                    )
+                    .children(
+                      h.span.class("grow").children(label),
+                      h.button
+                        .class(buttonClass({ variant: "ghost", size: "small" }))
+                        .attrs({
+                          type: "button",
+                          "aria-label": `Preview ${label}`,
+                        })
+                        .disabled(isTooLong)
+                        .on(
+                          "click",
+                          Message.RequestedPreview({
+                            preview: { activity, label, player },
+                          }),
+                        )
+                        .children("Preview"),
+                      h.button
+                        .class(buttonClass({ size: "small" }))
+                        .attrs({
+                          type: "button",
+                          "aria-label": `Send ${label}`,
+                        })
+                        .disabled(!canSend)
+                        .on(
+                          "click",
+                          Message.RequestedSend({
+                            player,
+                            activities: [activity],
+                          }),
+                        )
+                        .children("Send"),
+                    ),
+                ),
+              ),
+            ),
+      ],
+    });
+  },
+});
