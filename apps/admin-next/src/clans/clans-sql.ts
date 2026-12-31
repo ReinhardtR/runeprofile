@@ -5,6 +5,7 @@ import { StoredAccountType } from "@runeprofile/domain/account";
 import { PerksOfSupport } from "@runeprofile/domain/perks";
 
 import { literally, support } from "../accounts/accounts-sql.ts";
+import { SearchFor } from "../api/search-for.ts";
 import { FoundClan, Member } from "./clans-api.ts";
 
 const MemberRow = Schema.Struct({
@@ -18,15 +19,15 @@ export const make = Effect.gen(function* () {
 
   const search = flow(
     SqlSchema.findAll({
-      Request: Schema.String,
+      Request: SearchFor,
       Result: FoundClan,
-      execute: (term) => sql`
+      execute: ({ limit, term }) => sql`
         select min(clan_name) as name, count(*)::int as member_count
         from accounts
         where lower(clan_name) like ${`%${literally(term.toLowerCase())}%`}
         group by lower(clan_name)
         order by lower(clan_name) <> ${term.toLowerCase()}, count(*) desc, name
-        limit 5
+        limit ${limit}
       `,
     }),
     Effect.orDie,

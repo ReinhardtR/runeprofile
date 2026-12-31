@@ -35,7 +35,7 @@ describe("a request that can't be right", () => {
         const accountId = accountIdOf("Alice");
         for (const [path, body] of [
           ["/accounts/find", { username: "Alice\0" }],
-          ["/accounts/search", { term: "\\\0" }],
+          ["/accounts/search", { term: "\\\0", limit: 9 }],
           ["/accounts/update", { accountId, changes: { clanName: "\0" } }],
           ["/items/list", { accountId: `${accountId}\0` }],
           ["/api-keys/create", { id: uuid(1), name: "a\0", tier: "partner" }],
@@ -54,6 +54,7 @@ describe("a request that can't be right", () => {
         }
         const { status } = yield* post(worker, "/accounts/search", {
           term: "\\u0000",
+          limit: 9,
         });
         assert.strictEqual(status, 200);
       }),
@@ -96,6 +97,7 @@ it.live("what breaks is logged as JSON, by the gate too", () =>
         }
         const { status } = yield* post(worker, "/accounts/search", {
           term: "Alice",
+          limit: 9,
         });
         assert.strictEqual(status, 500);
         const messages = lines.map(

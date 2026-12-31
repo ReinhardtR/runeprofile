@@ -15,13 +15,14 @@ import { SearchClans } from "../clans/queries.ts";
 import { problemOf } from "../components/loaded.ts";
 import { PlayerFace } from "../components/player-face.ts";
 import { AppRoute } from "../routes.ts";
-import { type Result, resultsFor } from "./search-results.ts";
+import { Kind, type Result, mostOf, resultsFor } from "./search-results.ts";
 
 const Message = UiSchema.TaggedEnum({
   Toggled: {},
   RequestedClose: {},
   Typed: { term: Schema.String },
   Picked: { route: AppRoute },
+  WantedMore: { kind: Kind },
 });
 
 /**
@@ -30,9 +31,15 @@ const Message = UiSchema.TaggedEnum({
  */
 const labelOf = ({ key }: Result) => `${key}\n`;
 
-const ResultText = <M>(h: Html.H<M>, { detail, player, text }: Result) => [
+const ResultText = <M>(
+  h: Html.H<M>,
+  { detail, goesTo, player, text }: Result,
+) => [
   player === undefined
-    ? h.span.key("text").children(text)
+    ? h.span
+        .key("text")
+        .class(isKind(goesTo) && "text-link")
+        .children(text)
     : h.span
         .key("player")
         .class("flex min-w-0 items-center gap-2")
@@ -47,29 +54,42 @@ const ResultText = <M>(h: Html.H<M>, { detail, player, text }: Result) => [
       .children(detail),
 ];
 
+const isKind = Schema.is(Kind);
+
+const closed = { isOpen: false, term: "", opened: [] };
+
+const searchFor = (
+  kind: Kind,
+  model: { readonly term: string; readonly opened: ReadonlyArray<Kind> },
+) => {
+  const term = model.term.trim();
+  return term === ""
+    ? undefined
+    : { payload: { term, limit: mostOf(kind, model.opened) + 1 } };
+};
+
 const FIND = "Find a player, clan, page or account ID";
 
 /** Goes to any player, clan or page, from anywhere. */
 export const Search = Html.component({
   name: "Search",
-  model: Schema.Struct({ isOpen: Schema.Boolean, term: Schema.String }),
+  model: Schema.Struct({
+    isOpen: Schema.Boolean,
+    term: Schema.String,
+    /** Of which many are shown. */
+    opened: Schema.Array(Kind),
+  }),
   message: Message,
   queries: {
     accounts: {
       query: SearchAccounts,
       debounce: "200 millis",
-      args: ({ model }) => {
-        const term = model.term.trim();
-        return term === "" ? undefined : { payload: { term } };
-      },
+      args: ({ model }) => searchFor("players", model),
     },
     clans: {
       query: SearchClans,
       debounce: "200 millis",
-      args: ({ model }) => {
-        const term = model.term.trim();
-        return term === "" ? undefined : { payload: { term } };
-      },
+      args: ({ model }) => searchFor("clans", model),
     },
     bans: {
       query: ListBans,
@@ -82,15 +102,15 @@ export const Search = Html.component({
   },
   restore: false,
 }).make({
-  init: () => ({ isOpen: false, term: "" }),
+  init: () => closed,
   update: {
-    Toggled: ($) => ({ isOpen: !$.model.isOpen, term: "" }),
-    RequestedClose: () => ({ isOpen: false, term: "" }),
-    Typed: ($, { term }) => $.evolve({ term }),
+    Toggled: ($) => ({ ...closed, isOpen: !$.model.isOpen }),
+    RequestedClose: () => closed,
+    Typed: ($, { term }) => $.evolve({ term, opened: [] }),
     Picked: ($, { route }) =>
-      $.set({ isOpen: false, term: "" }).run(
-        Router.push(AppRoute, route).pipe(Command.asNoop),
-      ),
+      $.set(closed).run(Router.push(AppRoute, route).pipe(Command.asNoop)),
+    WantedMore: ($, { kind }) =>
+      $.evolve({ opened: (opened) => [...opened, kind] }),
   },
   subscriptions: () => [
     HtmlSubscription.shortcuts([
@@ -103,9 +123,9 @@ export const Search = Html.component({
       },
     ]),
   ],
-  view: (h, { isOpen, term }) => {
+  view: (h, { isOpen, opened, term }) => {
     const { accounts, clans } = h.queries;
-    const results = resultsFor(term, h.queries);
+    const results = resultsFor(term, h.queries, opened);
     const isSearching =
       term.trim() !== "" && (accounts.waiting || clans.waiting);
     const byKey = new Map(results.map((result) => [result.key, result]));
@@ -167,10 +187,10 @@ export const Search = Html.component({
                         if (reason !== "item-press") {
                           return Message.Typed({ term: value });
                         }
-                        const picked = byKey.get(value.trimEnd());
-                        return (
-                          picked && Message.Picked({ route: picked.route })
-                        );
+                        const goesTo = byKey.get(value.trimEnd())?.goesTo;
+                        return isKind(goesTo)
+                          ? Message.WantedMore({ kind: goesTo })
+                          : goesTo && Message.Picked({ route: goesTo });
                       },
                       Highlighted: () => undefined,
                       Settled: () => undefined,

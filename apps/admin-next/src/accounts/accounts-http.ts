@@ -12,7 +12,7 @@ export const AccountsHttp = HttpApiBuilder.group(
     const accounts = yield* Accounts;
     const apiRpc = yield* ApiRpc;
     return handlers.handleAll({
-      search: ({ payload }) => accounts.search(payload.term),
+      search: ({ payload }) => accounts.search(payload),
       find: ({ payload }) => accounts.find(payload.username),
       update: ({ payload }) => apiRpc.updateAccount(payload),
       remove: ({ payload }) => apiRpc.deleteAccount(payload.accountId),

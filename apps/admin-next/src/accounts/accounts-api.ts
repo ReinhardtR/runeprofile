@@ -7,6 +7,7 @@ import { AccountId } from "@runeprofile/domain/account";
 
 import { MaybeDone } from "../api/maybe-done.ts";
 import { NotDone } from "../api/not-done.ts";
+import { SearchFor } from "../api/search-for.ts";
 import { Account, Holder, Perk, WantedName } from "./account.ts";
 
 const success = HttpApiSchema.NoContent;
@@ -15,7 +16,7 @@ const success = HttpApiSchema.NoContent;
 export class AccountsApi extends HttpApiGroup.make("accounts")
   .add(
     HttpApiEndpoint.post("search", "/search", {
-      payload: Schema.Struct({ term: Schema.String }),
+      payload: SearchFor,
       success: Schema.Array(Account),
     }),
     HttpApiEndpoint.post("find", "/find", {

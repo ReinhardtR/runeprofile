@@ -1,3 +1,4 @@
+import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
 import { perksOf } from "@runeprofile/domain/perks";
@@ -10,14 +11,19 @@ import type { FoundClan } from "../clans/clans-api.ts";
 import type { AnyPlayer } from "../components/player-link.ts";
 import { AppRoute } from "../routes.ts";
 
+/** Those that can have more than there is room for. */
+export const Kind = Schema.Literals(["players", "names", "clans"]);
+export type Kind = typeof Kind.Type;
+
 export interface Result {
-  readonly group: "Players" | "Without a profile" | "Clans" | "Pages";
+  readonly group: string;
   /** Is never shown, only different for each. */
   readonly key: string;
   readonly text: string;
   readonly detail: string | null;
   readonly player?: AnyPlayer;
-  readonly route: AppRoute;
+  /** Or it shows more of its kind. */
+  readonly goesTo: AppRoute | Kind;
 }
 
 const PAGES: ReadonlyArray<readonly [text: string, route: AppRoute]> = [
@@ -30,7 +36,7 @@ const PAGES: ReadonlyArray<readonly [text: string, route: AppRoute]> = [
   ["Clan pages", AppRoute.Players({ search: { tab: "clan-pages" } })],
   ["API keys", AppRoute.ApiKeys()],
   ["Icons", AppRoute.Icons()],
-  ["Look at a model file", AppRoute.Models()],
+  ["Look at a model", AppRoute.Models()],
   ["Discord preview", AppRoute.DiscordPreview()],
 ];
 
@@ -41,7 +47,11 @@ const valueOf = <A, E>(
   result: AsyncResult.AsyncResult<ReadonlyArray<A>, E>,
 ): ReadonlyArray<A> => (AsyncResult.isSuccess(result) ? result.value : []);
 
-const MOST = 8;
+const FEW = 8;
+const MANY = 100;
+
+export const mostOf = (kind: Kind, opened: ReadonlyArray<Kind>) =>
+  opened.includes(kind) ? MANY : FEW;
 
 /** What someone can go to, with players first. */
 export const resultsFor = <E>(
@@ -52,6 +62,8 @@ export const resultsFor = <E>(
     readonly bans: AsyncResult.AsyncResult<ReadonlyArray<Ban>, E>;
     readonly refused: AsyncResult.AsyncResult<ReadonlyArray<RefusedProfile>, E>;
   },
+  /** Of which many are shown. */
+  opened: ReadonlyArray<Kind>,
 ): ReadonlyArray<Result> => {
   const term = typed.trim().toLowerCase();
   const matches = (text: string) => text.toLowerCase().includes(term);
@@ -61,11 +73,38 @@ export const resultsFor = <E>(
       key: `page:${text}`,
       text,
       detail: null,
-      route,
+      goesTo: route,
     }),
   );
   if (term === "") return pages;
-  const accounts = valueOf(found.accounts).slice(0, MOST);
+
+  const some = <A>(
+    kind: Kind,
+    group: string,
+    all: ReadonlyArray<A>,
+    toResult: (one: A, i: number) => Omit<Result, "group">,
+  ): ReadonlyArray<Result> => {
+    const most = mostOf(kind, opened);
+    const hasMore = all.length > most;
+    const isOpened = opened.includes(kind);
+    const label = hasMore && isOpened ? `${group}, the first ${most}` : group;
+    const shown = all
+      .slice(0, most)
+      .map((one, i): Result => ({ ...toResult(one, i), group: label }));
+    return hasMore && !isOpened
+      ? [
+          ...shown,
+          {
+            group: label,
+            key: `more:${kind}`,
+            text: `Show more ${kind}`,
+            detail: null,
+            goesTo: kind,
+          },
+        ]
+      : shown;
+  };
+
   const without = [
     ...valueOf(found.bans)
       .filter(({ hiddenAs }) => hiddenAs === null)
@@ -74,12 +113,10 @@ export const resultsFor = <E>(
       username,
       detail: "Refused",
     })),
-  ]
-    .filter(({ username }) => matches(username))
-    .slice(0, MOST);
+  ].filter(({ username }) => matches(username));
+
   return [
-    ...accounts.map((account): Result => ({
-      group: "Players",
+    ...some("players", "Players", valueOf(found.accounts), (account) => ({
       key: `player:${account.id}`,
       text: knownAs(account),
       detail: account.bannedName === null ? account.clanName : "Banned, hidden",
@@ -90,22 +127,30 @@ export const resultsFor = <E>(
         bannedName: account.bannedName,
         perks: perksOf(account.support),
       },
-      route: playerRoute(account.username),
+      goesTo: playerRoute(account.username),
     })),
-    ...without.map(({ detail, username }, i): Result => ({
-      group: "Without a profile",
-      key: `without:${i}:${username}`,
-      text: username,
-      detail,
-      route: playerRoute(username),
-    })),
-    ...valueOf(found.clans).map(({ memberCount, name }): Result => ({
-      group: "Clans",
-      key: `clan:${name}`,
-      text: name,
-      detail: plural(memberCount, "member"),
-      route: AppRoute.Clan({ params: { name } }),
-    })),
+    ...some(
+      "names",
+      "Without a profile",
+      without,
+      ({ detail, username }, i) => ({
+        key: `without:${i}:${username}`,
+        text: username,
+        detail,
+        goesTo: playerRoute(username),
+      }),
+    ),
+    ...some(
+      "clans",
+      "Clans",
+      valueOf(found.clans),
+      ({ memberCount, name }) => ({
+        key: `clan:${name}`,
+        text: name,
+        detail: plural(memberCount, "member"),
+        goesTo: AppRoute.Clan({ params: { name } }),
+      }),
+    ),
     ...pages,
   ];
 };
