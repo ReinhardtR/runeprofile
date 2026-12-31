@@ -25,7 +25,7 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
   {
     reason: "Who isn't logged in gets an answer, not an error",
     path: /^GET \/customize\/session$/,
-    what: /^(status: 401 -> 200|body: \{"code":"NotLoggedIn",.* -> null)/,
+    what: /^(status: 401 -> 200|body: \{"code":"NotLoggedIn",.* -> "null")/,
   },
   {
     reason: "A clan that nobody is in isn't there",

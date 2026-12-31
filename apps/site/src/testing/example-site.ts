@@ -1,0 +1,76 @@
+import type { Clan } from "@runeprofile/contract/site/clans";
+import type { Group } from "@runeprofile/contract/site/groups";
+import type { Progress } from "@runeprofile/contract/site/profiles";
+
+import { examplePlayer, repeatedActivities } from "./example-activities.ts";
+import { exampleProfile } from "./example-profile.ts";
+
+const LAST_PAGE = {
+  nextCursor: null,
+  prevCursor: null,
+  hasMore: false,
+  hasPrev: false,
+};
+/** 1 Dec 2026 */
+const DECEMBER = 20_788;
+
+const progress: Progress = {
+  ...examplePlayer,
+  updatedAt: "2026-12-30 10:00:00",
+  today: DECEMBER + 29,
+  trackedSince: DECEMBER,
+  skills: [{ name: "Attack", total: 100_000, gains: [[DECEMBER + 9, 10_000]] }],
+  bosses: [],
+  collectionLog: [{ day: DECEMBER + 9, isOld: false, itemIds: [13262] }],
+  events: [],
+};
+
+const clan: typeof Clan.Type = {
+  ...LAST_PAGE,
+  name: "The Pax",
+  total: 1,
+  page: null,
+  members: [
+    {
+      ...examplePlayer,
+      clan: { name: "The Pax", rank: 126, icon: 126, title: "Owner" },
+    },
+  ],
+};
+
+const group: Group = {
+  name: "Example",
+  members: [
+    {
+      ...examplePlayer,
+      clan: null,
+      defaultClogPage: null,
+      createdAt: "2026-01-01 10:00:00",
+      updatedAt: "2026-12-30 10:00:00",
+      items: [{ id: 13262, name: "Abyssal orphan", quantity: 1 }],
+    },
+  ],
+};
+
+const activities = repeatedActivities({ days: 2, perDay: 3 });
+
+/** What the API answers for one player, their clan and their group. */
+export const exampleSite = {
+  "/metrics": { totalAccounts: 100, totalActivities: 1000 },
+  "/metrics/event-leaderboards": { clog: [], purples: [], updatedAt: null },
+  "/metrics/example-clan": { clan, moments: [] },
+  "/profiles/Example": exampleProfile,
+  "/profiles/Example/progress": progress,
+  "/profiles/Example/activities": { ...LAST_PAGE, activities },
+  "/clans/The%20Pax": clan,
+  "/clans/The%20Pax/moments": { moments: [] },
+  "/clans/The%20Pax/members": { members: clan.members },
+  "/clans/The%20Pax/activities": { ...LAST_PAGE, activities },
+  "/groups/Example": group,
+  "/groups/Example/activities": {
+    activities,
+    total: activities.length,
+    page: 1,
+    pageSize: 10,
+  },
+};

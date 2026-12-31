@@ -10,8 +10,10 @@
   "scripts": {
     "dev": "vite dev --port=3002",
     "build": "vite build",
+    "trace": "node scripts/trace.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:timings": "for flush in first last 1 2 3; do echo EFFECT_UI_TEST_FLUSH=$flush; EFFECT_UI_TEST_FLUSH=$flush vitest run --maxWorkers=2 || exit 1; done"
   },
   "dependencies": {
     "@runeprofile/contract": "workspace:*",
@@ -32,6 +34,7 @@
     "@effect/ui-devtools": "4.2.3",
     "@effect/vitest": "catalog:",
     "@types/three": "^0.174.0",
+    "playwright-core": "^1.66.1",
     "vite": "^8.1.7",
     "vitest": "catalog:",
     "wrangler": "^4.113.0"

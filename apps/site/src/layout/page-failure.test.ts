@@ -6,11 +6,11 @@ import { Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 
-import { FakeAnswers } from "../api/fake-answers.ts";
 import { App } from "../app.ts";
 import { AppRoute } from "../routes.ts";
 import { ApiFake } from "../testing/api-fake.ts";
 import { exampleProfile } from "../testing/example-profile.ts";
+import { FakeAnswers } from "../testing/fake-answers.ts";
 
 /** The first answer is another one than those after it. */
 const siteWhereFirst = (first: Effect.Effect<Response>) =>

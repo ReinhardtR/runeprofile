@@ -4,10 +4,10 @@ import { Component } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 
-import { FakeAnswers } from "../../api/fake-answers.ts";
 import { GetItemAtlas } from "../../api/item-atlas.ts";
 import { SiteClient } from "../../api/site-client.ts";
 import { ApiFake } from "../../testing/api-fake.ts";
+import { FakeAnswers } from "../../testing/fake-answers.ts";
 import { ListActivities } from "../queries.ts";
 import { ActivityFeed } from "./activity-feed.ts";
 
