@@ -37,7 +37,7 @@ const TABS = [
     tab: "clan-pages",
     label: "Clan pages",
     find: "Find a clan page",
-    hint: "What clan supporters put on the page of their clan. A clan is approved once: later changes show right away, until you take the page down.",
+    hint: "What clan supporters put on the page of their clan. A clan is approved once: later changes show right away, until you take the page down. A page that another one replaced is kept, and can be approved again.",
   },
 ] as const;
 

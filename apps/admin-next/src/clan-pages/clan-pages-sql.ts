@@ -58,7 +58,9 @@ export const make = Effect.gen(function* () {
           where lower(member.clan_name) = lower(page.clan_name)
         ) as members
         order by
-          array_position(array['pending', 'approved', 'blocked'], status),
+          array_position(
+            array['pending', 'approved', 'replaced', 'blocked'], status
+          ),
           page.updated_at
       `,
     }),
@@ -78,11 +80,12 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  const withdrawOthers = flow(
+  /** They stay as they are, for when their owner saves or we approve them. */
+  const replaceOthers = flow(
     SqlSchema.void({
       Request: SeenPage,
       execute: ({ accountId, clanName }) => sql`
-        update clan_pages set status = 'pending'
+        update clan_pages set status = 'replaced'
         where lower(clan_name) = lower(${clanName})
           and status = 'approved'
           and account_id <> ${accountId}
@@ -98,7 +101,7 @@ export const make = Effect.gen(function* () {
       execute: ({ accountId, clanName, updatedAt }) => sql`
         update clan_pages set status = 'approved'
         where account_id = ${accountId}
-          and status = 'pending'
+          and status in ('pending', 'replaced')
           and clan_name = ${clanName}
           and updated_at = ${updatedAt}
         returning account_id
@@ -157,7 +160,7 @@ export const make = Effect.gen(function* () {
   return {
     list,
     lockClan,
-    withdrawOthers,
+    replaceOthers,
     approve,
     lockImages,
     block,

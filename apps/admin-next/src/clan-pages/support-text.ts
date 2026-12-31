@@ -44,6 +44,7 @@ const senderText = (page: SentPage): string | null => {
 export const noticesOf = (page: SentPage): ReadonlyArray<string> => {
   const { isInClan, isOwner, otherOwners, replaces, status } = page;
   const isDisputed = isInClan && isOwner && otherOwners.length > 0;
+  const canBeApproved = status === "pending" || status === "replaced";
   const consequences = [
     replaces === null
       ? null
@@ -52,8 +53,6 @@ export const noticesOf = (page: SentPage): ReadonlyArray<string> => {
   ].filter(Predicate.isNotNull);
   return [
     senderText(page),
-    status === "pending" && consequences.length > 0
-      ? consequences.join(" ")
-      : null,
+    canBeApproved && consequences.length > 0 ? consequences.join(" ") : null,
   ].filter(Predicate.isNotNull);
 };

@@ -118,21 +118,54 @@ describe("clan pages", () => {
     ),
   );
 
-  it.live("are approved in the place of another version", () =>
-    withWorker(({ client }) =>
+  it.live("are kept when another one is approved, also to go back to", () =>
+    withWorker(({ client, outside }) =>
       Effect.gen(function* () {
         yield* insertPages;
-        const seen = yield* pageOf(client, "Bob");
-        const { changes } = yield* changesOf(
-          client.clanPages.approve({ payload: seen }),
+        outside.files.set("clan-images/alice.png", "image");
+        const approve = Effect.fnUntraced(function* (username: string) {
+          const payload = yield* pageOf(client, username);
+          return yield* changesOf(client.clanPages.approve({ payload }));
+        });
+        const { changes } = yield* approve("Bob");
+        const { clan_pages, ...others } = changes;
+        assert.deepStrictEqual(others, {});
+        const { came = [], went = [] } = clan_pages ?? {};
+        assert.sameDeepMembers(
+          [...came],
+          went.map((page) => ({
+            ...page,
+            status: page["account_id"] === ALICE ? "replaced" : "approved",
+          })),
         );
-        assert.deepStrictEqual(Object.keys(changes), ["clan_pages"]);
-        assert.strictEqual(changes["clan_pages"]?.went.length, 2);
         assert.deepStrictEqual(yield* statuses, {
-          Alice: "pending",
+          Alice: "replaced",
           Bob: "approved",
           Example: "approved",
         });
+        assert.isTrue(outside.files.has("clan-images/alice.png"));
+
+        yield* approve("Alice");
+        assert.deepStrictEqual(yield* statuses, {
+          Alice: "approved",
+          Bob: "replaced",
+          Example: "approved",
+        });
+      }),
+    ),
+  );
+
+  it.live("still show when the other one isn't approved after all", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* insertPages;
+        const payload = yield* pageOf(client, "Bob");
+        yield* sql`update clan_pages set status = 'blocked' where account_id = ${BOB}`;
+        const { changes } = yield* changesOf(
+          Effect.flip(client.clanPages.approve({ payload })),
+        );
+        assert.deepStrictEqual(changes, {});
       }),
     ),
   );
@@ -171,7 +204,7 @@ describe("clan pages", () => {
           { concurrency: "unbounded" },
         );
         const { Alice, Bob } = yield* statuses;
-        assert.sameMembers([Alice, Bob], ["approved", "pending"]);
+        assert.sameMembers([Alice, Bob], ["approved", "replaced"]);
       }),
     ),
   );
