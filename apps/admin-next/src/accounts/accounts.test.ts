@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Struct } from "effect";
+import { Effect, Option, Struct } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
@@ -13,6 +13,7 @@ import { changesOf } from "../testing/changes.ts";
 import { accountIdOf, insertAccount, uuid } from "../testing/rows.ts";
 import { type Worker, withWorker } from "../testing/worker.ts";
 import type { Account } from "./account.ts";
+import * as AccountsSql from "./accounts-sql.ts";
 
 const [ALICE, BOB] = [accountIdOf("Alice"), accountIdOf("Bob")];
 
@@ -105,6 +106,36 @@ describe("finding accounts", () => {
         yield* insertAccount("Alice");
         const { id } = yield* find(client, "alice");
         assert.strictEqual(id, ALICE);
+      }),
+    ),
+  );
+
+  it.live("doesn't read everybody to find one", () =>
+    withWorker(() =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const { find } = yield* AccountsSql.make;
+        const read = sql<{ rows: number }>`
+          select seq_tup_read::int as rows from pg_stat_xact_user_tables
+          where relname = 'accounts'
+        `.pipe(Effect.map(([accounts]) => accounts?.rows));
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            yield* insertAccount("Alice");
+            yield* sql`
+              insert into accounts
+              select (jsonb_populate_record(accounts, jsonb_build_object(
+                'id', md5(n::text), 'username', 'Example ' || n
+              ))).*
+              from accounts, generate_series(1, 5000) as n
+            `;
+            yield* sql`analyze accounts`;
+            const before = yield* read;
+            const found = yield* find("example 7");
+            assert.strictEqual(Option.getOrThrow(found).username, "Example 7");
+            assert.strictEqual(yield* read, before);
+          }),
+        );
       }),
     ),
   );

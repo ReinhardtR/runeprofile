@@ -102,10 +102,14 @@ export const make = Effect.gen(function* () {
       Request: Schema.String,
       Result: Row,
       execute: (username) => {
-        const hasName = sql`lower(accounts.username) = ${username.toLowerCase()}`;
+        const hasName = sql`lower(username) = ${username.toLowerCase()}`;
         return select(
-          sql`${hasName} or lower(bans.username) = ${username.toLowerCase()}`,
-          sql`${hasName} desc, accounts.id`,
+          sql`accounts.id in (
+            select id from accounts where ${hasName}
+            union all
+            select account_id from bans where ${hasName}
+          )`,
+          sql`lower(accounts.username) = ${username.toLowerCase()} desc, accounts.id`,
         );
       },
     }),
