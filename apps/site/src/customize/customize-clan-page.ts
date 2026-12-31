@@ -3,6 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Head } from "effect/ui";
 import { Html, HtmlHead } from "effect/ui/html";
 
+import { TabStore } from "../browser/storage.ts";
 import { GetExampleClan } from "../home/queries.ts";
 import { playerModels } from "../scene/preload-player.ts";
 import { CustomizeClient, GetClanCustomization, messageOf } from "./api.ts";
@@ -88,5 +89,5 @@ export const CustomizeClanPage = Html.component({
       GetExampleClan.layer,
       playerModels,
     ]),
-    Component.provide(CustomizeClient.layer),
+    Component.provide([CustomizeClient.layer, TabStore.layer]),
   );

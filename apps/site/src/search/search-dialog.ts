@@ -4,7 +4,7 @@ import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Autocomplete, Dialog } from "effect/ui/kit";
 
-import type { Found } from "@runeprofile/contract/site/profiles";
+import type { ProfileSearchResult } from "@runeprofile/contract/site/profiles";
 
 import { bestMatches } from "../components/best-matches.ts";
 import { CloseIcon, LoaderIcon, SearchIcon } from "../components/icons.ts";
@@ -23,7 +23,7 @@ const Message = UiSchema.TaggedEnum({
   Picked: { username: Schema.String },
 });
 
-const Result = <M>(h: Html.H<M>, { username, perks }: Found) => [
+const Result = <M>(h: Html.H<M>, { username, perks }: ProfileSearchResult) => [
   StyledName(h, { username, effect: perks?.nameEffect }),
   perks &&
     h.span

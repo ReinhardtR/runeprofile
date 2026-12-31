@@ -1,4 +1,4 @@
-import { Option, Schema, Stream, Struct } from "effect";
+import { Effect, Option, Schema, Stream, Struct } from "effect";
 import { Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
@@ -10,6 +10,7 @@ import {
   PANEL_THEMES,
 } from "@runeprofile/runescape/cosmetics";
 
+import { TabStore } from "../browser/storage.ts";
 import { buttonClass } from "../components/button.ts";
 import { Panel } from "../components/panel.ts";
 import { AppRoute } from "../routes.ts";
@@ -207,7 +208,7 @@ export const LookEditor = Html.component({
   subscriptions: () => [
     Subscription.make(
       "draft",
-      Stream.fromEffect(takeDraft).pipe(
+      Stream.fromEffect(Effect.flatMap(TabStore, takeDraft)).pipe(
         Stream.flatMap((draft) =>
           Option.isSome(draft)
             ? Stream.succeed(Message.FoundDraft({ look: draft.value }))

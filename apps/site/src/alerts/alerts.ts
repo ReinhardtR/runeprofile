@@ -31,21 +31,27 @@ const dismissed = Effect.map(
   KeyValueStore.toSchemaStore(Schema.Array(Schema.String)),
 );
 
+/** What was dismissed on earlier visits, if that can be read. */
+const savedIn = (store: Effect.Success<typeof dismissed>) =>
+  store.get(KEY).pipe(
+    Effect.map(Option.getOrElse((): ReadonlyArray<string> => [])),
+    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+  );
+
 /** The alerts of today that the visitor didn't close, out of `alerts`. */
-export const openAlerts = Effect.fn("openAlerts")(
-  function* (alerts: SiteAlerts) {
-    const today = DateTime.formatIsoDateUtc(yield* DateTime.now);
-    const current = alerts.filter(
-      ({ firstDay, lastDay }) => firstDay <= today && today <= lastDay,
-    );
-    const store = yield* dismissed;
-    const saved = Option.getOrElse(yield* store.get(KEY), () => []);
-    const ids = saved.filter((id) => current.some((alert) => alert.id === id));
-    if (ids.length < saved.length) yield* store.set(KEY, ids);
-    return current.filter(({ id }) => !ids.includes(id));
-  },
-  Effect.orElseSucceed((): SiteAlerts => []),
-);
+export const openAlerts = Effect.fn("openAlerts")(function* (
+  alerts: SiteAlerts,
+) {
+  const today = DateTime.formatIsoDateUtc(yield* DateTime.now);
+  const current = alerts.filter(
+    ({ firstDay, lastDay }) => firstDay <= today && today <= lastDay,
+  );
+  const store = yield* dismissed;
+  const saved = yield* savedIn(store);
+  const ids = saved.filter((id) => current.some((alert) => alert.id === id));
+  if (ids.length < saved.length) yield* Effect.ignore(store.set(KEY, ids));
+  return current.filter(({ id }) => !ids.includes(id));
+});
 
 export class DismissAlert extends Command.Service<DismissAlert>()(
   "DismissAlert",
@@ -55,8 +61,7 @@ export class DismissAlert extends Command.Service<DismissAlert>()(
     Effect.gen(function* () {
       const store = yield* dismissed;
       return Effect.fnUntraced(function* ({ id }) {
-        const saved = Option.getOrElse(yield* store.get(KEY), () => []);
-        yield* store.set(KEY, [...saved, id]);
+        yield* store.set(KEY, [...(yield* savedIn(store)), id]);
       }, Effect.ignore());
     }),
   );
