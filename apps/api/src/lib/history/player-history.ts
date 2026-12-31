@@ -9,6 +9,8 @@ import {
 
 import { listSkills } from "~/lib/profiles/player-skills";
 
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
 export const getToday = () => new Date().toISOString().slice(0, 10);
 
 /** The day a player's stored XP and kill counts are from. */
@@ -16,6 +18,40 @@ export const getTotalsDay = (account: {
   totalsDay: string | null;
   updatedAt: string;
 }) => account.totalsDay ?? account.updatedAt.slice(0, 10);
+
+/** What `getStoredTotals` needs, for relational queries. */
+export const storedTotalsQuery = {
+  columns: { totalsDay: true, updatedAt: true },
+  with: {
+    playerSkills: { columns: { xp: true } },
+    bossRecords: { columns: { killCounts: true, highestKillCounts: true } },
+  },
+} as const;
+
+/** The XP and kill counts a player has now, and the day those are from. */
+export function getStoredTotals({
+  playerSkills,
+  bossRecords,
+  ...account
+}: {
+  totalsDay: string | null;
+  updatedAt: string;
+  playerSkills: { xp: number[] } | null;
+  bossRecords: {
+    killCounts: Record<string, number>;
+    highestKillCounts: Record<string, number> | null;
+  } | null;
+}) {
+  return {
+    day: getTotalsDay(account),
+    totals: getMetricTotals({
+      skills: listSkills(playerSkills),
+      killCounts:
+        bossRecords?.highestKillCounts ??
+        getBossKillCounts(bossRecords?.killCounts ?? {}),
+    }),
+  };
+}
 
 /**
  * Puts what a player had at the end of their last day into their history. Call
@@ -33,39 +69,51 @@ export async function finishLastDay(
 ) {
   if (totalsDay === null || totalsDay >= today) return;
   try {
-    // All in one query, with the day again: a sync could just have stored
-    // today's numbers.
-    const account = await db.query.accounts.findFirst({
-      where: eq(accounts.id, accountId),
-      columns: { totalsDay: true, updatedAt: true },
-      with: {
-        playerSkills: { columns: { xp: true } },
-        bossRecords: { columns: { killCounts: true, highestKillCounts: true } },
-      },
-    });
-    if (!account) return;
-    const day = getTotalsDay(account);
-    if (day >= today) return;
-
-    const { playerSkills, bossRecords } = account;
-    const totals = getMetricTotals({
-      skills: listSkills(playerSkills),
-      killCounts:
-        bossRecords?.highestKillCounts ??
-        getBossKillCounts(bossRecords?.killCounts ?? {}),
-    });
-    await db.transaction(async (tx) => {
-      await recordHistory(tx, accountId, { day, totals });
-      await tx
-        .update(accounts)
-        // This is no sync, so it must not look like one.
-        .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
-        .where(eq(accounts.id, accountId));
-    });
+    await db.transaction((tx) => closeLastDay(tx, accountId, today));
   } catch (error) {
     console.error("Failed to record history:", error);
   }
 }
+
+/**
+ * The same, for in a transaction with the new numbers. The player stays locked
+ * until it ends, so no sync comes in between.
+ */
+export async function closeLastDay(
+  tx: Transaction,
+  accountId: string,
+  today: string,
+) {
+  await lockAccount(tx, accountId);
+  // With the day again: a sync could just have stored today's numbers.
+  const account = await tx.query.accounts.findFirst({
+    where: eq(accounts.id, accountId),
+    ...storedTotalsQuery,
+  });
+  if (!account) return;
+  const { day, totals } = getStoredTotals(account);
+  if (day >= today) return;
+
+  await recordHistory(tx, accountId, { day, totals });
+  await tx
+    .update(accounts)
+    // This is no sync, so it must not look like one.
+    .set({ totalsDay: today, updatedAt: sql`${accounts.updatedAt}` })
+    .where(eq(accounts.id, accountId));
+}
+
+/** Syncs change this row first, so they wait, or this waits for them. */
+export const lockAccount = (tx: Transaction, accountId: string) =>
+  tx
+    .select({
+      username: accounts.username,
+      pendingUsername: accounts.pendingUsername,
+      updatedAt: accounts.updatedAt,
+    })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    // The same lock as a change, which doesn't stop new activities.
+    .for("no key update");
 
 type Changes = Pick<
   typeof playerHistory.$inferSelect,

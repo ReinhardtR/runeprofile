@@ -246,6 +246,27 @@
       "when": 1798534530060,
       "tag": "0034_force_resync_items",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798542946463,
+      "tag": "0035_bans",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798625572568,
+      "tag": "0036_hiscore_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798704734041,
+      "tag": "0037_drop_old_tables",
+      "breakpoints": true
     }
   ]
 }

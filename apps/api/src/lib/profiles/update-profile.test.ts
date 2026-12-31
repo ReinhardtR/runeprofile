@@ -21,6 +21,10 @@ const TWISTED_BOW = 20997;
 
 beforeEach(async () => {
   await client.exec(`
+    DROP TABLE IF EXISTS bans;
+    CREATE TABLE bans (account_id text PRIMARY KEY NOT NULL);
+    DROP TABLE IF EXISTS hiscore_checks;
+    CREATE TABLE hiscore_checks (account_id text PRIMARY KEY NOT NULL, raised_from date);
     DROP TABLE IF EXISTS clan_activities, activities, items, player_items, accounts;
     CREATE TABLE accounts (
       id text PRIMARY KEY NOT NULL,
@@ -38,13 +42,6 @@ beforeEach(async () => {
       force_resync_items boolean DEFAULT false NOT NULL,
       totals_day date,
       updated_at timestamp DEFAULT now() NOT NULL
-    );
-    CREATE TABLE items (
-      account_id text NOT NULL REFERENCES accounts(id),
-      id integer NOT NULL,
-      quantity integer NOT NULL,
-      created_at timestamp DEFAULT now() NOT NULL,
-      PRIMARY KEY (account_id, id)
     );
     CREATE TABLE player_items (
       account_id text PRIMARY KEY NOT NULL REFERENCES accounts(id),
@@ -66,8 +63,8 @@ beforeEach(async () => {
       created_at timestamp DEFAULT now() NOT NULL
     );
     INSERT INTO accounts (id, username, account_type) VALUES ('${ID}', 'pgn', 0);
-    INSERT INTO items (account_id, id, quantity)
-      VALUES ('${ID}', ${BEAVER}, 1), ('${ID}', ${TWISTED_BOW}, 1);
+    INSERT INTO player_items VALUES
+      ('${ID}', '{${BEAVER},${TWISTED_BOW}}', '{1,1}', '{2026-01-01,2026-01-01}');
   `);
 });
 
@@ -82,6 +79,7 @@ const sync = (itemDeltas: ProfileUpdates["itemDeltas"]) =>
       reportedName: "pgn",
       lastReportedName: "pgn",
       totalsDay: null,
+      raisedFrom: null,
       today: "2026-12-28",
       accountType: 0,
       clan: { name: "The Pax", rank: 1, icon: 1, title: "" },
@@ -128,4 +126,12 @@ describe("duplicate pets", () => {
     const { activities } = await sync([{ id: HERON, delta: 1, cap: 1000 }]);
     expect(activities.map((activity) => activity.type)).toEqual(["level_up"]);
   });
+});
+
+test("a ban during the sync stops it, and nothing is saved", async () => {
+  await client.query("INSERT INTO bans VALUES ($1)", [ID]);
+  await expect(sync([])).rejects.toThrow("banned");
+  const { rows } = await client.query("SELECT clan_name FROM accounts");
+  expect(rows).toEqual([{ clan_name: null }]);
+  expect((await client.query("SELECT 1 FROM activities")).rows).toEqual([]);
 });

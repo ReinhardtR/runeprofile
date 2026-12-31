@@ -6,8 +6,6 @@ vary: Origin
 {"message": "Profile deleted successfully"}
 
 - accounts <id of alice>
-- achievement_diary_tiers <id of alice> 0 0
-- achievement_diary_tiers <id of alice> 0 1
 - activities 00000001-0000-4000-8000-000000000000
 - activities 00000002-0000-4000-8000-000000000000
 - activities 00000005-0000-4000-8000-000000000000
@@ -18,18 +16,13 @@ vary: Origin
 - clan_pages <id of alice>
 - combat_achievement_tiers <id of alice> 1
 - combat_achievement_varps <id of alice>
-- items <id of alice> 12921
-- items <id of alice> 12922
 - player_diaries <id of alice>
+- player_history <id of alice> 2026-01-01
 - player_items <id of alice>
 - player_quests <id of alice>
 - player_skills <id of alice>
 - profile_tokens <token 1>
 - profile_tokens <token 2>
-- quests <id of alice> 10
-- quests <id of alice> 6
-- skills <id of alice> Attack
-- skills <id of alice> Slayer
 - supporters <id of alice>
 
 bucket delete alice

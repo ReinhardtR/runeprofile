@@ -1,4 +1,4 @@
-import { SupportTier } from "@runeprofile/runescape";
+import { FAKE_SIGNS, FakeSign, SupportTier } from "@runeprofile/runescape";
 
 /**
  * A webhook in our own Discord server, for what we want to hear about. The URL
@@ -10,6 +10,8 @@ const TIER_NAMES: Record<SupportTier, string> = {
   supporter: "Supporter",
   clan: "Clan Supporter",
 };
+
+const BANS_PAGE = "https://admin.runeprofile.com/bans";
 
 const profileUrl = (username: string) =>
   `https://runeprofile.com/${encodeURIComponent(username)}`;
@@ -89,4 +91,31 @@ export const announcePatreonConnected = (
     title: "Patreon connected to a profile",
     url: profileUrl(username),
     fields: { Profile: username, Tier: TIER_NAMES[tier] },
+  });
+
+/** Nothing to do, unless the player turns out to be real. */
+export const announceRefusedProfile = (
+  env: OwnerNewsEnv,
+  username: string,
+  { sign, isOnHiscores }: { sign: FakeSign; isOnHiscores: boolean },
+) =>
+  tellOwner(env, {
+    title: "New profile refused, it looks fake",
+    url: BANS_PAGE,
+    fields: {
+      Name: username,
+      Sign: FAKE_SIGNS[sign],
+      Hiscores: isOnHiscores ? "Known, with other XP" : "Unknown name",
+    },
+  });
+
+export const announceAutomaticBan = (
+  env: OwnerNewsEnv,
+  username: string,
+  sign: FakeSign,
+) =>
+  tellOwner(env, {
+    title: "Account banned, it kept looking fake",
+    url: BANS_PAGE,
+    fields: { Name: username, Sign: FAKE_SIGNS[sign] },
   });

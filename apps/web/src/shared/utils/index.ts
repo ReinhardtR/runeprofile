@@ -90,30 +90,24 @@ export function getSkillXp(skills: Profile["skills"], skill: string) {
   return skills.find((s) => s.name === skill)?.xp || 0;
 }
 
+/** The ranks for collection log slots, and how many each one needs. */
+export const COLLECTION_LOG_RANKS = [
+  { name: "bronze", slots: 0 },
+  { name: "iron", slots: 300 },
+  { name: "steel", slots: 500 },
+  { name: "black", slots: 700 },
+  { name: "mithril", slots: 900 },
+  { name: "adamant", slots: 1000 },
+  { name: "rune", slots: 1100 },
+  { name: "dragon", slots: 1200 },
+  { name: "gilded", slots: 1400 },
+] as const;
+
 export function getCollectionLogRankIcon(uniqueItemsObtained: number) {
-  let rank = "";
-  if (uniqueItemsObtained >= 1400) {
-    rank = "gilded";
-  } else if (uniqueItemsObtained >= 1200) {
-    rank = "dragon";
-  } else if (uniqueItemsObtained >= 1100) {
-    rank = "rune";
-  } else if (uniqueItemsObtained >= 1000) {
-    rank = "adamant";
-  } else if (uniqueItemsObtained >= 900) {
-    rank = "mithril";
-  } else if (uniqueItemsObtained >= 700) {
-    rank = "black";
-  } else if (uniqueItemsObtained >= 500) {
-    rank = "steel";
-  } else if (uniqueItemsObtained >= 300) {
-    rank = "iron";
-  } else {
-    rank = "bronze";
-  }
-  return base64ImgSrc(
-    COLLECTION_LOG_RANK_ICONS[rank as keyof typeof COLLECTION_LOG_RANK_ICONS],
-  );
+  const { name } = COLLECTION_LOG_RANKS.findLast(
+    (rank) => uniqueItemsObtained >= rank.slots,
+  )!;
+  return base64ImgSrc(COLLECTION_LOG_RANK_ICONS[name]);
 }
 
 export function capitalize(str: string) {

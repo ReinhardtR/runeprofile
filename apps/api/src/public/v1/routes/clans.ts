@@ -23,6 +23,7 @@ import {
   COLLECTION_LOG_ITEMS,
 } from "@runeprofile/runescape";
 
+import { isNotBanned } from "~/lib/bans/bans";
 import { getClanPage } from "~/lib/clan/clan-page";
 import { type ClanMoment, getClanMoments } from "~/lib/clan/get-clan-moments";
 import { decodeCursor, encodeCursor } from "~/lib/helpers";
@@ -419,7 +420,10 @@ export const clansRouter = createV1App()
     const cursor = decodeCursor(cursorStr);
     const fetchLimit = limit + 1;
 
-    const conditions: SQL[] = [eq(clanActivities.clanName, name.toLowerCase())];
+    const conditions: SQL[] = [
+      eq(clanActivities.clanName, name.toLowerCase()),
+      isNotBanned,
+    ];
 
     if (activityTypes && activityTypes.length > 0) {
       conditions.push(inArray(clanActivities.activityType, activityTypes));

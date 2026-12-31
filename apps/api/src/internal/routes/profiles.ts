@@ -18,6 +18,8 @@ import { addActivities } from "~/lib/activity-log/add-activities";
 import { checkActivityEvents } from "~/lib/activity-log/check-activity-events";
 import { deleteActivity } from "~/lib/activity-log/delete-activity";
 import { getActivities } from "~/lib/activity-log/get-activities";
+import { assertNotBanned } from "~/lib/bans/bans";
+import { refuseFakeProfile } from "~/lib/bans/fake-profiles";
 import {
   bossRecordsInputSchema,
   recordBossRecords,
@@ -32,6 +34,9 @@ import {
   RuneProfileFileNotFoundError,
 } from "~/lib/errors";
 import { newRouter } from "~/lib/helpers";
+import { requestHiscoreCheck } from "~/lib/hiscores/job";
+import { RaisedMeanwhileError, settleRaised } from "~/lib/hiscores/store";
+import { getProgress } from "~/lib/history/get-progress";
 import {
   finishLastDay,
   getToday,
@@ -137,6 +142,8 @@ export const profilesRouter = newRouter()
         with: { supporter: { columns: { isClanEditor: true } } },
       });
 
+      // Also without a profile, or the plugin would offer to make one.
+      await assertNotBanned(db, id);
       if (!account) {
         throw RuneProfileAccountNotFoundError;
       }
@@ -214,11 +221,29 @@ export const profilesRouter = newRouter()
       logFields(c, { username });
 
       const profile = await getProfileByUsername(db, username);
+      c.executionCtx.waitUntil(requestHiscoreCheck(db, c.env.KV, username));
 
       return c.json(profile, STATUS.OK);
     },
   )
+  .get(
+    "/:username/progress",
+    validator("param", z.object({ username: usernameSchema })),
+    edgeCache({
+      cacheName: "profile-progress",
+      cacheControl: "public, max-age=0, s-maxage=60",
+    }),
+    async (c) => {
+      const db = drizzle(c.env.HYPERDRIVE);
+      const { username } = c.req.valid("param");
+      logFields(c, { username });
 
+      const progress = await getProgress(db, username);
+      c.executionCtx.waitUntil(requestHiscoreCheck(db, c.env.KV, username));
+
+      return c.json(progress, STATUS.OK);
+    },
+  )
   .get(
     "/:username/collection-log/:page",
     validator(
@@ -358,7 +383,22 @@ export const profilesRouter = newRouter()
       let created = false;
 
       const runUpdate = async () => {
-        const profileUpdates = await getProfileUpdates(db, kv, data);
+        const [firstUpdates] = await Promise.all([
+          getProfileUpdates(db, kv, data),
+          assertNotBanned(db, data.id),
+        ]);
+        let profileUpdates = firstUpdates;
+        if (
+          profileUpdates.raisedFrom !== null &&
+          (await settleRaised(db, data.id, data.skills))
+        ) {
+          profileUpdates = await getProfileUpdates(db, kv, data);
+        }
+        if (!profileUpdates.currentProfile) {
+          await refuseFakeProfile(c.env, db, data, (work) =>
+            c.executionCtx.waitUntil(work),
+          );
+        }
         await finishLastDay(
           db,
           data.id,
@@ -396,10 +436,14 @@ export const profilesRouter = newRouter()
         try {
           result = await runUpdate();
         } catch (error) {
-          if (!isUsernameUniqueViolation(error)) throw error;
-          // Lost a race for the name to a concurrent request — re-resolve
-          // against fresh state, which parks the name as pending instead.
-          logFields(c, { username_conflict_retry: true });
+          if (error instanceof RaisedMeanwhileError) {
+            // Compare again, with the numbers from the hiscores.
+            logFields(c, { hiscore_check_retry: true });
+          } else if (isUsernameUniqueViolation(error)) {
+            // Lost a race for the name to a concurrent request — re-resolve
+            // against fresh state, which parks the name as pending instead.
+            logFields(c, { username_conflict_retry: true });
+          } else throw error;
           await deleteDiffProfileCache(kv, data.id);
           result = await runUpdate();
         }
@@ -463,17 +507,22 @@ export const profilesRouter = newRouter()
         }
 
         // Update diff cache after successful write
-        const cacheUpdated = setDiffProfileCache(
-          kv,
-          data.id,
-          buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
-            ...updates,
-            combatAchievementVarps: updates.combatAchievementVarps.newVarps,
-            // Delta rows carry their post-update quantity, which the cache
-            // needs to stay consistent with the database
-            items: [...updates.items, ...appliedItemDeltas],
-          }),
-        ).catch((err) => {
+        const updateCache = async () => {
+          // Raised numbers can still turn out to be someone else's.
+          if (updates.raisedFrom !== null) return;
+          await setDiffProfileCache(
+            kv,
+            data.id,
+            buildUpdatedDiffProfile(updates.currentProfile, updatedAt, {
+              ...updates,
+              combatAchievementVarps: updates.combatAchievementVarps.newVarps,
+              // Delta rows carry their post-update quantity, which the cache
+              // needs to stay consistent with the database
+              items: [...updates.items, ...appliedItemDeltas],
+            }),
+          );
+        };
+        const cacheUpdated = updateCache().catch((err) => {
           console.error("Failed to update diff cache:", err);
         });
         c.executionCtx.waitUntil(cacheUpdated);
@@ -584,6 +633,7 @@ export const profilesRouter = newRouter()
       const { id, killCounts, personalBests, varps, varbits } =
         c.req.valid("json");
 
+      await assertNotBanned(db, id);
       const account = await db.query.accounts.findFirst({
         where: eq(accounts.id, id),
         columns: {
@@ -639,6 +689,7 @@ export const profilesRouter = newRouter()
       const db = drizzle(c.env.HYPERDRIVE);
       const { id, page } = c.req.valid("json");
 
+      await assertNotBanned(db, id);
       await setDefaultClogPage(db, {
         id,
         page,
@@ -662,6 +713,7 @@ export const profilesRouter = newRouter()
       const db = drizzle(c.env.HYPERDRIVE);
       const { id, activities } = c.req.valid("json");
 
+      await assertNotBanned(db, id);
       await addActivities(db, {
         accountId: id,
         activities,

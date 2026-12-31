@@ -114,10 +114,20 @@ beforeAll(async () => {
   await db
     .insert(schema.combatAchievementVarps)
     .values({ accountId: ALICE, varps: {} });
-  await db.insert(schema.items).values([
-    { accountId: ALICE, id: ZULRAH_PET, quantity: 1 },
-    { accountId: ALICE, id: TWISTED_BOW, quantity: 2 },
-    { accountId: BOB, id: TWISTED_BOW, quantity: 1 },
+  const loggedAt = "2026-01-01 00:00:00";
+  await db.insert(schema.playerItems).values([
+    {
+      accountId: ALICE,
+      ids: [ZULRAH_PET, TWISTED_BOW],
+      quantities: [1, 2],
+      loggedAt: [loggedAt, loggedAt],
+    },
+    {
+      accountId: BOB,
+      ids: [TWISTED_BOW],
+      quantities: [1],
+      loggedAt: [loggedAt],
+    },
   ]);
 
   const events = [

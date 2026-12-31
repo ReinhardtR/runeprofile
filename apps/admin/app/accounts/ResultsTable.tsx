@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { isStaleHolder } from "@/lib/pending-names";
 import { Ban, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 
 import { EditAccountDialog } from "./EditAccountDialog";
 import { MoreMenu } from "./MoreMenu";
@@ -24,7 +25,8 @@ import { PerksMenu } from "./PerksMenu";
 interface AccountRow {
   id: string;
   username: string;
-  banned: boolean;
+  /** The name it had, when banned. */
+  bannedName: string | null;
   clanName: string | null;
   clanRank: number | null;
   clanIcon: number | null;
@@ -131,13 +133,17 @@ export function ResultsTable({
                 >
                   {r.username}
                 </a>
-                {r.banned && (
-                  <div title="Banned">
-                    <Ban className="h-4 w-4 text-destructive" />
-                  </div>
-                )}
                 <CopyButton value={r.username} label="username" />
               </div>
+              {r.bannedName !== null && (
+                <Link
+                  href={`/bans?q=${encodeURIComponent(r.bannedName)}`}
+                  className="flex items-center gap-1 text-xs text-destructive hover:underline"
+                >
+                  <Ban className="h-3 w-3" />
+                  {r.bannedName}, banned
+                </Link>
+              )}
             </TableCell>
             <TableCell className="align-top">
               {r.clanName ? (
@@ -177,6 +183,7 @@ export function ResultsTable({
                   id={r.id}
                   username={r.username}
                   forceResync={r.forceResync}
+                  isBanned={r.bannedName !== null}
                   searchQuery={searchQuery}
                 />
               </div>

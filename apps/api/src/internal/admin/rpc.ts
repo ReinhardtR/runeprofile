@@ -1,14 +1,26 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
-import { accounts, activities, drizzle } from "@runeprofile/db";
-import { AccountTypes, ActivityEventSchema } from "@runeprofile/runescape";
+import {
+  accounts,
+  activities,
+  drizzle,
+  refusedProfiles,
+} from "@runeprofile/db";
+import {
+  AccountTypes,
+  ActivityEventSchema,
+  BAN_REASONS,
+  type BanReason,
+} from "@runeprofile/runescape";
 
 import {
   type ActivityMessagesResult,
   getWatchCondition,
   sendActivityMessages,
 } from "~/internal/discord/messages/send";
+import { banAccount } from "~/lib/bans/bans";
+import { purgeOgImage } from "~/lib/og-cache";
 
 /**
  * Most channels named per listing. Each name is a Discord request on the
@@ -40,9 +52,10 @@ export type ResendResult = ActivityMessagesResult & {
  * explicitly can call it. The admin app authenticates its own caller
  * (Cloudflare Access + requireAdmin) before it gets here.
  *
- * Inputs are IDs only. The activities, the player and the channel's watch
- * all come from the database, so a caller cannot post arbitrary content or
- * point the bot at a channel that is not watching the player.
+ * Inputs are IDs only, except why someone is banned, which only the admin
+ * sees. The activities, the player and the channel's watch all come from the
+ * database, so a caller cannot post arbitrary content or point the bot at a
+ * channel that is not watching the player.
  */
 export class AdminRpc extends WorkerEntrypoint<Env> {
   /** Channels that receive the account's activities, with their names. */
@@ -182,6 +195,28 @@ export class AdminRpc extends WorkerEntrypoint<Env> {
       ...result,
       activitiesNotFound: activityIds.length - events.length,
     };
+  }
+
+  /** Refuses the account and hides its profile, or deletes it as well. */
+  async banAccount(params: {
+    accountId: string;
+    reason: BanReason;
+    note: string | null;
+    deletesProfile: boolean;
+  }): Promise<void> {
+    if (!Object.hasOwn(BAN_REASONS, params.reason)) {
+      throw new Error("Unknown reason.");
+    }
+    const db = drizzle(this.env.HYPERDRIVE);
+    const refused = await db.query.refusedProfiles.findFirst({
+      where: eq(refusedProfiles.accountId, params.accountId),
+      columns: { username: true },
+    });
+    const { username } = await banAccount(this.env, db, {
+      ...params,
+      username: refused?.username,
+    });
+    await purgeOgImage(this.env, username);
   }
 
   private async discordGet<T>(path: string): Promise<T | null> {

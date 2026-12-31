@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { drizzle as pgliteDrizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeAll, beforeEach, expect, test } from "vitest";
@@ -26,7 +26,7 @@ const client = new PGlite();
 const pglite = pgliteDrizzle(client, { schema, casing: "snake_case" });
 const db = pglite as unknown as Database;
 
-const { items, playerItems } = schema;
+const { playerItems } = schema;
 const ID = "a".repeat(28);
 const OTHER = "b".repeat(28);
 
@@ -40,7 +40,6 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.delete(playerItems);
-  await db.delete(items);
 });
 
 type Item = { id: number; quantity: number };
@@ -83,15 +82,6 @@ const sync = (
 const correct = (remove: number[], quantities: Item[]) =>
   db.transaction(async (tx) => {
     await startSavingItems(tx, ID);
-    await tx
-      .delete(items)
-      .where(and(eq(items.accountId, ID), inArray(items.id, remove)));
-    for (const { id, quantity } of quantities) {
-      await tx
-        .update(items)
-        .set({ quantity })
-        .where(and(eq(items.accountId, ID), eq(items.id, id)));
-    }
     await removePlayerItems(tx, ID, remove);
     await setPlayerItemQuantities(tx, ID, quantities);
   });
@@ -106,8 +96,6 @@ const stored = () =>
   read(
     `select account_id, s.* from player_items, unnest(ids, quantities, logged_at) s(id, quantity, at)`,
   );
-const storedOld = () =>
-  read("select account_id, id, quantity, created_at as at from items");
 const quantities = async () =>
   (await stored()).map(({ id, quantity }) => [id, quantity]);
 
@@ -130,26 +118,18 @@ test("keeps the date an item was logged, and only lowers when told to", async ()
   expect((await stored())[0]).toEqual({ ...five, quantity: 2 });
 });
 
-test("the first sync of a player who isn't copied yet copies the whole log", async () => {
-  await db.insert(items).values([
-    { accountId: ID, id: 5, quantity: 3, createdAt: "2025-01-02 03:04:05.678" },
-    { accountId: ID, id: 6, quantity: 1 },
-    { accountId: OTHER, id: 8, quantity: 1 },
-  ]);
-  // A sync without items has no reason to.
+test("a player without a row has an empty log, until the first item", async () => {
+  // A sync without items has no reason to make one.
   await sync([]);
   expect(await stored()).toEqual([]);
+  expect(await getItemQuantities(db, ID)).toEqual([]);
+  expect((await getProfileById(db, ID)).items).toEqual([]);
 
   const { appliedItemDeltas } = await sync([{ id: 7, quantity: 1 }], {
     deltas: [{ id: 5, delta: 1, cap: 250 }],
   });
-  expect(appliedItemDeltas).toEqual([{ id: 5, quantity: 4 }]);
-  expect(await quantities()).toEqual([
-    [5, 4],
-    [6, 1],
-    [7, 1],
-  ]);
-  expect((await stored())[0]!.at).toBe("2025-01-02 03:04:05.678");
+  expect(appliedItemDeltas).toEqual([]);
+  expect(await quantities()).toEqual([[7, 1]]);
 });
 
 test("an increase stops at the cap, and never adds or lowers", async () => {
@@ -181,58 +161,45 @@ test("an admin can remove and correct, but not add", async () => {
   expect(await quantities()).toEqual([[5, 1]]);
 });
 
-test("every read is the same with and without a row", async () => {
+test("every read has the items, with their dates", async () => {
   const [snakeling, onyx, bow] = [12921, 12922, 20997];
-  await db.insert(items).values([
-    { accountId: ID, id: bow, quantity: 1 },
-    { accountId: ID, id: snakeling, quantity: 2 },
+  const day = "2025-01-02 00:00:00";
+  await db.insert(playerItems).values([
     {
       accountId: ID,
-      id: onyx,
-      quantity: 0,
-      createdAt: "2025-01-02 03:04:05.6",
+      ids: [snakeling, onyx, bow],
+      quantities: [2, 0, 1],
+      loggedAt: [day, "2025-01-02 03:04:05.6", day],
     },
-    { accountId: OTHER, id: onyx, quantity: 7 },
+    { accountId: OTHER, ids: [onyx], quantities: [7], loggedAt: [day] },
   ]);
   await db.update(schema.accounts).set({ groupName: "Duo" });
   const kv = { get: async () => null, put: async () => {} };
-  const read = async () => ({
-    profile: await getProfileById(db, ID),
-    group: await getGroup(db, "duo"),
-    page: await getCollectionLogPage(db, "alice", "zulrah"),
-    quantities: await getItemQuantities(db, ID),
-    // What new items are judged against.
-    updates: await getProfileUpdates(db, kv as unknown as KVNamespace, {
-      id: ID,
-      username: "alice",
-      accountType: 0,
-      achievementDiaryTiers: [],
-      items: { [snakeling]: 3, [bow]: 1, [onyx]: 1 },
-      quests: {},
-      skills: {},
-    }),
-  });
 
-  const without = await read();
-  expect(await stored()).toEqual([]);
-  for (const id of [ID, OTHER]) {
-    await db.transaction((tx) => startSavingItems(tx, id));
-  }
-  expect((await stored()).length).toBe(4);
-  expect(await read()).toEqual(without);
-
-  expect(without.quantities).toEqual([
+  expect(await getItemQuantities(db, ID)).toEqual([
     { id: snakeling, quantity: 2 },
     { id: onyx, quantity: 0 },
     { id: bow, quantity: 1 },
   ]);
-  expect(without.profile.items.map((item) => item.createdAt)[1]).toBe(
+  const profile = await getProfileById(db, ID);
+  expect(profile.items.map((item) => item.createdAt)[1]).toBe(
     "2025-01-02T03:04:05.6",
   );
-  expect(without.group.members.map((member) => member.items.length)).toEqual([
-    3, 1,
-  ]);
-  expect(without.updates.items).toEqual([
+  const { members } = await getGroup(db, "duo");
+  expect(members.map((member) => member.items.length)).toEqual([3, 1]);
+  const page = await getCollectionLogPage(db, "alice", "zulrah");
+  expect(page.items.find(({ id }) => id === snakeling)?.quantity).toBe(2);
+  // What new items are judged against.
+  const updates = await getProfileUpdates(db, kv as unknown as KVNamespace, {
+    id: ID,
+    username: "alice",
+    accountType: 0,
+    achievementDiaryTiers: [],
+    items: { [snakeling]: 3, [bow]: 1, [onyx]: 1 },
+    quests: {},
+    skills: {},
+  });
+  expect(updates.items).toEqual([
     { id: snakeling, quantity: 3, oldQuantity: 2 },
     { id: onyx, quantity: 1, oldQuantity: 0 },
   ]);
@@ -250,17 +217,11 @@ test("goes away with the account", async () => {
   expect(await db.select().from(playerItems)).toEqual([]);
 });
 
-test("ends up like the old table after any mix of writes", async () => {
+test("ends up right after any mix of writes", async () => {
   const int = (max: number) => Math.floor(Math.random() * max);
-  const both = async () => expect(await stored()).toEqual(await storedOld());
-  await db.insert(items).values(
-    // Some at 0, which nothing writes anymore but old rows could have.
-    Array.from({ length: 30 }, (_, i) => ({
-      accountId: ID,
-      id: i * 2,
-      quantity: i % 5,
-    })),
-  );
+  const expected = new Map<number, number>();
+  const check = async () =>
+    expect(await quantities()).toEqual([...expected].sort(([a], [b]) => a - b));
 
   for (let i = 0; i < 600; i++) {
     const ids = [...new Set(Array.from({ length: 1 + int(6) }, () => int(60)))];
@@ -270,21 +231,34 @@ test("ends up like the old table after any mix of writes", async () => {
     const kind = Math.random();
     if (kind < 0.2) {
       await correct(rest, changed);
+      for (const { id, quantity } of changed) {
+        if (expected.has(id)) expected.set(id, quantity);
+      }
+      rest.forEach((id) => expected.delete(id));
     } else if (kind < 0.3) {
       const removed = rest.map((id) => ({ id, quantity: 0 }));
       await sync([...changed, ...removed], { mayLower: true });
+      changed.forEach(({ id, quantity }) => expected.set(id, quantity));
+      rest.forEach((id) => expected.delete(id));
     } else {
-      await sync(changed, {
-        mayLower: kind < 0.4,
-        deltas: rest.map((id) => ({
-          id,
-          delta: 1 + int(3),
-          cap: Math.random() < 0.5 ? 250 : 65535,
-        })),
-      });
+      const mayLower = kind < 0.4;
+      const deltas = rest.map((id) => ({
+        id,
+        delta: 1 + int(3),
+        cap: Math.random() < 0.5 ? 250 : 65535,
+      }));
+      await sync(changed, { mayLower, deltas });
+      for (const { id, quantity } of changed) {
+        const had = mayLower ? 0 : (expected.get(id) ?? 0);
+        expected.set(id, Math.max(had, quantity));
+      }
+      for (const { id, delta, cap } of deltas) {
+        const had = expected.get(id);
+        if (had) expected.set(id, Math.min(had + delta, Math.max(had, cap)));
+      }
     }
-    if (i % 50 === 0) await both();
+    if (i % 50 === 0) await check();
   }
-  await both();
-  expect((await stored()).length).toBeGreaterThan(20);
+  await check();
+  expect(expected.size).toBeGreaterThan(20);
 }, 120_000);

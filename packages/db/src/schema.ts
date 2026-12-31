@@ -4,9 +4,11 @@ import * as t from "drizzle-orm/pg-core";
 import {
   ActivityEvent,
   ActivityEventTypeValue,
+  BanReason,
   ClanLinks,
   ClanPageStatus,
   Cosmetics,
+  FakeSign,
   StoredDiscordChannelSettings,
   SupportTier,
 } from "@runeprofile/runescape";
@@ -23,7 +25,6 @@ export const accounts = t.pgTable(
     // it here. Null until the first sync since we keep track of it.
     reportedName: t.text(),
     accountType: t.integer().notNull(),
-    banned: t.boolean().notNull().default(false),
     clanName: t.text(),
     clanRank: t.integer(),
     clanIcon: t.integer(),
@@ -63,17 +64,14 @@ export const accounts = t.pgTable(
   ],
 );
 export const accountsRelations = relations(accounts, ({ many, one }) => ({
-  achievementDiaryTiers: many(achievementDiaryTiers),
   playerDiaries: one(playerDiaries),
   combatAchievementTiers: many(combatAchievementTiers),
   combatAchievementVarps: one(combatAchievementVarps),
   bossRecords: one(bossRecords),
-  items: many(items),
   playerItems: one(playerItems),
-  quests: many(quests),
   playerQuests: one(playerQuests),
-  skills: many(skills),
   playerSkills: one(playerSkills),
+  hiscoreCheck: one(hiscoreChecks),
   activities: many(activities),
   supporter: one(supporters),
   clanPage: one(clanPages),
@@ -81,33 +79,9 @@ export const accountsRelations = relations(accounts, ({ many, one }) => ({
 
 const account = () => accounts.id;
 
-export const achievementDiaryTiers = t.pgTable(
-  "achievement_diary_tiers",
-  {
-    accountId: t.text().notNull().references(account),
-    areaId: t.integer().notNull(),
-    tier: t.integer().notNull(),
-    completedCount: t.integer().notNull(),
-  },
-  (table) => [
-    t.primaryKey({ columns: [table.accountId, table.areaId, table.tier] }),
-  ],
-);
-export const achievementDiariesRelations = relations(
-  achievementDiaryTiers,
-  ({ one }) => ({
-    account: one(accounts, {
-      fields: [achievementDiaryTiers.accountId],
-      references: [accounts.id],
-    }),
-  }),
-);
-
 /**
  * A player's achievement diaries in one row: `counts[i]` tasks are done of
  * `tiers[i]`, which is the area id * 10 + the tier. Not listed means none done.
- * Took over from `achievement_diary_tiers`, which has a row per tier. That one is
- * still written, so we can go back, but nothing reads it.
  */
 export const playerDiaries = t.pgTable("player_diaries", {
   accountId: t
@@ -179,34 +153,10 @@ export const bossRecordsRelations = relations(bossRecords, ({ one }) => ({
   }),
 }));
 
-export const items = t.pgTable(
-  "items",
-  {
-    accountId: t.text().notNull().references(account),
-    id: t.integer().notNull(),
-    quantity: t.integer().notNull(),
-    createdAt,
-  },
-  (table) => [
-    t.primaryKey({ columns: [table.accountId, table.id] }),
-    // Item-first lookups (event leaderboards): the primary key leads with
-    // account_id, so "who owns these items" otherwise walks all of it.
-    t.index("items_id_index").on(table.id),
-  ],
-);
-export const itemsRelations = relations(items, ({ one }) => ({
-  account: one(accounts, {
-    fields: [items.accountId],
-    references: [accounts.id],
-  }),
-}));
-
 /**
  * A player's collection log in one row, as three lists by item id: the i-th id,
- * quantity and first logged date belong together. Took over from `items`, which
- * has a row per item. That one is still written, so we can go back, and read for
- * players without a row here and by the admin app. Only write it with the
- * functions in `player-items.ts`.
+ * quantity and first logged date belong together. No row is an empty log.
+ * Only write it with the functions in `player-items.ts`.
  */
 export const playerItems = t.pgTable(
   "player_items",
@@ -234,26 +184,8 @@ export const playerItemsRelations = relations(playerItems, ({ one }) => ({
   }),
 }));
 
-export const quests = t.pgTable(
-  "quests",
-  {
-    accountId: t.text().notNull().references(account),
-    id: t.integer().notNull(),
-    state: t.integer().notNull(),
-  },
-  (table) => [t.primaryKey({ columns: [table.accountId, table.id] })],
-);
-export const questsRelations = relations(quests, ({ one }) => ({
-  account: one(accounts, {
-    fields: [quests.accountId],
-    references: [accounts.id],
-  }),
-}));
-
 /**
  * A player's quests in one row, by quest id. In neither list means not started.
- * Took over from `quests`, which has a row per quest. That one is still written,
- * so we can go back, but nothing reads it.
  */
 export const playerQuests = t.pgTable("player_quests", {
   accountId: t
@@ -271,27 +203,9 @@ export const playerQuestsRelations = relations(playerQuests, ({ one }) => ({
   }),
 }));
 
-export const skills = t.pgTable(
-  "skills",
-  {
-    accountId: t.text().notNull().references(account),
-    name: t.text().notNull(),
-    xp: t.integer().notNull(),
-  },
-  (table) => [t.primaryKey({ columns: [table.accountId, table.name] })],
-);
-export const skillsRelations = relations(skills, ({ one }) => ({
-  account: one(accounts, {
-    fields: [skills.accountId],
-    references: [accounts.id],
-  }),
-}));
-
 /**
  * A player's XP in one row. A skill's place in the list is its number in
  * `SKILL_METRICS` (@runeprofile/runescape), and -1 means there is no XP known.
- * Took over from `skills`, which has a row per skill. That one is still written,
- * so we can go back, but nothing reads it.
  */
 export const playerSkills = t.pgTable("player_skills", {
   accountId: t
@@ -549,6 +463,50 @@ export const playerHistory = t.pgTable(
   (table) => [t.primaryKey({ columns: [table.accountId, table.month] })],
 );
 
+/**
+ * When to look a player up on the hiscores: see `lib/hiscores` in the API. Only
+ * players who need it have a row, the plugin takes care of the others.
+ */
+export const hiscoreChecks = t.pgTable(
+  "hiscore_checks",
+  {
+    accountId: t
+      .text()
+      .notNull()
+      .primaryKey()
+      .references(account, { onDelete: "cascade" }),
+    /** Null is not until they sync, or someone opens their profile. */
+    nextCheckAt: t.timestamp({ mode: "string" }),
+    /** The last time the hiscores had an answer, also when it was no use. */
+    checkedAt: t.timestamp({ mode: "string" }),
+    /** The last time that answer was about this player, for sure. */
+    confirmedAt: t.timestamp({ mode: "string" }),
+    /** The last time they had gained something. */
+    gainedAt: t.timestamp({ mode: "string" }),
+    /** How often in a row they weren't on the hiscores. */
+    misses: t.smallint().notNull().default(0),
+    /**
+     * The day of the last numbers from the plugin itself, when the hiscores
+     * raised them since. Null when they are all from the plugin.
+     */
+    raisedFrom: t.date({ mode: "string" }),
+    /** What the hiscores logged since then, to take back if it wasn't them. */
+    activityIds: t.text().array().notNull().default([]),
+  },
+  (table) => [
+    t
+      .index("hiscore_checks_next_check_at_index")
+      .on(table.nextCheckAt)
+      .where(sql`${table.nextCheckAt} is not null`),
+  ],
+);
+export const hiscoreChecksRelations = relations(hiscoreChecks, ({ one }) => ({
+  account: one(accounts, {
+    fields: [hiscoreChecks.accountId],
+    references: [accounts.id],
+  }),
+}));
+
 /** When a player got another name in the game: see `recordNameChange`. */
 export const nameChanges = t.pgTable(
   "name_changes",
@@ -581,6 +539,39 @@ export const clanReports = t.pgTable(
   },
   (table) => [t.primaryKey({ columns: [table.accountId, table.clanName] })],
 );
+
+/**
+ * Accounts we refuse. No foreign key: a ban has to outlive the profile, or
+ * deleting the profile would lift it.
+ */
+export const bans = t.pgTable("bans", {
+  accountId: t.text().notNull().primaryKey(),
+  /** The name when we banned them. A profile that is kept loses it. */
+  username: t.text().notNull(),
+  reason: t.text().$type<BanReason>().notNull(),
+  note: t.text(),
+  isAutomatic: t.boolean().notNull().default(false),
+  createdAt,
+});
+
+/**
+ * New profiles we didn't save because the data can't be from the real game. The
+ * first good sync removes the row. If none comes, it turns into a ban.
+ */
+export const refusedProfiles = t.pgTable("refused_profiles", {
+  accountId: t.text().notNull().primaryKey(),
+  username: t.text().notNull(),
+  /** Null when we didn't refuse them, but lifted their ban. */
+  sign: t.text().$type<FakeSign>(),
+  /** If the hiscores knew the name at any of the refused syncs. */
+  isOnHiscores: t.boolean().notNull().default(false),
+  /** On how many days we refused a sync. */
+  days: t.integer().notNull().default(1),
+  /** Set by an admin who saw that the player is real. */
+  isAllowed: t.boolean().notNull().default(false),
+  firstRefusedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+  lastRefusedAt: t.timestamp({ mode: "string" }).notNull().defaultNow(),
+});
 
 // API key management
 export const apiKeys = t.pgTable(

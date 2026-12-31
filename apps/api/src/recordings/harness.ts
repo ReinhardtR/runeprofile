@@ -351,13 +351,6 @@ async function seed() {
     banner: BANNER,
     links: { discord: "https://discord.gg/pax" },
   });
-  await db.insert(schema.skills).values([
-    { accountId: ID.alice, name: "Attack", xp: 13_034_431 },
-    { accountId: ID.alice, name: "Slayer", xp: 5_000_000 },
-    { accountId: ID.bob, name: "Attack", xp: 200_000_000 },
-    { accountId: ID.carol, name: "Attack", xp: 1_000_000 },
-    { accountId: ID.dan, name: "Attack", xp: 500_000 },
-  ]);
   await db.insert(schema.playerSkills).values([
     {
       accountId: ID.alice,
@@ -369,11 +362,14 @@ async function seed() {
     { accountId: ID.carol, xp: [1_000_000] },
     { accountId: ID.dan, xp: [500_000] },
   ]);
-  await db.insert(schema.items).values([
-    { accountId: ID.alice, id: PET_SNAKELING, quantity: 1, createdAt: ago(3) },
-    { accountId: ID.alice, id: 12922, quantity: 2, createdAt: ago(20) },
-    { accountId: ID.bob, id: TWISTED_BOW, quantity: 1, createdAt: ago(2) },
-  ]);
+  const day = (days: number) => Number(ago(days).slice(8, 10));
+  await db.insert(schema.playerHistory).values({
+    accountId: ID.alice,
+    month: `${ago(4).slice(0, 7)}-01`,
+    days: [day(4), day(4), day(2)],
+    metrics: [1, 173, 1],
+    totals: [12_900_000, 480, 13_000_000],
+  });
   await db.insert(schema.playerItems).values([
     {
       accountId: ID.alice,
@@ -388,17 +384,9 @@ async function seed() {
       loggedAt: [ago(2)],
     },
   ]);
-  await db.insert(schema.quests).values([
-    { accountId: ID.alice, id: 6, state: 2 },
-    { accountId: ID.alice, id: 10, state: 1 },
-  ]);
   await db
     .insert(schema.playerQuests)
     .values({ accountId: ID.alice, started: [10], finished: [6] });
-  await db.insert(schema.achievementDiaryTiers).values([
-    { accountId: ID.alice, areaId: 0, tier: 0, completedCount: 10 },
-    { accountId: ID.alice, areaId: 0, tier: 1, completedCount: 3 },
-  ]);
   await db
     .insert(schema.playerDiaries)
     .values({ accountId: ID.alice, tiers: [0, 1], counts: [10, 3] });

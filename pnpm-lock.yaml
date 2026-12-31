@@ -270,6 +270,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.2
         version: 0.45.2(@cloudflare/workers-types@5.20260723.1)(@electric-sql/pglite@0.5.4)(gel@2.2.0)(postgres@3.4.9)
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
       hono:
         specifier: ^4.12.31
         version: 4.12.31
@@ -503,6 +506,9 @@ importers:
       '@types/three':
         specifier: ^0.174.0
         version: 0.174.0
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@20.19.43)(@vitest/ui@3.2.7)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.36.0)(tsx@4.23.1)(yaml@2.9.1)
 
   packages/runescape:
     dependencies:
@@ -4731,6 +4737,9 @@ packages:
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
+
+  effect@4.2.3:
+    resolution: {integrity: sha512-2PnV/2Esh4NoB315HaDO9XCQDoSOkIXjfcUXbdLfM+or8GG0qfKZD34Kk15t10nbotUvYfj1dbz2RgvWFs/XiA==}
 
   electron-to-chromium@1.5.395:
     resolution: {integrity: sha512-7zt9Aw+SrmxLWLN0zhaTWZQiCdryLVrYTq5R7iZakLvi2UQPYMMsROYV/2qVCzMeCiSXHwKOU+sZ4zOVVlrtKA==}
@@ -11714,6 +11723,8 @@ snapshots:
 
   ee-first@1.1.1: {}
 
+  effect@4.2.3: {}
+
   electron-to-chromium@1.5.395: {}
 
   embla-carousel-react@8.6.0(react@19.2.9):
@@ -12257,10 +12268,6 @@ snapshots:
   fastq@1.20.1:
     dependencies:
       reusify: 1.1.0
-
-  fdir@6.5.0(picomatch@4.0.5):
-    optionalDependencies:
-      picomatch: 4.0.5
 
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
@@ -14289,8 +14296,8 @@ snapshots:
   vite@6.4.6(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.36.0)(tsx@4.23.1)(yaml@2.9.1):
     dependencies:
       esbuild: 0.25.12
-      fdir: 6.5.0(picomatch@4.0.5)
-      picomatch: 4.0.5
+      fdir: 6.5.0(picomatch@4.0.7)
+      picomatch: 4.0.7
       postcss: 8.5.23
       rollup: 4.62.2
       tinyglobby: 0.2.17
@@ -14306,8 +14313,8 @@ snapshots:
   vite@6.4.6(@types/node@25.9.5)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.36.0)(tsx@4.23.1)(yaml@2.9.1):
     dependencies:
       esbuild: 0.25.12
-      fdir: 6.5.0(picomatch@4.0.5)
-      picomatch: 4.0.5
+      fdir: 6.5.0(picomatch@4.0.7)
+      picomatch: 4.0.7
       postcss: 8.5.23
       rollup: 4.62.2
       tinyglobby: 0.2.17
@@ -14355,7 +14362,7 @@ snapshots:
       expect-type: 1.4.0
       magic-string: 0.30.21
       pathe: 2.0.3
-      picomatch: 4.0.5
+      picomatch: 4.0.7
       std-env: 3.10.0
       tinybench: 2.9.0
       tinyexec: 0.3.2

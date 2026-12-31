@@ -317,8 +317,8 @@ describe("approval", () => {
     const own = eq(accounts.id, OWNER);
     await db.update(accounts).set({ clanRank: 0 }).where(own);
     expect(await publicPage()).toBeNull();
-    await db.update(accounts).set({ clanRank: 126, banned: true }).where(own);
-    expect(await publicPage()).toBeNull();
+    await db.update(accounts).set({ clanRank: 126 }).where(own);
+    expect(await publicPage()).not.toBeNull();
   });
 
   test("a clan can't have two approved pages", async () => {

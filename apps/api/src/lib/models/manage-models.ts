@@ -73,7 +73,8 @@ export async function renamePlayerModels(
   }
 
   try {
-    await Promise.all([
+    // Both are done when this throws, so a caller can move them back.
+    const results = await Promise.allSettled([
       renameFile(bucket, oldPlayerKey, newPlayerKey),
       renameFile(
         bucket,
@@ -81,6 +82,8 @@ export async function renamePlayerModels(
         createPetModelKey(newUsername),
       ),
     ]);
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
   } catch (error) {
     console.error("Failed to rename player models:", error);
     throw error;

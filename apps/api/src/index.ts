@@ -15,6 +15,7 @@ import { patreonRouter } from "~/internal/routes/patreon";
 import { profilesRouter } from "~/internal/routes/profiles";
 import { simulateRouter } from "~/internal/routes/simulate";
 import { errorHandler, newRouter } from "~/lib/helpers";
+import { planHiscoreChecks, runHiscoreChecks } from "~/lib/hiscores/job";
 import { wideEventLogger } from "~/lib/logging";
 import { refreshEventLeaderboards } from "~/lib/metrics/get-event-leaderboards";
 import { sweepStalePendingNames } from "~/lib/profiles/sweep-stale-names";
@@ -73,9 +74,13 @@ export default {
         ctx.waitUntil(sweepStalePendingNames(db, env.BUCKET, env.KV));
         ctx.waitUntil(deleteExpiredTokens(db));
         ctx.waitUntil(syncPatreon(db, env.KV, env as PatreonEnv));
+        ctx.waitUntil(planHiscoreChecks(db, env.KV));
         break;
       case "0 * * * *":
         ctx.waitUntil(refreshEventLeaderboards(db, env.KV, FRONTPAGE_EVENT));
+        break;
+      case "* * * * *":
+        ctx.waitUntil(runHiscoreChecks(db, env));
         break;
     }
   },

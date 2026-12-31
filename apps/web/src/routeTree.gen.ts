@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as UsernameRouteImport } from './routes/$username'
 import { Route as CustomizeRouteImport } from './routes/customize'
+import { Route as UsernameProgressRouteImport } from './routes/$username_.progress'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ClanNameRouteImport } from './routes/clan/$name'
 import { Route as CustomizeClanRouteImport } from './routes/customize_.clan'
@@ -36,6 +37,11 @@ const UsernameRoute = UsernameRouteImport.update({
 const CustomizeRoute = CustomizeRouteImport.update({
   id: '/customize',
   path: '/customize',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsernameProgressRoute = UsernameProgressRouteImport.update({
+  id: '/$username_/progress',
+  path: '/$username/progress',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
   '/customize': typeof CustomizeRoute
+  '/$username/progress': typeof UsernameProgressRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
   '/customize/clan': typeof CustomizeClanRoute
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
   '/customize': typeof CustomizeRoute
+  '/$username/progress': typeof UsernameProgressRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
   '/customize/clan': typeof CustomizeClanRoute
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$username': typeof UsernameRoute
   '/customize': typeof CustomizeRoute
+  '/$username_/progress': typeof UsernameProgressRoute
   '/api/$': typeof ApiSplatRoute
   '/clan/$name': typeof ClanNameRoute
   '/customize_/clan': typeof CustomizeClanRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$username'
     | '/customize'
+    | '/$username/progress'
     | '/api/$'
     | '/clan/$name'
     | '/customize/clan'
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$username'
     | '/customize'
+    | '/$username/progress'
     | '/api/$'
     | '/clan/$name'
     | '/customize/clan'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$username'
     | '/customize'
+    | '/$username_/progress'
     | '/api/$'
     | '/clan/$name'
     | '/customize_/clan'
@@ -187,6 +199,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   UsernameRoute: typeof UsernameRoute
   CustomizeRoute: typeof CustomizeRoute
+  UsernameProgressRoute: typeof UsernameProgressRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ClanNameRoute: typeof ClanNameRoute
   CustomizeClanRoute: typeof CustomizeClanRoute
@@ -220,6 +233,13 @@ declare module '@tanstack/react-router' {
       path: '/customize'
       fullPath: '/customize'
       preLoaderRoute: typeof CustomizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$username_/progress': {
+      id: '/$username_/progress'
+      path: '/$username/progress'
+      fullPath: '/$username/progress'
+      preLoaderRoute: typeof UsernameProgressRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/$': {
@@ -299,6 +319,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   UsernameRoute: UsernameRoute,
   CustomizeRoute: CustomizeRoute,
+  UsernameProgressRoute: UsernameProgressRoute,
   ApiSplatRoute: ApiSplatRoute,
   ClanNameRoute: ClanNameRoute,
   CustomizeClanRoute: CustomizeClanRoute,

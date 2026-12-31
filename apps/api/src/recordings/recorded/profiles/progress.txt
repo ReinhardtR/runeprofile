@@ -1,0 +1,29 @@
+GET /profiles/alice/progress
+200
+cache-control: public, max-age=0, s-maxage=60
+content-type: application/json
+vary: Origin
+
+{
+  "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+  "bosses": [{"gains": [[20468, 19]], "name": "Zulrah", "total": 499}]
+  "collectionLog": [
+    {"day": 20448, "isOld": false, "itemIds": [12922]}
+    {"day": 20465, "isOld": false, "itemIds": [12921]}
+  ]
+  "events": [
+    {"data": {"level": 99, "name": "Attack"}, "day": 20467, "type": "level_up"}
+    {"data": {"count": 1, "itemId": 12921}, "day": 20465, "type": "pet_obtained"}
+  ]
+  "perks": {"backdrop": "arcane-circle", "badge": "supporter", "nameEffect": "ember"}
+  "skills": [
+    {"gains": [[20466, 100000], [20468, 34431]], "name": "Attack", "total": 13034431}
+    {"gains": [[20468, 5000000]], "name": "Slayer", "total": 5000000}
+  ]
+  "today": 20468
+  "trackedSince": 20464
+  "updatedAt": "2026-01-15 00:00:00"
+  "username": "Alice"
+}
+
+edge cache put profile-progress

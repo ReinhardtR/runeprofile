@@ -6,7 +6,7 @@ import {
 } from "@runeprofile/runescape";
 
 import { fetchJson } from "~/lib/fetch-json";
-import { getPlayerSkills } from "~/lib/profiles/player-skills";
+import { getSyncedSkills } from "~/lib/hiscores/store";
 
 /**
  * Evidence for who really owns a contested name.
@@ -158,7 +158,8 @@ export async function verifyNameOwnership(
     }
     if (!hiscores) return { proven: false, reason: "no-hiscores" };
 
-    const holderSkills = await getPlayerSkills(db, holder.id);
+    // Their own: the hiscores can have made them look like the new owner.
+    const holderSkills = await getSyncedSkills(db, holder.id);
     const result = compareWithHiscores(
       hiscores,
       claimant.skills,

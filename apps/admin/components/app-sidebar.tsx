@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sidebar";
 import {
   AlertTriangle,
+  Ban,
   Flag,
   Home,
   Hourglass,
@@ -29,6 +30,7 @@ import { usePathname } from "next/navigation";
 const items = [
   { title: "Home", url: "/", icon: Home },
   { title: "Accounts", url: "/accounts", icon: Users },
+  { title: "Bans", url: "/bans", icon: Ban },
   { title: "Models", url: "/models", icon: Shirt },
   { title: "Pending Names", url: "/pending-names", icon: Hourglass },
   { title: "Clan Pages", url: "/clan-pages", icon: Flag },

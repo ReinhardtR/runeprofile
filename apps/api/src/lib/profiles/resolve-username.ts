@@ -487,7 +487,15 @@ export async function settleNameClaim(
 
 export function isUsernameUniqueViolation(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
-  const err = error as { code?: string; constraint_name?: string };
+  const err = error as {
+    code?: string;
+    constraint_name?: string;
+    cause?: unknown;
+  };
+  if (err.code === undefined) {
+    // Drizzle wraps what the database answered.
+    return isUsernameUniqueViolation(err.cause);
+  }
   return (
     err.code === "23505" &&
     err.constraint_name === "accounts_username_unique_index"

@@ -152,11 +152,12 @@ test("a force resync only hides what the next sync corrects", async () => {
   // Lower Attack, and Magic passes level 50 while we weren't looking.
   await sync({ skills: { Attack: 1_000, Magic: 110_000 } });
   expect(
-    (await client.query("SELECT name, xp FROM skills ORDER BY name")).rows,
-  ).toEqual([
-    { name: "Attack", xp: 1_000 },
-    { name: "Magic", xp: 110_000 },
-  ]);
+    (
+      await client.query(
+        "SELECT xp[1] AS attack, xp[16] AS magic FROM player_skills",
+      )
+    ).rows,
+  ).toEqual([{ attack: 1_000, magic: 110_000 }]);
   expect(await activities()).toEqual([]);
   expect(await resync()).toEqual({
     force_resync: false,
@@ -172,7 +173,9 @@ test("a force resync only hides what the next sync corrects", async () => {
   await sync({ skills: { Attack: 15_000 }, items: items(log) });
   const attack = { name: "Attack", level: 30 };
   expect(await activities()).toEqual([magic, attack]);
-  const { rows } = await client.query<{ id: number }>("SELECT id FROM items");
+  const { rows } = await client.query<{ id: number }>(
+    "SELECT unnest(ids) AS id FROM player_items",
+  );
   expect(rows.map((row) => row.id).sort()).toEqual([...log].sort());
   expect(await resync()).toEqual({
     force_resync: false,
@@ -182,9 +185,7 @@ test("a force resync only hides what the next sync corrects", async () => {
 
 const stored = async () => {
   const [diaries, varps, records] = await Promise.all([
-    client.query(
-      "SELECT area_id, tier, completed_count FROM achievement_diary_tiers",
-    ),
+    client.query("SELECT tiers, counts FROM player_diaries"),
     client.query("SELECT varps FROM combat_achievement_varps"),
     client.query("SELECT kill_counts FROM boss_records"),
   ]);
@@ -200,7 +201,7 @@ test("client variables are stored the same as the fields they replace", async ()
   await old.background;
   const expected = await stored();
   expect(expected).toEqual([
-    [{ area_id: 0, tier: 1, completed_count: 19 }],
+    [{ tiers: [1], counts: [19] }],
     [{ varps: { 3116: -5 } }],
     [{ kill_counts: { zulrah: 10, "tormented demon": 2073 } }],
   ]);
@@ -261,7 +262,7 @@ test("a sync for a taken name does not wait for the hiscores", async () => {
     pending_username: "Wanted",
   });
   const { rows } = await client.query(
-    `SELECT xp FROM skills WHERE account_id = '${ME}'`,
+    `SELECT xp[1] AS xp FROM player_skills WHERE account_id = '${ME}'`,
   );
   expect(rows).toEqual([{ xp: 1_000_001 }]);
 
@@ -434,7 +435,7 @@ test("a sync survives losing its history", async () => {
   } finally {
     await client.exec("ALTER TABLE gone RENAME TO player_history");
   }
-  const { rows } = await client.query("SELECT xp FROM skills");
+  const { rows } = await client.query("SELECT xp[1] AS xp FROM player_skills");
   expect(rows).toEqual([{ xp: 1_500_000 }]);
 });
 

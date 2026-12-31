@@ -108,7 +108,10 @@ describe("verifyNameOwnership", () => {
     const holder: Record<string, number> = options.holder ?? BEHIND;
     const xp = SKILLS.map((name) => holder[name] ?? -1);
     const db = {
-      query: { playerSkills: { findFirst: async () => ({ xp }) } },
+      query: {
+        hiscoreChecks: { findFirst: async () => undefined },
+        playerSkills: { findFirst: async () => ({ xp }) },
+      },
     } as unknown as Database;
 
     return verifyNameOwnership(db, kv, {
