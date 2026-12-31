@@ -11,7 +11,7 @@
     "look": "pnpm --filter @runeprofile/site look",
     "trace": "pnpm --filter @runeprofile/site trace",
     "typecheck": "pnpm --filter @runeprofile/api build && pnpm -r typecheck",
-    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test:run && pnpm --filter @runeprofile/api-next test && pnpm --filter @runeprofile/site test && pnpm --filter \"./scripts/*\" test",
+    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test:run && pnpm --filter @runeprofile/api-next test && pnpm --filter @runeprofile/site test && pnpm --filter @runeprofile/site test:built && pnpm --filter \"./scripts/*\" test",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "clean:modules": "rm -rf node_modules && pnpm -r exec rm -rf node_modules",
     "clean:wrangler": "pnpm -r exec rm -rf .wrangler",

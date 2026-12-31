@@ -1,10 +1,11 @@
 import { Schema } from "effect";
-import { Component, UiSchema } from "effect/ui";
+import { UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 
+import { lazyPart } from "../browser/lazy-part.ts";
 import { PlayerSearch, PlayerSearchMessage } from "./player-search.ts";
 
-const SearchDialog = Component.lazy("SearchDialog", () =>
+const SearchDialog = lazyPart("SearchDialog", () =>
   import("./search-dialog.ts").then((module) => module.SearchDialog),
 );
 

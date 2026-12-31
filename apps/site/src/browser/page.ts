@@ -1,9 +1,10 @@
 import { Cause, Data, Effect } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Component, Mount } from "effect/ui";
+import { type Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { ErrorPage, NoConnection } from "../layout/error-page.ts";
+import { lazyPart } from "./lazy-part.ts";
 import { pageInUse } from "./page-in-use.ts";
 
 class CodeMissing extends Data.TaggedError("CodeMissing")<{
@@ -28,7 +29,7 @@ export const page = <const C extends Component.Mountable.Any>(
   name: string,
   load: () => Promise<C>,
 ) =>
-  Component.lazy(name, () =>
+  lazyPart(name, () =>
     load().catch((cause: unknown) => {
       throw new CodeMissing({ cause });
     }),

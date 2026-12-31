@@ -9,5 +9,12 @@
     "erasableSyntaxOnly": false,
     "types": ["vite/client", "effect/ui/html/HtmlServerViteDocument"]
   },
-  "include": ["src", "scripts", "vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "src",
+    "built",
+    "scripts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "vitest.built.config.ts"
+  ]
 }

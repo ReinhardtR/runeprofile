@@ -5,6 +5,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { FRONTPAGE_EVENT } from "@runeprofile/runescape/frontpage-event";
 
 import { Models } from "../api/models.ts";
+import { lazyPart } from "../browser/lazy-part.ts";
 import { whenNear } from "../browser/when-near.ts";
 import { Footer } from "../layout/footer.ts";
 import { canonical } from "../layout/head.ts";
@@ -19,12 +20,12 @@ const CLAN_ID = "example-clan";
 
 // Both are in the first HTML, and only need their code once they are seen. The
 // profile starts right under the fold, so it waits for the first bit of scroll.
-const ExampleProfile = Component.lazy("ExampleProfile", () =>
+const ExampleProfile = lazyPart("ExampleProfile", () =>
   whenNear(PROFILE_ID, "-1px")
     .then(() => import("./example-profile.ts"))
     .then((module) => module.ExampleProfile),
 );
-const ExampleClan = Component.lazy("ExampleClan", () =>
+const ExampleClan = lazyPart("ExampleClan", () =>
   whenNear(CLAN_ID, "300px")
     .then(() => import("./example-clan.ts"))
     .then((module) => module.ExampleClan),

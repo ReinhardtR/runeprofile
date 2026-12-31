@@ -1,5 +1,6 @@
-import { Component } from "effect/ui";
+import type { Component } from "effect/ui";
 
+import { lazyPart } from "./lazy-part.ts";
 import { nextTurn } from "./turns.ts";
 
 /**
@@ -11,7 +12,7 @@ export const inTurn = <const C extends Component.Mountable.Any>(
   id: string,
   component: C,
 ) =>
-  Component.lazy(component.definition.name, () =>
+  lazyPart(component.definition.name, () =>
     (globalThis.document?.getElementById(id)
       ? nextTurn()
       : Promise.resolve()

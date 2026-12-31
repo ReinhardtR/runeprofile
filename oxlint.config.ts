@@ -9,6 +9,7 @@ const EDGES = [
   "packages/twin/src/worker/**",
   "**/*.test.ts",
   "**/testing/**",
+  "apps/site/built/**",
   "{apps,packages}/*/scripts/**",
 ];
 
@@ -109,11 +110,17 @@ export default defineConfig({
             property: "layerStorage",
             message: BLOCKED_STORAGE,
           },
+          {
+            object: "Component",
+            property: "lazy",
+            message:
+              "The server has to load every part before its first visitor. Use `page` or `lazyPart` of src/browser.",
+          },
         ],
       },
     },
     {
-      files: ["apps/site/src/browser/storage.ts"],
+      files: ["apps/site/src/browser/{storage,lazy-part}.ts"],
       rules: {
         "eslint/no-restricted-globals": "off",
         "eslint/no-restricted-properties": "off",
