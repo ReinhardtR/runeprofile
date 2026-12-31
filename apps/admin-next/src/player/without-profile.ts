@@ -2,18 +2,21 @@ import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Html } from "effect/ui/html";
 
-import { UserIcon } from "@runeprofile/ui/icons";
+import { buttonClass } from "@runeprofile/ui/button";
+import { CubeIcon, UserIcon } from "@runeprofile/ui/icons";
 import { Nothing } from "@runeprofile/ui/nothing";
 
 import { BanRow } from "../bans/ban-row.ts";
 import { ListBans, ListRefusedProfiles } from "../bans/queries.ts";
 import { RefusedView } from "../bans/refused-view.ts";
 import { Loaded } from "../components/loaded.ts";
+import { ModelOfPlayer } from "../models/model-of-player.ts";
+import { AppRoute, PlayerRoute } from "../routes.ts";
 
 /** A name that nobody has here, which can be why someone asks. */
 export const WithoutProfile = Html.component({
   name: "WithoutProfile",
-  props: Schema.Struct({ username: Schema.String }),
+  props: Schema.Struct({ route: PlayerRoute }),
   model: Schema.Null,
   message: Schema.Never,
   queries: {
@@ -24,7 +27,8 @@ export const WithoutProfile = Html.component({
   init: () => null,
   update: ($) => $.model,
   view: (h) => {
-    const { username } = h.props;
+    const { params, search } = h.props.route;
+    const { username } = params;
     const { bans, refused } = h.queries;
     const isThem = (other: { readonly username: string }) =>
       other.username.toLowerCase() === username.toLowerCase();
@@ -49,6 +53,22 @@ export const WithoutProfile = Html.component({
                 ),
               );
       }),
+      search.tab === "model"
+        ? h.section
+            .key("model")
+            .class("border-t pt-4")
+            .children(ModelOfPlayer(h, username))
+        : h.a
+            .key("to the model")
+            .class(buttonClass({ variant: "ghost" }), "self-center")
+            .attr(
+              "href",
+              AppRoute.Player.href({ params, search: { tab: "model" } }),
+            )
+            .children(
+              CubeIcon(h).class("size-4"),
+              "Look at the model of this name",
+            ),
     );
   },
 });

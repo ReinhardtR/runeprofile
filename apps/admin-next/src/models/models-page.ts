@@ -1,14 +1,16 @@
 import { Effect, Schema } from "effect";
-import { Command, Head, UiSchema } from "effect/ui";
+import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlFiles } from "effect/ui/html";
-import { ToastProvider } from "effect/ui/kit";
+import { Form, ToastProvider } from "effect/ui/kit";
 
 import { buttonClass } from "@runeprofile/ui/button";
 import { CubeIcon } from "@runeprofile/ui/icons";
+import { inputClass } from "@runeprofile/ui/input";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { failed } from "@runeprofile/ui/toasts";
 
 import { Section } from "../components/section.ts";
+import { AppRoute } from "../routes.ts";
 import { ModelView } from "./model-view.ts";
 import { Shown } from "./show-model.ts";
 
@@ -18,6 +20,8 @@ const Message = UiSchema.TaggedEnum({
   ChoseFile: { file: Chosen },
   ReadFile: { name: Schema.String, bytes: Schema.Uint8Array },
   FailedRead: { name: Schema.String },
+  UpdatedName: { name: Schema.String },
+  SubmittedName: {},
   ToggledSpin: { spins: Schema.Boolean },
   Showed: { shown: Shown },
 });
@@ -34,10 +38,11 @@ const ReadModel = Command.make(
     ),
 );
 
-/** For a file from this computer. A player's model is on their own page. */
+/** Goes to the model of a name, or shows a file from this computer. */
 export const ModelsPage = Html.component({
   name: "ModelsPage",
   model: Schema.Struct({
+    name: Schema.String,
     file: Schema.NullOr(
       Schema.Struct({ name: Schema.String, bytes: Schema.Uint8Array }),
     ),
@@ -47,7 +52,7 @@ export const ModelsPage = Html.component({
   }),
   message: Message,
 }).make({
-  init: () => ({ file: null, opened: 0, spins: false, shown: null }),
+  init: () => ({ name: "", file: null, opened: 0, spins: false, shown: null }),
   update: {
     ChoseFile: ($, { file }) => $.run(ReadModel.make({ file })),
     ReadFile: ($, { bytes, name }) =>
@@ -58,16 +63,54 @@ export const ModelsPage = Html.component({
       }),
     FailedRead: ($, { name }) =>
       $.send(ToastProvider, failed(`Could not read ${name}`)),
+    UpdatedName: ($, { name }) => $.evolve({ name }),
+    SubmittedName: ($) => {
+      const username = $.model.name.trim();
+      return username === ""
+        ? $.model
+        : $.run(
+            Router.push(
+              AppRoute,
+              AppRoute.Player({
+                params: { username },
+                search: { tab: "model" },
+              }),
+            ).pipe(Command.asNoop),
+          );
+    },
     ToggledSpin: ($, { spins }) => $.evolve({ spins }),
     Showed: ($, { shown }) => $.evolve({ shown }),
   },
-  head: () => [Head.title("Look at a model file")],
-  view: (h, { file, opened, shown, spins }) =>
+  head: () => [Head.title("Look at a model")],
+  view: (h, { file, name, opened, shown, spins }) =>
     Section(h, {
-      title: file?.name ?? "Look at a model file",
+      title: file?.name ?? "Look at a model",
       count: null,
-      hint: "A ::rpmodel dump, or any other .glb or .ply. It stays on this computer. A player's own model is on their page.",
+      hint: "The one of any name, also without a profile. Or a ::rpmodel dump, or any other .glb or .ply: a file stays on this computer.",
       actions: [
+        Form(h, {
+          key: "name",
+          onEmit: { Submitted: () => Message.SubmittedName() },
+          view: (form) =>
+            form.root(h.form.class("flex items-center gap-2")).children(
+              h.input
+                .class(inputClass, "w-48")
+                .attrs({
+                  "aria-label": "Name of a player",
+                  placeholder: "Name of a player",
+                  autocomplete: "off",
+                })
+                .value(name)
+                .on("input", ({ value }) =>
+                  Message.UpdatedName({ name: value }),
+                ),
+              h.button
+                .class(buttonClass())
+                .attr("type", "submit")
+                .disabled(name.trim() === "")
+                .children("Show their model"),
+            ),
+        }),
         h.label.class(buttonClass()).children(
           "Open a file",
           h.input
