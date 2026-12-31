@@ -38,6 +38,9 @@ export async function changeItems(
 export async function removeAllItems(accountId: string) {
   await db.transaction(async (tx) => {
     await startSavingItems(tx, accountId);
-    await tx.delete(playerItems).where(eq(playerItems.accountId, accountId));
+    await tx
+      .update(playerItems)
+      .set({ ids: [], quantities: [], loggedAt: [] })
+      .where(eq(playerItems.accountId, accountId));
   });
 }
