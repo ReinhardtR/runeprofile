@@ -7,7 +7,10 @@ import { renderSheet } from "./sprite-sheets.ts";
 import { updateSpriteIcons } from "./update-sprite-icons.ts";
 
 const WEB = "apps/web/src/core/assets";
-const CARDS = "apps/api/src/internal/discord/cards";
+const CARDS = [
+  "apps/api/src/internal/discord/cards",
+  "apps/api-next/src/discord/cards",
+];
 
 const dot = { width: 1, height: 1, pixels: new Int32Array([-1]) };
 const BOSSES = [
@@ -49,10 +52,12 @@ describe("updateSpriteIcons", () => {
       assert.include(summary, "- Changed: Overall, Defence");
       assert.include(summary, "- Removed: Attack");
       assert.isDefined(checkout.written.get(`${WEB}/hiscore-icons.json`));
-      assert.strictEqual(
-        checkout.written.get(`${CARDS}/hiscore-icons.json`),
-        checkout.written.get(`${WEB}/hiscore-icons.json`),
-      );
+      for (const cards of CARDS) {
+        assert.strictEqual(
+          checkout.written.get(`${cards}/hiscore-icons.json`),
+          checkout.written.get(`${WEB}/hiscore-icons.json`),
+        );
+      }
       const added = /Added: (.*)/.exec(summary)?.[1]?.split(", ") ?? [];
       assert.include(added, "Boss 69");
       assert.notInclude(added, "Obor chests opened");

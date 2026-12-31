@@ -101,11 +101,10 @@ export class HiscoreGains extends Context.Service<
     ) => Effect.Effect<{
       readonly player: LockedPlayer;
       readonly before: Progress;
-      /**
-       * Milestones that the plugin told, but that looked passed already. They
-       * are saved, and Discord doesn't have them yet.
-       */
+      /** Milestones that the plugin told, but that looked passed already. */
       readonly missed: ReadonlyArray<Activity>;
+      /** What Discord heard about them before we took it back. */
+      readonly wasPosted: ReadonlyArray<Activity>;
     }>;
     /** The XP that the plugin sent itself. */
     readonly reportedSkills: (
@@ -249,11 +248,7 @@ export class HiscoreGains extends Context.Service<
           });
           const age = DateTime.distance(DateTime.makeUnsafe(at), now);
           if (Duration.toDays(age) <= MAX_NEWS_AGE_DAYS) {
-            missed.push(
-              ...milestones.filter(
-                ({ data }) => !wasPosted.some(isSameAs(data)),
-              ),
-            );
+            missed.push(...milestones);
           }
           totalsDay = day;
           highest = Record.union(highest, killCounts, Math.max);
@@ -273,6 +268,7 @@ export class HiscoreGains extends Context.Service<
           totalsDay,
           bosses: bosses && { ...bosses, highestKillCounts },
           missed,
+          wasPosted,
         };
       });
 
@@ -282,7 +278,7 @@ export class HiscoreGains extends Context.Service<
           // Without any XP the game is still loading: the next sync can tell.
           const hasXp = Object.values(reported).some((xp) => xp > 0);
           if (hiscores === null || !hasXp) {
-            return { player, before: saved, missed: [] };
+            return { player, before: saved, missed: [], wasPosted: [] };
           }
           yield* queries.forgetRaised(id);
           const settled = { ...player, hiscores: null };
@@ -291,10 +287,15 @@ export class HiscoreGains extends Context.Service<
             ({ name, xp }) => (reported[name] ?? xp) < xp,
           );
           if (hiscores.raisedFrom === null || !isLower) {
-            return { player: settled, before: saved, missed: [] };
+            return {
+              player: settled,
+              before: saved,
+              missed: [],
+              wasPosted: [],
+            };
           }
           yield* Effect.logInfo("The hiscores were about someone else");
-          const { skills, missed, ...before } = yield* takeBack(
+          const { skills, missed, wasPosted, ...before } = yield* takeBack(
             player,
             hiscores.raisedFrom,
             hiscores,
@@ -308,6 +309,7 @@ export class HiscoreGains extends Context.Service<
             },
             before: { ...saved, skills },
             missed,
+            wasPosted,
           };
         },
       );

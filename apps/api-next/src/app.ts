@@ -118,6 +118,9 @@ const platform = (env: Env) =>
     RateLimiters.layer({
       search: env.SEARCH_RATE_LIMIT,
       customize: env.CUSTOMIZE_RATE_LIMIT,
+      plugin: env.PLUGIN_RATE_LIMIT,
+      hiscores: env.HISCORES_RATE_LIMIT,
+      fakeProfileNews: env.FAKE_PROFILE_NEWS_RATE_LIMIT,
       public: env.V1_RATE_LIMIT,
       publicWithKey: env.V1_RATE_LIMIT_KEYED,
       publicPartner: env.V1_RATE_LIMIT_PARTNER,

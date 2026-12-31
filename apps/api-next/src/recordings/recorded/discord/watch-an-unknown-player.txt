@@ -3,4 +3,4 @@ POST /discord
 content-type: application/json
 vary: Origin
 
-{"data": {"content": "Account not found."}, "type": 4}
+{"data": {"allowed_mentions": {"parse": []}, "content": "Account not found."}, "type": 4}

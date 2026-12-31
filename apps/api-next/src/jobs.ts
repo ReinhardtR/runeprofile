@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import { ClanPages } from "./clans/clan-pages.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
 import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
 import { Names } from "./names/names.ts";
@@ -28,7 +29,7 @@ const planHiscoreChecks = HiscoreChecks.use(
 );
 
 export const JOBS: Jobs<
-  Names | EventLeaderboards | Supporters | Sessions | HiscoreChecks
+  Names | EventLeaderboards | Supporters | Sessions | HiscoreChecks | ClanPages
 > = {
   "15 4 * * *": [
     {
@@ -56,6 +57,10 @@ export const JOBS: Jobs<
       run: EventLeaderboards.use(
         (eventLeaderboards) => eventLeaderboards.recount,
       ),
+    },
+    {
+      what: "Telling of clan pages that wait",
+      run: ClanPages.use((clanPages) => clanPages.tellOfWaiting),
     },
   ],
   "* * * * *": [

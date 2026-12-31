@@ -1,5 +1,15 @@
 import { HttpRouter, HttpServerResponse } from "effect/http";
 
+/**
+ * One exact version, so nobody else can change what runs on our page. For the
+ * hash: `curl -s <src> | openssl dgst -sha384 -binary | base64`.
+ */
+const SCRIPT = {
+  src: "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.2/dist/browser/standalone.js",
+  integrity:
+    "sha384-vKVX4PnhFVREy/cOisjGw8WYNsEQEIeg9rgRioa/oWYHDcL2dwfuvOcr5KPzWbnN",
+};
+
 const configuration = {
   url: "/v1/openapi.json",
   servers: [
@@ -30,7 +40,7 @@ export const DocsPage = HttpRouter.add(
   </head>
   <body>
     <div id="docs"></div>
-    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+    <script src="${SCRIPT.src}" integrity="${SCRIPT.integrity}" crossorigin="anonymous"></script>
     <script>
       Scalar.createApiReference("#docs", ${JSON.stringify(configuration)});
     </script>

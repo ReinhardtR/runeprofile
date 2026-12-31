@@ -213,18 +213,19 @@ function visitNode(
   colors: number[],
   indices: number[],
 ): void {
+  // Also what isn't there or isn't drawn: a small file can repeat that often.
+  doc.parts.spend(1);
   const node = doc.json.nodes?.[nodeIndex];
   if (!node) return;
-  doc.parts.spend(1);
 
   const world = multiply(parent, nodeMatrix(node));
 
   if (node.mesh != null) {
     const mesh = doc.json.meshes?.[node.mesh];
     for (const primitive of mesh?.primitives ?? []) {
+      doc.parts.spend(1);
       // Only triangles (the default mode) — the exporter emits nothing else.
       if (primitive.mode != null && primitive.mode !== 4) continue;
-      doc.parts.spend(1);
       appendPrimitive(doc, primitive, world, positions, colors, indices);
     }
   }
@@ -249,7 +250,7 @@ function appendPrimitive(
   const positionAccessor = primitive.attributes["POSITION"];
   if (positionAccessor == null) return;
   const position = doc.readAccessor(positionAccessor);
-  const vertexCount = position.values.length / position.components;
+  const vertexCount = Math.floor(position.values.length / 3);
 
   const colorAccessor = primitive.attributes["COLOR_0"];
   const color = colorAccessor != null ? doc.readAccessor(colorAccessor) : null;

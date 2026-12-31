@@ -43,6 +43,13 @@ const Change = Schema.Struct({
   banner: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 
+const WaitingPage = Schema.Struct({
+  accountId: AccountId,
+  clanName: Schema.String,
+  username: Schema.String,
+});
+export interface WaitingPage extends Schema.Schema.Type<typeof WaitingPage> {}
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
@@ -114,5 +121,22 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { findEditor, save };
+  /** The ones that we have to approve. */
+  const findWaiting = flow(
+    SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: WaitingPage,
+      execute: () => sql`
+        select account_id, clan_pages.clan_name, username
+        from clan_pages join accounts on accounts.id = account_id
+        where status = 'pending'
+          -- We are told right after it is saved.
+          and clan_pages.updated_at < now() - interval '5 minutes'
+        order by clan_pages.updated_at
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  return { findEditor, save, findWaiting };
 });

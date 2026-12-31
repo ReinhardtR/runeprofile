@@ -58,6 +58,42 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^body\.issues\[\]\.path: /,
   },
 
+  // Limits, and who we can bother
+  {
+    reason: "One address can only send so much as a plugin",
+    path: /^POST \/(profiles(\/(models|activities|boss-records))?)(\?|$)/,
+    what: /^rate limit: extra "PLUGIN_RATE_LIMIT"/,
+  },
+  {
+    reason: "One address can only ask so much of the hiscores",
+    path: /^\w+ \/hiscores\//,
+    what: /^rate limit: extra "HISCORES_RATE_LIMIT"/,
+  },
+  {
+    reason: "The hiscores see who asks",
+    path: /^\w+ \/hiscores\//,
+    what: /^call\[\]\.headers\.user-agent: nothing -> "RuneProfile /,
+  },
+  {
+    reason: "Nonsense from the hiscores is their mistake, not ours",
+    path: /^GET \/hiscores\/\w+\/no%20json$/,
+    what: /^(body\.code: "UnexpectedError" -> "HiscoresError"|body\.message: |errors in the log: 1 -> 0 )/,
+  },
+  {
+    reason: "Many fake profiles can't flood our own Discord",
+    kind: /^fake, /,
+    what: /^rate limit: extra "FAKE_PROFILE_NEWS_RATE_LIMIT"/,
+  },
+  {
+    reason: "No message of ours can mention anyone",
+    what: /^(body\.data|call\[\]\.body(\[\]\.value)?)\.allowed_mentions: nothing -> \{"parse":\[\]\}/,
+  },
+
+  {
+    reason: "We remember which clan pages we told ourselves of",
+    what: /^kv: extra "clan-page-told:/,
+  },
+
   // Syncs
   {
     reason: "The cache of a sync no longer has old values that nobody reads",

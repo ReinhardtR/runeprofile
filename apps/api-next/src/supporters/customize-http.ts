@@ -13,7 +13,7 @@ import {
 
 import { ClanPages } from "../clans/clan-pages.ts";
 import { readForm } from "../platform/forms.ts";
-import { addToLog } from "../platform/request-log.ts";
+import { addAccountToLog, addToLog } from "../platform/request-log.ts";
 import { SITE } from "../platform/site.ts";
 import { SESSION_LIFETIME, Sessions } from "../sessions/sessions.ts";
 import { Api } from "../site/api.ts";
@@ -87,7 +87,9 @@ export const CustomizeHttp = HttpApiBuilder.group(
     const findSession = Effect.gen(function* () {
       const token = yield* readCookie(COOKIES.session);
       if (token === "") return yield* new NotLoggedIn();
-      return yield* sessions.get(token);
+      return yield* Effect.tap(sessions.get(token), ({ accountId }) =>
+        addAccountToLog(accountId),
+      );
     });
 
     /** For changes, by a tab that says which profile it shows. */
@@ -99,7 +101,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
 
     return handlers.handleAll({
       link: Effect.fnUntraced(function* ({ payload: { id, page }, request }) {
-        yield* addToLog({ account_id: id });
+        yield* addAccountToLog(id);
         const token = yield* sessions.createLink(id);
         const { hostname } = new URL(request.originalUrl);
         const site = hostname === "localhost" ? DEV_SITE : SITE;
@@ -109,6 +111,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
 
       logIn: Effect.fnUntraced(function* ({ payload }) {
         const { token, accountId } = yield* sessions.start(payload.token);
+        yield* addAccountToLog(accountId);
         yield* setCookie(COOKIES.session, token);
         return yield* supporters.customization(accountId);
       }),
@@ -169,7 +172,6 @@ export const CustomizeHttp = HttpApiBuilder.group(
           );
         }
         yield* addToLog({
-          account_id: accountId,
           patreon_tier: patron.tier,
           patreon_full: isFull,
         });
@@ -187,7 +189,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
         const connected = yield* supporters.replace(accountId, userId, replace);
         const isFull = connected.replaceOneOf !== null;
         if (!isFull) yield* removeCookie(COOKIES.replaceToken);
-        yield* addToLog({ account_id: accountId, patreon_full: isFull });
+        yield* addToLog({ patreon_full: isFull });
         return connected;
       }),
 
@@ -209,7 +211,6 @@ export const CustomizeHttp = HttpApiBuilder.group(
           ClanPageForm,
         );
         const { accountId } = yield* findSessionFor(username);
-        yield* addToLog({ account_id: accountId });
         yield* clanPages.save(accountId, {
           ...changes,
           moves: move !== undefined,

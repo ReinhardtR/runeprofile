@@ -2,7 +2,10 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 
-import { RateLimitPolicy } from "@runeprofile/contract/rate-limit-policy";
+import {
+  RateLimitPolicy,
+  RefusesTooMany,
+} from "@runeprofile/contract/rate-limit-policy";
 import { RateLimitExceeded, withCode } from "@runeprofile/contract/site/errors";
 import { SiteApi } from "@runeprofile/contract/site/site-api";
 
@@ -15,31 +18,43 @@ import { BodyLimit } from "../platform/body-limit.ts";
 import { EdgeCache } from "../platform/edge-cache.ts";
 import { Issues, answerFailures } from "../platform/failures.ts";
 import { RateLimiters, addressOf } from "../platform/rate-limiters.ts";
+import { addToLog } from "../platform/request-log.ts";
 import { PatreonGroup } from "../supporters/patreon-api.ts";
+
+const message = Schema.String.pipe(
+  Schema.withConstructorDefault(
+    Effect.succeed("Something unexpected went wrong."),
+  ),
+);
 
 class UnexpectedError extends Schema.TaggedError<UnexpectedError>()(
   "UnexpectedError",
-  {
-    message: Schema.String.pipe(
-      Schema.withConstructorDefault(
-        Effect.succeed("Something unexpected went wrong."),
-      ),
-    ),
-  },
+  { message },
   { httpApiStatus: 500 },
 ) {}
+
+/**
+ * Without a code, which tells the plugin that nothing was saved. It sends the
+ * loot of a sync again then, and that would count twice.
+ */
+const MaybeSaved = Schema.Struct({ message }).annotate({ httpApiStatus: 500 });
 
 export class Failures extends HttpApiMiddleware.Service<Failures>()(
   "runeprofile/site/Failures",
   {
-    error: [Issues.annotate({ httpApiStatus: 400 }), withCode(UnexpectedError)],
+    error: [
+      Issues.annotate({ httpApiStatus: 400 }),
+      withCode(UnexpectedError),
+      MaybeSaved,
+    ],
   },
 ) {
   static readonly layer = Layer.succeed(
     Failures,
     answerFailures({
       invalid: (issues) => issues,
-      unexpected: () => new UnexpectedError(),
+      unexpected: ({ mayBeSaved }) =>
+        mayBeSaved ? MaybeSaved.make({}) : new UnexpectedError(),
     }),
   );
 }
@@ -57,10 +72,15 @@ export class RateLimits extends HttpApiMiddleware.Service<RateLimits>()(
         const limiter = Context.get(endpoint.annotations, RateLimitPolicy);
         if (limiter === null) return answer;
         return Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest;
-          return (yield* limiters.allows(limiter, addressOf(request)))
-            ? yield* answer
-            : yield* new RateLimitExceeded();
+          const visitor = addressOf(yield* HttpServerRequest.HttpServerRequest);
+          // Our own website, for a page that it makes for someone.
+          if (visitor === "") return yield* answer;
+          if (yield* limiters.allows(limiter, visitor)) return yield* answer;
+          if (Context.get(endpoint.annotations, RefusesTooMany)) {
+            return yield* new RateLimitExceeded();
+          }
+          yield* addToLog({ over_rate_limit: true });
+          return yield* answer;
         });
       });
     }),

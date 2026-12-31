@@ -53,8 +53,10 @@ kv put diff:<id of alice> for 86400s {
   "updatedAt": "2026-01-15 12:00:00"
   "username": "Alice"
 }
+rate limit plugin for 192.0.2.1
 
 POST https://discord.com/api/v10/channels/clan-channel/messages (Bot discord-token) payload_json {
+  "allowed_mentions": {"parse": []}
   "attachments": [
     {"description": "Alice reached a new level", "filename": "activity-0.png", "id": 0}
     {"description": "Alice filled a collection log slot", "filename": "activity-1.png", "id": 1}
@@ -76,6 +78,7 @@ files[2] image/png <4761 bytes, ddd047ed342b>
 files[3] image/png <5571 bytes, 20ba77c7c9d1>
 files[4] image/png <4938 bytes, 97f92cc0a51b>
 POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
+  "allowed_mentions": {"parse": []}
   "embeds": [
     {
       "color": 65280

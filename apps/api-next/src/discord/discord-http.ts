@@ -9,6 +9,7 @@ import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { UnknownInteraction } from "./discord-api.ts";
 import { DiscordBot } from "./discord-bot.ts";
+import { NO_MENTIONS } from "./no-mentions.ts";
 import { SUB_COMMAND, SUB_COMMAND_GROUP } from "./option-types.ts";
 import * as Watch from "./watch.ts";
 
@@ -123,7 +124,7 @@ export const DiscordHttp = HttpApiBuilder.group(
       if (interaction.type === COMMAND) {
         return {
           type: MESSAGE,
-          data: { content: yield* watch.replyTo(command) },
+          data: { ...NO_MENTIONS, content: yield* watch.replyTo(command) },
         };
       }
       const focused = options.find(({ focused }) => focused);
