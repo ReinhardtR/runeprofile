@@ -42,7 +42,7 @@ export const TabList = <M>(
             group
               .item({ element: h.button.key(name), value: name })
               .class(
-                "flex-1 cursor-pointer truncate rounded-t-control border-x border-t-2 border-osrs-dark-border bg-osrs-tab px-2 text-center text-[20px] outline-none hover:bg-osrs-tab-selected/60 focus-visible:text-osrs-white data-pressed:border-osrs-border data-pressed:bg-osrs-tab-selected",
+                "flex-1 cursor-pointer truncate rounded-t-control border-x border-t-2 border-osrs-dark-border bg-osrs-tab px-2 text-center text-[20px] outline-osrs-orange -outline-offset-2 hover:bg-osrs-tab-selected/60 data-pressed:border-osrs-border data-pressed:bg-osrs-tab-selected",
               )
               .children(name),
           ),
@@ -81,7 +81,7 @@ export const PageList = <M>(
               group
                 .item({ element: h.button.key(page.name), value: page.name })
                 .class(
-                  "shrink-0 cursor-pointer truncate px-1 text-start text-[20px] outline-none odd:bg-white/5 hover:bg-white/20 focus-visible:bg-white/20 data-pressed:bg-white/15",
+                  "shrink-0 cursor-pointer truncate px-1 text-start text-[20px] outline-osrs-orange -outline-offset-2 odd:bg-white/5 hover:bg-white/20 data-pressed:bg-white/15",
                   progressClass(pageProgress(page, options.owned)),
                 )
                 .children(page.name),
