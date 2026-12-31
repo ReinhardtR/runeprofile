@@ -53,7 +53,12 @@ const daily = Effect.gen(function* () {
   const patreon: typeof DEFAULTS.patreon = (question) =>
     question.path.endsWith("/members")
       ? question.query.has("page[cursor]")
-        ? { body: { data: members.slice(2) } }
+        ? {
+            body: {
+              data: members.slice(2),
+              meta: { pagination: { total: 3 } },
+            },
+          }
         : {
             body: {
               data: members.slice(0, 2),
@@ -86,8 +91,11 @@ const patreonTrouble = Effect.gen(function* () {
     (reply: Reply): Stand =>
     (question) =>
       question.path.endsWith("/members") ? reply : DEFAULTS.patreon(question);
-  const list = (data: ReadonlyArray<unknown>, pagination?: object) => ({
-    body: { data, ...(pagination && { meta: { pagination } }) },
+  const list = (data: ReadonlyArray<unknown>, pagination = {}) => ({
+    body: {
+      data,
+      meta: { pagination: { total: data.length, ...pagination } },
+    },
   });
 
   const troubles: ReadonlyArray<readonly [string, Stand]> = [

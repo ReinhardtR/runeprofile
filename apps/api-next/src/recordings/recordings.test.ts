@@ -424,6 +424,11 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
     hitRateLimit,
     post("/customize/link", { id: ID.bob }),
   ],
+  "customize/changes rate limited": [
+    hitRateLimit,
+    post("/customize/look", { username: "Alice", look: {} }),
+    post("/customize/patreon/disconnect", { username: "Alice" }),
+  ],
   "customize/log in and out": [
     post("/customize/session", { token: LOGIN_LINK }),
     get("/customize/session"),

@@ -55,6 +55,15 @@ describe("who logs in", () => {
     }).pipe(inWorld),
   );
 
+  it.effect("isn't known when Patreon leaves out what they pay for", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      world.patreon.patron = { userId: "u1", tiers: [], isCutShort: true };
+      const patreon = yield* Patreon;
+      assert.strictEqual(yield* tagOf(patreon.whoIs(LOGIN)), "PatreonError");
+    }).pipe(inWorld),
+  );
+
   it.effect("isn't known while Patreon is down", () =>
     Effect.gen(function* () {
       const patreon = yield* Patreon;
@@ -132,7 +141,6 @@ describe("the list of members", () => {
         [member("u1", [TIER.supporter]), member(null, [TIER.supporter])],
         [member("u2", [TIER.clan]), member("u3", [])],
       ];
-      world.patreon.total = 4;
       assert.deepStrictEqual(
         [...(yield* readAll)],
         [
@@ -193,6 +201,11 @@ describe("the list of members", () => {
   it.effect.each([
     ["fails halfway", { pages: [[member("u1", [])], null] }],
     ["leaves someone out", { total: 40 }],
+    ["doesn't say how many there are", { total: undefined }],
+    [
+      "has someone twice, and so misses someone else",
+      { pages: [[member("u1", [])], [member("u1", [])]] },
+    ],
     ["has other tiers than ours", { tiers: ["3", "7"] }],
     ["refuses every token", { refused: ["first-refresh"] }],
   ] as const)("is nothing when Patreon %s", ([, changes]) =>

@@ -51,7 +51,14 @@ const Member = Schema.Struct({
 interface Member extends Schema.Schema.Type<typeof Member> {}
 
 const Identity = Schema.Struct({
-  data: Reference,
+  data: Schema.Struct({
+    ...Reference.fields,
+    relationships: maybe(
+      Schema.Struct({
+        memberships: maybe(Schema.Struct({ data: Schema.Array(Reference) })),
+      }),
+    ),
+  }),
   included: Schema.optional(
     Schema.Array(
       Schema.Union([
@@ -72,15 +79,14 @@ const Campaign = Schema.Struct({
 });
 
 const Members = Schema.Struct({
-  data: Schema.Array(Member),
-  meta: Schema.optional(
-    Schema.Struct({
-      pagination: Schema.Struct({
-        cursors: maybe(Schema.Struct({ next: maybe(Schema.String) })),
-        total: Schema.optional(Schema.Finite),
-      }),
+  data: Schema.Array(Schema.Struct({ ...Reference.fields, ...Member.fields })),
+  meta: Schema.Struct({
+    pagination: Schema.Struct({
+      cursors: maybe(Schema.Struct({ next: maybe(Schema.String) })),
+      /** Of all pages. Without it, we can't know if someone was left out. */
+      total: Schema.Finite,
     }),
-  ),
+  }),
 });
 
 const News = Schema.fromJsonString(Schema.Struct({ data: Member }));
@@ -249,11 +255,14 @@ export class Patreon extends Context.Service<
           }).pipe(HttpClientRequest.bearerToken(access_token)),
           Identity,
         );
-        const tier = yield* tierOf(
-          included.flatMap((one) =>
-            "relationships" in one ? tierIdsOf(one) : [],
-          ),
-        );
+        const members = included.filter((one) => "relationships" in one);
+        const named = data.relationships?.memberships?.data ?? [];
+        // What we don't know can't take away what they have.
+        if (members.length < named.length) {
+          yield* Effect.logError("Patreon left out a membership");
+          return yield* new PatreonError();
+        }
+        const tier = yield* tierOf(members.flatMap(tierIdsOf));
         return { userId: data.id, tier };
       });
 
@@ -354,7 +363,7 @@ export class Patreon extends Context.Service<
             (page) =>
               [
                 [page],
-                Option.fromNullishOr(page.meta?.pagination.cursors?.next).pipe(
+                Option.fromNullishOr(page.meta.pagination.cursors?.next).pipe(
                   Option.filter((next) => next !== ""),
                 ),
               ] as const,
@@ -362,11 +371,10 @@ export class Patreon extends Context.Service<
         ).pipe(Stream.runCollect);
 
         const all = pages.flatMap(({ data }) => data);
-        const total = pages.reduce(
-          (known, { meta }) => meta?.pagination.total ?? known,
-          0,
-        );
-        if (all.length < total) {
+        const totals = pages.map(({ meta }) => meta.pagination.total);
+        // A member can be on two pages, when someone else joins or leaves.
+        const found = new Set(all.map(({ id }) => id)).size;
+        if (found < Math.max(...totals)) {
           yield* Effect.logError("Patreon left out members");
           return yield* new PatreonError();
         }

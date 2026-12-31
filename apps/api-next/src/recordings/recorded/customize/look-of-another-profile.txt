@@ -8,3 +8,5 @@ vary: Origin
   "code": "OtherProfile"
   "message": "You logged in to another profile in the meantime. Reload the page first."
 }
+
+rate limit customize for 192.0.2.1

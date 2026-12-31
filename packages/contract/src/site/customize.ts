@@ -128,7 +128,7 @@ const otherProfile = [...noProfile, withCode(OtherProfile)] as const;
  * How someone's own profile and clan look. The plugin knows the id of a player,
  * which proves that it's theirs, and gets a link for it that works once. The
  * website never sees that id: it gets a session for this one profile. There is a
- * limit on what logs someone in, or asks something of Patreon or our storage.
+ * limit on what logs someone in, or asks something of Patreon or Cloudflare.
  */
 export class CustomizeGroup extends HttpApiGroup.make("customize").add(
   HttpApiEndpoint.post("link", "/customize/link", {
@@ -160,7 +160,7 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     payload: Schema.Struct({ ...shownProfile, look: Cosmetics }),
     success: Customization,
     error: [...otherProfile, withCode(SupportRequired)],
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
 
   /** Gives the page of Patreon to go to. */
   HttpApiEndpoint.post("startPatreon", "/customize/patreon/start", {
@@ -198,7 +198,7 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     payload: Schema.Struct(shownProfile),
     success: Customization,
     error: otherProfile,
-  }),
+  }).annotate(RateLimitPolicy, "customize"),
 
   HttpApiEndpoint.get("getClan", "/customize/clan", {
     success: ClanCustomization,

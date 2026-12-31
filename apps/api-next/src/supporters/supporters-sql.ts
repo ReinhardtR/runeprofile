@@ -120,7 +120,7 @@ export const make = Effect.gen(function* () {
   );
 
   const findOwn = flow(
-    SqlSchema.findOne({
+    SqlSchema.findOneOption({
       Request: AccountId,
       Result: Schema.Struct({
         userId: Schema.NullOr(Schema.String),
