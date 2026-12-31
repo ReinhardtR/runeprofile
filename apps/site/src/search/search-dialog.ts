@@ -167,8 +167,9 @@ export const SearchDialog = Html.component({
                                     "Couldn't search for players",
                                     TryAgain(h, { props: { isAsking: false } }),
                                   )
-                                : Nothing(h, "No results found", {
+                                : Nothing(h, "No player found", {
                                     icon: UserIcon,
+                                    hint: "Players show up once they use our plugin.",
                                   })),
                         ),
                         search
