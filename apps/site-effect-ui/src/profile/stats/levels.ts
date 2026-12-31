@@ -15,8 +15,8 @@ import {
   getXPUntilNextLevel,
 } from "@runeprofile/runescape";
 
-import type { Skill } from "../../api/Profile.ts";
-import type { Detail } from "../../components/DetailList.ts";
+import type { Skill } from "../../api/profile.ts";
+import type { Detail } from "../../components/detail-list.ts";
 import { miscIcon, skillIcon } from "../../components/sprites.ts";
 import { withCommas } from "../../format/numbers.ts";
 

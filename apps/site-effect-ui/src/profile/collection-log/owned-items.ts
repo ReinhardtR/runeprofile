@@ -5,7 +5,7 @@ import {
   type CollectionLogTab,
 } from "@runeprofile/runescape";
 
-import type { Item } from "../../api/Profile.ts";
+import type { Item } from "../../api/profile.ts";
 
 export interface OwnedItem {
   readonly quantity: number;

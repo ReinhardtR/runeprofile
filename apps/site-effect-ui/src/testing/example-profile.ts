@@ -1,4 +1,4 @@
-import type { Profile } from "../api/Profile.ts";
+import type { Profile } from "../api/profile.ts";
 
 /** A made-up player with a bit of everything. */
 export const exampleProfile: Profile = {

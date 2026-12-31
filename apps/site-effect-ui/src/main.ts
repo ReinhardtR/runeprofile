@@ -2,7 +2,7 @@ import { Layer } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
 
-import { ApiUrl } from "./api/Api.ts";
+import { ApiUrl } from "./api/api.ts";
 import pages from "./server.ts";
 
 interface Env {

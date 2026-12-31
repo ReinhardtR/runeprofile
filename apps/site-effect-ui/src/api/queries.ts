@@ -1,12 +1,12 @@
 import { Effect, Layer, Option, Schema } from "effect";
 import { Query } from "effect/ui";
 
-import { ActivityPage } from "./Activity.ts";
-import { Api, ApiUnavailable, ProfileError } from "./Api.ts";
-import { Hiscores } from "./Hiscores.ts";
-import { ItemAtlas } from "./ItemAtlas.ts";
-import { Profile } from "./Profile.ts";
-import { SearchResult } from "./SearchResult.ts";
+import { ActivityPage } from "./activity.ts";
+import { Api, ApiUnavailable, ProfileError } from "./api.ts";
+import { Hiscores } from "./hiscores.ts";
+import { ItemAtlas } from "./item-atlas.ts";
+import { Profile } from "./profile.ts";
+import { SearchResult } from "./search-result.ts";
 
 // Nothing refreshes by itself: the player reloads the page when they want to.
 const options = {

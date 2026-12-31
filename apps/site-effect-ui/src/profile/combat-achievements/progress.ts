@@ -5,7 +5,7 @@ import {
   getCombatAchievementTasksForAccount,
 } from "@runeprofile/runescape";
 
-import type { Profile } from "../../api/Profile.ts";
+import type { Profile } from "../../api/profile.ts";
 
 export interface CaProgress {
   /** Without the ones the account is exempt from, as in-game. */

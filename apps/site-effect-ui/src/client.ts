@@ -4,7 +4,7 @@ import { KeyValueStore } from "effect/persistence";
 import { Router } from "effect/ui";
 import { BrowserRouter, HtmlHydrate } from "effect/ui/html";
 
-import { App } from "./App.ts";
+import { App } from "./app.ts";
 import { AppRoute } from "./routes.ts";
 
 const element = (id: string) =>

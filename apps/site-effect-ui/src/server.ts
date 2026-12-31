@@ -1,7 +1,7 @@
 import { layerHttp } from "effect/ui/html/HtmlServerHttp";
 import { document } from "virtual:effect/ui/document";
 
-import { App } from "./App.ts";
+import { App } from "./app.ts";
 import { completeDocument } from "./layout/document.ts";
 import { statusOf } from "./layout/page-status.ts";
 import { AppRoute } from "./routes.ts";
