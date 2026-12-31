@@ -57,6 +57,7 @@ export const PlayerDay = Html.component({
                 PlayerName(h, {
                   ...account,
                   rank: { icon: account.clanIcon },
+                  hasFace: true,
                 }).class("max-w-full text-xl"),
                 h.span.class("sm:hidden").children(Time()),
               ),
