@@ -6,6 +6,7 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
 
 import { GetItemAtlas } from "../api/item-atlas.ts";
+import { Models } from "../api/models.ts";
 import { PreloadPlayer } from "../scene/preload-player.ts";
 import { examplePlayer } from "../testing/example-activities.ts";
 import { queriesOn } from "../testing/fake-api.ts";
@@ -18,7 +19,7 @@ const members = ["Example", "Example 2", "Example 3"].map((username) => ({
 }));
 
 const site = Layer.mergeAll(
-  queriesOn(GetItemAtlas.layer, {}),
+  queriesOn(Layer.mergeAll(GetItemAtlas.layer, Models.layer), {}),
   PreloadPlayer.toLayer(({ username }) =>
     Effect.sleep(username === "Example 2" ? "5 seconds" : "1 second"),
   ),
