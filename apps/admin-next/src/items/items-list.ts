@@ -4,13 +4,13 @@ import { Command, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { AccountId } from "@runeprofile/domain/account";
-import { inputClass } from "@runeprofile/ui/input";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { withCommas } from "@runeprofile/ui/numbers";
 import { Pages } from "@runeprofile/ui/pages";
 import { SelectField } from "@runeprofile/ui/select-field";
 
 import { Loaded } from "../components/loaded.ts";
+import { SearchField } from "../components/search-field.ts";
 import { select, selectAll } from "../components/selection.ts";
 import { AppRoute, ItemOrder, PlayerRoute } from "../routes.ts";
 import { ItemId } from "./items-api.ts";
@@ -95,20 +95,14 @@ export const ItemsList = Html.component({
       const quantity = Array.reduce(all, 0, (sum, one) => sum + one.quantity);
       return h.div
         .key("list")
-        .class("flex flex-col gap-3.5")
+        .class("flex flex-col gap-4")
         .children(
-          h.div.class("flex items-center gap-2").children(
-            h.input
-              .class(inputClass, "max-w-60")
-              .attrs({
-                type: "search",
-                "aria-label": "Only these items",
-                placeholder: "Name or ID",
-              })
-              .value(search.item ?? "")
-              .on("input", ({ value }) =>
-                Message.UpdatedFilter({ item: value }),
-              ),
+          h.div.class("flex flex-wrap items-center gap-2").children(
+            SearchField(h, {
+              label: "Find an item by name or ID",
+              value: search.item ?? "",
+              onUpdate: (item) => Message.UpdatedFilter({ item }),
+            }),
             h.div.class("w-44").children(
               SelectField(h, {
                 key: "sort",
@@ -131,7 +125,7 @@ export const ItemsList = Html.component({
               .children(
                 `${withCommas(all.length)} different items, ${withCommas(quantity)} in total`,
               ),
-            h.div.class("ml-auto flex items-center gap-2").children(
+            h.div.class("-mr-4 ml-auto flex items-center gap-2").children(
               Array.isReadonlyArrayNonEmpty(selected) &&
                 RemoveItemsButton(h, {
                   key: "delete",

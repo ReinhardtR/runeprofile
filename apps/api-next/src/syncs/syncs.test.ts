@@ -215,18 +215,28 @@ describe("a sync", () => {
     }).pipe(onOwnDatabase),
   );
 
-  it.effect("notes items that our log has too many of", () =>
+  it.effect("notes items that aren't in the log, until it has them", () =>
     Effect.gen(function* () {
       const world = yield* World;
-      const log = COLLECTION_LOG_ITEM_IDS.slice(0, 40);
-      const [first = 0] = log;
-      yield* sync({ items: { ...itemsOf(log), [first]: 3 } });
-      yield* sync({ items: itemsOf(log) });
-      const found = JSON.parse(world.kv.get(`item-discrepancy:${ME}`) ?? "");
+      const [first = 0, extra = 0, ...log] = COLLECTION_LOG_ITEM_IDS.slice(
+        0,
+        42,
+      );
+      const key = `item-discrepancy:${ME}`;
+      const both = { ...itemsOf([...log, extra]), [first]: 3 };
+      yield* sync({ items: both });
+      yield* sync({ items: { ...itemsOf(log), [first]: 1 } });
+      const found = JSON.parse(world.kv.get(key) ?? "");
       assert.deepStrictEqual(found.items, [
-        { itemId: first, realQuantity: 1, storedQuantity: 3 },
+        { itemId: extra, realQuantity: 0, storedQuantity: 1 },
       ]);
       assert.strictEqual(found.username, "Me");
+
+      // A few items say nothing about the others.
+      yield* sync({ items: { [extra]: 1 } });
+      assert.isTrue(world.kv.has(key));
+      yield* sync({ items: both });
+      assert.isFalse(world.kv.has(key));
     }).pipe(onOwnDatabase),
   );
 });
@@ -275,6 +285,132 @@ describe("a resync", () => {
         [...log].toSorted((a, b) => a - b),
       );
       assert.deepStrictEqual(yield* resync, [false, false]);
+    }).pipe(onOwnDatabase),
+  );
+
+  for (const flag of ["force_resync", "force_resync_items"]) {
+    it.effect(`doesn't trust what KV remembers, with ${flag}`, () =>
+      Effect.gen(function* () {
+        const world = yield* World;
+        const sql = yield* SqlClient.SqlClient;
+        const log = COLLECTION_LOG_ITEM_IDS.slice(0, 40);
+        yield* sync({ items: itemsOf(log) });
+        const old = [...world.kv];
+
+        // An admin deletes them, but KV still gives what was there before.
+        yield* sql`truncate player_items`;
+        yield* sql`update accounts set ${sql(flag)} = true`;
+        for (const [key, value] of old) world.kv.set(key, value);
+        yield* sync({ items: itemsOf(log) });
+        const [saved] = yield* sql<{ readonly ids: ReadonlyArray<number> }>`
+          select ids from player_items
+        `;
+        assert.strictEqual(saved?.ids.length, log.length);
+        assert.deepStrictEqual(yield* activities, []);
+      }).pipe(onOwnDatabase),
+    );
+  }
+});
+
+describe("a sync after an admin deleted an item", () => {
+  const NEW = COLLECTION_LOG_ITEM_IDS[50] ?? 0;
+  const logOf = (size: number) => COLLECTION_LOG_ITEM_IDS.slice(0, size);
+
+  /** As the admin site does. */
+  const deleteFirst = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`update accounts set force_resync_items = true`;
+    yield* sql`
+      update player_items
+      set ids = ids[2:], quantities = quantities[2:], logged_at = logged_at[2:]
+    `;
+  });
+  const countItems = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [saved] = yield* sql<{ readonly ids: ReadonlyArray<number> }>`
+      select ids from player_items
+    `;
+    return saved?.ids.length;
+  });
+  const isWaiting = Effect.map(
+    knownAccount,
+    ({ forceResyncItems }) => forceResyncItems,
+  );
+  /** What was saved and posted about items. */
+  const news = Effect.gen(function* () {
+    const { posted } = yield* World;
+    return [
+      (yield* activities).length,
+      posted.flatMap(({ activities }) => activities).length,
+    ];
+  });
+
+  const logs = [
+    // One item that we don't have is what a new item looks like too.
+    { size: 1, expected: { news: [1, 1], isWaiting: true } },
+    ...[5, 19, 20].map((size) => ({
+      size,
+      expected: { news: [0, 0], isWaiting: false },
+    })),
+  ];
+  for (const { expected, size } of logs) {
+    it.effect(`brings it back with a log of ${size}`, () =>
+      Effect.gen(function* () {
+        yield* sync({ items: itemsOf(logOf(size)) });
+        yield* deleteFirst;
+        yield* sync({ items: itemsOf(logOf(size)) });
+        assert.strictEqual(yield* countItems, size);
+        assert.deepStrictEqual(
+          { news: yield* news, isWaiting: yield* isWaiting },
+          expected,
+        );
+      }).pipe(onOwnDatabase),
+    );
+  }
+
+  for (const size of [1, 5, 19, 20, 40]) {
+    it.effect(`tells once of a new item, for who has ${size}`, () =>
+      Effect.gen(function* () {
+        yield* sync({ items: itemsOf(logOf(size)) });
+        yield* deleteFirst;
+        yield* sync({ items: { [NEW]: 1 } });
+        assert.deepStrictEqual(yield* news, [1, 1]);
+        assert.strictEqual(yield* countItems, size);
+        assert.isTrue(yield* isWaiting);
+
+        yield* sync({ items: itemsOf([...logOf(size), NEW]) });
+        assert.deepStrictEqual(yield* news, [1, 1]);
+        assert.strictEqual(yield* countItems, size + 1);
+        assert.isFalse(yield* isWaiting);
+      }).pipe(onOwnDatabase),
+    );
+  }
+
+  it.effect("takes nothing away when it only has a few of many items", () =>
+    Effect.gen(function* () {
+      const log = logOf(40);
+      yield* sync({ items: itemsOf(log) });
+      yield* deleteFirst;
+      for (const some of [log.slice(10, 15), log.slice(10, 29)]) {
+        yield* sync({ items: itemsOf(some) });
+        assert.strictEqual(yield* countItems, 39);
+        assert.isTrue(yield* isWaiting);
+      }
+      assert.deepStrictEqual(yield* news, [0, 0]);
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("leaves no note about items that it took away", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      const key = `item-discrepancy:${ME}`;
+      yield* sync({ items: itemsOf([...logOf(40), NEW]) });
+      yield* sync({ items: itemsOf(logOf(40)) });
+      assert.isTrue(world.kv.has(key));
+      yield* deleteFirst;
+      yield* sync({ items: itemsOf(logOf(40)) });
+      assert.strictEqual(yield* countItems, 40);
+      assert.isFalse(world.kv.has(key));
     }).pipe(onOwnDatabase),
   );
 });

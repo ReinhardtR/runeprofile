@@ -10,11 +10,14 @@ import { UnbanButton } from "./actions.ts";
 import type { Ban } from "./bans-api.ts";
 
 export const BanRow = <M>(h: Html.H<M>, ban: Ban) => {
-  const { accountId, hasProfile, note, username } = ban;
+  const { accountId, hiddenAs, note, username } = ban;
+  const hasProfile = hiddenAs !== null;
   return Row(h, {
     key: accountId,
     title: [
-      Person(h, { username }).key("who"),
+      Person(h, { username: hiddenAs ?? username, bannedName: username }).key(
+        "who",
+      ),
       Tag(h, BAN_REASONS[ban.reason], "danger").key("reason"),
       note !== null && h.span.key("note").children(note),
     ],

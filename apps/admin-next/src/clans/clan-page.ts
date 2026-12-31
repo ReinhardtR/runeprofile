@@ -6,7 +6,7 @@ import { Html } from "effect/ui/html";
 import { buttonClass } from "@runeprofile/ui/button";
 import { ExternalIcon } from "@runeprofile/ui/icons";
 import { Nothing } from "@runeprofile/ui/nothing";
-import { tableClass } from "@runeprofile/ui/table";
+import { Table } from "@runeprofile/ui/table";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import { ListClanPages } from "../clan-pages/queries.ts";
@@ -46,7 +46,7 @@ export const ClanPage = Html.component({
       hint: "The members that have a profile, highest rank first.",
       actions: [
         h.a
-          .class(buttonClass({ variant: "ghost" }))
+          .class(buttonClass({ variant: "ghost" }), "-mr-4")
           .attrs({
             href: `https://runeprofile.com/clan/${encodeURIComponent(name)}`,
             ...outside,
@@ -63,14 +63,12 @@ export const ClanPage = Html.component({
               sent.length > 0 &&
                 h.div
                   .key("pages")
-                  .class("grid items-start gap-4.5 lg:grid-cols-2")
+                  .class("grid grid-cols-1 items-start gap-4 lg:grid-cols-2")
                   .children(sent.map((page) => SentPageBox(h, page))),
               members.length === 0
                 ? Nothing(h, "Nobody here has a profile").key("nobody")
-                : h.table
-                    .key("members")
-                    .class(tableClass)
-                    .children(
+                : Table(h, {
+                    children: [
                       h.thead(
                         h.tr(h.th("Player"), h.th("Rank"), h.th("Synced")),
                       ),
@@ -88,7 +86,8 @@ export const ClanPage = Html.component({
                             ),
                         ),
                       ),
-                    ),
+                    ],
+                  }).key("members"),
             );
         }),
       ],

@@ -3,9 +3,9 @@ import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 const SIZES = {
-  small: "size-7 text-lg",
-  normal: "size-8.5 text-xl",
-  large: "size-15 text-4xl",
+  small: "size-7 text-name",
+  normal: "size-8.5 text-heading",
+  large: "size-15 text-letter",
 };
 
 /** Until there is a picture, or when it's broken, the letter shows. */

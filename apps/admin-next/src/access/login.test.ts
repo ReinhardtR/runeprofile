@@ -123,6 +123,21 @@ describe("the login", () => {
     ),
   );
 
+  it.live("takes no other letter that looks like one of the email", () =>
+    withWorker(
+      ({ keys, send }) =>
+        Effect.gen(function* () {
+          const statusOf = Effect.fnUntraced(function* (email: string) {
+            const token = yield* sign(keys, yield* claims({ email }));
+            return (yield* send(request("GET", "/", token))).status;
+          });
+          assert.strictEqual(yield* statusOf("Kim@example.com"), 200);
+          assert.strictEqual(yield* statusOf("\u212Aim@example.com"), 403);
+        }),
+      { env: { ADMIN_EMAIL: "kim@example.com" } },
+    ),
+  );
+
   it.live("is never logged", () =>
     withWorker(({ keys, send, token }) =>
       Effect.gen(function* () {

@@ -58,6 +58,10 @@ const API = `
   import { WorkerEntrypoint } from "cloudflare:workers";
   export class AdminRpc extends WorkerEntrypoint {
     drawFace() { return new Uint8Array([137, 80, 78, 71]); }
+    async banAccount({ note }) {
+      if (note === null) throw new Error("Account not found.");
+      await new Promise(() => {});
+    }
   }
   export default { fetch: () => new Response(null, { status: 404 }) };
 `;
@@ -114,12 +118,23 @@ export const builtAdmin = Effect.fnUntraced(function* ({
   const send = Effect.fnUntraced(function* (
     path: string,
     token?: string,
-    { headers = {}, method = "GET", origin = url.origin } = {},
+    {
+      body,
+      headers = {},
+      method = "GET",
+      origin = url.origin,
+    }: {
+      readonly body?: unknown;
+      readonly headers?: Readonly<Record<string, string>>;
+      readonly method?: string;
+      readonly origin?: string;
+    } = {},
   ) {
     const response = yield* Effect.promise(() =>
       admin.dispatchFetch(`${origin}${path}`, {
         method,
         redirect: "manual",
+        body: body === undefined ? null : JSON.stringify(body),
         headers: {
           origin,
           "content-type": "application/json",

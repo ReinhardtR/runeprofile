@@ -2,7 +2,7 @@ import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { GameIcon } from "@runeprofile/ui/game-icon";
-import { checkboxClass, tableClass } from "@runeprofile/ui/table";
+import { Checkbox, Table, checkboxCellClass } from "@runeprofile/ui/table";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
@@ -29,20 +29,19 @@ export const ActivitiesTable = <M, R = never>(
   },
 ) => {
   const { actions, activities, marked, selected } = options;
-  return h.table
-    .class(tableClass)
-    .attr("aria-busy", `${options.isLoading === true}`)
-    .children(
+  return Table(h, {
+    isLoading: options.isLoading,
+    children: [
       h.thead(
         h.tr(
-          h.th.class("w-8").children(
-            h.input
-              .class(checkboxClass)
-              .attrs({ type: "checkbox", "aria-label": "Select all" })
-              .checked(selected.length === activities.length)
-              .on("click", () => options.onSelectAll()),
+          h.th.class(checkboxCellClass).children(
+            Checkbox(h, {
+              label: "Select all",
+              isChecked: selected.length === activities.length,
+              onClick: () => options.onSelectAll(),
+            }),
           ),
-          h.th("What"),
+          h.th.class("min-w-48").children("What"),
           h.th.class("w-40").children("Kind"),
           h.th.class("w-44").children("When"),
           actions !== undefined && h.th.key("actions").class("w-32"),
@@ -57,15 +56,12 @@ export const ActivitiesTable = <M, R = never>(
             .class("group")
             .attr("data-row", "")
             .children(
-              h.td(
-                h.input
-                  .class(checkboxClass)
-                  .attrs({
-                    type: "checkbox",
-                    "aria-label": `Select ${nameOf(activity)}`,
-                  })
-                  .checked(selected.includes(id))
-                  .on("click", ({ shift }) => options.onSelect(id, shift)),
+              h.td.class(checkboxCellClass).children(
+                Checkbox(h, {
+                  label: `Select ${nameOf(activity)}`,
+                  isChecked: selected.includes(id),
+                  onClick: (withShift) => options.onSelect(id, withShift),
+                }),
               ),
               h.td(
                 h.div
@@ -76,7 +72,7 @@ export const ActivitiesTable = <M, R = never>(
                       : ItemIcon(h, itemId),
                     h.span.class("min-w-0 break-words").children(title),
                     marked?.includes(id) === true &&
-                      Tag(h, "Too many", "warning").key("marked"),
+                      Tag(h, "Double", "warning").key("marked"),
                   ),
               ),
               h.td.class("text-muted-foreground").children(typeLabel(type)),
@@ -88,5 +84,6 @@ export const ActivitiesTable = <M, R = never>(
             );
         }),
       ),
-    );
+    ],
+  });
 };

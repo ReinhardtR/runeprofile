@@ -11,6 +11,7 @@ import { messageOf } from "../api/api-error.ts";
 import { outside } from "../components/profile-link.ts";
 import { Account } from "./account.ts";
 import { EditAccountDialog } from "./edit-account-dialog.ts";
+import { knownAs } from "./known-as.ts";
 import { SetResync } from "./queries.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -56,8 +57,8 @@ export const AccountActions = Html.component({
         ToastProvider,
         succeeded(
           isQueued
-            ? `The next sync of ${$.props.account.username} sends everything`
-            : `The next sync of ${$.props.account.username} is a normal one`,
+            ? `The next sync of ${knownAs($.props.account)} sends everything`
+            : `${knownAs($.props.account)} isn't asked for a full sync anymore`,
         ),
       ),
     FailedResync: ($, { reason }) =>
@@ -66,12 +67,15 @@ export const AccountActions = Html.component({
   view: (h, { isEditing }) => {
     const { account } = h.props;
     return h.div.class("flex flex-col gap-2").children(
+      account.bannedName === null &&
+        h.button
+          .key("edit-button")
+          .class(buttonClass({ variant: "primary" }))
+          .attr("type", "button")
+          .on("click", Message.ClickedEdit())
+          .children(PencilIcon(h).class("size-4"), "Edit"),
       h.button
-        .class(buttonClass({ variant: "primary" }))
-        .attr("type", "button")
-        .on("click", Message.ClickedEdit())
-        .children(PencilIcon(h).class("size-4"), "Edit"),
-      h.button
+        .key("resync")
         .class(buttonClass())
         .attr("type", "button")
         .disabled(h.isRunning(SetResync))
@@ -83,6 +87,7 @@ export const AccountActions = Html.component({
             : "Ask for a full sync",
         ),
       h.a
+        .key("site")
         .class(buttonClass({ variant: "ghost" }))
         .attrs({
           href: `https://runeprofile.com/${encodeURIComponent(account.username)}`,

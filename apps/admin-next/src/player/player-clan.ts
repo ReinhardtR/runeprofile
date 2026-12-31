@@ -21,7 +21,7 @@ export const PlayerClan = <M>(
 ) => {
   const { account, page } = options;
   const { clanName } = account;
-  return h.div.class("flex max-w-3xl flex-col gap-4.5").children(
+  return h.div.class("flex max-w-3xl flex-col gap-4").children(
     clanName === null
       ? Nothing(h, "Not in a clan", { icon: UsersIcon }).key("none")
       : h.div

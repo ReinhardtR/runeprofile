@@ -1,4 +1,5 @@
 import {
+  Context,
   Effect,
   Exit,
   Layer,
@@ -15,6 +16,8 @@ import { RequestDatabase } from "@runeprofile/database";
 import { Login } from "./access/login.ts";
 import { type Bindings, Env } from "./platform/env.ts";
 import { Routes } from "./server/routes.ts";
+
+const logs = Context.make(Logger.CurrentLoggers, new Set([Logger.consoleJson]));
 
 interface Work {
   readonly waitUntil: (work: Promise<unknown>) => void;
@@ -36,7 +39,6 @@ export const make = (
         FetchHttpClient.layer,
         HttpServer.layerServices,
         Layer.succeed(Env, env),
-        Logger.layer([Logger.consoleJson]),
         RequestDatabase.layer,
         Layer.succeed(Scheduler.Scheduler, scheduler),
       ]),
@@ -52,7 +54,9 @@ export const make = (
       ),
       scope,
     );
-    const response = yield* Effect.promise(() => handler(request, database));
+    const response = yield* Effect.promise(() =>
+      handler(request, Context.merge(database, logs)),
+    );
     return { response, end: Scope.close(scope, Exit.void) };
   });
 

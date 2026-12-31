@@ -3,6 +3,7 @@ import { Context, Effect, Layer, Option, Struct } from "effect";
 import { AccountNotFound } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
 
+import type { MaybeDone } from "../api/maybe-done.ts";
 import { type NotDone, notDone } from "../api/not-done.ts";
 import type { Timestamp } from "../api/timestamp.ts";
 import { ApiRpc } from "../platform/api-rpc.ts";
@@ -53,7 +54,7 @@ export class Accounts extends Context.Service<
         readonly name: string;
         readonly holder: Pick<Holder, "username" | "updatedAt"> | null;
       };
-    }) => Effect.Effect<void, NotDone>;
+    }) => Effect.Effect<void, NotDone | MaybeDone>;
     readonly clearName: (claim: {
       readonly accountId: AccountId;
       readonly name: string;

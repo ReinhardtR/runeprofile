@@ -21,6 +21,7 @@ export const SentPage = Schema.Struct({
   ...ClanPage.fields,
   accountId: AccountId,
   username: Schema.String,
+  bannedName: Schema.NullOr(Schema.String),
   accountType: StoredAccountType,
   clanName: Schema.String,
   status: ClanPageStatus,
@@ -49,13 +50,13 @@ export const SeenPage = Schema.Struct({
   clanName: Schema.String,
   updatedAt: Timestamp,
 });
+export interface SeenPage extends Schema.Schema.Type<typeof SeenPage> {}
 
 const ImageFile = Schema.String.check(
   Schema.isPattern(/^[0-9a-f-]{36}\.(png|jpg)$/),
 );
 
 const success = HttpApiSchema.NoContent;
-const payload = Schema.Struct({ accountId: AccountId });
 
 export class ClanPagesApi extends HttpApiGroup.make("clanPages")
   .add(
@@ -75,13 +76,13 @@ export class ClanPagesApi extends HttpApiGroup.make("clanPages")
     }),
     /** Takes everything off it, and stops them from changing it. */
     HttpApiEndpoint.post("block", "/block", {
-      payload,
+      payload: SeenPage,
       success,
       error: NotDone,
     }),
     /** They can change it again. It still has to be approved. */
     HttpApiEndpoint.post("unblock", "/unblock", {
-      payload,
+      payload: Schema.Struct({ accountId: AccountId }),
       success,
       error: NotDone,
     }),

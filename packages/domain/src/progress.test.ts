@@ -239,7 +239,7 @@ describe("items", () => {
     });
   });
 
-  it("we have too many of are found with a whole log", () => {
+  it("that aren't in a whole log are found", () => {
     const saved = {
       ...NO_PROGRESS,
       items: [
@@ -250,10 +250,7 @@ describe("items", () => {
     };
     assert.isNull(itemDiscrepancies(saved, { [first]: 1 }));
     assert.deepStrictEqual(itemDiscrepancies(saved, wholeLog), {
-      items: [
-        { itemId: first, realQuantity: 1, storedQuantity: 5 },
-        { itemId: 1, realQuantity: 0, storedQuantity: 2 },
-      ],
+      items: [{ itemId: 1, realQuantity: 0, storedQuantity: 2 }],
       inputItemCount: 20,
       storedItemCount: 3,
     });

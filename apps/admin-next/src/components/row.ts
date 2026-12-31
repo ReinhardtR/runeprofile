@@ -21,14 +21,14 @@ export const Row = <
 ) =>
   h.li
     .key(options.key)
-    .class("border-b border-line py-2.5 last:border-b-0")
+    .class("border-b border-line py-3 last:border-b-0")
     .children(
       h.div
         .attr("data-row", "")
-        .class("flex items-center gap-4")
+        .class("flex flex-wrap items-center gap-4")
         .children(
           h.div
-            .class("flex min-w-0 grow flex-col gap-0.5")
+            .class("flex min-w-0 grow basis-64 flex-col gap-0.5")
             .children(
               h.div
                 .class("flex flex-wrap items-center gap-x-2")

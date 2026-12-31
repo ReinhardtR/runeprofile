@@ -43,13 +43,19 @@ const Sync = Layer.mergeAll(Syncs.layer, HiscoreChecks.layer).pipe(
   Layer.provideMerge(
     Layer.mergeAll(Players.layer, Hiscores.layer, History.layer),
   ),
-  Layer.provideMerge(Layer.mergeAll(Models.layer, OtherSites.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      Models.layer,
+      PlayerPictures.layer,
+      ShareImages.layer,
+      OtherSites.layer,
+    ),
+  ),
 );
 
 /** Everything but what tests replace. */
 export const Services = Layer.mergeAll(
   Profiles.layer,
-  PlayerPictures.layer,
   Groups.layer,
   Clans.layer,
   ClanMoments.layer,

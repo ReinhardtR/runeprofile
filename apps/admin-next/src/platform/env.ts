@@ -16,7 +16,12 @@ export interface Bindings {
     readonly list: (options: {
       readonly prefix: string;
       readonly limit: number;
-    }) => Promise<{ readonly keys: ReadonlyArray<{ readonly name: string }> }>;
+      readonly cursor?: string;
+    }) => Promise<{
+      readonly keys: ReadonlyArray<{ readonly name: string }>;
+      /** Left out when these were the last ones. */
+      readonly cursor?: string;
+    }>;
   };
   readonly BUCKET: {
     readonly get: (key: string) => Promise<{

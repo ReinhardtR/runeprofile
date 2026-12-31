@@ -27,8 +27,6 @@ export const AppRoute = Route.union({
       show: Schema.optional(Queue),
       /** What is open next to the list, as `entryId` says it. */
       open: text,
-      /** The double activities of all time, or only the recent ones. */
-      since: Schema.optional(Schema.Literal("ever")),
     },
   }),
   Player: Route.make("/player/:username", {

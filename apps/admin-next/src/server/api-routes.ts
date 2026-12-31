@@ -17,6 +17,7 @@ import { NamesHttp } from "../names/names-http.ts";
 import { ApiRpc } from "../platform/api-rpc.ts";
 import { ProfileCache } from "../platform/profile-cache.ts";
 import { SimulatorHttp } from "../simulator/simulator-http.ts";
+import { OnlyStorableLive } from "./only-storable-live.ts";
 
 export const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
   Layer.provide([
@@ -33,5 +34,10 @@ export const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
     NamesHttp,
     SimulatorHttp,
   ]),
-  Layer.provide([AdminOnlyLive, ApiRpc.layer, ProfileCache.layer]),
+  Layer.provide([
+    AdminOnlyLive,
+    OnlyStorableLive,
+    ApiRpc.layer,
+    ProfileCache.layer,
+  ]),
 );

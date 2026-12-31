@@ -158,7 +158,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/site/src/**"],
+      files: ["apps/site/src/**", "apps/admin-next/src/**"],
       excludeFiles: OWN_LOOK,
       rules: { "runeprofile/only-theme-look": "error" },
     },

@@ -58,7 +58,8 @@ export const make = Effect.gen(function* () {
       account_type,
       clan_name, clan_rank, clan_icon, clan_title, group_name,
       bans.username as banned_name,
-      force_resync or force_resync_items as is_resync_queued,
+      force_resync as is_resync_queued,
+      force_resync_items as is_log_quiet,
       is_early_supporter is true as is_early_supporter,
       has_free_clan_perks is true as has_free_clan_perks,
       is_clan_editor is true as is_clan_editor,
@@ -101,10 +102,14 @@ export const make = Effect.gen(function* () {
       Request: Schema.String,
       Result: Row,
       execute: (username) => {
-        const hasName = sql`lower(accounts.username) = ${username.toLowerCase()}`;
+        const hasName = sql`lower(username) = ${username.toLowerCase()}`;
         return select(
-          sql`${hasName} or lower(bans.username) = ${username.toLowerCase()}`,
-          sql`${hasName} desc, accounts.id`,
+          sql`accounts.id in (
+            select id from accounts where ${hasName}
+            union all
+            select account_id from bans where ${hasName}
+          )`,
+          sql`lower(accounts.username) = ${username.toLowerCase()} desc, accounts.id`,
         );
       },
     }),
@@ -139,6 +144,7 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** The one of the items stays: it can be for items that were deleted. */
   const setResync = flow(
     SqlSchema.findOneOption({
       Request: Schema.Struct({
@@ -148,7 +154,9 @@ export const make = Effect.gen(function* () {
       Result: Schema.Struct({ id: AccountId }),
       execute: ({ accountId, isQueued }) => sql`
         update accounts
-        set force_resync = ${isQueued}, force_resync_items = ${isQueued}
+        set
+          force_resync = ${isQueued},
+          force_resync_items = force_resync_items or ${isQueued}
         where id = ${accountId}
         returning id
       `,

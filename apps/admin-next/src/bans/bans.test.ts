@@ -43,9 +43,11 @@ describe("bans", () => {
             deletesProfile: true,
           },
         });
+        const hidden = hide.changes["accounts"]?.came[0]?.["username"];
+        assert.notStrictEqual(hidden, "Alice");
         const bans = yield* client.bans.list();
         assert.deepStrictEqual(
-          bans.map(({ createdAt: _, ...ban }) => ban),
+          bans.map(({ createdAt: _, ...ban }) => ban as unknown),
           [
             {
               accountId: BOB,
@@ -53,7 +55,7 @@ describe("bans", () => {
               reason: "private_server",
               note: null,
               isAutomatic: false,
-              hasProfile: false,
+              hiddenAs: null,
             },
             {
               accountId: ALICE,
@@ -61,7 +63,7 @@ describe("bans", () => {
               reason: "abuse",
               note: "Told twice",
               isAutomatic: false,
-              hasProfile: true,
+              hiddenAs: hidden,
             },
           ],
         );
@@ -78,6 +80,26 @@ describe("bans", () => {
           }),
         );
         assert.deepInclude(again, { message: "Account not found." });
+      }),
+    ),
+  );
+
+  it.live("do nothing to who got a profile since they were refused", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        yield* insertAccount("Alice");
+        const ban = client.bans.ban({
+          payload: {
+            accountId: ALICE,
+            reason: "private_server",
+            note: null,
+            deletesProfile: false,
+            expectsNoProfile: true,
+          },
+        });
+        const { changes, result } = yield* changesOf(Effect.flip(ban));
+        assert.deepStrictEqual(changes, {});
+        assert.match(result.message, /Nothing was done/);
       }),
     ),
   );

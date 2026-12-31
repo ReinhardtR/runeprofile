@@ -40,7 +40,10 @@ export const Account = Schema.Struct({
   accountType: StoredAccountType,
   /** Of someone who is banned, and whose profile is hidden. */
   bannedName: Schema.NullOr(Schema.String),
+  /** Their next sync sends everything again. */
   isResyncQueued: Schema.Boolean,
+  /** What is new in their next full log isn't news. */
+  isLogQuiet: Schema.Boolean,
   perks: Schema.Array(Perk),
   /** With what they picked, also when it doesn't show anymore. */
   support: Schema.NullOr(Support),

@@ -12,6 +12,7 @@ const NOW = Timestamp.make("2026-01-01 12:00:00");
 const sent = (more: Partial<SentPage> = {}): SentPage => ({
   accountId: accountIdOf("Example"),
   username: "Example",
+  bannedName: null,
   accountType: accountTypeOf(0),
   clanName: "The Pax",
   status: "pending",

@@ -96,6 +96,12 @@ const messageOf = (call: Promise<unknown>) =>
     ),
   );
 
+/** Whose share images Cloudflare was told to forget. */
+const purgedNames = (purged: ReadonlyArray<string>) =>
+  purged
+    .flatMap((body) => /\/og\/([^"/]+)\.png/.exec(body)?.[1] ?? [])
+    .toSorted((a, b) => a.localeCompare(b));
+
 const everything = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = (table: string) =>
@@ -335,6 +341,21 @@ describe("a ban", () => {
     ),
   );
 
+  it.live("of someone we refused leaves a profile they got since", () =>
+    withAdmin(({ admin }) =>
+      Effect.gen(function* () {
+        const before = yield* everything;
+        assert.strictEqual(
+          yield* messageOf(
+            admin.banAccount({ ...ban, expectsNoProfile: true }),
+          ),
+          "They got a real profile since you looked. Nothing was done. Look at it first.",
+        );
+        assert.deepStrictEqual(yield* everything, before);
+      }),
+    ),
+  );
+
   it.live("needs a reason that we know", () =>
     withAdmin(({ admin }) =>
       Effect.gen(function* () {
@@ -374,7 +395,7 @@ describe("changing a player", () => {
   );
 
   it.live("takes their models along to a new name, and frees the old one", () =>
-    withAdmin(({ admin, files }) =>
+    withAdmin(({ admin, files, purged }) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         files.set("alice", "model").set("alice-pet", "pet").set("bob", "bobs");
@@ -401,6 +422,13 @@ describe("changing a player", () => {
           "new-pet": "pet",
           alice: "bobs",
         });
+        // Of the old name twice: after someone left it, and after Bob got it.
+        assert.deepStrictEqual(purgedNames(purged), [
+          "Alice",
+          "Alice",
+          "Bob",
+          "New",
+        ]);
       }),
     ),
   );
@@ -420,6 +448,38 @@ describe("changing a player", () => {
             admin.updateAccount({ accountId: "nobody", changes: {} }),
           ),
           "Account not found.",
+        );
+        assert.deepStrictEqual(yield* everything, before);
+      }),
+    ),
+  );
+
+  it.live("takes a no-break space for a normal one", () =>
+    withAdmin(({ admin }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const username = "New\u00a0Name";
+        yield* Effect.promise(() => admin.updateAccount(update({ username })));
+        assert.deepStrictEqual(
+          yield* sql`select username from accounts where id = ${ALICE}`,
+          [{ username: "New Name" }],
+        );
+      }),
+    ),
+  );
+
+  it.live("does nothing while they are banned", () =>
+    withAdmin(({ admin }) =>
+      Effect.gen(function* () {
+        yield* insert("bans", {
+          accountId: ALICE,
+          username: "Alice",
+          reason: "abuse",
+        });
+        const before = yield* everything;
+        assert.strictEqual(
+          yield* messageOf(admin.updateAccount(update({ username: "New" }))),
+          "They are banned, so their profile can't be changed.",
         );
         assert.deepStrictEqual(yield* everything, before);
       }),
@@ -448,7 +508,7 @@ describe("changing a player", () => {
 
 describe("deleting a player", () => {
   it.live("deletes everything of them, and nothing of anyone else", () =>
-    withAdmin(({ admin, kv, files }) =>
+    withAdmin(({ admin, kv, files, purged }) =>
       Effect.gen(function* () {
         yield* levelUp(1);
         yield* levelUp(2, "Bob");
@@ -472,6 +532,25 @@ describe("deleting a player", () => {
         });
         assert.deepStrictEqual([...kv.keys()], [`diff:${BOB}`]);
         assert.deepStrictEqual([...files.keys()], ["bob"]);
+        assert.deepStrictEqual(purgedNames(purged), ["Alice"]);
+      }),
+    ),
+  );
+
+  it.live("gives their name to who waits for it, at once", () =>
+    withAdmin(({ admin, files }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        files.set("alice", "model").set("bob", "bobs");
+        yield* sql`
+          update accounts set pending_username = 'Alice' where id = ${BOB}
+        `;
+        yield* Effect.promise(() => admin.deleteAccount(ALICE));
+        assert.deepStrictEqual(
+          yield* sql`select id, username, pending_username from accounts`,
+          [{ id: BOB, username: "Alice", pendingUsername: null }],
+        );
+        assert.deepStrictEqual(Object.fromEntries(files), { alice: "bobs" });
       }),
     ),
   );
@@ -525,7 +604,7 @@ describe("deleting a player", () => {
 
 describe("giving a name", () => {
   it.live("takes it from who has it, unless they changed since", () =>
-    withAdmin(({ admin }) =>
+    withAdmin(({ admin, purged }) =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         yield* sql`
@@ -553,6 +632,7 @@ describe("giving a name", () => {
         `;
         assert.strictEqual(alice?.username, "Bob");
         assert.isTrue(isPlaceholderUsername(archived?.username ?? ""));
+        assert.deepStrictEqual(purgedNames(purged), ["Alice", "Bob", "Bob"]);
       }),
     ),
   );

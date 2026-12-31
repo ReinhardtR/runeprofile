@@ -43,16 +43,19 @@ export const GiveNameButton = actionButton({
       : null;
   },
   run: (props) => GiveName.make({ payload: grantOf(props) }),
-  done: ({ username, wantedName }) => `${username} is ${wantedName.name} now`,
+  done: ({ username, wantedName }) => `Gave ${wantedName.name} to ${username}`,
 });
 
 export const ClearNameButton = actionButton({
   name: "ClearNameButton",
   props,
   variant: ({ rightful }) => (rightful === "holder" ? "primary" : "secondary"),
-  label: () => "Leave it",
+  label: ({ wantedName: { holder } }) =>
+    holder === null ? "Don't give it" : `${holder.username} keeps it`,
   run: ({ accountId, wantedName }) =>
     ClearName.make({ payload: { accountId, name: wantedName.name } }),
-  done: ({ username, wantedName }) =>
-    `${username} doesn't wait for ${wantedName.name} anymore`,
+  done: ({ username, wantedName: { holder, name } }) =>
+    holder === null
+      ? `Didn't give ${name} to ${username}`
+      : `${holder.username} keeps it, and ${username} doesn't wait for it anymore`,
 });

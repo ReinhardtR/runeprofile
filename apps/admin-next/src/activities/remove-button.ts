@@ -2,12 +2,13 @@ import { Schema } from "effect";
 
 import { AccountId } from "@runeprofile/domain/account";
 import { TrashIcon } from "@runeprofile/ui/icons";
+import { plural } from "@runeprofile/ui/numbers";
 
 import { actionButton } from "../components/action-button.ts";
 import { RemoveActivities } from "./queries.ts";
 
 const count = (ids: ReadonlyArray<string>) =>
-  `${ids.length} ${ids.length === 1 ? "activity" : "activities"}`;
+  plural(ids.length, "activity", "activities");
 
 export const RemoveActivitiesButton = actionButton({
   name: "RemoveActivitiesButton",
@@ -34,18 +35,18 @@ export const RemoveActivityButton = actionButton({
     activityId: Schema.String,
     about: Schema.String,
   }),
-  variant: "quietDanger",
+  variant: "rowDanger",
   icon: TrashIcon,
   label: () => "Delete",
-  fullLabel: ({ about }) => `Delete ${about}`,
+  fullLabel: ({ about }) => `Delete "${about}"`,
   ask: ({ about }) => ({
-    title: `Delete ${about}?`,
-    description: "It goes from the profile and the clan. This can't be undone.",
+    title: "Delete this activity?",
+    description: `${about}\nIt goes from the profile and the clan. This can't be undone.`,
     isDangerous: true,
   }),
   run: ({ accountId, activityId }) =>
     RemoveActivities.make({
       payload: { accountId, activityIds: [activityId] },
     }),
-  done: ({ about }) => `Deleted ${about}`,
+  done: ({ about }) => `Deleted "${about}"`,
 });

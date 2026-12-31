@@ -28,7 +28,7 @@ export const WithoutProfile = Html.component({
     const { bans, refused } = h.queries;
     const isThem = (other: { readonly username: string }) =>
       other.username.toLowerCase() === username.toLowerCase();
-    return h.div.class("mx-auto flex max-w-3xl flex-col gap-4.5 p-6").children(
+    return h.div.class("mx-auto flex max-w-3xl flex-col gap-4 p-6").children(
       h.h1.class("text-heading").children(`${username} has no profile`),
       Loaded(h, AsyncResult.all({ bans, refused }), ({ bans, refused }) => {
         const banned = bans.filter(isThem);
@@ -40,7 +40,7 @@ export const WithoutProfile = Html.component({
             }).key("nothing")
           : h.div
               .key("why")
-              .class("flex flex-col gap-4.5")
+              .class("flex flex-col gap-4")
               .children(
                 banned.length > 0 &&
                   h.ul.children(banned.map((ban) => BanRow(h, ban))),

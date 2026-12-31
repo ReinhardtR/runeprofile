@@ -7,13 +7,14 @@ import { Facts } from "@runeprofile/ui/facts";
 import { StyledName } from "@runeprofile/ui/styled-name";
 
 import type { Account } from "../accounts/account.ts";
+import { knownAs } from "../accounts/known-as.ts";
 import { PerkSwitches } from "../accounts/perk-switches.ts";
 
 const PATREON = { supporter: "Supporter", clan: "Clan supporter" };
 
 /** What they may have, and what they picked, also when that is off now. */
 export const PlayerLook = <M>(h: Html.H<M>, account: Account) => {
-  const { support, username } = account;
+  const { support } = account;
   const { backdrop, panelTheme } = support?.cosmetics ?? {};
   const tier = support?.patreonTier ?? null;
   return h.section.class(boxClass, "flex flex-col gap-4").children(
@@ -27,7 +28,7 @@ export const PlayerLook = <M>(h: Html.H<M>, account: Account) => {
           .class("font-runescape text-name font-bold solid-text-shadow")
           .children(
             StyledName(h, {
-              username,
+              username: knownAs(account),
               effect: perksOf(support)?.nameEffect,
             }),
           ),

@@ -1,6 +1,8 @@
 import { Effect } from "effect";
 import { Command } from "effect/ui";
 
+import { plural } from "@runeprofile/ui/numbers";
+
 import { ActivitiesTag } from "../activities/activities-api.ts";
 import { AdminClient } from "../api/admin-client.ts";
 import { type Failure, messageOf } from "../api/api-error.ts";
@@ -79,11 +81,11 @@ export const FixKnownMistakesButton = bulkButton({
   keyOf,
   label: () => "Fix the known mistakes",
   ask: (count) => ({
-    title: `Look at ${count} players, and fix the known mistakes?`,
-    description:
-      "An old bug of ours gave players items they didn't have: Graceful, Decorative and such, or announced between 14 October and 13 November 2025. Who only has those gets the items that the game says, and loses the activities about the others. This can't be undone. Anyone else stays, and you hear why.",
+    title: "Fix the known mistakes?",
+    description: `This looks at ${count} players. An old bug of ours gave players items they didn't have: Graceful, Decorative and such, or announced between 14 October and 13 November 2025. Who only has those gets the items that the game says, and loses the activities about the others. This can't be undone. Anyone else stays, and you hear why.`,
     isDangerous: true,
   }),
+  done: (count) => `Fixed the known mistakes of ${plural(count, "player")}`,
   run: (listed) => FixKnownMistake.make(listed),
   refreshes: [ActivitiesTag, DiscrepanciesTag, ItemsTag],
 });
@@ -98,6 +100,7 @@ export const IgnoreAllButton = bulkButton({
     description:
       "Nothing changes for these players. One comes back when a sync finds a difference again.",
   }),
+  done: (count) => `Ignored all ${count}`,
   run: (listed) => IgnoreDiscrepancy.make(listed),
   refreshes: [DiscrepanciesTag],
 });

@@ -2,11 +2,12 @@ import { Effect } from "effect";
 import { Command } from "effect/ui";
 
 import { STALE_HOLDER_DAYS } from "@runeprofile/runescape/usernames";
+import { plural } from "@runeprofile/ui/numbers";
 
 import type { WantedName } from "../accounts/account.ts";
 import { AccountsTag } from "../accounts/account.ts";
 import { AdminClient } from "../api/admin-client.ts";
-import { messageOf } from "../api/api-error.ts";
+import { whatFailed } from "../api/api-error.ts";
 import { Outcome, bulkButton } from "../components/bulk-button.ts";
 import { NameClaim, NamesTag } from "./names-api.ts";
 
@@ -40,18 +41,26 @@ export class GiveFreeName extends Command.Service<GiveFreeName>()(
     Effect.gen(function* () {
       const { accounts } = yield* AdminClient;
       return (claim) => {
-        const { username, wantedName } = claim;
+        const { accountId, username, wantedName } = claim;
+        const { name } = wantedName;
+        // Another one of the list can have brought it along.
+        const hasIt = accounts.find({ payload: { username: name } }).pipe(
+          Effect.map(({ id }) => id === accountId),
+          Effect.orElseSucceed(() => false),
+        );
         return accounts.giveName({ payload: grantOf(claim) }).pipe(
-          Effect.match({
-            onSuccess: () => ({
-              isDone: true,
-              text: `${username} is ${wantedName.name} now`,
+          Effect.as({ isDone: true, text: `Gave ${name} to ${username}` }),
+          Effect.catch((failure) =>
+            Effect.map(hasIt, (hasIt) => {
+              const { reason, title } = whatFailed(failure, {
+                failed: `${username} didn't get ${name}`,
+                unsure: `${username} may have ${name}`,
+              });
+              return hasIt
+                ? { isDone: true, text: `${username} has ${name} already` }
+                : { isDone: false, text: `${title}: ${reason}` };
             }),
-            onFailure: (failure) => ({
-              isDone: false,
-              text: `${username} didn't get ${wantedName.name}: ${messageOf(failure)}`,
-            }),
-          }),
+          ),
         );
       };
     }),
@@ -64,9 +73,10 @@ export const GiveFreeNamesButton = bulkButton({
   keyOf: ({ accountId }) => accountId,
   label: (count) => `Give ${count} free names`,
   ask: (count) => ({
-    title: `Give ${count} names?`,
+    title: `Give ${count} free names?`,
     description: `Nobody has them, or only someone who hasn't synced for ${STALE_HOLDER_DAYS} days or more. Those players get a placeholder name.`,
   }),
+  done: (count) => `Gave ${plural(count, "free name")}`,
   run: (claim) => GiveFreeName.make(claim),
   refreshes: [AccountsTag, NamesTag],
 });

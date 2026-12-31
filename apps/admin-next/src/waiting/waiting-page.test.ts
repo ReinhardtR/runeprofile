@@ -4,8 +4,13 @@ import { TestClock } from "effect/testing";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
-import { nameClaim } from "../testing/example-answers.ts";
-import { json, refused, withApp } from "../testing/with-app.ts";
+import {
+  example,
+  exampleAnswers,
+  nameClaim,
+} from "../testing/example-answers.ts";
+import { accountIdOf } from "../testing/rows.ts";
+import { json, later, refused, withApp } from "../testing/with-app.ts";
 
 const { role } = HtmlLocator;
 const button = (name: string | RegExp) => role("button", { name });
@@ -34,12 +39,53 @@ describe("the front page", () => {
     ),
   );
 
+  it.effect("opens nothing until every list is there", () =>
+    withApp(
+      {
+        url: "/",
+        answers: { "/clan-pages": later(3, exampleAnswers["/clan-pages"]) },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.expect(button(/^Ex Iron wants/)).toExist();
+          yield* play.expect(question("Who is Ex Old?")).toBeAbsent();
+          yield* TestClock.adjust("3 seconds");
+          yield* play.expect(question("Who is Ex Old?")).toExist();
+        }),
+    ),
+  );
+
+  it.effect("keeps what is open when something newer comes in", () =>
+    withApp({ url: "/", answers: { "/names": "broken" } }, (admin) =>
+      Effect.gen(function* () {
+        const { answers, play } = admin;
+        yield* play.expect(question("Is this fine for The Pax?")).toExist();
+        answers.set("/names", json(exampleAnswers["/names"]));
+        yield* play.click(button("Try again"));
+        yield* soon;
+        yield* play.expect(button(/^Ex Iron wants/)).toExist();
+        yield* play.expect(question("Is this fine for The Pax?")).toExist();
+      }),
+    ),
+  );
+
+  it.effect("says of each list that it didn't load", () =>
+    withApp(
+      { url: "/", answers: { "/names": "broken", "/clan-pages": "broken" } },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.expect(Locator.text(/^Names didn't load/)).toExist();
+          yield* play.expect(Locator.text(/^Clan pages didn't/)).toExist();
+        }),
+    ),
+  );
+
   it.effect("goes on with what takes the place of what is done", () =>
     withApp(names, ({ answers, asked, done, play }) =>
       Effect.gen(function* () {
         yield* play.click(button(/^Ex Two wants/));
         answers.set("/names", json([CLAIMS[0], CLAIMS[2]]));
-        yield* play.click(button("Leave it"));
+        yield* play.click(button("Second keeps it"));
         yield* soon;
         assert.deepStrictEqual(done(), ["/accounts/clear-name"]);
         assert.deepStrictEqual(
@@ -48,7 +94,11 @@ describe("the front page", () => {
         );
         yield* play.expect(question("Who is Third?")).toExist();
         yield* play
-          .expect(Locator.text("Ex Two doesn't wait for Second anymore"))
+          .expect(
+            Locator.text(
+              "Second keeps it, and Ex Two doesn't wait for it anymore",
+            ),
+          )
           .toExist();
       }),
     ),
@@ -115,7 +165,7 @@ describe("the front page", () => {
 
   const evidence = [
     ["match", "mismatch", "Give it to Ex One"],
-    ["mismatch", "match", "Leave it"],
+    ["mismatch", "match", "First keeps it"],
     ["close", "mismatch", null],
     ["match", "match", null],
   ] as const;
@@ -137,7 +187,7 @@ describe("the front page", () => {
           },
           ({ play }) =>
             Effect.gen(function* () {
-              for (const name of ["Give it to Ex One", "Leave it"]) {
+              for (const name of ["Give it to Ex One", "First keeps it"]) {
                 const look = name === filled ? "bg-primary" : "bg-secondary";
                 yield* play
                   .expect(button(name))
@@ -148,6 +198,54 @@ describe("the front page", () => {
     );
   }
 
+  it.effect("says what the next full log does after an item is deleted", () =>
+    Effect.gen(function* () {
+      for (const [url, checkbox] of [
+        ["/?show=items", /^Select the wrong Abyssal whip/],
+        ["/player/Example?tab=items", /^Select Abyssal whip/],
+      ] as const) {
+        yield* withApp({ url }, ({ play }) =>
+          Effect.gen(function* () {
+            yield* play.click(role("checkbox", { name: checkbox }));
+            yield* play.click(button(/^Delete 1 item/));
+            yield* play
+              .expect(
+                Locator.text(/log.* takes away every other item that isn't in/),
+              )
+              .toExist();
+          }),
+        );
+      }
+    }),
+  );
+
+  it.effect("counts only what happens, and calls it the same all along", () =>
+    withApp({ url: "/?show=items" }, ({ play }) =>
+      Effect.gen(function* () {
+        yield* play.click(button("Use the game's items"));
+        yield* play
+          .expect(role("dialog", { name: "Use the game's items for Example?" }))
+          .toExist();
+        yield* play
+          .expect(
+            Locator.text(
+              "What happens: 2 items deleted, 1 activity deleted. This can't be undone.",
+            ),
+          )
+          .toExist();
+        yield* play.click(button("Yes, use the game's items"));
+        yield* soon;
+        yield* play
+          .expect(
+            Locator.text(
+              "Used the game's items for Example: 2 items deleted, 1 activity deleted",
+            ),
+          )
+          .toExist();
+      }),
+    ),
+  );
+
   it.effect("is calm when nothing waits", () =>
     withApp(
       {
@@ -157,7 +255,6 @@ describe("the front page", () => {
           "/clan-pages": json([]),
           "/bans/refused": json([]),
           "/discrepancies": json([]),
-          "/duplicates/find": json([]),
         },
       },
       ({ play }) =>
@@ -201,6 +298,34 @@ describe("doing the same to all of them", () => {
               Locator.text("Ex Two didn't get Second: Something changed."),
             )
             .toExist();
+        }),
+    ),
+  );
+
+  it.effect("counts who got the name along with another one", () =>
+    withApp(
+      {
+        ...names,
+        answers: {
+          ...names.answers,
+          "/accounts/give-name": refused("Something changed."),
+          "/accounts/find": json({
+            ...example,
+            id: accountIdOf("Ex Two"),
+            username: "Second",
+          }),
+        },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.click(start);
+          yield* play.click(confirm);
+          yield* soon;
+          yield* play
+            .expect(role("dialog", { name: "1 done, 2 not" }))
+            .toExist();
+          yield* play.expect(Locator.text(/^Ex One didn't get/)).toExist();
+          yield* play.expect(Locator.text(/^Ex Two didn/)).toBeAbsent();
         }),
     ),
   );

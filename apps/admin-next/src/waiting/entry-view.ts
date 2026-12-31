@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
+import { knownAs } from "../accounts/known-as.ts";
 import { RefusedView } from "../bans/refused-view.ts";
 import { SentPageView } from "../clan-pages/sent-page-view.ts";
 import { Person } from "../components/person.ts";
@@ -23,7 +24,7 @@ const questionOf = (entry: Entry): string => {
     case "items":
       return `What does ${entry.of.username} have?`;
     case "activities":
-      return `What did ${entry.of.username} do twice?`;
+      return `Which activities of ${knownAs(entry.of)} are double?`;
   }
 };
 
@@ -44,7 +45,7 @@ const bodyOf = <M>(
     case "refused":
       return RefusedView(h, entry.of);
     case "items":
-      return h.div.class("flex flex-col items-stretch gap-4.5").children(
+      return h.div.class("flex flex-col items-stretch gap-4").children(
         h.div.children(Person(h, entry.of)),
         DiscrepancyDecision(h, {
           key: entry.of.detectedAt,
@@ -53,11 +54,14 @@ const bodyOf = <M>(
         }),
       );
     case "activities":
-      return h.div.class("flex flex-col items-stretch gap-4.5").children(
+      return h.div.class("flex flex-col items-stretch gap-4").children(
         h.div.children(Person(h, entry.of)),
         DuplicatesPanel(h, {
           key: "double",
-          props: { accountId: entry.of.accountId },
+          props: {
+            accountId: entry.of.accountId,
+            extraIds: entry.of.extraIds,
+          },
         }),
       );
   }
@@ -74,10 +78,10 @@ export const EntryView = <M>(
   const { entry, onHandledItems } = options;
   return h.article
     .key(entry.id)
-    .class("flex flex-col gap-4.5")
+    .class("flex flex-col gap-4")
     .children(
       h.header
-        .class("flex items-center gap-3.5")
+        .class("flex items-center gap-3")
         .children(
           h.h2.class("text-heading").children(questionOf(entry)),
           Tag(h, QUEUES[entry.queue].kind, "mark"),

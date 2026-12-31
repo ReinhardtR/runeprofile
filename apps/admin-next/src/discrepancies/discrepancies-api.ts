@@ -6,22 +6,21 @@ import { AccountId } from "@runeprofile/domain/account";
 
 import { NotDone } from "../api/not-done.ts";
 import { Timestamp } from "../api/timestamp.ts";
-import { ItemId, Quantity } from "../items/items-api.ts";
+import { ItemId } from "../items/items-api.ts";
 
 export const DiscrepanciesTag = Query.Tag("discrepancies");
 
-/** What the plugin says they have, next to what we have. */
-const ItemDifference = Schema.Struct({
+/** We have it, and their collection log in the game doesn't. */
+const WrongItem = Schema.Struct({
   itemId: ItemId,
-  realQuantity: Quantity,
   storedQuantity: Schema.Int,
 });
 
-/** Saved by the API when a full collection log doesn't match ours. */
+/** Saved by the API when we have items that aren't in a full log. */
 export const Discrepancy = Schema.Struct({
   accountId: AccountId,
   username: Schema.String,
-  items: Schema.Array(ItemDifference),
+  items: Schema.Array(WrongItem),
   detectedAt: Schema.String,
   inputItemCount: Schema.Finite,
   storedItemCount: Schema.Finite,
@@ -32,8 +31,7 @@ export const ListedDiscrepancy = Schema.Struct({
   accountId: AccountId,
   username: Schema.String,
   detectedAt: Schema.String,
-  toRemove: Schema.Finite,
-  toChange: Schema.Finite,
+  itemCount: Schema.Finite,
 });
 export interface ListedDiscrepancy extends Schema.Schema.Type<
   typeof ListedDiscrepancy
@@ -45,12 +43,12 @@ export const DiscrepancyDetails = Schema.Struct({
   hasAccount: Schema.Boolean,
   items: Schema.Array(
     Schema.Struct({
-      ...ItemDifference.fields,
-      /** When we last said that they got it. Only of what they don't have. */
+      ...WrongItem.fields,
+      /** When we last said that they got it. */
       announcedAt: Schema.NullOr(Timestamp),
     }),
   ),
-  /** How many activities aren't true when this is. */
+  /** How many activities say that they got these. */
   falseActivities: Schema.Finite,
 });
 export interface DiscrepancyDetails extends Schema.Schema.Type<
@@ -59,13 +57,15 @@ export interface DiscrepancyDetails extends Schema.Schema.Type<
 
 export const Reconciled = Schema.Struct({
   itemsRemoved: Schema.Finite,
-  itemsChanged: Schema.Finite,
   activitiesRemoved: Schema.Finite,
 });
 export interface Reconciled extends Schema.Schema.Type<typeof Reconciled> {}
 
+/** A part of the key that it is saved under, and that can't be long. */
+const accountId = AccountId.check(Schema.isMaxLength(100));
+
 /** The one that the admin saw. A later sync can save another one. */
-const seen = { accountId: AccountId, detectedAt: Schema.String };
+const seen = { accountId, detectedAt: Schema.String };
 
 export class DiscrepanciesApi extends HttpApiGroup.make("discrepancies")
   .add(
@@ -75,10 +75,10 @@ export class DiscrepanciesApi extends HttpApiGroup.make("discrepancies")
     }),
     /** Null when there is none. */
     HttpApiEndpoint.post("find", "/find", {
-      payload: Schema.Struct({ accountId: AccountId }),
+      payload: Schema.Struct({ accountId }),
       success: Schema.NullOr(DiscrepancyDetails),
     }),
-    /** Makes what we have what the plugin said. */
+    /** Takes away what isn't in their log, and what we said about it. */
     HttpApiEndpoint.post("reconcile", "/reconcile", {
       payload: Schema.Struct(seen),
       success: Reconciled,

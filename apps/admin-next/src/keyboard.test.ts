@@ -79,10 +79,10 @@ describe("without a mouse", () => {
         yield* press("ArrowDown");
         assert.match(`${label()}`, /^Select .*10:00:00$/);
         document
-          .querySelector<HTMLElement>('[aria-label^="Delete Reached"]')
+          .querySelector<HTMLElement>("[aria-label^='Delete \"Reached']")
           ?.focus();
         yield* press("ArrowDown");
-        assert.match(`${label()}`, /^Delete .*10:00:00$/);
+        assert.match(`${label()}`, /^Delete .*10:00:00"$/);
       }),
     ),
   );

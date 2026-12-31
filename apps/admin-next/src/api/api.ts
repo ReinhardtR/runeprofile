@@ -13,6 +13,7 @@ import { ItemsApi } from "../items/items-api.ts";
 import { ModelsApi } from "../models/models-api.ts";
 import { NamesApi } from "../names/names-api.ts";
 import { SimulatorApi } from "../simulator/simulator-api.ts";
+import { OnlyStorable } from "./only-storable.ts";
 
 /** Every endpoint checks the login itself, whatever is in front of it. */
 export class Api extends HttpApi.make("admin")
@@ -31,4 +32,5 @@ export class Api extends HttpApi.make("admin")
     SimulatorApi,
   )
   .prefix("/api")
+  .middleware(OnlyStorable)
   .middleware(AdminOnly) {}

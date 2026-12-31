@@ -7,7 +7,9 @@ import type { Play } from "effect/ui/testing";
 import { withApp } from "../testing/with-app.ts";
 
 const { role } = HtmlLocator;
-const field = role("combobox", { name: "Player, clan, account ID or page" });
+const field = role("combobox", {
+  name: "Find a player, clan, page or account ID",
+});
 const option = (name: string | RegExp) => role("option", { name });
 const soon = TestClock.adjust("1 second");
 
@@ -17,7 +19,9 @@ const searching = <A, E>(
 ) =>
   withApp<A, E | Play.StepError>({ url: "/icons" }, (admin) =>
     Effect.gen(function* () {
-      yield* admin.play.click(role("button", { name: /^Find anything/ }));
+      yield* admin.play.click(
+        role("button", { name: /^Find a player or clan/ }),
+      );
       yield* admin.play.click(field);
       yield* admin.play.type(field, term);
       yield* soon;

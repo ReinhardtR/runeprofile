@@ -7,6 +7,12 @@ Cloudflare builds and deploys it after a push to `main`, from
 It has no secrets. The database comes from the `HYPERDRIVE` binding, and the
 `ACCESS_*` settings in `wrangler.jsonc` only say what to check.
 
+## The day it takes the place of the old one
+
+Change the root folder of the Cloudflare build that exists, from `/apps/admin` to
+`/apps/admin-next`. Don't connect a second build: every push would deploy both
+admins, one over the other. Then delete `apps/admin/.env` from every computer.
+
 ## After deploying
 
 - In a private window <https://admin.runeprofile.com> shows the login of
@@ -19,8 +25,10 @@ It has no secrets. The database comes from the `HYPERDRIVE` binding, and the
 
 ## Cutting off access
 
-Zero Trust → Access → Applications → RuneProfile Admin → revoke the sessions, or
-turn the application off.
+Zero Trust → Access → Applications → RuneProfile Admin → revoke the sessions.
+Don't remove or turn off the application: it is the outer door. To close the admin
+completely, remove the domain from the Worker, or deploy with another
+`ACCESS_APP_AUD`.
 
 ## Making the login again
 

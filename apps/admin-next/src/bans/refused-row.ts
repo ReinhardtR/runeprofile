@@ -1,6 +1,7 @@
 import type { Html } from "effect/ui/html";
 
 import { FAKE_SIGNS } from "@runeprofile/runescape";
+import { plural } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
@@ -26,7 +27,7 @@ export const RefusedRow = <M>(h: Html.H<M>, profile: RefusedProfile) => {
         : h.span
             .key("days")
             .children(
-              `Tried on ${days} ${days === 1 ? "day" : "days"}, last `,
+              `Tried on ${plural(days, "day")}, last `,
               TimeAgo(h, profile.lastRefusedAt),
             ),
       days > 0 && h.span.key("hiscores").children(hiscoresText(profile)),

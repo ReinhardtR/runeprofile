@@ -8,6 +8,7 @@ import { Facts } from "@runeprofile/ui/facts";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import type { Account } from "../accounts/account.ts";
+import { knownAs } from "../accounts/known-as.ts";
 import { UnbanButton } from "../bans/actions.ts";
 import type { Ban } from "../bans/bans-api.ts";
 
@@ -16,7 +17,7 @@ export const PlayerHistory = <M>(
   options: { readonly account: Account; readonly ban: Ban | undefined },
 ) => {
   const { account, ban } = options;
-  const { id, username } = account;
+  const { id } = account;
   return h.section.class(boxClass, "flex flex-col items-start gap-4").children(
     h.h2.class("text-title").children("History with us"),
     Facts(h, [
@@ -51,7 +52,7 @@ export const PlayerHistory = <M>(
     ban !== undefined &&
       UnbanButton(h, {
         key: "unban",
-        props: { accountId: id, username, hasProfile: true },
+        props: { accountId: id, username: knownAs(account), hasProfile: true },
       }),
   );
 };

@@ -6,15 +6,16 @@ import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 import { SavedActivity } from "../activities/activities-api.ts";
 import { Timestamp } from "../api/timestamp.ts";
 
-/** How far back the front page looks. */
+/** How far back the search looks. */
 export const RECENT_DAYS = 30;
 
 export const DuplicatesAccount = Schema.Struct({
   accountId: AccountId,
   username: Schema.String,
+  bannedName: Schema.NullOr(Schema.String),
   accountType: StoredAccountType,
-  /** How many are there for no reason. */
-  extra: Schema.Finite,
+  /** All but the oldest of the same. */
+  extraIds: Schema.Array(Schema.String),
   /** When they last did something that is there twice. */
   latestAt: Timestamp,
 });
@@ -22,15 +23,27 @@ export interface DuplicatesAccount extends Schema.Schema.Type<
   typeof DuplicatesAccount
 > {}
 
+export const SearchStep = Schema.Struct({
+  found: Schema.Array(DuplicatesAccount),
+  /** How many players this step went past. */
+  looked: Schema.Finite,
+  /** How many there are, about. Only with the first step. */
+  total: Schema.NullOr(Schema.Finite),
+  /** Where the next step starts. Null when this was the last one. */
+  next: Schema.NullOr(AccountId),
+});
+export interface SearchStep extends Schema.Schema.Type<typeof SearchStep> {}
+
 export class DuplicatesApi extends HttpApiGroup.make("duplicates")
   .add(
     /**
-     * The first hundred who did the same thing more than once. Drops of the
-     * same worth don't count: those do happen twice.
+     * Who of the next players did the same thing more than once lately. A few
+     * at a time, as all of them take minutes. Drops of the same worth don't
+     * count: those do happen twice.
      */
-    HttpApiEndpoint.post("find", "/find", {
-      payload: Schema.Struct({ isRecent: Schema.Boolean }),
-      success: Schema.Array(DuplicatesAccount),
+    HttpApiEndpoint.post("search", "/search", {
+      payload: Schema.Struct({ after: Schema.NullOr(AccountId) }),
+      success: SearchStep,
     }),
     /** Newest first, with all that tells which ones can't be true. */
     HttpApiEndpoint.post("list", "/list", {

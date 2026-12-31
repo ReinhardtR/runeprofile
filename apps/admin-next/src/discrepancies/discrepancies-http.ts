@@ -13,16 +13,10 @@ export const DiscrepanciesHttp = HttpApiBuilder.group(
       list: () =>
         Effect.map(
           discrepancies.list,
-          Array.map(({ accountId, username, detectedAt, items }) => {
-            const toRemove = items.filter((item) => item.realQuantity === 0);
-            return {
-              accountId,
-              username,
-              detectedAt,
-              toRemove: toRemove.length,
-              toChange: items.length - toRemove.length,
-            };
-          }),
+          Array.map(({ items, ...discrepancy }) => ({
+            ...discrepancy,
+            itemCount: items.length,
+          })),
         ),
       find: ({ payload }) => discrepancies.find(payload.accountId),
       reconcile: ({ payload }) => discrepancies.reconcile(payload),

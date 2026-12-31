@@ -14,6 +14,7 @@ import { TimeAgo } from "@runeprofile/ui/time-ago";
 import { AccountActions } from "../accounts/account-actions.ts";
 import { Account } from "../accounts/account.ts";
 import { BanOrDelete } from "../accounts/ban-or-delete.ts";
+import { knownAs } from "../accounts/known-as.ts";
 import { ActivitiesList } from "../activities/activities-list.ts";
 import { ListActivities } from "../activities/queries.ts";
 import { ListBans } from "../bans/queries.ts";
@@ -164,25 +165,23 @@ export const Player = Html.component({
 
     return h.div
       .class(
-        "grid min-h-[calc(100dvh-3.25rem)] grid-cols-[19.4rem_minmax(0,1fr)]",
+        "grid grid-cols-1 lg:min-h-[calc(100dvh-3.25rem)] lg:grid-cols-[19.4rem_minmax(0,1fr)]",
       )
       .children(
         h.aside
-          .class("flex flex-col gap-4.5 border-r px-6 py-5.5")
+          .class("flex flex-col gap-4 border-b p-6 lg:border-r lg:border-b-0")
           .attr("aria-label", "Who they are")
           .children(
             h.header.class("flex flex-col items-start gap-1").children(
-              PlayerFace(h, username, "large"),
-              h.h1
-                .class("mt-2.5 flex items-center gap-2 text-heading")
-                .children(
-                  GameIcon(h, {
-                    src: accountTypeIcon(accountType.key),
-                    alt: accountType.name,
-                    size: 18,
-                  }),
-                  username,
-                ),
+              PlayerFace(h, account, "large"),
+              h.h1.class("mt-3 flex items-center gap-2 text-heading").children(
+                GameIcon(h, {
+                  src: accountTypeIcon(accountType.key),
+                  alt: accountType.name,
+                  size: 18,
+                }),
+                knownAs(account),
+              ),
               h.p
                 .class("text-muted-foreground")
                 .children(
@@ -192,11 +191,12 @@ export const Player = Html.component({
                   TimeAgo(h, account.updatedAt),
                 ),
               account.bannedName !== null &&
-                Tag(h, `Banned as ${account.bannedName}`, "danger").key(
-                  "banned",
-                ),
+                Tag(h, "Banned", "danger").key("banned"),
               account.isResyncQueued &&
                 Tag(h, "Next sync is a full one", "warning").key("resync"),
+              !account.isResyncQueued &&
+                account.isLogQuiet &&
+                Tag(h, "Next full log isn't posted", "warning").key("log"),
             ),
             AccountActions(h, {
               key: "actions",
@@ -209,7 +209,7 @@ export const Player = Html.component({
             PlayerHistory(h, { account, ban }),
             BanOrDelete(h, { key: "ban-or-delete", props: { account } }),
           ),
-        h.div.class("flex min-w-0 flex-col gap-4.5 px-6 py-3").children(
+        h.div.class("flex min-w-0 flex-col gap-4 p-6").children(
           TabLinks(h, {
             label: "What they have",
             tabs: tabs.map(({ tab, ...rest }) => ({
@@ -223,7 +223,7 @@ export const Player = Html.component({
             search.tab === undefined &&
             h.section
               .key("name")
-              .class("flex flex-col gap-3 border-b pb-4.5")
+              .class("flex flex-col gap-3 border-b pb-4")
               .children(
                 h.h2.class("text-title").children(`Who is ${wantedName.name}?`),
                 NameDecision(h, {
@@ -254,7 +254,7 @@ export const Player = Html.component({
             wrong !== null &&
             h.section
               .key("wrong")
-              .class("flex flex-col gap-3 border-b pb-4.5")
+              .class("flex flex-col gap-3 border-b pb-4")
               .children(
                 h.h2
                   .class("text-title")

@@ -11,6 +11,7 @@ const account = (username: string, more: object = {}) => ({
   groupName: null,
   bannedName: null,
   isResyncQueued: false,
+  isLogQuiet: false,
   perks: [],
   support: null,
   createdAt: "2026-01-01 12:00:00",
@@ -48,6 +49,7 @@ export const nameClaim = (username: string, name: string, more = {}) => ({
 const sentPage = {
   accountId: accountIdOf("Ex Owner"),
   username: "Ex Owner",
+  bannedName: null,
   accountType: 0,
   clanName: "The Pax",
   status: "pending",
@@ -90,7 +92,7 @@ const ban = {
   note: null,
   isAutomatic: true,
   createdAt: "1969-12-31 12:00:00",
-  hasProfile: false,
+  hiddenAs: null,
 };
 
 const activities = [
@@ -110,32 +112,37 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
   "/clan-pages": [sentPage],
   "/bans": [ban],
   "/bans/refused": [refusedProfile],
-  "/discrepancies": [{ ...wrongItems, toRemove: 1, toChange: 1 }],
+  "/discrepancies": [{ ...wrongItems, itemCount: 2 }],
   "/discrepancies/find": {
     ...wrongItems,
     items: [
-      { itemId: 4151, realQuantity: 0, storedQuantity: 1, announcedAt: null },
-      { itemId: 11920, realQuantity: 2, storedQuantity: 1, announcedAt: null },
+      { itemId: 4151, storedQuantity: 1, announcedAt: null },
+      { itemId: 11920, storedQuantity: 1, announcedAt: null },
     ],
     inputItemCount: 1,
     storedItemCount: 2,
     hasAccount: true,
-    falseActivities: 0,
+    falseActivities: 1,
   },
   "/discrepancies/reconcile": {
-    itemsRemoved: 1,
-    itemsChanged: 1,
-    activitiesRemoved: 0,
+    itemsRemoved: 2,
+    activitiesRemoved: 1,
   },
-  "/duplicates/find": [
-    {
-      accountId: accountIdOf("Example"),
-      username: "Example",
-      accountType: 0,
-      extra: 1,
-      latestAt: "1969-12-31 10:00:00",
-    },
-  ],
+  "/duplicates/search": {
+    found: [
+      {
+        accountId: accountIdOf("Example"),
+        username: "Example",
+        bannedName: null,
+        accountType: 0,
+        extraIds: ["a2"],
+        latestAt: "1969-12-31 10:00:00",
+      },
+    ],
+    looked: 5,
+    total: 5,
+    next: null,
+  },
   "/duplicates/list": activities,
   "/accounts/find": example,
   "/accounts/search": [example, account("Ex Iron", { accountType: 1 })],
