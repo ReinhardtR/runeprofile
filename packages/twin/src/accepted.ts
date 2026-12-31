@@ -122,6 +122,25 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
       "What we send to Patreon doesn't name its charset, like the standard",
     what: /^call\[\]\.headers\.content-type: "application\/x-www-form-urlencoded;charset=UTF-8" -> "application\/x-www-form-urlencoded"/,
   },
+  {
+    reason: "We remember which supporters we told ourselves of",
+    what: /^kv: extra "patreon:told-(joined|connected):/,
+  },
+  {
+    reason: "We hear of a profile that was connected before they paid",
+    what: /^call: extra "POST https:\/\/discord\.com\/api\/webhooks\/owner" \[\{"body":\{"allowed_mentions":\{"parse":\[\]\},"embeds":\[\{"fields":\[\{"inline":true,"name":"Profile"/,
+  },
+  {
+    reason: "We hear of a profile that was connected before they paid",
+    kind: /^new member$/,
+    path: /^POST \/patreon\/webhook$/,
+    what: /^(call: 1 -> 2 items|call\[\]\.body\.embeds\[\]\.(title: "New Patreon member" -> "Patreon connected|fields\[\]\.(name|value)|url: nothing ->))/,
+  },
+  {
+    reason: "A new member that Patreon sends twice is told once",
+    kind: /^the same twice at once$/,
+    what: /^call: 2 -> 1 items, .*"POST https:\/\/discord\.com\/api\/webhooks\/owner"/,
+  },
 ];
 
 /** Why a difference is fine, or nothing if nobody said that it is. */

@@ -104,11 +104,16 @@ const strange = Effect.gen(function* () {
     twin.send(what, signed(JSON.stringify({ data }), "members:pledge:create"), {
       status,
     });
-  yield* send("no attributes", { relationships });
-  yield* send("no name", { attributes: { full_name: null }, relationships });
+  // Each of someone else, as we only tell of a member once.
+  const joining = (userId: string) => patron(userId, [clanTier]).relationships;
+  yield* send("no attributes", { relationships: joining("one") });
+  yield* send("no name", {
+    attributes: { full_name: null },
+    relationships: joining("two"),
+  });
   yield* send("a name with a link", {
     attributes: { full_name: " [Free](https://evil.example) @everyone " },
-    relationships,
+    relationships: joining("three"),
   });
   yield* send("a deleted account", {
     relationships: { ...relationships, user: { data: null } },
