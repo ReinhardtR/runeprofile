@@ -100,6 +100,23 @@ describe("clan pages", () => {
     ),
   );
 
+  it.live("say who is banned by the name they had", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        yield* insertPages;
+        yield* insert("bans", {
+          accountId: ALICE,
+          username: "Ex Alice",
+          reason: "abuse",
+        });
+        const bob = yield* pageOf(client, "Bob");
+        assert.deepInclude(bob, { bannedName: null, replaces: "Ex Alice" });
+        const alice = yield* pageOf(client, "Alice");
+        assert.strictEqual(alice.bannedName, "Ex Alice");
+      }),
+    ),
+  );
+
   it.live("are approved in the place of another version", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {

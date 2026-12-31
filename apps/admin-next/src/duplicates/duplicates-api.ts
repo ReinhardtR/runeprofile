@@ -12,6 +12,7 @@ export const RECENT_DAYS = 30;
 export const DuplicatesAccount = Schema.Struct({
   accountId: AccountId,
   username: Schema.String,
+  bannedName: Schema.NullOr(Schema.String),
   accountType: StoredAccountType,
   /** How many are there for no reason. */
   extra: Schema.Finite,

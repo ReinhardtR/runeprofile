@@ -50,9 +50,15 @@ it.live("finds who did the same thing more than once", () =>
         `;
       }
 
+      yield* insert("bans", {
+        accountId: accountIdOf("Alice"),
+        username: "Ex Alice",
+        reason: "abuse",
+      });
       const alice = {
         accountId: accountIdOf("Alice"),
         username: "Alice",
+        bannedName: "Ex Alice",
         accountType: accountTypeOf(0),
         extra: 1,
       };
@@ -60,6 +66,7 @@ it.live("finds who did the same thing more than once", () =>
         ...alice,
         accountId: accountIdOf("Example"),
         username: "Example",
+        bannedName: null,
       };
       const find = (isRecent: boolean) =>
         client.duplicates.find({ payload: { isRecent } });

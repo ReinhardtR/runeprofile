@@ -43,9 +43,11 @@ describe("bans", () => {
             deletesProfile: true,
           },
         });
+        const hidden = hide.changes["accounts"]?.came[0]?.["username"];
+        assert.notStrictEqual(hidden, "Alice");
         const bans = yield* client.bans.list();
         assert.deepStrictEqual(
-          bans.map(({ createdAt: _, ...ban }) => ban),
+          bans.map(({ createdAt: _, ...ban }) => ban as unknown),
           [
             {
               accountId: BOB,
@@ -53,7 +55,7 @@ describe("bans", () => {
               reason: "private_server",
               note: null,
               isAutomatic: false,
-              hasProfile: false,
+              hiddenAs: null,
             },
             {
               accountId: ALICE,
@@ -61,7 +63,7 @@ describe("bans", () => {
               reason: "abuse",
               note: "Told twice",
               isAutomatic: false,
-              hasProfile: true,
+              hiddenAs: hidden,
             },
           ],
         );

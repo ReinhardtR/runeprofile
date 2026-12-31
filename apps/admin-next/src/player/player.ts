@@ -14,6 +14,7 @@ import { TimeAgo } from "@runeprofile/ui/time-ago";
 import { AccountActions } from "../accounts/account-actions.ts";
 import { Account } from "../accounts/account.ts";
 import { BanOrDelete } from "../accounts/ban-or-delete.ts";
+import { knownAs } from "../accounts/known-as.ts";
 import { ActivitiesList } from "../activities/activities-list.ts";
 import { ListActivities } from "../activities/queries.ts";
 import { ListBans } from "../bans/queries.ts";
@@ -172,7 +173,7 @@ export const Player = Html.component({
           .attr("aria-label", "Who they are")
           .children(
             h.header.class("flex flex-col items-start gap-1").children(
-              PlayerFace(h, username, "large"),
+              PlayerFace(h, account, "large"),
               h.h1
                 .class("mt-2.5 flex items-center gap-2 text-heading")
                 .children(
@@ -181,7 +182,7 @@ export const Player = Html.component({
                     alt: accountType.name,
                     size: 18,
                   }),
-                  username,
+                  knownAs(account),
                 ),
               h.p
                 .class("text-muted-foreground")
@@ -192,9 +193,7 @@ export const Player = Html.component({
                   TimeAgo(h, account.updatedAt),
                 ),
               account.bannedName !== null &&
-                Tag(h, `Banned as ${account.bannedName}`, "danger").key(
-                  "banned",
-                ),
+                Tag(h, "Banned", "danger").key("banned"),
               account.isResyncQueued &&
                 Tag(h, "Next sync is a full one", "warning").key("resync"),
             ),

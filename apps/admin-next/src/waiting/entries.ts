@@ -1,6 +1,7 @@
 import { Array, Order } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
+import { knownAs } from "../accounts/known-as.ts";
 import type { Failure } from "../api/api-error.ts";
 import { toSecond } from "../api/timestamp.ts";
 import type { RefusedProfile } from "../bans/bans-api.ts";
@@ -86,7 +87,7 @@ export const entriesOf = (
       .map((of) => ({
         queue: "clan-pages" as const,
         of,
-        id: `${of.clanName} by ${of.username}`,
+        id: `${of.clanName} by ${knownAs(of)}`,
         text: `${of.clanName} has a new page`,
         time: of.updatedAt,
       })),
@@ -111,8 +112,8 @@ export const entriesOf = (
     ...valueOf(found.activities).map((of) => ({
       queue: "activities" as const,
       of,
-      id: of.username,
-      text: `${of.username} has ${plural(of.extra, "activity", "activities")} too many`,
+      id: knownAs(of),
+      text: `${knownAs(of)} has ${plural(of.extra, "activity", "activities")} too many`,
       time: of.latestAt,
     })),
   ];

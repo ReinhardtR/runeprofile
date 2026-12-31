@@ -13,6 +13,7 @@ import { failed, succeeded } from "@runeprofile/ui/toasts";
 import { messageOf } from "../api/api-error.ts";
 import { readFields } from "../components/read-fields.ts";
 import { Account } from "./account.ts";
+import { knownAs } from "./known-as.ts";
 import { UpdateAccount } from "./queries.ts";
 
 const LABELS = {
@@ -112,7 +113,7 @@ export const EditAccountDialog = Html.component({
   },
   view: (h, { errors, isBusy, typed }) =>
     ModalForm(h, {
-      title: `Edit ${h.props.account.username}`,
+      title: `Edit ${knownAs(h.props.account)}`,
       submit: "Save",
       isBusy,
       onSubmit: () => Message.Submitted(),

@@ -47,7 +47,10 @@ const rows = Effect.gen(function* () {
     },
   ]);
   yield* sql`
-    update accounts set username = '~hidden' where id = ${idOf("Ex Casual")}
+    update accounts set
+      username = '~hidden', clan_name = null, clan_rank = null,
+      clan_icon = null, clan_title = null, group_name = null
+    where id = ${idOf("Ex Casual")}
   `;
   yield* insert("refused_profiles", [
     {

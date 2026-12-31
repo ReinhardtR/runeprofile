@@ -21,6 +21,7 @@ export const SentPage = Schema.Struct({
   ...ClanPage.fields,
   accountId: AccountId,
   username: Schema.String,
+  bannedName: Schema.NullOr(Schema.String),
   accountType: StoredAccountType,
   clanName: Schema.String,
   status: ClanPageStatus,

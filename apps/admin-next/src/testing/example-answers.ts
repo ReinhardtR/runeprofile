@@ -48,6 +48,7 @@ export const nameClaim = (username: string, name: string, more = {}) => ({
 const sentPage = {
   accountId: accountIdOf("Ex Owner"),
   username: "Ex Owner",
+  bannedName: null,
   accountType: 0,
   clanName: "The Pax",
   status: "pending",
@@ -90,7 +91,7 @@ const ban = {
   note: null,
   isAutomatic: true,
   createdAt: "1969-12-31 12:00:00",
-  hasProfile: false,
+  hiddenAs: null,
 };
 
 const activities = [
@@ -131,6 +132,7 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
     {
       accountId: accountIdOf("Example"),
       username: "Example",
+      bannedName: null,
       accountType: 0,
       extra: 1,
       latestAt: "1969-12-31 10:00:00",

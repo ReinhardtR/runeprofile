@@ -89,6 +89,41 @@ describe("the page of a player", () => {
     ),
   );
 
+  it.effect("shows someone who is banned by the name they had", () =>
+    withApp(
+      {
+        url: "/player/~hidden",
+        answers: {
+          "/accounts/find": json({
+            ...example,
+            username: "~hidden",
+            bannedName: "Ex Banned",
+          }),
+          "/bans": json([
+            {
+              accountId,
+              username: "Ex Banned",
+              reason: "abuse",
+              note: null,
+              isAutomatic: false,
+              createdAt: "1969-12-31 12:00:00",
+              hiddenAs: "~hidden",
+            },
+          ]),
+        },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play.expect(role("heading", { name: /Ex Banned$/ })).toExist();
+          yield* play.expect(Locator.text(/~hidden/)).toBeAbsent();
+          yield* play.click(button("Unban Ex Banned"));
+          yield* play
+            .expect(role("dialog", { name: "Unban Ex Banned?" }))
+            .toExist();
+        }),
+    ),
+  );
+
   it.effect("bans with the reason that was picked", () =>
     withApp(page, ({ asked, play }) =>
       Effect.gen(function* () {

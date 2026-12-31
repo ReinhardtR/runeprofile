@@ -9,6 +9,7 @@ import { inputClass } from "@runeprofile/ui/input";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { TabLinks } from "@runeprofile/ui/tabs";
 
+import { knownAs } from "../accounts/known-as.ts";
 import { BanRow } from "../bans/ban-row.ts";
 import { ListBans, ListRefusedProfiles } from "../bans/queries.ts";
 import { RefusedRow } from "../bans/refused-row.ts";
@@ -121,8 +122,8 @@ export const PlayersPage = Html.component({
         }),
       open === "clan-pages" &&
         Loaded(h, pages, (pages) => {
-          const shown = pages.filter(({ clanName, username }) =>
-            matches(clanName, username),
+          const shown = pages.filter((page) =>
+            matches(page.clanName, knownAs(page)),
           );
           return shown.length === 0
             ? nobody

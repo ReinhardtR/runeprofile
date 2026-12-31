@@ -1,6 +1,7 @@
 import { Array, Effect } from "effect";
 import { Command } from "effect/ui";
 
+import { knownAs } from "../accounts/known-as.ts";
 import {
   ActivitiesTag,
   type SavedActivity,
@@ -24,7 +25,8 @@ export class RemoveExtra extends Command.Service<RemoveExtra>()(
     Effect.gen(function* () {
       const api = yield* AdminClient;
       return Effect.fnUntraced(
-        function* ({ accountId, username }) {
+        function* ({ accountId, ...player }) {
+          const username = knownAs(player);
           const activities = yield* api.duplicates.list({
             payload: { accountId },
           });
@@ -44,11 +46,11 @@ export class RemoveExtra extends Command.Service<RemoveExtra>()(
             text: `Deleted ${activityIds.length} of ${username}`,
           };
         },
-        (effect, { username }) =>
+        (effect, player) =>
           Effect.catch(effect, (failure) =>
             Effect.succeed({
               isDone: false,
-              text: `${username}: ${messageOf(failure)}`,
+              text: `${knownAs(player)}: ${messageOf(failure)}`,
             }),
           ),
       );

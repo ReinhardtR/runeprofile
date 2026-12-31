@@ -4,6 +4,7 @@ import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import type { Account } from "../accounts/account.ts";
+import { knownAs } from "../accounts/known-as.ts";
 import { FindAccount } from "../accounts/queries.ts";
 import type { Failure } from "../api/api-error.ts";
 import { Loaded } from "../components/loaded.ts";
@@ -55,7 +56,13 @@ export const PlayerPage = Html.component({
       ),
     HandledItems: ($, message) => $.emit(Events.HandledItems(message)),
   },
-  head: ({ props }) => [Head.title(props.route.params.username)],
+  head: ({ props, queries: { account } }) => [
+    Head.title(
+      AsyncResult.isSuccess(account)
+        ? knownAs(account.value)
+        : props.route.params.username,
+    ),
+  ],
   view: (h) => {
     const { handledItems, route } = h.props;
     const { account: result } = h.queries;

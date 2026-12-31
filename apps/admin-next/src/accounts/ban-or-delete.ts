@@ -8,6 +8,7 @@ import { MenuButton } from "@runeprofile/ui/menu-button";
 import { BanDialog } from "../bans/ban-dialog.ts";
 import { Account } from "./account.ts";
 import { DeleteAccountDialog } from "./delete-account-dialog.ts";
+import { knownAs } from "./known-as.ts";
 
 const Dialog = Schema.Literals(["Ban", "Delete"]);
 
@@ -31,7 +32,8 @@ export const BanOrDelete = Html.component({
     Closed: () => ({ dialog: null }),
   },
   view: (h, { dialog }) => {
-    const { bannedName, id: accountId, username } = h.props.account;
+    const { bannedName, id: accountId } = h.props.account;
+    const username = knownAs(h.props.account);
     const onEmit = { Closed: () => Message.Closed() };
     return h.div.children(
       bannedName === null

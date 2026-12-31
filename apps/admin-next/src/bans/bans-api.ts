@@ -18,7 +18,8 @@ export const Ban = Schema.Struct({
   note: Schema.NullOr(Schema.String),
   isAutomatic: Schema.Boolean,
   createdAt: Timestamp,
-  hasProfile: Schema.Boolean,
+  /** The placeholder that their profile has now. Null without a profile. */
+  hiddenAs: Schema.NullOr(Schema.String),
 });
 export interface Ban extends Schema.Schema.Type<typeof Ban> {}
 

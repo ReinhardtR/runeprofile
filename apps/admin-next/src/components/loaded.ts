@@ -22,14 +22,17 @@ export const Loaded = <M, A, C>(
   result: AsyncResult.AsyncResult<A, Failure>,
   view: (value: A, isLoading: boolean) => C,
   /** Another one for each of them that a component shows at once. */
-  key = "try-again",
+  key = "it",
 ) =>
   AsyncResult.isSuccess(result)
     ? view(result.value, result.waiting)
     : AsyncResult.isInitial(result)
-      ? Loading(h).key("loading")
+      ? Loading(h).key(`loading ${key}`)
       : NotLoaded(
           h,
           problemOf(result) ?? UNEXPECTED,
-          TryAgain(h, { key, props: { isAsking: result.waiting } }),
-        ).key("failed");
+          TryAgain(h, {
+            key: `try ${key} again`,
+            props: { isAsking: result.waiting },
+          }),
+        ).key(`failed ${key}`);

@@ -37,8 +37,8 @@ const ResultText = <M>(h: Html.H<M>, { detail, player, text }: Result) => [
         .key("player")
         .class("flex min-w-0 items-center gap-2.5")
         .children(
-          PlayerFace(h, player.username, "small"),
-          PlayerName(h, player),
+          PlayerFace(h, player, "small"),
+          PlayerName(h, { ...player, username: text }),
         ),
   detail !== null &&
     h.span

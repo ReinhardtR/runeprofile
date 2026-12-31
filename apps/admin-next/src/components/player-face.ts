@@ -2,13 +2,15 @@ import type { Html } from "effect/ui/html";
 
 import { Face } from "@runeprofile/ui/face";
 
+import { type Someone, knownAs } from "../accounts/known-as.ts";
+
 export const PlayerFace = <M>(
   h: Html.H<M>,
-  username: string,
+  player: Someone,
   size: "small" | "large",
 ) =>
   Face(h, {
-    username,
+    username: knownAs(player),
     size,
-    picture: `/api/models/${encodeURIComponent(username)}/face`,
+    picture: `/api/models/${encodeURIComponent(player.username)}/face`,
   });

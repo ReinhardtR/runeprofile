@@ -16,10 +16,12 @@ export const make = Effect.gen(function* () {
       Result: DuplicatesAccount,
       execute: ({ isRecent }) => sql`
         select
-          accounts.id as account_id, username, account_type,
+          accounts.id as account_id, accounts.username, account_type,
+          bans.username as banned_name,
           sum(times - 1)::int as extra,
           max(latest) as latest_at
         from accounts
+        left join bans on bans.account_id = accounts.id
         cross join lateral (
           select count(*) as times, max(created_at) as latest from activities
           where account_id = accounts.id
@@ -31,8 +33,8 @@ export const make = Effect.gen(function* () {
           group by type, data::jsonb
           having count(*) > 1
         ) as same
-        group by accounts.id
-        order by extra desc, username
+        group by accounts.id, bans.username
+        order by extra desc, accounts.username
         limit 100
       `,
     }),

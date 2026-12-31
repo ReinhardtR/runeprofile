@@ -11,6 +11,7 @@ import { messageOf } from "../api/api-error.ts";
 import { outside } from "../components/profile-link.ts";
 import { Account } from "./account.ts";
 import { EditAccountDialog } from "./edit-account-dialog.ts";
+import { knownAs } from "./known-as.ts";
 import { SetResync } from "./queries.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -56,8 +57,8 @@ export const AccountActions = Html.component({
         ToastProvider,
         succeeded(
           isQueued
-            ? `The next sync of ${$.props.account.username} sends everything`
-            : `The next sync of ${$.props.account.username} is a normal one`,
+            ? `The next sync of ${knownAs($.props.account)} sends everything`
+            : `The next sync of ${knownAs($.props.account)} is a normal one`,
         ),
       ),
     FailedResync: ($, { reason }) =>

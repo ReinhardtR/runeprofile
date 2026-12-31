@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
+import { knownAs } from "../accounts/known-as.ts";
 import { RefusedView } from "../bans/refused-view.ts";
 import { SentPageView } from "../clan-pages/sent-page-view.ts";
 import { Person } from "../components/person.ts";
@@ -23,7 +24,7 @@ const questionOf = (entry: Entry): string => {
     case "items":
       return `What does ${entry.of.username} have?`;
     case "activities":
-      return `What did ${entry.of.username} do twice?`;
+      return `What did ${knownAs(entry.of)} do twice?`;
   }
 };
 
