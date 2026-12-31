@@ -32,6 +32,36 @@ layer(appAt("/Example"), { buildPerTest: true })("a profile", (it) => {
       yield* play.expect(Locator.text("Cook's Assistant")).toExist();
     }),
   );
+
+  it.effect("goes back to the tab before this one", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+      yield* play.click(tab("Quests"));
+      yield* play.click(tab("Achievement Diaries"));
+
+      const router = yield* Router.Router;
+      yield* router.back;
+      yield* play
+        .expect(tab("Quests"))
+        .toHaveAttribute("aria-selected", "true");
+    }),
+  );
+});
+
+layer(appAt("/Example"), { buildPerTest: true })("Ctrl+K", (it) => {
+  it.effect("opens the search, and closes it while typing in it", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
+      const search = HtmlLocator.role("dialog", {
+        name: "Search for a player",
+      });
+      yield* play.press("k", { ctrl: true });
+      yield* play.expect(search).toExist();
+
+      yield* play.press("k", { ctrl: true, editable: true, modal: true });
+      yield* play.expect(search).toBeAbsent();
+    }),
+  );
 });
 
 layer(appAt("/Nobody"), { buildPerTest: true })("an unknown player", (it) => {

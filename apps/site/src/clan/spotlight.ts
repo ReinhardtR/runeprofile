@@ -253,7 +253,7 @@ const HighlightCell = (
           h.div
             .class("flex min-w-0")
             .children(
-              MemberName(h, member).class("max-w-full gap-x-1! text-lg"),
+              MemberName(h, member, id).class("max-w-full gap-x-1! text-lg"),
             ),
         ),
     );

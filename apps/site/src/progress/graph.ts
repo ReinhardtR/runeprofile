@@ -82,7 +82,7 @@ export const Graph = (h: H, options: GraphOptions) => {
       ),
     ),
     known && Stats(h, options),
-    known && gainIn(series, period) + backlogIn(series, period) > 0
+    hasChanges(series, period)
       ? Chart(h, {
           series,
           range: chartRange(series, period),
@@ -96,6 +96,10 @@ export const Graph = (h: H, options: GraphOptions) => {
           .children(emptyText(progress, series, period)),
   );
 };
+
+const hasChanges = (series: Series, period: DayRange) =>
+  isKnown(series, period) &&
+  gainIn(series, period) + backlogIn(series, period) > 0;
 
 /** Without the empty part before tracking started, unless little is left. */
 const chartRange = (series: Series, { from, to }: DayRange): DayRange => ({

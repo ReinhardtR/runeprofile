@@ -129,7 +129,7 @@ const drawScene = Effect.fnUntraced(function* (
   );
 });
 
-const DrawScene = Mount.make(
+export const DrawScene = Mount.make(
   "DrawScene",
   { args: SceneArgs },
   (canvas: HTMLCanvasElement, args, changes) =>

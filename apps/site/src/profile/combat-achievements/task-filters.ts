@@ -103,6 +103,7 @@ export const TaskFilters = Html.component({
             .class("text-[15px] leading-none")
             .children(`${options.label}:`),
           GameSelect(h, {
+            key: options.label,
             props: {
               label: options.label,
               value: options.value,

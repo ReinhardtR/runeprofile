@@ -79,18 +79,19 @@ export const Feed = Html.component({
           .class("mb-6")
           .children(
             h.h3.class("mb-2 text-xs text-muted-foreground").children(day),
-            h.div
-              .class(CARD)
-              .children(
-                [
-                  ...Map.groupBy(activities, ({ account }) => account.username),
-                ].map(
-                  ([username, activities]) =>
-                    Array.isArrayNonEmpty(activities) &&
-                    dayEntries(activities).length > 0 &&
-                    PlayerDay(h, { key: username, props: { activities } }),
-                ),
+            h.div.class(CARD).children(
+              [
+                ...Map.groupBy(activities, ({ account }) => account.username),
+              ].map(
+                ([username, activities]) =>
+                  Array.isArrayNonEmpty(activities) &&
+                  dayEntries(activities).length > 0 &&
+                  PlayerDay(h, {
+                    key: `${day} ${username}`,
+                    props: { activities },
+                  }),
               ),
+            ),
           ),
       ),
       hasMore &&

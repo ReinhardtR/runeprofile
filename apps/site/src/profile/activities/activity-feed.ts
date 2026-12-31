@@ -83,7 +83,11 @@ export const ActivityFeed = Html.component({
         rows.length === 0 &&
         h.p
           .class("py-12 text-center font-runescape text-xl text-osrs-gray")
-          .children("None tracked yet"),
+          .children(
+            AsyncResult.isFailure(activities)
+              ? "Couldn't load the activity. Try again in a bit."
+              : "None tracked yet",
+          ),
       rows.map(({ activity, sentence }) =>
         h.div
           .key(activity.id)

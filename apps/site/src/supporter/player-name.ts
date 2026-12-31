@@ -21,9 +21,11 @@ export const PlayerName = <M>(
     readonly accountType: AccountType;
     readonly rank: { readonly icon: number | null; readonly title?: string };
     readonly perks: NamePerks | null;
+    /** Where the same player can be named more than once. */
+    readonly key?: string | undefined;
   },
 ) => {
-  const { username, accountType, rank, perks } = options;
+  const { username, accountType, rank, perks, key } = options;
   return h.a
     .attr("href", AppRoute.Profile.href({ params: { username } }))
     .class(
@@ -40,6 +42,6 @@ export const PlayerName = <M>(
         src: accountTypeIcon(accountType.key),
         alt: accountType.name,
       }),
-      SupporterName(h, { username, perks, class: "truncate" }),
+      SupporterName(h, { username, perks, key, class: "truncate" }),
     );
 };

@@ -72,6 +72,7 @@ const Row = <M>(
                           username,
                           perks,
                           class: "font-bold solid-text-shadow",
+                          key: activity.id,
                         }),
                       ),
                     sentence.map((phrase) => PhraseText(h, phrase)),
