@@ -4,7 +4,11 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { AccountId } from "@runeprofile/domain/account";
 import { BossProgress } from "@runeprofile/domain/boss-progress";
 import { RosterMember } from "@runeprofile/domain/clan-roster";
-import { BEHIND_FOR, Stage } from "@runeprofile/domain/competitions";
+import {
+  BEHIND_FOR,
+  Stage,
+  isAboutBosses,
+} from "@runeprofile/domain/competitions";
 import { SavedXp } from "@runeprofile/domain/player-state";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
@@ -164,12 +168,16 @@ export const make = Effect.gen(function* () {
         stage: Schema.Literals(["half_day_left", "two_hours_left", "ended"]),
         now: Millis,
         endsAt: Millis,
+        metrics: Schema.Array(Schema.Finite),
       }),
-      execute: ({ id, stage, now, endsAt }) => {
+      execute: ({ id, stage, now, endsAt, metrics }) => {
         // From a sync right after the end, so only who gained is checked, once
-        // the hiscores can't be behind on them.
+        // the hiscores can't be behind on them. But a plugin doesn't know of
+        // kills on a phone.
         const isLast = sql`(
-          totals_source is not distinct from 'plugin' and totals_at >= ${endsAt}
+          ${!isAboutBosses(metrics)}
+          and totals_source is not distinct from 'plugin'
+          and totals_at >= ${endsAt}
         )`;
         const { who, at } = {
           half_day_left: {

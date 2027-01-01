@@ -135,7 +135,13 @@ export class CompetitionClock extends Context.Service<
         const locked = yield* queries.lock(id);
         if (Option.isNone(locked)) return;
         const competition = locked.value;
-        const { stage: before, startsAt, endsAt, roster } = competition;
+        const {
+          stage: before,
+          metrics,
+          startsAt,
+          endsAt,
+          roster,
+        } = competition;
         const now = yield* Clock.currentTimeMillis;
         const stage = stageAt(now, competition);
         if (stage === "planned") return;
@@ -150,7 +156,7 @@ export class CompetitionClock extends Context.Service<
           yield* addPlayers(competition, now);
         }
         if (stage !== before && stage !== "running") {
-          yield* queries.planChecks({ id, stage, now, endsAt });
+          yield* queries.planChecks({ id, stage, now, endsAt, metrics });
         }
         if (stage !== before || rosterAt !== competition.rosterAt) {
           yield* queries.saveStage({ id, stage, rosterAt });

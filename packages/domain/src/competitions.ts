@@ -308,6 +308,17 @@ const isOfSomeoneElse = (
   );
 };
 
+/** Whether these are kills that their plugin didn't hear of: on a phone. */
+const hasMissed = (
+  { totalsAt, totalsSource }: Standing,
+  metric: number,
+  kills: number,
+  at: number,
+) =>
+  isBossMetric(metric) &&
+  totalsSource === "plugin" &&
+  kills > mostGainedIn(metric, (at - (totalsAt ?? at)) / HOUR);
+
 /** With what the hiscores say. */
 export const afterHiscores = (
   standing: Standing,
@@ -346,9 +357,11 @@ export const afterHiscores = (
   const counted = standing.totals.map((ours, i) => {
     const theirs = found.totals[i] ?? null;
     if (theirs === null) return ours;
-    const isCounted =
-      ours === null || theirs > ours ? mayRaise : theirs < ours && mayLower;
-    return isCounted ? theirs : ours;
+    if (ours === null) return mayRaise ? theirs : null;
+    if (theirs < ours) return mayLower ? theirs : ours;
+    return mayRaise || hasMissed(standing, metrics[i] ?? 0, theirs - ours, at)
+      ? theirs
+      : ours;
   });
   const isConfirmed =
     mayLower || !isLowerSomewhere(found.totals, standing.totals);

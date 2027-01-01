@@ -569,6 +569,32 @@ describe("the end", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("has the kills that a plugin didn't hear of", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* turnChecksOn();
+      const clanId = yield* insertClan();
+      yield* insertMember("Alice");
+      const id = yield* insertCompetition(clanId, {
+        ends: 1,
+        metrics: ["Zulrah"],
+      });
+      yield* insertCompetitor(id, "Alice", [[100], [100]], AT_START);
+      // On a phone. Then they log in on their computer, around the end.
+      world.hiscores = ranked({ Attack: 1_000 }, { Zulrah: 480 });
+      yield* TestClock.adjust("61 minutes");
+      yield* syncAs("Alice", 1_000, { killCounts: { zulrah: 100 } });
+      yield* TestClock.adjust("5 minutes");
+      yield* runJobs;
+      assert.deepStrictEqual(yield* rankingOf(id), ["1 Alice 380"]);
+      // What they do after it doesn't count.
+      world.hiscores = ranked({ Attack: 1_000 }, { Zulrah: 510 });
+      yield* hours(8);
+      assert.deepStrictEqual(yield* rankingOf(id), ["1 Alice 380"]);
+      assert.strictEqual(yield* statusOf(id), "final");
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("is that of the clock for someone who plays on", () =>
     Effect.gen(function* () {
       const world = yield* World;
