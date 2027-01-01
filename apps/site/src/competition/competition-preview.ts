@@ -162,6 +162,7 @@ export const CompetitionPreview = Html.component({
                         }),
                       ),
                       status === "running" &&
+                        metrics.length > 0 &&
                         h.span
                           .class(
                             "whitespace-nowrap text-muted-foreground tabular-nums",

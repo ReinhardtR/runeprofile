@@ -100,7 +100,7 @@ export const ManageClan = Html.component({
                   h.p
                     .class("text-muted-foreground")
                     .children(
-                      unknown && unknown.takenAt !== null
+                      known && unknown && unknown.takenAt !== null
                         ? `${plural(withProfile + unknown.members.length, "member")} in the game, ${formatNumber(withProfile)} with a RuneProfile`
                         : known
                           ? `${plural(withProfile, "member")} with a RuneProfile`

@@ -123,8 +123,14 @@ const Waiting = (
 
 const TAGS = { applied: null, dismissed: "Not used", undone: "Undone" };
 
-const undoText =
-  "Undo gives back what they had, except to who synced since. The next list then waits for a yes.";
+const undoText = ({ leavers }: ClanSyncs["history"][number]) =>
+  [
+    "Undo gives back what they had, except to who synced since.",
+    leavers.length > 0 && "Who was staff has to be picked again.",
+    "The next list then waits for a yes.",
+  ]
+    .filter((text) => text !== false)
+    .join(" ");
 const undoClass = "font-semibold text-link hover:underline disabled:opacity-50";
 
 const Earlier = (
@@ -197,7 +203,7 @@ const Earlier = (
                           .children("Undo"),
                       h.p
                         .class("text-xs text-muted-foreground")
-                        .children(undoText),
+                        .children(undoText(sync)),
                     ),
               ),
             )
@@ -206,7 +212,7 @@ const Earlier = (
         isLast &&
         Decide(h, id, "undo", isBusy)
           .key("undo")
-          .attr("title", undoText)
+          .attr("title", undoText(sync))
           .class(undoClass, "absolute top-0 right-20 h-13 px-1")
           .children("Undo"),
     );

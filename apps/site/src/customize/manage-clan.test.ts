@@ -396,6 +396,22 @@ layer(TestHost.layer(), { buildPerTest: true })("the tabs of a clan", (it) => {
     }),
   );
 
+  it.effect("don't make up how many members there are", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* openPage({
+        "/clans/The%20Pax/members": undefined,
+      });
+      yield* shows("Logged in as Example");
+    }),
+  );
+
+  it.effect("say how many members there are", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* openPage();
+      yield* shows("4 members in the game, 3 with a RuneProfile");
+    }),
+  );
+
   it.effect("say that a change of the page waits", () =>
     Effect.gen(function* () {
       const { play, shows } = yield* openPage(
