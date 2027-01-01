@@ -298,7 +298,8 @@ describe("search", () => {
 
   it.effect("keeps names out that we made up", () =>
     Effect.gen(function* () {
-      yield* insertMember("archive_0a1b2c3d");
+      // They come before the others, and don't take their place.
+      for (let i = 10; i < 31; i++) yield* insertMember(`archive_0a1b2c${i}`);
       yield* insertMember("Archivist");
       const profiles = yield* Profiles;
       const found = yield* profiles.search("archi");

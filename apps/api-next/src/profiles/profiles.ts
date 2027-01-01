@@ -24,7 +24,6 @@ import { MOST_FOUND } from "@runeprofile/contract/site/search";
 import type { AccountId } from "@runeprofile/domain/account";
 import { CLAN_OWNER_RANK } from "@runeprofile/domain/clan";
 import { inSearchOrder } from "@runeprofile/domain/search-order";
-import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
 
 import * as CollectionLog from "./collection-log.ts";
 import { profileOf } from "./profile.ts";
@@ -116,13 +115,13 @@ export class Profiles extends Context.Service<
 
       const search = Effect.fn("Profiles.search")(function* (start: string) {
         if (start === "") return [];
-        const found = (yield* queries.search({ start, limit: MOST_FOUND }))
-          .filter(({ username }) => !isPlaceholderUsername(username))
-          .map(({ clan, xp, ...player }) => ({
+        const found = (yield* queries.search({ start, limit: MOST_FOUND })).map(
+          ({ clan, xp, ...player }) => ({
             ...player,
             clanName: clan?.name ?? null,
             totalLevel: totalLevelOf(xp),
-          }));
+          }),
+        );
         return inSearchOrder(found, start, ({ username, perks }) => ({
           name: username,
           isSupporter: perks !== null,

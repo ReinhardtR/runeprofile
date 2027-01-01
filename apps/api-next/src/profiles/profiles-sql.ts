@@ -8,6 +8,7 @@ import { BossRecords } from "@runeprofile/domain/boss-records";
 import { SavedCombatAchievements } from "@runeprofile/domain/combat-achievements";
 import { PerksOfSupport } from "@runeprofile/domain/perks";
 import { SavedXp } from "@runeprofile/domain/player-state";
+import { PLACEHOLDER_PREFIX } from "@runeprofile/runescape/usernames";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
 import { Month } from "../history/history-sql.ts";
@@ -269,7 +270,9 @@ export const make = Effect.gen(function* () {
       }),
       execute: ({ start, limit }) => {
         const first = sql`
-          ${startsWith(sql, sql`username`, start)} and ${isNotBanned(sql)}
+          ${startsWith(sql, sql`username`, start)}
+            and not starts_with(username, ${PLACEHOLDER_PREFIX})
+            and ${isNotBanned(sql)}
           order by lower(username) using ~<~
           limit ${limit}
         `;
