@@ -43,10 +43,15 @@ export const make = Effect.gen(function* () {
       }
       if (profile.isBanned) return false;
       if (profile.clanName) return true;
+      if (profile.isRenamedSinceList) return false;
+      const theirs = [
+        player.nameKey,
+        nameKey(profile.username),
+        nameKey(profile.pendingUsername ?? ""),
+      ];
       return Option.exists(
         roster,
-        (names) =>
-          !names.has(player.nameKey) && !names.has(nameKey(profile.username)),
+        (names) => !theirs.some((name) => names.has(name)),
       );
     };
     return players.filter(isVisible);

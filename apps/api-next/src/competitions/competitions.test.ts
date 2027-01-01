@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 
 import { insert } from "@runeprofile/database/testing";
 
@@ -275,6 +276,32 @@ describe("a ranking", () => {
       }
       assert.deepStrictEqual(yield* rankingOf(withThem), ["1 Alice 1"]);
       assert.deepStrictEqual(yield* readAll(withThem), yield* readAll(without));
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("gives no hint of them either when they have another name", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan();
+      yield* insertMember("New shy", { clanName: null });
+      yield* insertMember("Waits", { clanName: null, pendingUsername: "Bob" });
+      const id = yield* insertCompetition(clanId);
+      yield* insertCompetitor(id, "New shy", gained(2));
+      yield* insertCompetitor(id, "Waits", gained(1));
+      yield* insert("name_changes", {
+        accountId: accountIdOf("New shy"),
+        oldName: "Shy",
+        newName: "New shy",
+        changedAt: yield* inHours(1),
+      });
+      yield* applyRoster(clanId, ["Shy", "Bob"]);
+      assert.deepStrictEqual(yield* rankingOf(id), []);
+      // And now they left.
+      yield* TestClock.adjust("2 hours");
+      yield* applyRoster(clanId, ["Carol"]);
+      assert.deepStrictEqual(yield* rankingOf(id), [
+        "1 New shy 2",
+        "2 Waits 1",
+      ]);
     }).pipe(Effect.provide(TestLayer)),
   );
 

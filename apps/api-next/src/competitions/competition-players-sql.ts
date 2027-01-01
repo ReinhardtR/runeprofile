@@ -27,6 +27,9 @@ const CompetitionPlayer = Schema.Struct({
   profile: Schema.NullOr(
     Schema.Struct({
       username: Schema.String,
+      pendingUsername: Schema.NullOr(Schema.String),
+      /** So the last list can have their old name. */
+      isRenamedSinceList: Schema.Boolean,
       accountType: StoredAccountType,
       perks: PerksOfSupport,
       clanName: Schema.NullOr(Schema.String),
@@ -60,6 +63,16 @@ export const make = Effect.gen(function* () {
           next_check_at is not null as is_waiting,
           case when accounts.id is not null then json_build_object(
             'username', accounts.username,
+            'pendingUsername', pending_username,
+            'isRenamedSinceList', exists (
+              select from name_changes
+              where name_changes.account_id = accounts.id
+                and changed_at > (
+                  select taken_at from clan_rosters
+                  join competitions using (clan_id)
+                  where competitions.id = ${id}
+                )
+            ),
             'accountType', account_type,
             'perks', ${support(sql)},
             'clanName', clan_name,
