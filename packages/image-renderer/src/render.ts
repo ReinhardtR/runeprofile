@@ -5,6 +5,7 @@ import initYoga from "yoga-wasm-web";
 import { takeOutImages } from "./images";
 import { inlineGradients } from "./inline-gradients";
 import { parseHtml } from "./parse-html";
+import { dropPlainClips } from "./plain-clips";
 
 export type RenderOptions = {
   width: number;
@@ -55,7 +56,9 @@ export function createRenderer(wasm: WasmModules) {
     });
 
     // Both live in wasm memory, which the garbage collector never frees.
-    const resvg = new Resvg(putBackImages(inlineGradients(svg)));
+    const resvg = new Resvg(
+      putBackImages(dropPlainClips(inlineGradients(svg))),
+    );
     try {
       const image = resvg.render();
       try {
