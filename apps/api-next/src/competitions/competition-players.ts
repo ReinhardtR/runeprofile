@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Array, Effect, Option } from "effect";
 
 import { nameKey, spellingsOf } from "@runeprofile/domain/clan-roster";
 
@@ -23,15 +23,17 @@ export const make = Effect.gen(function* () {
   });
 
   /**
-   * Without whoever is banned, or has a profile and doesn't share their clan.
-   * That looks the same as leaving, but then they aren't on the next list.
+   * The players of these competitions of one clan, without whoever is banned, or
+   * has a profile and doesn't share their clan. That looks the same as leaving,
+   * but then they aren't on the next list.
    */
-  const visible = Effect.fn("CompetitionPlayers.visible")(function* (
-    competitionId: number,
+  const visibleIn = Effect.fn("CompetitionPlayers.visibleIn")(function* (
+    competitionIds: ReadonlyArray<number>,
   ) {
-    const players = yield* queries.findAll(competitionId);
+    if (!Array.isReadonlyArrayNonEmpty(competitionIds)) return [];
+    const players = yield* queries.findAll(competitionIds);
     const roster = Option.map(
-      yield* queries.findRoster(competitionId),
+      yield* queries.findRoster(competitionIds[0]),
       ({ names }) => new Set(names.map(nameKey)),
     );
     const taken = yield* takenAmong(
@@ -59,5 +61,7 @@ export const make = Effect.gen(function* () {
     return players.filter(isVisible);
   });
 
-  return { visible, takenAmong };
+  const visible = (competitionId: number) => visibleIn([competitionId]);
+
+  return { visible, visibleIn, takenAmong };
 });

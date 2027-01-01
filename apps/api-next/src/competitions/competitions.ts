@@ -8,13 +8,15 @@ import {
   Number,
   Option,
   Order,
+  Struct,
 } from "effect";
 
 import type {
-  Competition,
+  ClanCompetitions,
   CompetitionPage,
   CompetitionStatus,
   Competitor,
+  ListedCompetition,
 } from "@runeprofile/contract/site/competitions";
 import {
   CompetitionNotFound,
@@ -29,11 +31,13 @@ import {
 } from "@runeprofile/domain/competitions";
 
 import { CompetitionCursor, RankingCursor } from "../paging/cursor.ts";
-import { type Page, type PageQuery, readPage } from "../paging/page.ts";
+import { type PageQuery, readPage } from "../paging/page.ts";
 import type { CompetitionPlayer } from "./competition-players-sql.ts";
 import * as CompetitionPlayers from "./competition-players.ts";
 import * as CompetitionsSql from "./competitions-sql.ts";
 import type { SavedCompetition } from "./competitions-sql.ts";
+
+const LEADERS = 3;
 
 /** Nearer than this to the start is the start. */
 const CLOSE_ENOUGH = 60 * 60_000;
@@ -85,11 +89,11 @@ const toCompetitor = (
 export class Competitions extends Context.Service<
   Competitions,
   {
-    /** Newest first. */
+    /** All that is open, and a part of what is over. */
     readonly list: (
       clan: string,
       page: PageQuery,
-    ) => Effect.Effect<Page<Competition>, InvalidCursor>;
+    ) => Effect.Effect<ClanCompetitions, InvalidCursor>;
     /** With a part of the ranking. */
     readonly get: (
       id: number,
@@ -103,20 +107,51 @@ export class Competitions extends Context.Service<
       const queries = yield* CompetitionsSql.make;
       const competitionPlayers = yield* CompetitionPlayers.make;
 
+      /** With who is ahead in them. All are of one clan. */
+      const withLeaders = Effect.fnUntraced(function* (
+        competitions: ReadonlyArray<SavedCompetition>,
+        now: number,
+      ) {
+        const players = Map.groupBy(
+          (yield* competitionPlayers.visibleIn(
+            competitions
+              .filter(({ startsAt }) => startsAt <= now)
+              .map(({ id }) => id),
+          )).filter(({ isExcluded }) => !isExcluded),
+          ({ competitionId }) => competitionId,
+        );
+        return competitions.map((competition): ListedCompetition => {
+          const theirs = players.get(competition.id) ?? [];
+          const ranked = rankPlayers(
+            theirs.map((player) => toCompetitor(player, competition)),
+          );
+          return {
+            ...toCompetition(competition, now),
+            total: theirs.length,
+            leaders: ranked
+              .slice(0, LEADERS)
+              .filter(({ rank }) => rank !== null)
+              .map(Struct.pick(["username", "profile", "rank", "gained"])),
+          };
+        });
+      });
+
       const list = Effect.fn("Competitions.list")(function* (
         clan: string,
         page: PageQuery,
       ) {
+        const now = yield* Clock.currentTimeMillis;
+        const open = yield* queries.findOpen({ clan, now });
         const { rows, ...cursors } = yield* readPage(page, {
           schema: CompetitionCursor,
-          query: (request) => queries.findOfClan({ clan, ...request }),
-          cursorOf: ({ startsAt, id }) => ({ startsAt, id }),
+          query: (request) => queries.findEnded({ clan, now, ...request }),
+          cursorOf: ({ endsAt, id }) => ({ endsAt, id }),
         });
-        const now = yield* Clock.currentTimeMillis;
-        return {
-          rows: rows.map((competition) => toCompetition(competition, now)),
-          ...cursors,
-        };
+        const [stillOpen, ended] = Array.splitAt(
+          yield* withLeaders([...open, ...rows], now),
+          open.length,
+        );
+        return { open: stillOpen, ended, ...cursors };
       });
 
       const get = Effect.fn("Competitions.get")(function* (

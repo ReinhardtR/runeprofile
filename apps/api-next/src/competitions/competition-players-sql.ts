@@ -12,6 +12,7 @@ const Id = Schema.Int;
 const Names = Schema.Array(Schema.String);
 
 const CompetitionPlayer = Schema.Struct({
+  competitionId: Id,
   nameKey: Schema.String,
   username: Schema.String,
   isExcluded: Schema.Boolean,
@@ -44,13 +45,14 @@ export interface CompetitionPlayer extends Schema.Schema.Type<
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  /** With who has to stay hidden. */
+  /** With who has to stay hidden. The competitions are of one clan. */
   const findAll = flow(
     SqlSchema.findAll({
-      Request: Id,
+      Request: Schema.Array(Id),
       Result: CompetitionPlayer,
-      execute: (id) => sql`
+      execute: (ids) => sql`
         select
+          competition_id,
           name_key,
           coalesce(accounts.username, players.username) as username,
           is_excluded,
@@ -70,7 +72,7 @@ export const make = Effect.gen(function* () {
                 and changed_at > (
                   select taken_at from clan_rosters
                   join competitions using (clan_id)
-                  where competitions.id = ${id}
+                  where competitions.id = players.competition_id
                 )
             ),
             'accountType', account_type,
@@ -82,7 +84,7 @@ export const make = Effect.gen(function* () {
           ) end as profile
         from competition_players as players
         left join accounts on accounts.id = players.account_id
-        where competition_id = ${id}
+        where competition_id = any(${ids}::int[])
       `,
     }),
     Effect.orDie,

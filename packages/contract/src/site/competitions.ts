@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 import { AccountType } from "@runeprofile/domain/account";
@@ -86,11 +86,33 @@ export interface CompetitionPage extends Schema.Schema.Type<
   typeof CompetitionPage
 > {}
 
-const competitionsFields = {
-  /** Newest first. */
-  competitions: Schema.Array(Competition),
-  ...pageFields("competitions"),
-};
+export const Leader = Schema.Struct(
+  Struct.pick(Competitor.fields, ["username", "profile", "rank", "gained"]),
+);
+export interface Leader extends Schema.Schema.Type<typeof Leader> {}
+
+/** One in a list, with who is ahead. */
+export const ListedCompetition = Schema.Struct({
+  ...Competition.fields,
+  /** How many take part. That isn't known before the start. */
+  total: Schema.Finite,
+  /** The first three. Nobody is there without a gain. */
+  leaders: Schema.Array(Leader),
+});
+export interface ListedCompetition extends Schema.Schema.Type<
+  typeof ListedCompetition
+> {}
+
+export const ClanCompetitions = Schema.Struct({
+  /** What is running or planned, first to start first. On every page. */
+  open: Schema.Array(ListedCompetition),
+  /** What is over, last to end first. */
+  ended: Schema.Array(ListedCompetition),
+  ...pageFields("ended competitions"),
+});
+export interface ClanCompetitions extends Schema.Schema.Type<
+  typeof ClanCompetitions
+> {}
 
 const params = {
   id: WholeNumberParam.check(
@@ -104,10 +126,10 @@ export class CompetitionsGroup extends HttpApiGroup.make("competitions").add(
   HttpApiEndpoint.get("list", "/clans/:name/competitions", {
     params: { name: ClanName },
     query: listQuery,
-    success: Schema.Struct(competitionsFields),
+    success: ClanCompetitions,
     error: withCode(InvalidCursor),
   }).annotate(CachePolicy, {
-    cache: "clan-competitions",
+    cache: "clan-competitions-v2",
     control: "public, max-age=0, s-maxage=60",
   }),
   HttpApiEndpoint.get("get", "/competitions/:id", {
@@ -172,7 +194,7 @@ export class ManageCompetitionsGroup extends HttpApiGroup.make(
       Schema.Struct({
         ...shownProfile,
         clanName: Schema.String,
-        ...competitionsFields,
+        ...ClanCompetitions.fields,
       }),
     ),
     error: withCode(InvalidCursor),
