@@ -218,7 +218,6 @@ describe("changing an account", () => {
         yield* insertAccount("Bob");
         outside.files.set("alice", "model").set("alice-pet", "pet");
         outside.files.set("bob", "of Bob");
-        outside.kv.set(`diff:${ALICE}`, "old").set(`diff:${BOB}`, "old");
         const { changes } = yield* changesOf(
           client.accounts.update({
             payload: {
@@ -241,7 +240,6 @@ describe("changing an account", () => {
           "example-pet": "pet",
           bob: "of Bob",
         });
-        assert.deepStrictEqual([...outside.kv.keys()], [`diff:${BOB}`]);
       }),
     ),
   );

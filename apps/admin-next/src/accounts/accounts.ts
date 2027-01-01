@@ -7,7 +7,6 @@ import type { MaybeDone } from "../api/maybe-done.ts";
 import { type NotDone, notDone } from "../api/not-done.ts";
 import type { SearchFor } from "../api/search-for.ts";
 import { ApiRpc } from "../platform/api-rpc.ts";
-import { ProfileCache } from "../platform/profile-cache.ts";
 import { type Account, type Holder, Perk } from "./account.ts";
 import * as AccountsSql from "./accounts-sql.ts";
 
@@ -69,7 +68,6 @@ export class Accounts extends Context.Service<
     Effect.gen(function* () {
       const queries = yield* AccountsSql.make;
       const apiRpc = yield* ApiRpc;
-      const profileCache = yield* ProfileCache;
 
       const changed = notDone(
         "Something about this name changed since you looked. Nothing was done.",
@@ -90,7 +88,6 @@ export class Accounts extends Context.Service<
 
         setResync: Effect.fn("Accounts.setResync")(function* (change) {
           yield* orNotFound(queries.setResync(change));
-          yield* profileCache.forget(change.accountId);
         }),
 
         setPerk: Effect.fn("Accounts.setPerk")(function* (change) {

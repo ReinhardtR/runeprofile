@@ -18,9 +18,7 @@ import {
 
 import { Models } from "../models/models.ts";
 import { ShareImages } from "../models/share-images.ts";
-import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
-import { forgetProgress } from "../syncs/progress-cache.ts";
 import { type Claimant, NameProof } from "./name-proof.ts";
 import * as NamesSql from "./names-sql.ts";
 import type { Holder, Move, NameClaim } from "./names-sql.ts";
@@ -102,7 +100,6 @@ export class Names extends Context.Service<
       const queries = yield* NamesSql.make;
       const models = yield* Models;
       const shareImages = yield* ShareImages;
-      const kv = yield* Kv;
       const nameProof = yield* NameProof;
 
       const isStale = Effect.fnUntraced(function* ({ updatedAt }: Holder) {
@@ -210,19 +207,11 @@ export class Names extends Context.Service<
         (moves: ReadonlyArray<Move>) =>
           Effect.forEach(
             moves,
-            Effect.fnUntraced(function* ({ id, from, to }) {
-              yield* Effect.all(
-                [
-                  // Otherwise their next sync thinks that they have the old
-                  // name, and takes the files of who has it now.
-                  forgetProgress(kv, id),
-                  Effect.ignoreCause(models.rename(from, to), {
-                    log: "Error",
-                    message: "Renaming models failed",
-                  }),
-                ],
-                { concurrency: "unbounded" },
-              );
+            Effect.fnUntraced(function* ({ from, to }) {
+              yield* Effect.ignoreCause(models.rename(from, to), {
+                log: "Error",
+                message: "Renaming models failed",
+              });
               if (from === to) return;
               yield* shareImages.purge(from);
               yield* shareImages.purge(to);

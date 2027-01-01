@@ -136,15 +136,13 @@ describe("a banned player", () => {
     }).pipe(onOwnDatabase),
   );
 
-  it.effect("has their model back, also when KV is behind", () =>
+  it.effect("has their model back", () =>
     Effect.gen(function* () {
-      const { files, kv } = yield* World;
+      const { files } = yield* World;
       yield* sync();
       files.set("me", "model");
-      const old = [...kv];
       yield* ban();
       yield* unban;
-      for (const [key, value] of old) kv.set(key, value);
       yield* sync();
       assert.strictEqual((yield* accountOf())?.username, "Me");
       assert.strictEqual(files.get("me"), "model");

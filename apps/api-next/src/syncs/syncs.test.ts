@@ -140,30 +140,14 @@ describe("a sync", () => {
     }).pipe(onOwnDatabase),
   );
 
-  it.effect(
-    "compares with the database when KV has nothing or something old",
-    () =>
-      Effect.gen(function* () {
-        const world = yield* World;
-        const sql = yield* SqlClient.SqlClient;
-        yield* sync({ skills: { Attack: 1_000 } });
-        const old = [...world.kv];
-        yield* sync({ skills: { Attack: 110_000 } });
-        const news = yield* activities;
-        assert.strictEqual(news.length, 1);
-
-        world.kv.clear();
-        yield* sync({ skills: { Attack: 110_000 } });
-        for (const [key, value] of old) world.kv.set(key, value);
-        yield* sync({ skills: { Attack: 110_000 } });
-        assert.deepStrictEqual(yield* activities, news);
-
-        // An admin took something off, which leaves the time of the last sync.
-        yield* sql`update player_skills set xp = '{1000}'`;
-        world.kv.clear();
-        yield* sync({ skills: { Attack: 1_100 } });
-        assert.deepStrictEqual(yield* xpOf(), [1_100]);
-      }).pipe(onOwnDatabase),
+  it.effect("sees what an admin took off", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sync({ skills: { Attack: 110_000 } });
+      yield* sql`update player_skills set xp = '{1000}'`;
+      yield* sync({ skills: { Attack: 1_100 } });
+      assert.deepStrictEqual(yield* xpOf(), [1_100]);
+    }).pipe(onOwnDatabase),
   );
 
   it.effect("keeps what an old or a new plugin sends the same way", () =>
@@ -289,18 +273,13 @@ describe("a resync", () => {
   );
 
   for (const flag of ["force_resync", "force_resync_items"]) {
-    it.effect(`doesn't trust what KV remembers, with ${flag}`, () =>
+    it.effect(`gives back what an admin deleted, with ${flag}`, () =>
       Effect.gen(function* () {
-        const world = yield* World;
         const sql = yield* SqlClient.SqlClient;
         const log = COLLECTION_LOG_ITEM_IDS.slice(0, 40);
         yield* sync({ items: itemsOf(log) });
-        const old = [...world.kv];
-
-        // An admin deletes them, but KV still gives what was there before.
         yield* sql`truncate player_items`;
         yield* sql`update accounts set ${sql(flag)} = true`;
-        for (const [key, value] of old) world.kv.set(key, value);
         yield* sync({ items: itemsOf(log) });
         const [saved] = yield* sql<{ readonly ids: ReadonlyArray<number> }>`
           select ids from player_items

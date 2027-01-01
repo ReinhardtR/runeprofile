@@ -17,14 +17,4 @@ vary: Origin
 + clan_reports <id of carol> The Pax {"first_reported_at": "2026-01-15T12:00:00", "joined_on": "2024-03-09", "owner_name": "Alice", "reported_at": "2026-01-15T12:00:00"}
 + player_history <id of carol> 2026-01-01 {"days": [13, 13], "metrics": [1, 173], "totals": [1000000, 490]}
 
-kv put diff:<id of carol> for 86400s {
-  "achievementDiaryTiers": []
-  "combatAchievementTiers": []
-  "combatAchievementVarps": null
-  "items": []
-  "quests": []
-  "skills": [{"name": "Attack", "xp": 1000000}]
-  "updatedAt": "2026-01-15 12:00:00"
-  "username": "Carol"
-}
 rate limit plugin for 192.0.2.1

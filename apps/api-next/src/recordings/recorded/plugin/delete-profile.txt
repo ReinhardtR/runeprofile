@@ -31,7 +31,6 @@ bucket delete clan-images/10000000-0000-4000-8000-000000000001.png
 bucket delete clan-images/10000000-0000-4000-8000-000000000002.jpg
 bucket delete player-pictures/2/face/<token 3>
 bucket delete player-pictures/2/portrait/<token 3>
-kv delete diff:<id of alice>
 kv delete item-discrepancy:<id of alice>
 
 POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Alice.png", "https://runeprofile.com/og/Alice"]}

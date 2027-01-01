@@ -17,14 +17,4 @@ vary: Origin
 
 bucket delete dan
 bucket put danny model/gltf-binary <3 bytes, ec4f2dbb3b14>
-kv put diff:<id of dan> for 86400s {
-  "achievementDiaryTiers": []
-  "combatAchievementTiers": []
-  "combatAchievementVarps": null
-  "items": []
-  "quests": []
-  "skills": [{"name": "Attack", "xp": 1000000}]
-  "updatedAt": "2026-01-15 12:00:00"
-  "username": "Danny"
-}
 rate limit plugin for 192.0.2.1

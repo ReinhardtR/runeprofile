@@ -50,19 +50,14 @@ import { Names, isSameName } from "../names/names.ts";
 import { runInBackground } from "../platform/background.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
-import { type LockedPlayer, Players } from "../players/players.ts";
+import { Players } from "../players/players.ts";
 import { Discrepancy, discrepancyKey } from "./item-discrepancies.ts";
-import { CachedProgress, progressKey } from "./progress-cache.ts";
 import type { PlayerReport } from "./report.ts";
 import * as SyncsSql from "./syncs-sql.ts";
 
 const isSameActivity = Schema.toEquivalence(Activity);
 
 type Goals = ReturnType<typeof itemGoals>;
-
-/** The hiscores have their numbers, and don't change what is in KV. */
-const isRaised = ({ hiscores }: LockedPlayer) =>
-  hiscores !== null && hiscores.raisedFrom !== null;
 
 /** What the plugin sends about a player, now and then while they play. */
 export class Syncs extends Context.Service<
@@ -142,7 +137,6 @@ export class Syncs extends Context.Service<
 
       const saveReport = Effect.fnUntraced(function* (
         report: PlayerReport,
-        cached: Option.Option<CachedProgress>,
         goals: Goals,
         { mayCreate }: { readonly mayCreate: boolean },
       ) {
@@ -150,21 +144,11 @@ export class Syncs extends Context.Service<
         const isNew = mayCreate && (yield* createProfile(report));
         const locked = yield* players.lock(id);
 
-        const isCached = ({ updatedAt, username }: CachedProgress) =>
-          updatedAt === locked.updatedAt &&
-          username === locked.username &&
-          // An admin may have changed something, which `updatedAt` doesn't say.
-          !locked.forceResync &&
-          !locked.forceResyncItems &&
-          !isRaised(locked);
         const { player, before, missed, wasPosted } =
           yield* hiscoreGains.confirmOrTakeBack(
             locked,
             report.skills,
-            isNew
-              ? NO_PROGRESS
-              : (Option.getOrNull(Option.filter(cached, isCached)) ??
-                  (yield* queries.findProgress(id))),
+            isNew ? NO_PROGRESS : yield* queries.findProgress(id),
           );
 
         const hasNumbers = !isLoading(report.skills);
@@ -218,7 +202,7 @@ export class Syncs extends Context.Service<
           });
         }
 
-        const { updatedAt } = yield* queries.update({
+        yield* queries.update({
           id,
           username: decision.username,
           pendingUsername: decision.pendingUsername,
@@ -268,13 +252,8 @@ export class Syncs extends Context.Service<
           isNew,
           areItemsReplaced,
           wasResyncAsked: player.forceResync,
-          isSettled: !isRaised(player),
           before,
-          progress: {
-            username: decision.username,
-            updatedAt,
-            ...withChanges(before, changes),
-          },
+          progress: withChanges(before, changes),
           decision,
           formerName: player.username,
           bosses,
@@ -306,16 +285,13 @@ export class Syncs extends Context.Service<
 
       const sync = Effect.fn("Syncs.sync")(function* (report: PlayerReport) {
         const { id, itemDeltas = {} } = report;
-        const cached = yield* kv
-          .get(progressKey(id), CachedProgress)
-          .pipe(orMiss);
         // Decided before waiting for the lock. So when the same loot is sent
         // twice at once, the second one finds that its goals are reached.
         const goals = Record.isEmptyReadonlyRecord(itemDeltas)
           ? []
           : itemGoals(yield* queries.findItems(id), itemDeltas, report.items);
         const trySaving = (options: { readonly mayCreate: boolean }) =>
-          transaction(saveReport(report, cached, goals, options));
+          transaction(saveReport(report, goals, options));
 
         const saved = yield* Effect.catchTag(
           trySaving({ mayCreate: false }),
@@ -329,7 +305,7 @@ export class Syncs extends Context.Service<
               ),
         );
         const { isNew, before, progress, decision, formerName } = saved;
-        const { username } = progress;
+        const { username } = decision;
 
         yield* names.moveFiles(decision.moves);
         if (!isNew) {
@@ -360,28 +336,16 @@ export class Syncs extends Context.Service<
         yield* runInBackground("Posting activities", postedToDiscord);
 
         const { pendingUsername, holder, freedName } = decision;
-        yield* runInBackground(
-          "Saving progress for the next sync",
-          Effect.gen(function* () {
-            // Otherwise it can still turn out to be someone else's.
-            if (saved.isSettled) {
-              yield* Effect.ignore(
-                kv.put(progressKey(id), CachedProgress, progress, {
-                  expiresIn: "1 day",
-                }),
-                { log: "Error", message: "Saving progress failed" },
-              );
-            }
-            // After it, as it forgets that progress when they get the name.
-            if (pendingUsername !== null && holder !== null) {
-              yield* names.takeWithProof(
-                { id, username, pendingUsername },
-                report,
-                holder,
-              );
-            }
-          }),
-        );
+        if (pendingUsername !== null && holder !== null) {
+          yield* runInBackground(
+            "Taking a name with proof",
+            names.takeWithProof(
+              { id, username, pendingUsername },
+              report,
+              holder,
+            ),
+          );
+        }
         if (freedName !== null) {
           yield* runInBackground(
             "Giving away a name",

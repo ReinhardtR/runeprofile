@@ -6,7 +6,7 @@ import { changesOf } from "../testing/changes.ts";
 import { accountIdOf, insertAccount, insertItems } from "../testing/rows.ts";
 import { withWorker } from "../testing/worker.ts";
 
-const [ALICE, BOB] = [accountIdOf("Alice"), accountIdOf("Bob")];
+const [ALICE] = [accountIdOf("Alice"), accountIdOf("Bob")];
 
 const insertPlayers = Effect.gen(function* () {
   yield* insertAccount("Alice");
@@ -63,10 +63,9 @@ describe("the items of a player", () => {
 
 describe("changing items", () => {
   it.live("sets a quantity, and zero takes the item away", () =>
-    withWorker(({ client, outside }) =>
+    withWorker(({ client }) =>
       Effect.gen(function* () {
         yield* insertPlayers;
-        outside.kv.set(`diff:${ALICE}`, "old").set(`diff:${BOB}`, "old");
         const set = (itemId: number, quantity: number) =>
           client.items.setQuantity({
             payload: { accountId: ALICE, itemId, quantity },
@@ -77,7 +76,6 @@ describe("changing items", () => {
         assert.deepStrictEqual(player_items?.came, [
           { ...player_items?.went[0], quantities: [1, 9, 2] },
         ]);
-        assert.deepStrictEqual([...outside.kv.keys()], [`diff:${BOB}`]);
 
         const removed = yield* changesOf(set(20, 0));
         assert.deepStrictEqual(yield* itemsOf("Alice"), { 10: 1, 30: 2 });

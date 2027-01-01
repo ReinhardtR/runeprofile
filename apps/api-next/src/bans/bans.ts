@@ -10,11 +10,9 @@ import {
 
 import { Models } from "../models/models.ts";
 import { Names } from "../names/names.ts";
-import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import * as PlayersSql from "../players/players-sql.ts";
 import { Players } from "../players/players.ts";
-import { forgetProgress } from "../syncs/progress-cache.ts";
 import * as BansSql from "./bans-sql.ts";
 
 /** They got a profile, that nobody looked at. */
@@ -58,7 +56,6 @@ export class Bans extends Context.Service<
       const players = yield* Players;
       const names = yield* Names;
       const models = yield* Models;
-      const kv = yield* Kv;
 
       /** Takes away what others see of them. */
       const hideProfile = Effect.fnUntraced(function* (
@@ -118,7 +115,6 @@ export class Bans extends Context.Service<
         );
 
         if (shown === null) return name;
-        yield* forgetProgress(kv, accountId);
         if (!isPlaceholderUsername(shown)) yield* names.grantFreed(shown);
         if (removesProfile) yield* players.remove(accountId);
         return shown;

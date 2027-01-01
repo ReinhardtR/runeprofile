@@ -20,7 +20,6 @@ import {
 
 const AT_99 = { Attack: 13_034_431 };
 
-/** The next sync has what they had in KV, and doesn't look at our database. */
 const start = Effect.gen(function* () {
   const world = yield* World;
   yield* sync({ skills: { Attack: 13_000_000 } });

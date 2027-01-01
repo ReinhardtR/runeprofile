@@ -4,7 +4,6 @@ import { SqlClient } from "effect/sql";
 import type { AccountId } from "@runeprofile/domain/account";
 
 import { type NotDone, notDone } from "../api/not-done.ts";
-import { ProfileCache } from "../platform/profile-cache.ts";
 import { transaction } from "../platform/transaction.ts";
 import type { Item } from "./items-api.ts";
 import * as ItemsSql from "./items-sql.ts";
@@ -32,7 +31,6 @@ export class Items extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const queries = yield* ItemsSql.make;
-      const profileCache = yield* ProfileCache;
 
       const change = Effect.fnUntraced(function* (
         accountId: AccountId,
@@ -49,7 +47,6 @@ export class Items extends Context.Service<
           }
           yield* apply;
         }).pipe(transaction(sql));
-        yield* profileCache.forget(accountId);
       });
 
       return Items.of({

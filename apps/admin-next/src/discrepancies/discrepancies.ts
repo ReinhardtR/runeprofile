@@ -16,7 +16,6 @@ import * as ActivitiesSql from "../activities/activities-sql.ts";
 import { type NotDone, notDone } from "../api/not-done.ts";
 import * as ItemsSql from "../items/items-sql.ts";
 import { Env } from "../platform/env.ts";
-import { ProfileCache } from "../platform/profile-cache.ts";
 import { transaction } from "../platform/transaction.ts";
 import {
   Discrepancy,
@@ -78,7 +77,6 @@ export class Discrepancies extends Context.Service<
       const queries = yield* DiscrepanciesSql.make;
       const itemsQueries = yield* ItemsSql.make;
       const activitiesQueries = yield* ActivitiesSql.make;
-      const profileCache = yield* ProfileCache;
 
       const read = Effect.fnUntraced(function* (key: string) {
         const saved = yield* Effect.promise(() => KV.get(key));
@@ -182,7 +180,6 @@ export class Discrepancies extends Context.Service<
           });
           return activities;
         }).pipe(transaction(sql));
-        yield* profileCache.forget(accountId);
         return {
           itemsRemoved: itemIds.length,
           activitiesRemoved: activities.length,

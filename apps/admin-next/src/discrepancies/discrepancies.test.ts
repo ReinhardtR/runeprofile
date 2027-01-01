@@ -70,7 +70,6 @@ const setUp = Effect.fnUntraced(function* ({
   );
   yield* insertObtained(8, got, { itemId: 10 }, "2026-01-01 00:00:00", BOB);
   kv.set(KEY, JSON.stringify(discrepancyOf("Alice")));
-  kv.set(`diff:${ALICE}`, "old");
 });
 
 describe("the discrepancies", () => {
@@ -274,7 +273,7 @@ it.live("dismissing changes nothing but the discrepancy", () =>
         client.discrepancies.dismiss({ payload: SEEN }),
       );
       assert.deepStrictEqual(changes, {});
-      assert.deepStrictEqual([...outside.kv.keys()], [`diff:${ALICE}`]);
+      assert.deepStrictEqual([...outside.kv.keys()], []);
     }),
   ),
 );

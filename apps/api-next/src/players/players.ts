@@ -15,7 +15,6 @@ import { Bucket } from "../platform/bucket.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { forgetDiscrepancy } from "../syncs/item-discrepancies.ts";
-import { forgetProgress } from "../syncs/progress-cache.ts";
 import * as PlayersSql from "./players-sql.ts";
 
 export interface LockedPlayer extends PlayersSql.LockedRow {
@@ -123,7 +122,6 @@ export class Players extends Context.Service<
           message: "Removing models failed",
         });
         yield* removeClanImages(bucket, images);
-        yield* runInBackground("Forgetting progress", forgetProgress(kv, id));
         yield* runInBackground(
           "Forgetting an item discrepancy",
           forgetDiscrepancy(kv, id),

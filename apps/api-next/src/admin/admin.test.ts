@@ -371,10 +371,9 @@ describe("changing a player", () => {
   const update = (changes: object) => ({ accountId: ALICE as string, changes });
 
   it.live("changes what is given, and nothing of anyone else", () =>
-    withAdmin(({ admin, kv }) =>
+    withAdmin(({ admin }) =>
       Effect.gen(function* () {
         const before = yield* everything;
-        kv.set(`diff:${ALICE}`, "progress").set(`diff:${BOB}`, "progress");
         yield* Effect.promise(() =>
           admin.updateAccount(
             update({ clanRank: null, clanIcon: -1, groupName: "Duo" }),
@@ -388,7 +387,6 @@ describe("changing a player", () => {
               : account,
           ),
         });
-        assert.deepStrictEqual([...kv.keys()], [`diff:${BOB}`]);
         yield* Effect.promise(() => admin.updateAccount(update({})));
       }),
     ),
@@ -508,7 +506,7 @@ describe("changing a player", () => {
 
 describe("deleting a player", () => {
   it.live("deletes everything of them, and nothing of anyone else", () =>
-    withAdmin(({ admin, kv, files, purged }) =>
+    withAdmin(({ admin, files, purged }) =>
       Effect.gen(function* () {
         yield* levelUp(1);
         yield* levelUp(2, "Bob");
@@ -516,7 +514,6 @@ describe("deleting a player", () => {
           { accountId: ALICE, xp: [1] },
           { accountId: BOB, xp: [2] },
         ]);
-        kv.set(`diff:${ALICE}`, "progress").set(`diff:${BOB}`, "progress");
         files.set("alice", "model").set("alice-pet", "pet").set("bob", "bobs");
         const before = yield* everything;
         yield* Effect.promise(() => admin.deleteAccount(ALICE));
@@ -530,7 +527,6 @@ describe("deleting a player", () => {
           skills: before.skills.filter(({ accountId }) => accountId === BOB),
           bans: [],
         });
-        assert.deepStrictEqual([...kv.keys()], [`diff:${BOB}`]);
         assert.deepStrictEqual([...files.keys()], ["bob"]);
         assert.deepStrictEqual(purgedNames(purged), ["Alice"]);
       }),

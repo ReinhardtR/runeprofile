@@ -959,7 +959,6 @@ const simulate = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>) {
         }
         for (const key of world.kv.keys()) {
           if (/^(name-check|hiscore-check):/.test(key)) world.kv.delete(key);
-          if (hours > 24 && key.startsWith("diff:")) world.kv.delete(key);
         }
         return yield* syncClocks;
       }

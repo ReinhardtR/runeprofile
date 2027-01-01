@@ -75,7 +75,6 @@ describe("a player", () => {
       // They can come back, and are followed again then.
       assert.lengthOf(yield* sql`select from discord_watches`, 2);
       assert.deepStrictEqual([...kv.keys()].sort(), [
-        `diff:${OTHER}`,
         `item-discrepancy:${OTHER}`,
       ]);
 

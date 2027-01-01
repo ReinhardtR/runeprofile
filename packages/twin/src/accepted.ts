@@ -136,10 +136,6 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
 
   // Syncs
   {
-    reason: "The cache of a sync no longer has old values that nobody reads",
-    what: /^kv\.value\.(items\[\]\.oldQuantity|quests\[\]\.oldState|skills\[\]\.oldXp): .* -> nothing /,
-  },
-  {
     reason: "The same sync twice at once makes its activities only once",
     scenario: "two at once",
     kind: /^(the same sync twice|a sync and a drop)$/,
@@ -307,10 +303,8 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
 
   // Checks on the hiscores
   {
-    reason:
-      "A sync ignores what it cached before a check, so that isn't removed",
-    path: /^\* \* \* \* \*$/,
-    what: /^kv: missing "diff:[^"]+" "kv delete"/,
+    reason: "Syncs compare with the database, and keep no copy in KV",
+    what: /^kv: missing "diff:/,
   },
   {
     reason: "After numbers of someone else, only a sync gives them a turn",

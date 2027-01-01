@@ -1,7 +1,6 @@
 import { Array, Effect, Option, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { Timestamp } from "@runeprofile/database";
 import { AccountId } from "@runeprofile/domain/account";
 import {
   SavedXp,
@@ -133,7 +132,7 @@ export const make = Effect.gen(function* () {
    * numbers are from, without a day.
    */
   const update = flow(
-    SqlSchema.findOne({
+    SqlSchema.void({
       Request: Schema.Struct({
         id: AccountId,
         username: Schema.String,
@@ -154,7 +153,6 @@ export const make = Effect.gen(function* () {
         areItemsReplaced: Schema.Boolean,
         today: Schema.NullOr(Schema.String),
       }),
-      Result: Schema.Struct({ updatedAt: Timestamp.Timestamp }),
       execute: ({ id, clan, ...account }) => sql`
         ${account.today === null ? keepXpKnownAt(sql, sql`id = ${id}`) : sql``}
         update accounts set
@@ -183,7 +181,6 @@ export const make = Effect.gen(function* () {
           totals_day = coalesce(${account.today}::date, totals_day, updated_at::date),
           updated_at = now()
         where id = ${id}
-        returning updated_at
       `,
     }),
     Effect.orDie,

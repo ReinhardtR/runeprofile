@@ -334,7 +334,7 @@ describe("the daily check", () => {
 
   it.effect("gives the name of someone who stopped playing, and so on", () =>
     Effect.gen(function* () {
-      const { kv, files } = yield* World;
+      const { files } = yield* World;
       yield* add(ONE, "Foo");
       yield* add(TWO, "Bar");
       yield* add(THREE, "Baz");
@@ -352,8 +352,6 @@ describe("the daily check", () => {
       ]);
       assert.strictEqual(files.get("foo"), "two");
       assert.strictEqual(files.get("bar"), "three");
-      // Or their next sync is compared with someone of the old name.
-      assert.deepStrictEqual([...kv.keys()], []);
     }).pipe(onOwnDatabase),
   );
 

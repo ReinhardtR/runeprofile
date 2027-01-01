@@ -15,7 +15,6 @@ import { ItemsHttp } from "../items/items-http.ts";
 import { ModelsHttp } from "../models/models-http.ts";
 import { NamesHttp } from "../names/names-http.ts";
 import { ApiRpc } from "../platform/api-rpc.ts";
-import { ProfileCache } from "../platform/profile-cache.ts";
 import { SimulatorHttp } from "../simulator/simulator-http.ts";
 import { OnlyStorableLive } from "./only-storable-live.ts";
 
@@ -38,6 +37,5 @@ export const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
     AdminOnlyLive,
     OnlyStorableLive,
     ApiRpc.layer,
-    ProfileCache.layer,
   ]),
 );
