@@ -13,6 +13,13 @@ export class Caches extends Context.Service<
   Pick<CacheStorage, "open">
 >()("runeprofile/Caches") {}
 
+/**
+ * Only for a cache that hangs. The clock runs too while the worker is behind,
+ * and then a shorter limit sends everyone past a cache that works. That is so
+ * much more work that the worker never catches up.
+ */
+const READ_LIMIT = "10 seconds";
+
 /** An endpoint that sets its own knows better. Errors don't get here. */
 const withControl =
   (control: string) => (response: HttpServerResponse.HttpServerResponse) =>
@@ -48,7 +55,7 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
             Effect.flatMap((cache) =>
               Effect.tryPromise(() => cache.match(url)),
             ),
-            Effect.timeout("2 seconds"),
+            Effect.timeout(READ_LIMIT),
             Effect.catch((error) =>
               Effect.logError(
                 "Reading the edge cache failed",
