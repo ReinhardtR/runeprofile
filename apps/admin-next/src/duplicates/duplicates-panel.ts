@@ -9,7 +9,7 @@ import { Nothing } from "@runeprofile/ui/nothing";
 import { ActivitiesTable } from "../activities/activities-table.ts";
 import { RemoveActivitiesButton } from "../activities/remove-button.ts";
 import { Loaded } from "../components/loaded.ts";
-import { select, selectAll } from "../components/selection.ts";
+import { select, selectAll, shownOf } from "../components/selection.ts";
 import { DoubleSearch, DoubleSearchMessage } from "./double-search.ts";
 import {
   markDuplicates,
@@ -87,7 +87,10 @@ export const DuplicatesPanel = Html.component({
       Loaded(h, h.queries.activities, (activities) => {
         const marked = markDuplicates(activities);
         const sign = signsOfPrivateServer(activities);
-        const selected = selection?.selected ?? extraIds ?? marked;
+        const selected = shownOf(
+          selection?.selected ?? extraIds ?? marked,
+          activities.map(({ id }) => id),
+        );
         if (activities.length === 0) {
           return Nothing(h, "Nothing is double").key("nothing");
         }

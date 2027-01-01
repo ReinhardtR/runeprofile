@@ -11,6 +11,7 @@ import { accountIdOf } from "../testing/rows.ts";
 import {
   type Play,
   json,
+  later,
   lost,
   refused,
   withApp,
@@ -201,6 +202,56 @@ describe("the page of a player", () => {
           asked.find(({ path }) => path === "/activities/remove")?.body,
           { accountId, activityIds: ["a3"] },
         );
+      }),
+    ),
+  );
+
+  it.effect("forgets what was selected of a page that is gone", () =>
+    withApp(page, ({ answers, play }) =>
+      Effect.gen(function* () {
+        const activity = (id: string) => ({
+          id,
+          type: "level_up",
+          data: { name: "Fishing", level: 50 },
+          createdAt: "1969-12-31 12:00:00",
+        });
+        answers.set(
+          "/activities/list",
+          later(1, {
+            activities: [activity("b1")],
+            counts: [{ type: "level_up", count: 3 }],
+          }),
+        );
+        yield* play.click(role("combobox", { name: "Show" }));
+        yield* play.click(role("option", { name: "Level (3)" }));
+        // Still on the screen, until the answer is there.
+        yield* play.click(
+          role("checkbox", { name: /^Select Reached level 99.*11:00:00$/ }),
+        );
+        yield* play.expect(button("Delete 1 activity")).toExist();
+        yield* Effect.repeat(soon, { times: 2 });
+        yield* play.expect(role("checkbox", { name: /50/ })).toExist();
+        yield* play.expect(button(/^Delete 1 activity/)).toBeAbsent();
+        yield* play.expect(button(/^Resend/)).toBeAbsent();
+      }),
+    ),
+  );
+
+  it.effect("has nothing to click of the player before this one", () =>
+    withApp(page, ({ answers, play, url }) =>
+      Effect.gen(function* () {
+        const copy = button("Copy Example");
+        yield* play.expect(copy).toExist();
+        answers.set("/accounts/find", later(5, example));
+        yield* play.click(button(/^Find a player or clan/));
+        yield* play.type(role("combobox", { name: /^Find a/ }), "ex iron");
+        yield* soon;
+        yield* play.click(role("option", { name: /Ex Iron/ }));
+        yield* soon;
+        yield* play.expect(role("dialog")).toBeAbsent();
+        assert.strictEqual(url(), "/player/Ex%20Iron");
+        yield* play.expect(copy).toBeAbsent();
+        yield* play.expect(button("Edit")).toBeAbsent();
       }),
     ),
   );

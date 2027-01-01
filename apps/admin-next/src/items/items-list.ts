@@ -11,7 +11,7 @@ import { SelectField } from "@runeprofile/ui/select-field";
 
 import { Loaded } from "../components/loaded.ts";
 import { SearchField } from "../components/search-field.ts";
-import { select, selectAll } from "../components/selection.ts";
+import { select, selectAll, shownOf } from "../components/selection.ts";
 import { AppRoute, ItemOrder, PlayerRoute } from "../routes.ts";
 import { ItemId } from "./items-api.ts";
 import { ItemsTable } from "./items-table.ts";
@@ -89,11 +89,15 @@ export const ItemsList = Html.component({
         return selectAll(ids, $.model);
     }
   },
-  view: (h, { selected }) => {
+  view: (h, model) => {
     const { accountId, route } = h.props;
     const { params, search } = route;
     return Loaded(h, h.queries.items, (all, isLoading) => {
       const { items, total } = shownItems(all, search);
+      const selected = shownOf(
+        model.selected,
+        items.map(({ id }) => id),
+      );
       const quantity = Array.reduce(all, 0, (sum, one) => sum + one.quantity);
       return h.div
         .key("list")

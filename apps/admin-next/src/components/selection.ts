@@ -5,13 +5,23 @@ interface Selection<Id> {
   readonly last: Id | null;
 }
 
+/**
+ * Of what is selected, what is still in the list. The rest can't be seen
+ * anymore, so nothing may happen to it.
+ */
+export const shownOf = <Id>(
+  selected: ReadonlyArray<Id>,
+  ids: ReadonlyArray<Id>,
+): ReadonlyArray<Id> => Array.intersection(selected, ids);
+
 /** With shift, everything between this row and the one before it joins in. */
 export const select = <Id>(
   ids: ReadonlyArray<Id>,
-  { last, selected }: Selection<Id>,
+  { last, selected: before }: Selection<Id>,
   id: Id,
   withShift: boolean,
 ): Selection<Id> => {
+  const selected = shownOf(before, ids);
   const from = last === null ? -1 : ids.indexOf(last);
   const to = ids.indexOf(id);
   if (withShift && from >= 0) {
@@ -30,6 +40,6 @@ export const selectAll = <Id>(
   ids: ReadonlyArray<Id>,
   { selected }: Selection<Id>,
 ): Selection<Id> => ({
-  selected: selected.length === ids.length ? [] : ids,
+  selected: shownOf(selected, ids).length === ids.length ? [] : ids,
   last: null,
 });

@@ -2,7 +2,7 @@ import { Array, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { select, selectAll } from "../components/selection.ts";
+import { select, selectAll, shownOf } from "../components/selection.ts";
 import { ItemId } from "../items/items-api.ts";
 import {
   DismissButton,
@@ -50,11 +50,15 @@ export const DiscrepancyPanel = Html.component({
         return $.emit(Events.Handled({ key: keyOf($.props.discrepancy) }));
     }
   },
-  view: (h, { selected }) => {
+  view: (h, model) => {
     const { discrepancy } = h.props;
     const { accountId, detectedAt, falseActivities, items, username } =
       discrepancy;
     const seen = { accountId, detectedAt, username };
+    const selected = shownOf(
+      model.selected,
+      items.map(({ itemId }) => itemId),
+    );
     const reason = needsALook(discrepancy);
     return h.div.class("flex flex-col gap-4").children(
       h.p
