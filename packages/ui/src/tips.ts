@@ -53,8 +53,9 @@ const WatchOutside = Mount.makeStream(
  * own id, and draw what belongs to `shownId` in a single `Tip`. With
  * `closeOnClick: false` a click shows it too, for fingers, which can't hover.
  *
- * A link already does something else, unless it has `opensOnTap`: a finger then
- * gets the tip first. So while `isTapped`, draw where the link goes in the tip.
+ * A link or button that already does something else can have `opensOnTap`: a
+ * finger then gets the tip first. So while `isTapped`, draw a way to do that in
+ * the tip, and let the button itself do nothing when the click is a touch.
  */
 export const Tips = Html.component({
   name: "Tips",
@@ -103,7 +104,7 @@ export const Tips = Html.component({
         trigger: p.part(trigger, (b) => {
           const isButton = b.tag === "button";
           const showsOnClick = isButton && closeOnClick === false;
-          return showsOnClick || (!isButton && opensOnTap)
+          return showsOnClick || opensOnTap
             ? b.forward((element) => {
                 const { id = null } = element.elementAttrs;
                 return element.on(
