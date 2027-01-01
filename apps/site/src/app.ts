@@ -7,6 +7,7 @@ import { GetItemAtlas } from "./api/item-atlas.ts";
 import { SiteClient } from "./api/site-client.ts";
 import { brokenPage, page } from "./browser/page.ts";
 import { GetClan, GetClanMoments, ListClanActivities } from "./clan/queries.ts";
+import { GetCompetition } from "./competition/queries.ts";
 import {
   GetGroup,
   GetGroupActivities,
@@ -68,6 +69,21 @@ const CustomizeClanPage = page("CustomizeClanPage", () =>
     (module) => module.CustomizeClanPage,
   ),
 );
+const CompetitionPage = page("CompetitionPage", () =>
+  import("./competition/competition-page.ts").then(
+    (module) => module.CompetitionPage,
+  ),
+);
+const ManageCompetitionsPage = page("ManageCompetitionsPage", () =>
+  import("./competition/manage-competitions-page.ts").then(
+    (module) => module.ManageCompetitionsPage,
+  ),
+);
+const ManageCompetitionPage = page("ManageCompetitionPage", () =>
+  import("./competition/manage-competition-page.ts").then(
+    (module) => module.ManageCompetitionPage,
+  ),
+);
 const NotFoundPage = page("NotFoundPage", () =>
   import("./layout/not-found-page.ts").then((module) => module.NotFoundPage),
 );
@@ -89,6 +105,7 @@ const pageQueries = Layer.mergeAll(
   GetClan.layer,
   GetClanMoments.layer,
   ListClanActivities.layer,
+  GetCompetition.layer,
   SearchPlayers.layer,
   SearchClansAndGroups.layer,
   ListSupportingClans.layer,
@@ -138,6 +155,11 @@ export const App = Html.component({
         Privacy: () => [Router.page(PrivacyPage)],
         Customize: () => [Router.page(CustomizePage)],
         CustomizeClan: () => [Router.page(CustomizeClanPage)],
+        ManageCompetitions: () => [Router.page(ManageCompetitionsPage)],
+        ManageCompetition: (route) => [
+          Router.page(ManageCompetitionPage, { route }),
+        ],
+        Competition: (route) => [Router.page(CompetitionPage, { route })],
         SearchPlayers: (route) => [Router.page(SearchPage, { route })],
         SearchClans: (route) => [Router.page(SearchPage, { route })],
         SearchGroups: (route) => [Router.page(SearchPage, { route })],
@@ -199,6 +221,23 @@ export const App = Html.component({
             CustomizeClanPage(h, {
               key: "customize-clan",
               fallback: fallbackOf(CustomizeClanPage),
+            }),
+          ManageCompetitions: () =>
+            ManageCompetitionsPage(h, {
+              key: "manage-competitions",
+              fallback: fallbackOf(ManageCompetitionsPage),
+            }),
+          ManageCompetition: (route) =>
+            ManageCompetitionPage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+              fallback: fallbackOf(ManageCompetitionPage),
+            }),
+          Competition: (route) =>
+            CompetitionPage(h, {
+              key: AppRoute.printPath(route),
+              props: { route },
+              fallback: fallbackOf(CompetitionPage),
             }),
           SearchPlayers: search,
           SearchClans: search,

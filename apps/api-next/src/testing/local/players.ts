@@ -21,6 +21,7 @@ import { Activities } from "../../activities/activities.ts";
 import { reportOf } from "../../syncs/report.ts";
 import { Syncs } from "../../syncs/syncs.ts";
 import { asRequest } from "../request.ts";
+import { makeUpCompetitions } from "./competitions.ts";
 
 interface Player {
   readonly username: string;
@@ -360,6 +361,13 @@ export const makeUpPlayers = Effect.gen(function* () {
     insert into clan_pages (account_id, clan_name, status)
     select id, clan_name, 'approved' from owners
   `;
+  yield* makeUpCompetitions({
+    name: CLAN,
+    ownerId: example,
+    members: PLAYERS.flatMap(({ username, clan }) =>
+      clan ? [{ id: idOf(username), username }] : [],
+    ),
+  });
   // The numbers on the front page are estimates of Postgres.
   yield* sql`analyze`;
 });

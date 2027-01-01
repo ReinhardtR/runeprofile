@@ -7,6 +7,8 @@ import { ChoiceRow } from "@runeprofile/ui/choice-row";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { tabClass, tabCountClass, tabsClass } from "@runeprofile/ui/tabs";
 
+import { ClanCompetitions } from "../competition/clan-competitions.ts";
+import { ListCompetitions } from "../competition/queries.ts";
 import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
@@ -71,6 +73,9 @@ const Choices = (
               "Members ",
               h.span.class(tabCountClass).children(`${options.total}`),
             ),
+          Tab(h, tab === "competitions")
+            .on("click", Message.Picked({ tab: "competitions" }))
+            .children("Competitions"),
         ),
       !tab &&
         ChoiceRow(h, {
@@ -165,14 +170,22 @@ export const ClanPage = Html.component({
             ? Choices(h, { search, total: loaded.total })
             : Skeleton(h).class("mt-8 mb-5 h-control w-48"),
           // The feed doesn't wait for the clan, so a link to it loads both.
-          search.tab === "members"
-            ? loaded
-              ? Members(h, { props: { name } })
-              : Skeleton(h).class("h-64 w-full")
-            : Feed(h, { props: { name, filter: search.activity } }),
+          search.tab === "competitions"
+            ? ClanCompetitions(h, { props: { name } })
+            : search.tab === "members"
+              ? loaded
+                ? Members(h, { props: { name } })
+                : Skeleton(h).class("h-64 w-full")
+              : Feed(h, { props: { name, filter: search.activity } }),
         ),
         Footer(h),
       );
     },
   })
-  .pipe(Component.provide([GetClanMembers.layer, playerModels]));
+  .pipe(
+    Component.provide([
+      GetClanMembers.layer,
+      ListCompetitions.layer,
+      playerModels,
+    ]),
+  );

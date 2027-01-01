@@ -26,6 +26,8 @@ export const NotFound = <M, R = never>(
     /** What the one who came here was looking for. */
     readonly kind?: "profile" | "clan" | "group";
     readonly name?: string;
+    /** For what has no name to look for. */
+    readonly title?: string;
     readonly search: {
       readonly label: string;
       /** The page that searches. */
@@ -34,7 +36,7 @@ export const NotFound = <M, R = never>(
     readonly hints?: View.Input<M, R>;
   },
 ) => {
-  const { kind, search, hints } = options;
+  const { kind, title = "Page not found", search, hints } = options;
   const name = options.name?.trim() ?? "";
   return markStatus(h, 404).children(
     Header(h, {}),
@@ -45,9 +47,7 @@ export const NotFound = <M, R = never>(
           .children(
             h.h1
               .class("text-page text-mark [overflow-wrap:anywhere]")
-              .children(
-                kind ? `No ${kind} called ${name || "that"}` : "Page not found",
-              ),
+              .children(kind ? `No ${kind} called ${name || "that"}` : title),
             kind &&
               h.p
                 .class("text-muted-foreground")
