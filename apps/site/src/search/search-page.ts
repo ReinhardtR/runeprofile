@@ -1,7 +1,7 @@
 import { Schema, Struct } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Head, Router, UiSchema } from "effect/ui";
-import { Html, HtmlHead } from "effect/ui/html";
+import { Html, HtmlCommand, HtmlHead } from "effect/ui/html";
 import { Autocomplete } from "effect/ui/kit";
 
 import { MOST_FOUND } from "@runeprofile/contract/site/search";
@@ -29,6 +29,7 @@ import {
   SearchPlayers,
 } from "./queries.ts";
 import { type Row, clanRow, groupRow, playerRow } from "./rows.ts";
+import { searchShortcut } from "./shortcut.ts";
 
 const TABS = {
   SearchPlayers: {
@@ -62,10 +63,13 @@ type Tag = keyof typeof TABS;
 const Message = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
   PressedEnter: { to: AppRoute },
+  PressedShortcut: {},
   RequestedMore: {},
   AskedAgain: {},
 });
 type Message = typeof Message.Type;
+
+const Field = Html.ref("Field", "input");
 
 const TryAgain = tryAgainFor(SearchPlayers, SearchClansAndGroups);
 
@@ -122,9 +126,12 @@ export const SearchPage = Html.component({
       ),
     PressedEnter: ($, { to }) =>
       $.run(Router.push(AppRoute, to).pipe(Command.asNoop)),
+    PressedShortcut: ($) =>
+      $.run(HtmlCommand.Focus.make({ ref: Field }).pipe(Command.asNoop)),
     RequestedMore: ($) => $.loadMore("clans"),
     AskedAgain: ($) => $.reset("clans"),
   },
+  subscriptions: () => [searchShortcut(Message.PressedShortcut())],
   head: ({ props: { route } }) =>
     route._tag === "SearchClans" && route.search.q === undefined
       ? sharedHead({
@@ -230,6 +237,7 @@ export const SearchPage = Html.component({
                         ? ""
                         : undefined,
                   })
+                  .ref(Field)
                   .class(searchInputClass)
                   .onMount(TakeCursor()),
                 isSearching:

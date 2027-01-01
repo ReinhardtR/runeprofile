@@ -87,7 +87,7 @@ Look at a picture of what you changed. Tests missed a profile 150 px too tall, a
 | what a rule gives                               | a test of the function                              | `clan/day-entries.test.ts`    |
 | what messages do to the state                   | `Story`, and `Story.explore` when the order matters | `progress/orders.test.ts`     |
 | what is shown for these props                   | `HtmlScene`                                         | `clan/spotlight.test.ts`      |
-| what clicks, keys and answers of the API do     | `HtmlPlay`                                          | `search/search.test.ts`       |
+| what clicks, keys and answers of the API do     | `HtmlPlay`                                          | `search/search-page.test.ts`  |
 | that it goes well in an odd state               | a case, nothing more                                | `clan/feed.cases.ts`          |
 | that a page works with and without the server   | an entry in `PAGES`, types ask for it               | `testing/every-route.test.ts` |
 | real focus, or taking over what the server sent | `HtmlPlay` with `// @vitest-environment happy-dom`  | `browser/early-press.test.ts` |

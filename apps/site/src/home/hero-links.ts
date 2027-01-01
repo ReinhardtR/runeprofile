@@ -8,14 +8,10 @@ import { PATREON_URL, newTab } from "../components/external-links.ts";
 import { BotIcon, PatreonIcon } from "../components/icons.ts";
 import { AppRoute } from "../routes.ts";
 
-/** The four main ways on from the front page. The first opens the search. */
-export const HeroLinks = <M>(
-  h: Html.H<M>,
-  options: { readonly onSearch: M },
-) => [
-  h.button
-    .attr("type", "button")
-    .on("click", options.onSearch)
+/** The four main ways on from the front page. */
+export const HeroLinks = <M>(h: Html.H<M>) => [
+  h.a
+    .attr("href", AppRoute.SearchPlayers.href())
     .class(buttonClass({ variant: "primary" }))
     .children(SearchIcon(h).class("size-4"), "Search profiles"),
   h.a

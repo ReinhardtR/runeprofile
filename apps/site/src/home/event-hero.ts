@@ -32,10 +32,9 @@ export const EventHero = <M>(
   options: {
     readonly event: FrontpageEvent;
     readonly metrics: MetricsResult;
-    readonly onSearch: M;
   },
 ) => {
-  const { event, metrics, onSearch } = options;
+  const { event, metrics } = options;
   const { launchesAt } = event;
   return h.div.class("flex flex-1 flex-col").children(
     // The art runs from edge to edge, behind everything.
@@ -74,7 +73,7 @@ export const EventHero = <M>(
                   HeroText(h).class("mb-3"),
                   h.div
                     .class("flex flex-row flex-wrap items-center gap-2")
-                    .children(HeroLinks(h, { onSearch })),
+                    .children(HeroLinks(h)),
                 ),
             ),
         ),

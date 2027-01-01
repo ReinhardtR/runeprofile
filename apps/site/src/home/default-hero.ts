@@ -50,7 +50,6 @@ export const DefaultHero = <M>(
   h: Html.H<M>,
   options: {
     readonly metrics: MetricsResult;
-    readonly onSearch: M;
     readonly onScroll: M;
   },
 ) =>
@@ -61,9 +60,7 @@ export const DefaultHero = <M>(
       )
       .children(
         Title(h),
-        h.div
-          .class("flex flex-col gap-2 sm:flex-row")
-          .children(HeroLinks(h, { onSearch: options.onSearch })),
+        h.div.class("flex flex-col gap-2 sm:flex-row").children(HeroLinks(h)),
       ),
     h.div
       .class("absolute inset-0 z-20 bg-primary/90")

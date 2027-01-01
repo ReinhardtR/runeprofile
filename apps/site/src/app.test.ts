@@ -49,17 +49,19 @@ layer(appAt("/Example"), { buildPerTest: true })("a profile", (it) => {
 });
 
 layer(appAt("/Example"), { buildPerTest: true })("Ctrl+K", (it) => {
-  it.effect("opens the search, and closes it while typing in it", () =>
+  it.effect("opens the page to search on, once", () =>
     Effect.gen(function* () {
+      const router = yield* Router.Router;
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
-      const search = HtmlLocator.role("dialog", {
-        name: "Search for a player",
-      });
+      const field = HtmlLocator.role("combobox");
       yield* play.press("k", { ctrl: true });
-      yield* play.expect(search).toExist();
+      yield* play.expect(field).toExist();
+      assert.strictEqual(router.location().url, "/search/players");
 
-      yield* play.press("k", { ctrl: true, editable: true, modal: true });
-      yield* play.expect(search).toBeAbsent();
+      yield* play.press("k", { ctrl: true });
+      assert.strictEqual(router.location().url, "/search/players");
+      yield* router.back;
+      yield* play.expect(tab("Quests")).toExist();
     }),
   );
 });

@@ -9,7 +9,6 @@ import { inputClass } from "@runeprofile/ui/input";
 import { DISCORD_INVITE_URL, newTab } from "../components/external-links.ts";
 import { BotIcon, DiscordIcon } from "../components/icons.ts";
 import { AppRoute } from "../routes.ts";
-import { PlayerSearch, PlayerSearchMessage } from "../search/player-search.ts";
 import { containerClass } from "./container.ts";
 import { Logo } from "./logo.ts";
 
@@ -17,7 +16,6 @@ const TOP_HEIGHT = 20;
 
 const Message = UiSchema.TaggedEnum({
   Scrolled: { isAtTop: Schema.Boolean },
-  PressedSearch: {},
 });
 
 const WatchScroll = Mount.makeStream("WatchScroll", {}, () =>
@@ -41,14 +39,11 @@ export const Header = Html.component({
   }),
   model: Schema.Struct({ isAtTop: Schema.Boolean }),
   message: Message,
-  reads: { search: PlayerSearch },
   restore: false,
 }).make({
   init: () => ({ isAtTop: true }),
   update: {
     Scrolled: (_, { isAtTop }) => ({ isAtTop }),
-    PressedSearch: ($) =>
-      $.send(PlayerSearch, PlayerSearchMessage.OpenedSearch()),
   },
   view: (h, { isAtTop }) =>
     h.header
@@ -72,9 +67,8 @@ export const Header = Html.component({
             .class("flex min-w-0 flex-1 items-center justify-end md:flex-none")
             .children(
               h.props.hasSearch !== false &&
-                h.button
-                  .attr("type", "button")
-                  .on("click", Message.PressedSearch())
+                h.a
+                  .attr("href", AppRoute.SearchPlayers.href())
                   .class(
                     inputClass,
                     "mr-2 flex items-center gap-2 text-muted-foreground md:w-62",

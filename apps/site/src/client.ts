@@ -3,11 +3,10 @@ import { FetchHttpClient } from "effect/http";
 import { Router } from "effect/ui";
 import { BrowserRouter, HtmlHydrate } from "effect/ui/html";
 
-import { App } from "./app.ts";
+import { App, preloadSearch } from "./app.ts";
 import { browserStore } from "./browser/storage.ts";
 import { ErrorPage } from "./layout/error-page.ts";
 import { AppRoute } from "./routes.ts";
-import { preloadSearch } from "./search/search-launcher.ts";
 
 const element = (id: string) =>
   Effect.fromNullishOr(document.getElementById(id));
