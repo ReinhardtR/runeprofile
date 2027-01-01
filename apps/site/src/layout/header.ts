@@ -37,6 +37,7 @@ export const Header = Html.component({
   props: Schema.Struct({
     /** The page to search on has a field of its own. */
     hasSearch: Schema.optional(Schema.Boolean),
+    isClans: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({ isAtTop: Schema.Boolean }),
   message: Message,
@@ -61,8 +62,14 @@ export const Header = Html.component({
         h.div.class(containerClass, "flex h-16 items-center gap-2").children(
           Logo(h, { isShortOnPhones: true }),
           h.a
-            .attr("href", AppRoute.SearchClans.href())
-            .class(buttonClass({ variant: "ghost" }), "md:mr-auto md:ml-4")
+            .attrs({
+              href: AppRoute.SearchClans.href(),
+              "aria-current": h.props.isClans ? "page" : undefined,
+            })
+            .class(
+              buttonClass({ variant: "ghost" }),
+              "aria-[current=page]:text-foreground md:mr-auto md:ml-4",
+            )
             .children("Clans"),
           h.div
             .class("flex min-w-0 flex-1 items-center justify-end md:flex-none")

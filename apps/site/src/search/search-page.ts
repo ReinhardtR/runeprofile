@@ -1,5 +1,4 @@
 import { Schema, Struct } from "effect";
-import { AsyncResult } from "effect/reactivity";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlHead } from "effect/ui/html";
 import { Autocomplete } from "effect/ui/kit";
@@ -18,14 +17,14 @@ import { sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
 import { AppRoute, SearchRoute } from "../routes.ts";
 import { ClanDirectory } from "./clan-directory.ts";
-import { type Found, countOf, foundIn } from "./found.ts";
+import { countOf } from "./found.ts";
 import {
   ListClans,
   ListSupportingClans,
   SearchClansAndGroups,
   SearchPlayers,
 } from "./queries.ts";
-import { type Row, clanRow, groupRow, playerRow } from "./rows.ts";
+import { type Search, opensWithEnter, resultsOf, typedIn } from "./results.ts";
 import { searchShortcut } from "./shortcut.ts";
 
 const TABS = {
@@ -55,12 +54,13 @@ const TABS = {
   },
 };
 
-type Tag = keyof typeof TABS;
-
 const Message = UiSchema.TaggedEnum({
   Typed: { text: Schema.String },
-  PressedEnter: { to: AppRoute },
-  PressedShortcut: {},
+  ChangedTab: {},
+  Answered: {},
+  PressedEnter: { highlighted: Schema.NullOr(Schema.String) },
+  WantedCursor: {},
+  PickedSupportersPage: { page: Schema.Finite },
   RequestedMore: {},
   AskedAgain: {},
 });
@@ -70,14 +70,6 @@ const Field = Html.ref("Field", "input");
 
 const TryAgain = tryAgainFor(SearchPlayers, SearchClansAndGroups);
 
-const typedIn = ({ search }: typeof SearchRoute.Type) =>
-  (search.q ?? "").trim();
-
-const rowsOf = <A>(
-  found: Found<A>,
-  row: (item: A) => Row<Message>,
-): Found<Row<Message>> => (typeof found === "string" ? found : found.map(row));
-
 const queryOf = ({ route }: { readonly route: typeof SearchRoute.Type }) => {
   const q = typedIn(route);
   return q === "" ? undefined : { query: { q } };
@@ -86,22 +78,51 @@ const queryOf = ({ route }: { readonly route: typeof SearchRoute.Type }) => {
 const isBrowsing = (route: typeof SearchRoute.Type) =>
   route._tag === "SearchClans" && typedIn(route) === "";
 
+const Model = Schema.Struct({
+  /** It takes a moment until this is in the address too. */
+  typed: Schema.NullOr(Schema.String),
+  /** Enter was pressed before the answer was there. */
+  opensFirst: Schema.Boolean,
+  /** Came from another page, and not from another tab. */
+  isNew: Schema.Boolean,
+  supportersPage: Schema.Finite,
+});
+
+const initial: typeof Model.Type = {
+  typed: null,
+  opensFirst: false,
+  isNew: true,
+  supportersPage: 1,
+};
+
+const isInAddress = ($: {
+  readonly model: typeof Model.Type;
+  readonly props: Search["props"];
+}) => $.model.typed === null || $.model.typed.trim() === typedIn($.props.route);
+
+const goTo = (to: AppRoute) => Router.push(AppRoute, to).pipe(Command.asNoop);
+
+const onChange = () => Message.Answered();
+
 /** The one place to look for someone, or for a clan or a group. */
 export const SearchPage = Html.component({
   name: "SearchPage",
   props: Schema.Struct({ route: SearchRoute }),
-  model: Schema.Null,
+  model: Model,
   message: Message,
+  restore: ({ supportersPage }) => ({ ...initial, supportersPage }),
   queries: {
     players: {
       query: SearchPlayers,
       debounce: "300 millis",
       args: ({ props }) => queryOf(props),
+      onChange,
     },
     clansAndGroups: {
       query: SearchClansAndGroups,
       debounce: "300 millis",
       args: ({ props }) => queryOf(props),
+      onChange,
     },
     supporting: {
       query: ListSupportingClans,
@@ -113,22 +134,38 @@ export const SearchPage = Html.component({
     },
   },
 }).make({
-  init: () => null,
+  init: () => initial,
+  onPropsChange: ({ route }, previous) =>
+    route._tag === previous.route._tag ? undefined : Message.ChangedTab(),
   update: {
     Typed: ($, { text }) =>
-      $.run(
+      $.evolve({ typed: text, opensFirst: false }).run(
         Router.patchSearch(AppRoute, $.props.route, {
           q: text || undefined,
         }).pipe(Command.asNoop),
       ),
-    PressedEnter: ($, { to }) =>
-      $.run(Router.push(AppRoute, to).pipe(Command.asNoop)),
-    PressedShortcut: ($) =>
+    ChangedTab: ($) =>
+      $.evolve({ typed: null, opensFirst: false, isNew: false }),
+    PressedEnter: ($, { highlighted }) => {
+      const to = isInAddress($) ? opensWithEnter($, highlighted) : undefined;
+      return to
+        ? $.run(goTo(to))
+        : $.evolve({ opensFirst: !isInAddress($) || resultsOf($).isSearching });
+    },
+    Answered: ($) => {
+      if (!$.model.opensFirst || !isInAddress($)) return $.model;
+      const { isSearching, rows } = resultsOf($);
+      if (isSearching) return $.model;
+      const done = $.evolve({ opensFirst: false });
+      return rows[0] ? done.run(goTo(rows[0].to)) : done;
+    },
+    WantedCursor: ($) =>
       $.run(HtmlCommand.Focus.make({ ref: Field }).pipe(Command.asNoop)),
+    PickedSupportersPage: ($, { page }) => $.evolve({ supportersPage: page }),
     RequestedMore: ($) => $.loadMore("clans"),
     AskedAgain: ($) => $.reset("clans"),
   },
-  subscriptions: () => [searchShortcut(Message.PressedShortcut())],
+  subscriptions: () => [searchShortcut(Message.WantedCursor())],
   head: ({ props: { route } }) =>
     route._tag === "SearchClans" && route.search.q === undefined
       ? sharedHead({
@@ -143,43 +180,20 @@ export const SearchPage = Html.component({
           ),
           HtmlHead.meta({ name: "robots", content: "noindex" }),
         ],
-  view: (h) => {
+  view: (h, { isNew, supportersPage }) => {
     const { route } = h.props;
     const { players, clansAndGroups, supporting, clans } = h.queries;
     const text = route.search.q ?? "";
     const typed = typedIn(route);
     const tab = TABS[route._tag];
 
-    const found: Record<Tag, Found<Row<Message>>> = {
-      SearchPlayers: rowsOf(
-        foundIn(players, typed, ({ username, perks }) => ({
-          name: username,
-          isSupporter: perks !== null,
-        })),
-        (player) => playerRow(h, player),
-      ),
-      SearchClans: rowsOf(
-        foundIn(
-          AsyncResult.map(clansAndGroups, ({ clans }) => clans),
-          typed,
-          (clan) => clan,
-        ),
-        (clan) => clanRow(h, clan),
-      ),
-      SearchGroups: rowsOf(
-        foundIn(
-          AsyncResult.map(clansAndGroups, ({ groups }) => groups),
-          typed,
-          ({ name }) => ({ name, isSupporter: false }),
-        ),
-        (group) => groupRow(h, group),
-      ),
-    };
+    const { found, rows } = resultsOf(h);
     const shown = found[route._tag];
-    const rows = typed === "" || typeof shown === "string" ? [] : shown;
 
     return h.div.children(
-      Header(h, { props: { hasSearch: false } }),
+      Header(h, {
+        props: { hasSearch: false, isClans: route._tag === "SearchClans" },
+      }),
       h.main.class(containerClass, "min-h-svh pt-6 pb-16").children(
         h.h1.class("mb-5 text-page text-mark").children("Search"),
         Autocomplete(h, {
@@ -211,14 +225,13 @@ export const SearchPage = Html.component({
               SearchFrame(h, {
                 input: search
                   .input(
-                    h.input.on("keydown", ({ key, composing }) => {
-                      const picked = rows.find(
-                        ({ to }) => AppRoute.print(to) === search.highlighted,
-                      );
-                      return key === "Enter" && !composing && picked
-                        ? Message.PressedEnter({ to: picked.to })
-                        : undefined;
-                    }),
+                    h.input.on("keydown", ({ key, composing }) =>
+                      key === "Enter" && !composing
+                        ? Message.PressedEnter({
+                            highlighted: search.highlighted ?? null,
+                          })
+                        : undefined,
+                    ),
                   )
                   .attrs({
                     placeholder: tab.field,
@@ -227,7 +240,7 @@ export const SearchPage = Html.component({
                     // Not where there is something to look through, as it
                     // brings up the keyboard of a phone.
                     autofocus:
-                      text === "" && route._tag !== "SearchClans"
+                      isNew && text === "" && route._tag !== "SearchClans"
                         ? ""
                         : undefined,
                   })
@@ -240,6 +253,9 @@ export const SearchPage = Html.component({
               }),
               TabLinks(h, {
                 label: "What to search for",
+                // A finger would get a keyboard over what it came for.
+                onFollow: ({ pointerType }) =>
+                  pointerType === "touch" ? undefined : Message.WantedCursor(),
                 tabs: Struct.keys(TABS).map((tag) => ({
                   label: TABS[tag].label,
                   count: typed === "" ? undefined : countOf(found[tag]),
@@ -250,6 +266,9 @@ export const SearchPage = Html.component({
               isBrowsing(route) &&
                 ClanDirectory(h, {
                   supporting,
+                  supportersPage,
+                  onSupportersPage: (page) =>
+                    Message.PickedSupportersPage({ page }),
                   clans,
                   onMore: Message.RequestedMore(),
                   onTryAgain: Message.AskedAgain(),
@@ -289,7 +308,7 @@ export const SearchPage = Html.component({
                         h.a
                           .attrs({ href: AppRoute.print(to), tabindex: "-1" })
                           .class("flex min-h-12 items-center gap-3 px-2 py-1.5")
-                          .children(draw()),
+                          .children(draw(h)),
                       ),
                   ),
                 ),
