@@ -290,7 +290,9 @@ const Title = <M>(
         h.div
           .class("min-w-0")
           .children(
-            h[heading].class("text-page text-mark").children(name),
+            h[heading]
+              .class("text-page text-mark [overflow-wrap:anywhere]")
+              .children(name),
             total === undefined
               ? Skeleton(h).class("h-5 w-20")
               : h.p

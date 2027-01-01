@@ -32,7 +32,7 @@ export const Username = <M>(
   options: { readonly entry: Entry; readonly class: string },
 ) => {
   const { username, accountType, perks } = options.entry;
-  return h.span.class("flex min-w-0 flex-row items-center gap-x-2").children(
+  return h.span.class("flex max-w-full min-w-0 items-center gap-x-2").children(
     GameIcon(h, {
       src: accountTypeIcon(accountType.key),
       alt: accountType.name,
