@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 import {
+  LOOKS_LEFT,
   type RenderOptions,
   encodePng,
   parseModel,
@@ -256,7 +257,7 @@ it("doesn't draw a part from behind", async () => {
   expect((await draw(glb, { yaw: 0 })).boxOf(RED).pixels).toBe(0);
 });
 
-it("isn't mirrored, and looks to the right with less yaw", async () => {
+it("isn't mirrored, and looks to the left in our pictures", async () => {
   const glb = makeGlb([
     plate([-50, 0], [0, 100], 0, { color: [1, 0, 0] }),
     plate([0, 50], [0, 100], 0, { color: [0, 1, 0] }),
@@ -264,8 +265,8 @@ it("isn't mirrored, and looks to the right with less yaw", async () => {
   ]);
   const { at, boxOf } = await draw(glb);
   expect([at(0.2, 0.5), at(0.8, 0.5)]).toEqual([RED, GREEN]);
-  const turned = await draw(glb, { yaw: 2.49 });
-  expect(turned.boxOf(BLUE).left).toBeGreaterThan(boxOf(BLUE).right);
+  const turned = await draw(glb, { yaw: LOOKS_LEFT });
+  expect(turned.boxOf(BLUE).right).toBeLessThan(boxOf(BLUE).left);
 });
 
 it("blends what is see-through over all that is behind it", async () => {

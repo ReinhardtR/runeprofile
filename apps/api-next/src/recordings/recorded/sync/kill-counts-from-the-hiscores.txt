@@ -21,7 +21,7 @@ POST https://discord.com/api/v10/channels/closed-channel/messages (Bot discord-t
   "attachments": [{"description": "Carol hit a KC milestone", "filename": "activity-0.png", "id": 0}]
   "embeds": [{"color": 855308, "image": {"url": "attachment://activity-0.png"}}]
 }
-files[0] image/png <4750 bytes, 5f7c5f88d776>
+files[0] image/png <4136 bytes, 692b7778ae93>
 POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
   "allowed_mentions": {"parse": []}
   "embeds": [
