@@ -9,6 +9,7 @@ import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import { AccountIdText } from "../components/account-id.ts";
 import { CopyName } from "../components/copy-name.ts";
+import { DECISIONS } from "../components/decisions.ts";
 import { HiscoresLink } from "../components/hiscores-link.ts";
 import { Person } from "../components/person.ts";
 import type { RefusedProfile } from "./bans-api.ts";
@@ -54,12 +55,15 @@ export const RefusedView = <M>(h: Html.H<M>, profile: RefusedProfile) => {
         ],
       ]),
     ),
-    h.div.class("flex flex-wrap items-center gap-2").children(
-      RefusedActions(h, {
-        key: `actions ${accountId}`,
-        props: { accountId, username, isAllowed },
-      }),
-      h.span.class("ml-auto").children(HiscoresLink(h, username)),
-    ),
+    h.div
+      .class("flex flex-wrap items-center gap-2")
+      .attr(DECISIONS, "")
+      .children(
+        RefusedActions(h, {
+          key: `actions ${accountId}`,
+          props: { accountId, username, isAllowed },
+        }),
+        h.span.class("ml-auto").children(HiscoresLink(h, username)),
+      ),
   );
 };

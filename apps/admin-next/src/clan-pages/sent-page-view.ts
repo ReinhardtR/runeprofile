@@ -10,6 +10,7 @@ import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import { knownAs } from "../accounts/known-as.ts";
+import { DECISIONS } from "../components/decisions.ts";
 import { Person } from "../components/person.ts";
 import { outside } from "../components/profile-link.ts";
 import { AppRoute } from "../routes.ts";
@@ -101,16 +102,19 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
         variant: "warning",
         children: notices.map((notice) => h.p.key(notice).children(notice)),
       }).key("notices"),
-    h.div.class("flex flex-wrap items-center gap-2").children(
-      (status === "pending" || status === "replaced") &&
-        ApproveButton(h, {
-          key: `approve ${accountId}`,
-          props: { ...seen, replaces },
-        }),
-      status === "blocked"
-        ? UnblockButton(h, { key: `unblock ${accountId}`, props: seen })
-        : BlockButton(h, { key: `block ${accountId}`, props: seen }),
-    ),
+    h.div
+      .class("flex flex-wrap items-center gap-2")
+      .attr(DECISIONS, "")
+      .children(
+        (status === "pending" || status === "replaced") &&
+          ApproveButton(h, {
+            key: `approve ${accountId}`,
+            props: { ...seen, replaces },
+          }),
+        status === "blocked"
+          ? UnblockButton(h, { key: `unblock ${accountId}`, props: seen })
+          : BlockButton(h, { key: `block ${accountId}`, props: seen }),
+      ),
   );
 };
 

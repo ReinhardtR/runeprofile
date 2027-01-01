@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { Router } from "effect/ui";
 import { HtmlHydrate, HtmlServer } from "effect/ui/html";
+import { vi } from "vitest";
 
 import { App } from "./app.ts";
 import { AppRoute } from "./routes.ts";
@@ -10,11 +11,16 @@ import { exampleApi, json } from "./testing/with-app.ts";
 
 const soon = Effect.sleep("60 millis");
 
-const press = (key: string, more: KeyboardEventInit = {}) =>
+const send = (
+  type: "keydown" | "keyup",
+  key: string,
+  more: KeyboardEventInit = {},
+) =>
   Effect.suspend(() => {
     (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", {
+      new KeyboardEvent(type, {
         key,
+        code: key,
         bubbles: true,
         cancelable: true,
         ...more,
@@ -22,6 +28,10 @@ const press = (key: string, more: KeyboardEventInit = {}) =>
     );
     return soon;
   });
+
+const press = (key: string, more?: KeyboardEventInit) =>
+  send("keydown", key, more);
+const release = (key: string) => send("keyup", key);
 
 const focused = () => document.activeElement?.textContent ?? "";
 const title = () => document.querySelector("#open-entry h2")?.textContent;
@@ -61,16 +71,37 @@ describe("without a mouse", () => {
         assert.include(focused(), "The Pax has a new page");
         assert.strictEqual(title(), "Is this fine for The Pax?");
         yield* press("Enter");
-        assert.strictEqual(
-          document.activeElement?.closest("section")?.id,
-          "open-entry",
-        );
+        yield* press("Enter", { repeat: true });
+        assert.include(focused(), "The Pax has a new page");
+        yield* release("Enter");
+        assert.strictEqual(focused(), "Approve");
         yield* press("Escape");
         assert.include(focused(), "The Pax has a new page");
         yield* press("ArrowUp");
         assert.strictEqual(focused(), first);
       }),
     ),
+  );
+
+  it.live("goes to the answers of every question", () =>
+    Effect.gen(function* () {
+      for (const [show, answer] of [
+        ["names", "Give it to Ex Iron"],
+        ["refused", "Let in"],
+        ["items", "Use the game's items"],
+      ] as const) {
+        yield* inBrowser(
+          `/?show=${show}`,
+          Effect.gen(function* () {
+            yield* press("ArrowDown");
+            yield* soon;
+            yield* press("Enter");
+            yield* release("Enter");
+            assert.strictEqual(focused(), answer);
+          }),
+        );
+      }
+    }),
   );
 
   it.live("goes over the rows of a player, in the same column", () =>
@@ -152,3 +183,26 @@ describe("without a mouse", () => {
     ),
   );
 });
+
+it.live("shows what a tap opens, as that can be below the list", () =>
+  Effect.gen(function* () {
+    const shown = new Array<string>();
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element,
+    ) {
+      shown.push(this.id);
+    });
+    yield* inBrowser(
+      "/",
+      Effect.gen(function* () {
+        yield* press("ArrowDown");
+        assert.deepStrictEqual(shown, []);
+        document
+          .querySelector<HTMLElement>("li[data-row]:nth-child(2) button")
+          ?.click();
+        yield* soon;
+        assert.deepStrictEqual(shown, ["open-entry"]);
+      }),
+    );
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.restoreAllMocks()))),
+);

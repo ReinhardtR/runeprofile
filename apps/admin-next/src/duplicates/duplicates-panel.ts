@@ -8,6 +8,7 @@ import { Nothing } from "@runeprofile/ui/nothing";
 
 import { ActivitiesTable } from "../activities/activities-table.ts";
 import { RemoveActivitiesButton } from "../activities/remove-button.ts";
+import { DECISIONS } from "../components/decisions.ts";
 import { Loaded } from "../components/loaded.ts";
 import { select, selectAll, shownOf } from "../components/selection.ts";
 import { DoubleSearch, DoubleSearchMessage } from "./double-search.ts";
@@ -105,18 +106,21 @@ export const DuplicatesPanel = Html.component({
                 .children(
                   `This player ${sign}. A private server gives that at once, so check the levels of 99 before you delete anything.`,
                 ),
-            h.div.class("flex items-center gap-2").children(
-              Array.isReadonlyArrayNonEmpty(selected)
-                ? RemoveActivitiesButton(h, {
-                    key: "delete",
-                    props: { accountId, activityIds: selected },
-                    onEmit: { Done: () => Message.Deleted() },
-                  })
-                : h.span
-                    .key("none")
-                    .class("text-muted-foreground")
-                    .children("Select what to delete."),
-            ),
+            h.div
+              .class("flex items-center gap-2")
+              .attr(DECISIONS, "")
+              .children(
+                Array.isReadonlyArrayNonEmpty(selected)
+                  ? RemoveActivitiesButton(h, {
+                      key: "delete",
+                      props: { accountId, activityIds: selected },
+                      onEmit: { Done: () => Message.Deleted() },
+                    })
+                  : h.span
+                      .key("none")
+                      .class("text-muted-foreground")
+                      .children("Select what to delete."),
+              ),
             ActivitiesTable(h, {
               activities,
               marked,

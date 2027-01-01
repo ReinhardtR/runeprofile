@@ -11,6 +11,7 @@ import { Tag, type TagColor } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import { CopyName } from "../components/copy-name.ts";
+import { DECISIONS } from "../components/decisions.ts";
 import { HiscoresLink } from "../components/hiscores-link.ts";
 import { problemOf } from "../components/loaded.ts";
 import { Person } from "../components/person.ts";
@@ -156,23 +157,26 @@ export const NameDecision = Html.component({
             factsOf("claimant", TimeAgo(h, updatedAt)),
           ),
       ),
-      h.div.class("flex flex-wrap items-center gap-2").children(
-        GiveNameButton(h, {
-          key: "give",
-          props: {
-            ...props,
-            isDoubtful:
-              rightful === "holder" || found?.claimant.fit === "mismatch",
-          },
-          onEmit: { Done: () => Message.Given() },
-        }),
-        ClearNameButton(h, {
-          key: "clear",
-          props,
-          onEmit: { Done: () => undefined },
-        }),
-        h.span.class("ml-auto").children(HiscoresLink(h, name)),
-      ),
+      h.div
+        .class("flex flex-wrap items-center gap-2")
+        .attr(DECISIONS, "")
+        .children(
+          GiveNameButton(h, {
+            key: "give",
+            props: {
+              ...props,
+              isDoubtful:
+                rightful === "holder" || found?.claimant.fit === "mismatch",
+            },
+            onEmit: { Done: () => Message.Given() },
+          }),
+          ClearNameButton(h, {
+            key: "clear",
+            props,
+            onEmit: { Done: () => undefined },
+          }),
+          h.span.class("ml-auto").children(HiscoresLink(h, name)),
+        ),
     );
   },
 });

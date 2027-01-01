@@ -23,7 +23,7 @@ export const EntryList = <M>(
   options: {
     readonly entries: ReadonlyArray<Entry>;
     readonly open: Entry | undefined;
-    readonly onOpen: (id: string, place: number) => M;
+    readonly onOpen: (id: string, place: number, isClick: boolean) => M;
     /** Enter goes to what can be done with it. */
     readonly onEnter: () => M;
   },
@@ -43,12 +43,13 @@ export const EntryList = <M>(
               type: "button",
               "aria-current": id === options.open?.id ? "true" : undefined,
             })
-            .on("click", () => options.onOpen(id, place))
-            .on("focus", () => options.onOpen(id, place))
-            .on(
-              "keydown",
-              ({ key }) => (key === "Enter" ? options.onEnter() : undefined),
-              { preventDefault: true },
+            .on("click", () => options.onOpen(id, place, true))
+            .on("focus", () => options.onOpen(id, place, false))
+            // Once it is let go: a key that is held would press the next button.
+            .on("keyup", ({ key, pressedElsewhere }) =>
+              key === "Enter" && !pressedElsewhere
+                ? options.onEnter()
+                : undefined,
             )
             .children(
               EntryFace(h, entry),
