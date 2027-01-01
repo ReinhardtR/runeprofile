@@ -5,6 +5,7 @@ import { AccountId } from "@runeprofile/domain/account";
 import { PerksOfSupport } from "@runeprofile/domain/perks";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
+import { startsWith } from "../search/starts-with.ts";
 import { support } from "../supporters/supporters-sql.ts";
 
 const Channel = Schema.String;
@@ -37,10 +38,6 @@ const namesOf = Effect.map(Array.map(({ name }: typeof Name.Type) => name));
 
 const MAX_SUGGESTIONS = 10;
 
-/** In a name, "%" and "_" are nothing special. */
-const startsWith = (typed: string) =>
-  `${typed.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
-
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
@@ -63,8 +60,8 @@ export const make = Effect.gen(function* () {
       Result: Name,
       execute: (typed) => sql`
         select username as name from accounts
-        where lower(username) like ${startsWith(typed)} and ${isNotBanned(sql)}
-        order by lower(username)
+        where ${startsWith(sql, sql`username`, typed)} and ${isNotBanned(sql)}
+        order by lower(username) using ~<~
         limit ${MAX_SUGGESTIONS}
       `,
     }),
@@ -78,7 +75,7 @@ export const make = Effect.gen(function* () {
       Result: Name,
       execute: (typed) => sql`
         select distinct clan_name as name from accounts
-        where lower(clan_name) like ${startsWith(typed)}
+        where ${startsWith(sql, sql`clan_name`, typed)}
         order by clan_name
         limit ${MAX_SUGGESTIONS}
       `,

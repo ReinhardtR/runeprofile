@@ -340,6 +340,29 @@ describe("suggestions", () => {
     }).pipe(onOwnDatabase),
   );
 
+  it.effect("read no more players than they show", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`
+        insert into accounts (id, username, account_type)
+        select 'id' || n, chr(97 + n % 26) || n, 0 from generate_series(1, 2600) n
+      `;
+      yield* sql`analyze accounts`;
+      const { suggest } = yield* setUp;
+
+      const [players] = yield* sql.withTransaction(
+        Effect.gen(function* () {
+          assert.lengthOf((yield* suggest("rsn", "m", {})) ?? [], 10);
+          return yield* sql`
+            select (seq_tup_read + idx_tup_fetch)::int as read
+            from pg_stat_xact_user_tables where relname = 'accounts'
+          `;
+        }),
+      );
+      assert.deepStrictEqual(players, { read: 10 });
+    }).pipe(onOwnDatabase),
+  );
+
   it.effect("are values for the activity", () =>
     Effect.gen(function* () {
       const { suggest } = yield* setUp;
