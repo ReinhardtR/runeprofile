@@ -7,6 +7,7 @@ import type { CompetitionPlan } from "@runeprofile/contract/site/competitions";
 import { insert } from "@runeprofile/database/testing";
 import { MAX_OPEN, TIME_PROBLEMS } from "@runeprofile/domain/competitions";
 
+import { PER_MINUTE_KEY } from "../hiscores/checks-per-minute.ts";
 import {
   HOUR,
   applyRoster,
@@ -14,6 +15,7 @@ import {
   insertCompetitor,
   rankingOf,
 } from "../testing/competitions.ts";
+import { turnChecksOn } from "../testing/hiscore-checks.ts";
 import {
   accountIdOf,
   insertClan,
@@ -21,7 +23,7 @@ import {
   insertStaff,
 } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
-import { TestLayer } from "../testing/world.ts";
+import { TestLayer, World } from "../testing/world.ts";
 import { CompetitionEditor } from "./competition-editor.ts";
 import { Competitions } from "./competitions.ts";
 
@@ -95,6 +97,7 @@ const withClan = <A, E, R>(test: (clanId: number) => Effect.Effect<A, E, R>) =>
     const clanId = yield* insertClan("Alice");
     yield* insertStaff("Bob", clanId);
     yield* insertClan("Dave", "Other");
+    yield* turnChecksOn();
     return yield* test(clanId);
   }).pipe(Effect.provide(TestLayer));
 
@@ -221,6 +224,33 @@ describe("making a competition", () => {
     ),
   );
 });
+
+it.effect("nothing starts or is planned while the checks are off", () =>
+  withClan(
+    Effect.fnUntraced(function* () {
+      const { kv } = yield* World;
+      const planned = yield* create("Alice", { starts: 2 });
+      const running = yield* create("Alice");
+      kv.delete(PER_MINUTE_KEY);
+      for (const plan of [{}, { starts: 24 }]) {
+        assert.strictEqual(
+          yield* tagOf(create("Bob", plan)),
+          "CompetitionsPaused",
+        );
+      }
+      assert.strictEqual(
+        yield* tagOf(change("Bob", planned.id, { starts: null })),
+        "CompetitionsPaused",
+      );
+      assert.strictEqual(yield* tagOf(create("Carol")), "NotClanStaff");
+
+      const moved = yield* change("Bob", planned.id, { starts: 3 });
+      assert.strictEqual(moved.status, "planned");
+      const renamed = yield* change("Bob", running.id, { title: "Race" });
+      assert.deepInclude(renamed, { title: "Race", status: "running" });
+    }),
+  ),
+);
 
 describe("changing a competition", () => {
   it.effect("can be about everything before the start", () =>

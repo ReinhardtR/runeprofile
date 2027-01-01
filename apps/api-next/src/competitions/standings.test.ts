@@ -9,6 +9,7 @@ import {
   inHours,
   insertCompetition,
   insertCompetitor,
+  insertPlanned,
   rankingOf,
   readRanking,
   syncAs,
@@ -21,15 +22,11 @@ describe("a sync", () => {
     Effect.gen(function* () {
       const clanId = yield* insertClan();
       yield* syncAs("Alice", 1_000);
-      const attack = yield* insertCompetition(clanId, { starts: 1 });
-      const both = yield* insertCompetition(clanId, {
-        starts: 1,
+      const attack = yield* insertPlanned(clanId);
+      const both = yield* insertPlanned(clanId, {
         metrics: ["Mining", "Attack"],
       });
-      const zulrah = yield* insertCompetition(clanId, {
-        starts: 1,
-        metrics: ["Zulrah"],
-      });
+      const zulrah = yield* insertPlanned(clanId, { metrics: ["Zulrah"] });
       yield* TestClock.adjust("1 hour");
       yield* advance;
       yield* syncAs("Alice", 1_100);
@@ -48,7 +45,7 @@ describe("a sync", () => {
     Effect.gen(function* () {
       const clanId = yield* insertClan();
       yield* syncAs("Alice", 1_000);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* advance;
       // Their plugin says so within the first minutes.
@@ -86,7 +83,7 @@ describe("a sync", () => {
     Effect.gen(function* () {
       const clanId = yield* insertClan();
       yield* insertMember("Alice");
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* advance;
       yield* syncAs("Alice", 0, { skills: { Attack: 0, Mining: 0 } });
@@ -118,7 +115,7 @@ describe("a sync", () => {
     Effect.gen(function* () {
       const clanId = yield* insertClan();
       yield* syncAs("Alice", 1_000);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* applyRoster(clanId, ["Alice"]);
       yield* TestClock.adjust("1 hour");
       yield* advance;

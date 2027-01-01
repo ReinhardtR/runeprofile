@@ -6,7 +6,8 @@ import { insert } from "@runeprofile/database/testing";
 import { xpListOf } from "@runeprofile/domain/player-state";
 import { SKILLS } from "@runeprofile/runescape/skills";
 
-import { HiscoreChecks, PER_MINUTE_KEY } from "../hiscores/hiscore-checks.ts";
+import { PER_MINUTE_KEY } from "../hiscores/checks-per-minute.ts";
+import { HiscoreChecks } from "../hiscores/hiscore-checks.ts";
 import { asRequest } from "./request.ts";
 import { accountIdOf } from "./rows.ts";
 import { World, sleep } from "./world.ts";

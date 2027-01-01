@@ -8,6 +8,7 @@ import {
   CompetitionNotFound,
   CompetitionOver,
   CompetitionStarted,
+  CompetitionsPaused,
   InvalidCompetition,
   NotClanStaff,
   NotInCompetition,
@@ -49,7 +50,10 @@ export class CompetitionEditor extends Context.Service<
       plan: CompetitionPlan,
     ) => Effect.Effect<
       Competition,
-      NotClanStaff | InvalidCompetition | TooManyCompetitions
+      | NotClanStaff
+      | InvalidCompetition
+      | TooManyCompetitions
+      | CompetitionsPaused
     >;
     /** Once it has started, only the title and the end. */
     readonly change: (
@@ -63,6 +67,7 @@ export class CompetitionEditor extends Context.Service<
       | CompetitionStarted
       | CompetitionOver
       | InvalidCompetition
+      | CompetitionsPaused
     >;
     /** For good, also one that is over. */
     readonly remove: (
@@ -126,9 +131,11 @@ export class CompetitionEditor extends Context.Service<
         editor: AccountId,
         { title, metrics, ...plan }: CompetitionPlan,
       ) {
+        const isPaused = yield* clock.isPaused;
         const { id } = yield* transaction(
           Effect.gen(function* () {
             const { clanId } = yield* lockClan(editor);
+            if (isPaused) return yield* new CompetitionsPaused();
             const now = yield* Clock.currentTimeMillis;
             const times = {
               startsAt: plan.startsAt?.epochMilliseconds ?? now,
@@ -156,6 +163,7 @@ export class CompetitionEditor extends Context.Service<
         id: number,
         { title, metrics: names, ...plan }: CompetitionPlan,
       ) {
+        const isPaused = yield* clock.isPaused;
         yield* transaction(
           Effect.gen(function* () {
             const before = yield* lockCompetition(yield* lockClan(editor), id);
@@ -163,6 +171,9 @@ export class CompetitionEditor extends Context.Service<
             if (now >= before.endsAt) return yield* new CompetitionOver();
             // By the clock: it can take a minute until its players are in it.
             const hasStarted = now >= before.startsAt;
+            if (isPaused && !hasStarted && plan.startsAt === null) {
+              return yield* new CompetitionsPaused();
+            }
             const startsAt =
               plan.startsAt?.epochMilliseconds ??
               (hasStarted ? before.startsAt : now);

@@ -54,6 +54,12 @@ export const hitRateLimit = () => {
   world.isRateLimited = true;
 };
 
+/** As if we did it ourselves. Null takes it out. */
+export const setInKv = (key: string, value: string | null) => {
+  if (value === null) world.kv.delete(key);
+  else world.kv.set(key, value);
+};
+
 /** As if another version of the API answered this a moment ago. */
 export const keepInEdgeCache = (name: string, path: string) =>
   void world.edge.set(

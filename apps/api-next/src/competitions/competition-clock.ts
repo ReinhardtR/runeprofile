@@ -1,4 +1,4 @@
-import { Array, Clock, Context, Effect, Layer, Option } from "effect";
+import { Array, Cause, Clock, Context, Effect, Layer, Option } from "effect";
 
 import { highestKillCountsOf } from "@runeprofile/domain/boss-progress";
 import { nameKey } from "@runeprofile/domain/clan-roster";
@@ -10,6 +10,7 @@ import {
 } from "@runeprofile/domain/competitions";
 import { knownSkillsOf } from "@runeprofile/domain/player-state";
 
+import * as ChecksPerMinute from "../hiscores/checks-per-minute.ts";
 import * as Transactions from "../platform/transactions.ts";
 import * as CompetitionClockSql from "./competition-clock-sql.ts";
 import type { Member, OpenCompetition } from "./competition-clock-sql.ts";
@@ -19,8 +20,21 @@ import * as StandingsSql from "./standings-sql.ts";
 const MINUTE = 60_000;
 /** So the plugins can go first: they sync in the first minute. */
 const FIRST_CHECK_AFTER = 2 * MINUTE;
+/** How long one that can't start waits before it tries again. */
+const POSTPONED_FOR = 60 * MINUTE;
+/** After this, someone's turn with the hiscores didn't just take a while. */
+const OVERDUE_AFTER = 120 * MINUTE;
 
-/** Starts competitions, ends them, and says when to ask the hiscores. */
+/** Of the hiscores. Unknown when we can't read it. */
+type Checks = "on" | "off" | "unknown";
+
+/**
+ * Starts competitions, ends them, and says when to ask the hiscores.
+ *
+ * Without the checks on those, a made up sync would win. So while they are off
+ * nothing starts: what should have is put off. What was running goes on by what
+ * the plugins send, and has no final results until everyone is checked.
+ */
 export class CompetitionClock extends Context.Service<
   CompetitionClock,
   {
@@ -28,6 +42,8 @@ export class CompetitionClock extends Context.Service<
     readonly advance: Effect.Effect<void>;
     /** For one that starts right away. */
     readonly advanceOne: (id: number) => Effect.Effect<void>;
+    /** Whether nothing can start now. */
+    readonly isPaused: Effect.Effect<boolean>;
   }
 >()("runeprofile/CompetitionClock") {
   static readonly layer = Layer.effect(
@@ -37,6 +53,17 @@ export class CompetitionClock extends Context.Service<
       const queries = yield* CompetitionClockSql.make;
       const standingsQueries = yield* StandingsSql.make;
       const competitionPlayers = yield* CompetitionPlayers.make;
+      const checksPerMinute = yield* ChecksPerMinute.make;
+
+      const findChecks = checksPerMinute.pipe(
+        Effect.map((found): Checks => (Option.isSome(found) ? "on" : "off")),
+        Effect.catch((error) =>
+          Effect.as(
+            Effect.logError("Reading from KV failed", Cause.fail(error)),
+            "unknown" as const,
+          ),
+        ),
+      );
 
       /**
        * Who is in the clan now. Not who has a profile and doesn't share it, or
@@ -130,11 +157,34 @@ export class CompetitionClock extends Context.Service<
         now: number,
       ) {
         const players = yield* competitionPlayers.visible(id);
-        if (isFinal(players, { endsAt, now }))
-          yield* queries.settle({ id, now });
+        if (!isFinal(players, { endsAt, now })) return;
+        const overdue = yield* queries.findOverdue({
+          id,
+          before: now - OVERDUE_AFTER,
+        });
+        const keys = new Set(overdue.map(({ nameKey }) => nameKey));
+        if (players.some(({ nameKey }) => keys.has(nameKey))) return;
+        yield* queries.settle({ id, now });
       });
 
-      const advanceLocked = Effect.fnUntraced(function* (id: number) {
+      /** As long as it was, and on the same minute of an hour. */
+      const postpone = (
+        { id, startsAt, endsAt }: OpenCompetition,
+        now: number,
+      ) => {
+        const times = Math.floor((now - startsAt) / POSTPONED_FOR) + 1;
+        const later = times * POSTPONED_FOR;
+        return queries.moveTimes({
+          id,
+          startsAt: startsAt + later,
+          endsAt: endsAt + later,
+        });
+      };
+
+      const advanceLocked = Effect.fnUntraced(function* (
+        id: number,
+        checks: Checks,
+      ) {
         const locked = yield* queries.lock(id);
         if (Option.isNone(locked)) return;
         const competition = locked.value;
@@ -144,6 +194,7 @@ export class CompetitionClock extends Context.Service<
           startsAt,
           endsAt,
           roster,
+          hasName,
         } = competition;
         const now = yield* Clock.currentTimeMillis;
         const stage = stageAt(now, competition);
@@ -151,11 +202,15 @@ export class CompetitionClock extends Context.Service<
 
         const rosterAt = roster?.takenAt ?? null;
         if (before === "planned") {
+          if (checks === "off" || !hasName) {
+            return yield* postpone(competition, now);
+          }
+          if (checks === "unknown") return;
           yield* addPlayers(competition, startsAt);
           yield* queries.saveStage({ id, stage: "running", rosterAt });
           return;
         }
-        if (rosterAt !== competition.rosterAt && now < endsAt) {
+        if (rosterAt !== competition.rosterAt && now < endsAt && hasName) {
           yield* addPlayers(competition, now);
         }
         if (stage !== before && stage !== "running") {
@@ -168,16 +223,21 @@ export class CompetitionClock extends Context.Service<
       });
 
       const advanceOne = Effect.fn("CompetitionClock.advanceOne")(
-        (id: number) => transaction(advanceLocked(id)),
+        (id: number) =>
+          Effect.flatMap(findChecks, (checks) =>
+            transaction(advanceLocked(id, checks)),
+          ),
       );
 
       const advance = Effect.gen(function* () {
         const due = yield* queries.findDue(yield* Clock.currentTimeMillis);
+        if (due.length === 0) return;
+        const checks = yield* findChecks;
         yield* Effect.forEach(
           due,
           ({ id }) =>
             // The others go on, and this one has another turn in a minute.
-            Effect.ignoreCause(advanceOne(id), {
+            Effect.ignoreCause(transaction(advanceLocked(id, checks)), {
               log: "Error",
               message: "Moving a competition on failed",
             }),
@@ -185,7 +245,9 @@ export class CompetitionClock extends Context.Service<
         );
       }).pipe(Effect.withSpan("CompetitionClock.advance"));
 
-      return CompetitionClock.of({ advance, advanceOne });
+      const isPaused = Effect.map(findChecks, (checks) => checks === "off");
+
+      return CompetitionClock.of({ advance, advanceOne, isPaused });
     }),
   );
 }

@@ -7,7 +7,7 @@ import { metricsNamed } from "@runeprofile/domain/competitions";
 
 import { CompetitionClock } from "../competitions/competition-clock.ts";
 import { Competitions } from "../competitions/competitions.ts";
-import { runMinute } from "./hiscore-checks.ts";
+import { runMinute, turnChecksOn } from "./hiscore-checks.ts";
 import { accountIdOf } from "./rows.ts";
 import { sync } from "./world.ts";
 
@@ -72,6 +72,16 @@ export const insertCompetition = Effect.fnUntraced(function* (
   });
   return yield* lastId("competitions");
 });
+
+/** One that starts in an hour, which needs the checks on the hiscores. */
+export const insertPlanned = (
+  clanId: number,
+  columns: Parameters<typeof insertCompetition>[1] = {},
+) =>
+  Effect.andThen(
+    turnChecksOn(),
+    insertCompetition(clanId, { starts: 1, ...columns }),
+  );
 
 /** Someone who went from the first totals to the second. */
 export const insertCompetitor = Effect.fnUntraced(function* (
