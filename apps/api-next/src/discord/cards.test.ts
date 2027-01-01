@@ -146,9 +146,8 @@ const wall = () => {
   const header = new TextEncoder().encode(
     "ply\nformat binary_little_endian 1.0\nelement vertex 4\nelement face 2\nend_header\n",
   );
-  const shorts = (...numbers: ReadonlyArray<number>) => [
-    ...new Uint8Array(Int16Array.from(numbers).buffer),
-  ];
+  const shorts = (...numbers: ReadonlyArray<number>) =>
+    new Uint8Array(Int16Array.from(numbers).buffer);
   const corners = [
     [-900, 0],
     [900, 0],
@@ -158,7 +157,10 @@ const wall = () => {
   return Uint8Array.of(
     ...header,
     ...corners.flatMap(([x, z]) => [...shorts(x, 0, z), 200, 90, 90]),
-    ...[3, ...shorts(0, 1, 2), 3, ...shorts(0, 2, 3)],
+    3,
+    ...shorts(0, 1, 2),
+    3,
+    ...shorts(0, 2, 3),
   );
 };
 

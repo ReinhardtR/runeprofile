@@ -74,7 +74,7 @@ export const drawPortrait = Effect.fn("drawPortrait")(function* (
     const across = alphaAcross(x);
     for (let y = 0; y < height; y++) {
       const at = (y * CARD.width + x) * 4 + 3;
-      scene[at] = scene[at]! * across * alphaInCorner(x, y, height);
+      scene[at] = (scene[at] ?? 0) * across * alphaInCorner(x, y, height);
     }
   }
   const image = yield* Effect.promise(() =>
