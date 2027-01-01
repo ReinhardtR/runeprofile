@@ -1,5 +1,5 @@
 import { Schema, Struct } from "effect";
-import { Command, Head, Router, UiSchema } from "effect/ui";
+import { Command, Head, Query, Router, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlHead } from "effect/ui/html";
 import { Autocomplete } from "effect/ui/kit";
 
@@ -100,6 +100,10 @@ const isInAddress = ($: {
   readonly props: Search["props"];
 }) => $.model.typed === null || $.model.typed.trim() === typedIn($.props.route);
 
+const AskForSupporters = Command.make("AskForSupporters", {}, () =>
+  Query.invalidate(ListSupportingClans),
+);
+
 const goTo = (to: AppRoute) => Router.push(AppRoute, to).pipe(Command.asNoop);
 
 const onChange = () => Message.Answered();
@@ -163,7 +167,8 @@ export const SearchPage = Html.component({
       $.run(HtmlCommand.Focus.make({ ref: Field }).pipe(Command.asNoop)),
     PickedSupportersPage: ($, { page }) => $.evolve({ supportersPage: page }),
     RequestedMore: ($) => $.loadMore("clans"),
-    AskedAgain: ($) => $.reset("clans"),
+    AskedAgain: ($) =>
+      $.reset("clans").run(AskForSupporters.make().pipe(Command.asNoop)),
   },
   subscriptions: () => [searchShortcut(Message.WantedCursor())],
   head: ({ props: { route } }) =>

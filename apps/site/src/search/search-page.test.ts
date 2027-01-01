@@ -51,11 +51,13 @@ const siteAt = (
     readonly players?: (start: string) => Effect.Effect<Response>;
     readonly clansAndGroups?: Effect.Effect<Response>;
     readonly supporting?: number;
+    readonly isBroken?: () => boolean;
   } = {},
 ) =>
   Layer.mergeAll(
     Router.memory({ routes: AppRoute, url }),
     FakeAnswers(({ pathname, searchParams }) => {
+      if (options.isBroken?.()) return BROKEN_ANSWER;
       const start = searchParams.get("q")?.toLowerCase() ?? "";
       const starts = (name: string) => name.toLowerCase().startsWith(start);
       switch (pathname) {
@@ -337,6 +339,26 @@ layer(siteAt("/search/players?q=ex"), { buildPerTest: true })(
         yield* play.fire(tab("Clans 1"), "click", TAP);
         yield* play.expectIgnored();
         yield* play.expect(field).toBeFocused(false);
+      }),
+    );
+  },
+);
+
+let isBroken = true;
+layer(siteAt("/search/clans", { isBroken: () => isBroken }))(
+  "when the clans can't be loaded",
+  (it) => {
+    it.effect("trying again also brings who supports us", () =>
+      Effect.gen(function* () {
+        const { play } = yield* openPage;
+        yield* TestClock.adjust("1 minute");
+        isBroken = false;
+        yield* play.click(HtmlLocator.role("button", { name: "Try again" }));
+        yield* TestClock.adjust("1 second");
+        for (const name of [/^Ex Clan 49/, /^Ex Pal 1/]) {
+          const clan = HtmlLocator.role("link", { name });
+          yield* play.expect(clan).toExist();
+        }
       }),
     );
   },

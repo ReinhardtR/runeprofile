@@ -1,4 +1,4 @@
-import { Predicate, Record } from "effect";
+import { Predicate, Struct } from "effect";
 
 import { knownAs } from "../accounts/known-as.ts";
 import type { SentPage } from "./clan-pages-api.ts";
@@ -41,7 +41,7 @@ const senderText = (page: SentPage): string | null => {
 };
 
 export const isEmpty = ({ banner, links, logo }: SentPage): boolean =>
-  logo === null && banner === null && Record.isEmptyRecord(links);
+  logo === null && banner === null && Struct.keys(links).length === 0;
 
 /** Later changes show right away, so never one that has nothing to judge. */
 export const canBeApproved = (page: SentPage): boolean =>

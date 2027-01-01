@@ -48,11 +48,14 @@ export const MoreButton = <M>(
   const { _tag } = options.more;
   if (_tag === "End") return undefined;
   return h.button
-    .attr("type", "button")
-    .disabled(_tag === "Loading")
-    .on("click", options.onClick)
+    // A disabled one loses the focus of who pressed it.
+    .attrs({
+      type: "button",
+      "aria-disabled": _tag === "Loading" ? "true" : undefined,
+    })
+    .on("click", () => (_tag === "Loading" ? undefined : options.onClick))
     .onMount(HandOverFocus())
-    .class(buttonClass(), "w-full")
+    .class(buttonClass(), "w-full aria-disabled:opacity-50")
     .children(
       _tag === "Loading"
         ? "Loading..."
