@@ -59,7 +59,7 @@ export const DrawGroup = Mount.make(
 
 const Message = UiSchema.TaggedEnum({ MissedCode: {} });
 
-/** All members next to each other. Their names come along with the models. */
+/** All members next to each other, with their names. */
 export const GroupScene = Html.component({
   name: "GroupScene",
   props: Schema.Struct({ members: Schema.Array(GroupMember) }),
@@ -71,21 +71,28 @@ export const GroupScene = Html.component({
   view: (h, { isCodeMissing }) => {
     const { members } = h.props;
     const usernames = members.map(({ username }) => username);
-    return h.div.class("relative size-full").children(
-      isCodeMissing
-        ? h.div
-            .class("peer absolute inset-0")
-            .attr("data-loaded", "")
-            .children(MissingPart(h))
-        : h.canvas
-            .class("peer absolute inset-0 size-full")
-            .attr("aria-hidden", "true")
-            .onMount(
-              Mount.map(DrawGroup({ usernames }), () => Message.MissedCode()),
-            ),
+    return h.div.class("relative flex flex-1 flex-col").children(
+      h.div
+        .class("peer relative min-h-56 flex-1 lg:absolute lg:inset-0")
+        .children(
+          isCodeMissing
+            ? h.div
+                .class("absolute inset-0")
+                .attr("data-loaded", "")
+                .children(MissingPart(h))
+            : h.canvas
+                .class("absolute inset-0 size-full")
+                .attr("aria-hidden", "true")
+                .onMount(
+                  Mount.map(DrawGroup({ usernames }), () =>
+                    Message.MissedCode(),
+                  ),
+                ),
+        ),
+      // Below the characters, or above them where there is the room.
       h.div
         .class(
-          "absolute inset-x-0 top-4 z-20 hidden justify-center gap-x-6 peer-data-loaded:flex",
+          "flex flex-wrap justify-center gap-2 px-4 pb-4 lg:absolute lg:inset-x-0 lg:top-4 lg:z-20 lg:hidden lg:gap-x-6 lg:p-0 lg:peer-has-data-loaded:flex",
         )
         .children(
           members.map(({ username, accountType, perks }, index) => {
@@ -96,9 +103,9 @@ export const GroupScene = Html.component({
               .key(username)
               .attr("href", AppRoute.Profile.href({ params: { username } }))
               .class(
-                "flex shrink-0 cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-control border border-border bg-background/80 px-3 py-1.5 font-runescape text-game font-bold solid-text-shadow hover:underline",
+                "flex shrink-0 cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-control border border-border bg-background/80 px-3 py-1.5 font-runescape text-game font-bold solid-text-shadow hover:underline lg:translate-x-(--shift)",
               )
-              .style({ transform: `translateX(${shift}%)` })
+              .style({ "--shift": `${shift}%` })
               .children(
                 GameIcon(h, {
                   src: accountTypeIcon(accountType.key),
