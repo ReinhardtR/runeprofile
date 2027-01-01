@@ -14,6 +14,7 @@ import * as Transactions from "../platform/transactions.ts";
 import * as ClanAccessSql from "./clan-access-sql.ts";
 import { ClanAccess } from "./clan-access.ts";
 import * as ClanClaimsSql from "./clan-claims-sql.ts";
+import { ClanClaims } from "./clan-claims.ts";
 import * as ClanStaffSql from "./clan-staff-sql.ts";
 
 /** Whom an owner lets help to run their clan. */
@@ -41,7 +42,8 @@ export class ClanStaff extends Context.Service<
       const access = yield* ClanAccess;
       const queries = yield* ClanStaffSql.make;
       const standings = yield* ClanAccessSql.make;
-      const claims = yield* ClanClaimsSql.make;
+      const claims = yield* ClanClaims;
+      const claimsQueries = yield* ClanClaimsSql.make;
 
       const management = Effect.fn("ClanStaff.management")(function* (
         id: AccountId,
@@ -54,10 +56,10 @@ export class ClanStaff extends Context.Service<
         const mayClaim = isGameOwner && role !== "owner";
         const claim =
           mayClaim && clanId !== null
-            ? yield* claims.findClaim({ accountId: id, clanId })
+            ? yield* claimsQueries.findClaim({ accountId: id, clanId })
             : Option.none();
         const renamed = mayClaim
-          ? yield* claims.findRenamed(id)
+          ? yield* claims.findRenamed(clanId, id)
           : Option.none();
         return {
           role,

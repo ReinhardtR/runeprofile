@@ -410,6 +410,18 @@ describe("a clan with a new name", () => {
     }).pipe(withClaimed),
   );
 
+  it.effect("isn't told to keep its page when the new name has one", () =>
+    Effect.gen(function* () {
+      yield* insertKnown("Zed");
+      yield* insertLook("Zed", { clanName: "The Pox" });
+      yield* sync("Alice", "The Pox");
+      assert.deepInclude(yield* managementOf("Alice"), {
+        canClaim: true,
+        renamedFrom: null,
+      });
+    }).pipe(withClaimed),
+  );
+
   it.effect("isn't one that everyone left for another", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
