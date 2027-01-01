@@ -116,7 +116,8 @@ export const ItemGrid = <M>(
         .onMount(LoadDropRates())
         .children(
           ScrollArea(h, {
-            class: "min-h-0 max-lg:shrink-0 max-lg:basis-[160px]",
+            // The rest of the panel, which no page makes any higher on a phone.
+            class: "min-h-0 max-lg:shrink-0 max-lg:basis-18",
             contentClass:
               "grid grid-cols-3 content-start justify-items-center p-1 @xl:grid-cols-6",
             // Lazy, as the whole grid is drawn again for each tooltip.
