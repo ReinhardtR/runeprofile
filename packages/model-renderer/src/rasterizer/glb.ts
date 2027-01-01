@@ -1,16 +1,15 @@
 import { GAME_UNITS_PER_GLTF_UNIT, GLB_MAGIC } from "../format";
 import { Budget, MAX_NUMBERS, MAX_PARTS } from "./limits";
 import type { ParsedModel } from "./ply";
+import { decodeTextures } from "./textures";
 
 /**
  * Parses the binary glTF models the plugin uploads into the flat
  * vertex-color triangle soup the rasterizer consumes.
  *
- * Faithful to geometry and vertex colors; deliberately not to materials:
- * textures and per-face translucency (which the site's three.js renderer
- * does honor) are approximated — textured faces fall back to their vertex
- * color or the material's base color factor, and mostly-transparent faces
- * are dropped rather than blended.
+ * Faithful to geometry, vertex colors and textures, but not to per-face
+ * translucency (which the site's three.js renderer does honor):
+ * mostly-transparent faces are dropped rather than blended.
  *
  * Output is in the same coordinate space parsePly produces, so everything
  * downstream (yaw conventions, body framing) applies unchanged. The
@@ -18,7 +17,9 @@ import type { ParsedModel } from "./ply";
  * (x, z, -y) — a quarter turn about X apart — and scales its root node by
  * 1/128 to keep vertex integers exact. Both are undone here.
  */
-export function parseGlb(data: ArrayBuffer | Uint8Array): ParsedModel {
+export async function parseGlb(
+  data: ArrayBuffer | Uint8Array,
+): Promise<ParsedModel> {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
@@ -45,22 +46,70 @@ export function parseGlb(data: ArrayBuffer | Uint8Array): ParsedModel {
     throw new Error("Invalid GLB: missing JSON chunk");
   }
 
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
+  const soup: Soup = {
+    positions: [],
+    colors: [],
+    indices: [],
+    lifts: [],
+    uvs: [],
+    images: [],
+  };
 
   const doc = new GltfReader(json, bin);
   const scene = json.scenes?.[json.scene ?? 0];
   for (const nodeIndex of scene?.nodes ?? []) {
-    visitNode(doc, nodeIndex, IDENTITY, positions, colors, indices);
+    visitNode(doc, nodeIndex, IDENTITY, soup);
   }
 
+  const images = await decodeTextures(
+    soup.images.filter((image) => image !== NO_IMAGE),
+    (image) => doc.imageAt(image),
+  );
+  const lifts = Float32Array.from(soup.lifts);
+  // What misses its texture is grey, so let what lies under it win.
+  const bare = soup.images.flatMap((image, face) =>
+    image === NO_IMAGE || images.has(image) ? [] : [face],
+  );
+  for (const face of bare) {
+    for (const corner of [0, 1, 2]) {
+      lifts[soup.indices[face * 3 + corner]!] = -LIFT;
+    }
+  }
   return {
-    positions: Int16Array.from(positions, (v) => Math.round(v)),
-    colors: Uint8Array.from(colors),
-    indices: Uint32Array.from(indices),
+    positions: Int16Array.from(soup.positions, (v) => Math.round(v)),
+    colors: Uint8Array.from(soup.colors),
+    indices: Uint32Array.from(soup.indices),
+    lifts,
+    showsBacks: bare.length > 0,
+    ...(images.size > 0 && {
+      textures: {
+        uvs: Float32Array.from(soup.uvs),
+        ofFaces: soup.images.map((image) => images.get(image)),
+      },
+    }),
   };
 }
+
+type Soup = {
+  positions: number[];
+  colors: number[];
+  indices: number[];
+  lifts: number[];
+  uvs: number[];
+  /** Per face, which image of the file is on it */
+  images: number[];
+};
+
+const NO_IMAGE = -1;
+const UNREADABLE_IMAGE = -2;
+
+/**
+ * In game units, per step of priority. Only settles which of two parts that lie
+ * on each other is on top, like a mask on a face. The website has more, which
+ * brings out a buried amulet, but hides a scarf behind a cape.
+ */
+const LIFT = 0.05;
+const MAX_PRIORITY = 11;
 
 const CHUNK_JSON = 0x4e4f534a; // "JSON"
 const CHUNK_BIN = 0x004e4942; // "BIN\0"
@@ -88,8 +137,13 @@ type GltfDocument = {
     }[];
   }[];
   materials?: {
-    pbrMetallicRoughness?: { baseColorFactor?: number[] };
+    pbrMetallicRoughness?: {
+      baseColorFactor?: number[];
+      baseColorTexture?: { index: number };
+    };
   }[];
+  textures?: { source?: number }[];
+  images?: { bufferView?: number }[];
   accessors?: {
     bufferView?: number;
     byteOffset?: number;
@@ -164,6 +218,23 @@ class GltfReader {
     }
     return { values, components };
   }
+
+  imageAt(index: number): Uint8Array | undefined {
+    const view =
+      this.json.bufferViews?.[this.json.images?.[index]?.bufferView ?? -1];
+    if (!view) return undefined;
+    const { byteOffset = 0, byteLength } = view;
+    return this.bin?.subarray(byteOffset, byteOffset + byteLength);
+  }
+
+  /** Nothing when it can't be read: the model is drawn without it then. */
+  readOptional(index: number | undefined): Float32Array | undefined {
+    try {
+      return index == null ? undefined : this.readAccessor(index).values;
+    } catch {
+      return undefined;
+    }
+  }
 }
 
 const COMPONENT_SIZES: Record<number, number> = {
@@ -209,9 +280,7 @@ function visitNode(
   doc: GltfReader,
   nodeIndex: number,
   parent: number[],
-  positions: number[],
-  colors: number[],
-  indices: number[],
+  soup: Soup,
 ): void {
   // Also what isn't there or isn't drawn: a small file can repeat that often.
   doc.parts.spend(1);
@@ -226,12 +295,12 @@ function visitNode(
       doc.parts.spend(1);
       // Only triangles (the default mode) — the exporter emits nothing else.
       if (primitive.mode != null && primitive.mode !== 4) continue;
-      appendPrimitive(doc, primitive, world, positions, colors, indices);
+      appendPrimitive(doc, primitive, world, soup);
     }
   }
 
   for (const child of node.children ?? []) {
-    visitNode(doc, child, world, positions, colors, indices);
+    visitNode(doc, child, world, soup);
   }
 }
 
@@ -243,10 +312,9 @@ function appendPrimitive(
     material?: number;
   },
   world: number[],
-  positions: number[],
-  colors: number[],
-  indices: number[],
+  soup: Soup,
 ): void {
+  const { positions, colors, indices } = soup;
   const positionAccessor = primitive.attributes["POSITION"];
   if (positionAccessor == null) return;
   const position = doc.readAccessor(positionAccessor);
@@ -255,10 +323,17 @@ function appendPrimitive(
   const colorAccessor = primitive.attributes["COLOR_0"];
   const color = colorAccessor != null ? doc.readAccessor(colorAccessor) : null;
 
-  // Untinted textured faces have no COLOR_0; fall back to the material's
-  // base color factor so they at least carry their average tone.
-  const factor = doc.json.materials?.[primitive.material ?? -1]
-    ?.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1];
+  const material =
+    doc.json.materials?.[primitive.material ?? -1]?.pbrMetallicRoughness;
+  const factor = material?.baseColorFactor ?? [1, 1, 1, 1];
+
+  const texture = doc.json.textures?.[material?.baseColorTexture?.index ?? -1];
+  const uvs = texture && doc.readOptional(primitive.attributes["TEXCOORD_0"]);
+  const image = material?.baseColorTexture
+    ? ((uvs && texture?.source) ?? UNREADABLE_IMAGE)
+    : NO_IMAGE;
+
+  const priorities = doc.readOptional(primitive.attributes["_PRIORITY"]);
 
   const vertexBase = positions.length / 3;
   const alphas = new Float32Array(vertexCount);
@@ -299,6 +374,8 @@ function appendPrimitive(
       Math.round(Math.min(1, Math.max(0, b)) * 255),
     );
     alphas[i] = a;
+    soup.lifts.push(Math.min(priorities?.[i] ?? 0, MAX_PRIORITY) * LIFT);
+    soup.uvs.push(uvs?.[i * 2] ?? 0, uvs?.[i * 2 + 1] ?? 0);
   }
 
   const faceIndices =
@@ -314,6 +391,7 @@ function appendPrimitive(
     // are mostly transparent instead of drawing them opaque.
     const alpha = (alphas[a]! + alphas[b]! + alphas[c]!) / 3;
     if (alpha < ALPHA_CUTOFF) continue;
+    soup.images.push(image);
     indices.push(vertexBase + a, vertexBase + b, vertexBase + c);
   }
 }

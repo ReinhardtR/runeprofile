@@ -33,18 +33,16 @@ const PET_POSITION = [0.7, -0.08, -0.84] as const;
 const materialsOf = ({ material }: Mesh) =>
   Array.isArray(material) ? material : [material];
 
-const cardProblem = (bytes: Uint8Array) => {
-  try {
-    parseModel(bytes);
-    return null;
-  } catch (error) {
-    return refusalOf(bytes, error);
-  }
-};
+const cardProblemOf = (bytes: Uint8Array) =>
+  parseModel(bytes).then(
+    () => null,
+    (error: unknown) => refusalOf(bytes, error),
+  );
 
 const factsOf = (
   bytes: Uint8Array,
   { format, object }: LoadedModel,
+  cardProblem: string | null,
 ): ModelFacts => {
   const meshes = new Array<Mesh>();
   object.traverse((part) => {
@@ -67,19 +65,21 @@ const factsOf = (
     meshes: meshes.length,
     materials: materials.size,
     textures: textures.size,
-    cardProblem: cardProblem(bytes),
+    cardProblem,
   };
 };
 
 /** A copy of the bytes, since sorting a shown model rewrites them. */
 export const load = (bytes: Uint8Array) =>
-  loadModel(new Uint8Array(bytes).buffer).then((model) => {
-    const facts = factsOf(bytes, model);
-    if (facts.triangles === 0) {
-      parseModel(bytes);
+  Promise.all([
+    loadModel(new Uint8Array(bytes).buffer),
+    cardProblemOf(bytes),
+  ]).then(([model, cardProblem]) => {
+    const facts = factsOf(bytes, model, cardProblem);
+    if (facts.triangles > 0) return { object: model.object, facts };
+    return parseModel(bytes).then(() => {
       throw new Error("there is nothing in it");
-    }
-    return { object: model.object, facts };
+    });
   });
 
 /** From the game's units, where up is Z, to ours. */

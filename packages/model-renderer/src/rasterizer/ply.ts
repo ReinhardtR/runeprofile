@@ -1,3 +1,5 @@
+import type { Textures } from "./textures";
+
 export type ParsedModel = {
   /** x,y,z per vertex */
   positions: Int16Array;
@@ -5,6 +7,12 @@ export type ParsedModel = {
   colors: Uint8Array;
   /** triangulated vertex indices, 3 per face */
   indices: Uint32Array;
+  /** How far each vertex comes to the front */
+  lifts?: Float32Array;
+  /** Also draws faces that look away from the camera */
+  showsBacks?: boolean;
+  /** Only a GLB has them */
+  textures?: Textures;
 };
 
 const BYTES_PER_VERTEX = 9;

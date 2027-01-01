@@ -2,6 +2,7 @@ import { findBody } from "./body";
 import { tilt, viewOfBodies, viewOfBounds } from "./camera";
 import { Budget, MAX_OVERDRAW } from "./limits";
 import type { ParsedModel } from "./ply";
+import type { Image } from "./png";
 
 export type ModelInstance = {
   model: ParsedModel;
@@ -95,6 +96,12 @@ export type RenderOptions = {
 
 const DEFAULT_YAW = 3.49;
 
+/** Of two faces that lie on each other, the later one is on top. */
+const SAME_DEPTH = 0.01;
+
+/** A texel is either there or not: there is nothing to blend it with. */
+const OPAQUE = 128;
+
 /**
  * Renders one or more models into an RGBA buffer (transparent background)
  * using an orthographic projection and a z-buffer - the same unlit look as
@@ -140,6 +147,9 @@ export function renderScene(
       ? findBody(pts, model.indices, offsetX ?? 0, options.closeUp)
       : undefined;
     tilt(pts);
+    model.lifts?.forEach((lift, i) => {
+      pts[i * 3 + 2]! += lift;
+    });
     return { pts, model, body };
   });
 
@@ -159,7 +169,7 @@ export function renderScene(
   const pixels = new Budget("large faces", width * height * MAX_OVERDRAW);
 
   for (const { pts, model } of transformed) {
-    const { colors, indices } = model;
+    const { colors, indices, textures } = model;
     for (let f = 0; f < indices.length; f += 3) {
       const ia = indices[f]!;
       const ib = indices[f + 1]!;
@@ -176,7 +186,7 @@ export function renderScene(
       const cz = pts[ic * 3 + 2]!;
 
       const denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-      if (!(Math.abs(denom) > 1e-9)) continue;
+      if (!((model.showsBacks ? Math.abs(denom) : denom) > 1e-9)) continue;
 
       const minPx = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
       const maxPx = Math.min(width - 1, Math.ceil(Math.max(ax, bx, cx)));
@@ -184,6 +194,7 @@ export function renderScene(
       const maxPy = Math.min(height - 1, Math.ceil(Math.max(ay, by, cy)));
       if (minPx > maxPx || minPy > maxPy) continue;
       pixels.spend((maxPx - minPx + 1) * (maxPy - minPy + 1));
+      const texture = textures?.ofFaces[f / 3];
 
       for (let py = minPy; py <= maxPy; py++) {
         for (let px = minPx; px <= maxPx; px++) {
@@ -198,13 +209,27 @@ export function renderScene(
 
           const z = l0 * az + l1 * bz + l2 * cz;
           const idx = py * width + px;
-          if (z <= zbuf[idx]!) continue;
+          if (z < zbuf[idx]! - SAME_DEPTH) continue;
           let red = l0 * colors[ia * 3]!;
           red += l1 * colors[ib * 3]! + l2 * colors[ic * 3]!;
           let green = l0 * colors[ia * 3 + 1]!;
           green += l1 * colors[ib * 3 + 1]! + l2 * colors[ic * 3 + 1]!;
           let blue = l0 * colors[ia * 3 + 2]!;
           blue += l1 * colors[ib * 3 + 2]! + l2 * colors[ic * 3 + 2]!;
+          if (texture) {
+            const { uvs } = textures!;
+            const texel = texelAt(
+              texture,
+              l0 * uvs[ia * 2]! + l1 * uvs[ib * 2]! + l2 * uvs[ic * 2]!,
+              l0 * uvs[ia * 2 + 1]! +
+                l1 * uvs[ib * 2 + 1]! +
+                l2 * uvs[ic * 2 + 1]!,
+            );
+            if (texture.rgba[texel + 3]! < OPAQUE) continue;
+            red *= texture.rgba[texel]! / 255;
+            green *= texture.rgba[texel + 1]! / 255;
+            blue *= texture.rgba[texel + 2]! / 255;
+          }
           zbuf[idx] = z;
           rgba[idx * 4] = red;
           rgba[idx * 4 + 1] = green;
@@ -238,6 +263,13 @@ export function renderScene(
   }
 
   return out;
+}
+
+/** Where in the bytes of a texture, which repeats, this place is. */
+function texelAt({ width, height }: Image, u: number, v: number): number {
+  const x = Math.floor((u - Math.floor(u)) * width);
+  const y = Math.floor((v - Math.floor(v)) * height);
+  return (Math.min(y, height - 1) * width + Math.min(x, width - 1)) * 4;
 }
 
 /**

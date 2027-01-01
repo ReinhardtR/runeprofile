@@ -44,8 +44,9 @@ const drawPicture = Effect.fn("drawPicture")(function* (
   model: Uint8Array,
 ) {
   const { size, cropTop, headroomTop } = PICTURES[picture];
+  const parsed = yield* Effect.tryPromise(() => parseModel(model));
   const image = yield* Effect.try(() =>
-    renderScene([{ model: parseModel(model), yaw: 2.49 }], {
+    renderScene([{ model: parsed, yaw: 2.49 }], {
       width: size,
       height: size,
       cropTop,

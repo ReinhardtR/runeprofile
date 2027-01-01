@@ -255,7 +255,7 @@ export async function renderAvatarDataUri(
   // section: weapons and banners extend across the card *behind* the
   // content panel instead of being cut at a narrow canvas edge — the only
   // hard clip left is the card border itself.
-  const rgba = renderScene([{ model: parseModel(bytes), yaw: 2.49 }], {
+  const rgba = renderScene([{ model: await parseModel(bytes), yaw: 2.49 }], {
     width: CARD_WIDTH,
     height: CARD_HEIGHT,
     cropTop: MODEL_CROP_TOP,

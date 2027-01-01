@@ -30,3 +30,9 @@ export const MAX_OVERDRAW = 80;
 
 /** Of the silhouette, where a player of 200 units high takes 2,500 cells. */
 export const MAX_CELLS = 1_000_000;
+
+/** The game's are 128 by 128, and a player with a lot of them has 15. */
+export const MAX_TEXTURES = 32;
+export const MAX_TEXTURE_PIXELS = 256 * 256;
+/** Of all of them together, compressed. Images can share their bytes. */
+export const MAX_TEXTURE_BYTES = 512 * 1024;
