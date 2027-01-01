@@ -120,6 +120,19 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  const haveAny = flow(
+    SqlSchema.findOne({
+      Request: Schema.Array(Schema.String),
+      Result: Schema.Struct({ found: Schema.Boolean }),
+      execute: (ids) => sql`
+        select exists (
+          select from activities where id = any(${ids}::text[])
+        ) as found
+      `,
+    }),
+    Effect.orDie,
+  );
+
   /**
    * Also for their clan. The time isn't that of the transaction, which has more
    * than one of these when a sync brings levels and then kills: what comes
@@ -171,5 +184,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { find, count, exist, insert, remove };
+  return { find, count, exist, haveAny, insert, remove };
 });

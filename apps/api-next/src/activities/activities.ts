@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Option } from "effect";
+import { Digest } from "effect/crypto";
 
 import {
   AccountNotFound,
@@ -31,9 +32,15 @@ interface NewActivities {
   readonly activities: ReadonlyArray<Activity>;
   /** Now without it. */
   readonly at?: string | null;
+  /** New ones without it. */
+  readonly ids?: ReadonlyArray<string> | undefined;
 }
 
 const PAGE_SIZE = 10;
+
+/** One of our own making, which is what the 8 says. */
+const uuidOf = (hex: string) =>
+  `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 
 /** What players did, on their profile and in the feed of their clan or group. */
 export class Activities extends Context.Service<
@@ -66,10 +73,14 @@ export class Activities extends Context.Service<
     readonly add: (
       added: NewActivities,
     ) => Effect.Effect<ReadonlyArray<string>>;
-    /** For what only the plugin knows of. */
+    /**
+     * For what only the plugin knows of. Does nothing when a request with this
+     * id came before.
+     */
     readonly report: (
       id: AccountId,
       activities: ReadonlyArray<Activity>,
+      requestId?: string,
     ) => Effect.Effect<void, Banned | AccountNotFound>;
     readonly remove: (activity: {
       readonly id: string;
@@ -84,7 +95,26 @@ export class Activities extends Context.Service<
       const queries = yield* ActivitiesSql.make;
       const players = yield* Players;
       const activityMessages = yield* ActivityMessages;
+      const digest = yield* Digest.Digest;
       const newId = Effect.sync(() => crypto.randomUUID());
+
+      /**
+       * The same each time a request comes. Of the account too, so nobody takes
+       * the ids of someone else's.
+       */
+      const idsOfRequest = (
+        accountId: AccountId,
+        requestId: string,
+        activities: ReadonlyArray<Activity>,
+      ) =>
+        Effect.forEach(activities, (_, index) =>
+          digest
+            .digestHex(
+              Digest.sha256,
+              new TextEncoder().encode(`${accountId}:${requestId}:${index}`),
+            )
+            .pipe(Effect.map(uuidOf), Effect.orDie),
+        );
 
       const findPage = (whose: Whose, query: FeedQuery) =>
         readFeed(
@@ -152,9 +182,10 @@ export class Activities extends Context.Service<
         clanName,
         activities,
         at = null,
+        ids: known,
       }: NewActivities) {
         if (activities.length === 0) return [];
-        const ids = yield* Effect.forEach(activities, () => newId);
+        const ids = known ?? (yield* Effect.forEach(activities, () => newId));
         yield* queries.insert({
           accountId,
           clanName: clanName?.toLowerCase() || null,
@@ -169,13 +200,27 @@ export class Activities extends Context.Service<
       const report = Effect.fn("Activities.report")(function* (
         accountId: AccountId,
         activities: ReadonlyArray<Activity>,
+        requestId?: string,
       ) {
-        const { username, accountType, clanName } = yield* transaction(
-          Effect.tap(players.lock(accountId), ({ clanName }) =>
-            add({ accountId, clanName, activities }),
-          ),
+        const ids =
+          requestId === undefined
+            ? undefined
+            : yield* idsOfRequest(accountId, requestId, activities);
+        const { player, isRepeat } = yield* transaction(
+          Effect.gen(function* () {
+            // The same request waits here until this one is done.
+            const player = yield* players.lock(accountId);
+            const isRepeat =
+              ids !== undefined && (yield* queries.haveAny(ids)).found;
+            if (!isRepeat) {
+              const { clanName } = player;
+              yield* add({ accountId, clanName, activities, ids });
+            }
+            return { player, isRepeat };
+          }),
         );
-        if (activities.length === 0) return;
+        if (activities.length === 0 || isRepeat) return;
+        const { username, accountType, clanName } = player;
         yield* runInBackground(
           "Posting activities",
           activityMessages.post({
