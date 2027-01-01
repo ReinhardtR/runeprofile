@@ -119,6 +119,18 @@ describe("the members of a clan without a profile", () => {
     }).pipe(withClan),
   );
 
+  it.effect("leave out who has a profile with odd gaps in their name", () =>
+    Effect.gen(function* () {
+      const odd = ["-Starts", "Ends_", "a_b-c d-e"];
+      for (const name of odd) yield* insertKnown(name, { clanName: null });
+      yield* insertKnown("Waits", { pendingUsername: "_In Game" });
+      yield* insertKnown("Cheater-");
+      yield* ban("Cheater-");
+      yield* apply([...MEMBERS, ...odd, "_in\u00a0game", "cheater-", "-New"]);
+      assert.deepStrictEqual(yield* names, ["-New"]);
+    }).pipe(withClan),
+  );
+
   it.effect("are gone once they have a profile, or wait for that name", () =>
     Effect.gen(function* () {
       yield* apply([...MEMBERS, "Newcomer", "New Name"]);
