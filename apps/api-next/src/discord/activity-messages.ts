@@ -1,5 +1,6 @@
 import {
   Array,
+  Cache,
   Cause,
   Clock,
   Context,
@@ -28,6 +29,7 @@ import {
 import * as DiscordSql from "./discord-sql.ts";
 import { embedOf } from "./embeds.ts";
 import * as Refusals from "./refusals.ts";
+import { type Topic, topicsOf } from "./topics.ts";
 
 export interface PlayerNews {
   readonly accountId: AccountId;
@@ -71,7 +73,7 @@ const MISSING_ACCESS = 50001;
 /** To post, or only to send files. */
 const MISSING_PERMISSIONS = 50013;
 
-type CardOf = (activity: Activity) => Effect.Effect<Card | undefined>;
+type CardOf = (topic: Topic) => Effect.Effect<Card | undefined>;
 
 const lacksPermission = (error: NotPosted) =>
   error._tag === "DiscordRefusal" && error.code === MISSING_PERMISSIONS;
@@ -117,8 +119,8 @@ export class ActivityMessages extends Context.Service<
       }, orUndefined("Finding a badge"));
 
       /**
-       * Gives the card of an activity, drawn when the first channel asks for
-       * it. Undefined when that fails, or when time is up.
+       * Gives the card of a topic, drawn when the first channel asks for it.
+       * Undefined when that fails, or when time is up.
        */
       const prepareCards = Effect.fnUntraced(function* (news: PlayerNews) {
         const { accountId, username, accountType } = news;
@@ -131,7 +133,7 @@ export class ActivityMessages extends Context.Service<
           ),
         );
         const draw = Effect.fnUntraced(
-          function* (activity: Activity) {
+          function* (topic: Topic) {
             if ((yield* Clock.currentTimeMillis) - start >= TIME_FOR_CARDS) {
               yield* Effect.logWarning("There was no time for a card");
               return undefined;
@@ -142,20 +144,14 @@ export class ActivityMessages extends Context.Service<
               accountType,
               badge,
               portrait,
-              activity,
+              topic,
             });
           },
           orUndefined("Drawing a card"),
           oneAtATime.withPermits(1),
         );
-        const drawings = yield* Effect.forEach(news.activities, (activity) =>
-          Effect.map(
-            Effect.cached(draw(activity)),
-            (card) => [activity, card] as const,
-          ),
-        );
-        const cardOf = new Map(drawings);
-        return (activity: Activity) => cardOf.get(activity) ?? Effect.undefined;
+        const drawn = yield* Cache.make({ capacity: Infinity, lookup: draw });
+        return (topic: Topic) => Cache.get(drawn, topic);
       });
 
       const postTo = Effect.fnUntraced(function* (
@@ -209,11 +205,12 @@ export class ActivityMessages extends Context.Service<
         });
 
         const postAll = Effect.gen(function* () {
-          const embeds = activities.map((activity, i) =>
-            embedOf(applicationId, news, activity, i),
+          const topics = topicsOf(activities);
+          const embeds = topics.map((topic, i) =>
+            embedOf(applicationId, news, topic, i),
           );
           const batches = Array.zip(
-            Array.chunksOf(activities, MAX_PER_MESSAGE),
+            Array.chunksOf(topics, MAX_PER_MESSAGE),
             Array.chunksOf(embeds, MAX_PER_MESSAGE),
           );
           // Draws for a message once the one before it is sent. When we run

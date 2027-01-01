@@ -160,6 +160,12 @@ const simulate = (more: object = {}) =>
     ...more,
   });
 const previewCard = post("/simulate/discord/card-preview", simulated);
+const manyLevels = {
+  activities: Array.from({ length: 11 }, (_, i) => ({
+    type: "level_up",
+    data: { name: "Attack", level: 60 + i },
+  })),
+};
 const news = {
   achievementDiaryTiers: [],
   items: {},
@@ -172,6 +178,11 @@ const withKills = { killCounts: { zulrah: 5 } };
 const drop = {
   type: "valuable_drop",
   data: { itemId: 20997, value: 1_400_000_000 },
+};
+const dropRequest = {
+  id: ID.alice,
+  activities: [drop, drop],
+  requestId: uuid(900),
 };
 const file = (name: string, text = "glTF-new") => new File([text], name);
 
@@ -351,6 +362,10 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "plugin/valuable drop": [
     post("/profiles/activities", { id: ID.alice, activities: [drop] }),
   ],
+  "plugin/valuable drop sent again": [
+    post("/profiles/activities", dropRequest),
+    post("/profiles/activities", dropRequest),
+  ],
   "plugin/valuable drop unknown account": [
     post("/profiles/activities", { id: ID.erin, activities: [drop] }),
   ],
@@ -425,6 +440,10 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "discord/autocomplete": [watch(AUTOCOMPLETE, "player", "add", { rsn: "a" })],
   "discord/simulate embeds": [simulate()],
   "discord/simulate cards": [simulate({ format: "cards", badge: "supporter" })],
+  "discord/simulate many at once": [
+    simulate(manyLevels),
+    post("/simulate/discord/card-preview", { ...simulated, ...manyLevels }),
+  ],
   "discord/simulate in production": [{ ...simulate(), isOfPublicBot: true }],
   "discord/simulate invalid": [post("/simulate/discord", {})],
   "discord/card preview": [previewCard],

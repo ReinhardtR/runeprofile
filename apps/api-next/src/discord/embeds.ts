@@ -1,5 +1,4 @@
 import type { AccountType } from "@runeprofile/domain/account";
-import { Activity } from "@runeprofile/domain/activity";
 import {
   getAchievementDiaryAreaName,
   getAchievementDiaryTierName,
@@ -19,6 +18,7 @@ import {
   linkTo,
 } from "./activity-links.ts";
 import { isPublicBot } from "./discord-bot.ts";
+import { Topic } from "./topics.ts";
 import { withCommas } from "./with-commas.ts";
 
 /** Emojis belong to a bot, so each has its own. By account type. */
@@ -66,7 +66,7 @@ const RED = 0xef4444;
 const GOLD = 0xffd700;
 const PINK = 0xff006e;
 
-const embedContentOf = Activity.match({
+const embedContentOf = Topic.match({
   new_item_obtained: ({ data: { itemId } }) => ({
     description: `**${itemLabelOf(itemId)}**`,
     icon: itemIconOf(itemId),
@@ -147,6 +147,18 @@ const embedContentOf = Activity.match({
     footer: "Maxed",
     color: GOLD,
   }),
+  many_items: ({ activities }) => ({
+    description: `Filled **${activities.length}** collection log slots`,
+    icon: wikiImage("Collection_log"),
+    footer: "Collection Log",
+    color: GREEN,
+  }),
+  many_levels: ({ activities }) => ({
+    description: `Reached **${activities.length}** new levels`,
+    icon: wikiImage("Stats_icon"),
+    footer: "Level Up",
+    color: GREEN,
+  }),
 });
 
 export interface Embed {
@@ -166,14 +178,14 @@ export interface ActivityOwner {
 export const embedOf = (
   applicationId: string,
   { username, accountType }: ActivityOwner,
-  activity: Activity,
+  topic: Topic,
   /** Discord shows embeds with the same link as one, so this makes it unique. */
   index: number,
 ): Embed => {
   const emojis = isPublicBot(applicationId) ? EMOJIS : DEVELOPMENT_EMOJIS;
   const emoji = accountType && emojis[accountType.id];
-  const url = linkTo(username, activity);
-  const { description, icon, footer, color } = embedContentOf(activity);
+  const url = linkTo(username, topic);
+  const { description, icon, footer, color } = embedContentOf(topic);
   return {
     title: emoji ? `${emoji} ${username}` : username,
     url: index === 0 ? url : `${url}${url.includes("?") ? "&" : "?"}n=${index}`,

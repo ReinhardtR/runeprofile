@@ -61,22 +61,22 @@ const isCard = (content: Card | Embed): content is Card => "png" in content;
  * it crops them into a gallery.
  */
 const bodyOf = (contents: Contents) => {
-  const cards = contents.filter(isCard);
-  const fileNameOf = (card: Card) => `activity-${cards.indexOf(card)}.png`;
-  const embeds = contents.map((content) =>
-    isCard(content)
-      ? {
-          image: { url: `attachment://${fileNameOf(content)}` },
-          color: CARD_COLOR,
-        }
-      : content,
-  );
+  const cards: Array<Card> = [];
+  const fileName = (id: number) => `activity-${id}.png`;
+  const embeds = contents.map((content) => {
+    if (!isCard(content)) return content;
+    const id = cards.push(content) - 1;
+    return {
+      image: { url: `attachment://${fileName(id)}` },
+      color: CARD_COLOR,
+    };
+  });
   if (cards.length === 0) {
     return HttpClientRequest.bodyJsonUnsafe({ ...NO_MENTIONS, embeds });
   }
   const attachments = cards.map((card, id) => ({
     id,
-    filename: fileNameOf(card),
+    filename: fileName(id),
     description: card.alt,
   }));
   const form = new FormData();
@@ -84,9 +84,9 @@ const bodyOf = (contents: Contents) => {
     "payload_json",
     JSON.stringify({ ...NO_MENTIONS, embeds, attachments }),
   );
-  cards.forEach((card, i) => {
+  cards.forEach((card, id) => {
     const file = new Blob([card.png], { type: "image/png" });
-    form.append(`files[${i}]`, file, fileNameOf(card));
+    form.append(`files[${id}]`, file, fileName(id));
   });
   return HttpClientRequest.bodyFormData(form);
 };

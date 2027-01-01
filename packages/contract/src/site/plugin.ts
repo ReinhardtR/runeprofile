@@ -209,6 +209,8 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
     payload: Schema.Struct({
       id: AccountIdParam,
       activities: Schema.Array(ValuableDrop),
+      /** The same when the plugin sends it again. Older versions have none. */
+      requestId: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
     }),
     success: answer("Activities added successfully"),
     error: [withCode(Banned), withCode(AccountNotFound)],

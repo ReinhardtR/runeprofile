@@ -259,6 +259,32 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^call: 2 -> 1 items, .*"POST https:\/\/discord\.com\/api\/webhooks\/owner"/,
   },
 
+  // Discord
+  {
+    reason: "Many new levels share a card",
+    scenario: "many of a kind",
+    kind: /^news: eleven levels$/,
+    what: /^call(: 2 -> 1 items|\[\]\.body(: 11 -> 2 items|\[\]\.value(: "\d+ bytes \w+" -> "|\.(embeds|attachments): 10 -> 1 items|\.attachments\[\]\.description: .* -> "[^"]+ reached 11 new levels: Attack 99, Attack 98, )))/,
+  },
+  {
+    reason: "Many new levels share an embed",
+    scenario: "many of a kind",
+    kind: /^news: eleven levels, embeds$/,
+    what: /^call(: 2 -> 1 items|\[\]\.body\.embeds(: 10 -> 1 items|\[\]\.(description: .* -> "Reached \*\*11\*\* new levels"|thumbnail\.url: .* -> ".*\/Stats_icon\.png")))/,
+  },
+  {
+    reason: "Many new items share a card, and many new levels another one",
+    scenario: "many of a kind",
+    kind: /^news: fifty, mixed$/,
+    what: /^call(: 5 -> 1 items|\[\]\.body(: 11 -> 4 items|\[\]\.value(: "\d+ bytes \w+" -> "|\.(embeds|attachments): 10 -> 3 items|\.attachments\[\]\.description: .* -> "[^"]+ (filled 25 collection log slots: Abyssal whip, |reached 24 new levels: Attack 99, ))))/,
+  },
+  {
+    reason: "Many new items share an embed, and many new levels another one",
+    scenario: "many of a kind",
+    kind: /^news: fifty, mixed, embeds$/,
+    what: /^call(: 5 -> 1 items|\[\]\.body\.embeds(: 10 -> 3 items|\[\]\.(url: .* -> ".*\?(n=1|tab=skills&n=2)"|description: .* -> "(Filled \*\*25\*\* collection log slots|Reached \*\*24\*\* new levels)"|thumbnail\.url: .* -> ".*\/(Collection_log|Stats_icon)\.png"|footer\.text: "Collection Log" -> "Level Up")))/,
+  },
+
   // Checks on the hiscores
   {
     reason:

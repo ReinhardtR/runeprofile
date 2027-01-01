@@ -110,6 +110,13 @@ const level = (level: number, name = "Attack"): Activity => ({
   data: { name, level },
 });
 const levels = (count: number) => Array.makeBy(count, (i) => level(99 - i));
+const item = (itemId: number): Activity => ({
+  type: "new_item_obtained",
+  data: { itemId },
+});
+/** Each on its own, where many items or levels share a card now. */
+const drops = (count: number) =>
+  Array.makeBy(count, (i) => drop(1_000_000 + i));
 
 /** Of every kind, the first and the last, and one that doesn't exist. */
 const EVERYTHING: ReadonlyArray<Activity> = [
@@ -152,6 +159,12 @@ const EVERYTHING: ReadonlyArray<Activity> = [
   })),
   { type: "maxed", data: {} },
 ];
+
+/** In parts, so that each of them stays on its own. Not every channel wants all. */
+const tellEverything = (what: string, player: Player.Player) =>
+  Effect.forEach(Array.chunksOf(EVERYTHING, 10), (some, i) =>
+    tellDiscord(what, player, some, i === 0 ? 1 : 0),
+  );
 
 const players = Effect.gen(function* () {
   const player = yield* Player.findQuiet;
@@ -206,7 +219,7 @@ const filters = Effect.gen(function* () {
   // Many cards take longer than we wait here, where the clock stands still.
   yield* watch(null, "format", { format: "embeds" });
   yield* watch("filter", "list");
-  yield* tellDiscord("the default filters", player, EVERYTHING, 1);
+  yield* tellEverything("the default filters", player);
   yield* watch("filter", "block", { activity: "level_up" });
   yield* watch("filter", "block", { activity: "level_up" });
   yield* threshold("valuable_drop", "2m");
@@ -219,11 +232,11 @@ const filters = Effect.gen(function* () {
   yield* tellDiscord("only levels", player, levels(3));
   yield* tellDiscord("too cheap", player, [drop(1_999_999)]);
   yield* tellDiscord("just enough", player, [drop(2_000_000)], 1);
-  yield* tellDiscord("everything", player, EVERYTHING, 1);
+  yield* tellEverything("everything", player);
   yield* watch("filter", "allow", { activity: "maxed" });
   yield* watch("filter", "allow", { activity: "pet_obtained" });
   yield* watch("filter", "list");
-  yield* tellDiscord("what is allowed", player, EVERYTHING, 1);
+  yield* tellEverything("what is allowed", player);
   yield* watch("filter", "remove", { activity: "maxed", filter: "threshold" });
   yield* watch("filter", "remove", { activity: "maxed", filter: "list" });
   yield* watch("filter", "remove", { activity: "pet_obtained" });
@@ -234,6 +247,7 @@ const filters = Effect.gen(function* () {
   yield* watch("filter", "list");
   yield* watch("filter", "clear");
   yield* watch("filter", "list");
+  yield* tellDiscord("many", player, drops(45), 5);
   const pet = { itemId: 13322 };
   yield* tellDiscord(
     "a pet, and as an item",
@@ -262,12 +276,12 @@ const everyThreshold = Effect.gen(function* () {
 const everyActivity = Effect.gen(function* () {
   const player = yield* findOurs;
   yield* watch("filter", "clear");
-  for (const some of Array.chunksOf(EVERYTHING, 10)) {
-    yield* tellDiscord("cards", player, some, 1);
+  for (const format of ["cards", "embeds"]) {
+    yield* watch(null, "format", { format });
+    for (const some of Array.chunksOf(EVERYTHING, 10)) {
+      yield* tellDiscord(format, player, some, 1);
+    }
   }
-  yield* watch(null, "format", { format: "embeds" });
-  yield* tellDiscord("embeds", player, EVERYTHING.slice(0, 45), 5);
-  yield* tellDiscord("embeds", player, EVERYTHING.slice(45), 1);
 });
 
 const everyPlayer = Effect.gen(function* () {
@@ -292,13 +306,24 @@ const everyPlayer = Effect.gen(function* () {
 const manyAtOnce = Effect.gen(function* () {
   const player = yield* findOurs;
   yield* tellDiscord("ten", player, levels(10), 1);
-  yield* tellDiscord("eleven", player, levels(11), 2);
-  yield* tellDiscord("as many as we post", player, levels(50), 5);
-  yield* tellDiscord("too many", player, levels(51));
+  yield* tellDiscord("eleven", player, drops(11), 2);
+  yield* tellDiscord("as many as we post", player, drops(50), 5);
+  yield* tellDiscord("too many", player, drops(51));
   yield* tellDiscord("too many small ones", player, [
     ...Array.makeBy(60, () => level(10)),
     drop(),
   ]);
+});
+
+const manyOfAKind = Effect.gen(function* () {
+  const player = yield* findOurs;
+  const items = Array.makeBy(25, (i) => item(4151 + i));
+  const mixed = [drop(), ...items, ...levels(24)];
+  yield* tellDiscord("eleven levels", player, levels(11), 2);
+  yield* tellDiscord("fifty, mixed", player, mixed, 5);
+  yield* watch(null, "format", { format: "embeds" });
+  yield* tellDiscord("eleven levels, embeds", player, levels(11), 2);
+  yield* tellDiscord("fifty, mixed, embeds", player, mixed, 5);
 });
 
 /** What real channels chose, for players and clans they really watch. */
@@ -372,13 +397,13 @@ const inTrouble = Effect.gen(function* () {
     twin.changeSites({ discord: () => ({ status, body }) });
 
   yield* refuse(400, { code: 50035, message: "Invalid Form Body" });
-  yield* tellDiscord("invalid", player, levels(12), 2);
+  yield* tellDiscord("invalid", player, drops(12), 2);
   yield* refuse(413, "<html>Too large</html>");
   yield* tellDiscord("too large", player, levels(2), 2);
   yield* refuse(401, { code: 0, message: "401: Unauthorized" });
-  yield* tellDiscord("another token", player, levels(12), 1);
+  yield* tellDiscord("another token", player, drops(12), 1);
   yield* refuse(502, "x".repeat(2000));
-  yield* tellDiscord("down", player, levels(12), 1);
+  yield* tellDiscord("down", player, drops(12), 1);
 
   const limitOnce = (headers: { readonly [name: string]: string }) =>
     twin.changeSites({
@@ -388,19 +413,19 @@ const inTrouble = Effect.gen(function* () {
           : ok,
     });
   yield* limitOnce({ "retry-after": "1" });
-  yield* tellDiscord("too often", player, levels(12), 4);
+  yield* tellDiscord("too often", player, drops(12), 4);
   yield* limitOnce({ "retry-after": "0.3" });
   yield* tellDiscord("too often, a moment", player, levels(2), 2);
   yield* limitOnce({});
   yield* tellDiscord("too often, who knows how long", player, levels(2), 2);
   yield* limitOnce({ "retry-after": "11" });
-  yield* tellDiscord("too often, for long", player, levels(12), 1);
+  yield* tellDiscord("too often, for long", player, drops(12), 1);
   yield* twin.changeSites({
     discord: () => ({ status: 429, headers: { "retry-after": "0.2" } }),
   });
-  yield* tellDiscord("too often, again and again", player, levels(12), 2);
+  yield* tellDiscord("too often, again and again", player, drops(12), 2);
   yield* twin.changeSites({ discord: () => ({ ...ok, after: "400 millis" }) });
-  yield* tellDiscord("slow", player, levels(12), 2);
+  yield* tellDiscord("slow", player, drops(12), 2);
 });
 
 /** Refuses what it is, for more than a day, and then takes it again. */
@@ -409,7 +434,7 @@ const refusedFor = (what: string, stand: StandIn) =>
     const twin = yield* Twin;
     const player = yield* findOurs;
     yield* twin.changeSites({ discord: stand });
-    yield* tellDiscord(what, player, levels(12), 1);
+    yield* tellDiscord(what, player, drops(12), 1);
     yield* twin.later("10 hours");
     yield* tellDiscord(`${what}, later`, player, levels(1), 1);
     yield* twin.later("15 hours");
@@ -422,7 +447,7 @@ const refusedFor = (what: string, stand: StandIn) =>
     yield* twin.changeSites({ discord: () => ({ body: { id: "1" } }) });
     yield* tellDiscord(`${what}, given up`, player, levels(1));
     yield* twin.later("1 hour");
-    yield* tellDiscord(`${what}, not anymore`, player, levels(12), 2);
+    yield* tellDiscord(`${what}, not anymore`, player, drops(12), 2);
     yield* tellDiscord(`${what}, not anymore`, player, levels(1), 1);
   });
 
@@ -519,6 +544,7 @@ export const discord: Area = {
   "every activity": everyActivity,
   "all kinds of players": everyPlayer,
   "many at once": manyAtOnce,
+  "many of a kind": manyOfAKind,
   "real channels": realChannels,
   models: models,
   "Discord in trouble": inTrouble,

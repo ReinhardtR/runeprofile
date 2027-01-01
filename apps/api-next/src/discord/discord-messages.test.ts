@@ -71,7 +71,8 @@ const limited = (seconds?: number) =>
 it.effect("cards go along as files, each in an embed of its own", () =>
   Effect.gen(function* () {
     const { discordMessages, requests } = yield* setUp(ok());
-    yield* discordMessages.post("a-channel", [card(1), HELLO, card(2)]);
+    const twice = card(2);
+    yield* discordMessages.post("a-channel", [card(1), HELLO, twice, twice]);
 
     const [request] = requests;
     assert(request !== undefined);
@@ -89,10 +90,12 @@ it.effect("cards go along as files, each in an embed of its own", () =>
         { image: { url: "attachment://activity-0.png" }, color: 0x0d0d0c },
         HELLO,
         { image: { url: "attachment://activity-1.png" }, color: 0x0d0d0c },
+        { image: { url: "attachment://activity-2.png" }, color: 0x0d0d0c },
       ],
       attachments: [
         { id: 0, filename: "activity-0.png", description: "Card 1" },
         { id: 1, filename: "activity-1.png", description: "Card 2" },
+        { id: 2, filename: "activity-2.png", description: "Card 2" },
       ],
     });
     const file = formData.get("files[1]") as File;

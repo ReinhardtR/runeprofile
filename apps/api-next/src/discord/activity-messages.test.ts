@@ -26,6 +26,18 @@ const levelUp = (level = 99): Activity => ({
 });
 const levelUps = (count: number, level?: number) =>
   Array.from({ length: count }, () => levelUp(level));
+const newItem = (itemId: number): Activity => ({
+  type: "new_item_obtained",
+  data: { itemId },
+});
+const newItems = (count: number) =>
+  Array.from({ length: count }, (_, i) => newItem(4151 + i));
+/** Each gets its own card, however many there are. */
+const drops = (count: number) =>
+  Array.from({ length: count }, (_, i): Activity => ({
+    type: "valuable_drop",
+    data: { itemId: 20997, value: 1_000_000 + i },
+  }));
 
 type Answer = Effect.Effect<void, DiscordRefusal>;
 const accept: Answer = Effect.void;
@@ -85,7 +97,8 @@ const withWatchers = <A, E>(
             }),
         }),
         Layer.succeed(Cards, {
-          portraitOf: (username) => Effect.succeed(`portrait of ${username}`),
+          portraitOf: (username) =>
+            Effect.succeed(() => Effect.succeed(`portrait of ${username}`)),
           draw: (card) =>
             Effect.suspend(() => {
               drawn.push(card);
@@ -217,7 +230,7 @@ it.effect("one channel that breaks leaves the others alone", () =>
       yield* watchClan;
       world.answer = (channel) =>
         channel === "player-channel" ? Effect.die("A bug") : Effect.yieldNow;
-      yield* world.send(levelUps(12));
+      yield* world.send(drops(12));
       assert.lengthOf(
         world.posted.filter(({ channel }) => channel === "clan-channel"),
         2,
@@ -235,7 +248,7 @@ describe("cards", () => {
           accountId: accountIdOf("Alice"),
           isEarlySupporter: true,
         });
-        yield* send(levelUps(12));
+        yield* send(drops(12));
         assert.deepStrictEqual(
           posted
             .map(({ contents }) => contents.length)
@@ -244,11 +257,11 @@ describe("cards", () => {
         );
         assert.isTrue(posted.every(({ contents }) => hasCards(contents)));
         assert.lengthOf(drawn, 12);
-        assert.deepInclude(drawn[0], {
-          username: "Alice",
-          badge: "early-supporter",
-          portrait: "portrait of Alice",
-        });
+        const [card] = drawn;
+        assert(card !== undefined);
+        assert.strictEqual(card.username, "Alice");
+        assert.strictEqual(card.badge, "early-supporter");
+        assert.strictEqual(yield* card.portrait(231), "portrait of Alice");
       }),
     ),
   );
@@ -270,7 +283,7 @@ describe("cards", () => {
           Effect.sync(() => {
             if (world.posted.length === 1) drawnBefore = world.drawn.length;
           });
-        yield* world.send(levelUps(12));
+        yield* world.send(drops(12));
         assert.strictEqual(most, 1);
         assert.strictEqual(drawnBefore, 10);
       }),
@@ -303,7 +316,7 @@ describe("cards", () => {
     withWatchers((world) =>
       Effect.gen(function* () {
         world.draw = () => TestClock.adjust("1 second");
-        yield* world.send(levelUps(50));
+        yield* world.send(drops(50));
         assert.deepStrictEqual(world.looks().flat(), [
           ...Array<string>(10).fill("card"),
           ...Array<string>(40).fill("embed"),
@@ -342,7 +355,7 @@ describe("cards", () => {
       Effect.gen(function* () {
         world.answer = (_, contents) =>
           hasCards(contents) ? refuseImages : accept;
-        yield* world.send(levelUps(12));
+        yield* world.send(drops(12));
         assert.deepStrictEqual(
           world.looks().map(([first]) => first),
           ["card", "embed", "embed"],
@@ -350,11 +363,149 @@ describe("cards", () => {
         // Too large is about these images, and the next can be smaller.
         world.answer = (_, contents) =>
           hasCards(contents) ? refuse(413, null) : accept;
-        yield* world.send(levelUps(12));
+        yield* world.send(drops(12));
         assert.deepStrictEqual(
           world.looks().map(([first]) => first),
           ["card", "embed", "card", "embed"],
         );
+      }),
+    ),
+  );
+});
+
+describe("many at once", () => {
+  const setChannel = (channelId: string, settings: object) =>
+    insert("discord_channel_settings", {
+      channelId,
+      settings: { version: 2, ...settings },
+    });
+  const textsOf = (contents: Contents | undefined) =>
+    contents?.map((content) =>
+      "png" in content ? "card" : content.description,
+    );
+
+  it.effect("share a card, of up to fifty", () =>
+    withWatchers(({ send, looks, drawn }) =>
+      Effect.gen(function* () {
+        yield* send(newItems(10));
+        assert.deepStrictEqual(looks(), [Array<string>(10).fill("card")]);
+        yield* send([...newItems(25), ...levelUps(24), ...drops(1)]);
+        assert.deepStrictEqual(looks(), [["card", "card", "card"]]);
+        assert.deepStrictEqual(
+          drawn.slice(-3).map(({ topic }) => topic.type),
+          ["valuable_drop", "many_items", "many_levels"],
+        );
+        yield* send([...newItems(25), ...levelUps(25), ...drops(1)]);
+        assert.lengthOf(looks(), 0);
+      }),
+    ),
+  );
+
+  it.effect("are only what the channel wants", () =>
+    withWatchers(({ send, looks }) =>
+      Effect.gen(function* () {
+        // It gets no level below 50, and a new pet only once.
+        const pet = 13322;
+        yield* send([
+          ...newItems(9),
+          newItem(pet),
+          { type: "pet_obtained", data: { itemId: pet, count: 1 } },
+          levelUp(49),
+        ]);
+        assert.deepStrictEqual(looks(), [Array<string>(10).fill("card")]);
+      }),
+    ),
+  );
+
+  it.effect("are counted in an embed where cards aren't wanted", () =>
+    withWatchers(({ send, posted, drawn }) =>
+      Effect.gen(function* () {
+        yield* setChannel("player-channel", { format: "embeds" });
+        yield* send([...newItems(8), ...levelUps(3)]);
+        const [message] = posted;
+        assert.deepStrictEqual(textsOf(message?.contents), [
+          "Filled **8** collection log slots",
+          "Reached **3** new levels",
+        ]);
+        assert.deepStrictEqual(
+          message?.contents.map((content) => "url" in content && content.url),
+          [
+            "https://runeprofile.com/Alice",
+            "https://runeprofile.com/Alice?tab=skills&n=1",
+          ],
+        );
+        assert.lengthOf(drawn, 0);
+      }),
+    ),
+  );
+
+  it.effect("are counted in an embed when the card fails", () =>
+    withWatchers((world) =>
+      Effect.gen(function* () {
+        const activities = [...newItems(11), ...drops(1)];
+        world.draw = ({ topic }) =>
+          topic.type === "many_items" ? Effect.die("No icons") : Effect.void;
+        yield* world.send(activities);
+        assert.deepStrictEqual(textsOf(world.posted.pop()?.contents), [
+          "card",
+          "Filled **11** collection log slots",
+        ]);
+
+        world.draw = () => Effect.void;
+        world.answer = (_, contents) =>
+          hasCards(contents) ? refuse(400, 50035) : accept;
+        yield* world.send(activities);
+        assert.deepStrictEqual(
+          world.posted.map(({ contents }) => textsOf(contents)),
+          [
+            ["card", "card"],
+            [
+              "**Twisted bow** (1,000,000 gp)",
+              "Filled **11** collection log slots",
+            ],
+          ],
+        );
+      }),
+    ),
+  );
+
+  it.effect("are drawn once for all channels that want the same", () =>
+    withWatchers(({ send, posted, drawn }) =>
+      Effect.gen(function* () {
+        yield* watchClan;
+        yield* setChannel("clan-channel", {
+          filters: {
+            mode: "blocklist",
+            types: [],
+            thresholds: { level_up: 90 },
+          },
+        });
+        yield* send([...newItems(9), levelUp(99), levelUp(90), levelUp(80)]);
+        const drawnOf = (type: string) =>
+          drawn.flatMap(({ topic }) =>
+            topic.type === type && "activities" in topic
+              ? [topic.activities.length]
+              : [],
+          );
+        assert.deepStrictEqual(drawnOf("many_items"), [9]);
+        assert.sameMembers(drawnOf("many_levels"), [2, 3]);
+        assert.deepStrictEqual(
+          posted.map(({ contents }) => textsOf(contents)),
+          [
+            ["card", "card"],
+            ["card", "card"],
+          ],
+        );
+      }),
+    ),
+  );
+
+  it.effect("are posted again like the first time", () =>
+    withWatchers(({ sendAgain, looks }) =>
+      Effect.gen(function* () {
+        const result = yield* sendAgain(newItems(11), "player-channel");
+        assert.deepInclude(result, { wanted: 11, messages: 1, cards: 1 });
+        assert.deepStrictEqual(looks(), [["card"]]);
       }),
     ),
   );
@@ -455,16 +606,16 @@ describe("a channel that keeps refusing", () => {
         Effect.gen(function* () {
           world.answer = (_, contents) =>
             hasCards(contents) ? refuseImages : accept;
-          yield* world.send(levelUps(30));
+          yield* world.send(drops(30));
           world.answer = () => refuse(403, 50001);
-          yield* world.send(levelUps(30));
+          yield* world.send(drops(30));
           assert.strictEqual(count(), 2);
 
           world.answer = () => accept;
-          yield* world.send(levelUps(30));
+          yield* world.send(drops(30));
           assert.strictEqual(count(), 3);
           assert.strictEqual(kv.saved.size, 0);
-          yield* world.send(levelUps(30));
+          yield* world.send(drops(30));
           assert.strictEqual(count(), 3);
         }),
       kv,
@@ -477,7 +628,7 @@ describe("a channel that keeps refusing", () => {
       (world) =>
         Effect.gen(function* () {
           world.answer = () => refuse(502, null);
-          yield* world.send(levelUps(12));
+          yield* world.send(drops(12));
           assert.lengthOf(world.posted, 1);
           assert.strictEqual(kv.saved.size, 0);
         }),
@@ -491,7 +642,7 @@ describe("a channel that keeps refusing", () => {
         yield* watchClan;
         world.answer = (channel) =>
           channel === "clan-channel" ? refuse(403, 50001) : accept;
-        yield* world.send(levelUps(12));
+        yield* world.send(drops(12));
         assert.deepStrictEqual(
           world.posted.map(({ channel }) => channel).toSorted(),
           ["clan-channel", "player-channel", "player-channel"],

@@ -31,9 +31,10 @@ export const Simulation = Schema.Struct({
 });
 export interface Simulation extends Schema.Schema.Type<typeof Simulation> {}
 
+/** Gives the first card of what would be posted. */
 export const CardPreview = Schema.Struct({
   ...SimulatedPlayer.fields,
-  activity: Activity,
+  activities: Simulation.fields.activities,
 });
 export interface CardPreview extends Schema.Schema.Type<typeof CardPreview> {}
 

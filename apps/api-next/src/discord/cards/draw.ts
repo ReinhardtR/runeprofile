@@ -9,8 +9,8 @@ import {
 
 import type { Card } from "../discord-messages.ts";
 import assets from "./card-assets.json";
-import { cardContentOf, png } from "./card-content.ts";
-import { CARD, type CardDetails, layoutOf } from "./card-layout.ts";
+import { altOf, cardContentOf, png } from "./card-content.ts";
+import { CARD, type CardDetails, layoutOf, sizeOf } from "./card-layout.ts";
 import { FONTS } from "./fonts.ts";
 
 /**
@@ -26,14 +26,16 @@ export const DEFAULT_MODEL = Result.getOrThrow(
 
 /**
  * The player's model with the head on the left, as large as the card: weapons
- * go on behind the text.
+ * go on behind the text. A higher card shows more of it, and not larger.
  */
 export const drawPortrait = Effect.fn("drawPortrait")(function* (
   model: Uint8Array,
+  height: number,
 ) {
   const scene = renderScene([{ model: parseModel(model), yaw: 2.49 }], {
-    ...CARD,
-    cropTop: 0.32 * (208 / 240),
+    width: CARD.width,
+    height,
+    cropTop: 0.32 * (208 / 240) * (height / CARD.height),
     cropRef: "body",
     headroomTop: 0.03,
     fit: "height",
@@ -43,18 +45,18 @@ export const drawPortrait = Effect.fn("drawPortrait")(function* (
     supersample: 1,
   });
   const image = yield* Effect.promise(() =>
-    encodePng(scene, CARD.width, CARD.height),
+    encodePng(scene, CARD.width, height),
   );
   return png(Base64.encode(image));
 });
 
 export const drawCard = Effect.fn("drawCard")(function* (card: CardDetails) {
   const { renderPng } = yield* renderer;
+  const content = cardContentOf(card.topic);
+  const size = sizeOf(content);
+  const html = layoutOf(card, content, yield* card.portrait(size.height));
   const image = yield* Effect.promise(() =>
-    renderPng(layoutOf(card), { ...CARD, fonts: FONTS }),
+    renderPng(html, { ...size, fonts: FONTS }),
   );
-  return {
-    png: image,
-    alt: `${card.username} ${cardContentOf(card.activity).verb}`,
-  } satisfies Card;
+  return { png: image, alt: altOf(card.username, content) } satisfies Card;
 });

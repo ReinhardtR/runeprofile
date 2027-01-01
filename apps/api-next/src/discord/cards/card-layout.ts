@@ -1,23 +1,27 @@
-import type { Activity } from "@runeprofile/domain/activity";
+import { Array, type Effect } from "effect";
+
 import type { Badge } from "@runeprofile/domain/perks";
 import { escapeHtml } from "@runeprofile/image-renderer/html";
 import { badgeHtml } from "@runeprofile/runescape/badge-art";
 
 import type { ActivityOwner } from "../embeds.ts";
+import type { Topic } from "../topics.ts";
 import assets from "./card-assets.json";
 import {
+  type CardContent,
   type Color,
+  type ManyContent,
+  type OneContent,
   type TextColor,
   type Theme,
-  cardContentOf,
   logo,
   png,
 } from "./card-content.ts";
 import { measure } from "./fonts.ts";
 
 /**
- * In pixels. Discord shows it at about half that, which keeps it sharp on every
- * screen. Larger only takes longer to draw.
+ * In pixels, for one activity. Discord shows it at about half that, which keeps
+ * it sharp on every screen. Larger only takes longer to draw.
  */
 export const CARD = { width: 800, height: 231 };
 
@@ -37,6 +41,26 @@ const ICON_SIZE = 64;
 const SUBTITLE = { size: 23, lineHeight: 1.1, top: 3 };
 const TITLE_LINE_HEIGHT = 1.05;
 const VALUE_SIZE = 52;
+
+/** The panel with many tiles, from below the name down to the link. */
+const MANY = { top: 60, bottom: 45, paddingX: 14, paddingY: 13 };
+const HEADING = { height: 30, titleSize: 25, bottom: 8 };
+const TILE = { width: 46, height: 42, gap: 5, icon: 35, valueSize: 18 };
+const TILES_PER_ROW = 8;
+
+export const sizeOf = (content: CardContent) => {
+  if (!("tiles" in content)) return CARD;
+  const rows = Math.ceil(content.tiles.length / TILES_PER_ROW);
+  const units =
+    MANY.top +
+    2 * (PANEL.border + MANY.paddingY) +
+    HEADING.height +
+    HEADING.bottom +
+    rows * TILE.height +
+    (rows - 1) * TILE.gap +
+    MANY.bottom;
+  return { width: CARD.width, height: Math.round(toPixels(units)) };
+};
 
 const roomForText = (valueWidth: number) =>
   720 -
@@ -119,7 +143,7 @@ const textIn = (color: TextColor, text: string, style: string) => {
  * With corners of its own. `overflow: hidden` on the card would take longer to
  * draw than all the rest.
  */
-const FULL_SIZE = `position: absolute; left: 0; top: 0; width: ${CARD.width}px; height: ${CARD.height}px; border-radius: ${px(RADIUS)};`;
+const FULL_SIZE = `position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: ${px(RADIUS)};`;
 
 const layer = (style: string) =>
   `<div style="display: flex; ${FULL_SIZE} ${style}"></div>`;
@@ -165,23 +189,19 @@ const accountIcon = (key: string | undefined) => {
   return `<img src="${png(icon.data)}" width="${width}" height="${height}" style="align-self: center;" />`;
 };
 
+/** The player as a `data:` URL, as large as a card of that height. */
+export type Portrait = (height: number) => Effect.Effect<string>;
+
 export interface CardDetails extends ActivityOwner {
   readonly badge: Badge | undefined;
-  /** As a `data:` URL, the size of the card. */
-  readonly portrait: string;
-  readonly activity: Activity;
+  readonly portrait: Portrait;
+  readonly topic: Topic;
 }
 
-/** The card as HTML, of the kind that `image-renderer` draws. */
-export const layoutOf = ({
-  username,
-  accountType,
-  badge,
-  portrait,
-  activity,
-}: CardDetails) => {
-  const { theme, icon, value, ...content } = cardContentOf(activity);
-  const { accent, nameColor, subtitleColor = "#9f9f9f" } = theme;
+const PANEL_STYLE = `display: flex; background-color: rgba(0,0,0,0.7); border-style: solid; border-width: ${px(PANEL.border)}; border-color: rgba(255,255,255,0.06); border-radius: ${px(6)};`;
+
+const panelOfOne = ({ theme, icon, value, ...content }: OneContent) => {
+  const { accent, subtitleColor = "#9f9f9f" } = theme;
   const room = roomForText(value ? measure(value, "bold", VALUE_SIZE) : 0);
   const { title, size } = fitTitle(content.title, room, !value);
   const subtitle = shorten(
@@ -190,14 +210,58 @@ export const layoutOf = ({
     SUBTITLE.size,
     room,
   );
+  return `
+    <div style="display: flex; flex-direction: column; justify-content: center; position: absolute; left: 0; right: 0; top: ${px(BAND.top)}; height: ${px(BAND.height)};">
+      <div style="${PANEL_STYLE} align-items: center; gap: ${px(PANEL.gap)}; padding: ${px(PANEL.paddingY)} ${px(PANEL.paddingX)};">
+        <div style="display: flex; align-items: center; justify-content: center; width: ${px(ICON_SIZE)}; height: ${px(ICON_SIZE)}; background-color: rgba(255,255,255,0.08); border-radius: ${px(6)}; border: ${px(1)} solid rgba(255,255,255,0.06);">
+          <img src="${icon}" width="${toPixels(48)}" height="${toPixels(48)}" />
+        </div>
+        <div style="display: flex; flex-direction: column; gap: ${px(SUBTITLE.top)}; flex: 1;">
+          <span style="font-size: ${px(size)}; font-weight: 700; color: #e2e2e2; line-height: ${TITLE_LINE_HEIGHT}; ${SHADOW}">${escapeHtml(title)}</span>
+          <div style="display: flex;">${textIn(subtitleColor, subtitle, `font-size: ${px(SUBTITLE.size)}; line-height: ${SUBTITLE.lineHeight}; ${SHADOW}`)}</div>
+        </div>
+        ${value ? `<span style="font-size: ${px(VALUE_SIZE)}; font-weight: 700; color: ${rgba(accent, 1)}; line-height: 1; ${SHADOW}">${value}</span>` : ""}
+      </div>
+    </div>`;
+};
+
+const tileOf = ({ icon, value }: ManyContent["tiles"][number]) => `
+  <div style="display: flex; position: relative; align-items: center; justify-content: center; width: ${px(TILE.width)}; height: ${px(TILE.height)}; background-color: rgba(255,255,255,0.08); border-radius: ${px(5)};">
+    <img src="${icon}" width="${toPixels(TILE.icon)}" height="${toPixels(TILE.icon)}" style="object-fit: contain;" />
+    ${value ? `<span style="position: absolute; right: ${px(3)}; bottom: ${px(1)}; font-size: ${px(TILE.valueSize)}; font-weight: 700; color: #ffff00; line-height: 1; ${OUTLINE}">${value}</span>` : ""}
+  </div>`;
+
+const panelOfMany = ({ theme, title, tiles }: ManyContent) => `
+  <div style="${PANEL_STYLE} flex-direction: column; gap: ${px(TILE.gap)}; position: absolute; left: 0; right: 0; top: ${px(MANY.top)}; padding: ${px(MANY.paddingY)} ${px(MANY.paddingX)};">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: ${px(HEADING.height)}; margin-bottom: ${px(HEADING.bottom - TILE.gap)};">
+      <span style="font-size: ${px(HEADING.titleSize)}; font-weight: 700; color: #e2e2e2; line-height: 1; ${SHADOW}">${title}</span>
+      <span style="font-size: ${px(HEADING.height)}; font-weight: 700; color: ${rgba(theme.accent, 1)}; line-height: 1; ${SHADOW}">+${tiles.length}</span>
+    </div>
+    ${Array.chunksOf(tiles, TILES_PER_ROW)
+      .map(
+        (row) =>
+          `<div style="display: flex; gap: ${px(TILE.gap)};">${row.map(tileOf).join("")}</div>`,
+      )
+      .join("")}
+  </div>`;
+
+/** The card as HTML, of the kind that `image-renderer` draws. */
+export const layoutOf = (
+  { username, accountType, badge }: CardDetails,
+  content: CardContent,
+  portrait: string,
+) => {
+  const { theme } = content;
+  const { accent, nameColor } = theme;
+  const { width, height } = sizeOf(content);
   const edge =
     theme.edge ??
     `linear-gradient(to bottom, ${rgba(accent, 0.55)}, ${rgba(accent, 0.2)})`;
 
   return `
-    <div style="display: flex; position: relative; width: ${CARD.width}px; height: ${CARD.height}px; background-color: #0d0d0c; font-family: 'RuneScape'; border-radius: ${px(RADIUS)};">
+    <div style="display: flex; position: relative; width: ${width}px; height: ${height}px; background-color: #0d0d0c; font-family: 'RuneScape'; border-radius: ${px(RADIUS)};">
       ${background(theme)}
-      <img src="${portrait}" width="${CARD.width}" height="${CARD.height}" style="${FULL_SIZE}" />
+      <img src="${portrait}" width="${width}" height="${height}" style="${FULL_SIZE}" />
       <div style="display: flex; position: absolute; left: ${px(BORDER)}; top: ${px(BORDER)}; bottom: ${px(BORDER)}; width: ${px(3)}; border-radius: ${px(RADIUS)} 0 0 ${px(RADIUS)}; background-image: ${edge};"></div>
       ${layer(`border: ${px(BORDER)} solid #3b3831;`)}
 
@@ -213,18 +277,7 @@ export const layoutOf = ({
           </div>
         </div>
 
-        <div style="display: flex; flex-direction: column; justify-content: center; position: absolute; left: 0; right: 0; top: ${px(BAND.top)}; height: ${px(BAND.height)};">
-          <div style="display: flex; align-items: center; gap: ${px(PANEL.gap)}; background-color: rgba(0,0,0,0.7); border-style: solid; border-width: ${px(PANEL.border)}; border-color: rgba(255,255,255,0.06); border-radius: ${px(6)}; padding: ${px(PANEL.paddingY)} ${px(PANEL.paddingX)};">
-            <div style="display: flex; align-items: center; justify-content: center; width: ${px(ICON_SIZE)}; height: ${px(ICON_SIZE)}; background-color: rgba(255,255,255,0.08); border-radius: ${px(6)}; border: ${px(1)} solid rgba(255,255,255,0.06);">
-              <img src="${icon}" width="${toPixels(48)}" height="${toPixels(48)}" />
-            </div>
-            <div style="display: flex; flex-direction: column; gap: ${px(SUBTITLE.top)}; flex: 1;">
-              <span style="font-size: ${px(size)}; font-weight: 700; color: #e2e2e2; line-height: ${TITLE_LINE_HEIGHT}; ${SHADOW}">${escapeHtml(title)}</span>
-              <div style="display: flex;">${textIn(subtitleColor, subtitle, `font-size: ${px(SUBTITLE.size)}; line-height: ${SUBTITLE.lineHeight}; ${SHADOW}`)}</div>
-            </div>
-            ${value ? `<span style="font-size: ${px(VALUE_SIZE)}; font-weight: 700; color: ${rgba(accent, 1)}; line-height: 1; ${SHADOW}">${value}</span>` : ""}
-          </div>
-        </div>
+        ${"tiles" in content ? panelOfMany(content) : panelOfOne(content)}
 
         <div style="display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: ${px(16)};">
           <div style="display: flex; align-items: center; justify-content: flex-end;">
