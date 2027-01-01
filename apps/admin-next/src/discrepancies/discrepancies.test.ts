@@ -82,14 +82,28 @@ describe("the discrepancies", () => {
         save(discrepancyOf("Alice"));
         save(discrepancyOf("Bob", "2026-01-16T12:00:00.000Z"));
         kv.set("item-discrepancy:broken", "{}").set("another", "{}");
+        yield* insertAccount("Alice");
+        yield* insertAccount("Bob");
+        const got = "new_item_obtained";
+        // By then, our old bug was gone. Bob's is from when it wasn't.
+        yield* insertObtained(1, got, { itemId: 10 }, "2025-10-20 00:00:00");
+        yield* insertObtained(2, got, { itemId: 10 }, "2025-12-01 00:00:00");
+        yield* insertObtained(
+          3,
+          got,
+          { itemId: 10 },
+          "2025-10-20 00:00:00",
+          BOB,
+        );
         assert.deepStrictEqual(yield* client.discrepancies.list(), [
           {
             accountId: BOB,
             username: "Bob",
             detectedAt: "2026-01-16T12:00:00.000Z",
             itemCount: 2,
+            otherItemIds: [],
           },
-          { ...SEEN, username: "Alice", itemCount: 2 },
+          { ...SEEN, username: "Alice", itemCount: 2, otherItemIds: [10] },
         ]);
       }),
     ),

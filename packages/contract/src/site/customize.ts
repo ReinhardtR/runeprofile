@@ -76,8 +76,10 @@ export const ClanCustomization = Schema.Struct({
   /** The other profile that their Patreon covers the clan page of. */
   elsewhere: Schema.NullOr(Schema.String),
   patreon: Schema.NullOr(PatreonConnection),
-  /** Null when nothing was sent in for this clan yet. */
-  status: Schema.NullOr(ClanPageStatus),
+  /** Null when it has to be sent in, for the first time or again. */
+  status: Schema.NullOr(
+    ClanPageStatus.pick(["pending", "approved", "blocked"]),
+  ),
   page: ClanPage,
 });
 export interface ClanCustomization extends Schema.Schema.Type<

@@ -16,12 +16,16 @@ const soon = TestClock.adjust("1 second");
 const SEARCH = "/duplicates/search";
 const page = "/?show=activities";
 
-const found = (username: string, ...extraIds: ReadonlyArray<string>) => ({
+const found = (username: string, ...ids: ReadonlyArray<string>) => ({
   accountId: accountIdOf(username),
   username,
   bannedName: null,
   accountType: 0,
-  extraIds,
+  extra: ids.map((id) => ({
+    id,
+    type: "level_up",
+    data: { name: "Attack", level: 50 },
+  })),
   latestAt: "1969-12-31 10:00:00",
 });
 
@@ -221,9 +225,9 @@ describe("cleaning up what the search found", () => {
             asked.flatMap(({ body, path }) =>
               path === "/activities/remove" ? [body] : [],
             ),
-            NAMES.map(({ accountId, extraIds }) => ({
+            NAMES.map(({ accountId, extra }) => ({
               accountId,
-              activityIds: extraIds,
+              activityIds: extra.map(({ id }) => id),
             })),
           );
           yield* play.expect(button(/^Example has/)).toBeAbsent();

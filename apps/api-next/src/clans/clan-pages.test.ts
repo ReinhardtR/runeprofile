@@ -51,7 +51,7 @@ const changeRows = Effect.fnUntraced(function* (
 });
 const setTier = (patreonTier: SupportTier | null) =>
   changeRows("supporters", { patreonTier });
-const setStatus = (status: "approved" | "blocked") =>
+const setStatus = (status: "approved" | "blocked" | "replaced") =>
   changeRows("clan_pages", { status });
 
 const readPage = (name: Name) =>
@@ -267,6 +267,33 @@ describe("our approval", () => {
       assert.isNull((yield* readPage("Owner")).status);
       assert.strictEqual((yield* savePage("Owner")).status, "pending");
       assert.isNull(yield* publicPage("Other"));
+    }).pipe(withClan),
+  );
+
+  it.effect("is asked for again once another page took its place", () =>
+    Effect.gen(function* () {
+      const { files, news } = yield* World;
+      const { page } = yield* savePage("Owner", {
+        links: DISCORD,
+        logo: png(),
+      });
+      yield* setStatus("replaced");
+      assert.isNull(yield* publicPage());
+      const replaced = yield* readPage("Owner");
+      assert.isNull(replaced.status);
+      assert.deepStrictEqual(replaced.page, page);
+      assert.strictEqual(files.size, 1);
+      yield* ClanPages.use((pages) => pages.tellOfWaiting);
+      assert.lengthOf(news, 1);
+
+      assert.strictEqual(
+        (yield* savePage("Owner", { links: DISCORD })).status,
+        "pending",
+      );
+      assert.lengthOf(news, 2);
+      assert.isNull(yield* publicPage());
+      yield* setStatus("approved");
+      assert.deepStrictEqual(yield* publicPage(), page);
     }).pipe(withClan),
   );
 

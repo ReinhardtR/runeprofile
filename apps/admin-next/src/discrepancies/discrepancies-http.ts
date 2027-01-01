@@ -1,4 +1,4 @@
-import { Array, Effect, Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { Api } from "../api/api.ts";
@@ -10,14 +10,7 @@ export const DiscrepanciesHttp = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const discrepancies = yield* Discrepancies;
     return handlers.handleAll({
-      list: () =>
-        Effect.map(
-          discrepancies.list,
-          Array.map(({ items, ...discrepancy }) => ({
-            ...discrepancy,
-            itemCount: items.length,
-          })),
-        ),
+      list: () => discrepancies.list,
       find: ({ payload }) => discrepancies.find(payload.accountId),
       reconcile: ({ payload }) => discrepancies.reconcile(payload),
       removeItems: ({ payload }) => discrepancies.removeItems(payload),

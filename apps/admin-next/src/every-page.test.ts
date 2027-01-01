@@ -39,6 +39,20 @@ for (const [url, text] of PAGES) {
   );
 }
 
+it.effect("says in the top bar where you are, and only when you are", () =>
+  Effect.gen(function* () {
+    const link = HtmlLocator.role("link", { name: "Decided" });
+    for (const [url, current] of [
+      ["/players", "page"],
+      ["/player/Example", false],
+    ] as const) {
+      yield* withApp({ url }, ({ play }) =>
+        play.expect(link).toHaveAttribute("aria-current", current),
+      );
+    }
+  }),
+);
+
 const everythingIsBroken = Record.map(exampleAnswers, () => "broken" as const);
 
 for (const [url] of PAGES.filter(

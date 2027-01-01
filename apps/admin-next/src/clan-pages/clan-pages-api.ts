@@ -68,7 +68,7 @@ export class ClanPagesApi extends HttpApiGroup.make("clanPages")
       success: HttpApiSchema.StreamUint8Array(),
       error: HttpApiError.NotFound,
     }),
-    /** A clan has one page, so this takes the place of another version. */
+    /** A clan has one page, so this replaces another one, which is kept. */
     HttpApiEndpoint.post("approve", "/approve", {
       payload: SeenPage,
       success,

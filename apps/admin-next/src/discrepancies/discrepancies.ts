@@ -21,9 +21,11 @@ import { transaction } from "../platform/transaction.ts";
 import {
   Discrepancy,
   type DiscrepancyDetails,
+  type ListedDiscrepancy,
   type Reconciled,
 } from "./discrepancies-api.ts";
 import * as DiscrepanciesSql from "./discrepancies-sql.ts";
+import { othersOf } from "./needs-a-look.ts";
 
 const PREFIX = "item-discrepancy:";
 const MAX_LISTED = 100;
@@ -56,7 +58,7 @@ interface Seen {
 export class Discrepancies extends Context.Service<
   Discrepancies,
   {
-    readonly list: Effect.Effect<ReadonlyArray<Discrepancy>>;
+    readonly list: Effect.Effect<ReadonlyArray<ListedDiscrepancy>>;
     readonly find: (
       accountId: AccountId,
     ) => Effect.Effect<DiscrepancyDetails | null>;
@@ -94,6 +96,40 @@ export class Discrepancies extends Context.Service<
           })),
           // A full log corrects quantities by itself.
           Option.filter(({ items }) => items.length > 0),
+        );
+      });
+
+      /** Only what a list shows of each, with one question for all of them. */
+      const withoutItems = Effect.fnUntraced(function* (
+        discrepancies: ReadonlyArray<Discrepancy>,
+      ) {
+        const announced = yield* queries.listAnnounced({
+          accountIds: discrepancies.map(({ accountId }) => accountId),
+          itemIds: Array.dedupe(
+            discrepancies.flatMap(({ items }) =>
+              items.map(({ itemId }) => itemId),
+            ),
+          ),
+        });
+        const times = new Map(
+          announced.map(({ accountId, announcedAt, itemId }) => [
+            `${accountId} ${itemId}`,
+            announcedAt,
+          ]),
+        );
+        return discrepancies.map(
+          ({ accountId, detectedAt, items, username }): ListedDiscrepancy => ({
+            accountId,
+            username,
+            detectedAt,
+            itemCount: items.length,
+            otherItemIds: othersOf(
+              items.map((item) => ({
+                ...item,
+                announcedAt: times.get(`${accountId} ${item.itemId}`) ?? null,
+              })),
+            ),
+          }),
         );
       });
 
@@ -173,6 +209,7 @@ export class Discrepancies extends Context.Service<
           Stream.take(MAX_LISTED),
           Stream.runCollect,
           Effect.map(Array.sort(newestFirst)),
+          Effect.flatMap(withoutItems),
           Effect.withSpan("Discrepancies.list"),
         ),
 

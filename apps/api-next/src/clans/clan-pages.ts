@@ -46,9 +46,18 @@ const EXTENSIONS = { logo: "png", banner: "jpg" };
 const isSameClan = (a: string, b: string) =>
   a.toLowerCase() === b.toLowerCase();
 
-/** Whether what they sent in before was for the clan they are in now. */
-const isForTheirClan = ({ page, clanName }: ClanPagesSql.Editor) =>
-  page !== null && clanName !== null && isSameClan(page.clanName, clanName);
+/** Null when they have to send it in, also because another page replaced it. */
+const statusOf = ({
+  page,
+  clanName,
+}: ClanPagesSql.Editor): ClanCustomization["status"] => {
+  if (page === null || page.status === "replaced") return null;
+  // For another clan it has to be sent in again.
+  const counts =
+    page.status === "blocked" ||
+    (clanName !== null && isSameClan(page.clanName, clanName));
+  return counts ? page.status : null;
+};
 
 /** What a clan supporter puts on the page of their clan. */
 export class ClanPages extends Context.Service<
@@ -143,8 +152,6 @@ export class ClanPages extends Context.Service<
       ) {
         const editor = yield* findEditor(id);
         const { username, clanName, page, patreon } = editor;
-        // For another clan it has to be sent in again.
-        const counts = page?.status === "blocked" || isForTheirClan(editor);
         return {
           username,
           clan:
@@ -155,7 +162,7 @@ export class ClanPages extends Context.Service<
           isCovered: editor.isCovered,
           elsewhere: editor.elsewhere,
           patreon,
-          status: page && counts ? page.status : null,
+          status: statusOf(editor),
           page: {
             logo: page?.logo ?? null,
             banner: page?.banner ?? null,
@@ -251,7 +258,7 @@ export class ClanPages extends Context.Service<
           ]),
         );
         // Not for each change that they make while it waits.
-        if (!isForTheirClan(before)) {
+        if (statusOf(before) === null) {
           yield* runInBackground(
             "Telling of a clan page",
             Effect.gen(function* () {

@@ -37,13 +37,16 @@ export const support = (sql: SqlClient.SqlClient) => sql`(
   from supporters where account_id = accounts.id
 )`;
 
+const isStale = (sql: SqlClient.SqlClient, table: string) =>
+  sql`${sql(table)}.updated_at < now() - make_interval(days => ${STALE_HOLDER_DAYS})`;
+
 /** Who has the name that `accounts` waits for. */
 export const holder = (sql: SqlClient.SqlClient) => sql`(
   select json_build_object(
     'username', holder.username,
     'updatedAt', holder.updated_at::text,
     'idleDays', extract(day from now() - holder.updated_at),
-    'isStale', holder.updated_at < now() - make_interval(days => ${STALE_HOLDER_DAYS})
+    'isStale', ${isStale(sql, "holder")}
   )
   from accounts as holder
   where lower(holder.username) = lower(accounts.pending_username)
@@ -133,9 +136,15 @@ export const make = Effect.gen(function* () {
         username: Schema.String,
         updatedAt: Timestamp,
       }),
-      Result: Schema.Struct({ id: AccountId, updatedAt: Schema.String }),
+      Result: Schema.Struct({
+        id: AccountId,
+        username: Schema.String,
+        updatedAt: Schema.String,
+        isStale: Schema.Boolean,
+      }),
       execute: ({ username, updatedAt }) => sql`
-        select id, updated_at from accounts
+        select id, username, updated_at, ${isStale(sql, "accounts")} as is_stale
+        from accounts
         where username = ${username} and updated_at = ${updatedAt}
       `,
     }),

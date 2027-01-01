@@ -38,6 +38,33 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** When we last said that they got it, for many players at once. */
+  const listAnnounced = flow(
+    SqlSchema.findAll({
+      Request: Schema.Struct({
+        accountIds: Schema.Array(AccountId),
+        itemIds: Schema.Array(ItemId),
+      }),
+      Result: Schema.Struct({
+        accountId: AccountId,
+        itemId: ItemId,
+        announcedAt: Timestamp,
+      }),
+      execute: ({ accountIds, itemIds }) => sql`
+        select
+          account_id,
+          (data->>'itemId')::int as item_id,
+          max(created_at) as announced_at
+        from activities
+        where account_id = any(${accountIds}::text[])
+          and type = 'new_item_obtained'
+          and (data->>'itemId')::int = any(${itemIds}::int[])
+        group by account_id, item_id
+      `,
+    }),
+    Effect.orDie,
+  );
+
   const hasAccount = flow(
     SqlSchema.findOne({
       Request: AccountId,
@@ -50,5 +77,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { listItemActivities, hasAccount };
+  return { listItemActivities, listAnnounced, hasAccount };
 });
