@@ -75,7 +75,7 @@ vary: Origin
   ]
 }
 
-edge cache put example-clan-v2
+edge cache put example-clan-v3
 kv put clan-moments:v3:the pax for 86400s {
   "moments": [
     {

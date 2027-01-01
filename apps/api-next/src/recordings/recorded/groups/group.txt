@@ -33,4 +33,4 @@ vary: Origin
   "name": "The Duo"
 }
 
-edge cache put group
+edge cache put group-v2

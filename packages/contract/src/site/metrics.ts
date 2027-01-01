@@ -54,7 +54,7 @@ export class MetricsGroup extends HttpApiGroup.make("metrics").add(
   HttpApiEndpoint.get("exampleClan", "/metrics/example-clan", {
     success: ExampleClan,
   }).annotate(CachePolicy, {
-    cache: "example-clan-v2",
+    cache: "example-clan-v3",
     control: "public, max-age=3600, s-maxage=21600",
   }),
   HttpApiEndpoint.get("eventLeaderboards", "/metrics/event-leaderboards", {

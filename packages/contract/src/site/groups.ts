@@ -76,7 +76,7 @@ export class GroupsGroup extends HttpApiGroup.make("groups").add(
     success: Group,
     error: withCode(AccountNotFound),
   }).annotate(CachePolicy, {
-    cache: "group",
+    cache: "group-v2",
     control: "public, max-age=0, s-maxage=60",
   }),
   HttpApiEndpoint.get("activities", "/groups/:name/activities", {
