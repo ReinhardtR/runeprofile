@@ -372,7 +372,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
           TextLink(h, `${AppRoute.Guide.href()}#update-model`).children(
             "how to upload yours",
           ),
-          ". Prefer something smaller? Switch a channel to embeds with ",
+          ". When 5 or more new log slots come at once, they share one card, and so do 5 or more levels. Prefer something smaller? Switch a channel to embeds with ",
           Code(h).children("/watch format"),
           ".",
         ),

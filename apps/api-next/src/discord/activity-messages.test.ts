@@ -387,8 +387,8 @@ describe("many at once", () => {
   it.effect("share a card, of up to fifty", () =>
     withWatchers(({ send, looks, drawn }) =>
       Effect.gen(function* () {
-        yield* send(newItems(10));
-        assert.deepStrictEqual(looks(), [Array<string>(10).fill("card")]);
+        yield* send([...newItems(4), ...levelUps(4)]);
+        assert.deepStrictEqual(looks(), [Array<string>(8).fill("card")]);
         yield* send([...newItems(25), ...levelUps(24), ...drops(1)]);
         assert.deepStrictEqual(looks(), [["card", "card", "card"]]);
         assert.deepStrictEqual(
@@ -407,12 +407,13 @@ describe("many at once", () => {
         // It gets no level below 50, and a new pet only once.
         const pet = 13322;
         yield* send([
-          ...newItems(9),
+          ...newItems(4),
           newItem(pet),
           { type: "pet_obtained", data: { itemId: pet, count: 1 } },
+          ...levelUps(4),
           levelUp(49),
         ]);
-        assert.deepStrictEqual(looks(), [Array<string>(10).fill("card")]);
+        assert.deepStrictEqual(looks(), [Array<string>(9).fill("card")]);
       }),
     ),
   );
@@ -421,11 +422,11 @@ describe("many at once", () => {
     withWatchers(({ send, posted, drawn }) =>
       Effect.gen(function* () {
         yield* setChannel("player-channel", { format: "embeds" });
-        yield* send([...newItems(8), ...levelUps(3)]);
+        yield* send([...newItems(18), ...levelUps(13)]);
         const [message] = posted;
         assert.deepStrictEqual(textsOf(message?.contents), [
-          "Filled **8** collection log slots",
-          "Reached **3** new levels",
+          "Filled **18** collection log slots",
+          "Reached **13** new levels",
         ]);
         assert.deepStrictEqual(
           message?.contents.map((content) => "url" in content && content.url),
@@ -480,15 +481,15 @@ describe("many at once", () => {
             thresholds: { level_up: 90 },
           },
         });
-        yield* send([...newItems(9), levelUp(99), levelUp(90), levelUp(80)]);
+        yield* send([...newItems(10), ...levelUps(10, 99), levelUp(80)]);
         const drawnOf = (type: string) =>
           drawn.flatMap(({ topic }) =>
             topic.type === type && "activities" in topic
               ? [topic.activities.length]
               : [],
           );
-        assert.deepStrictEqual(drawnOf("many_items"), [9]);
-        assert.sameMembers(drawnOf("many_levels"), [2, 3]);
+        assert.deepStrictEqual(drawnOf("many_items"), [10]);
+        assert.sameMembers(drawnOf("many_levels"), [10, 11]);
         assert.deepStrictEqual(
           posted.map(({ contents }) => textsOf(contents)),
           [
