@@ -12,6 +12,10 @@ import { Members } from "./clan-rosters-sql.ts";
 
 const Ids = Schema.Array(AccountId);
 
+/** Whether a row of `clan_syncs` took anyone off. */
+export const hasLeavers = (sql: SqlClient.SqlClient) =>
+  sql`jsonb_path_exists(changes, '$[*] ? (@.after == null)')`;
+
 const State = Schema.Struct({
   now: Timestamp.Timestamp,
   ownerId: Schema.NullOr(AccountId),
@@ -28,6 +32,7 @@ const Profile = Schema.Struct({
   clan: ClanFields,
   joinedOn: Schema.NullOr(Schema.String),
   hasSyncedSince: Schema.Boolean,
+  isNameTaken: Schema.Boolean,
 });
 
 const Waiting = Schema.Struct({
@@ -150,7 +155,12 @@ export const make = Effect.gen(function* () {
             order by reported_at desc
             limit 1
           ) as joined_on,
-          updated_at > ${takenAt}::timestamp as has_synced_since
+          updated_at > ${takenAt}::timestamp as has_synced_since,
+          exists (
+            select from accounts as other
+            where lower(other.pending_username) = lower(accounts.username)
+              and other.id <> accounts.id
+          ) as is_name_taken
         from accounts join clans on ${isCalled(sql, sql`clan_name`)}
         where clans.id = ${clanId}
           and (${ids}::text[] is null or accounts.id = any(${ids}::text[]))
@@ -306,6 +316,19 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** For good, also when they come back or the list is undone. */
+  const removeStaff = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({ clanId: Schema.Int, ids: Ids }),
+      execute: ({ clanId, ids }) => sql`
+        delete from clan_staff
+        where clan_id = ${clanId} and account_id = any(${ids}::text[])
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** And for a month what removed someone, so that it can be undone. */
   const keepLatest = flow(
     SqlSchema.void({
       Request: Schema.Struct({ clanId: Schema.Int, count: Schema.Int }),
@@ -315,6 +338,10 @@ export const make = Effect.gen(function* () {
           where clan_id = ${clanId} and status <> 'waiting'
           order by id desc
           offset ${count}
+        ) and not (
+          status = 'applied'
+          and applied_at > now() - interval '30 days'
+          and ${hasLeavers(sql)}
         )
       `,
     }),
@@ -405,6 +432,7 @@ export const make = Effect.gen(function* () {
     dismiss,
     undo,
     findDone,
+    removeStaff,
     keepLatest,
     findPlayers,
     findLastSync,

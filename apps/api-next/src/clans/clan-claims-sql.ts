@@ -7,6 +7,7 @@ import { ClaimEvidence } from "@runeprofile/domain/clan-claims";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
 import { isCalled } from "./clan-access-sql.ts";
+import { hasLeavers } from "./clan-syncs-sql.ts";
 
 const Clan = Schema.Struct({
   id: Schema.Int,
@@ -407,6 +408,14 @@ export const make = Effect.gen(function* () {
               and staff.id <> claim.account_id
               and ${isCalled(sql, sql`staff.clan_name`)}
               and staff.updated_at > ${monthAgo}
+          )
+          -- Who it took off isn't staff anymore, and could have been.
+          and not exists (
+            select from clan_syncs
+            where clan_id = clans.id
+              and status = 'applied'
+              and applied_at > ${monthAgo}
+              and ${hasLeavers(sql)}
           )
         order by claim.created_at, claim.account_id
       `,

@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, type SqlError } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
 
@@ -119,7 +119,7 @@ describe("a claim that waits for a month", () => {
       string,
       (
         sql: SqlClient.SqlClient,
-      ) => Effect.Effect<unknown, unknown, SqlClient.SqlClient>,
+      ) => Effect.Effect<unknown, SqlError.SqlError, SqlClient.SqlClient>,
     ]
   >([
     [
@@ -160,6 +160,19 @@ describe("a claim that waits for a month", () => {
       "someone else runs it",
       () =>
         Effect.flatMap(insertClan(), (clanId) => insertStaff("Cat", clanId)),
+    ],
+    [
+      "a list took someone off, who could have been staff",
+      () =>
+        Effect.flatMap(insertClan(), (clanId) =>
+          insert("clan_syncs", {
+            clanId,
+            status: "applied",
+            changes: [{ after: null }],
+            takenAt: "now",
+            appliedAt: "now",
+          }),
+        ),
     ],
     ["someone else owns it", () => insertClan("Bob")],
     ["they have another clan", () => insertClan("Alice", "Other")],

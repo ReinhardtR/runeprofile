@@ -25,6 +25,7 @@ import {
   isOnRoster,
   isValidRoster,
   leaversIn,
+  namedMembers,
   planSync,
   planUndo,
 } from "@runeprofile/domain/clan-sync";
@@ -78,7 +79,10 @@ interface MyClan {
   readonly syncTimes: ReadonlyArray<string>;
 }
 
-type OfList<E> = Effect.Effect<void, NotClanStaff | E>;
+type Decision = (
+  id: AccountId,
+  syncId: number,
+) => Effect.Effect<Overview, NotClanStaff | ClanSyncGone>;
 
 /** Keeps a clan like the game says it is, by lists of its staff. */
 export class ClanSyncs extends Context.Service<
@@ -96,10 +100,13 @@ export class ClanSyncs extends Context.Service<
       AccountNotFound | Banned | NotClanStaff | InvalidRoster
     >;
     readonly overview: (id: AccountId) => Effect.Effect<Overview, NotClanStaff>;
-    readonly confirm: (id: AccountId, syncId: number) => OfList<ClanSyncGone>;
-    readonly dismiss: (id: AccountId, syncId: number) => OfList<ClanSyncGone>;
+    /**
+     * These answer with how it is after that, also for who took themselves off.
+     */
+    readonly confirm: Decision;
+    readonly dismiss: Decision;
     /** Gives back what one changed. The next list waits for a yes again. */
-    readonly undo: (id: AccountId, syncId: number) => OfList<ClanSyncGone>;
+    readonly undo: Decision;
     /** What the plugin of any player asks now and then. */
     readonly mine: (id: AccountId) => Effect.Effect<MyClan>;
   }
@@ -147,7 +154,7 @@ export class ClanSyncs extends Context.Service<
         const { clanId, members, titles, startedBy, takenAt } = sync;
         yield* rosters.save({
           clanId,
-          members,
+          members: namedMembers(members),
           titles,
           sentBy: startedBy,
           takenAt,
@@ -156,6 +163,10 @@ export class ClanSyncs extends Context.Service<
         yield* queries.saveClans(
           changes.map(({ accountId, after }) => ({ accountId, clan: after })),
         );
+        yield* queries.removeStaff({
+          clanId,
+          ids: leaversIn(changes).map(({ accountId }) => accountId),
+        });
         yield* queries.addApplied({ clanId, changes, startedBy, takenAt });
         yield* queries.keepLatest({ clanId, count: KEPT_SYNCS });
       });
@@ -203,7 +214,7 @@ export class ClanSyncs extends Context.Service<
         const withoutProfile =
           sent.result === "too_soon"
             ? []
-            : yield* rosters.withoutProfile(members);
+            : yield* rosters.withoutProfile(namedMembers(members));
         return {
           result: sent.result,
           ...countsOf(sent.changes),
@@ -232,12 +243,7 @@ export class ClanSyncs extends Context.Service<
         };
       });
 
-      const overview = Effect.fn("ClanSyncs.overview")(function* (
-        id: AccountId,
-      ) {
-        const clan = yield* access.find(id);
-        if (Option.isNone(clan)) return yield* new NotClanStaff();
-        const { clanId } = clan.value;
+      const overviewOf = Effect.fnUntraced(function* (clanId: number) {
         const found = Option.getOrNull(yield* queries.findWaiting(clanId));
         const plan = found && (yield* planOf(clanId, found));
         const done = yield* queries.findDone(clanId);
@@ -261,9 +267,10 @@ export class ClanSyncs extends Context.Service<
               takenAt: Timestamp.toIso(found.takenAt),
               ...showChanges(plan.changes, players),
               renamed: plan.renamed,
-              listed: found.members.length,
-              notOnRuneProfile: (yield* rosters.withoutProfile(found.members))
-                .length,
+              listed: namedMembers(found.members).length,
+              notOnRuneProfile: (yield* rosters.withoutProfile(
+                namedMembers(found.members),
+              )).length,
             },
           history: done.map(
             ({ id, status, by, takenAt, undoneAt, changes }) => ({
@@ -278,52 +285,60 @@ export class ClanSyncs extends Context.Service<
         };
       });
 
-      const confirm = Effect.fn("ClanSyncs.confirm")(
-        (id: AccountId, syncId: number) =>
-          asStaff(
-            id,
-            Effect.fnUntraced(function* ({ clanId }) {
-              const waiting = yield* queries.findWaiting(clanId);
-              if (Option.isNone(waiting) || waiting.value.id !== syncId) {
-                return yield* new ClanSyncGone();
-              }
-              const sync = { ...waiting.value, clanId };
-              const { ownerId } = yield* queries.findState(clanId);
-              const profiles = yield* lockProfiles(clanId, sync.takenAt);
-              yield* queries.removeWaiting(clanId);
-              yield* apply(sync, planSync(sync, profiles, ownerId).changes);
-            }),
-          ),
+      const overview = Effect.fn("ClanSyncs.overview")(function* (
+        id: AccountId,
+      ) {
+        const clan = yield* access.find(id);
+        if (Option.isNone(clan)) return yield* new NotClanStaff();
+        return yield* overviewOf(clan.value.clanId);
+      });
+
+      const decide =
+        (
+          change: (
+            clanId: number,
+            syncId: number,
+          ) => Effect.Effect<void, ClanSyncGone>,
+        ): Decision =>
+        (id, syncId) =>
+          asStaff(id, ({ clanId }) =>
+            Effect.as(change(clanId, syncId), clanId),
+          ).pipe(Effect.flatMap(overviewOf));
+
+      const confirm = decide(
+        Effect.fn("ClanSyncs.confirm")(function* (clanId, syncId) {
+          const waiting = yield* queries.findWaiting(clanId);
+          if (Option.isNone(waiting) || waiting.value.id !== syncId) {
+            return yield* new ClanSyncGone();
+          }
+          const sync = { ...waiting.value, clanId };
+          const { ownerId } = yield* queries.findState(clanId);
+          const profiles = yield* lockProfiles(clanId, sync.takenAt);
+          yield* queries.removeWaiting(clanId);
+          yield* apply(sync, planSync(sync, profiles, ownerId).changes);
+        }),
       );
 
-      const dismiss = Effect.fn("ClanSyncs.dismiss")(
-        (id: AccountId, syncId: number) =>
-          asStaff(
-            id,
-            Effect.fnUntraced(function* ({ clanId }) {
-              const gone = yield* queries.dismiss({ id: syncId, clanId });
-              if (Option.isNone(gone)) return yield* new ClanSyncGone();
-              yield* queries.keepLatest({ clanId, count: KEPT_SYNCS });
-            }),
-          ),
+      const dismiss = decide(
+        Effect.fn("ClanSyncs.dismiss")(function* (clanId, syncId) {
+          const gone = yield* queries.dismiss({ id: syncId, clanId });
+          if (Option.isNone(gone)) return yield* new ClanSyncGone();
+          yield* queries.keepLatest({ clanId, count: KEPT_SYNCS });
+        }),
       );
 
-      const undo = Effect.fn("ClanSyncs.undo")(
-        (id: AccountId, syncId: number) =>
-          asStaff(
-            id,
-            Effect.fnUntraced(function* ({ clanId }) {
-              const undone = yield* queries.undo({ id: syncId, clanId });
-              if (Option.isNone(undone)) return yield* new ClanSyncGone();
-              const { changes } = undone.value;
-              const ids = changes.map(({ accountId }) => accountId);
-              yield* queries.lockPlayers(ids);
-              const now = yield* queries.findNow(ids);
-              yield* queries.saveClans(planUndo(changes, now));
-              // Or the next one would do the same again.
-              yield* rosters.remove(clanId);
-            }),
-          ),
+      const undo = decide(
+        Effect.fn("ClanSyncs.undo")(function* (clanId, syncId) {
+          const undone = yield* queries.undo({ id: syncId, clanId });
+          if (Option.isNone(undone)) return yield* new ClanSyncGone();
+          const { changes } = undone.value;
+          const ids = changes.map(({ accountId }) => accountId);
+          yield* queries.lockPlayers(ids);
+          const now = yield* queries.findNow(ids);
+          yield* queries.saveClans(planUndo(changes, now));
+          // Or the next one would do the same again.
+          yield* rosters.remove(clanId);
+        }),
       );
 
       const mine = Effect.fn("ClanSyncs.mine")(function* (id: AccountId) {

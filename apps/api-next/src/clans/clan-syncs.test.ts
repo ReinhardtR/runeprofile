@@ -234,6 +234,64 @@ describe("a later list", () => {
     }).pipe(withClan),
   );
 
+  it.effect("skips who has no name in the game", () =>
+    Effect.gen(function* () {
+      const nameless = ["#Player1234", "#Player5"];
+      const first = yield* send("Alice", [...EVERYONE, ...nameless, "New"]);
+      assert.deepStrictEqual(first, {
+        result: "waiting",
+        leavers: 0,
+        rankChanges: 0,
+        notOnRuneProfile: 1,
+      });
+      const { waiting } = yield* overviewOf("Alice");
+      assert.deepInclude(waiting, { listed: 7, notOnRuneProfile: 1 });
+      yield* confirm("Alice", waiting?.id ?? 0);
+      assert.deepStrictEqual(yield* rosterNames, [...EVERYONE, "New"]);
+    }).pipe(withClan),
+  );
+
+  it.effect("gives nobody the rank of who has their old name now", () =>
+    Effect.gen(function* () {
+      yield* applyFirst();
+      yield* insertMember("Player 1", {
+        clanName: null,
+        pendingUsername: "cat",
+      });
+      yield* says("Dan", "Alice", { joinedOn: "2026-01-02" });
+      yield* says("Eve", "Alice", { joinedOn: "2026-01-02" });
+      const list = listOf(EVERYONE, {
+        ranks: { Cat: 5, Dan: 5, Eve: 5, Fay: 5 },
+        joinedOn: { Dan: "2026-02-03", Eve: "2026-01-02" },
+      });
+      yield* ClanSyncs.use((syncs) => syncs.send(accountIdOf("Alice"), list));
+      const sql = yield* SqlClient.SqlClient;
+      assert.deepStrictEqual(
+        yield* sql`
+          select username from accounts where clan_rank = 5 order by username
+        `,
+        [{ username: "Eve" }, { username: "Fay" }],
+      );
+      assert.deepStrictEqual(yield* membersNow, EVERYONE);
+    }).pipe(withClan),
+  );
+
+  it.effect("ends the role of staff who aren't on it, for good", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const clanId = yield* insertClan();
+      yield* insertStaff("Cat", clanId);
+      yield* applyFirst();
+      yield* send("Alice", without("Bob"));
+      yield* undo("Alice", yield* latestId);
+      assert.deepStrictEqual(yield* membersNow, EVERYONE);
+      assert.strictEqual(yield* tagOf(overviewOf("Bob")), "NotClanStaff");
+      assert.deepStrictEqual(yield* sql`select account_id from clan_staff`, [
+        { accountId: accountIdOf("Cat") },
+      ]);
+    }).pipe(withClan),
+  );
+
   it.effect("keeps who has another name now", () =>
     Effect.gen(function* () {
       yield* says("Fay", "Alice", { joinedOn: "2026-01-02" });
@@ -369,6 +427,45 @@ it.effect("a clan keeps its last 10 lists, and the one that waits", () =>
       ids.toSorted((a, b) => b - a),
     );
     assert.lengthOf(yield* sql`select from clan_syncs`, 12);
+  }).pipe(withClan),
+);
+
+it.effect("a list that took someone off can be undone for a month", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* applyFirst();
+    yield* send("Alice", without("Fay"));
+    const id = yield* latestId;
+    const sendMore = Effect.gen(function* () {
+      for (const rank of [5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1]) {
+        yield* send("Alice", without("Fay"), { ranks: { Cat: rank } });
+      }
+    });
+    yield* sendMore;
+    const { history } = yield* overviewOf("Alice");
+    assert.lengthOf(history, 11);
+    assert.strictEqual(history.at(-1)?.id, id);
+    yield* sql`
+      update clan_syncs set applied_at = applied_at - interval '31 days'
+      where id = ${id}
+    `;
+    yield* send("Alice", without("Fay"), { ranks: { Cat: 5 } });
+    assert.lengthOf((yield* overviewOf("Alice")).history, 10);
+    assert.strictEqual(yield* tagOf(undo("Alice", id)), "ClanSyncGone");
+  }).pipe(withClan),
+);
+
+it.effect("staff who take themselves off still read how it went", () =>
+  Effect.gen(function* () {
+    yield* send("Alice", without("Bob", "Fay"));
+    const { waiting, history } = yield* confirm("Bob", yield* waitingId);
+    assert.isNull(waiting);
+    assert.deepStrictEqual(
+      history.map(({ status, leavers }) => [status, leavers.length]),
+      [["applied", 2]],
+    );
+    assert.strictEqual(yield* tagOf(overviewOf("Bob")), "NotClanStaff");
+    assert.deepStrictEqual(yield* membersNow, without("Bob", "Fay"));
   }).pipe(withClan),
 );
 

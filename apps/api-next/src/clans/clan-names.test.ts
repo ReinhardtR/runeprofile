@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Struct } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, type SqlError } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
 
@@ -149,7 +149,7 @@ describe("a clan with the name of another one here", () => {
   it.effect.each<
     readonly [
       string,
-      (sql: SqlClient.SqlClient) => Effect.Effect<unknown, unknown, never>,
+      (sql: SqlClient.SqlClient) => Effect.Effect<unknown, SqlError.SqlError>,
       { readonly renamedFrom?: null }?,
     ]
   >([
