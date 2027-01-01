@@ -122,6 +122,11 @@ layer(TestHost.layer(), { buildPerTest: true })("a pick field", (it) => {
       yield* play.expect(field).toHaveValue("Ruby");
       yield* saved.toHaveText("20");
 
+      yield* key("Escape");
+      yield* play.expectIgnored();
+      yield* play.expect(field).toHaveValue("Ruby");
+      yield* saved.toHaveText("20");
+
       yield* play.type(field, "");
       yield* saved.toHaveText("");
     }),
