@@ -419,6 +419,38 @@ describe("while it goes on", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect(
+    "doesn't give a name's numbers to who only had that name once",
+    () =>
+      Effect.gen(function* () {
+        const world = yield* World;
+        yield* turnChecksOn();
+        const clanId = yield* insertClan();
+        yield* applyRoster(clanId, ["Alice", "No profile"]);
+        yield* insertMember("Alice");
+        const id = yield* insertCompetition(clanId, { ends: 2 });
+        yield* insertCompetitor(id, "Alice", [[1_000], [5_000]]);
+        yield* insertCompetitor(id, "No profile", [[1_000], [9_000]], {
+          hasProfile: false,
+          totalsSource: "hiscores",
+        });
+        // Anyone can send any name, and this one has a lot of XP.
+        world.hiscoresOf.set("Alice", attack(5_000));
+        world.hiscoresOf.set("No profile", attack(9_000));
+        world.hiscoresOf.set("Stranger", attack(5_000_000));
+        yield* syncAs("Stranger", 9_000, { username: "No profile" });
+        yield* syncAs("Stranger", 5_000_000);
+        for (let hour = 0; hour < 12; hour++) {
+          yield* TestClock.adjust("1 hour");
+          yield* runJobs;
+        }
+        assert.deepStrictEqual(yield* rankingOf(id), [
+          "1 No profile 8000",
+          "2 Alice 4000",
+        ]);
+      }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("nobody is asked about under a name that isn't theirs", () =>
     Effect.gen(function* () {
       yield* turnChecksOn();

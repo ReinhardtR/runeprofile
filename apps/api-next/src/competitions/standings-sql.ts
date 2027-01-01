@@ -37,6 +37,8 @@ const NewStanding = Schema.Struct({
 
 const OpenStanding = Schema.Struct({
   ...NewStanding.fields,
+  /** Their profile wasn't there yet when they joined. */
+  isLinkedByName: Schema.Boolean,
   isExcluded: Schema.Boolean,
   misses: Schema.Finite,
   metrics: Schema.Array(Schema.Finite),
@@ -133,6 +135,7 @@ export const make = Effect.gen(function* () {
         ...Key.fields,
         ...standing,
         accountId: Schema.NullOr(AccountId),
+        isLinkedByName: Schema.Boolean,
         isExcluded: Schema.Boolean,
         nextCheckAt: Time,
         misses: Schema.Int,
@@ -140,6 +143,7 @@ export const make = Effect.gen(function* () {
       execute: ({ competitionId, nameKey, ...row }) => sql`
         update competition_players set
           account_id = ${row.accountId},
+          is_linked_by_name = ${row.isLinkedByName},
           is_excluded = ${row.isExcluded},
           start_totals = ${row.startTotals}::int[],
           start_at = ${row.startAt},

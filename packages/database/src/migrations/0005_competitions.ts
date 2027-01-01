@@ -33,6 +33,7 @@ export default Effect.gen(function* () {
       name_key text NOT NULL,
       username text NOT NULL,
       account_id text REFERENCES accounts(id) ON DELETE set null,
+      is_linked_by_name boolean DEFAULT false NOT NULL,
       is_excluded boolean DEFAULT false NOT NULL,
       counts_from timestamp NOT NULL,
       start_totals integer[] NOT NULL,

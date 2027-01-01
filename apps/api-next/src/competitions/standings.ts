@@ -7,6 +7,7 @@ import {
   Layer,
   Option,
   Predicate,
+  Result,
 } from "effect";
 
 import type { AccountId } from "@runeprofile/domain/account";
@@ -49,7 +50,13 @@ interface SyncedPlayer {
 export type Answered =
   "competition" | "competition_someone_else" | "synced" | "not_found" | "down";
 
-type Change = Partial<Standing & Pick<OpenStanding, "nextCheckAt" | "misses">>;
+type Change = Partial<
+  Standing &
+    Pick<
+      OpenStanding,
+      "accountId" | "isLinkedByName" | "nextCheckAt" | "misses"
+    >
+>;
 
 /** How the players of a competition are doing, while it's open. */
 export class Standings extends Context.Service<
@@ -133,6 +140,7 @@ export class Standings extends Context.Service<
             return {
               ...row,
               accountId: id,
+              isLinkedByName: row.isLinkedByName || row.accountId === null,
               isExcluded: [row, ...others].some(({ isExcluded }) => isExcluded),
               newKey:
                 row.nameKey === newKey || isPlaceholderUsername(username)
@@ -153,11 +161,21 @@ export class Standings extends Context.Service<
         if (!isInOne) return;
         yield* transaction(
           Effect.gen(function* () {
-            const rows = yield* mergeTwins(
+            // Anyone can send any name. When it was only the name that a row was
+            // theirs by, its numbers stay with that name.
+            const [notTheirs, theirs] = Array.partition(
               yield* queries.lockOpen(who),
-              accountId,
-              username,
+              (row) =>
+                row.isLinkedByName && row.nameKey !== who.nameKey
+                  ? Result.succeed(row)
+                  : Result.fail(row),
             );
+            yield* Effect.forEach(
+              notTheirs,
+              (row) => save(row, { accountId: null, isLinkedByName: false }),
+              { discard: true },
+            );
+            const rows = yield* mergeTwins(theirs, accountId, username);
             yield* Effect.forEach(
               rows,
               Effect.fnUntraced(function* ({ newKey, ...row }) {
