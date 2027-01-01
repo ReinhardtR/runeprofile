@@ -10,7 +10,11 @@ import { Loading, NotLoaded, Nothing } from "@runeprofile/ui/nothing";
 import { TabLinks } from "@runeprofile/ui/tabs";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
-import { SearchFrame, searchInputClass } from "../components/search-field.ts";
+import {
+  SearchFrame,
+  TakeCursor,
+  searchInputClass,
+} from "../components/search-field.ts";
 import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
@@ -226,7 +230,8 @@ export const SearchPage = Html.component({
                         ? ""
                         : undefined,
                   })
-                  .class(searchInputClass),
+                  .class(searchInputClass)
+                  .onMount(TakeCursor()),
                 isSearching:
                   typed !== "" && (players.waiting || clansAndGroups.waiting),
                 onClear: text === "" ? undefined : Message.Typed({ text: "" }),

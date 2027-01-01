@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { Response } from "miniflare";
 
 import { freshSite } from "./site.ts";
 
@@ -24,3 +25,15 @@ for (const address of ["/search/clans?q=ex", "/search/players"]) {
     }),
   );
 }
+
+it.live("a name without a profile isn't either", () =>
+  Effect.gen(function* () {
+    const nobody = { code: "AccountNotFound", message: "Account not found." };
+    const site = yield* freshSite({
+      "/profiles/Nobody": Response.json(nobody, { status: 404 }),
+    });
+    const { status, body } = yield* site.get("/Nobody");
+    assert.strictEqual(status, 404);
+    assert.include(body, "No profile called Nobody");
+  }),
+);

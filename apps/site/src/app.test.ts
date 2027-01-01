@@ -64,11 +64,20 @@ layer(appAt("/Example"), { buildPerTest: true })("Ctrl+K", (it) => {
   );
 });
 
+const notFound = (name: string) =>
+  HtmlLocator.role("heading", { name: `No profile called ${name}` });
+
 layer(appAt("/Nobody"), { buildPerTest: true })("an unknown player", (it) => {
-  it.effect("says so", () =>
+  it.effect("says so, and searches for the name from there", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
-      yield* play.expect(Locator.text("Account not found")).toExist();
+      yield* play.expect(notFound("Nobody")).toExist();
+      yield* play
+        .expect(HtmlLocator.label("Find a player"))
+        .toHaveAttributes({ name: "q", value: "Nobody" });
+      yield* play
+        .expect(HtmlLocator.role("search"))
+        .toHaveAttribute("action", AppRoute.SearchPlayers.href());
     }),
   );
 });
@@ -77,7 +86,7 @@ layer(appAt("/%20"), { buildPerTest: true })("a blank name", (it) => {
   it.effect("is an unknown player too", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
-      yield* play.expect(Locator.text("Account not found")).toExist();
+      yield* play.expect(notFound("that")).toExist();
     }),
   );
 });

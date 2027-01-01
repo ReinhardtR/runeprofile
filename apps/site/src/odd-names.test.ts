@@ -17,7 +17,7 @@ const NAMES = {
 };
 
 const PAGES = {
-  "/": "Account not found",
+  "/": /^No profile called/,
   "/clan/": "Clan not found",
   "/group/": "Group not found",
 };
