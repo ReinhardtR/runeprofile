@@ -145,7 +145,7 @@ export const ClanDirectory = <M>(
           .children(
             supporting?.map((clan) => Card(h, clan).key(clan.name)) ??
               Array.range(1, 3).map((n) =>
-                Skeleton(h).key(`${n}`).class("h-44 rounded-box"),
+                Skeleton(h).key(`${n}`).class("h-37.25 rounded-box sm:h-43.25"),
               ),
           ),
       ),
