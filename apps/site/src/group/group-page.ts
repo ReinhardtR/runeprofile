@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import type { Group } from "@runeprofile/contract/site/groups";
 import { linkClass } from "@runeprofile/ui/button";
 import { GameIcon } from "@runeprofile/ui/game-icon";
+import { plural } from "@runeprofile/ui/numbers";
 import { LoadingNote, Skeleton } from "@runeprofile/ui/skeleton";
 import { accountTypeIcon } from "@runeprofile/ui/sprites";
 
@@ -68,9 +69,7 @@ const Title = <M>(h: Html.H<M>, { name, members }: Group) => {
     ),
     h.p
       .class("text-muted-foreground")
-      .children(
-        `Group · ${members.length} ${members.length === 1 ? "member" : "members"}`,
-      ),
+      .children(`Group · ${plural(members.length, "member")}`),
   );
 };
 

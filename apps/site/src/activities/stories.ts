@@ -6,7 +6,7 @@ import {
   getKcBossName,
   getQuestById,
 } from "@runeprofile/runescape";
-import { formatAmount, withCommas } from "@runeprofile/ui/numbers";
+import { formatAmount, plural, withCommas } from "@runeprofile/ui/numbers";
 
 import { itemName, tierName } from "./activity-picture.ts";
 import { Activity } from "./activity.ts";
@@ -82,7 +82,7 @@ export const storyOf = Activity.match({
     const points = quest?.points ?? 0;
     return {
       sentence: ["Completed", quest ? linked(quest.name) : thing("Unknown")],
-      label: `${points} ${points === 1 ? "pt" : "pts"}`,
+      label: plural(points, "pt"),
     };
   },
   maxed: (): Story => ({

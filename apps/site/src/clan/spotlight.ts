@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 import { Clan } from "@runeprofile/contract/site/clans";
 import { ClanLinks, ClanMoment } from "@runeprofile/domain/clan";
 import { LoaderIcon } from "@runeprofile/ui/icons";
+import { plural } from "@runeprofile/ui/numbers";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { type TipParts, Tips } from "@runeprofile/ui/tips";
 
@@ -293,7 +294,7 @@ const Title = <M>(
               ? Skeleton(h).class("h-5 w-20")
               : h.p
                   .class("mt-1 text-muted-foreground")
-                  .children(`${total} ${total === 1 ? "member" : "members"}`),
+                  .children(plural(total, "member")),
             branding && BrandingLinks(h, branding.links),
           ),
       )

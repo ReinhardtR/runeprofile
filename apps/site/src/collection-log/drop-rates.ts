@@ -7,6 +7,7 @@ import {
   getDropLuck,
   getItemDropRates,
 } from "@runeprofile/runescape";
+import { plural } from "@runeprofile/ui/numbers";
 
 /**
  * The share of players from which luck counts as good or bad. It is the chance
@@ -116,9 +117,7 @@ export const DropRates = Html.component({
       rates.more !== undefined &&
         h.p
           .class("text-muted-foreground")
-          .children(
-            `+${rates.more} more ${rates.more === 1 ? "source" : "sources"}`,
-          ),
+          .children(`+${plural(rates.more, "more source")}`),
       luck &&
         h.div
           .class("mt-2")

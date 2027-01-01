@@ -1,6 +1,6 @@
 import type { ClanMember, ClanMoment } from "@runeprofile/domain/clan";
 import { COLLECTION_LOG_ITEMS } from "@runeprofile/runescape/collection-log";
-import { formatAmount, withCommas } from "@runeprofile/ui/numbers";
+import { formatAmount, plural, withCommas } from "@runeprofile/ui/numbers";
 
 import { type Phrase, linked } from "../activities/phrases.ts";
 
@@ -63,7 +63,7 @@ export const momentHighlight = (moment: ClanMoment): Highlight => {
         member,
         itemId,
         value: gold(moment.value),
-        detail: `${moment.dropCount} big ${moment.dropCount === 1 ? "drop" : "drops"}`,
+        detail: plural(moment.dropCount, "big drop"),
         items: moment.drops.map(({ itemId, itemName, value }) => ({
           id: itemId,
           name: itemName ?? "Unknown item",

@@ -6,6 +6,7 @@ import {
   type FrontpageEvent,
 } from "@runeprofile/runescape/frontpage-event";
 import { GameIcon } from "@runeprofile/ui/game-icon";
+import { plural } from "@runeprofile/ui/numbers";
 import { accountTypeIcon } from "@runeprofile/ui/sprites";
 import type { TipParts } from "@runeprofile/ui/tips";
 
@@ -59,9 +60,7 @@ export const Score = <M>(
       isClog && entry.obtained >= total ? "text-osrs-green" : "text-link",
     )
     .children(
-      isClog
-        ? `${entry.obtained}/${total}`
-        : `${entry.quantity} ${entry.quantity === 1 ? "purple" : "purples"}`,
+      isClog ? `${entry.obtained}/${total}` : plural(entry.quantity, "purple"),
     );
 };
 

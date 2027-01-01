@@ -7,6 +7,7 @@ import { ActivityType } from "@runeprofile/domain/activity";
 import { buttonClass } from "@runeprofile/ui/button";
 import { CheckIcon } from "@runeprofile/ui/icons";
 import { overPageClass } from "@runeprofile/ui/layers";
+import { plural } from "@runeprofile/ui/numbers";
 import { optionClass, optionsClass } from "@runeprofile/ui/options";
 
 import { FilterIcon } from "../../components/icons.ts";
@@ -105,7 +106,7 @@ export const TypeFilter = Html.component({
             .class(buttonClass({ size: "small" }))
             .children(
               FilterIcon(h).class("size-3.5"),
-              count > 0 ? `${count} filter${count > 1 ? "s" : ""}` : "Filter",
+              count > 0 ? plural(count, "filter") : "Filter",
             ),
           menu
             .positioner(h.div)
