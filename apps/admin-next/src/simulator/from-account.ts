@@ -7,10 +7,10 @@ import { Activity } from "@runeprofile/domain/activity";
 import { perksOf } from "@runeprofile/domain/perks";
 import { buttonClass } from "@runeprofile/ui/button";
 import { SearchIcon } from "@runeprofile/ui/icons";
-import { Nothing } from "@runeprofile/ui/nothing";
+import { Loading, Nothing } from "@runeprofile/ui/nothing";
 import { PlayerName } from "@runeprofile/ui/player-name";
 
-import { Account } from "../accounts/account.ts";
+import { Account, isFoundBy } from "../accounts/account.ts";
 import { knownAs } from "../accounts/known-as.ts";
 import { SearchAccounts } from "../accounts/queries.ts";
 import type { SavedActivity } from "../activities/activities-api.ts";
@@ -19,7 +19,7 @@ import { describeActivity } from "../activities/describe-activity.ts";
 import { ListActivities } from "../activities/queries.ts";
 import { Loaded } from "../components/loaded.ts";
 import { SearchField } from "../components/search-field.ts";
-import { select, selectAll } from "../components/selection.ts";
+import { select, selectAll, shownOf } from "../components/selection.ts";
 import { MAX_SIMULATED, SimulatedPlayer } from "./simulator-api.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -44,6 +44,8 @@ const Events = UiSchema.TaggedEnum({
 });
 
 const nothing = { selected: [], last: null };
+
+const MOST = 25;
 
 const isPlayer = Schema.is(SimulatedPlayer);
 const readActivity = Schema.decodeUnknownOption(Activity);
@@ -74,7 +76,7 @@ export const FromAccount = Html.component({
       debounce: "300 millis",
       args: ({ model }) => {
         const term = model.term.trim();
-        return term === "" ? undefined : { payload: { term, limit: 25 } };
+        return term === "" ? undefined : { payload: { term, limit: MOST + 1 } };
       },
     },
     page: {
@@ -97,7 +99,8 @@ export const FromAccount = Html.component({
     const chosen = readable.filter(({ id }) => selected.includes(id));
     switch (message._tag) {
       case "UpdatedTerm":
-        return $.evolve({ term: message.term });
+        // Or someone else's activities stay below the names that fit now.
+        return $.set({ ...nothing, term: message.term, account: null });
       case "PickedAccount":
         return $.evolve({ ...nothing, account: message.account });
       case "Toggled":
@@ -130,7 +133,7 @@ export const FromAccount = Html.component({
       }
     }
   },
-  view: (h, { account, selected, term }) =>
+  view: (h, { account, term, ...model }) =>
     h.div.class("flex flex-col gap-4").children(
       SearchField(h, {
         label: "Find a player",
@@ -141,34 +144,44 @@ export const FromAccount = Html.component({
         Loaded(
           h,
           h.queries.accounts,
-          (accounts) =>
-            accounts.length === 0
-              ? Nothing(h, "Nobody has that name", { icon: SearchIcon }).key(
-                  "nobody",
-                )
-              : h.div
-                  .key("accounts")
-                  .class("flex flex-wrap items-center gap-2")
-                  .children(
-                    accounts.map((other) =>
-                      h.button
-                        .key(other.id)
-                        .class(buttonClass(), "aria-pressed:bg-picked")
-                        .attrs({
-                          type: "button",
-                          "aria-pressed": `${other.id === account?.id}`,
-                        })
-                        .disabled(!isPlayer(playerOf(other)))
-                        .on("click", Message.PickedAccount({ account: other }))
-                        .children(
-                          PlayerName(h, {
-                            ...other,
-                            username: knownAs(other),
-                            perks: perksOf(other.support),
-                          }),
-                        ),
+          (found, isLoading) => {
+            const accounts = found.filter((one) => isFoundBy(term, one));
+            if (accounts.length === 0) {
+              return isLoading
+                ? Loading(h, "Searching…").key("searching")
+                : Nothing(h, "Nobody has that name", { icon: SearchIcon }).key(
+                    "nobody",
+                  );
+            }
+            return h.div
+              .key("accounts")
+              .class("flex flex-wrap items-center gap-2")
+              .children(
+                accounts.slice(0, MOST).map((other) =>
+                  h.button
+                    .key(other.id)
+                    .class(buttonClass(), "aria-pressed:bg-picked")
+                    .attrs({
+                      type: "button",
+                      "aria-pressed": `${other.id === account?.id}`,
+                    })
+                    .disabled(!isPlayer(playerOf(other)))
+                    .on("click", Message.PickedAccount({ account: other }))
+                    .children(
+                      PlayerName(h, {
+                        ...other,
+                        username: knownAs(other),
+                        perks: perksOf(other.support),
+                      }),
                     ),
-                  ),
+                ),
+                accounts.length > MOST &&
+                  h.p
+                    .key("more")
+                    .class("w-full text-muted-foreground")
+                    .children("There are more. Type more of the name."),
+              );
+          },
           "accounts",
         ),
       account !== null &&
@@ -179,6 +192,10 @@ export const FromAccount = Html.component({
             const readable = activities.filter((one) =>
               Option.isSome(activityOf(one)),
             );
+            const selected = shownOf(
+              model.selected,
+              readable.map(({ id }) => id),
+            );
             return h.div
               .key("activities")
               .class("flex flex-col gap-4")
@@ -186,6 +203,14 @@ export const FromAccount = Html.component({
                 h.div.class("flex items-center gap-2").children(
                   h.button
                     .class(buttonClass({ variant: "primary" }))
+                    .attr("type", "button")
+                    .disabled(
+                      selected.length === 0 || selected.length > MAX_SIMULATED,
+                    )
+                    .on("click", Message.ClickedPreview())
+                    .children("Preview the first card"),
+                  h.button
+                    .class(buttonClass())
                     .attr("type", "button")
                     .disabled(
                       !h.props.canSend ||
@@ -198,14 +223,6 @@ export const FromAccount = Html.component({
                         ? "Send"
                         : `Send ${selected.length}`,
                     ),
-                  h.button
-                    .class(buttonClass())
-                    .attr("type", "button")
-                    .disabled(
-                      selected.length === 0 || selected.length > MAX_SIMULATED,
-                    )
-                    .on("click", Message.ClickedPreview())
-                    .children("Preview the first card"),
                   selected.length > MAX_SIMULATED &&
                     h.span
                       .class("text-danger")

@@ -63,7 +63,7 @@ const Message = UiSchema.TaggedEnum({
   PickedType: { type: ActivityType },
   UpdatedField: { name: Schema.String, value: Schema.String },
   Submitted: {},
-  ClickedPreviewTyped: {},
+  ClickedSendTyped: {},
   RequestedSend: {
     player: SimulatedPlayer,
     activities: Schema.NonEmptyArray(Activity),
@@ -174,13 +174,13 @@ export const SimulatorPage = Html.component({
             data: { ...data, [message.name]: message.value },
           }),
         });
-      case "Submitted": {
+      case "ClickedSendTyped": {
         const { activity, errors } = readTyped($.model.typed);
         return activity === null
           ? $.evolve({ errors })
           : send(playerOf($.model), [activity]);
       }
-      case "ClickedPreviewTyped": {
+      case "Submitted": {
         const { activity, errors } = readTyped($.model.typed);
         return activity === null
           ? $.evolve({ errors })
@@ -356,14 +356,14 @@ export const SimulatorPage = Html.component({
                         h.button
                           .class(buttonClass({ variant: "primary" }))
                           .attr("type", "submit")
-                          .disabled(!canSend)
-                          .children("Send to Discord"),
+                          .disabled(isTooLong)
+                          .children("Preview"),
                         h.button
                           .class(buttonClass())
                           .attr("type", "button")
-                          .disabled(isTooLong)
-                          .on("click", Message.ClickedPreviewTyped())
-                          .children("Preview"),
+                          .disabled(!canSend)
+                          .on("click", Message.ClickedSendTyped())
+                          .children("Send to Discord"),
                       ),
                     ),
                 }),
@@ -373,7 +373,7 @@ export const SimulatorPage = Html.component({
                   .class("flex flex-col items-start gap-4")
                   .children(
                     h.button
-                      .class(buttonClass({ variant: "primary" }))
+                      .class(buttonClass())
                       .attr("type", "button")
                       .disabled(!canSend)
                       .on(
@@ -397,7 +397,6 @@ export const SimulatorPage = Html.component({
                             h.button
                               .class(
                                 buttonClass({
-                                  variant: "ghost",
                                   size: "small",
                                 }),
                               )
@@ -418,7 +417,12 @@ export const SimulatorPage = Html.component({
                               )
                               .children("Preview"),
                             h.button
-                              .class(buttonClass({ size: "small" }))
+                              .class(
+                                buttonClass({
+                                  variant: "ghost",
+                                  size: "small",
+                                }),
+                              )
                               .attrs({
                                 type: "button",
                                 "aria-label": `Send ${label}`,
