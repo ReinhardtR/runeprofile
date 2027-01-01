@@ -228,7 +228,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       Callout(h, {
         variant: "note",
         children:
-          "The plugin can only read your collection log while it's open, so collection log items are only included if you've opened it since logging in.",
+          "New collection log items and duplicates are picked up as you play. Opening your Collection Log reads every count exactly, so open it now and then to keep everything right.",
       }),
       Subheading(h).children("Updating manually"),
       Paragraph(h).children(
@@ -253,15 +253,16 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         height: "680",
         alt: "The RuneProfile sync button in the Collection Log window",
       }),
-      Subheading(h).children("Instant sync on new collection log items"),
-      Paragraph(h).children(
-        "When you obtain a new collection log item, the plugin updates your profile in that moment. This needs one of these OSRS settings enabled:",
-      ),
+      Subheading(h).children("Collection log updates as you play"),
       List(h).children(
         h.li.children(
-          Code(h).children("Collection log - New addition notification"),
+          h.b.children("New items"),
+          " - your profile updates the moment the game adds an item to your Collection Log.",
         ),
-        h.li.children(Code(h).children("Collection log - New addition popup")),
+        h.li.children(
+          h.b.children("Duplicates"),
+          " - when you get a duplicate, the item's count goes up within a few minutes. Counts stop where the game stops counting, and items the log only counts once stay at one.",
+        ),
       ),
     ],
   },
@@ -401,10 +402,16 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
       Paragraph(h).children(
         "Your profile can showcase your valuable drops in the ",
         h.b.children("Latest Activities"),
-        " feed. This relies on the ",
-        h.b.children("Loot Tracker"),
-        " plugin (installed by default in RuneLite): with it enabled, RuneProfile automatically records any drop worth over 1,000,000 gp.",
+        " feed. RuneProfile automatically records any drop worth over 1,000,000 gp, including raid, Barrows and clue rewards. Loot from a wilderness loot key is not your own drop, so it isn't recorded.",
       ),
+      Callout(h, {
+        variant: "note",
+        children: [
+          "A few rewards, such as caskets and Herbiboar, are only seen through the ",
+          h.b.children("Loot Tracker"),
+          " plugin (enabled by default in RuneLite). Keep it enabled to have those recorded too.",
+        ],
+      }),
       Subheading(h).children("Managing your drops"),
       Paragraph(h).children(
         "The ",

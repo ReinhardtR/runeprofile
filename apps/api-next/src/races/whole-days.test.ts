@@ -214,6 +214,15 @@ const makeClock = Effect.gen(function* () {
       `alter table "${t}" alter column "${c}" set default clock.now()`,
     );
   }
+  // For the connections that are made from now on.
+  const [here] = yield* sql<{ readonly name: string }>`
+    select current_database() as name
+  `;
+  yield* sql`
+    alter database ${sql(here?.name ?? "")}
+    set search_path to clock, public, pg_catalog
+  `;
+  // And for those that there are. Idle ones get these before new ones are made.
   yield* Effect.all(
     Array.from(
       { length: 5 },
@@ -222,14 +231,6 @@ const makeClock = Effect.gen(function* () {
     ),
     { concurrency: "unbounded" },
   );
-  // For the connections that are made later.
-  const [here] = yield* sql<{ readonly name: string }>`
-    select current_database() as name
-  `;
-  yield* sql`
-    alter database ${sql(here?.name ?? "")}
-    set search_path to clock, public, pg_catalog
-  `;
   const sync = Effect.gen(function* () {
     const shift =
       (yield* Clock.currentTimeMillis) -
