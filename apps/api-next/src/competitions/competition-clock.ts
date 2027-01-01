@@ -43,12 +43,15 @@ export class CompetitionClock extends Context.Service<
        * is banned: nobody may notice that.
        */
       const findPlayers = Effect.fnUntraced(function* ({
+        clanId,
         clanName,
         roster,
       }: OpenCompetition) {
-        const members = yield* queries.findMembers(clanName);
+        const members = yield* queries.findMembers({ clanId, clanName });
         if (roster === null) {
-          return members.map((member) => ({ name: member.username, member }));
+          return members
+            .filter(({ hasNewName }) => hasNewName)
+            .map((member) => ({ name: member.username, member }));
         }
         // Who has the name goes before who waits for it.
         const byKey = new Map<string, Member>([

@@ -18,6 +18,7 @@ const Id = Schema.Int;
 
 const OpenCompetition = Schema.Struct({
   id: Id,
+  clanId: Id,
   clanName: Schema.String,
   metrics: Schema.Array(Schema.Finite),
   startsAt: Millis,
@@ -38,6 +39,8 @@ const Member = Schema.Struct({
   id: AccountId,
   username: Schema.String,
   pendingUsername: Schema.NullOr(Schema.String),
+  /** By their profile. Another clan can have the old one by now. */
+  hasNewName: Schema.Boolean,
   xp: Schema.NullOr(SavedXp),
   bosses: Schema.NullOr(BossProgress),
   /** When we last heard their numbers, and whether that was by a sync. */
@@ -76,6 +79,7 @@ export const make = Effect.gen(function* () {
       execute: (id) => sql`
         select
           competitions.id,
+          clan_id,
           clans.name as clan_name,
           metrics,
           starts_at,
@@ -109,16 +113,20 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Everyone whose profile says that they are in the clan. */
+  /**
+   * Everyone whose profile says that they are in the clan, or in what it was
+   * called before: that's all we know until they sync.
+   */
   const findMembers = flow(
     SqlSchema.findAll({
-      Request: Schema.String,
+      Request: Schema.Struct({ clanName: Schema.String, clanId: Id }),
       Result: Member,
-      execute: (clan) => sql`
+      execute: ({ clanName, clanId }) => sql`
         select
           id,
           username,
           pending_username,
+          lower(clan_name) = ${clanName.toLowerCase()} as has_new_name,
           xp,
           (
             select json_build_object(
@@ -133,7 +141,12 @@ export const make = Effect.gen(function* () {
         from accounts
         left join player_skills on player_skills.account_id = accounts.id
         left join hiscore_checks on hiscore_checks.account_id = accounts.id
-        where lower(clan_name) = ${clan.toLowerCase()} and ${isNotBanned(sql)}
+        where lower(clan_name) = any(array(
+          select ${clanName.toLowerCase()}
+          union all
+          select lower(old_name) from clan_name_changes
+          where clan_id = ${clanId}
+        )) and ${isNotBanned(sql)}
         order by updated_at desc
       `,
     }),

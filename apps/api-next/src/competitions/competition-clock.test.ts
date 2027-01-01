@@ -288,6 +288,27 @@ describe("the start", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("has who is on the list and didn't sync since another name", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const clanId = yield* insertClan();
+      yield* insertMember("Alice");
+      yield* insertMember("Bob", { clanName: "New Pax" });
+      yield* insertMember("Left");
+      yield* applyRoster(clanId, ["Alice", "Bob"]);
+      yield* insert("clan_name_changes", {
+        clanId,
+        oldName: "The Pax",
+        newName: "New Pax",
+      });
+      yield* sql`update clans set name = 'New Pax' where id = ${clanId}`;
+      const id = yield* insertCompetition(clanId, { starts: 1 });
+      yield* TestClock.adjust("1 hour");
+      yield* advance;
+      assert.deepStrictEqual(yield* rankingOf(id), ["- Alice ?", "- Bob ?"]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("waits for a change that is being saved", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
