@@ -175,7 +175,7 @@ describe("the page of a player", () => {
   );
 
   it.effect("bans who was refused, as long as they have no profile", () =>
-    withApp({ url: "/players?tab=refused" }, ({ asked, play }) =>
+    withApp({ url: "/?show=refused" }, ({ asked, play }) =>
       Effect.gen(function* () {
         yield* play.click(button("Ban Ex Refused"));
         yield* play.click(button("Ban"));
@@ -422,7 +422,6 @@ describe("names and ids", () => {
   for (const [url, name] of [
     ["/players", "Ex Banned"],
     ["/player/Ex%20Banned", "Ex Banned"],
-    ["/players?tab=refused", "Ex Refused"],
     ["/player/Ex%20Refused", "Ex Refused"],
     ["/?show=refused", "Ex Refused"],
   ] as const) {

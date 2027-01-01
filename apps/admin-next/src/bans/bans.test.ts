@@ -6,6 +6,7 @@ import { insert } from "@runeprofile/database/testing";
 import { changesOf } from "../testing/changes.ts";
 import { accountIdOf, insertAccount } from "../testing/rows.ts";
 import { withWorker } from "../testing/worker.ts";
+import { isRefusalWaiting } from "../waiting/is-waiting.ts";
 
 const [ALICE, BOB] = [accountIdOf("Alice"), accountIdOf("Bob")];
 
@@ -180,6 +181,50 @@ describe("refused profiles", () => {
         assert.isFalse((yield* client.bans.listRefused())[0]?.isAllowed);
         const nobody = yield* Effect.flip(set(accountIdOf("nobody"), true));
         assert.strictEqual(nobody._tag, "NotDone");
+      }),
+    ),
+  );
+
+  it.live("always wait for a decision or are decided, and never both", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        yield* insert("refused_profiles", {
+          accountId: BOB,
+          username: "Bob",
+          sign: "skills_set_to_99",
+        });
+        const places = Effect.gen(function* () {
+          const refused = yield* client.bans.listRefused();
+          const bans = yield* client.bans.list();
+          return [
+            ...refused.map((one) =>
+              isRefusalWaiting(one) ? "waits" : "let in",
+            ),
+            ...bans.map(() => "banned"),
+          ];
+        });
+        const set = (isAllowed: boolean) =>
+          client.bans.setAllowed({ payload: { accountId: BOB, isAllowed } });
+        const ban = client.bans.ban({
+          payload: {
+            accountId: BOB,
+            reason: "private_server",
+            note: null,
+            deletesProfile: false,
+            expectsNoProfile: true,
+          },
+        });
+        const unban = client.bans.unban({ payload: { accountId: BOB } });
+        assert.deepStrictEqual(yield* places, ["waits"]);
+        for (const [act, place] of [
+          [set(true), "let in"],
+          [set(false), "waits"],
+          [ban, "banned"],
+          [unban, "let in"],
+        ] as const) {
+          yield* act;
+          assert.deepStrictEqual(yield* places, [place]);
+        }
       }),
     ),
   );

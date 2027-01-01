@@ -47,7 +47,7 @@ export const AppRoute = Route.union({
   Clan: Route.make("/clan/:name", { params: { name } }),
   Players: Route.make("/players", {
     search: {
-      tab: Schema.optional(Schema.Literals(["refused", "clan-pages"])),
+      tab: Schema.optional(Schema.Literals(["let-in", "clan-pages"])),
       q: text,
     },
   }),

@@ -2,7 +2,6 @@ import type { Html } from "effect/ui/html";
 
 import { FAKE_SIGNS } from "@runeprofile/runescape";
 import { plural } from "@runeprofile/ui/numbers";
-import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import { AccountIdText } from "../components/account-id.ts";
@@ -13,8 +12,8 @@ import type { RefusedProfile } from "./bans-api.ts";
 import { hiscoresText } from "./hiscores-text.ts";
 import { RefusedActions } from "./refused-actions.ts";
 
-/** Someone whose first sync can't be from the real game. */
-export const RefusedRow = <M>(h: Html.H<M>, profile: RefusedProfile) => {
+/** Someone who was refused, and whose next sync is let in. */
+export const LetInRow = <M>(h: Html.H<M>, profile: RefusedProfile) => {
   const { accountId, days, isAllowed, sign, username } = profile;
   return Row(h, {
     key: accountId,
@@ -22,7 +21,6 @@ export const RefusedRow = <M>(h: Html.H<M>, profile: RefusedProfile) => {
       Person(h, { username }).key("who"),
       CopyName(h, { key: `refused ${accountId}`, player: { username } }),
       sign !== null && h.span.key("sign").children(FAKE_SIGNS[sign]),
-      isAllowed && Tag(h, "Let in at the next sync", "success").key("allowed"),
     ],
     details: [
       days === 0

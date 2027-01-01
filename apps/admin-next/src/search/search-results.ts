@@ -10,6 +10,7 @@ import type { Ban, RefusedProfile } from "../bans/bans-api.ts";
 import type { FoundClan } from "../clans/clans-api.ts";
 import type { AnyPlayer } from "../components/player-link.ts";
 import { AppRoute } from "../routes.ts";
+import { isRefusalWaiting } from "../waiting/is-waiting.ts";
 
 /** Those that can have more than there is room for. */
 export const Kind = Schema.Literals(["players", "names", "clans"]);
@@ -29,11 +30,19 @@ export interface Result {
 const PAGES: ReadonlyArray<readonly [text: string, route: AppRoute]> = [
   ["What waits for you", AppRoute.Waiting()],
   ["Names that wait", AppRoute.Waiting({ search: { show: "names" } })],
-  ["Refused profiles", AppRoute.Players({ search: { tab: "refused" } })],
+  ["Refused profiles", AppRoute.Waiting({ search: { show: "refused" } })],
+  [
+    "Clan pages that wait",
+    AppRoute.Waiting({ search: { show: "clan-pages" } }),
+  ],
   ["Wrong items", AppRoute.Waiting({ search: { show: "items" } })],
   ["Double activities", AppRoute.Waiting({ search: { show: "activities" } })],
   ["Banned players", AppRoute.Players()],
-  ["Clan pages", AppRoute.Players({ search: { tab: "clan-pages" } })],
+  ["Players you let in", AppRoute.Players({ search: { tab: "let-in" } })],
+  [
+    "Clan pages you decided on",
+    AppRoute.Players({ search: { tab: "clan-pages" } }),
+  ],
   ["API keys", AppRoute.ApiKeys()],
   ["Icons", AppRoute.Icons()],
   ["Look at a model", AppRoute.Models()],
@@ -122,9 +131,9 @@ export const resultsFor = <E>(
     ...valueOf(found.bans)
       .filter(({ hiddenAs }) => hiddenAs === null)
       .map(({ username }) => ({ username, detail: "Banned" })),
-    ...valueOf(found.refused).map(({ username }) => ({
-      username,
-      detail: "Refused",
+    ...valueOf(found.refused).map((profile) => ({
+      username: profile.username,
+      detail: isRefusalWaiting(profile) ? "Refused" : "Let in",
     })),
   ].filter(({ username }) => matches(username));
 
