@@ -47,6 +47,7 @@ export const BulkActions = <M>(
     }
     case "activities":
       return DoubleSearchBar(h, { key: "double" });
+    case "clan-claims":
     case "clan-pages":
     case "refused":
       return undefined;

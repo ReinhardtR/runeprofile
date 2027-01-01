@@ -17,6 +17,13 @@ describe("spellingsOf", () => {
     assert.deepStrictEqual(spellingsOf("example"), ["example"]);
   });
 
+  it("has it as it is written, however it mixes its gaps", () => {
+    for (const name of ["-The Pax", "the_pax_", "a_b-c d-e"]) {
+      assert.include(spellingsOf(name), name.toLowerCase());
+    }
+    assert.include(spellingsOf("-a\u00a0b_c-d\u00a0e"), "-a b_c-d e");
+  });
+
   it("doesn't grow without end", () => {
     assert.deepStrictEqual(spellingsOf("a b c d e f"), [
       "a b c d e f",

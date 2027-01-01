@@ -15,6 +15,7 @@ const Clan = Schema.Struct({
 export interface Clan extends Schema.Schema.Type<typeof Clan> {}
 
 const RenamedClan = Schema.Struct({ id: Schema.Int, name: Schema.String });
+export interface RenamedClan extends Schema.Schema.Type<typeof RenamedClan> {}
 
 const Claim = Schema.Struct({ accountId: AccountId, clanId: Schema.Int });
 
@@ -25,6 +26,28 @@ export const nameKey = (sql: SqlClient.SqlClient, name: Statement.Fragment) =>
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const monthAgo = sql`(now() - interval '30 days')`;
+
+  /**
+   * The clan that this player claimed, when it has another name now: they still
+   * joined it on the same day. Not when they reported the old name only on that
+   * day, as they could have left it and joined another.
+   */
+  const renamedClan = (id: string) => sql`
+    select clans.id, clans.name
+    from clans
+    join accounts on accounts.id = owner_id
+    join clan_reports as now
+      on now.account_id = accounts.id
+      and lower(now.clan_name) = lower(accounts.clan_name)
+    join clan_reports as before
+      on before.account_id = accounts.id
+      and lower(before.clan_name) = lower(clans.name)
+      and before.joined_on = now.joined_on
+      and before.reported_at::date > before.joined_on
+    where owner_id = ${id}
+      and lower(clans.name) <> lower(accounts.clan_name)
+    limit 1
+  `;
 
   const findEvidence = flow(
     SqlSchema.findOneOption({
@@ -40,9 +63,30 @@ export const make = Effect.gen(function* () {
               where account_id = accounts.id and changed_at > ${monthAgo}
             ) as is_known_player
           from accounts where id = ${id}
+        ), names as (
+          select clan, true as is_new from claimant
+          union all
+          -- Who is still in the one it was can know that it isn't the same.
+          select lower(renamed.name), false from (${renamedClan(id)}) as renamed
+        ), people as (
+          select accounts.id, clan, is_new as is_member
+          from names join accounts on lower(accounts.clan_name) = clan
+          union
+          -- Taken off by a list, maybe of the one who wants the clan.
+          select accounts.id, clan, false
+          from names
+          join clan_reports on lower(clan_reports.clan_name) = clan
+          join accounts
+            on accounts.id = account_id and accounts.clan_name is null
+          where not exists (
+            select from clan_reports as later
+            where later.account_id = accounts.id
+              and later.reported_at > clan_reports.reported_at
+          )
         ), members as (
           select
             accounts.username,
+            is_member,
             clan_rank = ${CLAN_OWNER_RANK} as is_owner,
             accounts.created_at < ${monthAgo} as is_known,
             (
@@ -53,15 +97,17 @@ export const make = Effect.gen(function* () {
               order by reported_at desc
               limit 1
             ) as owner
-          from claimant join accounts on lower(accounts.clan_name) = clan
+          from people join accounts using (id)
           where accounts.id <> ${id}
             and accounts.updated_at > ${monthAgo}
             and ${isNotBanned(sql)}
         )
         select
           is_known_player,
-          (select count(*) from members where owner = name and is_known)::int
-            as agree,
+          (
+            select count(*) from members
+            where owner = name and is_known and is_member
+          )::int as agree,
           (select count(*) from members where owner <> name)::int as disagree,
           array(
             select username from members where is_owner order by lower(username)
@@ -72,31 +118,11 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /**
-   * The clan that this player claimed, when it has another name now: they still
-   * joined it on the same day. Not when they reported the old name only on that
-   * day, as they could have left it and joined another.
-   */
   const findRenamed = flow(
     SqlSchema.findOneOption({
       Request: AccountId,
       Result: RenamedClan,
-      execute: (id) => sql`
-        select clans.id, clans.name
-        from clans
-        join accounts on accounts.id = owner_id
-        join clan_reports as now
-          on now.account_id = accounts.id
-          and lower(now.clan_name) = lower(accounts.clan_name)
-        join clan_reports as before
-          on before.account_id = accounts.id
-          and lower(before.clan_name) = lower(clans.name)
-          and before.joined_on = now.joined_on
-          and before.reported_at::date > before.joined_on
-        where owner_id = ${id}
-          and lower(clans.name) <> lower(accounts.clan_name)
-        limit 1
-      `,
+      execute: (id) => renamedClan(id),
     }),
     Effect.orDie,
   );

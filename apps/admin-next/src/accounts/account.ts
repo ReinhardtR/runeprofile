@@ -10,11 +10,7 @@ import { Timestamp } from "../api/timestamp.ts";
 
 export const AccountsTag = Query.Tag("accounts");
 
-export const Perk = Schema.Literals([
-  "isEarlySupporter",
-  "hasFreeClanPerks",
-  "isClanEditor",
-]);
+export const Perk = Schema.Literals(["isEarlySupporter", "hasFreeClanPerks"]);
 export type Perk = typeof Perk.Type;
 
 /** Who has a name that someone else plays with now. */

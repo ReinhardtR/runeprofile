@@ -22,7 +22,7 @@ export const make = Effect.gen(function* () {
         from clan_staff
         join accounts on accounts.id = clan_staff.account_id
         join clans on clans.id = clan_id
-        where clan_id = ${clanId}
+        where clan_id = ${clanId} and ${isNotBanned(sql)}
         order by lower(username)
       `,
     }),
@@ -49,8 +49,11 @@ export const make = Effect.gen(function* () {
       Request: Member,
       Result: Schema.Struct({ total: Schema.Int }),
       execute: ({ accountId, clanId }) => sql`
-        select count(*)::int as total from clan_staff
-        where clan_id = ${clanId} and account_id <> ${accountId}
+        select count(*)::int as total
+        from clan_staff join accounts on accounts.id = account_id
+        where clan_id = ${clanId}
+          and account_id <> ${accountId}
+          and ${isNotBanned(sql)}
       `,
     }),
     Effect.orDie,

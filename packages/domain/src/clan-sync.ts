@@ -136,8 +136,9 @@ export const planSync = (
     if (!member || !canChange(profile)) return [];
     const { rank } = member;
     const title = roster.titles[rank];
-    // A list makes nobody the owner, as anyone can make one up.
-    const isUnknown = title === undefined || rank === CLAN_OWNER_RANK;
+    // A list makes nobody the owner, as anyone can make one up. Without a title
+    // they wouldn't show as a member.
+    const isUnknown = !title?.title || rank === CLAN_OWNER_RANK;
     if (isUnknown) return [];
     const after = { ...profile.clan, rank, ...title };
     return isSame(profile.clan, after) ? [] : [changeOf(profile, after)];

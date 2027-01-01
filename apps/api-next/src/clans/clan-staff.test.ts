@@ -124,6 +124,26 @@ describe("staff", () => {
     }).pipe(withClan),
   );
 
+  it.effect("don't show while they are banned, and take no place", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan();
+      const names = Array.range(101, 100 + MAX_CLAN_STAFF).map(
+        (n) => `Staff ${n}`,
+      );
+      for (const name of names) {
+        yield* insertKnown(name);
+        yield* insertStaff(name, clanId);
+      }
+      yield* change("Staff 101", { username: "archive_1", clanName: null });
+      yield* ban("Staff 101");
+      const shown = ((yield* staffOf("Alice")) ?? []).map(
+        ({ username }) => username,
+      );
+      assert.deepStrictEqual(shown, names.slice(1));
+      yield* add("Alice", "Bob");
+    }).pipe(withClan),
+  );
+
   it.effect("can't be picked for a blocked clan", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

@@ -146,6 +146,10 @@ describe("a list of members", () => {
 
   it("leaves a rank that it has no title for", () => {
     assert.deepStrictEqual(plan([member("bob", 7)], [profile("bob")]), NOTHING);
+    const titles = { 1: { icon: 10, title: "" }, 5: { icon: 50, title: "" } };
+    const members = [member("bob", 5), member("cat")];
+    const profiles = [profile("bob"), profile("cat")];
+    assert.isEmpty(planSync({ members, titles }, profiles, null).changes);
   });
 
   it("can't take the clan from its owner, or give it to someone", () => {

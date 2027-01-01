@@ -11,14 +11,12 @@ import { Account, Holder, Perk, isPartOfId } from "./account.ts";
 const PERK_COLUMNS = {
   isEarlySupporter: "is_early_supporter",
   hasFreeClanPerks: "has_free_clan_perks",
-  isClanEditor: "is_clan_editor",
 } satisfies Record<Perk, string>;
 
 const Row = Schema.Struct({
   ...Struct.omit(Account.fields, ["perks", "wantedName"]),
   isEarlySupporter: Schema.Boolean,
   hasFreeClanPerks: Schema.Boolean,
-  isClanEditor: Schema.Boolean,
   pendingUsername: Schema.NullOr(Schema.String),
   holder: Schema.NullOr(Holder),
 });
@@ -70,7 +68,6 @@ export const make = Effect.gen(function* () {
       force_resync_items as is_log_quiet,
       is_early_supporter is true as is_early_supporter,
       has_free_clan_perks is true as has_free_clan_perks,
-      is_clan_editor is true as is_clan_editor,
       ${support(sql)} as support,
       pending_username,
       ${holder(sql)} as holder

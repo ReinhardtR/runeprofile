@@ -14,7 +14,7 @@ const rankText = ({ clanRank, clanTitle }: Account) =>
     ? (clanTitle ?? "No rank")
     : `${clanTitle ?? "No title"}, rank ${clanRank}`;
 
-/** Where they are, and what they sent in for its page. */
+/** Where they are, and the page of that clan. */
 export const PlayerClan = <M>(
   h: Html.H<M>,
   options: { readonly account: Account; readonly page: SentPage | undefined },
@@ -35,14 +35,14 @@ export const PlayerClan = <M>(
             h.a
               .class(buttonClass())
               .attr("href", AppRoute.Clan.href({ params: { name: clanName } }))
-              .children("See the members"),
+              .children("See the clan"),
           ),
     page === undefined
       ? clanName !== null &&
           h.p
             .key("no-page")
             .class("text-muted-foreground")
-            .children("They sent in nothing for the page of a clan.")
+            .children("Its page has no logo, banner or links.")
       : SentPageBox(h, page),
   );
 };

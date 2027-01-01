@@ -106,7 +106,7 @@ export default Effect.gen(function* () {
       select clan_name as name from clan_pages
       union all
       select clan_name from supporters join accounts on id = account_id
-      where is_clan_editor and clan_name is not null
+      where is_clan_editor and clan_name <> ''
     ) as names
     order by lower(name), name
   `;

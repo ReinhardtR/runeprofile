@@ -47,7 +47,7 @@ describe("the front page", () => {
         yield* play.expect(question("Is this fine for The Pax?")).toExist();
         assert.strictEqual(
           decodeURIComponent(url()).replaceAll("+", " "),
-          "/?open=clan-pages: The Pax by Ex Owner",
+          "/?open=clan-pages: The Pax",
         );
       }),
     ),
@@ -282,6 +282,7 @@ describe("the front page", () => {
         url: "/",
         answers: {
           "/names": json([]),
+          "/clan-owners": json([]),
           "/clan-pages": json([]),
           "/bans/refused": json([]),
           "/discrepancies": json([]),

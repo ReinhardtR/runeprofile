@@ -46,27 +46,46 @@ export const nameClaim = (username: string, name: string, more = {}) => ({
   ...more,
 });
 
-const sentPage = {
-  accountId: accountIdOf("Ex Owner"),
-  username: "Ex Owner",
+export const clanPlayer = (username: string) => ({
+  accountId: accountIdOf(username),
+  username,
   bannedName: null,
   accountType: 0,
+});
+
+export const candidate = {
+  ...clanPlayer("Ex Claimer"),
   clanName: "The Pax",
+  updatedAt: "1969-12-31 21:30:00",
+  isGameOwner: true,
+  isClanBlocked: false,
+  memberCount: 5,
+  owner: { ...clanPlayer("Ex Owner"), isGameOwner: true },
+  owns: null,
+  claim: { status: "pending", createdAt: "1969-12-31 21:30:00" },
+};
+
+const sentPage = {
+  clanId: 1,
+  clanName: "The Pax",
+  isClanBlocked: false,
   status: "pending",
   logo: null,
   banner: null,
   links: { discord: "https://discord.gg/example" },
   updatedAt: "1969-12-31 22:00:00",
-  lastSyncedAt: "1969-12-31 22:00:00",
-  isInClan: true,
-  isOwner: true,
-  isClanEditor: false,
-  patreonTier: "clan",
-  hasPatreonClanPage: true,
-  hasFreeClanPerks: false,
   memberCount: 5,
-  replaces: null,
-  otherOwners: [],
+  owner: { username: "Ex Owner", bannedName: null, accountType: 0 },
+  staffCount: 1,
+  sponsor: {
+    username: "Ex Owner",
+    bannedName: null,
+    accountType: 0,
+    isInClan: true,
+    hasFreeClanPerks: false,
+    patreonTier: "clan",
+    isPatreonForThis: true,
+  },
 };
 
 export const refusedProfile = {
@@ -108,6 +127,32 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
     hiscores: "known",
     claimant: { totalLevel: 2000, fit: "match" },
     holder: { totalLevel: 1000, fit: "mismatch" },
+  },
+  "/clan-owners": [candidate],
+  "/clan-owners/list-blocked": [
+    {
+      clanId: 2,
+      name: "Ex Clan",
+      blockedAt: "1969-12-30 12:00:00",
+      memberCount: 2,
+    },
+  ],
+  "/clan-owners/find": {
+    clanId: 1,
+    name: "The Pax",
+    owner: candidate.owner,
+    claimedAt: "1969-12-01 12:00:00",
+    staff: [clanPlayer("Ex Staff")],
+    blockedAt: null,
+    listedAt: "1969-12-30 12:00:00",
+    candidates: [candidate],
+  },
+  "/clan-owners/check": {
+    isKnownPlayer: true,
+    agree: 2,
+    disagree: 1,
+    otherOwners: ["Ex Owner"],
+    renamedFrom: null,
   },
   "/clan-pages": [sentPage],
   "/bans": [ban],

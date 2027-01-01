@@ -9,6 +9,8 @@ import { Nothing } from "@runeprofile/ui/nothing";
 import { Table } from "@runeprofile/ui/table";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
+import { ClanRunView } from "../clan-owners/clan-run-view.ts";
+import { FindClanRun } from "../clan-owners/queries.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
 import { SentPageBox } from "../clan-pages/sent-page-view.ts";
 import { Loaded } from "../components/loaded.ts";
@@ -18,7 +20,7 @@ import { Section } from "../components/section.ts";
 import { AppRoute } from "../routes.ts";
 import { ListMembers } from "./queries.ts";
 
-/** Who is in a clan, and what they put on its page. */
+/** Who runs a clan and is in it, and what they put on its page. */
 export const ClanPage = Html.component({
   name: "ClanPage",
   props: Schema.Struct({ route: AppRoute.subset(["Clan"]) }),
@@ -29,6 +31,10 @@ export const ClanPage = Html.component({
       query: ListMembers,
       args: ({ props }) => ({ payload: props.route.params }),
     },
+    run: {
+      query: FindClanRun,
+      args: ({ props }) => ({ payload: props.route.params }),
+    },
     pages: { query: ListClanPages, args: () => ({}) },
   },
 }).make({
@@ -37,7 +43,7 @@ export const ClanPage = Html.component({
   head: ({ props }) => [Head.title(props.route.params.name)],
   view: (h) => {
     const { name } = h.props.route.params;
-    const { members, pages } = h.queries;
+    const { members, pages, run } = h.queries;
     const isThis = (page: { readonly clanName: string }) =>
       page.clanName.toLowerCase() === name.toLowerCase();
     return Section(h, {
@@ -54,17 +60,20 @@ export const ClanPage = Html.component({
           .children(ExternalIcon(h).class("size-4"), "On the site"),
       ],
       children: [
-        Loaded(h, AsyncResult.all({ members, pages }), ({ members, pages }) => {
+        Loaded(h, AsyncResult.all({ members, pages, run }), (all) => {
+          const { members, pages, run } = all;
           const sent = pages.filter(isThis);
           return h.div
             .key("clan")
             .class("flex flex-col gap-6")
             .children(
-              sent.length > 0 &&
-                h.div
-                  .key("pages")
-                  .class("grid grid-cols-1 items-start gap-4 lg:grid-cols-2")
-                  .children(sent.map((page) => SentPageBox(h, page))),
+              h.div
+                .key("run")
+                .class("grid grid-cols-1 items-start gap-4 lg:grid-cols-2")
+                .children(
+                  ClanRunView(h, run),
+                  sent.map((page) => SentPageBox(h, page)),
+                ),
               members.length === 0
                 ? Nothing(h, "Nobody here has a profile").key("nobody")
                 : Table(h, {

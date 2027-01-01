@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Array, Schema } from "effect";
 
 /** The game treats these the same, and not every client sends the same one. */
 export const nameKey = (name: string) =>
@@ -26,8 +26,7 @@ const GAPS = [" ", "\u00a0", "_", "-"];
 /** Each one more is four times as many spellings, and names rarely have two. */
 const MAX_MIXED_GAPS = 3;
 
-/** How a name can be written in the database, for a query that uses an index. */
-export const spellingsOf = (key: string): ReadonlyArray<string> => {
+const mixesOf = (key: string): ReadonlyArray<string> => {
   const [first = "", ...rest] = key.split(" ");
   if (rest.length > MAX_MIXED_GAPS) {
     return GAPS.map((gap) => key.replaceAll(" ", gap));
@@ -38,3 +37,13 @@ export const spellingsOf = (key: string): ReadonlyArray<string> => {
     [first],
   );
 };
+
+/**
+ * How a name can be written in the database, for a query that uses an index.
+ * Also like it is here: it can start or end with a gap, or mix many.
+ */
+export const spellingsOf = (name: string): ReadonlyArray<string> =>
+  Array.dedupe([
+    name.replaceAll("\u00a0", " ").toLowerCase(),
+    ...mixesOf(nameKey(name)),
+  ]);

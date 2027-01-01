@@ -1,8 +1,6 @@
 import { Context, Effect, Layer, Option, Predicate } from "effect";
 import { SqlClient } from "effect/sql";
 
-import type { AccountId } from "@runeprofile/domain/account";
-
 import { type NotDone, notDone } from "../api/not-done.ts";
 import { Env } from "../platform/env.ts";
 import { transaction } from "../platform/transaction.ts";
@@ -17,7 +15,7 @@ export class ClanPages extends Context.Service<
     readonly approve: (seen: SeenPage) => Effect.Effect<void, NotDone>;
     /** That version too: a newer one has images that nobody looked at. */
     readonly block: (seen: SeenPage) => Effect.Effect<void, NotDone>;
-    readonly unblock: (accountId: AccountId) => Effect.Effect<void, NotDone>;
+    readonly unblock: (seen: SeenPage) => Effect.Effect<void, NotDone>;
   }
 >()("runeprofile/admin/ClanPages") {
   static readonly layer = Layer.effect(
@@ -44,15 +42,13 @@ export class ClanPages extends Context.Service<
         list: queries.list().pipe(Effect.withSpan("ClanPages.list")),
 
         approve: Effect.fn("ClanPages.approve")(function* (seen) {
-          yield* queries.lockClan(seen.clanName);
-          yield* queries.replaceOthers(seen);
           const approved = yield* queries.approve(seen);
           if (Option.isNone(approved)) {
             return yield* notDone(
               "This page changed since you looked. Nothing was approved.",
             );
           }
-        }, transaction(sql)),
+        }),
 
         block: Effect.fn("ClanPages.block")(function* (seen) {
           const images = yield* Effect.gen(function* () {
@@ -62,16 +58,18 @@ export class ClanPages extends Context.Service<
                 "This page changed since you looked. Nothing was done.",
               );
             }
-            yield* queries.block(seen.accountId);
+            yield* queries.block(seen.clanId);
             return found.value;
           }).pipe(transaction(sql));
           yield* removeImages([images.logo, images.banner]);
         }),
 
-        unblock: Effect.fn("ClanPages.unblock")(function* (accountId) {
-          const unblocked = yield* queries.unblock(accountId);
+        unblock: Effect.fn("ClanPages.unblock")(function* (seen) {
+          const unblocked = yield* queries.unblock(seen);
           if (Option.isNone(unblocked)) {
-            return yield* notDone("This page isn't blocked.");
+            return yield* notDone(
+              "This page changed since you looked. Nothing was done.",
+            );
           }
         }),
       });

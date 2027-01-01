@@ -173,7 +173,11 @@ const command = Command.make(
           );
           yield* inDatabase(
             "new_clean",
-            Effect.andThen(Migrations.run, loadTables(tables, TABLES)),
+            // In this order, so what a migration moves is moved here too.
+            Migrations.runBaseline.pipe(
+              Effect.andThen(loadTables(tables, TABLES)),
+              Effect.andThen(Migrations.run),
+            ),
           );
           for (const name of ["old_clean", "new_clean"]) {
             yield* inDatabase(

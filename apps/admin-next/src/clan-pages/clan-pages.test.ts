@@ -11,232 +11,196 @@ import { accountIdOf, insertAccount, uuid } from "../testing/rows.ts";
 import { SITE, type Worker, withWorker } from "../testing/worker.ts";
 import type { SeenPage } from "./clan-pages-api.ts";
 
-const [ALICE, BOB] = [accountIdOf("Alice"), accountIdOf("Bob")];
+const ALICE = accountIdOf("Alice");
 
 type Client = Worker["Service"]["client"];
 
-/** Alice's version is approved, and Bob, who owns the clan, sent one in too. */
+const LOOKS = [
+  {
+    clanName: "The Pax",
+    status: "approved",
+    logo: "pax.png",
+    banner: "pax.jpg",
+    links: { discord: "https://discord.gg/example" },
+    sponsorId: ALICE,
+    patreonUserId: "1",
+    updatedAt: "2026-01-02 00:00:00.123456",
+  },
+  {
+    clanName: "Other",
+    status: "pending",
+    logo: "other.png",
+    links: {},
+    updatedAt: "2026-01-03 00:00:00.123456",
+  },
+  {
+    clanName: "Down",
+    status: "blocked",
+    links: {},
+    updatedAt: "2026-01-01 00:00:00.123456",
+  },
+];
+
+/** Alice owns The Pax and pays for its page. Bob is its staff. */
 const insertPages = Effect.gen(function* () {
-  yield* insertAccount("Alice");
-  yield* insertAccount("Bob", { clanRank: CLAN_OWNER_RANK });
-  yield* insertAccount("Example", { clanName: "Other" });
-  yield* insert("supporters", { accountId: ALICE, isClanEditor: true });
-  yield* insert("clan_pages", [
-    {
-      accountId: ALICE,
-      clanName: "THE PAX",
-      status: "approved",
-      logo: "alice.png",
-      banner: "alice.jpg",
-      links: { discord: "https://discord.gg/example" },
-      updatedAt: "2026-01-01 00:00:00.123456",
-    },
-    {
-      accountId: BOB,
-      clanName: "The Pax",
-      logo: "bob.png",
-      links: {},
-      updatedAt: "2026-01-02 00:00:00.123456",
-    },
-    {
-      accountId: accountIdOf("Example"),
-      clanName: "Other",
-      status: "approved",
-      links: {},
-      updatedAt: "2026-01-03 00:00:00",
-    },
-  ]);
+  const sql = yield* SqlClient.SqlClient;
+  yield* insertAccount("Alice", { clanRank: CLAN_OWNER_RANK });
+  yield* insertAccount("Bob");
+  yield* insert("supporters", {
+    accountId: ALICE,
+    patreonTier: "clan",
+    patreonUserId: "1",
+  });
+  for (const { clanName, ...look } of LOOKS) {
+    const ownerId = clanName === "The Pax" ? ALICE : null;
+    const [clan] = yield* sql<{ readonly id: number }>`
+      insert into clans ${sql.insert({ name: clanName, ownerId })} returning id
+    `;
+    yield* insert("clan_looks", { clanId: clan?.id, ...look });
+  }
+  yield* sql`
+    insert into clan_staff (account_id, clan_id)
+    select ${accountIdOf("Bob")}, id from clans where name = 'The Pax'
+  `;
 });
 
-const pageOf = Effect.fnUntraced(function* (client: Client, username: string) {
+const pageOf = Effect.fnUntraced(function* (client: Client, clanName: string) {
   const pages = yield* client.clanPages.list();
-  const page = pages.find((page) => page.username === username);
+  const page = pages.find((page) => page.clanName === clanName);
   return yield* Effect.fromNullishOr(page).pipe(Effect.orDie);
 });
 
-const statuses = Effect.gen(function* () {
+const touch = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ username: string; status: string }>`
-    select username, status
-    from clan_pages join accounts on id = account_id order by username
+  yield* sql`
+    update clan_looks set updated_at = updated_at + interval '1 second'
   `;
-  return Object.fromEntries(rows.map((row) => [row.username, row.status]));
 });
 
 describe("clan pages", () => {
-  it.live("are listed with who may have one", () =>
+  it.live("are listed with who runs and pays for them", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
         yield* insertPages;
         const pages = yield* client.clanPages.list();
         assert.deepStrictEqual(
-          pages.map(({ username }) => username),
-          ["Bob", "Alice", "Example"],
+          pages.map(({ clanName }) => clanName),
+          ["Other", "The Pax", "Down"],
         );
-        const [bob, alice] = pages;
-        assert.deepInclude(bob, {
-          accountId: BOB,
-          status: "pending",
-          isInClan: true,
-          isOwner: true,
-          isClanEditor: false,
+        const [other, pax] = pages;
+        assert.deepInclude(other, {
+          owner: null,
+          sponsor: null,
+          staffCount: 0,
+          memberCount: 0,
+        });
+        assert.deepInclude(pax, {
+          isClanBlocked: false,
           memberCount: 2,
-          replaces: "Alice",
-          otherOwners: [],
-        });
-        assert.deepInclude(alice, {
-          status: "approved",
+          staffCount: 1,
           links: { discord: "https://discord.gg/example" },
-          isInClan: true,
-          isOwner: false,
-          isClanEditor: true,
-          replaces: null,
-          otherOwners: ["Bob"],
+          updatedAt: "2026-01-02 00:00:00.123456" as SeenPage["updatedAt"],
         });
-        assert.strictEqual(
-          String(alice?.updatedAt),
-          "2026-01-01 00:00:00.123456",
-        );
+        assert.strictEqual(pax?.owner?.username, "Alice");
+        assert.deepInclude(pax?.sponsor, {
+          username: "Alice",
+          bannedName: null,
+          isInClan: true,
+          hasFreeClanPerks: false,
+          patreonTier: "clan",
+          isPatreonForThis: true,
+        });
       }),
     ),
   );
 
-  it.live("say who is banned by the name they had", () =>
+  it.live("say who doesn't pay for them anymore, and who is banned", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
         yield* insertPages;
+        yield* sql`update clan_looks set patreon_user_id = null`;
+        yield* sql`update accounts set clan_name = null`;
         yield* insert("bans", {
           accountId: ALICE,
           username: "Ex Alice",
           reason: "abuse",
         });
-        const bob = yield* pageOf(client, "Bob");
-        assert.deepInclude(bob, { bannedName: null, replaces: "Ex Alice" });
-        const alice = yield* pageOf(client, "Alice");
-        assert.strictEqual(alice.bannedName, "Ex Alice");
-      }),
-    ),
-  );
-
-  it.live("are kept when another one is approved, also to go back to", () =>
-    withWorker(({ client, outside }) =>
-      Effect.gen(function* () {
-        yield* insertPages;
-        outside.files.set("clan-images/alice.png", "image");
-        const approve = Effect.fnUntraced(function* (username: string) {
-          const payload = yield* pageOf(client, username);
-          return yield* changesOf(client.clanPages.approve({ payload }));
-        });
-        const { changes } = yield* approve("Bob");
-        const { clan_pages, ...others } = changes;
-        assert.deepStrictEqual(others, {});
-        const { came = [], went = [] } = clan_pages ?? {};
-        assert.sameDeepMembers(
-          [...came],
-          went.map((page) => ({
-            ...page,
-            status: page["account_id"] === ALICE ? "replaced" : "approved",
-          })),
-        );
-        assert.deepStrictEqual(yield* statuses, {
-          Alice: "replaced",
-          Bob: "approved",
-          Example: "approved",
-        });
-        assert.isTrue(outside.files.has("clan-images/alice.png"));
-
-        yield* approve("Alice");
-        assert.deepStrictEqual(yield* statuses, {
-          Alice: "approved",
-          Bob: "replaced",
-          Example: "approved",
+        const { owner, sponsor } = yield* pageOf(client, "The Pax");
+        assert.strictEqual(owner?.bannedName, "Ex Alice");
+        assert.deepInclude(sponsor, {
+          bannedName: "Ex Alice",
+          isInClan: false,
+          isPatreonForThis: false,
         });
       }),
     ),
   );
 
-  it.live("still show when the other one isn't approved after all", () =>
+  it.live("are approved once, as they were on the screen", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
         yield* insertPages;
-        const payload = yield* pageOf(client, "Bob");
-        yield* sql`update clan_pages set status = 'blocked' where account_id = ${BOB}`;
-        const { changes } = yield* changesOf(
-          Effect.flip(client.clanPages.approve({ payload })),
-        );
-        assert.deepStrictEqual(changes, {});
-      }),
-    ),
-  );
+        const approve = (payload: SeenPage) =>
+          client.clanPages.approve({ payload });
+        const seen = yield* pageOf(client, "Other");
+        yield* touch;
+        const now = yield* pageOf(client, "Other");
+        for (const late of [
+          seen,
+          { ...now, clanName: "Its old name" },
+          { ...now, clanId: 0 },
+        ]) {
+          const { changes, result } = yield* changesOf(
+            Effect.flip(approve(late)),
+          );
+          assert.include(result.message, "Nothing was approved.");
+          assert.deepStrictEqual(changes, {});
+        }
 
-  it.live("aren't approved when they changed since the page was open", () =>
-    withWorker(({ client }) =>
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        yield* insertPages;
-        const seen = yield* pageOf(client, "Bob");
-        yield* sql`
-          update clan_pages set updated_at = now() where account_id = ${BOB}
-        `;
         const { changes, result } = yield* changesOf(
-          Effect.flip(client.clanPages.approve({ payload: seen })),
+          Effect.all(
+            [Effect.result(approve(now)), Effect.result(approve(now))],
+            { concurrency: "unbounded" },
+          ),
         );
-        assert.include(result.message, "Nothing was approved.");
-        assert.deepStrictEqual(changes, {});
+        assert.sameMembers(
+          result.map(({ _tag }) => _tag),
+          ["Success", "Failure"],
+        );
+        const { clan_looks, ...others } = changes;
+        assert.deepStrictEqual(others, {});
+        assert.deepStrictEqual(clan_looks?.came, [
+          { ...clan_looks?.went[0], status: "approved" },
+        ]);
       }),
     ),
   );
 
-  it.live("are approved one at a time for a clan", () =>
-    withWorker(({ client }) =>
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        yield* insertPages;
-        yield* sql`update clan_pages set status = 'pending'`;
-        const versions = [
-          yield* pageOf(client, "Alice"),
-          yield* pageOf(client, "Bob"),
-        ];
-        yield* Effect.forEach(
-          versions,
-          (payload) => client.clanPages.approve({ payload }),
-          { concurrency: "unbounded" },
-        );
-        const { Alice, Bob } = yield* statuses;
-        assert.sameMembers([Alice, Bob], ["approved", "replaced"]);
-      }),
-    ),
-  );
-
-  it.live("lose everything on them when they are blocked", () =>
+  it.live("lose everything on them when they are taken down", () =>
     withWorker(({ client, outside }) =>
       Effect.gen(function* () {
         yield* insertPages;
-        for (const name of ["alice.png", "alice.jpg", "bob.png"]) {
+        for (const name of ["pax.png", "pax.jpg", "other.png"]) {
           outside.files.set(`clan-images/${name}`, "image");
         }
-        const seen = yield* pageOf(client, "Alice");
-        const sql = yield* SqlClient.SqlClient;
-        yield* sql`
-          update clan_pages set updated_at = updated_at + interval '1 second'
-          where account_id = ${ALICE}
-        `;
         const block = (payload: SeenPage) =>
           client.clanPages.block({ payload });
+        const seen = yield* pageOf(client, "The Pax");
+        yield* touch;
         const late = yield* changesOf(Effect.flip(block(seen)));
         assert.include(late.result.message, "Nothing was done.");
         assert.deepStrictEqual(late.changes, {});
         assert.strictEqual(outside.files.size, 3);
 
         const { changes } = yield* changesOf(
-          block(yield* pageOf(client, "Alice")),
+          block(yield* pageOf(client, "The Pax")),
         );
-        const { clan_pages, ...others } = changes;
+        const { clan_looks, ...others } = changes;
         assert.deepStrictEqual(others, {});
-        assert.strictEqual(clan_pages?.came.length, 1);
-        assert.deepInclude(clan_pages?.came[0], {
-          account_id: ALICE,
+        assert.lengthOf(clan_looks?.came ?? [], 1);
+        assert.deepInclude(clan_looks?.came[0], {
+          clan_id: seen.clanId,
           status: "blocked",
           logo: null,
           banner: null,
@@ -244,18 +208,29 @@ describe("clan pages", () => {
         });
         assert.deepStrictEqual(
           [...outside.files.keys()],
-          ["clan-images/bob.png"],
+          ["clan-images/other.png"],
         );
+      }),
+    ),
+  );
 
-        const unblock = (accountId: typeof ALICE) =>
-          client.clanPages.unblock({ payload: { accountId } });
-        yield* unblock(ALICE);
-        assert.strictEqual((yield* statuses)["Alice"], "replaced");
+  it.live("can be made again once they are allowed", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        yield* insertPages;
+        const unblock = (payload: SeenPage) =>
+          client.clanPages.unblock({ payload });
+        const down = yield* pageOf(client, "Down");
+        const { changes } = yield* changesOf(unblock(down));
+        const { clan_looks, ...others } = changes;
+        assert.deepStrictEqual(others, {});
+        assert.lengthOf(clan_looks?.went ?? [], 1);
+        assert.deepStrictEqual(clan_looks?.came, []);
+
         const { changes: none } = yield* changesOf(
           Effect.all([
-            Effect.flip(unblock(BOB)),
-            Effect.flip(unblock(accountIdOf("nobody"))),
-            Effect.flip(block({ ...seen, accountId: accountIdOf("nobody") })),
+            Effect.flip(unblock(down)),
+            Effect.flip(unblock(yield* pageOf(client, "The Pax"))),
           ]),
         );
         assert.deepStrictEqual(none, {});
