@@ -34,6 +34,8 @@ export const freshSite = Effect.fnUntraced(function* (other: Answers = {}) {
   const answers: Answers = { ...exampleSite, ...other };
   const logged: Array<string> = [];
   const asked: Array<string> = [];
+  const askedLate: Array<string> = [];
+  let answered = 0;
   const site = yield* Effect.acquireRelease(
     Effect.sync(
       () =>
@@ -44,9 +46,11 @@ export const freshSite = Effect.fnUntraced(function* (other: Answers = {}) {
             compatibilityFlags: ["nodejs_compat"],
             serviceBindings: {
               API: async (request) => {
-                await setTimeout(100);
                 const { pathname } = new URL(request.url);
                 asked.push(pathname);
+                if (answered > 0) askedLate.push(pathname);
+                await setTimeout(100);
+                answered++;
                 const answer = answers[pathname];
                 if (!answer) return new Response(null, { status: 404 });
                 return answer instanceof Response
@@ -66,6 +70,8 @@ export const freshSite = Effect.fnUntraced(function* (other: Answers = {}) {
   return {
     logged,
     asked,
+    /** What waited for the answer to something else. */
+    askedLate,
     get: (path: string) =>
       Effect.promise(async () => {
         const url = `https://site.test${path}`;

@@ -21,7 +21,7 @@ import { AppRoute, GroupRoute } from "../routes.ts";
 import { GroupActivities } from "./group-activities.ts";
 import { GroupLog } from "./group-log.ts";
 import { GroupScene } from "./group-scene.ts";
-import { GetGroup, isGroupName } from "./queries.ts";
+import { GetGroup, GetGroupActivities, isGroupName } from "./queries.ts";
 import { mostCommon } from "./shared-log.ts";
 
 const PAGE_ID = "group";
@@ -127,6 +127,19 @@ export const GroupPage = Html.component({
       query: GetGroup,
       args: ({ props: { route } }) =>
         isGroupName(route.params.name) ? { params: route.params } : undefined,
+    },
+    // `GroupActivities` shows these, but only asks once the group is there.
+    activities: {
+      query: GetGroupActivities,
+      args: ({
+        props: {
+          route: { params, search },
+        },
+      }) =>
+        isGroupName(params.name)
+          ? { params, query: { page: search.activityPage ?? 1 } }
+          : undefined,
+      restore: false,
     },
   },
 })
