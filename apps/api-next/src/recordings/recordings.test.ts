@@ -179,6 +179,11 @@ const drop = {
   type: "valuable_drop",
   data: { itemId: 20997, value: 1_400_000_000 },
 };
+const dropRequest = {
+  id: ID.alice,
+  activities: [drop, drop],
+  requestId: uuid(900),
+};
 const file = (name: string, text = "glTF-new") => new File([text], name);
 
 const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
@@ -348,6 +353,10 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   ],
   "plugin/valuable drop": [
     post("/profiles/activities", { id: ID.alice, activities: [drop] }),
+  ],
+  "plugin/valuable drop sent again": [
+    post("/profiles/activities", dropRequest),
+    post("/profiles/activities", dropRequest),
   ],
   "plugin/valuable drop unknown account": [
     post("/profiles/activities", { id: ID.erin, activities: [drop] }),

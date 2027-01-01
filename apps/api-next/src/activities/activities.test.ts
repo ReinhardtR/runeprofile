@@ -1,10 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Array, DateTime, Effect } from "effect";
+import { Array, DateTime, Effect, Schema } from "effect";
 
 import {
   AccountNotFound,
   InvalidCursor,
 } from "@runeprofile/contract/site/errors";
+import type { AccountId } from "@runeprofile/domain/account";
 
 import { Clans } from "../clans/clans.ts";
 import { readBothWays } from "../testing/pages.ts";
@@ -21,6 +22,8 @@ import { Activities, type FeedItem } from "./activities.ts";
 const onOwnDatabase = Effect.provide(TestLayer);
 
 const FIRST = { direction: "next", limit: 10 } as const;
+
+const Uuid = Schema.String.check(Schema.isUUID());
 
 const GROUP = { groupName: "The Duo" };
 
@@ -243,5 +246,45 @@ it.effect("two of the same drop are two, also at the same moment", () =>
       world.posted.flatMap(({ activities }) => activities),
       4,
     );
+  }).pipe(onOwnDatabase),
+);
+
+it.effect("a request with drops that comes more than once counts once", () =>
+  Effect.gen(function* () {
+    const activities = yield* Activities;
+    const clans = yield* Clans;
+    const world = yield* World;
+    const alice = accountIdOf("Alice");
+    const bob = accountIdOf("Bob");
+    yield* insertMember("Alice");
+    yield* insertMember("Bob");
+    const drop = {
+      type: "valuable_drop",
+      data: { itemId: 24777, value: 7_000_000 },
+    } as const;
+    const send = (accountId: AccountId, requestId: string) =>
+      asRequest(activities.report(accountId, [drop, drop], requestId));
+
+    yield* Effect.all(
+      Array.makeBy(5, () => send(alice, uuid(900))),
+      { concurrency: "unbounded" },
+    );
+    yield* send(alice, uuid(900));
+    assert.lengthOf((yield* activities.ofAccount(alice, FIRST)).rows, 2);
+
+    yield* send(alice, uuid(901));
+    // Someone else who took the id
+    yield* send(bob, uuid(900));
+
+    const { rows } = yield* activities.ofAccount(alice, FIRST);
+    assert.lengthOf(rows, 4);
+    assert.lengthOf((yield* activities.ofAccount(bob, FIRST)).rows, 2);
+    assert.lengthOf((yield* clans.activities("The Pax", FIRST)).rows, 6);
+    assert.lengthOf(
+      world.posted.flatMap(({ activities }) => activities),
+      6,
+    );
+    // The plugin removes a drop by its id, which has to be a UUID.
+    for (const { id } of rows) assert.isTrue(Schema.is(Uuid)(id));
   }).pipe(onOwnDatabase),
 );

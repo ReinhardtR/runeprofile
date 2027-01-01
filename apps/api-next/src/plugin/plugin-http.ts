@@ -53,7 +53,11 @@ export const PluginHttp = HttpApiBuilder.group(
 
       addActivities: Effect.fnUntraced(function* ({ payload }) {
         yield* addAccountToLog(payload.id);
-        yield* activities.report(payload.id, payload.activities);
+        yield* activities.report(
+          payload.id,
+          payload.activities,
+          payload.requestId,
+        );
         return { message: "Activities added successfully" };
       }),
 
