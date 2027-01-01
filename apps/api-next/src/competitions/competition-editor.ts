@@ -179,8 +179,7 @@ export class CompetitionEditor extends Context.Service<
           transaction(
             Effect.gen(function* () {
               yield* lockCompetition(yield* lockClan(editor), id);
-              const now = yield* Clock.currentTimeMillis;
-              yield* queries.cancel({ id, now });
+              yield* queries.remove(id);
             }),
           ),
       );

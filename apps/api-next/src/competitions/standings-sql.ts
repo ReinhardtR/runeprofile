@@ -73,9 +73,7 @@ const Key = Schema.Struct({
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  const isOpen = sql`
-    stage <> 'planned' and settled_at is null and cancelled_at is null
-  `;
+  const isOpen = sql`stage <> 'planned' and settled_at is null`;
 
   /**
    * For every sync, and nearly all of those are of players without a

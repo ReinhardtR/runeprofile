@@ -305,19 +305,18 @@ describe("changing a competition", () => {
 });
 
 describe("cancelling a competition", () => {
-  it.effect("is for good, and nobody is looked up for it", () =>
+  it.effect("is for good, and leaves nothing behind", () =>
     withClan(
       Effect.fnUntraced(function* () {
         const sql = yield* SqlClient.SqlClient;
         const competitions = yield* Competitions;
         const { id } = yield* create("Alice");
-        const waiting = sql<{ readonly total: number }>`
+        const players = sql<{ readonly total: number }>`
           select count(*)::int as total from competition_players
-          where next_check_at is not null
         `;
-        assert.deepStrictEqual(yield* waiting, [{ total: 3 }]);
+        assert.deepStrictEqual(yield* players, [{ total: 3 }]);
         yield* cancel("Bob", id);
-        assert.deepStrictEqual(yield* waiting, [{ total: 0 }]);
+        assert.deepStrictEqual(yield* players, [{ total: 0 }]);
         const { rows } = yield* competitions.list("The Pax", {
           direction: "next",
           limit: 10,

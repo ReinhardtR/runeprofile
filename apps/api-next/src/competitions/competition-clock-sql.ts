@@ -45,8 +45,6 @@ export interface Member extends Schema.Schema.Type<typeof Member> {}
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  const isOpen = sql`settled_at is null and cancelled_at is null`;
-
   /** The ones that may have something to do. */
   const findDue = flow(
     SqlSchema.findAll({
@@ -55,7 +53,7 @@ export const make = Effect.gen(function* () {
       execute: (now) => sql`
         select competitions.id from competitions
         left join clan_rosters using (clan_id)
-        where ${isOpen} and starts_at <= ${now} and (
+        where settled_at is null and starts_at <= ${now} and (
           stage in ('planned', 'ended')
           or ends_at <= ${now}::timestamp + interval '12 hours'
           or date_trunc('milliseconds', taken_at) is distinct from roster_at
@@ -87,7 +85,7 @@ export const make = Effect.gen(function* () {
         from competitions
         join clans on clans.id = clan_id
         left join clan_rosters using (clan_id)
-        where competitions.id = ${id} and ${isOpen}
+        where competitions.id = ${id} and settled_at is null
         for update of competitions skip locked
       `,
     }),

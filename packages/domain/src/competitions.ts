@@ -144,7 +144,6 @@ const merge = (
     return right === null ? left : pick(left, right);
   });
 const highest = (a: Totals, b: Totals) => merge(a, b, Math.max);
-const lowest = (a: Totals, b: Totals) => merge(a, b, Math.min);
 
 const isLowerSomewhere = (totals: Totals, than: Totals) =>
   totals.some((total, i) => total !== null && total < (than[i] ?? 0));

@@ -169,17 +169,13 @@ describe("a sync", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
-  it.effect("changes nothing once it's settled, cancelled or not begun", () =>
+  it.effect("changes nothing once it's settled, or not begun", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const clanId = yield* insertClan();
       yield* insertMember("Alice");
       const now = "2027-01-01";
-      for (const columns of [
-        { settledAt: now },
-        { cancelledAt: now },
-        { starts: 1 },
-      ]) {
+      for (const columns of [{ settledAt: now }, { starts: 1 }]) {
         const id = yield* insertCompetition(clanId, columns);
         yield* insertCompetitor(id, "Alice", [[1], [5]]);
       }

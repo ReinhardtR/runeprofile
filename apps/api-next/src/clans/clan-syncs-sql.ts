@@ -350,8 +350,7 @@ export const make = Effect.gen(function* () {
         from competitions
         join clans on clans.id = competitions.clan_id
         cross join lateral unnest(array[starts_at, ends_at]) as times (at)
-        where cancelled_at is null
-          and blocked_at is null
+        where blocked_at is null
           and at > now() and at <= now() + interval '1 day'
           and (
             competitions.id in (

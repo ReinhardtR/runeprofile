@@ -31,7 +31,7 @@ export const make = Effect.gen(function* () {
       Result: Schema.Struct({ total: Schema.Finite }),
       execute: ({ clanId, now }) => sql`
         select count(*)::int as total from competitions
-        where clan_id = ${clanId} and cancelled_at is null and ends_at > ${now}
+        where clan_id = ${clanId} and ends_at > ${now}
       `,
     }),
     Effect.orDie,
@@ -62,7 +62,7 @@ export const make = Effect.gen(function* () {
       execute: ({ id, clanId }) => sql`
         select id, clan_id, title, metrics, starts_at, ends_at, settled_at
         from competitions
-        where id = ${id} and clan_id = ${clanId} and cancelled_at is null
+        where id = ${id} and clan_id = ${clanId}
         for update
       `,
     }),
@@ -89,16 +89,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  const cancel = flow(
+  const remove = flow(
     SqlSchema.void({
-      Request: Schema.Struct({ id: Id, now: Millis }),
-      execute: ({ id, now }) => sql`
-        with forgotten as (
-          update competition_players set next_check_at = null
-          where competition_id = ${id} and next_check_at is not null
-        )
-        update competitions set cancelled_at = ${now} where id = ${id}
-      `,
+      Request: Id,
+      execute: (id) => sql`delete from competitions where id = ${id}`,
     }),
     Effect.orDie,
   );
@@ -118,5 +112,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { countOpen, create, lock, change, cancel, setExcluded };
+  return { countOpen, create, lock, change, remove, setExcluded };
 });

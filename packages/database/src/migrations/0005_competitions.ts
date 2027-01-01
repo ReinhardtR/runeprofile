@@ -17,7 +17,6 @@ export default Effect.gen(function* () {
       stage text DEFAULT 'planned' NOT NULL,
       roster_at timestamp,
       settled_at timestamp,
-      cancelled_at timestamp,
       created_by text REFERENCES accounts(id) ON DELETE set null,
       created_at timestamp DEFAULT now() NOT NULL,
       CHECK (ends_at > starts_at)
@@ -25,7 +24,7 @@ export default Effect.gen(function* () {
   `;
   yield* sql`CREATE INDEX competitions_clan_id_index ON competitions USING btree (clan_id, starts_at)`;
   yield* sql`CREATE INDEX competitions_created_by_index ON competitions USING btree (created_by)`;
-  yield* sql`CREATE INDEX competitions_open_index ON competitions USING btree (starts_at) WHERE settled_at is null and cancelled_at is null`;
+  yield* sql`CREATE INDEX competitions_open_index ON competitions USING btree (starts_at) WHERE settled_at is null`;
 
   // By name: also people without a profile, who have no account.
   yield* sql`

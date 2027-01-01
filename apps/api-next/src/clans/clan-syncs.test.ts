@@ -484,10 +484,6 @@ describe("what the plugin asks of a player", () => {
       yield* plan("running", -5, 3);
       yield* plan("late", 20, 30);
       yield* plan("later", 30, 40);
-      yield* plan("cancelled", 6, 7);
-      yield* sql`
-        update competitions set cancelled_at = now() where title = 'cancelled'
-      `;
       const [running] = yield* sql<{ readonly id: number }>`
         select id from competitions where title = 'running'
       `;

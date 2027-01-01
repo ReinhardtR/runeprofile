@@ -84,19 +84,17 @@ describe("the competitions of a clan", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
-  it.effect("don't show when they're cancelled, or when it's blocked", () =>
+  it.effect("don't show when it's blocked", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const clanId = yield* insertClan();
       const other = yield* insertClan(null, "Other");
-      const now = yield* inHours(0);
-      const cancelled = yield* insertCompetition(clanId, { cancelledAt: now });
       const id = yield* insertCompetition(clanId, { title: "Ours" });
       yield* insertCompetition(other, { title: "Theirs" });
       assert.deepStrictEqual(yield* titlesOf("The Pax"), ["Ours"]);
       yield* sql`update clans set blocked_at = now() where id = ${clanId}`;
       assert.deepStrictEqual(yield* titlesOf("The Pax"), []);
-      for (const gone of [cancelled, id, 404]) {
+      for (const gone of [id, 404]) {
         assert.strictEqual(
           yield* tagOf(readRanking(gone)),
           "CompetitionNotFound",
