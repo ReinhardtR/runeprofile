@@ -186,7 +186,7 @@ export class OwnerNews extends Context.Service<
           Effect.asVoid(
             tellOwner({
               title: "A clan went to who claimed it a month ago",
-              url: `${ADMIN}/?show=clans-given`,
+              url: `${ADMIN}/players?tab=clans-given`,
               fields: { Clan: clanName, Owner: username },
             }),
           ),

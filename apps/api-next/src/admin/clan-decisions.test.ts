@@ -104,6 +104,7 @@ describe("deciding on a claim", () => {
         disagree: 0,
         silent: 1,
         otherOwners: ["Mallory"],
+        named: [],
         clanId: null,
         renamedFrom: null,
         isNameInUse: false,
@@ -112,6 +113,7 @@ describe("deciding on a claim", () => {
         agree: 0,
         disagree: 6,
         otherOwners: ["Alice"],
+        named: [{ name: "alice", members: 6 }],
       });
       yield* ban("Mallory");
       for (const [name, clan] of [

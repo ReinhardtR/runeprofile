@@ -1,6 +1,7 @@
 import { Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
+import { ClanOwnerCheck } from "@runeprofile/contract/admin-rpc";
 import { AccountId } from "@runeprofile/domain/account";
 import { CLAN_OWNER_RANK, ClanClaimStatus } from "@runeprofile/domain/clan";
 import { ClaimEvidence } from "@runeprofile/domain/clan-claims";
@@ -18,6 +19,11 @@ const Clan = Schema.Struct({
   hasName: Schema.Boolean,
 });
 export interface Clan extends Schema.Schema.Type<typeof Clan> {}
+
+const Evidence = Schema.Struct({
+  ...ClaimEvidence.fields,
+  named: ClanOwnerCheck.fields.named,
+});
 
 const Claim = Schema.Struct({ accountId: AccountId, clanId: Schema.Int });
 
@@ -75,7 +81,7 @@ export const make = Effect.gen(function* () {
   const findEvidence = flow(
     SqlSchema.findOneOption({
       Request: AccountId,
-      Result: ClaimEvidence,
+      Result: Evidence,
       execute: (id) => sql`
         with claimant as (
           select
@@ -114,15 +120,18 @@ export const make = Effect.gen(function* () {
             is_member,
             clan_rank = ${CLAN_OWNER_RANK} as is_owner,
             accounts.created_at < ${monthAgo} as is_known,
-            (
-              select ${nameKey(sql, sql`owner_name`)} from clan_reports
-              where account_id = accounts.id
-                and lower(clan_reports.clan_name) = clan
-                and reported_at > ${monthAgo}
-              order by reported_at desc
-              limit 1
-            ) as owner
-          from people join accounts using (id)
+            owner_name,
+            ${nameKey(sql, sql`owner_name`)} as owner
+          from people
+          join accounts using (id)
+          left join lateral (
+            select owner_name from clan_reports
+            where account_id = accounts.id
+              and lower(clan_reports.clan_name) = clan
+              and reported_at > ${monthAgo}
+            order by reported_at desc
+            limit 1
+          ) as report on true
           where accounts.id <> ${id}
             and accounts.updated_at > ${monthAgo}
             and ${isNotBanned(sql)}
@@ -139,7 +148,21 @@ export const make = Effect.gen(function* () {
           )::int as silent,
           array(
             select username from members where is_owner order by lower(username)
-          ) as other_owners
+          ) as other_owners,
+          (
+            select coalesce(
+              json_agg(
+                json_build_object('name', others.name, 'members', others.total)
+                order by others.total desc, others.name
+              ),
+              '[]'
+            )
+            from (
+              select min(owner_name) as name, count(*) as total
+              from members where owner <> claimant.name
+              group by owner
+            ) as others
+          ) as named
         from claimant
       `,
     }),

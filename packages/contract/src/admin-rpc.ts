@@ -140,6 +140,10 @@ export interface ClanCandidate extends Schema.Schema.Type<
 
 export const ClanOwnerCheck = Schema.Struct({
   ...ClaimEvidence.fields,
+  /** Who the ones that disagree say it is, and how many do. */
+  named: Schema.Array(
+    Schema.Struct({ name: Schema.String, members: Schema.Int }),
+  ),
   /** Null when we know nothing of this clan yet. */
   clanId: Schema.NullOr(Schema.Int),
   /** Their own clan, when this looks like the new name of it. */
