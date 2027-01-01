@@ -12,6 +12,7 @@ import {
 import { SavedXp } from "@runeprofile/domain/player-state";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
+import { isCalled } from "../clans/clan-access-sql.ts";
 import { Millis } from "./millis.ts";
 
 const Id = Schema.Int;
@@ -20,6 +21,8 @@ const OpenCompetition = Schema.Struct({
   id: Id,
   clanId: Id,
   clanName: Schema.String,
+  /** False once another clan got it. */
+  hasName: Schema.Boolean,
   metrics: Schema.Array(Schema.Finite),
   startsAt: Millis,
   endsAt: Millis,
@@ -81,6 +84,7 @@ export const make = Effect.gen(function* () {
           competitions.id,
           clan_id,
           clans.name as clan_name,
+          name_lost_at is null as has_name,
           metrics,
           starts_at,
           ends_at,
@@ -100,6 +104,15 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  const moveTimes = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({ id: Id, startsAt: Millis, endsAt: Millis }),
+      execute: ({ id, ...times }) =>
+        sql`update competitions set ${sql.update(times)} where id = ${id}`,
+    }),
+    Effect.orDie,
+  );
+
   const saveStage = flow(
     SqlSchema.void({
       Request: Schema.Struct({
@@ -115,7 +128,8 @@ export const make = Effect.gen(function* () {
 
   /**
    * Everyone whose profile says that they are in the clan, or in what it was
-   * called before: that's all we know until they sync.
+   * called before: that's all we know until they sync. Not when another clan has
+   * that name now.
    */
   const findMembers = flow(
     SqlSchema.findAll({
@@ -145,7 +159,10 @@ export const make = Effect.gen(function* () {
           select ${clanName.toLowerCase()}
           union all
           select lower(old_name) from clan_name_changes
-          where clan_id = ${clanId}
+          where clan_id = ${clanId} and not exists (
+            select from clans
+            where clans.id <> ${clanId} and ${isCalled(sql, sql`old_name`)}
+          )
         )) and ${isNotBanned(sql)}
         order by updated_at desc
       `,
@@ -219,6 +236,21 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** Whose turn with the hiscores it was before this, and nobody asked. */
+  const findOverdue = flow(
+    SqlSchema.findAll({
+      Request: Schema.Struct({ id: Id, before: Millis }),
+      Result: Schema.Struct({ nameKey: Schema.String }),
+      execute: ({ id, before }) => sql`
+        select name_key from competition_players
+        where competition_id = ${id}
+          and next_check_at < ${before}
+          and not is_excluded
+      `,
+    }),
+    Effect.orDie,
+  );
+
   const settle = flow(
     SqlSchema.void({
       Request: Schema.Struct({ id: Id, now: Millis }),
@@ -236,10 +268,12 @@ export const make = Effect.gen(function* () {
   return {
     findDue,
     lock,
+    moveTimes,
     saveStage,
     findMembers,
     findKeys,
     planChecks,
+    findOverdue,
     settle,
   };
 });

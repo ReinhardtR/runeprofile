@@ -3,6 +3,8 @@ import { Effect } from "effect";
 
 import { insert } from "@runeprofile/database/testing";
 
+import { PER_MINUTE_KEY } from "../hiscores/checks-per-minute.ts";
+import { setInKv } from "../recordings/testing/world.ts";
 import { Api, codeOf, logIn, newBrowser } from "../testing/browser.ts";
 import {
   inHours,
@@ -32,6 +34,7 @@ const withClan = <A, E, R>(test: (clanId: number) => Effect.Effect<A, E, R>) =>
     yield* insertMember("Carol");
     const clanId = yield* insertClan("Alice");
     yield* insertStaff("Bob", clanId);
+    setInKv(PER_MINUTE_KEY, "60");
     return yield* test(clanId);
   }).pipe(Effect.provide(Api.layer));
 
@@ -64,8 +67,20 @@ describe("managing competitions", () => {
 
         yield* bob.post(`${own}/delete`, { username });
         const list = yield* bob.get(path);
-        assert.deepInclude(list.body, { username, open: [], ended: [] });
+        assert.deepInclude(list.body, {
+          username,
+          isPaused: false,
+          open: [],
+          ended: [],
+        });
         assert.isNull((yield* bob.get(own)).body);
+
+        setInKv(PER_MINUTE_KEY, null);
+        assert.isTrue((yield* bob.get(path)).body.isPaused);
+        assert.deepStrictEqual(
+          codeOf(yield* bob.post(path, { username, ...plan() })),
+          [409, "CompetitionsPaused"],
+        );
       }),
     ),
   );

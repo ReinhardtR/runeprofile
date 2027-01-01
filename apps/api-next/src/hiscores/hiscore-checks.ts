@@ -31,21 +31,13 @@ import { type Answered, Standings } from "../competitions/standings.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { currentDay } from "../history/history.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
+import * as ChecksPerMinute from "./checks-per-minute.ts";
 import * as CircuitBreaker from "./circuit-breaker.ts";
 import * as HiscoreChecksSql from "./hiscore-checks-sql.ts";
 import { type ClaimedCheck, SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
 import { HiscoreGains, type StoreOutcome } from "./hiscore-gains.ts";
 import { Hiscores } from "./hiscores.ts";
 import * as NextCheck from "./next-check.ts";
-
-/**
- * How many players to look up each minute. The job is off without it. In KV, so
- * it can be changed or stopped without a deploy:
- * `wrangler kv key put --binding KV hiscore-checks-per-minute 60`
- */
-export const PER_MINUTE_KEY = "hiscore-checks-per-minute";
-const MAX_PER_MINUTE = 240;
-const PerMinute = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 
 export const PAUSE_KEY = "hiscore-checks-paused";
 /** How the hiscores are doing, for the next run. Nothing when that is fine. */
@@ -69,6 +61,9 @@ const SPREAD_OVER = Duration.toMillis("45 seconds");
  * can be a few seconds early.
  */
 const LAST_REQUEST_AT = Duration.toMillis("50 seconds");
+
+/** Of these, one is for who isn't in a competition. */
+const TURNS_PER_OTHER = 4;
 
 /** After no answer. That says nothing about the player. */
 const DOWN_RETRY_MINUTES = 30;
@@ -136,14 +131,11 @@ export class HiscoreChecks extends Context.Service<
       const activityMessages = yield* ActivityMessages;
       const kv = yield* Kv;
 
-      /** 0 when it's off. */
-      const checksPerMinute = Effect.gen(function* () {
-        const saved = yield* kv.get(PER_MINUTE_KEY, PerMinute).pipe(orMiss);
-        return Math.min(
-          Option.getOrElse(saved, () => 0),
-          MAX_PER_MINUTE,
-        );
-      });
+      /** 0 when they are off. */
+      const checksPerMinute = (yield* ChecksPerMinute.make).pipe(
+        orMiss,
+        Effect.map(Option.getOrElse(() => 0)),
+      );
 
       const plan = Effect.gen(function* () {
         if ((yield* checksPerMinute) === 0) return;
@@ -310,29 +302,41 @@ export class HiscoreChecks extends Context.Service<
               (posting) => oneAtATime.withPermit(posting),
             );
 
-        /** Those in a competition go first: theirs start and end on time. */
-        const findTurn = Effect.gen(function* () {
-          const competitor = yield* standings.claim;
-          if (Option.isSome(competitor)) {
-            const { username, accountType } = competitor.value;
-            return Option.some<Turn>({
-              findReasonToSkip: standings.findReasonToSkip(competitor.value),
-              username,
-              accountTypeId: accountType?.id ?? null,
-              applyAnswer: (answer) =>
-                standings.addAnswer(competitor.value, answer),
-            });
-          }
-          return Option.map(yield* queries.claim(), (claimed): Turn => ({
-            findReasonToSkip: findReasonToSkip(claimed),
+        const findCompetitor = Effect.map(
+          standings.claim,
+          Option.map((claimed): Turn => ({
+            findReasonToSkip: standings.findReasonToSkip(claimed),
             username: claimed.username,
-            accountTypeId: claimed.accountType.id,
-            applyAnswer: (answer) =>
-              applyAnswer(claimed, answer, {
-                startPosting: (stored) =>
-                  FiberSet.run(posts, postActivities(claimed, stored)),
-              }),
-          }));
+            accountTypeId: claimed.accountType?.id ?? null,
+            applyAnswer: (answer) => standings.addAnswer(claimed, answer),
+          })),
+        );
+        const findOther = Effect.suspend(queries.claim).pipe(
+          Effect.map(
+            Option.map((claimed): Turn => ({
+              findReasonToSkip: findReasonToSkip(claimed),
+              username: claimed.username,
+              accountTypeId: claimed.accountType.id,
+              applyAnswer: (answer) =>
+                applyAnswer(claimed, answer, {
+                  startPosting: (stored) =>
+                    FiberSet.run(posts, postActivities(claimed, stored)),
+                }),
+            })),
+          ),
+        );
+
+        /**
+         * Those in a competition go first: theirs start and end on time. Large
+         * ones would keep everyone else waiting, so one in four is for those.
+         */
+        const findTurn = Effect.fnUntraced(function* (count: number) {
+          const [first, second] =
+            count % TURNS_PER_OTHER === TURNS_PER_OTHER - 1
+              ? [findOther, findCompetitor]
+              : [findCompetitor, findOther];
+          const found = yield* first;
+          return Option.isSome(found) ? found : yield* second;
         });
 
         const checkPlayer = Effect.fnUntraced(function* (turn: Turn) {
@@ -354,15 +358,15 @@ export class HiscoreChecks extends Context.Service<
         const startChecks = Effect.gen(function* () {
           const begunAt = yield* Clock.currentTimeMillis;
           // The cron can be a bit early or late.
-          const endsAt =
-            Math.round(begunAt / MINUTE) * MINUTE + LAST_REQUEST_AT;
+          const minute = Math.round(begunAt / MINUTE);
+          const endsAt = minute * MINUTE + LAST_REQUEST_AT;
           const spreadOver = Math.min(endsAt - begunAt, SPREAD_OVER);
           for (let turn = 0; turn < perMinute; turn++) {
             const at = begunAt + (turn * spreadOver) / perMinute;
             yield* Effect.sleep(at - (yield* Clock.currentTimeMillis));
             if (!(yield* breaker.begin)) break;
             if ((yield* Clock.currentTimeMillis) > endsAt) break;
-            const found = yield* findTurn;
+            const found = yield* findTurn(minute * perMinute + turn);
             if (Option.isNone(found)) break;
             const player = found.value;
             yield* player.findReasonToSkip.pipe(

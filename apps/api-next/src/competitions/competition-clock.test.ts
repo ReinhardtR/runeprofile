@@ -11,6 +11,7 @@ import {
   applyRoster,
   insertCompetition,
   insertCompetitor,
+  insertPlanned,
   rankingOf,
   readRanking,
   runJobs,
@@ -70,7 +71,7 @@ describe("the start", () => {
         "Elsewhere",
         "Banned",
       ]);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* advance;
       assert.deepStrictEqual(yield* rankingOf(id), []);
       yield* TestClock.adjust("1 hour");
@@ -91,7 +92,7 @@ describe("the start", () => {
       const clanId = yield* insertClan();
       yield* insertMember("-Shy_", { clanName: null });
       yield* applyRoster(clanId, ["Alice", "-shy_", "-Late_"]);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* advance;
       assert.deepStrictEqual(yield* rankingOf(id), ["- -Late_ ?", "- Alice ?"]);
@@ -105,7 +106,7 @@ describe("the start", () => {
       const clanId = yield* insertClan();
       yield* insertMember("Alice");
       yield* insertMember("Shy", { clanName: null });
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* advance;
       assert.deepStrictEqual(yield* rankingOf(id), ["- Alice ?"]);
@@ -117,7 +118,7 @@ describe("the start", () => {
       const sql = yield* SqlClient.SqlClient;
       const clanId = yield* insertClan();
       yield* applyRoster(clanId, ["Alice", "Bob"]);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* makeSlow("competition_players");
       yield* Effect.all([advance, Effect.andThen(sleep(100), advance)], {
@@ -137,8 +138,8 @@ describe("the start", () => {
       const other = yield* insertClan(null, "Other");
       yield* applyRoster(clanId, ["Alice", "Bob"]);
       yield* applyRoster(other, ["Carol"]);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
-      const theirs = yield* insertCompetition(other, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
+      const theirs = yield* insertPlanned(other);
       yield* TestClock.adjust("1 hour");
       yield* sql`
         create function stop() returns trigger language plpgsql
@@ -170,7 +171,7 @@ describe("the start", () => {
         { discard: true },
       );
       yield* applyRoster(clanId, names);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* advance;
       const { total, unknown } = yield* readRanking(id);
@@ -190,7 +191,7 @@ describe("the start", () => {
       const clanId = yield* insertClan();
       yield* insertIdle("Alice", 3, { Attack: 1_000 }, IN_CLAN);
       yield* applyRoster(clanId, ["Alice", "No profile"]);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* advance;
       assert.deepStrictEqual(yield* rankingOf(id), [
@@ -224,10 +225,7 @@ describe("the start", () => {
       const withKills = (zulrah: number) =>
         syncAs("Alice", 1_000, { killCounts: { zulrah } });
       yield* withKills(100);
-      const id = yield* insertCompetition(clanId, {
-        starts: 1,
-        metrics: ["Zulrah"],
-      });
+      const id = yield* insertPlanned(clanId, { metrics: ["Zulrah"] });
       yield* TestClock.adjust("1 hour");
       yield* advance;
       yield* TestClock.adjust("30 seconds");
@@ -251,9 +249,9 @@ describe("the start", () => {
       yield* applyRoster(clanId, ["No profile"]);
       yield* applyRoster(other, ["no_profile"]);
       const ids = [
-        yield* insertCompetition(clanId, { starts: 1 }),
-        yield* insertCompetition(clanId, { starts: 1, metrics: ["Mining"] }),
-        yield* insertCompetition(other, { starts: 1 }),
+        yield* insertPlanned(clanId),
+        yield* insertPlanned(clanId, { metrics: ["Mining"] }),
+        yield* insertPlanned(other),
       ];
       yield* TestClock.adjust("1 hour");
       yield* advance;
@@ -273,7 +271,7 @@ describe("the start", () => {
       yield* turnChecksOn();
       const clanId = yield* insertClan();
       yield* insertIdle("Alice", 3, { Attack: 1_000 }, IN_CLAN);
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* advance;
       world.hiscores = "down";
@@ -291,7 +289,7 @@ describe("the start", () => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const clanId = yield* insertClan();
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* insertMember("Alice", { clanName: "New Pax" });
       yield* insertMember("Bob");
       yield* sql`update clans set name = 'New Pax' where id = ${clanId}`;
@@ -316,7 +314,7 @@ describe("the start", () => {
         newName: "New Pax",
       });
       yield* sql`update clans set name = 'New Pax' where id = ${clanId}`;
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       yield* advance;
       assert.deepStrictEqual(yield* rankingOf(id), ["- Alice ?", "- Bob ?"]);
@@ -328,7 +326,7 @@ describe("the start", () => {
       const sql = yield* SqlClient.SqlClient;
       const clanId = yield* insertClan();
       yield* insertMember("Alice");
-      const id = yield* insertCompetition(clanId, { starts: 1 });
+      const id = yield* insertPlanned(clanId);
       yield* TestClock.adjust("1 hour");
       const saving = sql.withTransaction(
         Effect.gen(function* () {
@@ -357,7 +355,7 @@ describe("while it goes on", () => {
       const clanId = yield* insertClan();
       yield* insertIdle("Alice", 3, { Attack: 1_000 }, IN_CLAN);
       yield* applyRoster(clanId, ["Alice"]);
-      const id = yield* insertCompetition(clanId, { starts: 1, ends: 72 });
+      const id = yield* insertPlanned(clanId, { ends: 72 });
       yield* TestClock.adjust("1 hour");
       yield* advance;
       yield* insertMember("Bob");
@@ -507,8 +505,7 @@ describe("while it goes on", () => {
       yield* turnChecksOn();
       const clanId = yield* insertClan();
       yield* applyRoster(clanId, ["Alice"]);
-      const id = yield* insertCompetition(clanId, {
-        starts: 1,
+      const id = yield* insertPlanned(clanId, {
         ends: 24,
         metrics: ["Zulrah"],
       });
@@ -627,7 +624,7 @@ describe("the end", () => {
       const clanId = yield* insertClan();
       yield* insertIdle("Faker", 3, { Attack: 20_000_000 }, IN_CLAN);
       world.hiscores = attack(1_000_000);
-      const id = yield* insertCompetition(clanId, { starts: 1, ends: 26 });
+      const id = yield* insertPlanned(clanId, { ends: 26 });
       yield* hours(5);
       yield* syncAs("Faker", 29_000_000);
       yield* hours(36);
@@ -709,10 +706,12 @@ describe("the end", () => {
 
   it.effect("is final after a day without the hiscores", () =>
     Effect.gen(function* () {
+      const world = yield* World;
+      world.hiscores = "down";
       const clanId = yield* insertClan();
       yield* applyRoster(clanId, ["Alice", "No profile"]);
       yield* insertIdle("Alice", 0, { Attack: 1_000 }, IN_CLAN);
-      const id = yield* insertCompetition(clanId, { starts: 1, ends: 3 });
+      const id = yield* insertPlanned(clanId, { ends: 3 });
       yield* TestClock.adjust("1 hour");
       yield* runJobs;
       yield* TestClock.adjust("1 hour");
@@ -721,6 +720,8 @@ describe("the end", () => {
       yield* runJobs;
       assert.strictEqual(yield* statusOf(id), "provisional");
       yield* TestClock.adjust("23 hours");
+      yield* runJobs;
+      yield* TestClock.adjust("1 minute");
       yield* runJobs;
       assert.strictEqual(yield* statusOf(id), "final");
       assert.deepStrictEqual(yield* rankingOf(id), [

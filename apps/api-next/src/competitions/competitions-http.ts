@@ -5,6 +5,7 @@ import { ClanAccess } from "../clans/clan-access.ts";
 import { addToLog } from "../platform/request-log.ts";
 import * as BrowserSession from "../sessions/browser-session.ts";
 import { Api } from "../site/api.ts";
+import { CompetitionClock } from "./competition-clock.ts";
 import { CompetitionEditor } from "./competition-editor.ts";
 import { Competitions } from "./competitions.ts";
 
@@ -30,6 +31,7 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const competitions = yield* Competitions;
     const competitionEditor = yield* CompetitionEditor;
+    const competitionClock = yield* CompetitionClock;
     const clanAccess = yield* ClanAccess;
     const browserSession = yield* BrowserSession.make;
 
@@ -45,7 +47,10 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
         const editor = yield* findEditor;
         if (Option.isNone(editor)) return null;
         const list = yield* competitions.list(editor.value.clanName, query);
-        return Struct.assign(list, { ...editor.value, isPaused: false });
+        return Struct.assign(list, {
+          ...editor.value,
+          isPaused: yield* competitionClock.isPaused,
+        });
       }),
 
       get: Effect.fnUntraced(function* ({ params: { id }, query }) {
