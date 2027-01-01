@@ -7,6 +7,8 @@ export type ParsedModel = {
   colors: Uint8Array;
   /** triangulated vertex indices, 3 per face */
   indices: Uint32Array;
+  /** How solid each face is, when not all of them are: from 0 to 1 */
+  alphas?: Float32Array;
   /** How far each vertex comes to the front */
   lifts?: Float32Array;
   /** Also draws faces that look away from the camera */

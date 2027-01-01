@@ -10,6 +10,8 @@ export type Part = {
   /** How often its texture repeats in both directions */
   repeat?: number;
   texture?: number;
+  /** How often both of its faces are there */
+  layers?: number;
 };
 
 const CORNERS = [
@@ -35,10 +37,14 @@ export const plate = (
   ...more,
 });
 
-/** A GLB like the plugin makes, that faces a camera without any yaw. */
+/**
+ * A GLB like the plugin makes, that faces a camera with a yaw of PI. Its parts
+ * share one list of corners. Everything is in it as often as `times` says.
+ */
 export function makeGlb(
   parts: readonly Part[],
   images: readonly Uint8Array[] = [],
+  times = 1,
 ): Uint8Array {
   const views: { buffer: 0; byteOffset: number; byteLength: number }[] = [];
   const data: Uint8Array[] = [];
@@ -65,47 +71,55 @@ export function makeGlb(
     return accessors.length - 1;
   };
 
-  const primitives = parts.map((part) => ({
-    attributes: {
-      POSITION: add(
-        "VEC3",
-        3,
-        part.corners.flatMap(([x, y, z]) =>
-          [x, y, -z].map((units) => units / GAME_UNITS_PER_GLTF_UNIT),
-        ),
+  const attributes = {
+    POSITION: add(
+      "VEC3",
+      3,
+      parts.flatMap(({ corners }) =>
+        corners.flat().map((units) => units / GAME_UNITS_PER_GLTF_UNIT),
       ),
-      COLOR_0: add(
-        "VEC4",
-        4,
-        part.corners.flatMap(() => {
-          const [r, g, b, a = 1] = part.color ?? [1, 1, 1];
-          return [r, g, b, a];
-        }),
+    ),
+    COLOR_0: add(
+      "VEC4",
+      4,
+      parts.flatMap(({ corners, color: [r, g, b, a = 1] = [1, 1, 1] }) =>
+        corners.flatMap(() => [r, g, b, a]),
       ),
-      _PRIORITY: add(
-        "SCALAR",
-        1,
-        part.corners.map(() => part.priority ?? 0),
+    ),
+    _PRIORITY: add(
+      "SCALAR",
+      1,
+      parts.flatMap(({ corners, priority = 0 }) => corners.map(() => priority)),
+    ),
+    TEXCOORD_0: add(
+      "VEC2",
+      2,
+      parts.flatMap(({ repeat = 1 }) =>
+        CORNERS.flat().map((corner) => corner * repeat),
       ),
-      ...(part.texture !== undefined && {
-        TEXCOORD_0: add(
-          "VEC2",
-          2,
-          CORNERS.flat().map((corner) => corner * (part.repeat ?? 1)),
-        ),
-      }),
-    },
-    indices: add("SCALAR", 1, [0, 1, 2, 0, 2, 3]),
-    ...(part.texture !== undefined && { material: part.texture }),
+    ),
+  };
+  const primitives = parts.map(({ layers = 1 }, part) => ({
+    attributes,
+    indices: add(
+      "SCALAR",
+      1,
+      Array.from({ length: layers }, () => [0, 2, 1, 0, 3, 2])
+        .flat()
+        .map((corner) => part * CORNERS.length + corner),
+    ),
+    material: part,
   }));
   return pack(
     {
       scene: 0,
-      scenes: [{ nodes: [0] }],
+      scenes: [{ nodes: Array.from({ length: times }, () => 0) }],
       nodes: [{ mesh: 0 }],
       meshes: [{ primitives }],
-      materials: images.map((_, index) => ({
-        pbrMetallicRoughness: { baseColorTexture: { index } },
+      materials: parts.map(({ color, texture }) => ({
+        alphaMode: color?.[3] === undefined ? "OPAQUE" : "BLEND",
+        pbrMetallicRoughness:
+          texture === undefined ? {} : { baseColorTexture: { index: texture } },
       })),
       textures: images.map((_, source) => ({ source })),
       images: images.map((image) => ({ bufferView: addView(image) })),

@@ -12,14 +12,14 @@ import { BufferGeometry, Material, Mesh, Object3D } from "three";
  * strata with depth writes disabled, which is what the client does. This is the
  * cheaper approximation the client itself relies on everywhere else: its face
  * bias adds a small offset to the projected depth, pulling a face forward by a
- * bounded amount rather than letting it win outright.
+ * bounded amount rather than letting it win outright. Only the depth moves: a
+ * face that came closer would also be drawn larger.
  *
  * Three earlier attempts got this wrong in ways worth recording.
  *
  * Polygon offset works in depth *buffer* units, which are non-linear and depend
  * on the frustum, so a constant there means an unpredictable distance. View
- * space is world units, so the knob below is simply "wins by up to N game
- * units".
+ * space is world units, so the step below is a distance.
  *
  * Ordering strictly by priority with no depth test drew a weapon through the
  * character. Priority only outranks depth *between* strata; within one, faces
@@ -35,26 +35,16 @@ import { BufferGeometry, Material, Mesh, Object3D } from "three";
  */
 
 /**
- * How far each step of priority pulls a face forward, in game units.
+ * How far each step of priority pulls a face forward, in world units. At the
+ * 0.028 the site draws a player at, that is about 0.84 of a game unit, so at
+ * most 9 for the highest priority, 11.
  *
- * Tuned by eye against a necklace worn under a chestplate, comparing with the
- * same character in game. Below about 2 the necklace stays buried; by 5 the
- * cape starts creeping around the hips.
- *
- * The window is real but not wide, because it is bounded on both sides: the
- * overlap being bridged is a few units, while genuinely separated geometry - a
- * cape against a torso - is 15 or more and must never be reordered.
+ * Tuned by eye against a necklace worn under a chestplate, and headgear, which
+ * has the highest priorities, over the head. The overlap being bridged is a few
+ * game units, while separated geometry - a cape against a torso - is 15 or more
+ * and must never be reordered.
  */
-const STEP_GAME_UNITS = 3;
-
-/**
- * Priorities run 0..11, but the spread is capped so the extremes cannot add up
- * to something that competes with genuinely separated geometry.
- */
-const MAX_STEPS = 6;
-
-/** Models are exported in game units and scaled by this on the root node. */
-const GAME_UNITS_PER_WORLD_UNIT = 128;
+const PRIORITY_STEP = 3 / 128;
 
 /** What GLTFLoader names the exporter's _PRIORITY attribute. */
 const LOADED_ATTRIBUTE = "_priority";
@@ -94,10 +84,7 @@ function renameAttribute(geometry: BufferGeometry): boolean {
 
 function patch(material: Material): void {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uPriorityStep = {
-      value: STEP_GAME_UNITS / GAME_UNITS_PER_WORLD_UNIT,
-    };
-    shader.uniforms.uPriorityMax = { value: MAX_STEPS };
+    shader.uniforms.uPriorityStep = { value: PRIORITY_STEP };
 
     // The shader source here is still unresolved, so the projection line only
     // exists as an #include. Replacing the literal line silently matches
@@ -109,7 +96,6 @@ function patch(material: Material): void {
           "#include <common>",
           `attribute float ${SHADER_ATTRIBUTE};`,
           "uniform float uPriorityStep;",
-          "uniform float uPriorityMax;",
         ].join("\n"),
       )
       .replace(
@@ -123,9 +109,12 @@ function patch(material: Material): void {
           "  mvPosition = instanceMatrix * mvPosition;",
           "#endif",
           "mvPosition = modelViewMatrix * mvPosition;",
-          // View space looks down -Z, so adding moves towards the camera.
-          `mvPosition.z += min(${SHADER_ATTRIBUTE}, uPriorityMax) * uPriorityStep;`,
           "gl_Position = projectionMatrix * mvPosition;",
+          // View space looks down -Z, so adding moves towards the camera.
+          "vec4 nudged = mvPosition;",
+          `nudged.z += ${SHADER_ATTRIBUTE} * uPriorityStep;`,
+          "nudged = projectionMatrix * nudged;",
+          "gl_Position.z = nudged.z / nudged.w * gl_Position.w;",
         ].join("\n"),
       );
   };

@@ -27,7 +27,7 @@ const COLORS = 64;
  * player changes, the number has to change too.
  */
 const keyOf = (picture: Picture, modelId: string) =>
-  `player-pictures/2/${picture}/${modelId}`;
+  `player-pictures/3/${picture}/${modelId}`;
 
 const DEFAULT_ID = "default";
 /** Short, as they can send a model any moment. */
@@ -51,7 +51,6 @@ const drawPicture = Effect.fn("drawPicture")(function* (
       height: size,
       cropTop,
       cropRef: "body",
-      closeUp: true,
       headroomTop,
       fit: "height",
       centerOn: "head",
