@@ -70,7 +70,8 @@ describe("managing competitions", () => {
         assert.deepInclude(list.body, {
           username,
           isPaused: false,
-          competitions: [],
+          open: [],
+          ended: [],
         });
         assert.isNull((yield* bob.get(own)).body);
 
@@ -227,7 +228,11 @@ describe("reading competitions", () => {
         const id = yield* insertCompetition(clanId);
         yield* insertCompetitor(id, "Carol", [[1], [5]]);
         const list = yield* api.send("/clans/the%20pax/competitions");
-        assert.deepInclude(list.body.competitions[0], { id, title: "Example" });
+        assert.deepInclude(list.body.open[0], { id, title: "Example" });
+        assert.deepInclude(list.body.open[0].leaders[0], {
+          username: "Carol",
+          gained: 4,
+        });
         const one = yield* api.send(`/competitions/${id}`);
         assert.include(one.headers.get("cache-control"), "s-maxage=60");
         assert.deepInclude(one.body.players[0], { username: "Carol", rank: 1 });

@@ -1,4 +1,4 @@
-import { assert, layer } from "@effect/vitest";
+import { assert, layer, vi } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { KeyValueStore } from "effect/persistence";
 import { Router } from "effect/ui";
@@ -14,7 +14,7 @@ import { FakeAnswers } from "../testing/fake-answers.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { PAGES } from "../testing/pages.ts";
 
-const { Clan, Terms } = PAGES;
+const { Clan, Competition, Terms } = PAGES;
 
 const siteAt = (
   [url]: (typeof PAGES)[keyof typeof PAGES],
@@ -59,6 +59,19 @@ layer(ElsewhereOnSite)("a link to a clan", (it) => {
       yield* router.intent(url);
       yield* TestHost.settle;
       assert.include(asked, "/clans/The%20Pax/activities");
+      assert.include(asked, "/clans/The%20Pax/competitions");
+    }),
+  );
+
+  it.effect("so does one to a competition", () =>
+    Effect.gen(function* () {
+      yield* HtmlPlay.make(App, Router.props(AppRoute));
+      const router = yield* Router.Router;
+      const [url] = Competition;
+      yield* router.intent(url);
+      yield* Effect.promise(() => vi.dynamicImportSettled());
+      yield* TestHost.settle;
+      assert.include(asked, "/competitions/1");
     }),
   );
 });

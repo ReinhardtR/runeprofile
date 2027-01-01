@@ -17,8 +17,7 @@ export const CompetitionsHttp = HttpApiBuilder.group(
     return handlers.handleAll({
       list: Effect.fnUntraced(function* ({ params: { name }, query }) {
         yield* addToLog({ clan_name: name });
-        const { rows, ...cursors } = yield* competitions.list(name, query);
-        return { competitions: rows, ...cursors };
+        return yield* competitions.list(name, query);
       }),
 
       get: ({ params: { id }, query }) => competitions.get(id, query),
@@ -47,14 +46,11 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
       list: Effect.fnUntraced(function* ({ query }) {
         const editor = yield* findEditor;
         if (Option.isNone(editor)) return null;
-        const { clanName } = editor.value;
-        const { rows, ...cursors } = yield* competitions.list(clanName, query);
-        return {
+        const list = yield* competitions.list(editor.value.clanName, query);
+        return Struct.assign(list, {
           ...editor.value,
           isPaused: yield* competitionClock.isPaused,
-          competitions: rows,
-          ...cursors,
-        };
+        });
       }),
 
       get: Effect.fnUntraced(function* ({ params: { id }, query }) {

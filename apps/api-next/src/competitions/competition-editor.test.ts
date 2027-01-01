@@ -347,11 +347,11 @@ describe("cancelling a competition", () => {
         assert.deepStrictEqual(yield* players, [{ total: 3 }]);
         yield* cancel("Bob", id);
         assert.deepStrictEqual(yield* players, [{ total: 0 }]);
-        const { rows } = yield* competitions.list("The Pax", {
+        const { open } = yield* competitions.list("The Pax", {
           direction: "next",
           limit: 10,
         });
-        assert.deepStrictEqual(rows, []);
+        assert.deepStrictEqual(open, []);
         assert.strictEqual(
           yield* tagOf(cancel("Bob", id)),
           "CompetitionNotFound",

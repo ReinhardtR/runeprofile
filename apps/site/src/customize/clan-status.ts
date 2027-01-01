@@ -1,16 +1,18 @@
 import type { ClanCustomization } from "@runeprofile/contract/site/customize";
 
+import { hasClaimNews } from "./claim-button.ts";
+
 /** Why the page of the clan can't be saved, or what happens when it is. */
 export const explanationOf = (customization: ClanCustomization) => {
   const { username, clan, hasClanPerks, isCovered, elsewhere, patreon } =
     customization;
-  const { status, management, sharedBy } = customization;
+  const { status, management, sharedBy, waiting } = customization;
   if (!clan) {
     return `${username} isn't in a clan on RuneProfile. If you just joined one, or turned off "Include Clan in Profile" in the plugin, update your profile first.`;
   }
   if (!clan.canEdit) {
     // Who owns it in the game gets told how to claim it.
-    return management?.canClaim || management?.claim || management?.isBlocked
+    return management && hasClaimNews(management)
       ? undefined
       : `Only the owner of ${clan.name} and their staff can change its page, and ${username} is neither. Ask the owner to add you as staff. If you own it yourself, update your profile in the plugin first.`;
   }
@@ -31,6 +33,9 @@ export const explanationOf = (customization: ClanCustomization) => {
   }
   if (status === "pending") {
     return "Sent in. It shows on your clan's page once we've checked it. You can still make changes.";
+  }
+  if (waiting) {
+    return "You can still change what waits for our approval.";
   }
   if (status === "approved") {
     const paid = sharedBy === null ? "" : `${sharedBy} pays for this page. `;

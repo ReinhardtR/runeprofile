@@ -40,10 +40,7 @@ describe("the time of a competition", () => {
   });
 
   it("says that it is UTC until it knows where the visitor is", () => {
-    assert.strictEqual(
-      momentText(startsAt, false),
-      "Sun, 3 Jan 2027, 18:00 UTC",
-    );
+    assert.strictEqual(momentText(startsAt, false), "Sun 3 Jan, 18:00 UTC");
     assert.notInclude(momentText(startsAt, true), "UTC");
   });
 });

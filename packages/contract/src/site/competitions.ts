@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 import { AccountType } from "@runeprofile/domain/account";
@@ -7,7 +7,7 @@ import {
   canBeAddedUp,
   metricsNamed,
 } from "@runeprofile/domain/competitions";
-import { NamePerks } from "@runeprofile/domain/perks";
+import { ModelPerks } from "@runeprofile/domain/perks";
 
 import { CachePolicy } from "../cache-policy.ts";
 import { Time, WholeNumberParam, pageFields, pageQuery } from "../paging.ts";
@@ -55,7 +55,7 @@ export const Competitor = Schema.Struct({
   profile: Schema.NullOr(
     Schema.Struct({
       accountType: AccountType,
-      perks: Schema.NullOr(NamePerks),
+      perks: Schema.NullOr(ModelPerks),
     }),
   ),
   /** Null for who gained nothing, or who we have no numbers of. */
@@ -87,11 +87,33 @@ export interface CompetitionPage extends Schema.Schema.Type<
   typeof CompetitionPage
 > {}
 
-const competitionsFields = {
-  /** Newest first. */
-  competitions: Schema.Array(Competition),
-  ...pageFields("competitions"),
-};
+export const Leader = Schema.Struct(
+  Struct.pick(Competitor.fields, ["username", "profile", "rank", "gained"]),
+);
+export interface Leader extends Schema.Schema.Type<typeof Leader> {}
+
+/** One in a list, with who is ahead. */
+export const ListedCompetition = Schema.Struct({
+  ...Competition.fields,
+  /** How many take part. That isn't known before the start. */
+  total: Schema.Finite,
+  /** The first three. Nobody is there without a gain. */
+  leaders: Schema.Array(Leader),
+});
+export interface ListedCompetition extends Schema.Schema.Type<
+  typeof ListedCompetition
+> {}
+
+export const ClanCompetitions = Schema.Struct({
+  /** What is running or planned, first to start first. On every page. */
+  open: Schema.Array(ListedCompetition),
+  /** What is over, last to end first. */
+  ended: Schema.Array(ListedCompetition),
+  ...pageFields("ended competitions"),
+});
+export interface ClanCompetitions extends Schema.Schema.Type<
+  typeof ClanCompetitions
+> {}
 
 /** What only the owner of the clan and their staff get to see of a player. */
 export const ManagedCompetitor = Schema.Struct({
@@ -123,10 +145,10 @@ export class CompetitionsGroup extends HttpApiGroup.make("competitions").add(
   HttpApiEndpoint.get("list", "/clans/:name/competitions", {
     params: { name: ClanName },
     query: listQuery,
-    success: Schema.Struct(competitionsFields),
+    success: ClanCompetitions,
     error: withCode(InvalidCursor),
   }).annotate(CachePolicy, {
-    cache: "clan-competitions",
+    cache: "clan-competitions-v2",
     control: "public, max-age=0, s-maxage=60",
   }),
   HttpApiEndpoint.get("get", "/competitions/:id", {
@@ -135,7 +157,7 @@ export class CompetitionsGroup extends HttpApiGroup.make("competitions").add(
     success: CompetitionPage,
     error: [withCode(CompetitionNotFound), withCode(InvalidCursor)],
   }).annotate(CachePolicy, {
-    cache: "competitions",
+    cache: "competitions-v2",
     control: "public, max-age=0, s-maxage=60",
   }),
 ) {}
@@ -196,7 +218,7 @@ export class ManageCompetitionsGroup extends HttpApiGroup.make(
          */
         isPaused: Schema.Boolean,
         clanName: Schema.String,
-        ...competitionsFields,
+        ...ClanCompetitions.fields,
       }),
     ),
     error: withCode(InvalidCursor),

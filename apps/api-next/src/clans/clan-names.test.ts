@@ -126,7 +126,7 @@ describe("a clan with the name of another one here", () => {
           limit: 10,
         });
         assert.deepStrictEqual(
-          shown.rows.map(({ id }) => id),
+          [...shown.open, ...shown.ended].map(({ id }) => id),
           [pax.competitionId],
         );
         assert.strictEqual(

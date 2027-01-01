@@ -15,7 +15,7 @@ import { GetItemAtlas } from "../api/item-atlas.ts";
 import { Retries } from "../api/retry-reads.ts";
 import { SiteClient } from "../api/site-client.ts";
 import { GetClan, GetClanMoments } from "../clan/queries.ts";
-import { AppRoute } from "../routes.ts";
+import { AppRoute, type ManageClanRoute } from "../routes.ts";
 import { examplePlayer } from "../testing/example-activities.ts";
 import {
   clanLists,
@@ -51,6 +51,7 @@ const applied = { id, by, takenAt, leavers, rankChanges };
 /** The page, on an API that knows these paths and remembers what it was sent. */
 const openPage = Effect.fnUntraced(function* (
   answers: Readonly<Record<string, unknown>> = {},
+  route: typeof ManageClanRoute.Type = AppRoute.CustomizeClan(),
 ) {
   const all: Record<string, unknown> = { ...ANSWERS, ...answers };
   const sent: Array<readonly [path: string, body: unknown]> = [];
@@ -80,7 +81,7 @@ const openPage = Effect.fnUntraced(function* (
       );
     }),
   );
-  const play = yield* HtmlPlay.make(CustomizeClanPage, {}).pipe(
+  const play = yield* HtmlPlay.make(CustomizeClanPage, { route }).pipe(
     Effect.provide(
       Layer.mergeAll(
         GetClan.layer,
@@ -106,27 +107,52 @@ const openPage = Effect.fnUntraced(function* (
     Effect.andThen(play.click(button(name)), wait);
   const shows = (text: string, count = 1) =>
     play.expect(Locator.text(text)).toHaveCount(count);
+  const tab = (name: string) =>
+    play.expect(HtmlLocator.role("link", { name })).toHaveCount(1);
   const hasButton = (name: string, count = 1) =>
     play.expect(button(name)).toHaveCount(count);
+  const openTab = (route: typeof ManageClanRoute.Type) =>
+    Effect.andThen(
+      Effect.sync(() => play.root.setProps({ route })),
+      wait,
+    );
   /** While something runs, nothing else can be pressed. */
-  const isFree = play.expect(button("Add staff")).toBeDisabled(false);
-  return { play, all, sent, asked, click, shows, hasButton, isFree };
+  const isFree = Effect.andThen(
+    openTab(AppRoute.ManageStaff()),
+    play.expect(button("Add staff")).toBeDisabled(false),
+  );
+  return {
+    play,
+    all,
+    sent,
+    asked,
+    click,
+    shows,
+    tab,
+    hasButton,
+    openTab,
+    isFree,
+  };
 });
 
 /** Also in a list that is folded in, as tests can't unfold one. */
 const button = (name: string) =>
   HtmlLocator.role("button", { name, hidden: true });
-const QUESTION = "Is this list of The Pax right?";
+const QUESTION = "New member list of The Pax";
+const STAFF = AppRoute.ManageStaff();
 
 layer(TestHost.layer(), { buildPerTest: true })(
   "a list of the game that waits",
   (it) => {
     it.effect("says who leaves and whose rank changes, until it is used", () =>
       Effect.gen(function* () {
-        const { all, sent, click, shows, isFree } = yield* openPage();
+        const { all, sent, click, shows, tab, isFree } = yield* openPage();
         yield* shows(QUESTION);
-        yield* shows("1 member will leave the clan");
-        yield* shows("1 member will get another rank");
+        yield* shows("Leave", 2);
+        yield* shows("New rank", 2);
+        yield* shows("Ex Ultimate");
+        yield* shows("Ex Casual");
+        yield* tab("Members 1");
         yield* shows(
           "Ex Maxed probably has another name now, so they stay in the clan.",
         );
@@ -138,12 +164,13 @@ layer(TestHost.layer(), { buildPerTest: true })(
             ...history,
           ],
         };
-        yield* click("Yes, use this list");
+        yield* click("Use this list");
         assert.deepStrictEqual(sent, [
           ["/customize/clan/syncs/confirm", { username: "Example", id: 3 }],
         ]);
         yield* shows(QUESTION, 0);
         yield* shows("1 left, 1 new rank");
+        yield* tab("Members");
         yield* isFree;
       }),
     );
@@ -171,10 +198,10 @@ layer(TestHost.layer(), { buildPerTest: true })(
           history,
           waiting: { ...waiting, id: 4, leavers: [], renamed: [] },
         };
-        yield* click("Yes, use this list");
+        yield* click("Use this list");
         yield* shows(gone.message);
         yield* shows(QUESTION);
-        yield* shows("1 member will leave the clan", 0);
+        yield* shows("Ex Ultimate", 0);
       }),
     );
   },
@@ -194,8 +221,8 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
         ["/customize/clan/syncs/undo", { username: "Example", id: 2 }],
       ]);
       yield* hasButton("Undo", 0);
-      yield* isFree;
       yield* shows("Undone");
+      yield* isFree;
     }),
   );
 
@@ -205,7 +232,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
         "/customize/clan/syncs": { waiting: null, history: [] },
       });
       yield* shows(QUESTION, 0);
-      yield* shows("Members");
+      yield* shows("No lists yet");
       yield* play
         .expect(HtmlLocator.role("list", { name: "Earlier lists" }))
         .toHaveCount(0);
@@ -214,9 +241,11 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
 
   it.effect("say so when they can't be loaded", () =>
     Effect.gen(function* () {
-      const { shows } = yield* openPage({ "/customize/clan/syncs": undefined });
+      const { shows, tab } = yield* openPage({
+        "/customize/clan/syncs": undefined,
+      });
       yield* shows("Couldn't load the member lists");
-      yield* shows("Staff");
+      yield* tab("Members");
     }),
   );
 });
@@ -224,7 +253,10 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
 layer(TestHost.layer(), { buildPerTest: true })("the staff of a clan", (it) => {
   it.effect("is picked from the other members", () =>
     Effect.gen(function* () {
-      const { play, all, sent, click, hasButton, shows } = yield* openPage();
+      const { play, all, sent, click, hasButton, shows } = yield* openPage(
+        {},
+        STAFF,
+      );
       const { management } = ownedClan;
       yield* click("Add staff");
       yield* play
@@ -254,7 +286,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the staff of a clan", (it) => {
 
   it.effect("can be taken off by the owner", () =>
     Effect.gen(function* () {
-      const { all, sent, click, shows } = yield* openPage();
+      const { all, sent, click, shows } = yield* openPage({}, STAFF);
       all["/customize/clan/staff"] = {
         ...ownedClan,
         management: { ...ownedClan.management, staff: [] },
@@ -272,13 +304,14 @@ layer(TestHost.layer(), { buildPerTest: true })("the staff of a clan", (it) => {
 
   it.effect("decides on lists, and not on who is staff", () =>
     Effect.gen(function* () {
-      const { hasButton, shows } = yield* openPage({
+      const { hasButton, openTab, shows } = yield* openPage({
         "/customize/clan": {
           ...ownedClan,
           management: { ...ownedClan.management, role: "staff" },
         },
       });
-      yield* hasButton("Yes, use this list");
+      yield* hasButton("Use this list");
+      yield* openTab(STAFF);
       yield* hasButton("Add staff", 0);
       yield* hasButton("Remove Ex Iron from staff", 0);
       yield* shows(
@@ -347,3 +380,82 @@ layer(TestHost.layer(), { buildPerTest: true })(
     );
   },
 );
+
+layer(TestHost.layer(), { buildPerTest: true })("the tabs of a clan", (it) => {
+  const page = AppRoute.ManageClanPage();
+  const discord = HtmlLocator.label("Discord");
+
+  it.effect("keep what is filled in", () =>
+    Effect.gen(function* () {
+      const { play, openTab } = yield* openPage({}, page);
+      yield* play.type(discord, "https://discord.gg/example");
+      yield* openTab(STAFF);
+      yield* play.expect(discord).toBeAbsent();
+      yield* openTab(page);
+      yield* play.expect(discord).toHaveValue("https://discord.gg/example");
+    }),
+  );
+
+  it.effect("don't make up how many members there are", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* openPage({
+        "/clans/The%20Pax/members": undefined,
+      });
+      yield* shows("Logged in as Example");
+    }),
+  );
+
+  it.effect("say how many members there are", () =>
+    Effect.gen(function* () {
+      const { shows } = yield* openPage();
+      yield* shows("4 members in the game, 3 with a RuneProfile");
+    }),
+  );
+
+  it.effect("say that a change of the page waits", () =>
+    Effect.gen(function* () {
+      const { play, shows } = yield* openPage(
+        {
+          "/customize/clan": {
+            ...ownedClan,
+            waiting: {
+              ...ownedClan.page,
+              links: { discord: "https://discord.gg/waiting" },
+            },
+          },
+        },
+        page,
+      );
+      yield* shows("Your change waits for our approval");
+      yield* play.expect(discord).toHaveValue("https://discord.gg/waiting");
+    }),
+  );
+
+  it.effect("say that the new name is taken", () =>
+    Effect.gen(function* () {
+      const { shows, tab } = yield* openPage({
+        "/customize/clan": {
+          ...ownedClan,
+          management: {
+            ...ownedClan.management,
+            isNameInUse: true,
+            claim: "pending",
+          },
+        },
+      });
+      yield* shows("Another clan here has your new name");
+      yield* tab("Competitions");
+    }),
+  );
+
+  it.effect("are only for who is logged in", () =>
+    Effect.gen(function* () {
+      const { asked, shows } = yield* openPage(
+        { "/customize/session": null },
+        STAFF,
+      );
+      yield* shows("Only the owner of a clan and their staff can do this");
+      assert.notInclude(asked, "/customize/clan");
+    }),
+  );
+});

@@ -1,22 +1,20 @@
 import type { Html } from "effect/ui/html";
 
 import type { ClanSyncChanges } from "@runeprofile/contract/site/customize";
-import { listClass } from "@runeprofile/ui/box";
 import { GameIcon } from "@runeprofile/ui/game-icon";
 import { ChevronRightIcon } from "@runeprofile/ui/icons";
 import { clanRankIcon } from "@runeprofile/ui/sprites";
 
-import { AppRoute } from "../routes.ts";
-import { titlesOf } from "./clan-list-words.ts";
+import { MemberName, type MembersByName } from "./member-name.ts";
 
 type Rank = ClanSyncChanges["leavers"][number]["before"];
 
 const RankName = <M>(h: Html.H<M>, { icon, title }: Rank) =>
-  h.span.class("inline-flex min-w-0 items-center gap-1").children(
+  h.span.class("inline-flex min-w-0 items-center gap-1.5").children(
     GameIcon(h, {
       src: clanRankIcon(`${icon}`),
       alt: "",
-      size: 13,
+      size: 15,
       class: "shrink-0",
     }),
     h.span.class("truncate").children(title ?? "No rank"),
@@ -25,7 +23,10 @@ const RankName = <M>(h: Html.H<M>, { icon, title }: Rank) =>
 const Players = <M>(
   h: Html.H<M>,
   options: {
+    readonly id: number;
     readonly title: string;
+    readonly isBad?: boolean;
+    readonly members: MembersByName;
     readonly players: ReadonlyArray<{
       readonly username: string;
       readonly before: Rank;
@@ -33,48 +34,73 @@ const Players = <M>(
       readonly after?: Rank;
     }>;
   },
-) =>
-  options.players.length > 0 &&
-  h.div.class("flex flex-col gap-2").children(
-    h.h3.class("text-xs text-muted-foreground").children(options.title),
-    h.ul.class(listClass, "max-h-72 overflow-y-auto").children(
-      options.players.map(({ username, before, after }) =>
-        h.li
-          .key(username)
-          .class(
-            "flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5",
-          )
-          .children(
-            h.a
-              .attr("href", AppRoute.Profile.href({ params: { username } }))
-              .class("truncate underline-offset-4 hover:underline")
-              .children(username),
-            h.span
+) => {
+  const { id, title, isBad = false, members, players } = options;
+  return (
+    players.length > 0 &&
+    h.section
+      .key(title)
+      .class("min-w-0")
+      .children(
+        h.h3
+          .class("mb-1 font-semibold", isBad ? "text-danger" : "text-mark")
+          .children(title),
+        h.ul.class("max-h-96 divide-y divide-line overflow-y-auto").children(
+          players.map(({ username, before, after }) =>
+            h.li
+              .key(username)
               .class(
-                "flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground",
+                "flex min-h-row flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5",
               )
               .children(
-                RankName(h, before),
-                after && [
-                  ChevronRightIcon(h).class("size-3 shrink-0"),
-                  h.span.class("sr-only").children("becomes"),
-                  RankName(h, after),
-                ],
+                h.div
+                  .class("flex max-w-full min-w-0")
+                  .children(MemberName(h, { username, members, in: `${id}` })),
+                h.span
+                  .class(
+                    "flex min-w-0 items-center gap-1.5 text-muted-foreground",
+                  )
+                  .children(
+                    RankName(h, before),
+                    after && [
+                      ChevronRightIcon(h).class("size-3.5 shrink-0"),
+                      h.span.class("sr-only").children("becomes"),
+                      RankName(h, after),
+                    ],
+                  ),
               ),
           ),
-      ),
-    ),
+        ),
+      )
   );
+};
 
 /** Who leaves, and whose rank changes. */
 export const Changes = <M>(
   h: Html.H<M>,
-  options: { readonly changes: ClanSyncChanges; readonly isDone: boolean },
+  options: {
+    readonly id: number;
+    readonly changes: ClanSyncChanges;
+    readonly isDone: boolean;
+    readonly members: MembersByName;
+  },
 ) => {
-  const { changes, isDone } = options;
-  const titles = titlesOf(changes, isDone);
-  return [
-    Players(h, { title: titles.leavers, players: changes.leavers }),
-    Players(h, { title: titles.rankChanges, players: changes.rankChanges }),
-  ];
+  const { id, changes, isDone, members } = options;
+  const { leavers, rankChanges } = changes;
+  return leavers.length + rankChanges.length === 0
+    ? h.p.children(
+        isDone
+          ? "Nobody left, and no rank changed."
+          : "Nobody leaves, and no rank changes.",
+      )
+    : h.div.class("grid items-start gap-x-10 gap-y-5 md:grid-cols-2").children(
+        Players(h, {
+          id,
+          title: isDone ? "Left" : "Leave",
+          isBad: true,
+          members,
+          players: leavers,
+        }),
+        Players(h, { id, title: "New rank", members, players: rankChanges }),
+      );
 };

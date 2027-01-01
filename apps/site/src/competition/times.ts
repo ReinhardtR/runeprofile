@@ -59,7 +59,7 @@ const formatIn = (
     : DateTime.formatUtc(date, { locale: "en-GB", ...options });
 };
 
-/** "Sun 3 Jan 2027, 18:00" where the visitor is, or in UTC. */
+/** "Sun, 3 Jan, 18:00" where the visitor is, or in UTC. */
 export const momentText = (time: string, isLocal: boolean) => {
   const text = formatIn(
     time,
@@ -67,7 +67,6 @@ export const momentText = (time: string, isLocal: boolean) => {
       weekday: "short",
       day: "numeric",
       month: "short",
-      year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
     },

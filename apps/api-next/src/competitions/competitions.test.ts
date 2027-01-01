@@ -21,43 +21,54 @@ import { Competitions } from "./competitions.ts";
 
 const listOf = Effect.fnUntraced(function* (clan: string) {
   const competitions = yield* Competitions;
-  const { rows } = yield* competitions.list(clan, {
-    direction: "next",
-    limit: 50,
-  });
-  return rows;
+  return yield* competitions.list(clan, { direction: "next", limit: 50 });
 });
-const titlesOf = (clan: string) =>
-  Effect.map(listOf(clan), (rows) => rows.map(({ title }) => title));
+const titlesOf = Effect.fnUntraced(function* (clan: string) {
+  const { open, ended } = yield* listOf(clan);
+  return [...open, ...ended].map(({ title }) => title);
+});
 
 const gained = (amount: number) => [[1_000], [1_000 + amount]] as const;
 
 describe("the competitions of a clan", () => {
-  it.effect("are there with the newest first, in pages", () =>
+  it.effect("are there with what is open, and what is over in pages", () =>
     Effect.gen(function* () {
       const clanId = yield* insertClan();
       const competitions = yield* Competitions;
-      for (const [title, starts] of [
-        ["A", -72],
-        ["B", 48],
-        ["C", -24],
-        // At the same moment.
-        ["D", -24],
-        ["E", -48],
+      for (const [title, starts, ends] of [
+        ["A", -72, -48],
+        ["Season", -900, 48],
+        ["B", 48, 72],
+        ["C", -30, -24],
+        // Until the same moment.
+        ["D", -72, -24],
+        ["Long", -800, -1],
+        ["E", -48, -25],
+        ["Week", -2, 72],
       ] as const) {
-        yield* insertCompetition(clanId, { title, starts, ends: 72 });
+        yield* insertCompetition(clanId, { title, starts, ends });
       }
       assert.deepStrictEqual(yield* titlesOf("THE pax"), [
+        "Season",
+        "Week",
         "B",
+        "Long",
         "D",
         "C",
         "E",
         "A",
       ]);
-      const pages = [["B", "D"], ["C", "E"], ["A"]];
+      const pages = [["Long", "D"], ["C", "E"], ["A"]];
       assert.deepStrictEqual(
         yield* readBothWays(
-          (query) => competitions.list("The Pax", query),
+          (query) =>
+            Effect.map(
+              competitions.list("The Pax", query),
+              ({ open, ended, ...cursors }) => {
+                assert.lengthOf(open, 3);
+                return { rows: ended, ...cursors };
+              },
+            ),
           ({ title }) => title,
         ),
         { there: pages, back: pages },
@@ -74,12 +85,61 @@ describe("the competitions of a clan", () => {
       yield* insertCompetition(clanId, { starts: -3, ends: -1 });
       yield* insertCompetition(clanId, {
         starts: -4,
-        ends: -1,
+        ends: -2,
         settledAt: now,
       });
+      const { open, ended } = yield* listOf("The Pax");
       assert.deepStrictEqual(
-        (yield* listOf("The Pax")).map(({ status }) => status),
-        ["planned", "running", "provisional", "final"],
+        [open, ended].map((list) => list.map(({ status }) => status)),
+        [
+          ["running", "planned"],
+          ["provisional", "final"],
+        ],
+      );
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("say who is ahead", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan();
+      for (const name of ["Alice", "Bob", "Carol", "Dave"]) {
+        yield* insertMember(name);
+      }
+      const many = yield* insertCompetition(clanId, { title: "Many" });
+      yield* insertCompetitor(many, "Alice", gained(1));
+      yield* insertCompetitor(many, "Bob", gained(7));
+      yield* insertCompetitor(many, "Carol", gained(7));
+      yield* insertCompetitor(many, "Dave", gained(9), { isExcluded: true });
+      yield* insertCompetitor(many, "By name", gained(8), {
+        hasProfile: false,
+      });
+      const quiet = yield* insertCompetition(clanId, {
+        title: "Quiet",
+        ends: -1,
+      });
+      yield* insertCompetitor(quiet, "Alice", gained(0));
+      yield* insertCompetitor(quiet, "Bob", [[null], [null]]);
+      yield* insertCompetition(clanId, { title: "Empty", ends: -2 });
+      yield* applyRoster(clanId, ["Alice", "By name"]);
+
+      const { open, ended } = yield* listOf("The Pax");
+      assert.deepStrictEqual(
+        [...open, ...ended].map(({ title, total, leaders }) => [
+          title,
+          total,
+          ...leaders.map(
+            ({ rank, username, gained }) => `${rank} ${username} ${gained}`,
+          ),
+        ]),
+        [
+          ["Many", 4, "1 By name 8", "2 Bob 7", "2 Carol 7"],
+          ["Quiet", 2],
+          ["Empty", 0],
+        ],
+      );
+      assert.deepStrictEqual(
+        open[0]?.leaders.map(({ profile }) => profile?.accountType.key),
+        [undefined, "normal", "normal"],
       );
     }).pipe(Effect.provide(TestLayer)),
   );
@@ -274,6 +334,17 @@ describe("a ranking", () => {
       }
       assert.deepStrictEqual(yield* rankingOf(withThem), ["1 Alice 1"]);
       assert.deepStrictEqual(yield* readAll(withThem), yield* readAll(without));
+      const { open } = yield* listOf("The Pax");
+      assert.deepStrictEqual(
+        open.map(({ total, leaders }) => [
+          total,
+          ...leaders.map(({ username }) => username),
+        ]),
+        [
+          [1, "Alice"],
+          [1, "Alice"],
+        ],
+      );
     }).pipe(Effect.provide(TestLayer)),
   );
 

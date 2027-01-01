@@ -51,7 +51,7 @@ export class ListOwnCompetitions extends UiHttpApi.InfiniteService<ListOwnCompet
     ...fresh,
     endpoint: "list",
     args: {},
-    items: (page) => page?.competitions ?? [],
+    items: (page) => page?.ended ?? [],
     key: ({ id }) => `${id}`,
     cursor: Schema.String,
     next: (lastPage) => Option.fromNullishOr(lastPage?.nextCursor),

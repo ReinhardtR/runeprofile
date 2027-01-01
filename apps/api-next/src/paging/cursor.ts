@@ -32,11 +32,11 @@ export const ActivityCursor = cursor(
 );
 export type ActivityCursor = typeof ActivityCursor.Type;
 
-/** The place of a competition of a clan. */
+/** The place of an ended competition of a clan. */
 export const CompetitionCursor = cursor(
   Schema.Struct({
     /** In milliseconds, like the rest of a competition. */
-    startsAt: Schema.Int.check(
+    endsAt: Schema.Int.check(
       Schema.isBetween({ minimum: 0, maximum: 8.64e15 }),
     ),
     id: Schema.Int.check(Schema.isInt32()),

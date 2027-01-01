@@ -1,4 +1,5 @@
 import { Effect, Layer } from "effect";
+import { KeyValueStore } from "effect/persistence";
 
 import { SiteClient } from "../api/site-client.ts";
 import { ApiFake } from "./api-fake.ts";
@@ -18,6 +19,17 @@ export const fakeApi = (answers: Readonly<Record<string, unknown>>) =>
         : Response.json(answer),
     );
   }).pipe(Layer.provideMerge(ApiFake([])));
+
+/** For a page, as those bring some of their queries themselves. */
+export const pageOn = <A, E, R>(
+  queries: Layer.Layer<A, E, R>,
+  answers: Readonly<Record<string, unknown>>,
+) =>
+  queries.pipe(
+    Layer.provideMerge(SiteClient.layer),
+    Layer.provideMerge(fakeApi(answers)),
+    Layer.provideMerge(KeyValueStore.layerMemory),
+  );
 
 /** The queries of a component, for its cases. */
 export const queriesOn = <A, E, R>(

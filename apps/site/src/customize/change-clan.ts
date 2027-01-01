@@ -7,7 +7,12 @@ import {
   ClanSyncs,
 } from "@runeprofile/contract/site/customize";
 
-import { GetClan, GetClanMembers, GetClanMoments } from "../clan/queries.ts";
+import {
+  GetClan,
+  GetClanMembers,
+  GetClanMoments,
+  GetMembersWithoutProfile,
+} from "../clan/queries.ts";
 import { CustomizeClient, GetClanCustomization, GetClanSyncs } from "./api.ts";
 import { ActionFailed, orActionFailed } from "./session.ts";
 
@@ -79,7 +84,10 @@ export class DecideOnSync extends Command.Service<DecideOnSync>()(
       GetClan,
       GetClanMembers,
       GetClanMoments,
+      GetMembersWithoutProfile,
       GetClanSyncs.entry({ username }),
+      // Who leaves the clan isn't staff anymore, and that can be you.
+      GetClanCustomization.entry({ username }),
     ],
     writes: (syncs, { username }) => [GetClanSyncs.set({ username }, syncs)],
   },
