@@ -26,11 +26,24 @@ const typesOf = (activities: ReadonlyArray<Activity>) =>
 const activitiesOf = (topic: Topic): ReadonlyArray<Activity> =>
   "activities" in topic ? topic.activities : [topic];
 
-describe("many activities at once", () => {
-  it("start with the eleventh", () => {
-    assert.deepStrictEqual(topicsOf(items(10)), items(10));
-    assert.deepStrictEqual(topicsOf(items(11)), [
-      { type: "many_items", activities: items(11) },
+describe("many of a kind at once", () => {
+  it("start with the fifth", () => {
+    assert.deepStrictEqual(topicsOf(items(4)), items(4));
+    assert.deepStrictEqual(topicsOf(items(5)), [
+      { type: "many_items", activities: items(5) },
+    ]);
+    assert.deepStrictEqual(topicsOf(levels(4)), levels(4));
+    assert.deepStrictEqual(topicsOf(levels(5)), [
+      { type: "many_levels", activities: levels(5) },
+    ]);
+  });
+
+  it("are counted for each kind", () => {
+    const few = [...levels(4), ...items(4), ...Array.replicate(drop, 30)];
+    assert.deepStrictEqual(topicsOf(few), few);
+    assert.deepStrictEqual(typesOf([level(99), ...items(5), item(99)]), [
+      "level_up",
+      "many_items",
     ]);
   });
 
@@ -43,24 +56,11 @@ describe("many activities at once", () => {
     ]);
   });
 
-  it("leave the only one of a kind as it is", () => {
-    assert.deepStrictEqual(typesOf([level(99), ...items(10)]), [
-      "level_up",
-      "many_items",
-    ]);
-    assert.deepStrictEqual(
-      typesOf([item(1), level(99), ...Array.replicate(drop, 9)]),
-      ["new_item_obtained", "level_up", ...Array.replicate("valuable_drop", 9)],
-    );
-  });
-
   it("keep both levels of the same skill", () => {
-    const both = [level(70), level(75)];
-    const topics = topicsOf([...both, ...Array.replicate(drop, 9)]);
-    assert.deepStrictEqual(topics.at(-1), {
-      type: "many_levels",
-      activities: both,
-    });
+    const all = [level(70), level(75), ...levels(3)];
+    assert.deepStrictEqual(topicsOf(all), [
+      { type: "many_levels", activities: all },
+    ]);
   });
 });
 
@@ -70,9 +70,8 @@ it.prop(
   ([activities]) => {
     const topics = topicsOf(activities);
     assert.sameMembers(topics.flatMap(activitiesOf), [...activities]);
-    if (activities.length <= 10) assert.deepStrictEqual(topics, activities);
     for (const topic of topics) {
-      if ("activities" in topic) assert.isAbove(topic.activities.length, 1);
+      if ("activities" in topic) assert.isAtLeast(topic.activities.length, 5);
     }
   },
 );

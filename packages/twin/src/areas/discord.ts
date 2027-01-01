@@ -305,7 +305,9 @@ const everyPlayer = Effect.gen(function* () {
 
 const manyAtOnce = Effect.gen(function* () {
   const player = yield* findOurs;
-  yield* tellDiscord("ten", player, levels(10), 1);
+  yield* tellDiscord("ten", player, drops(10), 1);
+  const fourOfEach = [...levels(4), ...Array.makeBy(4, (i) => item(4151 + i))];
+  yield* tellDiscord("four of each", player, fourOfEach, 1);
   yield* tellDiscord("eleven", player, drops(11), 2);
   yield* tellDiscord("as many as we post", player, drops(50), 5);
   yield* tellDiscord("too many", player, drops(51));

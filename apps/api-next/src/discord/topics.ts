@@ -18,8 +18,8 @@ export const Topic = Schema.Union([
 ]).pipe(Schema.toTaggedUnion("type"));
 export type Topic = typeof Topic.Type;
 
-/** With more than this at once, new items share a card, and so do levels. */
-const MAX_APART = 10;
+/** From this many new items at once they share a card. So do levels. */
+const MANY = 5;
 
 /**
  * What a channel hears of the activities it wants. What is rare comes first, as
@@ -28,14 +28,13 @@ const MAX_APART = 10;
 export const topicsOf = (
   activities: ReadonlyArray<Activity>,
 ): ReadonlyArray<Topic> => {
-  if (activities.length <= MAX_APART) return activities;
   const items = activities.filter(isItem);
   const levels = activities.filter(isLevel);
   const many = [
-    ...(items.length > 1
+    ...(items.length >= MANY
       ? [{ type: "many_items" as const, activities: items }]
       : []),
-    ...(levels.length > 1
+    ...(levels.length >= MANY
       ? [{ type: "many_levels" as const, activities: levels }]
       : []),
   ];
