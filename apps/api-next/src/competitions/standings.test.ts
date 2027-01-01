@@ -6,6 +6,7 @@ import { TestClock } from "effect/testing";
 import {
   advance,
   applyRoster,
+  inHours,
   insertCompetition,
   insertCompetitor,
   rankingOf,
@@ -141,9 +142,30 @@ describe("a sync", () => {
       yield* insertCompetitor(id, "Malice", [[1], [5]], {
         hasProfile: false,
         isExcluded: true,
+        countsFrom: yield* inHours(-1),
       });
       yield* syncAs("Alice", 1_500, { username: "Malice" });
       assert.deepStrictEqual(yield* rankingOf(id), []);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("doesn't remove who was there from the same list", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan();
+      yield* applyRoster(clanId, ["Alice", "No profile"]);
+      yield* insertMember("Alice");
+      const id = yield* insertCompetition(clanId);
+      yield* insertCompetitor(id, "Alice", [[1_000], [1_500]]);
+      yield* insertCompetitor(id, "No profile", [[1_000], [9_000]], {
+        hasProfile: false,
+      });
+      // Anyone can send any name.
+      yield* syncAs("Alice", 1_600, { username: "No profile" });
+      yield* syncAs("Alice", 1_600);
+      assert.deepStrictEqual(yield* rankingOf(id), [
+        "1 No profile 8000",
+        "2 Alice 600",
+      ]);
     }).pipe(Effect.provide(TestLayer)),
   );
 

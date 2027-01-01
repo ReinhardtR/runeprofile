@@ -109,8 +109,8 @@ export class Standings extends Context.Service<
 
       /**
        * Someone can be in a competition twice: as the account that changed
-       * names, and by the new name from a later list. It's the longest that
-       * counts.
+       * names, and by the new name from a later list. The first one counts. Who
+       * didn't join later is someone else, whatever name a sync has.
        */
       const mergeTwins = Effect.fnUntraced(function* (
         rows: ReadonlyArray<OpenStanding>,
@@ -126,12 +126,14 @@ export class Standings extends Context.Service<
           Effect.fnUntraced(function* (twins) {
             const row =
               twins.find(({ accountId }) => accountId !== null) ?? twins[0];
-            const others = twins.filter((twin) => twin !== row);
+            const others = twins.filter(
+              ({ countsFrom }) => countsFrom > row.countsFrom,
+            );
             yield* Effect.forEach(others, queries.remove, { discard: true });
             return {
               ...row,
               accountId: id,
-              isExcluded: twins.some(({ isExcluded }) => isExcluded),
+              isExcluded: [row, ...others].some(({ isExcluded }) => isExcluded),
               newKey:
                 row.nameKey === newKey || isPlaceholderUsername(username)
                   ? null
