@@ -70,7 +70,7 @@ it.effect("waits for the cache when the worker is behind", () =>
 
 it.effect("does without a cache that hangs", () =>
   Effect.gen(function* () {
-    const hanging = new Promise<undefined>(() => {});
+    const hanging = Promise.withResolvers<undefined>().promise;
     const asking = yield* Effect.forkChild(askFor(() => hanging));
     yield* TestClock.adjust("10 seconds");
     const { logged } = yield* Fiber.join(asking);
