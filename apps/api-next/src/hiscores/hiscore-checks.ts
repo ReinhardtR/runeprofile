@@ -27,6 +27,7 @@ import type { HiscoreEntry } from "@runeprofile/domain/hiscores";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
 import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
 
+import { type Answered, Standings } from "../competitions/standings.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { currentDay } from "../history/history.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
@@ -74,8 +75,11 @@ const DOWN_RETRY_MINUTES = 30;
 
 type StoredGains = Extract<StoreOutcome, { activities: unknown }>;
 
+type Answer = HiscoreEntry | "not_found" | "down";
+
 type Result =
   | StoreOutcome["result"]
+  | Answered
   /** Not asked: we made up their name, as they are banned. */
   | "no_name"
   | "name_contested"
@@ -87,6 +91,16 @@ type Result =
   | "down"
   /** Something is wrong on our side. */
   | "failed";
+
+/** Someone whose turn it is. */
+interface Turn {
+  /** Why there is no use to ask about them, if there isn't. */
+  readonly findReasonToSkip: Effect.Effect<Result | null>;
+  readonly username: string;
+  /** Null for who has no profile. */
+  readonly accountTypeId: number | null;
+  readonly applyAnswer: (answer: Answer) => Effect.Effect<Result>;
+}
 
 /** Only the kind of error, as the rest of it can have the name of a player. */
 const kindOf = (cause: Cause.Cause<unknown>) => {
@@ -118,6 +132,7 @@ export class HiscoreChecks extends Context.Service<
       const nextCheck = NextCheck.make(queries);
       const hiscores = yield* Hiscores;
       const hiscoreGains = yield* HiscoreGains;
+      const standings = yield* Standings;
       const activityMessages = yield* ActivityMessages;
       const kv = yield* Kv;
 
@@ -174,9 +189,14 @@ export class HiscoreChecks extends Context.Service<
         return null;
       });
 
-      const askHiscores = ({ username, accountType }: ClaimedCheck) =>
+      const askHiscores = ({ username, accountTypeId }: Turn) =>
         hiscores
-          .find(username, getHiscoreLeaderboardForAccountType(accountType.id))
+          .find(
+            username,
+            accountTypeId === null
+              ? "normal"
+              : getHiscoreLeaderboardForAccountType(accountTypeId),
+          )
           .pipe(
             Effect.map(
               Option.match({
@@ -192,7 +212,7 @@ export class HiscoreChecks extends Context.Service<
 
       const applyAnswer = Effect.fnUntraced(function* (
         claimed: ClaimedCheck,
-        answer: HiscoreEntry | "not_found" | "down",
+        answer: Answer,
         {
           startPosting,
         }: {
@@ -290,18 +310,37 @@ export class HiscoreChecks extends Context.Service<
               (posting) => oneAtATime.withPermit(posting),
             );
 
-        const checkPlayer = Effect.fnUntraced(function* (
-          claimed: ClaimedCheck,
-        ) {
-          const answer = yield* askHiscores(claimed).pipe(
+        /** Those in a competition go first: theirs start and end on time. */
+        const findTurn = Effect.gen(function* () {
+          const competitor = yield* standings.claim;
+          if (Option.isSome(competitor)) {
+            const { username, accountType } = competitor.value;
+            return Option.some<Turn>({
+              findReasonToSkip: standings.findReasonToSkip(competitor.value),
+              username,
+              accountTypeId: accountType?.id ?? null,
+              applyAnswer: (answer) =>
+                standings.addAnswer(competitor.value, answer),
+            });
+          }
+          return Option.map(yield* queries.claim(), (claimed): Turn => ({
+            findReasonToSkip: findReasonToSkip(claimed),
+            username: claimed.username,
+            accountTypeId: claimed.accountType.id,
+            applyAnswer: (answer) =>
+              applyAnswer(claimed, answer, {
+                startPosting: (stored) =>
+                  FiberSet.run(posts, postActivities(claimed, stored)),
+              }),
+          }));
+        });
+
+        const checkPlayer = Effect.fnUntraced(function* (turn: Turn) {
+          const answer = yield* askHiscores(turn).pipe(
             Effect.onError(() => breaker.skipped),
           );
           yield* answer === "down" ? breaker.failed : breaker.answered;
-          const result = yield* applyAnswer(claimed, answer, {
-            startPosting: (stored) =>
-              FiberSet.run(posts, postActivities(claimed, stored)),
-          });
-          yield* countResult(result);
+          yield* countResult(yield* turn.applyAnswer(answer));
         });
 
         /** The others go on. The claim runs out, so they get another turn. */
@@ -323,16 +362,14 @@ export class HiscoreChecks extends Context.Service<
             yield* Effect.sleep(at - (yield* Clock.currentTimeMillis));
             if (!(yield* breaker.begin)) break;
             if ((yield* Clock.currentTimeMillis) > endsAt) break;
-            const claimed = yield* queries.claim();
-            if (Option.isNone(claimed)) break;
-            yield* findReasonToSkip(claimed.value).pipe(
+            const found = yield* findTurn;
+            if (Option.isNone(found)) break;
+            const player = found.value;
+            yield* player.findReasonToSkip.pipe(
               Effect.onError(() => breaker.skipped),
               Effect.flatMap((reason) =>
                 reason === null
-                  ? FiberSet.run(
-                      checks,
-                      countFailure(checkPlayer(claimed.value)),
-                    )
+                  ? FiberSet.run(checks, countFailure(checkPlayer(player)))
                   : Effect.andThen(breaker.skipped, countResult(reason)),
               ),
               countFailure,

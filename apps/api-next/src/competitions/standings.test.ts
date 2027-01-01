@@ -11,20 +11,10 @@ import {
   insertCompetitor,
   rankingOf,
   readRanking,
+  syncAs,
 } from "../testing/competitions.ts";
 import { accountIdOf, insertMember } from "../testing/rows.ts";
-import { TestLayer, sync } from "../testing/world.ts";
-
-const PAX = { name: "The Pax", rank: 1, icon: 1, title: "Member" };
-
-const syncAs = (name: string, xp: number, more: object = {}) =>
-  sync({
-    id: accountIdOf(name),
-    username: name,
-    skills: { Attack: xp, Mining: 50 },
-    clan: PAX,
-    ...more,
-  });
+import { TestLayer } from "../testing/world.ts";
 
 describe("a sync", () => {
   it.effect("counts in every competition that someone is in", () =>

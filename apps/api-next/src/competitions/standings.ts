@@ -46,6 +46,9 @@ interface SyncedPlayer {
   readonly killCounts: Numbers;
 }
 
+export type Answered =
+  "competition" | "competition_someone_else" | "synced" | "not_found" | "down";
+
 type Change = Partial<Standing & Pick<OpenStanding, "nextCheckAt" | "misses">>;
 
 /** How the players of a competition are doing, while it's open. */
@@ -64,13 +67,7 @@ export class Standings extends Context.Service<
     readonly addAnswer: (
       claimed: ClaimedPlayer,
       answer: HiscoreEntry | "not_found" | "down",
-    ) => Effect.Effect<
-      | "competition"
-      | "competition_someone_else"
-      | "synced"
-      | "not_found"
-      | "down"
-    >;
+    ) => Effect.Effect<Answered>;
   }
 >()("runeprofile/Standings") {
   static readonly layer = Layer.effect(

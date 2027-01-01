@@ -7,7 +7,9 @@ import { metricsNamed } from "@runeprofile/domain/competitions";
 
 import { CompetitionClock } from "../competitions/competition-clock.ts";
 import { Competitions } from "../competitions/competitions.ts";
+import { runMinute } from "./hiscore-checks.ts";
 import { accountIdOf } from "./rows.ts";
+import { sync } from "./world.ts";
 
 export const HOUR = 60 * 60_000;
 export const DAY = 24 * HOUR;
@@ -129,3 +131,33 @@ export const rankingOf = Effect.fnUntraced(function* (id: number) {
 });
 
 export const advance = CompetitionClock.use((clock) => clock.advance);
+
+/** Both jobs of a minute. Gives how the checks went. */
+export const runJobs = Effect.gen(function* () {
+  yield* advance;
+  return (yield* runMinute).counts;
+});
+
+const PAX = { name: "The Pax", rank: 1, icon: 1, title: "Member" };
+
+/** Of someone in the clan. Also when the clock of the test isn't the real one. */
+export const syncAs = Effect.fnUntraced(function* (
+  name: string,
+  xp: number,
+  more: object = {},
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const at = yield* inHours(0);
+  const answer = yield* sync({
+    id: accountIdOf(name),
+    username: name,
+    skills: { Attack: xp, Mining: 50 },
+    clan: PAX,
+    ...more,
+  });
+  yield* sql`
+    update accounts set updated_at = ${at}::timestamp
+    where id = ${accountIdOf(name)}
+  `;
+  return answer;
+});

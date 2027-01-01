@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import { ClanList } from "./clans/clan-list.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
+import { CompetitionClock } from "./competitions/competition-clock.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
 import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
 import { Names } from "./names/names.ts";
@@ -37,6 +38,7 @@ export const JOBS: Jobs<
   | HiscoreChecks
   | ClanPages
   | ClanList
+  | CompetitionClock
 > = {
   "15 4 * * *": [
     {
@@ -75,6 +77,10 @@ export const JOBS: Jobs<
     },
   ],
   "* * * * *": [
+    {
+      what: "Moving competitions on",
+      run: CompetitionClock.use((clock) => clock.advance),
+    },
     {
       what: "Checking players on the hiscores",
       run: HiscoreChecks.use((hiscoreChecks) => hiscoreChecks.run),
