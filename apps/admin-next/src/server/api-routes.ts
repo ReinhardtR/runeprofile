@@ -10,6 +10,7 @@ import { BansHttp } from "../bans/bans-http.ts";
 import { ClanOwnersHttp } from "../clan-owners/clan-owners-http.ts";
 import { ClanPagesHttp } from "../clan-pages/clan-pages-http.ts";
 import { ClansHttp } from "../clans/clans-http.ts";
+import { CompetitionsHttp } from "../competitions/competitions-http.ts";
 import { DiscrepanciesHttp } from "../discrepancies/discrepancies-http.ts";
 import { DuplicatesHttp } from "../duplicates/duplicates-http.ts";
 import { ItemsHttp } from "../items/items-http.ts";
@@ -28,6 +29,7 @@ export const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
     ClanOwnersHttp,
     ClanPagesHttp,
     ClansHttp,
+    CompetitionsHttp,
     DiscrepanciesHttp,
     DuplicatesHttp,
     ItemsHttp,

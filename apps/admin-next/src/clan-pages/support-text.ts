@@ -29,17 +29,24 @@ export const isEmpty = ({
 }: Pick<SentPage, "banner" | "links" | "logo">): boolean =>
   logo === null && banner === null && Struct.keys(links).length === 0;
 
-/** Later changes show right away, so never one that has nothing to judge. */
+/**
+ * Later changes show right away, so never one that has nothing to judge. But a
+ * change can be to take everything off.
+ */
 export const canBeApproved = (page: SentPage): boolean =>
-  page.status === "pending" && !isEmpty(page);
+  page.status === "pending" && (page.isChange || !isEmpty(page));
 
 /** What to know before a decision. */
 export const noticesOf = ({
   clanName,
+  isChange,
   isClanBlocked,
   owner,
 }: SentPage): ReadonlyArray<string> =>
   [
+    isChange
+      ? "The page that you approved shows until you decide. This is the first change since the clan got another owner."
+      : null,
     isClanBlocked
       ? `You blocked ${clanName}, so its page is hidden and nobody can change it.`
       : null,

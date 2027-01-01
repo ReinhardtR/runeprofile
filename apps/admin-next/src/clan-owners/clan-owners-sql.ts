@@ -3,10 +3,20 @@ import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { CLAN_OWNER_RANK } from "@runeprofile/domain/clan";
 
-import { BlockedClan, Candidate, ClanRun } from "./clan-owners-api.ts";
+import {
+  BlockedClan,
+  Candidate,
+  ClanRun,
+  GivenClan,
+  NamelessClan,
+} from "./clan-owners-api.ts";
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+
+  /** Whether `clans` has this name. Not once another one got it from them. */
+  const isCalled = (name: Statement.Fragment) =>
+    sql`(name_lost_at is null and lower(clans.name) = lower(${name}))`;
 
   /** Someone in `table`, which has a clan next to it. */
   const isGameOwner = (table: string, clanName: Statement.Fragment) => sql`(
@@ -29,7 +39,10 @@ export const make = Effect.gen(function* () {
   const owner = sql`(
     select json_build_object(
       ${player("owner")},
-      'isGameOwner', ${isGameOwner("owner", sql`clans.name`)}
+      'isGameOwner', ${isGameOwner("owner", sql`clans.name`)},
+      'claimedAt', clans.claimed_at::text,
+      'createdAt', owner.created_at::text,
+      'updatedAt', owner.updated_at::text
     )
     from accounts as owner where owner.id = clans.owner_id
   )`;
@@ -46,6 +59,7 @@ export const make = Effect.gen(function* () {
       accounts.username,
       bans.username as banned_name,
       accounts.account_type,
+      accounts.created_at,
       accounts.updated_at,
       pairs.clan_name,
       ${isGameOwner("accounts", sql`pairs.clan_name`)} as is_game_owner,
@@ -63,7 +77,7 @@ export const make = Effect.gen(function* () {
     from (${pairs}) as pairs
     join accounts on accounts.id = pairs.account_id
     left join bans on bans.account_id = accounts.id
-    left join clans on lower(clans.name) = lower(pairs.clan_name)
+    left join clans on ${isCalled(sql`pairs.clan_name`)}
     left join clan_claims as claims
       on claims.clan_id = clans.id and claims.account_id = accounts.id
     where clans.owner_id is distinct from accounts.id
@@ -78,6 +92,7 @@ export const make = Effect.gen(function* () {
         candidates(sql`
           select account_id, name as clan_name
           from clan_claims join clans on clans.id = clan_id
+          where name_lost_at is null
         `),
     }),
     Effect.orDie,
@@ -87,21 +102,17 @@ export const make = Effect.gen(function* () {
     SqlSchema.findAll({
       Request: Schema.String,
       Result: Candidate,
-      execute: (name) => {
-        const isThis = (column: string) =>
-          sql`lower(${sql(column)}) = ${name.toLowerCase()}`;
-        return candidates(sql`
+      execute: (name) =>
+        candidates(sql`
           select account_id, name as clan_name
           from clan_claims join clans on clans.id = clan_id
-          where ${isThis("name")}
+          where ${isCalled(sql`${name}`)}
           union
-          select
-            id,
-            coalesce((select name from clans where ${isThis("name")}), clan_name)
-          from accounts
-          where ${isThis("clan_name")} and clan_rank = ${CLAN_OWNER_RANK}
-        `);
-      },
+          select accounts.id, coalesce(clans.name, clan_name)
+          from accounts left join clans on ${isCalled(sql`clan_name`)}
+          where lower(clan_name) = ${name.toLowerCase()}
+            and clan_rank = ${CLAN_OWNER_RANK}
+        `),
     }),
     Effect.orDie,
   );
@@ -116,8 +127,60 @@ export const make = Effect.gen(function* () {
           name,
           blocked_at,
           ${memberCount(sql`name`)} as member_count
-        from clans where blocked_at is not null
+        from clans where blocked_at is not null and name_lost_at is null
         order by blocked_at desc
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** When it had an owner already, it got another name that way. */
+  const listGiven = flow(
+    SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: GivenClan,
+      execute: () => sql`
+        select
+          clans.id as clan_id,
+          name,
+          greatest(
+            claimed_at,
+            (
+              select max(changed_at) from clan_name_changes
+              where clan_id = clans.id
+            )
+          ) as given_at,
+          json_build_object(${player("owner")}) as owner,
+          ${memberCount(sql`name`)} as member_count
+        from clans join accounts as owner on owner.id = owner_id
+        where given_by = 'time' and name_lost_at is null
+        order by given_at desc
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const listNameless = flow(
+    SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: NamelessClan,
+      execute: () => sql`
+        select
+          clans.id as clan_id,
+          name,
+          name_lost_at as lost_at,
+          blocked_at is not null as is_blocked,
+          (
+            select json_build_object(${player("owner")})
+            from accounts as owner where owner.id = owner_id
+          ) as owner,
+          not exists (
+            select from clans as other
+            where other.name_lost_at is null
+              and lower(other.name) = lower(clans.name)
+          ) as is_name_free
+        from clans where name_lost_at is not null
+        order by name_lost_at desc
       `,
     }),
     Effect.orDie,
@@ -139,7 +202,7 @@ export const make = Effect.gen(function* () {
             asked.name
           ) as name,
           ${owner} as owner,
-          claimed_at,
+          coalesce(given_by = 'time', false) as is_given_by_time,
           coalesce(
             (
               select json_agg(
@@ -153,12 +216,19 @@ export const make = Effect.gen(function* () {
           blocked_at,
           taken_at as listed_at
         from (select ${name}::text as name) as asked
-        left join clans on lower(clans.name) = lower(asked.name)
+        left join clans on ${isCalled(sql`asked.name`)}
         left join clan_rosters on clan_rosters.clan_id = clans.id
       `,
     }),
     Effect.orDie,
   );
 
-  return { listClaims, listCandidates, listBlocked, find };
+  return {
+    listClaims,
+    listCandidates,
+    listBlocked,
+    listGiven,
+    listNameless,
+    find,
+  };
 });

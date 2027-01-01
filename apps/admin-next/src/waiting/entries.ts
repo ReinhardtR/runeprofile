@@ -138,7 +138,9 @@ export const entriesOf = (
         queue: "clan-pages" as const,
         of,
         id: of.clanName,
-        text: `${of.clanName} has a new page`,
+        text: of.isChange
+          ? `${of.clanName} changed its page`
+          : `${of.clanName} has a new page`,
         fact: supportText(of),
         time: of.updatedAt,
       })),

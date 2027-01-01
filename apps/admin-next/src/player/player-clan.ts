@@ -17,9 +17,12 @@ const rankText = ({ clanRank, clanTitle }: Account) =>
 /** Where they are, and the page of that clan. */
 export const PlayerClan = <M>(
   h: Html.H<M>,
-  options: { readonly account: Account; readonly page: SentPage | undefined },
+  options: {
+    readonly account: Account;
+    readonly pages: ReadonlyArray<SentPage>;
+  },
 ) => {
-  const { account, page } = options;
+  const { account, pages } = options;
   const { clanName } = account;
   return h.div.class("flex max-w-3xl flex-col gap-4").children(
     clanName === null
@@ -37,12 +40,12 @@ export const PlayerClan = <M>(
               .attr("href", AppRoute.Clan.href({ params: { name: clanName } }))
               .children("See the clan"),
           ),
-    page === undefined
+    pages.length === 0
       ? clanName !== null &&
           h.p
             .key("no-page")
             .class("text-muted-foreground")
             .children("Its page has no logo, banner or links.")
-      : SentPageBox(h, page),
+      : pages.map((page) => SentPageBox(h, page)),
   );
 };

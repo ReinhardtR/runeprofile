@@ -20,6 +20,16 @@ export class ListBlockedClans extends UiHttpApi.QueryService<ListBlockedClans>()
   { ...inBrowser, group, endpoint: "listBlocked", tags },
 ) {}
 
+export class ListGivenClans extends UiHttpApi.QueryService<ListGivenClans>()(
+  "clan-owners/ListGivenClans",
+  { ...inBrowser, group, endpoint: "listGiven", tags },
+) {}
+
+export class ListNamelessClans extends UiHttpApi.QueryService<ListNamelessClans>()(
+  "clan-owners/ListNamelessClans",
+  { ...inBrowser, group, endpoint: "listNameless", tags },
+) {}
+
 export class FindClanRun extends UiHttpApi.QueryService<FindClanRun>()(
   "clan-owners/FindClanRun",
   { ...inBrowser, group, endpoint: "find", tags },
@@ -45,6 +55,11 @@ export class TakeClanBack extends UiHttpApi.CommandService<TakeClanBack>()(
   { ...target, group, endpoint: "takeBack", invalidates },
 ) {}
 
+export class GiveClanNameBack extends UiHttpApi.CommandService<GiveClanNameBack>()(
+  "clan-owners/GiveClanNameBack",
+  { ...target, group, endpoint: "giveNameBack", invalidates },
+) {}
+
 export class SetClanBlocked extends UiHttpApi.CommandService<SetClanBlocked>()(
   "clan-owners/SetClanBlocked",
   { ...target, group, endpoint: "setBlocked", invalidates },
@@ -53,10 +68,13 @@ export class SetClanBlocked extends UiHttpApi.CommandService<SetClanBlocked>()(
 export const layer = Layer.mergeAll(
   ListClanClaims.layer,
   ListBlockedClans.layer,
+  ListGivenClans.layer,
+  ListNamelessClans.layer,
   FindClanRun.layer,
   CheckClanOwner.layer,
   GiveClan.layer,
   DenyClanClaim.layer,
   TakeClanBack.layer,
+  GiveClanNameBack.layer,
   SetClanBlocked.layer,
 );

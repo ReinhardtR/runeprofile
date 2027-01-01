@@ -13,10 +13,12 @@ const example = {
 };
 
 const sent = (more: Partial<SentPage> = {}): SentPage => ({
+  id: 1,
   clanId: 1,
   clanName: "The Pax",
   isClanBlocked: false,
   status: "pending",
+  isChange: false,
   logo: null,
   banner: null,
   links: { discord: "https://discord.gg/example" },
@@ -66,6 +68,7 @@ it("says what is wrong with the clan", () => {
 it("lets a page be approved only when there is something to judge", () => {
   assert.isTrue(canBeApproved(sent()));
   assert.isFalse(canBeApproved(sent({ links: {} })));
+  assert.isTrue(canBeApproved(sent({ links: {}, isChange: true })));
   assert.isFalse(canBeApproved(sent({ status: "approved" })));
   assert.isFalse(canBeApproved(sent({ status: "blocked" })));
 });

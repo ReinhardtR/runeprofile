@@ -7,6 +7,7 @@ import {
   ClanCandidate,
   ClanClaimDenial,
   ClanGrant,
+  ClanNameReturn,
   ClanOwnerCheck,
   ClanTakeover,
 } from "@runeprofile/contract/admin-rpc";
@@ -30,13 +31,20 @@ const Owner = Schema.Struct({
   ...ClanPlayer.fields,
   /** Without that they can't run it. */
   isGameOwner: Schema.Boolean,
+  /** Since when it is theirs. */
+  claimedAt: Schema.NullOr(Timestamp),
+  /** When their profile was made. */
+  createdAt: Timestamp,
+  /** When they last synced. */
+  updatedAt: Timestamp,
 });
+export interface Owner extends Schema.Schema.Type<typeof Owner> {}
 
 /** Someone who claimed a clan, or has the owner's rank in it. */
 export const Candidate = Schema.Struct({
   ...ClanPlayer.fields,
   clanName: Schema.String,
-  /** When they last synced. */
+  createdAt: Timestamp,
   updatedAt: Timestamp,
   isGameOwner: Schema.Boolean,
   isClanBlocked: Schema.Boolean,
@@ -58,13 +66,36 @@ export const BlockedClan = Schema.Struct({
 });
 export interface BlockedClan extends Schema.Schema.Type<typeof BlockedClan> {}
 
+/** One that went to who claimed it a month ago, without one of us. */
+export const GivenClan = Schema.Struct({
+  clanId: Schema.Int,
+  name: Schema.String,
+  givenAt: Timestamp,
+  owner: ClanPlayer,
+  memberCount: Schema.Finite,
+});
+export interface GivenClan extends Schema.Schema.Type<typeof GivenClan> {}
+
+/** One whose name another clan got. It has everything else that it had. */
+export const NamelessClan = Schema.Struct({
+  clanId: Schema.Int,
+  /** The last one it had. */
+  name: Schema.String,
+  lostAt: Timestamp,
+  isBlocked: Schema.Boolean,
+  owner: Schema.NullOr(ClanPlayer),
+  isNameFree: Schema.Boolean,
+});
+export interface NamelessClan extends Schema.Schema.Type<typeof NamelessClan> {}
+
 /** Who runs a clan. */
 export const ClanRun = Schema.Struct({
   /** Null when nobody claimed it yet. */
   clanId: Schema.NullOr(Schema.Int),
   name: Schema.String,
   owner: Schema.NullOr(Owner),
-  claimedAt: Schema.NullOr(Timestamp),
+  /** Whether that went without one of us, after a month. */
+  isGivenByTime: Schema.Boolean,
   staff: Schema.Array(ClanPlayer),
   blockedAt: Schema.NullOr(Timestamp),
   /** When the last list of the game was made that the clan uses. */
@@ -85,6 +116,14 @@ export class ClanOwnersApi extends HttpApiGroup.make("clanOwners")
     }),
     HttpApiEndpoint.get("listBlocked", "/list-blocked", {
       success: Schema.Array(BlockedClan),
+    }),
+    /** The last one first. */
+    HttpApiEndpoint.get("listGiven", "/list-given", {
+      success: Schema.Array(GivenClan),
+    }),
+    /** The one that lost its name last first. */
+    HttpApiEndpoint.get("listNameless", "/list-nameless", {
+      success: Schema.Array(NamelessClan),
     }),
     /** Also for a clan that nobody claimed. */
     HttpApiEndpoint.post("find", "/find", {
@@ -110,6 +149,12 @@ export class ClanOwnersApi extends HttpApiGroup.make("clanOwners")
     /** They can't claim it again, and their staff and lists go too. */
     HttpApiEndpoint.post("takeBack", "/take-back", {
       payload: ClanTakeover,
+      success,
+      error,
+    }),
+    /** Only when no other clan has the name now. */
+    HttpApiEndpoint.post("giveNameBack", "/give-name-back", {
+      payload: ClanNameReturn,
       success,
       error,
     }),

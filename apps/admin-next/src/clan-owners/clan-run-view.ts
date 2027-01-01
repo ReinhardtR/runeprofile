@@ -13,7 +13,8 @@ import { OwnerDecision } from "./owner-decision.ts";
 
 /** Who runs a clan, and who else could. */
 export const ClanRunView = <M>(h: Html.H<M>, clan: ClanRun) => {
-  const { candidates, claimedAt, clanId, listedAt, name, owner, staff } = clan;
+  const { candidates, clanId, isGivenByTime, listedAt, name, owner } = clan;
+  const { staff } = clan;
   const isBlocked = clan.blockedAt !== null;
   return [
     h.section
@@ -35,11 +36,13 @@ export const ClanRunView = <M>(h: Html.H<M>, clan: ClanRun) => {
                   .class("flex flex-wrap items-center gap-x-2")
                   .children(
                     Person(h, owner),
-                    claimedAt !== null &&
+                    owner.claimedAt !== null &&
                       h.span
                         .key("since")
                         .class("text-muted-foreground")
-                        .children("since ", TimeAgo(h, claimedAt)),
+                        .children("since ", TimeAgo(h, owner.claimedAt)),
+                    isGivenByTime &&
+                      Tag(h, "Went by itself", "mark").key("by itself"),
                     !owner.isGameOwner &&
                       Tag(h, "Not in the game anymore", "warning").key("gone"),
                   ),
@@ -89,7 +92,10 @@ export const ClanRunView = <M>(h: Html.H<M>, clan: ClanRun) => {
                 ? `${knownAs(candidate)} has the owner's rank too`
                 : `${knownAs(candidate)} claims it`,
             ),
-          OwnerDecision(h, { key: "decision", props: candidate }),
+          OwnerDecision(h, {
+            key: `decision ${candidate.accountId}`,
+            props: candidate,
+          }),
         ),
     ),
   ];

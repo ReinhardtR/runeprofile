@@ -13,8 +13,18 @@ import { knownAs } from "../accounts/known-as.ts";
 import { BanRow } from "../bans/ban-row.ts";
 import { LetInRow } from "../bans/let-in-row.ts";
 import { ListBans, ListRefusedProfiles } from "../bans/queries.ts";
-import { BlockedClanRow, ClaimRow } from "../clan-owners/clan-rows.ts";
-import { ListBlockedClans, ListClanClaims } from "../clan-owners/queries.ts";
+import {
+  BlockedClanRow,
+  ClaimRow,
+  GivenClanRow,
+  NamelessClanRow,
+} from "../clan-owners/clan-rows.ts";
+import {
+  ListBlockedClans,
+  ListClanClaims,
+  ListGivenClans,
+  ListNamelessClans,
+} from "../clan-owners/queries.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
 import { SentPageBox } from "../clan-pages/sent-page-view.ts";
 import { Loaded } from "../components/loaded.ts";
@@ -44,13 +54,19 @@ const TABS = [
     tab: "clans",
     label: "Clans",
     find: "Find a clan or who claimed it",
-    hint: "Clans that you blocked, and claims that don't wait for you. To change who owns a clan, open it.",
+    hint: "Clans that you blocked or that lost their name to another one, and claims that don't wait for you. To change who owns a clan, open it.",
+  },
+  {
+    tab: "clans-given",
+    label: "Went by themselves",
+    find: "Find a clan or who got it",
+    hint: "These clans went to who claimed them a month earlier, as nobody said that it was someone else's. Take one back when that was wrong.",
   },
   {
     tab: "clan-pages",
     label: "Clan pages",
     find: "Find a clan page",
-    hint: "What owners and staff put on the page of their clan. A clan is approved once: later changes show right away, until you take the page down.",
+    hint: "What owners and staff put on the page of their clan. You approve it once for each owner. Later changes show right away, until you take the page down.",
   },
 ] as const;
 
@@ -70,6 +86,8 @@ export const PlayersPage = Html.component({
     refused: { query: ListRefusedProfiles, args: () => ({}) },
     blocked: { query: ListBlockedClans, args: () => ({}) },
     claims: { query: ListClanClaims, args: () => ({}) },
+    given: { query: ListGivenClans, args: () => ({}) },
+    nameless: { query: ListNamelessClans, args: () => ({}) },
     pages: { query: ListClanPages, args: () => ({}) },
   },
 }).make({
@@ -86,7 +104,8 @@ export const PlayersPage = Html.component({
   view: (h) => {
     const { q = "", tab: open } = h.props.route.search;
     const { find, hint } = TABS.find(({ tab }) => tab === open) ?? TABS[0];
-    const { bans, blocked, claims, pages, refused } = h.queries;
+    const { bans, blocked, claims, given, nameless, pages, refused } =
+      h.queries;
     const letIn = AsyncResult.map(
       refused,
       Array.filter(Predicate.not(isRefusalWaiting)),
@@ -96,11 +115,15 @@ export const PlayersPage = Html.component({
       Array.filter(Predicate.not(isPageWaiting)),
     );
     const clans = AsyncResult.map(
-      AsyncResult.all({ blocked, claims }),
-      ({ blocked, claims }) => [
+      AsyncResult.all({ blocked, claims, nameless }),
+      ({ blocked, claims, nameless }) => [
         ...blocked.map((clan) => ({
           names: [clan.name],
           view: BlockedClanRow(h, clan),
+        })),
+        ...nameless.map((clan) => ({
+          names: [clan.name, clan.owner && knownAs(clan.owner)],
+          view: NamelessClanRow(h, clan),
         })),
         ...claims.filter(Predicate.not(isClaimWaiting)).map((claim) => ({
           names: [claim.clanName, knownAs(claim)],
@@ -112,6 +135,7 @@ export const PlayersPage = Html.component({
       countOf(bans),
       countOf(letIn),
       countOf(clans),
+      countOf(given),
       countOf(decidedPages),
     ];
     const term = q.trim().toLowerCase();
@@ -167,6 +191,17 @@ export const PlayersPage = Html.component({
           return shown.length === 0
             ? nobody
             : h.ul.key("clans").children(shown.map(({ view }) => view));
+        }),
+      open === "clans-given" &&
+        Loaded(h, given, (given) => {
+          const shown = given.filter(({ name, owner }) =>
+            matches(name, knownAs(owner)),
+          );
+          return shown.length === 0
+            ? nobody
+            : h.ul
+                .key("given")
+                .children(shown.map((clan) => GivenClanRow(h, clan)));
         }),
       open === "clan-pages" &&
         Loaded(h, decidedPages, (pages) => {

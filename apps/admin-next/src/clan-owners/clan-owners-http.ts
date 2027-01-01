@@ -14,6 +14,8 @@ export const ClanOwnersHttp = HttpApiBuilder.group(
     return handlers.handleAll({
       listClaims: () => queries.listClaims(),
       listBlocked: () => queries.listBlocked(),
+      listGiven: () => queries.listGiven(),
+      listNameless: () => queries.listNameless(),
       find: ({ payload: { name } }) =>
         Effect.map(
           Effect.all([queries.find(name), queries.listCandidates(name)]),
@@ -23,6 +25,7 @@ export const ClanOwnersHttp = HttpApiBuilder.group(
       give: ({ payload }) => apiRpc.giveClan(payload),
       deny: ({ payload }) => apiRpc.denyClanClaim(payload),
       takeBack: ({ payload }) => apiRpc.takeClanBack(payload),
+      giveNameBack: ({ payload }) => apiRpc.giveClanNameBack(payload),
       setBlocked: ({ payload }) => apiRpc.setClanBlocked(payload),
     });
   }),

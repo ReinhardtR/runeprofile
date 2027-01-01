@@ -25,6 +25,7 @@ const refused = (username: string, more: object) => ({
 });
 const sent = (clanName: string, status: string) => ({
   ...examplePage,
+  id: clanName.length,
   clanId: clanName.length,
   clanName,
   status,
@@ -99,6 +100,41 @@ describe("what was decided", () => {
       ),
     );
   }
+
+  it.effect("takes a clan back that went by itself", () =>
+    withApp({ url: "/players?tab=clans-given" }, ({ asked, done, play }) =>
+      Effect.gen(function* () {
+        yield* play.click(button("Take Ex Given back from Ex Patient"));
+        assert.deepStrictEqual(done(), []);
+        yield* play.click(button("Yes, take it back"));
+        yield* soon;
+        assert.deepStrictEqual(done(), ["/clan-owners/take-back"]);
+        assert.deepStrictEqual(
+          asked.find(({ path }) => path === "/clan-owners/take-back")?.body,
+          { clanName: "Ex Given", ownerId: accountIdOf("Ex Patient") },
+        );
+      }),
+    ),
+  );
+
+  it.effect("gives a clan its name back, unless another one has it", () =>
+    withApp({ url: "/players?tab=clans" }, ({ asked, done, play }) =>
+      Effect.gen(function* () {
+        yield* play.expect(role("link", { name: "Ex Taken" })).toExist();
+        yield* play.expect(button(/the name Ex Taken back$/)).toBeAbsent();
+        yield* play.click(
+          button("Give the clan of Ex Nameless the name Ex Free back"),
+        );
+        yield* soon;
+        assert.deepStrictEqual(done(), ["/clan-owners/give-name-back"]);
+        assert.deepStrictEqual(
+          asked.find(({ path }) => path === "/clan-owners/give-name-back")
+            ?.body,
+          { clanId: 4, clanName: "Ex Free" },
+        );
+      }),
+    ),
+  );
 
   it.effect("loses who is refused again", () =>
     withApp({ url: "/players?tab=let-in", answers }, (admin) =>

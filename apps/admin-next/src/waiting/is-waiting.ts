@@ -9,13 +9,19 @@ import { canBeApproved } from "../clan-pages/support-text.ts";
 export const isPageWaiting = (page: SentPage): boolean =>
   canBeApproved(page) && !page.isClanBlocked;
 
-/** Not while they couldn't get the clan anyway. */
+/**
+ * Not while they couldn't get the clan anyway. Their own one can get the name of
+ * one that we blocked.
+ */
 export const isClaimWaiting = ({
   claim,
   isClanBlocked,
   isGameOwner,
+  owns,
 }: Candidate): boolean =>
-  claim?.status === "pending" && isGameOwner && !isClanBlocked;
+  claim?.status === "pending" &&
+  isGameOwner &&
+  (!isClanBlocked || owns !== null);
 
 export const isRefusalWaiting = ({ isAllowed }: RefusedProfile): boolean =>
   !isAllowed;

@@ -31,10 +31,13 @@ const Sponsor = Schema.Struct({
 /** What the owner or staff of a clan put on its page. */
 export const SentPage = Schema.Struct({
   ...ClanPage.fields,
+  id: Schema.Int,
   clanId: Schema.Int,
   clanName: Schema.String,
   isClanBlocked: Schema.Boolean,
   status: ClanPageStatus,
+  /** An approved one shows for as long as this waits. */
+  isChange: Schema.Boolean,
   updatedAt: Timestamp,
   memberCount: Schema.Finite,
   owner: Schema.NullOr(
@@ -51,8 +54,10 @@ export interface SentPage extends Schema.Schema.Type<typeof SentPage> {}
 
 /** The version that the admin saw. */
 export const SeenPage = Schema.Struct({
+  id: Schema.Int,
   clanId: Schema.Int,
   clanName: Schema.String,
+  status: ClanPageStatus,
   updatedAt: Timestamp,
 });
 export interface SeenPage extends Schema.Schema.Type<typeof SeenPage> {}
@@ -65,7 +70,7 @@ const success = HttpApiSchema.NoContent;
 
 export class ClanPagesApi extends HttpApiGroup.make("clanPages")
   .add(
-    /** The ones that wait first. */
+    /** The ones that wait first. None of clans that lost their name. */
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(SentPage) }),
     /** A logo or a banner, as `SentPage` names it. */
     HttpApiEndpoint.get("image", "/images/:file", {
@@ -73,13 +78,16 @@ export class ClanPagesApi extends HttpApiGroup.make("clanPages")
       success: HttpApiSchema.StreamUint8Array(),
       error: HttpApiError.NotFound,
     }),
-    /** Once for a clan: later changes show right away. */
+    /** Once for each owner of a clan: later changes show right away. */
     HttpApiEndpoint.post("approve", "/approve", {
       payload: SeenPage,
       success,
       error: NotDone,
     }),
-    /** Takes everything off it, and stops the clan from changing it. */
+    /**
+     * A change just goes, and what shows stays. Otherwise this takes everything
+     * off the page, and stops the clan from changing it.
+     */
     HttpApiEndpoint.post("block", "/block", {
       payload: SeenPage,
       success,

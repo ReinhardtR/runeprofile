@@ -7,6 +7,7 @@ import { CLAN_OWNER_RANK } from "@runeprofile/domain/clan";
 
 import { Timestamp } from "../api/timestamp.ts";
 import { changesOf } from "../testing/changes.ts";
+import { refuse } from "../testing/refuse.ts";
 import { accountIdOf, insertAccount } from "../testing/rows.ts";
 import { type Worker, withWorker } from "../testing/worker.ts";
 
@@ -61,18 +62,6 @@ const grantOf = Effect.fnUntraced(function* (
   return { payload: { ...PAX, accountId, ownerId, evidence } };
 });
 
-const refuse = Effect.fnUntraced(function* (table: string, event: string) {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`
-    create function refuse() returns trigger language plpgsql
-    as $$ begin raise exception 'gone'; end $$
-  `;
-  yield* sql`
-    create trigger refuse before ${sql.literal(event)} on ${sql(table)}
-    for each row execute function refuse()
-  `;
-});
-
 describe("who runs a clan", () => {
   it.live("is found with who else could, whatever the case of its name", () =>
     withWorker(({ client }) =>
@@ -92,11 +81,15 @@ describe("who runs a clan", () => {
         assert.deepInclude(rest, {
           clanId,
           name: "The Pax",
-          claimedAt: Timestamp.make("2026-01-01 00:00:00"),
+          isGivenByTime: false,
           blockedAt: null,
           listedAt: Timestamp.make("2026-01-03 00:00:00"),
         });
-        assert.deepInclude(clan.owner, { accountId: BOB, isGameOwner: true });
+        assert.deepInclude(clan.owner, {
+          accountId: BOB,
+          isGameOwner: true,
+          claimedAt: Timestamp.make("2026-01-01 00:00:00"),
+        });
         assert.deepStrictEqual(
           staff.map(({ username }) => username),
           ["Carol"],
@@ -182,7 +175,204 @@ describe("who runs a clan", () => {
   );
 });
 
+describe("a clan that lost its name to another one", () => {
+  /** Bob had The Pax first. The one of Alice has the name now. */
+  const insertTwo = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const lostId = yield* insertPax;
+    yield* sql`update clans set name_lost_at = '2026-01-05 00:00:00'`;
+    yield* insertClan("The Pax", ALICE);
+    return lostId;
+  });
+
+  it.live("is nowhere but in a list of its own", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const lostId = yield* insertTwo;
+        yield* insert("competitions", {
+          clanId: lostId,
+          title: "Of Bob",
+          metrics: [1],
+          startsAt: "2026-01-01 00:00:00",
+          endsAt: "2026-01-02 00:00:00",
+        });
+        const clan = yield* client.clanOwners.find({ payload });
+        assert.notStrictEqual(clan.clanId, lostId);
+        assert.strictEqual(clan.owner?.username, "Alice");
+        assert.deepStrictEqual(clan.staff, []);
+        assert.deepStrictEqual(
+          clan.candidates.map(({ claim, owner, owns, username }) => [
+            username,
+            claim,
+            owner?.username,
+            owns,
+          ]),
+          [["Bob", null, "Alice", "The Pax"]],
+        );
+        assert.deepStrictEqual(yield* client.clanOwners.listClaims(), []);
+        assert.deepStrictEqual(
+          yield* client.competitions.list({ payload }),
+          [],
+        );
+        const [lost, ...others] = yield* client.clanOwners.listNameless();
+        assert.deepStrictEqual(others, []);
+        assert.deepInclude(lost, {
+          clanId: lostId,
+          name: "The Pax",
+          lostAt: Timestamp.make("2026-01-05 00:00:00"),
+          isNameFree: false,
+          isBlocked: false,
+        });
+        assert.strictEqual(lost?.owner?.username, "Bob");
+
+        yield* sql`update clans set blocked_at = now() where id = ${lostId}`;
+        assert.deepStrictEqual(yield* client.clanOwners.listBlocked(), []);
+      }),
+    ),
+  );
+
+  it.live("gets it back once, and only when it is free", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const clanId = yield* insertTwo;
+        const giveBack = (clanName = "The Pax") =>
+          client.clanOwners.giveNameBack({ payload: { clanId, clanName } });
+        for (const late of [giveBack(), giveBack("The Pox")]) {
+          const { changes, result } = yield* changesOf(Effect.flip(late));
+          assert.strictEqual(result._tag, "NotDone");
+          assert.deepStrictEqual(changes, {});
+        }
+        yield* sql`update clans set name = 'The Pox' where owner_id = ${ALICE}`;
+        const [lost] = yield* client.clanOwners.listNameless();
+        assert.isTrue(lost?.isNameFree);
+        const { changes, result } = yield* changesOf(
+          Effect.all([Effect.result(giveBack()), Effect.result(giveBack())], {
+            concurrency: "unbounded",
+          }),
+        );
+        assert.sameMembers(
+          result.map(({ _tag }) => _tag),
+          ["Success", "Failure"],
+        );
+        const { clans, ...others } = changes;
+        assert.deepStrictEqual(others, {});
+        assert.deepStrictEqual(clans?.came, [
+          { ...clans?.went[0], name_lost_at: null, given_by: "admin" },
+        ]);
+        assert.deepStrictEqual(yield* client.clanOwners.listNameless(), []);
+      }),
+    ),
+  );
+
+  it.live("doesn't get it back halfway", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const clanId = yield* insertTwo;
+        yield* sql`update clans set name = 'The Pox' where owner_id = ${ALICE}`;
+        yield* refuse("clans", "update");
+        const { changes, result } = yield* changesOf(
+          Effect.flip(
+            client.clanOwners.giveNameBack({
+              payload: { clanId, clanName: "The Pax" },
+            }),
+          ),
+        );
+        assert.strictEqual(result._tag, "MaybeDone");
+        assert.deepStrictEqual(changes, {});
+      }),
+    ),
+  );
+});
+
+describe("a clan that went to who claimed it a month ago", () => {
+  it.live("is listed until we take it back", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const clanId = yield* insertPax;
+        yield* insertClan("Other", ALICE);
+        assert.deepStrictEqual(yield* client.clanOwners.listGiven(), []);
+        yield* sql`update clans set given_by = 'time' where id = ${clanId}`;
+        yield* sql`update clans set given_by = 'members' where id <> ${clanId}`;
+        const given = Effect.map(client.clanOwners.listGiven(), (clans) =>
+          clans.map(({ givenAt, memberCount, name, owner }) => [
+            name,
+            owner.username,
+            String(givenAt),
+            memberCount,
+          ]),
+        );
+        assert.deepStrictEqual(yield* given, [
+          ["The Pax", "Bob", "2026-01-01 00:00:00", 3],
+        ]);
+        assert.isTrue(
+          (yield* client.clanOwners.find({ payload })).isGivenByTime,
+        );
+        // It was Bob's already, and only its name went by itself.
+        yield* insert("clan_name_changes", {
+          clanId,
+          oldName: "The Pox",
+          newName: "The Pax",
+          changedAt: "2026-02-01 00:00:00",
+        });
+        assert.strictEqual((yield* given)[0]?.[2], "2026-02-01 00:00:00");
+
+        yield* client.clanOwners.takeBack({
+          payload: { ...PAX, ownerId: BOB },
+        });
+        assert.deepStrictEqual(yield* given, []);
+      }),
+    ),
+  );
+});
+
 describe("giving a clan to someone", () => {
+  it.live(
+    "gives the one they have the name, and the other one stays whole",
+    () =>
+      withWorker(({ client }) =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const clanId = yield* insertPax;
+          const ownId = yield* insertClan("The Pox", ALICE);
+          yield* insert("clan_looks", { clanId, status: "approved" });
+          for (const [clanName, reportedAt] of [
+            ["The Pox", "2026-01-01 00:00:00"],
+            ["The Pax", "2026-02-01 00:00:00"],
+          ]) {
+            yield* insert("clan_reports", {
+              accountId: ALICE,
+              clanName,
+              joinedOn: "2025-01-01",
+              reportedAt,
+            });
+          }
+          const grant = yield* grantOf(client);
+          assert.deepInclude(grant.payload.evidence, {
+            renamedFrom: "The Pox",
+            isNameInUse: true,
+          });
+          const { changes } = yield* changesOf(client.clanOwners.give(grant));
+          const { clan_claims, clan_name_changes, clans, ...others } = changes;
+          assert.deepStrictEqual(others, {});
+          assert.lengthOf(clan_claims?.went ?? [], 1);
+          assert.lengthOf(clan_name_changes?.came ?? [], 1);
+          const names = yield* sql`
+          select id, name, owner_id, name_lost_at is null as has_name
+          from clans order by id
+        `;
+          assert.deepStrictEqual(names, [
+            { id: clanId, name: "The Pax", ownerId: BOB, hasName: false },
+            { id: ownId, name: "The Pax", ownerId: ALICE, hasName: true },
+          ]);
+          assert.lengthOf(clans?.came ?? [], 2);
+        }),
+      ),
+  );
+
   it.live("changes its owner, and nothing else", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
@@ -198,6 +388,7 @@ describe("giving a clan to someone", () => {
             ...clans?.went[0],
             owner_id: ALICE,
             claimed_at: clans?.came[0]?.["claimed_at"],
+            given_by: "admin",
           },
         ]);
       }),
@@ -305,7 +496,8 @@ describe("taking a clan back", () => {
     withWorker(({ client }) =>
       Effect.gen(function* () {
         const clanId = yield* insertPax;
-        yield* insert("clan_looks", { clanId, sponsorId: BOB });
+        yield* insert("clan_looks", { clanId });
+        yield* insert("clan_sponsors", { clanId, sponsorId: BOB });
         yield* insertAccount("Zed", { clanName: "Other" });
         yield* insert("clan_staff", {
           accountId: accountIdOf("Zed"),

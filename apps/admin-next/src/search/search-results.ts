@@ -48,6 +48,11 @@ const PAGES: ReadonlyArray<readonly [text: string, route: AppRoute]> = [
     AppRoute.Players({ search: { tab: "clans" } }),
   ],
   [
+    "Clans that went by themselves",
+    AppRoute.Players({ search: { tab: "clans-given" } }),
+  ],
+  ["Clans without a name", AppRoute.Players({ search: { tab: "clans" } })],
+  [
     "Clan pages you decided on",
     AppRoute.Players({ search: { tab: "clan-pages" } }),
   ],

@@ -29,6 +29,7 @@ const STATUS = {
 } as const;
 
 const NOTHING_ON_IT = ["Nothing on it", "plain"] as const;
+const CHANGE = ["A change that waits for you", "warning"] as const;
 
 export const clanImage = (file: string): string =>
   `/api/clan-pages/images/${encodeURIComponent(file)}`;
@@ -77,9 +78,9 @@ const linksOf = <M>(h: Html.H<M>, { links }: SentPage) =>
 
 /** What the clan sent in, and what to know about it. */
 export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
-  const { clanId, clanName, memberCount, owner, sponsor, staffCount } = page;
-  const { status, updatedAt } = page;
-  const seen = { clanId, clanName, updatedAt, status };
+  const { clanId, clanName, id, isChange, status, updatedAt } = page;
+  const { memberCount, owner, sponsor, staffCount } = page;
+  const seen = { id, clanId, clanName, status, updatedAt, isChange };
   const notices = noticesOf(page);
   return h.div.class("flex flex-col gap-4").children(
     h.div.class("flex gap-3").children(
@@ -120,20 +121,23 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
       .attr(DECISIONS, "")
       .children(
         canBeApproved(page) &&
-          ApproveButton(h, { key: `approve ${clanId}`, props: seen }),
+          ApproveButton(h, { key: `approve ${id}`, props: seen }),
         status === "blocked"
-          ? UnblockButton(h, { key: `unblock ${clanId}`, props: seen })
-          : BlockButton(h, { key: `block ${clanId}`, props: seen }),
+          ? UnblockButton(h, { key: `unblock ${id}`, props: seen })
+          : BlockButton(h, { key: `block ${id}`, props: seen }),
       ),
   );
 };
 
 export const SentPageBox = <M>(h: Html.H<M>, page: SentPage) => {
-  const { clanId, clanName, status } = page;
-  const [text, color] =
-    status !== "blocked" && isEmpty(page) ? NOTHING_ON_IT : STATUS[status];
+  const { clanName, id, isChange, status } = page;
+  const [text, color] = isChange
+    ? CHANGE
+    : status !== "blocked" && isEmpty(page)
+      ? NOTHING_ON_IT
+      : STATUS[status];
   return h.section
-    .key(`page ${clanId}`)
+    .key(`page ${id}`)
     .class(boxClass, "flex flex-col gap-4")
     .children(
       h.h2

@@ -20,8 +20,8 @@ describe("the claim on a clan", () => {
   it.effect("is granted with everything that was on the screen", () =>
     withApp(claims, ({ asked, done, play }) =>
       Effect.gen(function* () {
-        yield* play.expect(Locator.text("2 members, 5 is enough")).toExist();
-        yield* play.expect(Locator.text("1 member")).toExist();
+        yield* play.expect(Locator.text("2 of 5 needed")).toExist();
+        yield* play.expect(Locator.text("1")).toExist();
         yield* play.click(button("Make Ex Claimer the owner"));
         yield* play
           .expect(role("dialog", { name: /^Make Ex Claimer the owner of/ }))
@@ -72,9 +72,41 @@ describe("the claim on a clan", () => {
           yield* play
             .expect(Locator.text(/^This looks like the new name of Ex Pax/))
             .toExist();
-          yield* play.click(button("Make Ex Claimer the owner"));
+          yield* play.click(button("Give their clan this name"));
           yield* play
-            .expect(Locator.text(/^Ex Pax gets this name, and keeps/))
+            .expect(Locator.text(/^Ex Pax gets this name, and keeps its page/))
+            .toExist();
+          yield* play.expect(button(/^Yes, give their clan/)).toExist();
+        }),
+    ),
+  );
+
+  it.effect("says that another clan has the name, and what a yes does", () =>
+    withApp(
+      {
+        ...claims,
+        answers: {
+          "/clan-owners": json([
+            { ...candidate, isClanBlocked: true, owns: "Ex Pax" },
+          ]),
+          "/clan-owners/check": json({
+            ...evidence,
+            renamedFrom: "Ex Pax",
+            isNameInUse: true,
+          }),
+        },
+      },
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* play
+            .expect(Locator.text(/^There are two clans with this name/))
+            .toExist();
+          yield* play
+            .expect(Locator.text(/^You blocked the clan that has this/))
+            .toExist();
+          yield* play.click(button("Give their clan this name"));
+          yield* play
+            .expect(Locator.text(/The clan of Ex Owner keeps its own too/))
             .toExist();
         }),
     ),

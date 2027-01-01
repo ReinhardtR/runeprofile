@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import {
   ClanBlock,
+  ClanNameReturn,
   ClanOwnerCheck,
   ClanTakeover,
 } from "@runeprofile/contract/admin-rpc";
@@ -14,6 +15,7 @@ import { Candidate } from "./clan-owners-api.ts";
 import {
   DenyClanClaim,
   GiveClan,
+  GiveClanNameBack,
   SetClanBlocked,
   TakeClanBack,
 } from "./queries.ts";
@@ -21,31 +23,59 @@ import {
 const nameOf = ({ candidate }: { readonly candidate: Candidate }) =>
   knownAs(candidate);
 
+const grant = Schema.Struct({ candidate: Candidate, evidence: ClanOwnerCheck });
+type Grant = typeof grant.Type;
+
+/** What it means when they already have a clan that is called this now. */
+const describeRename = ({ candidate, evidence }: Grant): string => {
+  const { clanName, owner } = candidate;
+  const from = evidence.renamedFrom;
+  const theirs =
+    from?.toLowerCase() === clanName.toLowerCase()
+      ? `The clan of ${knownAs(candidate)}`
+      : from;
+  const gets = `${theirs} gets this name, and keeps its page, staff and competitions.`;
+  if (!evidence.isNameInUse) return gets;
+  const other =
+    owner === null
+      ? "The clan that has it now"
+      : `The clan of ${knownAs(owner)}`;
+  return `${gets} ${other} keeps its own too, but has no name here until it gets another one in the game, or you give it back.`;
+};
+
+const describeGrant = ({ candidate }: Grant): string => {
+  const { owner, owns } = candidate;
+  const username = knownAs(candidate);
+  return [
+    owner !== null &&
+      `${knownAs(owner)} loses the clan. Its staff stays, so take it back first if ${knownAs(owner)} picked the wrong people.`,
+    owns !== null && `${username} loses ${owns}, as someone can own one clan.`,
+    `${username} can change its page, pick staff and update the ranks of members.`,
+  ]
+    .filter((effect) => effect !== false)
+    .join(" ");
+};
+
+const isRename = ({ evidence }: Grant) => evidence.renamedFrom !== null;
+
 export const MakeOwnerButton = actionButton({
   name: "MakeOwnerButton",
-  props: Schema.Struct({ candidate: Candidate, evidence: ClanOwnerCheck }),
+  props: grant,
   variant: ({ evidence }) => (isProven(evidence) ? "primary" : "secondary"),
-  label: (props) => `Make ${nameOf(props)} the owner`,
+  label: (props) =>
+    isRename(props)
+      ? "Give their clan this name"
+      : `Make ${nameOf(props)} the owner`,
   ask: (props) => {
-    const { clanName, owner, owns } = props.candidate;
-    const { renamedFrom } = props.evidence;
-    const username = nameOf(props);
-    const effects = [
-      owner !== null &&
-        `${knownAs(owner)} loses the clan. Its staff stays, so take it back first if ${knownAs(owner)} picked the wrong people.`,
-      renamedFrom !== null &&
-        `${renamedFrom} gets this name, and keeps its page and staff.`,
-      renamedFrom === null &&
-        owns !== null &&
-        `${username} loses ${owns}, as someone can own one clan.`,
-    ].filter((effect) => effect !== false);
+    const { clanName } = props.candidate;
     return {
-      title: `Make ${username} the owner of ${clanName}?`,
-      description: [
-        ...effects,
-        `${username} can change its page, pick staff and update the ranks of members.`,
-      ].join(" "),
-      isDangerous: !isProven(props.evidence),
+      title: isRename(props)
+        ? `Give the name ${clanName} to the clan of ${nameOf(props)}?`
+        : `Make ${nameOf(props)} the owner of ${clanName}?`,
+      description: isRename(props)
+        ? describeRename(props)
+        : describeGrant(props),
+      isDangerous: !isProven(props.evidence) || props.evidence.isNameInUse,
     };
   },
   run: ({ candidate: { accountId, clanName, owner }, evidence }) =>
@@ -90,6 +120,22 @@ export const TakeBackButton = actionButton({
   run: ({ clanName, ownerId }) =>
     TakeClanBack.make({ payload: { clanName, ownerId } }),
   done: ({ clanName }) => `Nobody owns ${clanName} now`,
+});
+
+export const GiveNameBackButton = actionButton({
+  name: "GiveNameBackButton",
+  props: Schema.Struct({
+    ...ClanNameReturn.fields,
+    ownerName: Schema.NullOr(Schema.String),
+  }),
+  label: () => "Give the name back",
+  fullLabel: ({ clanName, ownerName }) =>
+    ownerName === null
+      ? `Give the name ${clanName} back`
+      : `Give the clan of ${ownerName} the name ${clanName} back`,
+  run: ({ clanId, clanName }) =>
+    GiveClanNameBack.make({ payload: { clanId, clanName } }),
+  done: ({ clanName }) => `${clanName} has its name again`,
 });
 
 export const BlockClanButton = actionButton({

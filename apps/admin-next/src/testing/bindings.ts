@@ -91,6 +91,8 @@ export const bindingsOf = (
         recorded("denyClanClaim", api.denyClanClaim(denial)),
       takeClanBack: (takeover) =>
         recorded("takeClanBack", api.takeClanBack(takeover)),
+      giveClanNameBack: (request) =>
+        recorded("giveClanNameBack", api.giveClanNameBack(request)),
       setClanBlocked: (block) =>
         recorded("setClanBlocked", api.setClanBlocked(block)),
       drawFace: (name) => recorded("drawFace", api.drawFace(name)),

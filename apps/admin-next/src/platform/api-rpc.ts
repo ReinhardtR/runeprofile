@@ -106,6 +106,11 @@ export class ApiRpc extends Context.Service<ApiRpc, Calls>()(
           (takeover: Parameters<AdminRpc["takeClanBack"]>[0]) =>
             api.takeClanBack(takeover),
         ),
+        giveClanNameBack: change(
+          "giveClanNameBack",
+          (request: Parameters<AdminRpc["giveClanNameBack"]>[0]) =>
+            api.giveClanNameBack(request),
+        ),
         setClanBlocked: change(
           "setClanBlocked",
           (block: Parameters<AdminRpc["setClanBlocked"]>[0]) =>
