@@ -20,7 +20,7 @@ export class RemoveExtra extends Command.Service<RemoveExtra>()(
     Effect.gen(function* () {
       const api = yield* AdminClient;
       return Effect.fnUntraced(
-        function* ({ accountId, extraIds, ...player }) {
+        function* ({ accountId, extra, ...player }) {
           const username = knownAs(player);
           const activities = yield* api.duplicates.list({
             payload: { accountId },
@@ -32,11 +32,14 @@ export class RemoveExtra extends Command.Service<RemoveExtra>()(
               text: `${username} ${sign}, so look at this one yourself.`,
             };
           }
-          const still = Array.intersection(extraIds, repeatedIn(activities));
+          const still = Array.intersection(
+            extra.map(({ id }) => id),
+            repeatedIn(activities),
+          );
           if (!Array.isReadonlyArrayNonEmpty(still)) {
             return { isDone: true, text: `${username} has none anymore` };
           }
-          if (still.length < extraIds.length) {
+          if (still.length < extra.length) {
             return {
               isDone: false,
               text: `${username} changed since the search, so look at this one yourself.`,

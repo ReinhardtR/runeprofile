@@ -46,6 +46,10 @@ it("says who sent a page and why that matters, in two lines at most", () => {
     ],
   );
   assert.deepStrictEqual(
+    noticesOf(sent({ status: "replaced", replaces: "Ex Owner" })),
+    ["Approving it replaces the page of Ex Owner that is there now."],
+  );
+  assert.deepStrictEqual(
     noticesOf(sent({ otherOwners: ["Ex One", "Ex Two"] })),
     [
       "Example sent it as the owner, but Ex One and Ex Two also say to be the owner.",

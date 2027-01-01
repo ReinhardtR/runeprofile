@@ -1,4 +1,4 @@
-import { Effect, Layer, type Scope } from "effect";
+import { Effect, Layer, Predicate, type Scope } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { Router } from "effect/ui";
@@ -17,6 +17,8 @@ type Answer =
     }
   | "broken"
   | "slow";
+/** The same each time, or by what was sent along. */
+type Answers = Answer | ((body: unknown) => Answer);
 
 const open = HtmlPlay.make(App, Router.props(AppRoute));
 
@@ -25,7 +27,7 @@ export type Play = Effect.Success<typeof open>;
 interface Admin {
   readonly play: Play;
   /** By path, without `/api`. Can be changed on the way. */
-  readonly answers: Map<string, Answer>;
+  readonly answers: Map<string, Answers>;
   /** What was asked, with what was sent along. */
   readonly asked: Array<{ readonly path: string; readonly body: unknown }>;
   /** Only what isn't a question. */
@@ -51,12 +53,12 @@ export const later = (seconds: number, answer: unknown): Answer => ({
 const QUESTION =
   /^\/[a-z-]+(\/(list|find|search|check|refused|defaults|preview|list-[a-z]+))?$/;
 
-type Answers = Readonly<Record<string, Answer>>;
+type AnswersByPath = Readonly<Record<string, Answers>>;
 
 /** An API that has the example players, unless `answers` say otherwise. */
-export const exampleApi = (more: Answers = {}) => {
+export const exampleApi = (more: AnswersByPath = {}) => {
   const asked: Array<{ readonly path: string; readonly body: unknown }> = [];
-  const answers = new Map<string, Answer>([
+  const answers = new Map<string, Answers>([
     ...Object.entries(exampleAnswers).map(
       ([path, answer]) => [path, json(answer)] as const,
     ),
@@ -65,14 +67,13 @@ export const exampleApi = (more: Answers = {}) => {
   const client = HttpClient.make((request, url) => {
     const path = url.pathname.replace("/api", "");
     const { body } = request;
-    asked.push({
-      path,
-      body:
-        body._tag === "Uint8Array"
-          ? JSON.parse(new TextDecoder().decode(body.body))
-          : null,
-    });
-    const answer = answers.get(path);
+    const sent: unknown =
+      body._tag === "Uint8Array"
+        ? JSON.parse(new TextDecoder().decode(body.body))
+        : null;
+    asked.push({ path, body: sent });
+    const found = answers.get(path);
+    const answer = Predicate.isFunction(found) ? found(sent) : found;
     if (answer === "slow") return Effect.never;
     const isEmpty = answer === undefined || answer === "broken";
     const response = Effect.succeed(
@@ -99,7 +100,7 @@ export const exampleApi = (more: Answers = {}) => {
 
 /** Opens an address of the admin. */
 export const withApp = <A, E>(
-  options: { readonly url: string; readonly answers?: Answers },
+  options: { readonly url: string; readonly answers?: AnswersByPath },
   test: (
     admin: Admin,
   ) => Effect.Effect<A, E, Router.Router | Scope.Scope | TestHost.TestHost>,

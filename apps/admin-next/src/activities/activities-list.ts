@@ -169,7 +169,7 @@ export const ActivitiesList = Html.component({
                 SelectField(h, {
                   key: "type",
                   props: {
-                    label: "Kind",
+                    label: "Show",
                     isLabelHidden: true,
                     value: type ?? ALL,
                     items: [

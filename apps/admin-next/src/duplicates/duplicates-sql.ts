@@ -37,13 +37,17 @@ export const make = Effect.gen(function* () {
         select
           accounts.id as account_id, accounts.username, account_type,
           bans.username as banned_name,
-          array_agg(activity.id order by activity.created_at, activity.id)
-            as extra_ids,
+          json_agg(
+            json_build_object(
+              'id', activity.id, 'type', type, 'data', data::json
+            )
+            order by activity.created_at, activity.id
+          ) as extra,
           max(activity.created_at) as latest_at
         from accounts
         left join bans on bans.account_id = accounts.id
         cross join lateral (
-          select id, created_at, row_number() over (
+          select id, type, data, created_at, row_number() over (
             partition by type, data::jsonb
             order by created_at, id collate "C"
           ) as place

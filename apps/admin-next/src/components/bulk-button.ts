@@ -1,5 +1,5 @@
-import { Array, Effect, Schema } from "effect";
-import { Command, Query, UiSchema } from "effect/ui";
+import { Array, Effect, Predicate, Schema } from "effect";
+import { Command, Query, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { ToastProvider } from "effect/ui/kit";
 
@@ -21,7 +21,7 @@ export interface Outcome extends Schema.Schema.Type<typeof Outcome> {}
 const Message = UiSchema.TaggedEnum({
   Clicked: {},
   Cancelled: {},
-  Confirmed: {},
+  Confirmed: { keys: Schema.Array(Schema.String) },
   Answered: { outcome: Outcome },
   ClickedStop: {},
   Refreshed: {},
@@ -32,16 +32,32 @@ const Events = UiSchema.TaggedEnum({
   Handled: { key: Schema.String },
 });
 
+interface Choice<T, M> {
+  /** As they were when it was opened. */
+  readonly items: ReadonlyArray<T>;
+  /** With the keys of what to do it to. */
+  readonly onConfirm: (keys: ReadonlyArray<string>) => M;
+  readonly onClose: () => M;
+}
+
 /**
  * Does the same to a whole list, one after the other, so that it can stop in
  * between and one that fails doesn't take the others along.
  */
-export const bulkButton = <T, E, R>(options: {
+export const bulkButton = <T, E, R, V = never>(options: {
   readonly name: string;
   readonly item: Schema.Codec<T, E>;
   readonly keyOf: (item: T) => string;
   readonly label: (count: number) => string;
-  readonly ask: (count: number) => Question;
+  readonly ask:
+    | ((count: number) => Question)
+    | {
+        /** To do it to only some of them. */
+        readonly choose: <M>(
+          h: Html.H<M>,
+          choice: Choice<T, M>,
+        ) => View.Input<M, V>;
+      };
   /** When all of them went well. */
   readonly done: (count: number) => string;
   readonly run: (item: T) => Command.Issued<Outcome, R, Outcome, "Effect">;
@@ -54,12 +70,29 @@ export const bulkButton = <T, E, R>(options: {
   );
   const send = (item: T) =>
     run(item).pipe(Command.map((outcome) => Message.Answered({ outcome })));
+  const question = (
+    h: Html.H<typeof Message.Type>,
+    items: ReadonlyArray<T>,
+  ) => {
+    const onConfirm = (keys: ReadonlyArray<string>) =>
+      Message.Confirmed({ keys });
+    const onClose = () => Message.Cancelled();
+    return Predicate.isFunction(ask)
+      ? ModalForm(h, {
+          ...ask(items.length),
+          submit: yes(label(items.length)),
+          isBusy: false,
+          onSubmit: () => onConfirm(items.map(keyOf)),
+          onClose,
+        })
+      : ask.choose(h, { items, onConfirm, onClose });
+  };
   return Html.component({
     name,
     props: Schema.Struct({ items: Schema.Array(item) }),
     model: Schema.Struct({
       step: Schema.Literals(["idle", "asking", "running", "stopping"]),
-      /** As they were when it started. */
+      /** As they were when it was clicked, and then only the chosen ones. */
       items: Schema.Array(item),
       done: Schema.Int,
       problems: Schema.Array(Schema.String),
@@ -76,15 +109,18 @@ export const bulkButton = <T, E, R>(options: {
       hasReport: false,
     }),
     update: {
-      Clicked: ($) => $.evolve({ step: "asking" }),
+      Clicked: ($) => $.evolve({ step: "asking", items: $.props.items }),
       Cancelled: ($) => $.evolve({ step: "idle" }),
-      Confirmed: ($) => {
-        const [first] = $.props.items;
+      Confirmed: ($, { keys }) => {
+        const items = $.model.items.filter((item) =>
+          keys.includes(keyOf(item)),
+        );
+        const [first] = items;
         return $.model.step !== "asking" || first === undefined
           ? $.model
           : $.set({
               step: "running",
-              items: $.props.items,
+              items,
               done: 0,
               problems: [],
               hasReport: false,
@@ -155,15 +191,7 @@ export const bulkButton = <T, E, R>(options: {
                 .attr("type", "button")
                 .on("click", Message.Clicked())
                 .children(label(count)),
-        step === "asking" &&
-          count > 0 &&
-          ModalForm(h, {
-            ...ask(count),
-            submit: yes(label(count)),
-            isBusy: false,
-            onSubmit: () => Message.Confirmed(),
-            onClose: () => Message.Cancelled(),
-          }),
+        step === "asking" && question(h, items),
         hasReport &&
           Modal(h, {
             title: `${done - problems.length} done, ${problems.length} not`,

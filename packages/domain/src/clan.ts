@@ -76,6 +76,8 @@ export const ClanPageStatus = Schema.Literals([
   "pending",
   "approved",
   "blocked",
+  /** Another page of the clan took its place. It is kept, but doesn't show. */
+  "replaced",
 ]);
 export type ClanPageStatus = typeof ClanPageStatus.Type;
 

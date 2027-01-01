@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
@@ -15,7 +15,9 @@ export const DuplicatesAccount = Schema.Struct({
   bannedName: Schema.NullOr(Schema.String),
   accountType: StoredAccountType,
   /** All but the oldest of the same. */
-  extraIds: Schema.Array(Schema.String),
+  extra: Schema.Array(
+    SavedActivity.mapFields(Struct.pick(["id", "type", "data"])),
+  ),
   /** When they last did something that is there twice. */
   latestAt: Timestamp,
 });

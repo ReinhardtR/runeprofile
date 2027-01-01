@@ -37,7 +37,7 @@ const TABS = [
     tab: "clan-pages",
     label: "Clan pages",
     find: "Find a clan page",
-    hint: "What clan supporters put on the page of their clan. A clan is approved once: later changes show right away, until you take the page down.",
+    hint: "What clan supporters put on the page of their clan. A clan is approved once: later changes show right away, until you take the page down. A page that another one replaced is kept, and can be approved again.",
   },
 ] as const;
 
@@ -46,7 +46,7 @@ const countOf = <A, E>(
 ): string | undefined =>
   AsyncResult.isSuccess(result) ? `${result.value.length}` : undefined;
 
-/** The lists of players that we have. Anyone else is found with the search. */
+/** What was decided about players and clans, and the way back. */
 export const PlayersPage = Html.component({
   name: "PlayersPage",
   props: Schema.Struct({ route: AppRoute.subset(["Players"]) }),
@@ -67,7 +67,7 @@ export const PlayersPage = Html.component({
         }).pipe(Command.asNoop),
       ),
   },
-  head: () => [Head.title("Players")],
+  head: () => [Head.title("Decided")],
   view: (h) => {
     const { q = "", tab: open } = h.props.route.search;
     const { find, hint } = TABS.find(({ tab }) => tab === open) ?? TABS[0];
@@ -82,7 +82,7 @@ export const PlayersPage = Html.component({
       { icon: SearchIcon },
     ).key("nobody");
     return h.div.class("flex flex-col gap-4").children(
-      h.h1.class("sr-only").children("Players"),
+      h.h1.class("sr-only").children("What you decided"),
       TabLinks(h, {
         label: "Lists",
         tabs: TABS.map(({ label, tab }, i) => ({

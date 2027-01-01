@@ -65,6 +65,8 @@ export class AccountsApi extends HttpApiGroup.make("accounts")
             }),
           ),
         })),
+        /** One of many: not when its holder still plays with it. */
+        onlyIfFree: Schema.Boolean,
       }),
       success,
       error: [NotDone, MaybeDone],

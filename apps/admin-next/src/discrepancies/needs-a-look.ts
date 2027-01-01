@@ -1,3 +1,4 @@
+import { someOf } from "../components/some-of.ts";
 import { itemName } from "../items/item-name.ts";
 import type { DiscrepancyDetails } from "./discrepancies-api.ts";
 
@@ -29,8 +30,6 @@ const WRONG_ITEMS = new Set([
 const WRONG_FROM = "2025-10-14 00:00:00";
 const WRONG_UNTIL = "2025-11-14 00:00:00";
 
-const MAX_NAMED = 3;
-
 const isKnownBug = ({
   announcedAt,
   itemId,
@@ -39,14 +38,16 @@ const isKnownBug = ({
   announcedAt === null ||
   (announcedAt >= WRONG_FROM && announcedAt < WRONG_UNTIL);
 
+/** What isn't there because of an old bug of ours, so someone has to look. */
+export const othersOf = (
+  items: DiscrepancyDetails["items"],
+): ReadonlyArray<number> =>
+  items.filter((item) => !isKnownBug(item)).map(({ itemId }) => itemId);
+
 /** Why someone has to decide about it. Null when it is an old bug of ours. */
 export const needsALook = ({ items }: DiscrepancyDetails): string | null => {
-  const others = items.filter((item) => !isKnownBug(item));
-  if (others.length === 0) return null;
-  const names = others
-    .slice(0, MAX_NAMED)
-    .map(({ itemId }) => itemName(itemId))
-    .join(", ");
-  const more = others.length - MAX_NAMED;
-  return `Not the old bug: ${names}${more > 0 ? ` and ${more} more` : ""}.`;
+  const others = othersOf(items);
+  return others.length === 0
+    ? null
+    : `Not the old bug: ${someOf(others.map(itemName))}.`;
 };

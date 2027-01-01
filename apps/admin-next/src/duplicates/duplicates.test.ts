@@ -68,7 +68,10 @@ it.live("finds who did the same more than once lately, a few at a time", () =>
             username: "~hidden",
             bannedName: "Example",
             accountType: accountTypeOf(0),
-            extraIds: [uuid(3), uuid(4)],
+            extra: [
+              { id: uuid(3), type: "quest_completed", data: { a: 1, b: 2 } },
+              { id: uuid(4), type: "quest_completed", data: { a: 1, b: 2 } },
+            ],
           },
         ],
       );
@@ -95,7 +98,7 @@ it.live("finds who did the same more than once lately, a few at a time", () =>
       const lately = all.filter(({ id }) => id !== uuid(1));
       assert.sameMembers(
         [...repeatedIn(lately)],
-        [...(first.found[0]?.extraIds ?? [])],
+        (first.found[0]?.extra ?? []).map(({ id }) => id),
       );
     }),
   ),

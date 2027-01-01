@@ -45,7 +45,7 @@ export class ClanPages extends Context.Service<
 
         approve: Effect.fn("ClanPages.approve")(function* (seen) {
           yield* queries.lockClan(seen.clanName);
-          yield* queries.withdrawOthers(seen);
+          yield* queries.replaceOthers(seen);
           const approved = yield* queries.approve(seen);
           if (Option.isNone(approved)) {
             return yield* notDone(

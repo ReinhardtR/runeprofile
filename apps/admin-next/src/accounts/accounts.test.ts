@@ -26,11 +26,15 @@ const insertClaim = Effect.gen(function* () {
 });
 
 /** As the page does, with what is on the screen. */
-const give = (client: Client, { id, username, wantedName }: Account) =>
+const give = (
+  client: Client,
+  { id, username, wantedName }: Account,
+  onlyIfFree = false,
+) =>
   wantedName === null
     ? Effect.die("They want no name")
     : client.accounts.giveName({
-        payload: { accountId: id, username, wantedName },
+        payload: { accountId: id, username, wantedName, onlyIfFree },
       });
 
 const find = (client: Client, username: string) =>
@@ -474,6 +478,49 @@ describe("giving a name", () => {
           "changed since you looked",
         );
         assert.strictEqual((yield* usernames)[ALICE], "Alice");
+      }),
+    ),
+  );
+
+  it.live("leaves a name that isn't free when it is one of many", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* insertClaim;
+        yield* insertAccount("Example", { pendingUsername: "Nobody" });
+        const free = [
+          yield* find(client, "Alice"),
+          yield* find(client, "Example"),
+        ];
+
+        // Bob was here, and someone else took the name that nobody had.
+        yield* sql`update accounts set updated_at = now() - interval '29 days' where id = ${BOB}`;
+        yield* insertAccount("Nobody");
+        const now = [
+          yield* find(client, "Alice"),
+          yield* find(client, "Example"),
+        ];
+        const refusals = yield* changesOf(
+          Effect.forEach([...free, ...now], (seen) =>
+            Effect.map(Effect.flip(give(client, seen, true)), ({ message }) =>
+              message.replace(". Nothing was done.", ""),
+            ),
+          ),
+        );
+        const changed = "Something about this name changed since you looked";
+        assert.deepStrictEqual(refusals, {
+          result: [
+            changed,
+            changed,
+            "Bob may still play with this name",
+            "Nobody may still play with this name",
+          ],
+          changes: {},
+        });
+
+        yield* sql`update accounts set updated_at = now() - interval '31 days' where id = ${BOB}`;
+        yield* give(client, yield* find(client, "Alice"), true);
+        assert.strictEqual((yield* usernames)[ALICE], "Bob");
       }),
     ),
   );

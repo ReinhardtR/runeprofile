@@ -99,7 +99,7 @@ export const actionButton = <P extends object, E, A, R>(options: {
     view: (h, { isAsking, isBusy }) => {
       const question = isAsking ? ask(h.props) : null;
       const { variant = "secondary" } = options;
-      return h.span(
+      return h.span.class("contents").children(
         h.button
           .class(
             buttonClass({

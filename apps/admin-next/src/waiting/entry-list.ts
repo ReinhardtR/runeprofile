@@ -1,9 +1,21 @@
 import type { Html } from "effect/ui/html";
 
+import { Face } from "@runeprofile/ui/face";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
+import { clanImage } from "../clan-pages/sent-page-view.ts";
+import { PlayerFace } from "../components/player-face.ts";
 import type { Entry } from "./entries.ts";
-import { QUEUES } from "./queues.ts";
+
+/** Of who or what it is about. */
+const EntryFace = <M>(h: Html.H<M>, entry: Entry) => {
+  if (entry.queue !== "clan-pages") return PlayerFace(h, entry.of, "normal");
+  const { clanName, logo } = entry.of;
+  return Face(h, {
+    username: clanName,
+    picture: logo === null ? undefined : clanImage(logo),
+  });
+};
 
 /** What waits, like the list of a mailbox. What has the focus is open. */
 export const EntryList = <M>(
@@ -18,8 +30,7 @@ export const EntryList = <M>(
 ) =>
   h.ul.attr("aria-label", "What waits").children(
     options.entries.map((entry, place) => {
-      const { id, queue, text, time } = entry;
-      const { icon, kind } = QUEUES[queue];
+      const { fact, id, text, time } = entry;
       return h.li
         .key(id)
         .attr("data-row", "")
@@ -40,14 +51,17 @@ export const EntryList = <M>(
               { preventDefault: true },
             )
             .children(
-              icon(h).class("size-4 text-faint-foreground"),
+              EntryFace(h, entry),
               h.span
                 .class("min-w-0")
                 .children(
-                  h.span.class("block truncate font-semibold").children(text),
                   h.span
-                    .class("block text-xs text-muted-foreground")
-                    .children(kind),
+                    .class("block font-semibold break-words")
+                    .children(text),
+                  " ",
+                  h.span
+                    .class("block text-xs break-words text-muted-foreground")
+                    .children(fact),
                 ),
               h.span
                 .class("text-xs text-faint-foreground")

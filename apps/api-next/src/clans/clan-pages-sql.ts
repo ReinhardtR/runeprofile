@@ -110,6 +110,7 @@ export const make = Effect.gen(function* () {
           -- We approve a page for one clan.
           status = case
             when lower(clan_pages.clan_name) = lower(excluded.clan_name)
+              and clan_pages.status <> 'replaced'
             then clan_pages.status
             else 'pending'
           end,
