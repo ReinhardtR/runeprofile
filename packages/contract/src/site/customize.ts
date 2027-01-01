@@ -138,9 +138,7 @@ export const ClanSyncChanges = Schema.Struct({
     }),
   ),
 });
-export interface ClanSyncChanges extends Schema.Schema.Type<
-  typeof ClanSyncChanges
-> {}
+export type ClanSyncChanges = typeof ClanSyncChanges.Type;
 
 const clanSync = {
   id: Schema.Int,

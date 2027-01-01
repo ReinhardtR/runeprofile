@@ -103,7 +103,7 @@ export const ClanList = Schema.Struct({
   /** Sent by itself, and not because someone asked for it. */
   isAutomatic: Schema.Boolean,
 });
-export interface ClanList extends Schema.Schema.Type<typeof ClanList> {}
+export type ClanList = typeof ClanList.Type;
 
 export const ClanSyncResult = Schema.Struct({
   result: Schema.Literals(["applied", "waiting", "unchanged", "too_soon"]),
@@ -112,9 +112,7 @@ export const ClanSyncResult = Schema.Struct({
   /** How many on the list have no profile. */
   notOnRuneProfile: Schema.Int,
 });
-export interface ClanSyncResult extends Schema.Schema.Type<
-  typeof ClanSyncResult
-> {}
+export type ClanSyncResult = typeof ClanSyncResult.Type;
 
 const MAX_RECORDS = 1000;
 const MAX_BOSS_LENGTH = 100;

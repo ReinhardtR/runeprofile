@@ -36,7 +36,7 @@ export const ClanFields = Schema.Struct({
   icon: Schema.NullOr(Schema.Finite),
   title: Schema.NullOr(Schema.String),
 });
-export interface ClanFields extends Schema.Schema.Type<typeof ClanFields> {}
+export type ClanFields = typeof ClanFields.Type;
 
 interface Player {
   readonly accountId: AccountId;
