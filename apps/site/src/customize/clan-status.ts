@@ -4,12 +4,15 @@ import type { ClanCustomization } from "@runeprofile/contract/site/customize";
 export const explanationOf = (customization: ClanCustomization) => {
   const { username, clan, hasClanPerks, isCovered, elsewhere, patreon } =
     customization;
-  const { status } = customization;
+  const { status, management, sharedBy } = customization;
   if (!clan) {
     return `${username} isn't in a clan on RuneProfile. If you just joined one, or turned off "Include Clan in Profile" in the plugin, update your profile first.`;
   }
   if (!clan.canEdit) {
-    return `Only the owner of ${clan.name} can change its page, and ${username} isn't the owner. If that just changed, update your profile in the plugin first. If you look after this page for your clan, ask us for permission on our Discord.`;
+    // Who owns it in the game gets told how to claim it.
+    return management?.canClaim || management?.claim || management?.isBlocked
+      ? undefined
+      : `Only the owner of ${clan.name} and their staff can change its page, and ${username} is neither. Ask the owner to add you as staff. If you own it yourself, update your profile in the plugin first.`;
   }
   if (status === "blocked") {
     return "This clan's page was turned down or taken off. Ask on our Discord if you think that's wrong.";
@@ -30,7 +33,8 @@ export const explanationOf = (customization: ClanCustomization) => {
     return "Sent in. It shows on your clan's page once we've checked it. You can still make changes.";
   }
   if (status === "approved") {
-    return "Changes show on your clan's page right away.";
+    const paid = sharedBy === null ? "" : `${sharedBy} pays for this page. `;
+    return `${paid}Changes show on your clan's page right away.`;
   }
   return "We check each clan once before its page shows. After that, changes show right away.";
 };

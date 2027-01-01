@@ -7,10 +7,14 @@ import { CLAN_LINKS } from "@runeprofile/runescape/clan-page";
 import { inputClass, labelClass } from "@runeprofile/ui/input";
 
 import { brandingOf } from "../clan/branding.ts";
+import { containerClass } from "../layout/container.ts";
 import { AppRoute } from "../routes.ts";
 import { AccountTitle, JoinLink, PageLink, PatreonAccount } from "./account.ts";
+import { ClaimButton } from "./claim-button.ts";
 import { readLinks } from "./clan-links.ts";
+import { ClanLists } from "./clan-lists.ts";
 import { ClanPreview } from "./clan-preview.ts";
+import { ClanStaff } from "./clan-staff.ts";
 import { canSave, explanationOf, saveLabelOf } from "./clan-status.ts";
 import { CustomizeLayout } from "./customize-layout.ts";
 import { PictureKind } from "./fit-picture.ts";
@@ -54,7 +58,7 @@ const LoggedOut = (h: H) =>
       h.p
         .class("text-muted-foreground")
         .children(
-          "Clan supporters can add a logo, a banner and links to their clan's page. Try it out here. To put it on your clan's page, open this page with the Customize Clan button in the RuneProfile plugin, as the clan's owner.",
+          "Clan supporters can add a logo, a banner and links to their clan's page. Try it out here. To put it on your clan's page, open this page with the Customize Clan button in the RuneProfile plugin, as the clan's owner or one of their staff.",
         ),
       JoinLink(h, JOIN_LABEL),
     );
@@ -70,6 +74,7 @@ const Account = (
   const { customization, draft, session } = options;
   const { username, clan, hasClanPerks, isCovered, patreon, status, page } =
     customization;
+  const { management } = customization;
   const { links } = readLinks(draft.links);
   const running = runningIn(session);
   const isChanged =
@@ -90,6 +95,9 @@ const Account = (
         : "your clan page",
     ]),
     explanation && h.p.class("text-muted-foreground").children(explanation),
+    clan &&
+      management &&
+      ClaimButton(h, { props: { username, clanName: clan.name, management } }),
     canSave(customization) &&
       SaveButton(h, {
         label:
@@ -97,6 +105,7 @@ const Account = (
             ? "Saving"
             : saveLabelOf(customization, isChanged),
         isDisabled: running !== undefined || !links || isSaved,
+        isSaved,
         onSave: Message.ClickedSave(),
         problem: failureOf(session, "SaveClan"),
       }),
@@ -140,6 +149,27 @@ const LinkFields = (h: H, typed: Model["links"]) => {
         );
     }),
   );
+};
+
+/** For the owner and their staff: who is in the clan, and who runs it. */
+const ManageClan = (
+  h: H,
+  { username, clan, management }: ClanCustomization,
+) => {
+  if (!clan || !management?.role) return undefined;
+  const { role, staff } = management;
+  return h.div
+    .class(
+      containerClass,
+      "grid items-start gap-6 pt-6 pb-10 max-lg:pb-24 xl:grid-cols-2 lg:pt-0",
+    )
+    .children(
+      ClanLists(h, {
+        key: "earlier",
+        props: { username, clanName: clan.name, show: "earlier" },
+      }),
+      ClanStaff(h, { props: { username, clanName: clan.name, role, staff } }),
+    );
 };
 
 /** The logo, banner and links of a clan, next to a page that has them on. */
@@ -197,6 +227,7 @@ export const ClanEditor = Html.component({
   },
   view: (h, draft) => {
     const { customization, problem } = h.props;
+    const clan = customization?.clan;
     const running = runningIn(h.reads.session);
     const saved = customization && brandingOf(customization.page);
     const logoUrl =
@@ -234,7 +265,18 @@ export const ClanEditor = Html.component({
             ),
       ],
       main: [
+        clan &&
+          customization.management?.role &&
+          ClanLists(h, {
+            key: "waiting",
+            props: {
+              username: customization.username,
+              clanName: clan.name,
+              show: "waiting",
+            },
+          }),
         ClanPreview(h, {
+          key: "preview",
           props: {
             clanName: customization?.clan?.name,
             logoUrl,
@@ -243,6 +285,7 @@ export const ClanEditor = Html.component({
           },
         }),
       ],
+      below: [customization && ManageClan(h, customization)],
     });
   },
 });

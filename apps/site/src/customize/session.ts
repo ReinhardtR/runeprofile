@@ -46,6 +46,10 @@ const ActionName = Schema.Literals([
   "Replace",
   "Connect",
   "SaveClan",
+  "ClaimClan",
+  "SetStaff",
+  "DecideOnSync",
+  "UndoSync",
 ]);
 
 /** What was asked for last. */
