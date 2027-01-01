@@ -43,12 +43,13 @@ describe("a group", () => {
     }).pipe(onOwnDatabase),
   );
 
-  it.effect("is found by its whole name", () =>
+  it.effect("is found by the start of its name", () =>
     Effect.gen(function* () {
       yield* insertMember("Alice", { groupName: "The Duo" });
       yield* insertMember("Bob", { groupName: "The Duo" });
       yield* insertMember("Cheater", { groupName: "The Duo" });
       yield* insertMember("Alone", { groupName: "The Banned" });
+      yield* insertMember("Dave", { groupName: "The Duo Again" });
       for (const username of ["Cheater", "Alone"]) {
         yield* insert("bans", {
           accountId: accountIdOf(username),
@@ -58,12 +59,16 @@ describe("a group", () => {
       }
       const groups = yield* Groups;
 
-      assert.deepStrictEqual(yield* groups.search("the DUO"), [
+      assert.deepStrictEqual(yield* groups.search("the DU", 20), [
+        { name: "The Duo", members: 2 },
+        { name: "The Duo Again", members: 1 },
+      ]);
+      assert.deepStrictEqual(yield* groups.search("the duo", 1), [
         { name: "The Duo", members: 2 },
       ]);
-      assert.deepStrictEqual(yield* groups.search("The Banned"), []);
-      assert.deepStrictEqual(yield* groups.search("The"), []);
-      assert.deepStrictEqual(yield* groups.search(""), []);
+      assert.deepStrictEqual(yield* groups.search("The Banned", 20), []);
+      assert.deepStrictEqual(yield* groups.search("%", 20), []);
+      assert.deepStrictEqual(yield* groups.search("", 20), []);
     }).pipe(onOwnDatabase),
   );
 

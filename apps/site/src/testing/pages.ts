@@ -15,7 +15,7 @@ export const PAGES: Record<
   CustomizeClan: ["/customize/clan", "Loading"],
   SearchPlayers: ["/search/players", "Type a name"],
   SearchClans: ["/search/clans", "The Pax"],
-  SearchGroups: ["/search/groups", "Type the name"],
+  SearchGroups: ["/search/groups", "Type a name"],
   Clan: ["/clan/The%20Pax", "The Pax"],
   Group: ["/group/Example", "Activities"],
   Progress: ["/Example/progress", "Total level"],

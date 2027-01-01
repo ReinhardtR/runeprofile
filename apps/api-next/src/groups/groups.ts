@@ -14,8 +14,11 @@ export class Groups extends Context.Service<
     readonly members: (
       group: string,
     ) => Effect.Effect<Array.NonEmptyReadonlyArray<MemberRow>, AccountNotFound>;
-    /** The groups with this name: one, or none. */
-    readonly search: (name: string) => Effect.Effect<ReadonlyArray<FoundGroup>>;
+    /** The groups whose name starts with this, in the order of a search. */
+    readonly search: (
+      start: string,
+      limit: number,
+    ) => Effect.Effect<ReadonlyArray<FoundGroup>>;
   }
 >()("runeprofile/Groups") {
   static readonly layer = Layer.effect(
@@ -30,9 +33,13 @@ export class Groups extends Context.Service<
           : yield* new AccountNotFound();
       });
 
-      const search = Effect.fn("Groups.search")((name: string) =>
-        name === "" ? Effect.succeed([]) : queries.search(name),
-      );
+      const search = Effect.fn("Groups.search")(function* (
+        start: string,
+        limit: number,
+      ) {
+        if (start === "") return [];
+        return yield* queries.search({ start, limit });
+      });
 
       return Groups.of({ members, search });
     }),

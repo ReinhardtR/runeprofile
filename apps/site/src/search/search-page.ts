@@ -52,9 +52,9 @@ const TABS = {
     label: "Groups",
     field: "Find a group",
     icon: UsersIcon,
-    ask: "Type the name of a group",
-    none: "No group with that name",
-    hint: "Type all of its name. Groups show up once a member uses our plugin.",
+    ask: "Type a name to find a group",
+    none: "No group found",
+    hint: "Groups show up once a member uses our plugin.",
   },
 };
 
@@ -178,9 +178,6 @@ export const SearchPage = Html.component({
         (group) => groupRow(h, group),
       ),
     };
-    // Only its whole name finds a group, so until then a 0 would be wrong.
-    const isCounted = (tag: Tag) =>
-      typed !== "" && !(tag === "SearchGroups" && found[tag].length === 0);
     const shown = found[route._tag];
     const rows = typed === "" || typeof shown === "string" ? [] : shown;
 
@@ -248,7 +245,7 @@ export const SearchPage = Html.component({
                 label: "What to search for",
                 tabs: Struct.keys(TABS).map((tag) => ({
                   label: TABS[tag].label,
-                  count: isCounted(tag) ? countOf(found[tag]) : undefined,
+                  count: typed === "" ? undefined : countOf(found[tag]),
                   href: AppRoute[tag].href({ search: route.search }),
                   isOpen: route._tag === tag,
                 })),

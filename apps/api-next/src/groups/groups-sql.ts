@@ -13,6 +13,7 @@ import {
   savedClan,
   savedItems,
 } from "../profiles/player-sql.ts";
+import { startsWith } from "../search/starts-with.ts";
 import { support } from "../supporters/supporters-sql.ts";
 
 const MemberRow = Schema.Struct({
@@ -54,16 +55,17 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** By the whole name, as there is no index yet that finds the start of one. */
   const search = flow(
     SqlSchema.findAll({
-      Request: Schema.String,
+      Request: Schema.Struct({ start: Schema.String, limit: Schema.Int }),
       Result: FoundGroup,
-      execute: (name) => sql`
+      execute: ({ start, limit }) => sql`
         select min(group_name) as name, count(*)::int as members
         from accounts
-        where lower(group_name) = ${name.toLowerCase()} and ${isNotBanned(sql)}
+        where ${startsWith(sql, sql`group_name`, start)} and ${isNotBanned(sql)}
         group by lower(group_name)
+        order by lower(group_name) using ~<~
+        limit ${limit}
       `,
     }),
     Effect.orDie,

@@ -22,7 +22,7 @@ export const SearchHttp = HttpApiBuilder.group(
         const found = yield* Effect.all(
           {
             clans: clans.search(typed, MOST_FOUND),
-            groups: groups.search(typed),
+            groups: groups.search(typed, MOST_FOUND),
           },
           { concurrency: "unbounded" },
         );

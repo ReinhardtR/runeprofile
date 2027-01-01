@@ -66,7 +66,7 @@ describe("a database that the old code made", () => {
             { migrationId: 1, name: "baseline" },
           ]);
           assert.isFalse(yield* TakeOver.takeOver(parts));
-          assert.deepStrictEqual(yield* runMigrations, [2]);
+          assert.deepStrictEqual(yield* runMigrations, [2, 3]);
           assert.deepStrictEqual(yield* runMigrations, []);
           assert.isFalse(yield* TakeOver.takeOver(parts));
           assert.deepStrictEqual(yield* sql`select id from accounts`, [
