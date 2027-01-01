@@ -6,7 +6,6 @@ import { Html } from "effect/ui/html";
 import type { Group } from "@runeprofile/contract/site/groups";
 import { linkClass } from "@runeprofile/ui/button";
 import { GameIcon } from "@runeprofile/ui/game-icon";
-import { UsersIcon } from "@runeprofile/ui/icons";
 import { LoadingNote, Skeleton } from "@runeprofile/ui/skeleton";
 import { accountTypeIcon } from "@runeprofile/ui/sprites";
 
@@ -16,8 +15,7 @@ import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
-import { HomeLink } from "../layout/home-link.ts";
-import { MessagePage } from "../layout/message-page.ts";
+import { Hint, NotFound } from "../layout/not-found.ts";
 import { pageFailureFor } from "../layout/page-failure.ts";
 import { AppRoute, GroupRoute } from "../routes.ts";
 import { GroupActivities } from "./group-activities.ts";
@@ -33,24 +31,21 @@ const GroupActivitiesInTurn = inTurn(PAGE_ID, GroupActivities);
 
 const Message = UiSchema.TaggedEnum({ PickedPage: { page: Schema.Finite } });
 
-const GroupNotFound = <M>(h: Html.H<M>) =>
-  MessagePage(h, {
-    status: 404,
-    icon: UsersIcon,
-    title: "Group not found",
-    text: h.p.children(
-      "This group does not exist or has no members.",
-      h.br,
-      "Make sure group members have updated their profiles using the plugin.",
-      h.br,
-      "If needed you can follow ",
-      h.a
-        .attr("href", AppRoute.Guide.href())
-        .class(linkClass)
-        .children("the guide"),
-      ".",
+const GroupNotFound = <M>(h: Html.H<M>, name: string) =>
+  NotFound(h, {
+    kind: "group",
+    name,
+    search: { label: "Find a group", action: AppRoute.SearchGroups.href() },
+    hints: Hint(h).children(
+      h.p.children(
+        "Make sure group members have updated their profiles using the plugin. If needed you can follow ",
+        h.a
+          .attr("href", AppRoute.Guide.href())
+          .class(linkClass)
+          .children("the guide"),
+        ".",
+      ),
     ),
-    actions: HomeLink(h),
   });
 
 const Title = <M>(h: Html.H<M>, { name, members }: Group) => {
@@ -158,7 +153,7 @@ export const GroupPage = Html.component({
     },
     view: (h) => {
       const { params, search } = h.props.route;
-      if (!isGroupName(params.name)) return GroupNotFound(h);
+      if (!isGroupName(params.name)) return GroupNotFound(h, params.name);
       return AsyncResult.builder(h.queries.group)
         .onSuccess((group) =>
           Layout(h, {
@@ -174,7 +169,7 @@ export const GroupPage = Html.component({
             }),
           }),
         )
-        .onErrorTag("AccountNotFound", () => GroupNotFound(h))
+        .onErrorTag("AccountNotFound", () => GroupNotFound(h, params.name))
         .onFailure((_, failure) => GroupFailure(h, failure))
         .orElse(() =>
           Layout(h, {

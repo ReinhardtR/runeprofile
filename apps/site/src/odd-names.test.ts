@@ -18,8 +18,8 @@ const NAMES = {
 
 const PAGES = {
   "/": /^No profile called/,
-  "/clan/": "Clan not found",
-  "/group/": "Group not found",
+  "/clan/": /^No clan called/,
+  "/group/": /^No group called/,
 };
 
 const siteAt = (url: string) =>

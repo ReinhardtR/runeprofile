@@ -39,7 +39,7 @@ layer(WithoutClan)("a clan that nobody is in", (it) => {
   it.effect("isn't found", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
-      yield* play.expect(Locator.text("Clan not found")).toExist();
+      yield* play.expect(Locator.text("No clan called The Pax")).toExist();
     }),
   );
 });

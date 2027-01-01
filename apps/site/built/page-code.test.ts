@@ -57,7 +57,7 @@ it.live("the code of a page is asked for right away", () =>
     for (const [page, [path]] of Object.entries(PAGES)) {
       const { body } = yield* site.get(path);
       const preloads = filesIn(body, /data-page="([\w-]+)"/g);
-      assert.strictEqual(preloads.length > 0, page !== "NotFound", page);
+      assert.isNotEmpty(preloads, page);
     }
   }),
 );
