@@ -10,7 +10,7 @@ export { type ModelFormat, detectModelFormat } from "../format";
 export { parseGlb } from "./glb";
 export { parsePly } from "./ply";
 export type { ParsedModel } from "./ply";
-export { renderScene, downsample } from "./rasterizer";
+export { LOOKS_LEFT, renderScene, downsample } from "./rasterizer";
 export type { ModelInstance, RenderOptions } from "./rasterizer";
 export { encodePng, decodePng } from "./png";
 

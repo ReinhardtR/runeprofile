@@ -89,6 +89,9 @@ export type RenderOptions = {
   fadeFloor?: number;
 };
 
+/** The yaw of our pictures: the other way, what is in a right hand hides the face. */
+export const LOOKS_LEFT = 2 * Math.PI - 2.49;
+
 type Instance = { pts: Float32Array; model: ParsedModel };
 
 const DEFAULT_YAW = 3.49;

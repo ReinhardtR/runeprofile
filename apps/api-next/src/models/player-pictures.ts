@@ -3,6 +3,7 @@ import { type Headers, HttpServerResponse } from "effect/http";
 
 import { encodePalettePng } from "@runeprofile/model-renderer/palette";
 import {
+  LOOKS_LEFT,
   parseModel,
   renderScene,
 } from "@runeprofile/model-renderer/rasterizer";
@@ -27,7 +28,7 @@ const COLORS = 64;
  * player changes, the number has to change too.
  */
 const keyOf = (picture: Picture, modelId: string) =>
-  `player-pictures/3/${picture}/${modelId}`;
+  `player-pictures/4/${picture}/${modelId}`;
 
 const DEFAULT_ID = "default";
 /** Short, as they can send a model any moment. */
@@ -46,7 +47,7 @@ const drawPicture = Effect.fn("drawPicture")(function* (
   const { size, cropTop, headroomTop } = PICTURES[picture];
   const parsed = yield* Effect.tryPromise(() => parseModel(model));
   const image = yield* Effect.try(() =>
-    renderScene([{ model: parsed, yaw: 2.49 }], {
+    renderScene([{ model: parsed, yaw: LOOKS_LEFT }], {
       width: size,
       height: size,
       cropTop,
