@@ -159,6 +159,44 @@ describe("the start", () => {
     assert.strictEqual(gained(standing), 20);
   });
 
+  it("has what the plugin didn't know of, but not what they gained since", () => {
+    const zulrah = { metrics: metricsNamed(["Zulrah"]), endsAt: END };
+    const startWith = (kills: number, later?: number) => {
+      const first = beginWith(START, zulrah.metrics, {
+        at: START + MINUTE,
+        totals: [100],
+        isSync: true,
+      });
+      const at = START + 7 * MINUTE;
+      const standing =
+        later === undefined
+          ? first
+          : afterSync(first, { at: at - MINUTE, totals: [later] }, END);
+      return afterHiscores(standing, { at, totals: [kills] }, zulrah).standing;
+    };
+    assert.deepInclude(startWith(103), {
+      startTotals: [100],
+      startSource: "plugin",
+    });
+    assert.deepStrictEqual(startWith(500).startTotals, [500]);
+    assert.deepStrictEqual(startWith(500, 101).startTotals, [500]);
+    assert.deepStrictEqual(startWith(90).startTotals, [100]);
+  });
+
+  it("isn't one that was made up too low", () => {
+    const startWith = (xp: number, at: number) =>
+      check(
+        sync(beginWith(START, METRICS, null), at, 10, 10),
+        START + 25 * MINUTE,
+        [xp, 10],
+      ).startTotals;
+    for (const at of [START + MINUTE, START + 20 * MINUTE]) {
+      assert.deepStrictEqual(startWith(30_000_000, at), [30_000_000, 10]);
+      assert.deepStrictEqual(startWith(50_000_000, at), [50_000_000, 10]);
+      assert.deepStrictEqual(startWith(500_000, at), [10, 10]);
+    }
+  });
+
   it("of a number nobody knew is the first time we hear it", () => {
     const nobody = beginWith(START, METRICS, null);
     assert.isNull(gained(nobody));

@@ -100,14 +100,12 @@ export class Standings extends Context.Service<
         row: OpenStanding,
         { skills, killCounts }: Pick<SyncedPlayer, "skills" | "killCounts">,
         at: number,
-      ) => {
-        const totals = totalsOfProfile(row.metrics, { skills, killCounts });
-        const standing = afterSync(row, { at, totals }, row.endsAt);
-        // There is nothing better to start with, so nothing to ask.
-        const hasStart =
-          row.stage === "running" && standing.startSource === "plugin";
-        return { ...standing, ...(hasStart && { nextCheckAt: null }) };
-      };
+      ) =>
+        afterSync(
+          row,
+          { at, totals: totalsOfProfile(row.metrics, { skills, killCounts }) },
+          row.endsAt,
+        );
 
       /**
        * Someone can be in a competition twice: as the account that changed

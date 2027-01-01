@@ -202,6 +202,32 @@ describe("the start", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("asks what a plugin that just synced can't know", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* turnChecksOn();
+      const clanId = yield* insertClan();
+      const withKills = (zulrah: number) =>
+        syncAs("Alice", 1_000, { killCounts: { zulrah } });
+      yield* withKills(100);
+      const id = yield* insertCompetition(clanId, {
+        starts: 1,
+        metrics: ["Zulrah"],
+      });
+      yield* TestClock.adjust("1 hour");
+      yield* advance;
+      yield* TestClock.adjust("30 seconds");
+      yield* withKills(100);
+      // The others were on a phone, last week.
+      world.hiscores = ranked({ Attack: 1_000 }, { Zulrah: 500 });
+      yield* TestClock.adjust("3 minutes");
+      yield* runJobs;
+      yield* TestClock.adjust("3 hours");
+      yield* withKills(501);
+      assert.deepStrictEqual(yield* rankingOf(id), ["1 Alice 1"]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("asks once for two competitions at the same moment", () =>
     Effect.gen(function* () {
       const world = yield* World;

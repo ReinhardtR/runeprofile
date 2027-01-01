@@ -16,8 +16,9 @@ import type { Member, OpenCompetition } from "./competition-clock-sql.ts";
 import * as CompetitionPlayers from "./competition-players.ts";
 import * as StandingsSql from "./standings-sql.ts";
 
+const MINUTE = 60_000;
 /** So the plugins can go first: they sync in the first minute. */
-const FIRST_CHECK_AFTER = 2 * 60_000;
+const FIRST_CHECK_AFTER = 2 * MINUTE;
 
 /** Starts competitions, ends them, and says when to ask the hiscores. */
 export class CompetitionClock extends Context.Service<
@@ -111,10 +112,11 @@ export class CompetitionClock extends Context.Service<
               nameKey: nameKey(name),
               username: name,
               accountId: member?.id ?? null,
+              // Who has something good to start with waits for the others.
               nextCheckAt:
-                standing.startSource === "plugin"
-                  ? null
-                  : countsFrom + FIRST_CHECK_AFTER,
+                countsFrom +
+                FIRST_CHECK_AFTER +
+                (standing.startSource === "plugin" ? MINUTE : 0),
             };
           }),
         );

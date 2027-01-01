@@ -92,6 +92,10 @@ export const LONGEST_SESSION = 6 * HOUR + 5 * MINUTE;
 /** Anything later says less about a moment than older numbers that are nearer. */
 const SOON = HOUR;
 
+/** More than this is no news of a player, but what their plugin didn't know. */
+const mostGainedIn = (metric: number, hours: number) =>
+  isBossMetric(metric) ? 100 * hours : 1_000_000 * (1 + hours);
+
 export const StartSource = Schema.Literals([
   /** A sync around the start. */
   "plugin",
@@ -231,6 +235,45 @@ const withUnknownStart = (
 const isSoonEnough = (at: number, moment: number, older: number | null) =>
   older === null || at - moment <= Math.max(SOON, moment - older);
 
+/** What their plugin said about the start, or else after it. */
+const heardSinceStart = ({
+  countsFrom,
+  startAt,
+  startSource,
+  startTotals,
+  totals,
+  totalsAt,
+  totalsSource,
+}: Standing): Reading | null =>
+  startSource === "plugin"
+    ? { at: startAt ?? countsFrom, totals: startTotals }
+    : totalsSource === "plugin" && totalsAt !== null && totalsAt > countsFrom
+      ? { at: totalsAt, totals }
+      : null;
+
+/**
+ * What they started with, by hiscores that we asked soon after it. A plugin can
+ * have missed what was done on a phone, and a sync can be made up.
+ */
+const startOnHiscores = (
+  { startTotals }: Standing,
+  found: Reading,
+  heard: Reading | null,
+  metrics: ReadonlyArray<number>,
+): Totals =>
+  metrics.map((metric, i) => {
+    const ours = startTotals[i] ?? null;
+    const theirs = found.totals[i] ?? null;
+    if (theirs === null) return ours;
+    const said = heard?.totals[i] ?? null;
+    // They played on since, and that isn't part of what they started with.
+    const isGained =
+      heard !== null &&
+      said !== null &&
+      theirs - said <= mostGainedIn(metric, (found.at - heard.at) / HOUR);
+    return Math.max(ours ?? 0, isGained ? Math.min(theirs, said) : theirs);
+  });
+
 export type HiscoresVerdict =
   /** They had nothing against it, or the lower number counts now. */
   | "confirmed"
@@ -275,30 +318,27 @@ export const afterHiscores = (
     endsAt,
   }: { readonly metrics: ReadonlyArray<number>; readonly endsAt: number },
 ): { readonly standing: Standing; readonly verdict: HiscoresVerdict } => {
-  if (isOfSomeoneElse(standing, found, metrics)) {
-    return { standing, verdict: "someone_else" };
-  }
   const { at } = found;
-  const { countsFrom, startAt, startSource, totalsAt, totalsSource } = standing;
+  const { countsFrom, startAt, startSource, startTotals, totalsAt } = standing;
   const isOver = at >= endsAt;
-  // They played on since, and that isn't part of what they started with.
-  const hasSynced =
-    totalsSource === "plugin" && totalsAt !== null && totalsAt > countsFrom;
   const isStart =
     !isOver &&
     !isEmpty(found.totals) &&
-    (startSource === "known" || startSource === null) &&
+    startSource !== "hiscores" &&
     isSoonEnough(at, countsFrom, startAt);
-  const start = isStart
-    ? {
-        startTotals: highest(
-          standing.startTotals,
-          hasSynced ? lowest(found.totals, standing.totals) : found.totals,
-        ),
-        startAt: at,
-        startSource: "hiscores" as const,
-      }
-    : withUnknownStart(standing, found, "hiscores", endsAt);
+  const heard = isStart ? heardSinceStart(standing) : null;
+  // Who just synced with that name has it.
+  if (heard === null && isOfSomeoneElse(standing, found, metrics)) {
+    return { standing, verdict: "someone_else" };
+  }
+  const better = isStart
+    ? startOnHiscores(standing, found, heard, metrics)
+    : null;
+  const start =
+    better &&
+    (startSource !== "plugin" || isLowerSomewhere(startTotals, better))
+      ? { startTotals: better, startAt: at, startSource: "hiscores" as const }
+      : withUnknownStart(standing, found, "hiscores", endsAt);
 
   const mayRaise =
     !isOver ||
