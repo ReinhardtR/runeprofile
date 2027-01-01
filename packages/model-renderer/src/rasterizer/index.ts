@@ -10,8 +10,8 @@ export { type ModelFormat, detectModelFormat } from "../format";
 export { parseGlb } from "./glb";
 export { parsePly } from "./ply";
 export type { ParsedModel } from "./ply";
-export { renderScene, estimateBody, downsample } from "./rasterizer";
-export type { ModelInstance, RenderOptions, BodyEstimate } from "./rasterizer";
+export { renderScene, downsample } from "./rasterizer";
+export type { ModelInstance, RenderOptions } from "./rasterizer";
 export { encodePng, decodePng } from "./png";
 
 /**
