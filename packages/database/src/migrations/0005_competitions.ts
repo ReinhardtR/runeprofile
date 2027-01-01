@@ -50,5 +50,5 @@ export default Effect.gen(function* () {
   // A sync looks for its player in both, and mostly finds nobody.
   yield* sql`CREATE INDEX competition_players_account_id_index ON competition_players USING btree (account_id) WHERE account_id is not null`;
   yield* sql`CREATE INDEX competition_players_name_key_index ON competition_players USING btree (name_key) WHERE account_id is null`;
-  yield* sql`CREATE INDEX competition_players_next_check_at_index ON competition_players USING btree (next_check_at) WHERE next_check_at is not null`;
+  yield* sql`CREATE INDEX competition_players_next_check_at_index ON competition_players USING btree (next_check_at, competition_id, name_key) WHERE next_check_at is not null`;
 });
