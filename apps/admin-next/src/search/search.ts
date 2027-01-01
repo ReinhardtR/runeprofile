@@ -15,21 +15,22 @@ import { SearchClans } from "../clans/queries.ts";
 import { problemOf } from "../components/loaded.ts";
 import { PlayerFace } from "../components/player-face.ts";
 import { AppRoute } from "../routes.ts";
-import { Kind, type Result, mostOf, resultsFor } from "./search-results.ts";
+import {
+  Kind,
+  type Result,
+  isSearching,
+  mostOf,
+  resultsFor,
+} from "./search-results.ts";
 
 const Message = UiSchema.TaggedEnum({
   Toggled: {},
   RequestedClose: {},
   Typed: { term: Schema.String },
-  Picked: { route: AppRoute },
-  WantedMore: { kind: Kind },
+  Picked: { key: Schema.String },
+  PressedEnter: { highlighted: Schema.NullOr(Schema.String) },
+  Answered: {},
 });
-
-/**
- * An `Autocomplete` says nothing when the picked label is already typed. Nobody
- * can type a line break, so these always differ.
- */
-const labelOf = ({ key }: Result) => `${key}\n`;
 
 const ResultText = <M>(
   h: Html.H<M>,
@@ -56,7 +57,7 @@ const ResultText = <M>(
 
 const isKind = Schema.is(Kind);
 
-const closed = { isOpen: false, term: "", opened: [] };
+const closed = { isOpen: false, term: "", opened: [], wantsFirst: false };
 
 const searchFor = (
   kind: Kind,
@@ -68,6 +69,8 @@ const searchFor = (
     : { payload: { term, limit: mostOf(kind, model.opened) + 1 } };
 };
 
+const onChange = () => Message.Answered();
+
 const FIND = "Find a player, clan, page or account ID";
 
 /** Goes to any player, clan or page, from anywhere. */
@@ -78,6 +81,8 @@ export const Search = Html.component({
     term: Schema.String,
     /** Of which many are shown. */
     opened: Schema.Array(Kind),
+    /** Enter came before the answer. */
+    wantsFirst: Schema.Boolean,
   }),
   message: Message,
   queries: {
@@ -85,32 +90,62 @@ export const Search = Html.component({
       query: SearchAccounts,
       debounce: "200 millis",
       args: ({ model }) => searchFor("players", model),
+      onChange,
     },
     clans: {
       query: SearchClans,
       debounce: "200 millis",
       args: ({ model }) => searchFor("clans", model),
+      onChange,
     },
     bans: {
       query: ListBans,
       args: ({ model }) => (model.isOpen ? {} : undefined),
+      onChange,
     },
     refused: {
       query: ListRefusedProfiles,
       args: ({ model }) => (model.isOpen ? {} : undefined),
+      onChange,
     },
   },
   restore: false,
 }).make({
   init: () => closed,
-  update: {
-    Toggled: ($) => ({ ...closed, isOpen: !$.model.isOpen }),
-    RequestedClose: () => closed,
-    Typed: ($, { term }) => $.evolve({ term, opened: [] }),
-    Picked: ($, { route }) =>
-      $.set(closed).run(Router.push(AppRoute, route).pipe(Command.asNoop)),
-    WantedMore: ($, { kind }) =>
-      $.evolve({ opened: (opened) => [...opened, kind] }),
+  update: ($, message) => {
+    const { opened, term, wantsFirst } = $.model;
+    const results = resultsFor(term, $.queries, opened);
+    const isWaiting = isSearching(term, $.queries);
+    const goTo = (result: Result | undefined) => {
+      if (result === undefined) return $.evolve({ wantsFirst: false });
+      const { goesTo } = result;
+      return isKind(goesTo)
+        ? $.evolve({ opened: [...opened, goesTo], wantsFirst: false })
+        : $.set(closed).run(Router.push(AppRoute, goesTo).pipe(Command.asNoop));
+    };
+    switch (message._tag) {
+      case "Toggled":
+        return { ...closed, isOpen: !$.model.isOpen };
+      case "RequestedClose":
+        return closed;
+      case "Typed":
+        return $.evolve({ term: message.term, opened: [], wantsFirst: false });
+      case "Picked":
+        return goTo(results.find(({ key }) => key === message.key));
+      case "PressedEnter": {
+        const at = results.findIndex(({ key }) => key === message.highlighted);
+        // The first is only the first once the answer is there.
+        return isWaiting && at <= 0
+          ? $.evolve({ wantsFirst: true })
+          : goTo(results[Math.max(at, 0)]);
+      }
+      case "Answered": {
+        if (!wantsFirst || isWaiting) return $.model;
+        const { accounts, clans } = $.queries;
+        const problem = problemOf(accounts) ?? problemOf(clans);
+        return goTo(problem === null ? results[0] : undefined);
+      }
+    }
   },
   subscriptions: () => [
     HtmlSubscription.shortcuts([
@@ -126,8 +161,7 @@ export const Search = Html.component({
   view: (h, { isOpen, opened, term }) => {
     const { accounts, clans } = h.queries;
     const results = resultsFor(term, h.queries, opened);
-    const isSearching =
-      term.trim() !== "" && (accounts.waiting || clans.waiting);
+    const isWaiting = isSearching(term, h.queries);
     const byKey = new Map(results.map((result) => [result.key, result]));
     const problem = problemOf(accounts) ?? problemOf(clans);
     return h.div.children(
@@ -173,7 +207,7 @@ export const Search = Html.component({
                       value: term,
                       items: results.map((result) => ({
                         value: result.key,
-                        label: labelOf(result),
+                        label: result.text,
                         group: result.group,
                       })),
                       filter: "none",
@@ -183,15 +217,11 @@ export const Search = Html.component({
                     onEmit: {
                       RequestedOpen: () => undefined,
                       RequestedClose: () => undefined,
-                      Updated: ({ reason, value }) => {
-                        if (reason !== "item-press") {
-                          return Message.Typed({ term: value });
-                        }
-                        const goesTo = byKey.get(value.trimEnd())?.goesTo;
-                        return isKind(goesTo)
-                          ? Message.WantedMore({ kind: goesTo })
-                          : goesTo && Message.Picked({ route: goesTo });
-                      },
+                      // A click and Enter say themselves which one it is.
+                      Updated: ({ reason, value }) =>
+                        reason === "item-press"
+                          ? undefined
+                          : Message.Typed({ term: value }),
                       Highlighted: () => undefined,
                       Settled: () => undefined,
                     },
@@ -200,12 +230,20 @@ export const Search = Html.component({
                         h.div
                           .class("flex items-center gap-2 border-b px-4")
                           .children(
-                            (isSearching
+                            (isWaiting
                               ? LoaderIcon(h).class("animate-spin")
                               : SearchIcon(h)
                             ).class("size-4 text-muted-foreground"),
                             search
-                              .input(h.input)
+                              .input(
+                                h.input.on("keydown", ({ composing, key }) =>
+                                  key === "Enter" && !composing
+                                    ? Message.PressedEnter({
+                                        highlighted: search.highlighted,
+                                      })
+                                    : undefined,
+                                ),
+                              )
                               .attrs({
                                 placeholder: FIND,
                                 "aria-label": FIND,
@@ -224,7 +262,7 @@ export const Search = Html.component({
                             h.p
                               .class("p-6 text-center text-muted-foreground")
                               .children(
-                                isSearching
+                                isWaiting
                                   ? "Searching…"
                                   : "Nothing has that name.",
                               ),
@@ -255,7 +293,12 @@ export const Search = Html.component({
                                       result &&
                                       search
                                         .item({
-                                          element: h.div.class(optionClass),
+                                          element: h.div
+                                            .class(optionClass)
+                                            .on(
+                                              "click",
+                                              Message.Picked({ key: value }),
+                                            ),
                                           value,
                                         })
                                         .children(ResultText(h, result))

@@ -4,7 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { perksOf } from "@runeprofile/domain/perks";
 import { plural } from "@runeprofile/ui/numbers";
 
-import type { Account } from "../accounts/account.ts";
+import { type Account, isFoundBy } from "../accounts/account.ts";
 import { knownAs } from "../accounts/known-as.ts";
 import type { Ban, RefusedProfile } from "../bans/bans-api.ts";
 import type { FoundClan } from "../clans/clans-api.ts";
@@ -53,15 +53,28 @@ const MANY = 100;
 export const mostOf = (kind: Kind, opened: ReadonlyArray<Kind>) =>
   opened.includes(kind) ? MANY : FEW;
 
-/** What someone can go to, with players first. */
+interface Found<E> {
+  readonly accounts: AsyncResult.AsyncResult<ReadonlyArray<Account>, E>;
+  readonly clans: AsyncResult.AsyncResult<ReadonlyArray<FoundClan>, E>;
+  readonly bans: AsyncResult.AsyncResult<ReadonlyArray<Ban>, E>;
+  readonly refused: AsyncResult.AsyncResult<ReadonlyArray<RefusedProfile>, E>;
+}
+
+/** Something better can still come in for what is typed. */
+export const isSearching = <E>(
+  typed: string,
+  { accounts, bans, clans, refused }: Found<E>,
+): boolean =>
+  typed.trim() !== "" &&
+  (accounts.waiting ||
+    clans.waiting ||
+    AsyncResult.isInitial(bans) ||
+    AsyncResult.isInitial(refused));
+
+/** What someone can go to, with players first. All of it fits the text. */
 export const resultsFor = <E>(
   typed: string,
-  found: {
-    readonly accounts: AsyncResult.AsyncResult<ReadonlyArray<Account>, E>;
-    readonly clans: AsyncResult.AsyncResult<ReadonlyArray<FoundClan>, E>;
-    readonly bans: AsyncResult.AsyncResult<ReadonlyArray<Ban>, E>;
-    readonly refused: AsyncResult.AsyncResult<ReadonlyArray<RefusedProfile>, E>;
-  },
+  found: Found<E>,
   /** Of which many are shown. */
   opened: ReadonlyArray<Kind>,
 ): ReadonlyArray<Result> => {
@@ -115,8 +128,12 @@ export const resultsFor = <E>(
     })),
   ].filter(({ username }) => matches(username));
 
+  const accounts = valueOf(found.accounts).filter((account) =>
+    isFoundBy(typed, account),
+  );
+
   return [
-    ...some("players", "Players", valueOf(found.accounts), (account) => ({
+    ...some("players", "Players", accounts, (account) => ({
       key: `player:${account.id}`,
       text: knownAs(account),
       detail: account.bannedName === null ? account.clanName : "Banned, hidden",
@@ -143,7 +160,7 @@ export const resultsFor = <E>(
     ...some(
       "clans",
       "Clans",
-      valueOf(found.clans),
+      valueOf(found.clans).filter(({ name }) => matches(name)),
       ({ memberCount, name }) => ({
         key: `clan:${name}`,
         text: name,
