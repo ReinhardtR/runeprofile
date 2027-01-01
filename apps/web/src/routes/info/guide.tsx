@@ -247,9 +247,9 @@ const SECTIONS: Section[] = [
           profile every 60 minutes automatically.
         </GuideParagraph>
         <GuideCallout variant="note">
-          The plugin can only read your collection log while it's open, so
-          collection log items are only included if you've opened it since
-          logging in.
+          New collection log items and duplicates are picked up as you play.
+          Opening your Collection Log reads every count exactly, so open it now
+          and then to keep everything right.
         </GuideCallout>
         <GuideSubheading>Updating manually</GuideSubheading>
         <GuideParagraph>
@@ -269,19 +269,16 @@ const SECTIONS: Section[] = [
           src={UpdateProfileImage}
           alt="The RuneProfile sync button in the Collection Log window"
         />
-        <GuideSubheading>
-          Instant sync on new collection log items
-        </GuideSubheading>
-        <GuideParagraph>
-          When you obtain a new collection log item, the plugin updates your
-          profile in that moment. This needs one of these OSRS settings enabled:
-        </GuideParagraph>
+        <GuideSubheading>Collection log updates as you play</GuideSubheading>
         <GuideList>
           <li>
-            <GuideCode>Collection log - New addition notification</GuideCode>
+            <b>New items</b> - your profile updates the moment the game adds an
+            item to your Collection Log.
           </li>
           <li>
-            <GuideCode>Collection log - New addition popup</GuideCode>
+            <b>Duplicates</b> - when you get a duplicate, the item&apos;s count
+            goes up within a few minutes. Counts stop where the game stops
+            counting, and items the log only counts once stay at one.
           </li>
         </GuideList>
       </>
@@ -422,10 +419,16 @@ const SECTIONS: Section[] = [
       <>
         <GuideParagraph>
           Your profile can showcase your valuable drops in the{" "}
-          <b>Latest Activities</b> feed. This relies on the <b>Loot Tracker</b>{" "}
-          plugin (installed by default in RuneLite): with it enabled,
-          RuneProfile automatically records any drop worth over 1,000,000 gp.
+          <b>Latest Activities</b> feed. RuneProfile automatically records any
+          drop worth over 1,000,000 gp, including raid, Barrows and clue
+          rewards. Loot from a wilderness loot key is not your own drop, so it
+          isn't recorded.
         </GuideParagraph>
+        <GuideCallout variant="note">
+          A few rewards, such as caskets and Herbiboar, are only seen through
+          the <b>Loot Tracker</b> plugin (enabled by default in RuneLite). Keep
+          it enabled to have those recorded too.
+        </GuideCallout>
         <GuideSubheading>Managing your drops</GuideSubheading>
         <GuideParagraph>
           The <b>Drops</b> tab in the plugin panel lists your most recent
