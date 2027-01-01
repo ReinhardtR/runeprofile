@@ -580,6 +580,11 @@ describe("images", () => {
       yield* asRequest(players.remove(accountIdOf("Owner")));
       assert.isNull(yield* publicPage());
       assert.strictEqual(files.size, 2);
+      const sql = yield* SqlClient.SqlClient;
+      assert.deepStrictEqual(
+        yield* sql`select patreon_user_id from clan_looks`,
+        [{ patreonUserId: null }],
+      );
 
       const { logo } = (yield* savePage("Deputy", { banner: null })).page;
       assert.isNotNull(yield* publicPage());
