@@ -13,10 +13,10 @@ import type { AccountId } from "@runeprofile/domain/account";
 import { highestKillCountsOf } from "@runeprofile/domain/boss-progress";
 import { nameKey } from "@runeprofile/domain/clan-roster";
 import {
+  BEHIND_FOR,
   type Standing,
   afterHiscores,
   afterSync,
-  canBeDoubtedFrom,
   isEnding,
   totalsOfEntry,
   totalsOfProfile,
@@ -230,7 +230,7 @@ export class Standings extends Context.Service<
         entry: HiscoreEntry,
         now: number,
       ) => {
-        const { metrics, endsAt, syncedAt } = row;
+        const { metrics, endsAt } = row;
         // Their plugin can still say it, and after this everyone gets a check.
         if (isEnding(now, endsAt)) {
           return { verdict: "confirmed", change: { nextCheckAt: null } };
@@ -238,15 +238,16 @@ export class Standings extends Context.Service<
         const { standing, verdict } = afterHiscores(
           row,
           { at: now, totals: totalsOfEntry(metrics, entry) },
-          { metrics, endsAt, syncedAt },
+          { metrics, endsAt },
         );
+        // Before the end there is another check coming.
+        const isAskedAgain = verdict === "too_early" && now >= endsAt;
         return {
           verdict,
           change: {
             ...standing,
             misses: 0,
-            nextCheckAt:
-              verdict === "too_early" ? canBeDoubtedFrom(row, syncedAt) : null,
+            nextCheckAt: isAskedAgain ? now + BEHIND_FOR : null,
           },
         };
       };

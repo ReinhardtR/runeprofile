@@ -427,6 +427,10 @@ describe("while it goes on", () => {
 
 describe("the end", () => {
   const AT_START = { totalsSource: "plugin", totalsAt: "2026-12-31" };
+  const hours = (times: number) =>
+    Effect.repeat(Effect.andThen(TestClock.adjust("1 hour"), runJobs), {
+      times: times - 1,
+    });
 
   it.effect("takes back what the plugin made up", () =>
     Effect.gen(function* () {
@@ -452,13 +456,30 @@ describe("the end", () => {
         "1 Faker 899000",
         "2 Alice 500",
       ]);
-      yield* TestClock.adjust("1 hour");
-      yield* runJobs;
-      yield* advance;
+      yield* hours(7);
       assert.deepStrictEqual(yield* rankingOf(id), [
         "1 Alice 500",
         "2 Faker 1",
       ]);
+      assert.strictEqual(yield* statusOf(id), "final");
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("keeps honest numbers when the syncs stop and they play on", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* turnChecksOn();
+      yield* insertMember("Alice");
+      const id = yield* insertCompetition(yield* insertClan(), { ends: 1 });
+      yield* insertCompetitor(id, "Alice", [[1_000], [1_000]], AT_START);
+      yield* TestClock.adjust("61 minutes");
+      yield* syncAs("Alice", 90_000);
+      world.hiscores = attack(1_000);
+      yield* hours(4);
+      assert.strictEqual(yield* statusOf(id), "provisional");
+      world.hiscores = attack(140_000);
+      yield* hours(3);
+      assert.deepStrictEqual(yield* rankingOf(id), ["1 Alice 89000"]);
       assert.strictEqual(yield* statusOf(id), "final");
     }).pipe(Effect.provide(TestLayer)),
   );

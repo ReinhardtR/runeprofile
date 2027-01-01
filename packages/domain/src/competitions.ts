@@ -75,13 +75,13 @@ export const totalsOfEntry = (
 
 /** A plugin has this long to say what a player had at a moment. */
 export const SYNC_WINDOW = 5 * MINUTE;
-/**
- * The hiscores are behind until a player logs out. Whoever plays on syncs each
- * hour, so after this long without a sync they have.
- */
+/** The hiscores are behind until a player logs out. So ask again after this. */
 export const BEHIND_FOR = 65 * MINUTE;
-/** The game logs everyone out after 6 hours, however often something syncs. */
-const LONGEST_SESSION = 6 * HOUR + 5 * MINUTE;
+/**
+ * The game logs everyone out after 6 hours. Before that, less on the hiscores
+ * proves nothing: a sync can go missing, and not every plugin does it by itself.
+ */
+export const LONGEST_SESSION = 6 * HOUR + 5 * MINUTE;
 /** Anything later says less about a moment than older numbers that are nearer. */
 const SOON = HOUR;
 
@@ -265,17 +265,6 @@ const isOfSomeoneElse = (
   );
 };
 
-/** From when on the hiscores can't be behind on what the plugin sent. */
-export const canBeDoubtedFrom = (
-  { totalsAt }: Pick<Standing, "totalsAt">,
-  /** Their last sync, also one that came too late to count. */
-  syncedAt: number | null,
-) =>
-  Math.min(
-    (syncedAt ?? -Infinity) + BEHIND_FOR,
-    (totalsAt ?? -Infinity) + LONGEST_SESSION,
-  );
-
 /** With what the hiscores say. */
 export const afterHiscores = (
   standing: Standing,
@@ -283,12 +272,7 @@ export const afterHiscores = (
   {
     metrics,
     endsAt,
-    syncedAt,
-  }: {
-    readonly metrics: ReadonlyArray<number>;
-    readonly endsAt: number;
-    readonly syncedAt: number | null;
-  },
+  }: { readonly metrics: ReadonlyArray<number>; readonly endsAt: number },
 ): { readonly standing: Standing; readonly verdict: HiscoresVerdict } => {
   if (isOfSomeoneElse(standing, found, metrics)) {
     return { standing, verdict: "someone_else" };
@@ -318,7 +302,7 @@ export const afterHiscores = (
   const mayRaise =
     !isOver ||
     (!hasLastTotals(standing, endsAt) && isSoonEnough(at, endsAt, totalsAt));
-  const mayLower = at >= canBeDoubtedFrom(standing, syncedAt);
+  const mayLower = at >= (totalsAt ?? -Infinity) + LONGEST_SESSION;
   const counted = standing.totals.map((ours, i) => {
     const theirs = found.totals[i] ?? null;
     if (theirs === null) return ours;

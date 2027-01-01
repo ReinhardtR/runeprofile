@@ -44,7 +44,6 @@ const OpenStanding = Schema.Struct({
   stage: Stage,
   /** The name on their profile, which can be another one since. */
   profileName: Schema.NullOr(Schema.String),
-  syncedAt: Time,
 });
 export interface OpenStanding extends Schema.Schema.Type<typeof OpenStanding> {}
 
@@ -115,8 +114,7 @@ export const make = Effect.gen(function* () {
           metrics,
           ends_at,
           stage,
-          accounts.username as profile_name,
-          accounts.updated_at as synced_at
+          accounts.username as profile_name
         from competition_players as players
         join competitions on competitions.id = competition_id
         left join accounts on accounts.id = account_id

@@ -4,7 +4,7 @@ import { Schema } from "effect";
 import { SKILLS } from "@runeprofile/runescape/skills";
 
 import {
-  BEHIND_FOR,
+  LONGEST_SESSION,
   type Reading,
   SYNC_WINDOW,
   type Standing,
@@ -40,17 +40,8 @@ const sync = (
   at: number,
   ...totals: ReadonlyArray<number | null>
 ) => afterSync(standing, { at, totals }, END);
-const ask = (
-  standing: Standing,
-  at: number,
-  totals: Reading["totals"],
-  syncedAt: number | null = null,
-) =>
-  afterHiscores(
-    standing,
-    { at, totals },
-    { metrics: METRICS, endsAt: END, syncedAt },
-  );
+const ask = (standing: Standing, at: number, totals: Reading["totals"]) =>
+  afterHiscores(standing, { at, totals }, { metrics: METRICS, endsAt: END });
 const check = (...args: Parameters<typeof ask>) => ask(...args).standing;
 const gained = (standing: Standing) => gainedIn(gainsOf(standing));
 
@@ -127,7 +118,6 @@ describe("the start", () => {
       known(START - HOUR, [100, 50]),
       START + 2 * MINUTE,
       [90, 60],
-      START - HOUR,
     );
     assert.deepStrictEqual(standing.startTotals, [100, 60]);
     assert.deepStrictEqual(standing.totals, [100, 60]);
@@ -152,12 +142,7 @@ describe("the start", () => {
       300,
       50,
     );
-    const standing = check(
-      synced,
-      START + 30 * MINUTE,
-      [280, 50],
-      START + 20 * MINUTE,
-    );
+    const standing = check(synced, START + 30 * MINUTE, [280, 50]);
     assert.deepStrictEqual(standing.startTotals, [280, 50]);
     assert.strictEqual(gained(standing), 20);
   });
@@ -190,7 +175,7 @@ describe("the end", () => {
       "a second one",
     );
     assert.strictEqual(
-      gained(check(last, END + 2 * HOUR, [500, 50], END + 30_000)),
+      gained(check(last, END + 2 * HOUR, [500, 50])),
       130,
       "the hiscores",
     );
@@ -201,18 +186,13 @@ describe("the end", () => {
       gained(sync(playing, END + SYNC_WINDOW + 1, 300, 50)),
       100,
     );
-    const checked = check(
-      playing,
-      END + 10 * MINUTE,
-      [240, 50],
-      END - 20 * MINUTE,
-    );
+    const checked = check(playing, END + 10 * MINUTE, [240, 50]);
     assert.strictEqual(gained(checked), 140);
     assert.strictEqual(gained(check(checked, END + HOUR, [400, 50])), 140);
   });
 
   it("isn't what the hiscores say much later", () => {
-    const late = check(playing, END + 9 * HOUR, [900, 50], END - 20 * MINUTE);
+    const late = check(playing, END + 9 * HOUR, [900, 50]);
     assert.strictEqual(gained(late), 100);
     assert.strictEqual(late.confirmedAt, END + 9 * HOUR);
   });
@@ -222,12 +202,11 @@ describe("the hiscores, when they have less", () => {
   const syncedAt = START + DAY;
   const faked = sync(known(START, [100, 50]), syncedAt, 900, 50);
 
-  it("can be behind on who is still playing", () => {
+  it("can be behind on who is still playing, for 6 hours", () => {
     const { standing, verdict } = ask(
       faked,
-      syncedAt + BEHIND_FOR - 1,
+      syncedAt + LONGEST_SESSION - 1,
       [300, 50],
-      syncedAt,
     );
     assert.strictEqual(verdict, "too_early");
     assert.strictEqual(gained(standing), 800);
@@ -237,35 +216,21 @@ describe("the hiscores, when they have less", () => {
   it("count after that", () => {
     const { standing, verdict } = ask(
       faked,
-      syncedAt + BEHIND_FOR,
+      syncedAt + LONGEST_SESSION,
       [300, 50],
-      syncedAt,
     );
     assert.strictEqual(verdict, "confirmed");
     assert.strictEqual(gained(standing), 200);
   });
 
-  it("count too for a plugin that never stops sending", () => {
-    const last = sync(faked, END + MINUTE, 5_000, 50);
-    const askAfter = (hours: number) => {
-      const at = END + hours * HOUR;
-      return gained(check(last, at, [300, 50], at - MINUTE));
-    };
-    assert.strictEqual(askAfter(5), 4_900);
-    assert.strictEqual(askAfter(7), 200);
-  });
-
   it("prove nothing without a rank", () => {
-    const { standing, verdict } = ask(faked, END + DAY / 2, [null, 50], null);
+    const { standing, verdict } = ask(faked, END + DAY / 2, [null, 50]);
     assert.strictEqual(verdict, "confirmed");
     assert.strictEqual(gained(standing), 800);
   });
 
   it("never make it less than nothing", () => {
-    assert.strictEqual(
-      gained(check(faked, syncedAt + DAY, [10, 50], syncedAt)),
-      0,
-    );
+    assert.strictEqual(gained(check(faked, syncedAt + DAY, [10, 50])), 0);
   });
 
   it("are about someone else when they had more before", () => {
@@ -282,7 +247,7 @@ describe("the hiscores, when they have less", () => {
     const kills = afterHiscores(
       beginWith(START, [173], { at: START, totals: [1], isSync: true }),
       { at: START + DAY, totals: [60_000_000] },
-      { metrics: [173], endsAt: END, syncedAt: null },
+      { metrics: [173], endsAt: END },
     );
     assert.strictEqual(kills.verdict, "confirmed");
   });
@@ -306,7 +271,6 @@ describe("whatever comes in", () => {
   /** One after the other, and the standing after each. */
   const play = ({ first, events }: typeof Story.Type) => {
     let at = START;
-    let syncedAt: number | null = null;
     let standing = beginWith(
       START,
       METRICS,
@@ -316,10 +280,9 @@ describe("whatever comes in", () => {
       const before = standing;
       at += minutes * MINUTE;
       const canBeBehind: boolean = isSync || before.totalsSource === "hiscores";
-      if (isSync) syncedAt = at;
       standing = isSync
         ? sync(before, at, ...totals)
-        : check(before, at, totals, syncedAt);
+        : check(before, at, totals);
       return { at, before, after: standing, canBeBehind };
     });
   };
