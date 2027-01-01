@@ -13,7 +13,7 @@ export const HeroLinks = <M>(h: Html.H<M>) => [
   h.a
     .attr("href", AppRoute.SearchPlayers.href())
     .class(buttonClass({ variant: "primary" }))
-    .children(SearchIcon(h).class("size-4"), "Search profiles"),
+    .children(SearchIcon(h).class("size-4"), "Search"),
   h.a
     .attr("href", AppRoute.Guide.href())
     .class(buttonClass())

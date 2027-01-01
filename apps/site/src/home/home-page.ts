@@ -55,7 +55,7 @@ export const HomePage = Html.component({
     view: (h) => {
       const { metrics } = h.queries;
       return h.div.children(
-        h.div.class("flex flex-col").children(
+        h.main.class("flex flex-col").children(
           h.div
             .class(
               "relative flex min-h-[max(100vh,700px)] flex-col border-b bg-background",

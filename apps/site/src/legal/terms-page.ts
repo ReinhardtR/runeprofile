@@ -218,10 +218,8 @@ export const TermsPage = articlePage({
   intro:
     "The rules for using the RuneProfile website, public API, RuneLite plugin and Discord bot.",
   lastUpdated: "1 January 2027",
-  head: legalHead({
-    title: "Terms of Service",
-    description:
-      "The terms that apply to the RuneProfile website, public API, RuneLite plugin and Discord bot.",
-  }),
+  head: legalHead(
+    "The terms that apply to the RuneProfile website, public API, RuneLite plugin and Discord bot.",
+  ),
   sections: SECTIONS,
 });

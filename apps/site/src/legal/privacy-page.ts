@@ -289,10 +289,8 @@ export const PrivacyPage = articlePage({
   intro:
     "What the RuneProfile website, public API, RuneLite plugin and Discord bot collect - and what they don't.",
   lastUpdated: "31 December 2026",
-  head: legalHead({
-    title: "Privacy Policy",
-    description:
-      "What data the RuneProfile website, public API, RuneLite plugin and Discord bot collect, and how it is used.",
-  }),
+  head: legalHead(
+    "What data the RuneProfile website, public API, RuneLite plugin and Discord bot collect, and how it is used.",
+  ),
   sections: SECTIONS,
 });

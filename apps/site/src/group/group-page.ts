@@ -89,7 +89,7 @@ const Layout = <Scene, Log, Activities>(
 ) =>
   h.div.children(
     Header(h, {}),
-    h.div
+    h.main
       .attr("id", parts.id)
       .class(containerClass, "flex min-h-svh flex-col pt-6 pb-16")
       .children(
@@ -99,7 +99,7 @@ const Layout = <Scene, Log, Activities>(
           .children(
             h.div
               .class(
-                "flex min-h-100 flex-col overflow-hidden rounded-box border bg-card lg:h-100",
+                "flex min-h-100 flex-col overflow-hidden rounded-box border bg-card xl:h-100",
               )
               .children(parts.scene),
             h.div
