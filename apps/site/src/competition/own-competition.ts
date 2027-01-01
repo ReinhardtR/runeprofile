@@ -10,26 +10,30 @@ import { ModalForm } from "@runeprofile/ui/modal-form";
 import { Note } from "@runeprofile/ui/note";
 import { TryAgainButton } from "@runeprofile/ui/try-again";
 
+import { Now } from "../browser/now.ts";
 import { MoreButton } from "../components/more-button.ts";
 import { messageOf } from "../customize/api.ts";
 import { LoadingPage } from "../layout/loading-page.ts";
 import { AppRoute, ManageCompetitionRoute } from "../routes.ts";
 import { CompetitionForm } from "./competition-form.ts";
 import { CompetitionLayout } from "./competition-layout.ts";
-import { CompetitionView } from "./competition-view.ts";
+import { CompetitionTimes } from "./competition-times.ts";
 import {
   DeleteCompetition,
   GetOwnCompetition,
   SetPlayer,
 } from "./manage-api.ts";
+import { ManageLayout } from "./manage-layout.ts";
+import { MetricList } from "./metric-list.ts";
 import { FailedToLoad, NotStaff } from "./not-staff.ts";
 import { competitionIn } from "./queries.ts";
 import { Ranking } from "./ranking.ts";
+import { Results } from "./results.ts";
 
 const Message = UiSchema.TaggedEnum({
-  Opened: { dialog: Schema.Literals(["change", "delete"]) },
+  ClickedDelete: {},
   ClosedDialog: {},
-  ClickedDelete: { username: Schema.String },
+  ConfirmedDelete: { username: Schema.String },
   Deleted: {},
   SetPlayer: {
     username: Schema.String,
@@ -46,27 +50,18 @@ type H = Html.H<typeof Message.Type>;
 const failed = (error: Parameters<typeof messageOf>[0]) =>
   Message.Failed({ message: messageOf(error) });
 
-const Actions = (h: H, competition: CompetitionPage) => {
-  const { id, status } = competition;
-  const isOver = status === "provisional" || status === "final";
-  return h.div.class("flex flex-wrap gap-2").children(
+const Actions = (h: H, { id, title }: CompetitionPage) =>
+  [
     h.a
       .attr("href", AppRoute.Competition.href({ params: { id: `${id}` } }))
-      .class(buttonClass({ variant: "ghost" }))
+      .class(buttonClass())
       .children("Page to share"),
-    !isOver &&
-      h.button
-        .attr("type", "button")
-        .class(buttonClass())
-        .on("click", Message.Opened({ dialog: "change" }))
-        .children("Change"),
     h.button
-      .attr("type", "button")
+      .attrs({ type: "button", "aria-label": `Delete ${title}` })
       .class(buttonClass({ variant: "quietDanger" }))
-      .on("click", Message.Opened({ dialog: "delete" }))
+      .on("click", Message.ClickedDelete())
       .children("Delete"),
-  );
-};
+  ] as const;
 
 const TakenOut = (
   h: H,
@@ -109,11 +104,12 @@ export const OwnCompetition = Html.component({
   name: "OwnCompetition",
   props: Schema.Struct({ route: ManageCompetitionRoute }),
   model: Schema.Struct({
-    dialog: Schema.NullOr(Schema.Literals(["change", "delete"])),
+    isDeleting: Schema.Boolean,
     isBusy: Schema.Boolean,
     problem: Schema.NullOr(Schema.String),
   }),
   message: Message,
+  reads: { now: Now },
   queries: {
     own: {
       query: GetOwnCompetition,
@@ -125,13 +121,13 @@ export const OwnCompetition = Html.component({
   },
   restore: false,
 }).make({
-  init: () => ({ dialog: null, isBusy: false, problem: null }),
+  init: () => ({ isDeleting: false, isBusy: false, problem: null }),
   update: ($, message) => {
     const id = Option.getOrElse(competitionIn($.props.route.params), () => 0);
     return Message.match(message, {
-      Opened: ({ dialog }) => $.evolve({ dialog, problem: null }),
-      ClosedDialog: () => $.evolve({ dialog: null, problem: null }),
-      ClickedDelete: ({ username }) =>
+      ClickedDelete: () => $.evolve({ isDeleting: true, problem: null }),
+      ClosedDialog: () => $.evolve({ isDeleting: false, problem: null }),
+      ConfirmedDelete: ({ username }) =>
         $.evolve({ isBusy: true, problem: null }).run(
           DeleteCompetition.make({
             params: { id },
@@ -167,7 +163,7 @@ export const OwnCompetition = Html.component({
       AskedAgain: () => $.reset("own"),
     });
   },
-  view: (h, { dialog, isBusy, problem }) => {
+  view: (h, { isDeleting, isBusy, problem }) => {
     const title = "Clan competition";
     if (Option.isNone(competitionIn(h.props.route.params))) {
       return CompetitionLayout(h, [NotStaff(h, title)]);
@@ -177,6 +173,8 @@ export const OwnCompetition = Html.component({
         const own = pages[0];
         if (!own) return CompetitionLayout(h, [NotStaff(h, title)]);
         const { username, competition, removed } = own;
+        const { clanName, metrics, status } = competition;
+        const isOver = status === "provisional" || status === "final";
         const Problem = () =>
           problem !== null &&
           h.div.key("problem").children(
@@ -186,49 +184,62 @@ export const OwnCompetition = Html.component({
               children: problem,
             }),
           );
-        return CompetitionLayout(h, [
-          CompetitionView(h, {
-            competition,
-            listHref: AppRoute.ManageCompetitions.href(),
-            actions: [Actions(h, competition)],
-            ranking: [
-              dialog === null && Problem(),
-              TakenOut(h, { username, names: removed, isBusy }),
-              Ranking(h, {
-                key: "ranking",
-                props: {
-                  metrics: competition.metrics,
-                  players: items,
-                  isProvisional: competition.status === "provisional",
-                  takingOut: { isDisabled: isBusy },
-                },
-                onEmit: ({ username: player }) =>
-                  Message.SetPlayer({ username, player, isRemoved: true }),
+        return ManageLayout(h, {
+          clanName,
+          title: competition.title,
+          actions: Actions(h, competition),
+          children: [
+            isOver
+              ? h.div
+                  .key("about")
+                  .class("flex flex-col gap-y-2.5")
+                  .children(
+                    CompetitionTimes(h, competition, h.reads.now),
+                    MetricList(h, metrics),
+                  )
+              : CompetitionForm(h, {
+                  // Once it starts, less of it can change.
+                  key: `form-${status}`,
+                  props: { username, clanName, competition, isDisabled: false },
+                }),
+            status !== "planned" &&
+              Results(h, competition, [
+                !isDeleting && Problem(),
+                TakenOut(h, { username, names: removed, isBusy }),
+                items.some(({ formerName }) => formerName !== null) &&
+                  h.p
+                    .key("names")
+                    .class("text-muted-foreground")
+                    .children(
+                      "Someone here has another name than when they came in. In the game, somebody else can take a name that got free. Take them out if it isn't the same player.",
+                    ),
+                Ranking(h, {
+                  key: "ranking",
+                  props: {
+                    metrics,
+                    players: items,
+                    isProvisional: status === "provisional",
+                    takingOut: { isDisabled: isBusy },
+                  },
+                  onEmit: ({ username: player }) =>
+                    Message.SetPlayer({ username, player, isRemoved: true }),
+                }),
+                MoreButton(h, { more, onClick: Message.RequestedMore() }),
+              ]),
+            isDeleting &&
+              ModalForm(h, {
+                title: `Delete ${competition.title}?`,
+                description:
+                  "It's gone for good then, for everyone, with its ranking. This can't be undone.",
+                submit: isBusy ? "Deleting" : "Delete for good",
+                isDangerous: true,
+                isBusy,
+                onSubmit: () => Message.ConfirmedDelete({ username }),
+                onClose: () => Message.ClosedDialog(),
+                children: [Problem()],
               }),
-              MoreButton(h, { more, onClick: Message.RequestedMore() }),
-            ],
-          }),
-          dialog === "change" &&
-            CompetitionForm(h, {
-              props: { username, competition },
-              onEmit: {
-                Saved: () => Message.ClosedDialog(),
-                Closed: () => Message.ClosedDialog(),
-              },
-            }),
-          dialog === "delete" &&
-            ModalForm(h, {
-              title: `Delete ${competition.title}?`,
-              description:
-                "It disappears for everyone, with its ranking. This can't be undone.",
-              submit: isBusy ? "Deleting" : "Delete competition",
-              isDangerous: true,
-              isBusy,
-              onSubmit: () => Message.ClickedDelete({ username }),
-              onClose: () => Message.ClosedDialog(),
-              children: [Problem()],
-            }),
-        ]);
+          ],
+        });
       })
       .onFailure((_, failure) =>
         CompetitionLayout(h, [

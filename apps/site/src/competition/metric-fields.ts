@@ -12,6 +12,11 @@ import { pickField } from "@runeprofile/ui/pick-field";
 
 import { isOverall, metricIcon } from "./metrics.ts";
 
+/** Down the 3 columns that the game has them in, so that what belongs together is. */
+const IN_ORDER = [0, 1, 2].flatMap((column) =>
+  SKILLS.filter((_, i) => i % 3 === column),
+);
+
 const choiceClass =
   "flex h-control items-center gap-x-2 rounded-control border px-2 text-left font-semibold text-muted-foreground hover:border-border-strong aria-pressed:border-mark aria-pressed:bg-picked aria-pressed:text-foreground";
 
@@ -40,14 +45,20 @@ export const SkillFields = <M>(
         }),
         h.span
           .class("truncate")
-          .children(name === "Overall" ? "All skills" : name),
+          .children(
+            name,
+            name === "Overall" &&
+              h.span
+                .class("font-normal text-muted-foreground")
+                .children(", all skills"),
+          ),
       );
   return h.div
     .attrs({ role: "group", "aria-label": "Skills" })
-    .class("grid grid-cols-2 gap-2 sm:grid-cols-3")
+    .class("grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4")
     .children(
       Choice("Overall", isAll, isAll ? [] : SKILLS).class("col-span-full"),
-      SKILLS.map((name) =>
+      IN_ORDER.map((name) =>
         Choice(
           name,
           picked.includes(name),

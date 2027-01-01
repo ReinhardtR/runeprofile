@@ -1,41 +1,42 @@
-import { DateTime, Schema } from "effect";
+import { DateTime, Option, Schema } from "effect";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { Form } from "effect/ui/kit";
 
-import { Competition } from "@runeprofile/contract/site/competitions";
+import { CompetitionPage } from "@runeprofile/contract/site/competitions";
+import { boxClass } from "@runeprofile/ui/box";
+import { buttonClass } from "@runeprofile/ui/button";
 import { ChoiceRow } from "@runeprofile/ui/choice-row";
 import { labelClass } from "@runeprofile/ui/input";
-import { ModalForm } from "@runeprofile/ui/modal-form";
 import { Note } from "@runeprofile/ui/note";
+import { SelectField } from "@runeprofile/ui/select-field";
 import { TextField } from "@runeprofile/ui/text-field";
 
 import { messageOf } from "../customize/api.ts";
-import { Draft, draftOf, readDraft } from "./draft.ts";
+import { AppRoute } from "../routes.ts";
+import { CompetitionPreview } from "./competition-preview.ts";
+import { Draft, type DraftErrors, draftOf, readDraft } from "./draft.ts";
 import { ChangeCompetition, CreateCompetition } from "./manage-api.ts";
 import { BossFields, SkillFields } from "./metric-fields.ts";
+import { fromField } from "./times.ts";
 
 const Message = UiSchema.TaggedEnum({
   Changed: { draft: Draft },
   Submitted: {},
   Saved: { id: Schema.Finite },
   FailedToSave: { message: Schema.String },
-  Closed: {},
 });
 type H = Html.H<typeof Message.Type>;
 
-const Events = UiSchema.TaggedEnum({
-  Saved: { id: Schema.Finite },
-  Closed: {},
-});
+const Events = UiSchema.TaggedEnum({ Saved: { id: Schema.Finite } });
 
-const startOf = (competition: Competition | undefined) =>
+const startOf = (competition: CompetitionPage | undefined) =>
   competition && competition.status !== "planned"
     ? DateTime.makeUnsafe(competition.startsAt)
     : undefined;
 
-const ErrorText = (h: H, error: string | undefined) =>
-  error !== undefined &&
-  h.p.key("error").class("text-xs text-danger").children(error);
+const isoIn = (field: string) =>
+  Option.getOrUndefined(Option.map(fromField(field), DateTime.formatIso));
 
 const Metrics = (h: H, draft: Draft, error: string | undefined) => {
   const change = (change: Partial<Draft>) =>
@@ -45,22 +46,26 @@ const Metrics = (h: H, draft: Draft, error: string | undefined) => {
     .key("metrics")
     .class("flex flex-col gap-2")
     .children(
-      h.p.class(labelClass).children("What counts"),
-      ChoiceRow(h, {
-        label: "What counts",
-        choices: [
-          {
-            label: "Skills",
-            isPicked: kind === "skills",
-            onPick: change({ kind: "skills" }),
-          },
-          {
-            label: "Bosses",
-            isPicked: kind === "bosses",
-            onPick: change({ kind: "bosses" }),
-          },
-        ],
-      }),
+      h.div
+        .class("flex flex-wrap items-center justify-between gap-x-4")
+        .children(
+          h.p.class(labelClass).children("What counts"),
+          ChoiceRow(h, {
+            label: "What counts",
+            choices: [
+              {
+                label: "Skills",
+                isPicked: kind === "skills",
+                onPick: change({ kind: "skills" }),
+              },
+              {
+                label: "Bosses",
+                isPicked: kind === "bosses",
+                onPick: change({ kind: "bosses" }),
+              },
+            ],
+          }),
+        ),
       kind === "skills"
         ? h.div
             .key("skills")
@@ -70,7 +75,8 @@ const Metrics = (h: H, draft: Draft, error: string | undefined) => {
                 picked: skills,
                 onPick: (skills) => change({ skills }),
               }),
-              ErrorText(h, error),
+              error !== undefined &&
+                h.p.class("text-xs text-danger").children(error),
             )
         : h.div.key("bosses").children(
             BossFields(h, {
@@ -82,56 +88,77 @@ const Metrics = (h: H, draft: Draft, error: string | undefined) => {
     );
 };
 
-const Start = (h: H, draft: Draft, error: string | undefined) => {
-  const { startsNow, startsAt } = draft;
+const Times = (
+  h: H,
+  draft: Draft,
+  options: {
+    readonly errors: DraftErrors | undefined;
+    readonly hasStarted: boolean;
+  },
+) => {
+  const { errors, hasStarted } = options;
+  const { startsNow, startsAt, endsAt } = draft;
   const change = (change: Partial<Draft>) =>
     Message.Changed({ draft: { ...draft, ...change } });
   return h.div
-    .key("start")
-    .class("flex flex-col gap-2")
+    .key("times")
+    .class("grid items-start gap-x-4 gap-y-5 sm:grid-cols-2")
     .children(
-      h.p.class(labelClass).children("Start"),
-      ChoiceRow(h, {
-        label: "Start",
-        choices: [
-          {
-            label: "Right away",
-            isPicked: startsNow,
-            onPick: change({ startsNow: true }),
-          },
-          {
-            label: "Later",
-            isPicked: !startsNow,
-            onPick: change({ startsNow: false }),
-          },
-        ],
+      !hasStarted &&
+        h.div
+          .key("start")
+          .class("flex flex-col gap-2")
+          .children(
+            SelectField(h, {
+              props: {
+                label: "Starts",
+                value: startsNow ? "now" : "later",
+                items: [
+                  { value: "now", label: "Right away" },
+                  { value: "later", label: "On another day or time" },
+                ],
+              },
+              onEmit: ({ value }) => change({ startsNow: value === "now" }),
+            }),
+            !startsNow &&
+              TextField(h, {
+                key: "startsAt",
+                label: "Starts at",
+                type: "datetime-local",
+                value: startsAt,
+                error: errors?.start,
+                onUpdate: (startsAt) => change({ startsAt }),
+              }),
+          ),
+      TextField(h, {
+        key: "endsAt",
+        label: "Ends",
+        type: "datetime-local",
+        value: endsAt,
+        error: errors?.end,
+        onUpdate: (endsAt) => change({ endsAt }),
       }),
-      !startsNow &&
-        TextField(h, {
-          key: "startsAt",
-          label: "Starts at",
-          type: "datetime-local",
-          value: startsAt,
-          error,
-          onUpdate: (startsAt) => change({ startsAt }),
-        }),
     );
 };
 
-/** Makes a competition, or changes one. */
+/** Makes a competition or changes one, next to what the clan will see of it. */
 export const CompetitionForm = Html.component({
   name: "CompetitionForm",
   props: Schema.Struct({
     /** Who is logged in. */
     username: Schema.String,
+    clanName: Schema.String,
     /** Left out for a new one. */
-    competition: Schema.optional(Competition),
+    competition: Schema.optional(CompetitionPage),
+    /** What is filled in stays, for when it's possible again. */
+    isDisabled: Schema.Boolean,
   }),
   model: Schema.Struct({
     draft: Draft,
     /** From then on it says what is wrong. */
     isTried: Schema.Boolean,
     isBusy: Schema.Boolean,
+    isSaved: Schema.Boolean,
     problem: Schema.NullOr(Schema.String),
   }),
   message: Message,
@@ -142,17 +169,18 @@ export const CompetitionForm = Html.component({
     draft: draftOf($.props.competition, DateTime.nowUnsafe()),
     isTried: false,
     isBusy: false,
+    isSaved: false,
     problem: null,
   }),
   update: {
-    Changed: ($, { draft }) => $.evolve({ draft }),
+    Changed: ($, { draft }) => $.evolve({ draft, isSaved: false }),
     Submitted: ($) => {
-      const { username, competition } = $.props;
+      const { username, competition, isDisabled } = $.props;
       const { plan } = readDraft($.model.draft, {
         now: DateTime.nowUnsafe(),
         startedAt: startOf(competition),
       });
-      if ($.model.isBusy) return $.model;
+      if ($.model.isBusy || isDisabled) return $.model;
       if (!plan) return $.evolve({ isTried: true, problem: null });
       const { title, metrics, startsAt, endsAt } = plan;
       const payload = { username, title, metrics, startsAt, endsAt };
@@ -170,58 +198,100 @@ export const CompetitionForm = Html.component({
           : CreateCompetition.make({ payload }).pipe(Command.match(handlers)),
       );
     },
-    Saved: ($, message) => $.evolve({ isBusy: false }).emit(message),
+    Saved: ($, message) =>
+      $.evolve({ isBusy: false, isTried: false, isSaved: true }).emit(message),
     FailedToSave: ($, { message }) =>
       $.evolve({ isBusy: false, problem: message }),
-    Closed: ($, message) => $.emit(message),
   },
-  view: (h, { draft, isTried, isBusy, problem }) => {
-    const { competition } = h.props;
+  view: (h, { draft, isTried, isBusy, isSaved, problem }) => {
+    const { clanName, competition, isDisabled } = h.props;
     const startedAt = startOf(competition);
     const { errors } = isTried
       ? readDraft(draft, { now: DateTime.nowUnsafe(), startedAt })
       : { errors: undefined };
-    const change = (change: Partial<Draft>) =>
-      Message.Changed({ draft: { ...draft, ...change } });
-    return ModalForm(h, {
-      title: competition ? "Change competition" : "New competition",
-      submit: isBusy ? "Saving" : competition ? "Save" : "Create",
-      isBusy,
-      onSubmit: () => Message.Submitted(),
-      onClose: () => Message.Closed(),
-      children: [
-        TextField(h, {
-          key: "title",
-          label: "Title",
-          value: draft.title,
-          error: errors?.title,
-          onUpdate: (title) => change({ title }),
+    const wrong = Object.values(errors ?? {}).filter(
+      (error) => error !== undefined,
+    );
+    const label = competition ? (isSaved ? "Saved" : "Save") : "Create";
+
+    return h.div
+      .class(
+        "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]",
+      )
+      .children(
+        Form(h, {
+          onEmit: { Submitted: () => Message.Submitted() },
+          view: (form) =>
+            form
+              .root(h.form.class(boxClass, "flex min-w-0 flex-col gap-6"))
+              .children(
+                !startedAt && Metrics(h, draft, errors?.metrics),
+                Times(h, draft, { errors, hasStarted: !!startedAt }),
+                TextField(h, {
+                  key: "title",
+                  label: "Title",
+                  value: draft.title,
+                  error: errors?.title,
+                  onUpdate: (title) =>
+                    Message.Changed({ draft: { ...draft, title } }),
+                }),
+                h.p
+                  .key("zone")
+                  .class("text-xs text-muted-foreground")
+                  .children(
+                    startedAt
+                      ? "It has started, so what counts can't change anymore. The time is in your own time zone."
+                      : "Times are in your own time zone. Everyone in the clan takes part.",
+                  ),
+                problem !== null &&
+                  h.div.key("problem").children(
+                    Note(h, {
+                      variant: "danger",
+                      isAlert: true,
+                      children: problem,
+                    }),
+                  ),
+                // What is wrong can be far above the button.
+                wrong.length > 0 &&
+                  h.p
+                    .key("wrong")
+                    .attr("role", "alert")
+                    .class("text-danger")
+                    .children(`Not saved yet. ${wrong.join(" ")}`),
+                h.div
+                  .key("buttons")
+                  .class("flex flex-wrap gap-2")
+                  .children(
+                    h.button
+                      .attr("type", "submit")
+                      .disabled(isBusy || isDisabled || isSaved)
+                      .class(buttonClass({ variant: "primary" }))
+                      .children(isBusy ? "Saving" : label),
+                    h.a
+                      .attr("href", AppRoute.ManageCompetitions.href())
+                      .class(buttonClass())
+                      .children(isSaved ? "Back" : "Cancel"),
+                  ),
+              ),
         }),
-        !startedAt && Metrics(h, draft, errors?.metrics),
-        !startedAt && Start(h, draft, errors?.start),
-        TextField(h, {
-          key: "endsAt",
-          label: "Ends at",
-          type: "datetime-local",
-          value: draft.endsAt,
-          error: errors?.end,
-          onUpdate: (endsAt) => change({ endsAt }),
+        CompetitionPreview(h, {
+          props: {
+            clanName,
+            title: draft.title.trim(),
+            metrics: draft[draft.kind],
+            startsAt: startedAt
+              ? competition?.startsAt
+              : draft.startsNow
+                ? undefined
+                : isoIn(draft.startsAt),
+            endsAt: isoIn(draft.endsAt),
+            standing: startedAt &&
+              competition && {
+                total: competition.total,
+                leaders: competition.players.slice(0, 3),
+              },
+          },
         }),
-        h.p
-          .key("zone")
-          .class("text-xs text-muted-foreground")
-          .children(
-            startedAt
-              ? "It has started, so what counts can't change anymore. The time is in your own time zone."
-              : "Times are in your own time zone. Everyone in the clan takes part.",
-          ),
-        problem !== null &&
-          h.div
-            .key("problem")
-            .children(
-              Note(h, { variant: "danger", isAlert: true, children: problem }),
-            ),
-      ],
-    });
+      );
   },
 });

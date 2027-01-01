@@ -1,20 +1,25 @@
 import { assert, layer } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { Router } from "effect/ui";
+import { KeyValueStore } from "effect/persistence";
+import { Component, Router } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import { TooManyCompetitions } from "@runeprofile/contract/site/errors";
 
+import { SiteClient } from "../api/site-client.ts";
 import { AppRoute } from "../routes.ts";
 import { ApiFake } from "../testing/api-fake.ts";
 import {
   exampleCompetition,
+  exampleSite,
   listedCompetition,
 } from "../testing/example-site.ts";
+import { manageLayer } from "./manage-api.ts";
 import { ManageCompetitionPage } from "./manage-competition-page.ts";
-import { ManageCompetitionsPage } from "./manage-competitions-page.ts";
+import { NewCompetitionPage } from "./new-competition-page.ts";
+import { OwnCompetitions } from "./own-competitions.ts";
 
 const LIST = "/customize/competitions";
 const ONE = `${LIST}/1`;
@@ -31,15 +36,24 @@ const own = {
   username: "Example",
   isPaused: false,
   clanName: "The Pax",
-  competitions: [listedCompetition],
+  open: [listedCompetition],
+  ended: [],
+};
+const full = {
+  ...own,
+  open: [1, 2, 3].map((id) => ({
+    ...listedCompetition,
+    id,
+    title: `Race ${id}`,
+  })),
 };
 const ownOne = {
   username: "Example",
   competition: {
     ...exampleCompetition,
-    players: exampleCompetition.players.map((player) => ({
+    players: exampleCompetition.players.map((player, index) => ({
       ...player,
-      formerName: null,
+      formerName: index === 1 ? "Ex Before" : null,
     })),
   },
   removed: ["Ex Gone"],
@@ -51,44 +65,60 @@ type Sent = Array<readonly [string, unknown]>;
 const siteWith = (
   answers: Readonly<Record<string, unknown>>,
   sent: Sent = [],
-) =>
-  Layer.mergeAll(
+) => {
+  const all: Readonly<Record<string, unknown>> = {
+    "GET /clans/The%20Pax/members": exampleSite["/clans/The%20Pax/members"],
+    "GET /clans/The%20Pax/without-profile":
+      exampleSite["/clans/The%20Pax/without-profile"],
+    ...answers,
+  };
+  return Layer.mergeAll(
     Router.memory({ routes: AppRoute, url: LIST }),
-    Layer.effect(
-      HttpClient.HttpClient,
-      Effect.succeed(
-        HttpClient.make((request, { pathname }) =>
-          Effect.gen(function* () {
-            const { method } = request;
-            const web = yield* Effect.orDie(HttpClientRequest.toWeb(request));
-            if (method === "POST") {
-              const body = yield* Effect.promise(() => web.json());
-              sent.push([`POST ${pathname}`, body]);
-            }
-            const answer = answers[`${method} ${pathname}`];
-            return HttpClientResponse.fromWeb(
-              request,
-              answer instanceof TooManyCompetitions
-                ? Response.json(
-                    { code: answer._tag, message: answer.message },
-                    { status: 409 },
-                  )
-                : answer === undefined
-                  ? new Response(null, { status: 204 })
-                  : Response.json(answer),
-            );
-          }),
+    KeyValueStore.layerMemory,
+    SiteClient.layer.pipe(
+      Layer.provideMerge(
+        Layer.effect(
+          HttpClient.HttpClient,
+          Effect.succeed(
+            HttpClient.make((request, { pathname }) =>
+              Effect.gen(function* () {
+                const { method } = request;
+                const web = yield* Effect.orDie(
+                  HttpClientRequest.toWeb(request),
+                );
+                if (method === "POST") {
+                  const body = yield* Effect.promise(() => web.json());
+                  sent.push([`POST ${pathname}`, body]);
+                }
+                const answer = all[`${method} ${pathname}`];
+                return HttpClientResponse.fromWeb(
+                  request,
+                  answer instanceof TooManyCompetitions
+                    ? Response.json(
+                        { code: answer._tag, message: answer.message },
+                        { status: 409 },
+                      )
+                    : answer === undefined
+                      ? new Response(null, { status: 204 })
+                      : Response.json(answer),
+                );
+              }),
+            ),
+          ),
         ),
       ),
-    ).pipe(Layer.provideMerge(ApiFake([]))),
+      Layer.provideMerge(ApiFake([])),
+    ),
   ).pipe(Layer.provideMerge(TestHost.layer()));
+};
 
 const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
+const title = HtmlLocator.label("Title");
+const List = OwnCompetitions.pipe(Component.provide([manageLayer]));
 
 const fillIn = Effect.fnUntraced(function* () {
-  const play = yield* HtmlPlay.make(ManageCompetitionsPage, {});
-  yield* play.click(button("New competition"));
-  yield* play.type(HtmlLocator.label("Title"), " Example race ");
+  const play = yield* HtmlPlay.make(NewCompetitionPage, {});
+  yield* play.type(title, " Example race ");
   yield* play.click(button("Attack"));
   yield* play.click(button("Strength"));
   yield* play.click(button("Attack"));
@@ -102,9 +132,11 @@ layer(
     created,
   ),
 )("making a competition", (it) => {
-  it.effect("sends what was filled in and goes to its page", () =>
+  it.effect("shows what the clan will see, sends it and goes to its page", () =>
     Effect.gen(function* () {
       const play = yield* fillIn();
+      yield* play.expect(Locator.text("What your clan will see")).toExist();
+      yield* play.expect(Locator.text("Example race")).toExist();
       yield* play.click(button("Create"));
       const [[path, body] = []] = created;
       assert.strictEqual(path, `POST ${LIST}`);
@@ -126,8 +158,7 @@ layer(siteWith({ [`GET ${LIST}`]: own }, unsent))(
   (it) => {
     it.effect("isn't sent", () =>
       Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(ManageCompetitionsPage, {});
-        yield* play.click(button("New competition"));
+        const play = yield* HtmlPlay.make(NewCompetitionPage, {});
         yield* play.expect(Locator.text("Give it a title.")).toBeAbsent();
         yield* play.click(button("Create"));
         yield* play.expect(Locator.text("Give it a title.")).toExist();
@@ -147,11 +178,41 @@ layer(siteWith({ [`GET ${LIST}`]: own, [`POST ${LIST}`]: refusal }))(
         const play = yield* fillIn();
         yield* play.click(button("Create"));
         yield* play.expect(Locator.text(refusal.message)).toExist();
-        yield* play.expect(button("Create")).toExist();
+        yield* play.expect(title).toHaveValue(" Example race ");
+        yield* play.expect(button("Create")).toBeDisabled(false);
       }),
     );
   },
 );
+
+const PAUSED = "No new competitions right now";
+const newLink = HtmlLocator.role("link", { name: "New competition" });
+
+for (const [name, answer, reason] of [
+  ["while the checks are off", { ...own, isPaused: true }, PAUSED],
+  ["when three are open", full, /^A clan can have 3 planned or running/],
+] as const) {
+  layer(siteWith({ [`GET ${LIST}`]: answer }), { buildPerTest: true })(
+    name,
+    (it) => {
+      it.effect("the list says why there can't be another one", () =>
+        Effect.gen(function* () {
+          const play = yield* HtmlPlay.make(List, {});
+          yield* play.expect(Locator.text(reason)).toExist();
+          yield* play.expect(newLink).toBeAbsent();
+        }),
+      );
+
+      it.effect("nothing can be made", () =>
+        Effect.gen(function* () {
+          const play = yield* fillIn();
+          yield* play.expect(Locator.text(reason)).toExist();
+          yield* play.expect(button("Create")).toBeDisabled();
+        }),
+      );
+    },
+  );
+}
 
 layer(siteWith({ [`GET ${LIST}`]: null, [`GET ${ONE}`]: null }), {
   buildPerTest: true,
@@ -162,9 +223,9 @@ layer(siteWith({ [`GET ${LIST}`]: null, [`GET ${ONE}`]: null }), {
 
   it.effect("can't make a competition", () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ManageCompetitionsPage, {});
+      const play = yield* HtmlPlay.make(NewCompetitionPage, {});
       yield* play.expect(reason).toExist();
-      yield* play.expect(button("New competition")).toBeAbsent();
+      yield* play.expect(button("Create")).toBeAbsent();
     }),
   );
 
@@ -172,7 +233,7 @@ layer(siteWith({ [`GET ${LIST}`]: null, [`GET ${ONE}`]: null }), {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ManageCompetitionPage, props);
       yield* play.expect(reason).toExist();
-      yield* play.expect(button(/Change|Delete|Take out/)).toBeAbsent();
+      yield* play.expect(button(/Save|Delete|Take out/)).toBeAbsent();
     }),
   );
 });
@@ -184,11 +245,14 @@ layer(siteWith({ [`GET ${ONE}`]: ownOne }, changed))(
     it.effect("can take someone out, put them back, and delete it", () =>
       Effect.gen(function* () {
         const play = yield* HtmlPlay.make(ManageCompetitionPage, props);
+        yield* play.expect(Locator.text("Was Ex Before")).toHaveCount(1);
         yield* play.click(button("Take out Ex Hiscores"));
         yield* play.click(button("Put back Ex Gone"));
-        yield* play.click(button("Delete"));
+        yield* play.click(button("Delete Example race"));
         yield* play.expect(Locator.text("Delete Example race?")).toExist();
-        yield* play.submit(Locator.tag("form"));
+        yield* play.expect(Locator.text(/^It's gone for good then/)).toExist();
+        assert.lengthOf(changed, 2);
+        yield* play.click(button("Delete for good"));
         const username = "Example";
         assert.deepStrictEqual(changed, [
           [
@@ -213,12 +277,17 @@ layer(
     renamed,
   ),
 )("a competition that started", (it) => {
-  it.effect("can't change what counts", () =>
+  it.effect("can't change what counts, only its title and end", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(ManageCompetitionPage, props);
-      yield* play.click(button("Change"));
       yield* play.expect(button("Attack")).toBeAbsent();
-      yield* play.expect(button("Later")).toBeAbsent();
+      yield* play.expect(HtmlLocator.label("Starts")).toBeAbsent();
+      yield* play.type(title, "Another race");
+      yield* play.click(button("Save"));
+      const [[path, body] = []] = renamed;
+      assert.strictEqual(path, `POST ${ONE}`);
+      assert.deepInclude(body, { title: "Another race" });
+      yield* play.expect(button("Saved")).toBeDisabled();
     }),
   );
 });
@@ -230,8 +299,8 @@ layer(siteWith({ [`GET ${ONE}`]: { ...ownOne, competition: over } }))(
     it.effect("can't be changed, only deleted", () =>
       Effect.gen(function* () {
         const play = yield* HtmlPlay.make(ManageCompetitionPage, props);
-        yield* play.expect(button("Change")).toBeAbsent();
-        yield* play.expect(button("Delete")).toExist();
+        yield* play.expect(title).toBeAbsent();
+        yield* play.expect(button("Delete Example race")).toExist();
       }),
     );
   },

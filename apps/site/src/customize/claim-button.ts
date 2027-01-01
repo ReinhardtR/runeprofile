@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 
 import { ClanManagement } from "@runeprofile/contract/site/customize";
 import { buttonClass, linkClass } from "@runeprofile/ui/button";
+import { Note } from "@runeprofile/ui/note";
 
 import { DISCORD_INVITE_URL, newTab } from "../components/external-links.ts";
 import { ClaimClan } from "./change-clan.ts";
@@ -26,6 +27,13 @@ const AskOnDiscord = (h: H) =>
     .attrs({ href: DISCORD_INVITE_URL, ...newTab })
     .class(linkClass)
     .children("Ask on our Discord");
+
+/** Whether there is anything to say about who the clan belongs to. */
+export const hasClaimNews = (management: ClanManagement) =>
+  management.isNameInUse ||
+  management.isBlocked ||
+  management.canClaim ||
+  management.claim !== null;
 
 /** For who owns the clan in the game: how it becomes theirs here. */
 export const ClaimButton = Html.component({
@@ -62,7 +70,7 @@ export const ClaimButton = Html.component({
   },
   view: (h) => {
     const { clanName, management } = h.props;
-    const { canClaim, claim, isBlocked, renamedFrom } = management;
+    const { canClaim, claim, isBlocked, isNameInUse, renamedFrom } = management;
     const running = runningIn(h.reads.session);
     const failure = failureOf(h.reads.session, "ClaimClan");
     const Text = h.p.class("text-muted-foreground");
@@ -73,7 +81,15 @@ export const ClaimButton = Html.component({
           AskOnDiscord(h),
           " if you think that's wrong.",
         ),
+      isNameInUse &&
+        Note(h, {
+          variant: "warning",
+          title: "Another clan here has your new name",
+          children:
+            "Your clan got a name in the game that another clan on RuneProfile still has. We look at who it belongs to. Until then your clan keeps its page, staff, members and competitions here, under its old name.",
+        }),
       claim === "pending" &&
+        !isNameInUse &&
         Text.children(
           `Claim sent in. We check that you own ${clanName}, because we couldn't tell from the profiles of your members.`,
         ),

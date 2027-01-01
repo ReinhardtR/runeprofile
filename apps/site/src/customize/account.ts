@@ -20,7 +20,8 @@ import {
 
 const LogOutMessage = UiSchema.TaggedEnum({ Clicked: {} });
 
-const LogOut = Html.component({
+/** In the size and color of the text around it. */
+export const LogOut = Html.component({
   name: "LogOut",
   model: Schema.Null,
   message: LogOutMessage,
@@ -37,9 +38,7 @@ const LogOut = Html.component({
       .attr("type", "button")
       .disabled(runningIn(h.reads.session) !== undefined)
       .on("click", LogOutMessage.Clicked())
-      .class(
-        "-my-1 shrink-0 py-2 text-xs text-muted-foreground underline-offset-4 hover:underline",
-      )
+      .class("-my-1 shrink-0 py-2 underline-offset-4 hover:underline")
       .children("Log out"),
 });
 
@@ -52,7 +51,7 @@ export const AccountTitle = <M, C extends View.Children<M>>(
     .class("flex items-start justify-between gap-x-4")
     .children(
       h.h1.class("text-heading").children("Customize ", page),
-      LogOut(h, {}),
+      h.div.class("text-xs text-muted-foreground").children(LogOut(h, {})),
     );
 
 export const PageLink = <M>(

@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -15,6 +15,7 @@ import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { GetClanMembers } from "../clan/queries.ts";
 import { SetClanStaff } from "./change-clan.ts";
+import { MemberName, type MembersByName, byName } from "./member-name.ts";
 import {
   CustomizeSession,
   SessionMessage,
@@ -39,27 +40,28 @@ const Staff = (
   options: {
     readonly member: typeof ClanStaffMember.Type;
     readonly isYou: boolean;
+    readonly members: MembersByName;
     /** Left out for who can't. */
     readonly onRemove: typeof Message.Type | undefined;
     readonly isBusy: boolean;
   },
 ) => {
-  const { member, isYou, onRemove, isBusy } = options;
+  const { member, members, isYou, onRemove, isBusy } = options;
   const { username, isInClan } = member;
   const notes = [isYou && "you", !isInClan && "left the clan"].filter(
     (note) => note !== false,
   );
   return h.li
-    .class("flex h-row items-center justify-between gap-2 pr-2 pl-4")
+    .class("flex min-h-row items-center justify-between gap-2 py-1.5 pr-2 pl-4")
     .children(
-      h.span
-        .class("truncate")
+      h.div
+        .class("flex min-w-0 flex-wrap items-center gap-x-2")
         .children(
-          username,
+          MemberName(h, { username, members, in: "staff" }),
           notes.length > 0 &&
             h.span
               .class("text-muted-foreground")
-              .children(` (${notes.join(", ")})`),
+              .children(`(${notes.join(", ")})`),
         ),
       onRemove &&
         h.button
@@ -82,6 +84,8 @@ export const ClanStaff = Html.component({
     clanName: Schema.String,
     role: ClanRole,
     staff: Schema.Array(ClanStaffMember),
+    /** It stays when it isn't, or it wouldn't hear that it went well. */
+    isOpen: Schema.Boolean,
   }),
   model: Schema.Struct({ isPicking: Schema.Boolean, search: Schema.String }),
   message: Message,
@@ -89,8 +93,8 @@ export const ClanStaff = Html.component({
   queries: {
     members: {
       query: GetClanMembers,
-      args: ({ props, model }) =>
-        model.isPicking ? { params: { name: props.clanName } } : undefined,
+      args: ({ props }) =>
+        props.isOpen ? { params: { name: props.clanName } } : undefined,
     },
   },
   restore: false,
@@ -126,8 +130,11 @@ export const ClanStaff = Html.component({
       ),
   },
   view: (h, { isPicking, search }) => {
-    const { username, clanName, role, staff } = h.props;
+    const { username, clanName, role, staff, isOpen } = h.props;
+    if (!isOpen) return h.div;
     const isOwner = role === "owner";
+    const known = Option.getOrUndefined(AsyncResult.value(h.queries.members));
+    const members = byName(known?.members);
     const isBusy = runningIn(h.reads.session) !== undefined;
     const failure = failureOf(h.reads.session, "SetStaff");
 
@@ -208,6 +215,7 @@ export const ClanStaff = Html.component({
           staff.map((member) =>
             Staff(h, {
               member,
+              members,
               isYou: member.username === username,
               onRemove: isOwner
                 ? Message.Changed({ member: member.username, isStaff: false })
