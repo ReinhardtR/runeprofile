@@ -20,11 +20,13 @@ export const ownedClan = {
     canClaim: false,
     renamedFrom: null,
     claim: null,
+    isNameInUse: false,
     staff: [{ username: "Ex Iron", isInClan: true }],
   },
   patreon: { tier: "clan", otherProfiles: [] },
   status: "approved" as const,
   page: { logo: null, banner: null, links: {} },
+  waiting: null,
 } satisfies ClanCustomization;
 
 /** Before anyone claimed the clan. */

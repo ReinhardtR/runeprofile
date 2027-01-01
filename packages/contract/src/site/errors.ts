@@ -250,6 +250,16 @@ export class CompetitionOver extends Schema.TaggedError<CompetitionOver>()(
   { httpApiStatus: 409 },
 ) {}
 
+export class CompetitionsPaused extends Schema.TaggedError<CompetitionsPaused>()(
+  "CompetitionsPaused",
+  {
+    message: message(
+      "We can't check the hiscores right now, so no competition can start. Please try again later.",
+    ),
+  },
+  { httpApiStatus: 409 },
+) {}
+
 export class TooManyCompetitions extends Schema.TaggedError<TooManyCompetitions>()(
   "TooManyCompetitions",
   {

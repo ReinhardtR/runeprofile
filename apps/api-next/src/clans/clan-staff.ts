@@ -73,6 +73,7 @@ export class ClanStaff extends Context.Service<
             onNone: () => null,
             onSome: ({ status }) => status,
           }),
+          isNameInUse: false,
           staff:
             role === null || clanId === null
               ? []

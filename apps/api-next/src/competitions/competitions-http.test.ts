@@ -1,8 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 
+import { insert } from "@runeprofile/database/testing";
+
 import { Api, codeOf, logIn, newBrowser } from "../testing/browser.ts";
 import {
+  inHours,
   insertCompetition,
   insertCompetitor,
 } from "../testing/competitions.ts";
@@ -59,7 +62,7 @@ describe("managing competitions", () => {
         assert.deepInclude(body, { username, removed: ["Carol"] });
         assert.deepInclude(body.competition, { clanName: "The Pax", total: 2 });
 
-        yield* bob.post(`${own}/cancel`, { username });
+        yield* bob.post(`${own}/delete`, { username });
         const list = yield* bob.get(path);
         assert.deepInclude(list.body, { username, open: [], ended: [] });
         assert.isNull((yield* bob.get(own)).body);
@@ -80,7 +83,7 @@ describe("managing competitions", () => {
             [
               ["/customize/competitions", plan()],
               [own, plan()],
-              [`${own}/cancel`, {}],
+              [`${own}/delete`, {}],
               [`${own}/players`, { player: "Carol", isRemoved: true }],
             ] as const,
             ([path, body]) =>
@@ -117,6 +120,51 @@ describe("managing competitions", () => {
             assert.deepStrictEqual([status, body], [200, null]);
           }
         }
+      }),
+    ),
+  );
+
+  it.live("tells only staff who changed their name since they came in", () =>
+    withClan(
+      Effect.fnUntraced(function* (clanId) {
+        const id = yield* insertCompetition(clanId);
+        for (const name of ["Alice", "Bob", "Carol"]) {
+          yield* insertCompetitor(id, name, [[1], [5]]);
+        }
+        for (const [hours, name, oldName, newName] of [
+          [-30, "Alice", "Long ago", "Alice"],
+          [-20, "Carol", "Dora", "Between"],
+          [-10, "Carol", "Between", "Carol"],
+          [-20, "Bob", "Bob", "Away"],
+          [-10, "Bob", "Away", "Bob"],
+        ] as const) {
+          yield* insert("name_changes", {
+            accountId: accountIdOf(name),
+            oldName,
+            newName,
+            changedAt: yield* inHours(hours),
+          });
+        }
+        const bob = yield* logIn("Bob");
+        const own = yield* bob.get(`/customize/competitions/${id}`);
+        assert.deepStrictEqual(
+          own.body.competition.players.map(
+            (player: { username: string; formerName: string | null }) => [
+              player.username,
+              player.formerName,
+            ],
+          ),
+          [
+            ["Alice", null],
+            ["Bob", null],
+            ["Carol", "Dora"],
+          ],
+        );
+        const api = yield* Api;
+        const { body } = yield* api.send(`/competitions/${id}?limit=50`);
+        assert.lengthOf(body.players, 3);
+        assert.notInclude(JSON.stringify(body), "former");
+        assert.notInclude(JSON.stringify(body), "Dora");
       }),
     ),
   );

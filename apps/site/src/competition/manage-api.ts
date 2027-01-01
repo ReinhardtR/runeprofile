@@ -95,7 +95,7 @@ export class ChangeCompetition extends UiHttpApi.CommandService<ChangeCompetitio
 
 export class DeleteCompetition extends UiHttpApi.CommandService<DeleteCompetition>()(
   "DeleteCompetition",
-  { ...ofStaff, endpoint: "cancel", invalidates },
+  { ...ofStaff, endpoint: "delete", invalidates },
 ) {}
 
 /** Takes someone out of a competition, or puts them back. */

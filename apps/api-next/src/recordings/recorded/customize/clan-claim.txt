@@ -13,6 +13,7 @@ vary: Origin
     "canClaim": false
     "claim": "pending"
     "isBlocked": false
+    "isNameInUse": false
     "renamedFrom": null
     "role": null
     "staff": []
@@ -22,6 +23,7 @@ vary: Origin
   "sharedBy": null
   "status": null
   "username": "Alice"
+  "waiting": null
 }
 
 + clan_claims <id of alice> 2 {"created_at": "2026-01-15T12:00:00", "status": "pending"}

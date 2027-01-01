@@ -61,7 +61,7 @@ const change = Effect.fnUntraced(function* (
   return yield* editor.change(accountIdOf(name), id, yield* planOf(plan));
 });
 const cancel = (name: string, id: number) =>
-  CompetitionEditor.use((editor) => editor.cancel(accountIdOf(name), id));
+  CompetitionEditor.use((editor) => editor.remove(accountIdOf(name), id));
 const setPlayer = (
   name: string,
   id: number,

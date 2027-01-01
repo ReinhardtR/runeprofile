@@ -13,6 +13,7 @@ vary: Origin
     "canClaim": false
     "claim": null
     "isBlocked": false
+    "isNameInUse": false
     "renamedFrom": null
     "role": "owner"
     "staff": []
@@ -26,4 +27,5 @@ vary: Origin
   "sharedBy": null
   "status": "approved"
   "username": "Alice"
+  "waiting": null
 }

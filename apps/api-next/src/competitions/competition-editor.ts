@@ -64,7 +64,8 @@ export class CompetitionEditor extends Context.Service<
       | CompetitionOver
       | InvalidCompetition
     >;
-    readonly cancel: (
+    /** For good, also one that is over. */
+    readonly remove: (
       editor: AccountId,
       id: number,
     ) => Effect.Effect<void, NotClanStaff | CompetitionNotFound>;
@@ -79,6 +80,13 @@ export class CompetitionEditor extends Context.Service<
     >;
     /** The names of who was taken out. */
     readonly removed: (id: number) => Effect.Effect<ReadonlyArray<string>>;
+    /**
+     * By their name of now, what players were called when they came in. Only for
+     * staff. Nobody is in it who kept their name.
+     */
+    readonly formerNames: (
+      id: number,
+    ) => Effect.Effect<ReadonlyMap<string, string>>;
   }
 >()("runeprofile/CompetitionEditor") {
   static readonly layer = Layer.effect(
@@ -174,7 +182,7 @@ export class CompetitionEditor extends Context.Service<
         return yield* show(id);
       });
 
-      const cancel = Effect.fn("CompetitionEditor.cancel")(
+      const remove = Effect.fn("CompetitionEditor.remove")(
         (editor: AccountId, id: number) =>
           transaction(
             Effect.gen(function* () {
@@ -220,12 +228,22 @@ export class CompetitionEditor extends Context.Service<
           .sort((a, b) => a.localeCompare(b));
       });
 
+      const formerNames = Effect.fn("CompetitionEditor.formerNames")(function* (
+        id: number,
+      ) {
+        const found = yield* queries.findFormerNames(id);
+        return new Map(
+          found.map(({ username, formerName }) => [username, formerName]),
+        );
+      });
+
       return CompetitionEditor.of({
         create,
         change,
-        cancel,
+        remove,
         setPlayer,
         removed,
+        formerNames,
       });
     }),
   );

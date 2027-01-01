@@ -13,6 +13,7 @@ vary: Origin
     "canClaim": false
     "claim": null
     "isBlocked": false
+    "isNameInUse": false
     "renamedFrom": null
     "role": "owner"
     "staff": []
@@ -26,6 +27,7 @@ vary: Origin
   "sharedBy": null
   "status": "approved"
   "username": "Alice"
+  "waiting": null
 }
 
 ~ clan_looks 1 logo: "10000000-0000-4000-8000-000000000001.png" -> "00000901-0000-4000-8000-000000000000.png"
