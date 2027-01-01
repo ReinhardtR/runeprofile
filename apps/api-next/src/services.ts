@@ -6,6 +6,7 @@ import { Activities } from "./activities/activities.ts";
 import { Bans } from "./bans/bans.ts";
 import { FakeProfiles } from "./bans/fake-profiles.ts";
 import { BossRecords } from "./boss-records/boss-records.ts";
+import { ClanAccess } from "./clans/clan-access.ts";
 import { ClanList } from "./clans/clan-list.ts";
 import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
@@ -61,6 +62,7 @@ export const Services = Layer.mergeAll(
   Clans.layer,
   ClanMoments.layer,
   ClanList.layer,
+  ClanAccess.layer,
   ApiKeys.layer,
   ClanPages.layer,
   ReplaceTokens.layer,

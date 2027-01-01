@@ -13,6 +13,10 @@ import { ModelPerks } from "./perks.ts";
 /** The rank that owns the clan in the game. */
 export { CLAN_OWNER_RANK } from "@runeprofile/runescape/clan-page";
 
+/** What someone may do for their clan. Only the owner picks the staff. */
+export const ClanRole = Schema.Literals(["owner", "staff"]);
+export type ClanRole = typeof ClanRole.Type;
+
 export const ClanRank = Schema.Struct({
   rank: Schema.Finite,
   icon: Schema.Finite,
