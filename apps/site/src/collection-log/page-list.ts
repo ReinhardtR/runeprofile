@@ -113,7 +113,12 @@ export const PageList = <M>(
                   progressClass(progress),
                 )
                 .children(
-                  h.span.class("min-w-0 flex-1 truncate").children(page.name),
+                  h.span
+                    .class(
+                      // "Hard Treasure Trails (Rare)" has to end like that.
+                      "min-w-0 flex-1 @max-xl:py-1 @max-xl:leading-none @xl:truncate",
+                    )
+                    .children(page.name),
                   h.span
                     .class("text-game-lg @xl:hidden")
                     .children(`${progress.obtained}/${progress.total}`),
