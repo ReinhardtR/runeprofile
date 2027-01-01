@@ -13,7 +13,7 @@ import { SelectField } from "@runeprofile/ui/select-field";
 
 import { IconButton } from "../components/icon-button.ts";
 import { Loaded } from "../components/loaded.ts";
-import { select, selectAll } from "../components/selection.ts";
+import { select, selectAll, shownOf } from "../components/selection.ts";
 import { AppRoute, PlayerRoute } from "../routes.ts";
 import { ACTIVITIES_PER_PAGE, SavedActivity } from "./activities-api.ts";
 import { ActivitiesTable, nameOf } from "./activities-table.ts";
@@ -32,7 +32,7 @@ const ALL = "all";
 
 const Dialog = UiSchema.TaggedEnum({
   Edit: { id: Schema.String, isNew: Schema.Boolean, form: ActivityForm },
-  Resend: {},
+  Resend: { activityIds: Schema.Array(Schema.String) },
   Raw: { activity: SavedActivity },
 });
 
@@ -118,7 +118,7 @@ export const ActivitiesList = Html.component({
         return $.evolve({ dialog: null });
     }
   },
-  view: (h, { dialog, selected }) => {
+  view: (h, { dialog, ...model }) => {
     const { accountId, route } = h.props;
     const { params, search } = route;
     const close = { Closed: () => Message.ClosedDialog() };
@@ -156,6 +156,10 @@ export const ActivitiesList = Html.component({
       Loaded(h, h.queries.page, ({ activities, counts }, isLoading) => {
         const total = Array.reduce(counts, 0, (sum, { count }) => sum + count);
         const { page = 1, type } = search;
+        const selected = shownOf(
+          model.selected,
+          activities.map(({ id }) => id),
+        );
         const matching =
           type === undefined
             ? total
@@ -195,7 +199,9 @@ export const ActivitiesList = Html.component({
                       .attr("type", "button")
                       .on(
                         "click",
-                        Message.OpenedDialog({ dialog: Dialog.Resend() }),
+                        Message.OpenedDialog({
+                          dialog: Dialog.Resend({ activityIds: selected }),
+                        }),
                       )
                       .children(`Resend ${selected.length} to Discord`),
                     RemoveActivitiesButton(h, {
@@ -245,7 +251,7 @@ export const ActivitiesList = Html.component({
       dialog?._tag === "Resend" &&
         ResendDialog(h, {
           key: "resend",
-          props: { accountId, activityIds: selected },
+          props: { accountId, activityIds: dialog.activityIds },
           onEmit: close,
         }),
       dialog?._tag === "Raw" &&

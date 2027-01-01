@@ -2,7 +2,8 @@ import { Array, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { select, selectAll } from "../components/selection.ts";
+import { DECISIONS } from "../components/decisions.ts";
+import { select, selectAll, shownOf } from "../components/selection.ts";
 import { ItemId } from "../items/items-api.ts";
 import {
   DismissButton,
@@ -50,11 +51,15 @@ export const DiscrepancyPanel = Html.component({
         return $.emit(Events.Handled({ key: keyOf($.props.discrepancy) }));
     }
   },
-  view: (h, { selected }) => {
+  view: (h, model) => {
     const { discrepancy } = h.props;
     const { accountId, detectedAt, falseActivities, items, username } =
       discrepancy;
     const seen = { accountId, detectedAt, username };
+    const selected = shownOf(
+      model.selected,
+      items.map(({ itemId }) => itemId),
+    );
     const reason = needsALook(discrepancy);
     return h.div.class("flex flex-col gap-4").children(
       h.p
@@ -66,29 +71,32 @@ export const DiscrepancyPanel = Html.component({
           ` The game counts ${discrepancy.inputItemCount} items, and here there are ${discrepancy.storedItemCount}.`,
           !discrepancy.hasAccount && " The profile was deleted since.",
         ),
-      h.div.class("flex flex-wrap items-center gap-2").children(
-        ReconcileButton(h, {
-          key: "reconcile",
-          props: {
-            ...seen,
-            falseActivities,
-            itemCount: items.length,
-            isKnownBug: reason === null,
-          },
-          onEmit: { Done: () => Message.Handled() },
-        }),
-        DismissButton(h, {
-          key: "dismiss",
-          props: seen,
-          onEmit: { Done: () => Message.Handled() },
-        }),
-        Array.isReadonlyArrayNonEmpty(selected) &&
-          RemoveDifferentItemsButton(h, {
-            key: "remove",
-            props: { ...seen, itemIds: selected },
-            onEmit: { Done: () => Message.Removed() },
+      h.div
+        .class("flex flex-wrap items-center gap-2")
+        .attr(DECISIONS, "")
+        .children(
+          ReconcileButton(h, {
+            key: "reconcile",
+            props: {
+              ...seen,
+              falseActivities,
+              itemCount: items.length,
+              isKnownBug: reason === null,
+            },
+            onEmit: { Done: () => Message.Handled() },
           }),
-      ),
+          DismissButton(h, {
+            key: "dismiss",
+            props: seen,
+            onEmit: { Done: () => Message.Handled() },
+          }),
+          Array.isReadonlyArrayNonEmpty(selected) &&
+            RemoveDifferentItemsButton(h, {
+              key: "remove",
+              props: { ...seen, itemIds: selected },
+              onEmit: { Done: () => Message.Removed() },
+            }),
+        ),
       DifferencesTable(h, {
         items,
         selected,

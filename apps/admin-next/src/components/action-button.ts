@@ -116,7 +116,10 @@ export const actionButton = <P extends object, E, A, R>(options: {
             title: icon && label(h.props),
           })
           .disabled(isBusy || isDisabled?.(h.props) === true)
-          .on("click", Message.Clicked())
+          // The second click of a double click can land on what took its place.
+          .on("click", ({ clickCount }) =>
+            clickCount > 1 ? undefined : Message.Clicked(),
+          )
           .children(icon?.(h).class("size-4") ?? label(h.props)),
         question !== null &&
           ModalForm(h, {

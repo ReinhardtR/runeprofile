@@ -134,7 +134,10 @@ export const pickField = (options: {
     update: {
       Opened: ($) => $.evolve({ isOpen: true }),
       Closed: () => ({ isOpen: false, query: null }),
-      Typed: ($, { query }) => $.evolve({ query }),
+      Typed: ($, { query }) => {
+        const typed = $.evolve({ query });
+        return query === "" ? typed.emit(Events.Picked({ value: "" })) : typed;
+      },
       Picked: ($, message) => $.emit(message),
     },
     view: (h, { isOpen, query }) => {
@@ -143,14 +146,17 @@ export const pickField = (options: {
       const typed = query ?? "";
       const found = isOpen ? find(typed) : [];
       const icon = query === null && picked !== null && Icon(h, picked.value);
+      const text = query ?? picked?.label ?? "";
       return Field(h, {
         props: { invalid: error !== undefined },
         view: (field) =>
           Combobox(h, {
             props: {
               open: isOpen,
-              value: picked?.value ?? null,
-              inputValue: query ?? picked?.label ?? "",
+              // With the list closed, Escape is for the dialog around it. A
+              // combobox that knows of something picked empties itself instead.
+              value: isOpen ? (picked?.value ?? null) : null,
+              inputValue: isOpen ? text : "",
               items: picked === null ? [] : [picked],
               filteredItems: found.slice(0, MOST),
               autoHighlight: true,
@@ -164,9 +170,9 @@ export const pickField = (options: {
                   ? Message.Typed({ query: inputValue })
                   : undefined,
               Picked: ({ value }) =>
-                Message.Picked({
-                  value: typeof value === "string" ? value : "",
-                }),
+                typeof value === "string"
+                  ? Message.Picked({ value })
+                  : undefined,
               Highlighted: () => undefined,
               Settled: () => undefined,
             },
@@ -180,13 +186,15 @@ export const pickField = (options: {
                       h.span
                         .class("absolute inset-y-0 left-3 flex items-center")
                         .children(icon),
-                    combobox.input(
-                      field.control(
-                        h.input
-                          .class(inputClass, icon !== false && "pl-10")
-                          .attrs({ placeholder, autocomplete: "off" }),
-                      ),
-                    ),
+                    combobox
+                      .input(
+                        field.control(
+                          h.input
+                            .class(inputClass, icon !== false && "pl-10")
+                            .attrs({ placeholder, autocomplete: "off" }),
+                        ),
+                      )
+                      .value(text),
                   ),
                 field.error(h.p.class("text-xs text-danger"))?.children(error),
                 combobox.positioner(h.div).children(

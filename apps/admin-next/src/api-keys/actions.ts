@@ -8,7 +8,6 @@ const STILL_WORKS = "can work for 5 more minutes";
 export const ActiveButton = actionButton({
   name: "ActiveButton",
   props: ApiKey,
-  variant: "ghost",
   size: "small",
   label: ({ isActive }) => (isActive ? "Turn off" : "Turn on"),
   fullLabel: ({ isActive, name }) =>
@@ -25,7 +24,6 @@ const otherTier = ({ tier }: ApiKey) =>
 export const TierButton = actionButton({
   name: "TierButton",
   props: ApiKey,
-  variant: "ghost",
   size: "small",
   label: (key) => `Make ${otherTier(key)}`,
   fullLabel: (key) => `Make ${otherTier(key)}: ${key.name}`,

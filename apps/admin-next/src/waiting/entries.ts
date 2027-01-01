@@ -23,6 +23,7 @@ import { itemName } from "../items/item-name.ts";
 import { daysAgo } from "../names/days-ago.ts";
 import type { NameClaim } from "../names/names-api.ts";
 import { ListNameClaims } from "../names/queries.ts";
+import { isPageWaiting, isRefusalWaiting } from "./is-waiting.ts";
 
 type Subject =
   | { readonly queue: "names"; readonly of: NameClaim }
@@ -112,7 +113,7 @@ export const entriesOf = (
       time: of.updatedAt,
     })),
     ...valueOf(found.pages)
-      .filter(({ status }) => status === "pending")
+      .filter(isPageWaiting)
       .map((of) => ({
         queue: "clan-pages" as const,
         of,
@@ -125,7 +126,7 @@ export const entriesOf = (
         time: of.updatedAt,
       })),
     ...valueOf(found.refused)
-      .filter(({ isAllowed }) => !isAllowed)
+      .filter(isRefusalWaiting)
       .map((of) => ({
         queue: "refused" as const,
         of,

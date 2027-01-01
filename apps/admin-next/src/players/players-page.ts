@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Array, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -11,12 +11,13 @@ import { TabLinks } from "@runeprofile/ui/tabs";
 
 import { knownAs } from "../accounts/known-as.ts";
 import { BanRow } from "../bans/ban-row.ts";
+import { LetInRow } from "../bans/let-in-row.ts";
 import { ListBans, ListRefusedProfiles } from "../bans/queries.ts";
-import { RefusedRow } from "../bans/refused-row.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
 import { SentPageBox } from "../clan-pages/sent-page-view.ts";
 import { Loaded } from "../components/loaded.ts";
 import { AppRoute } from "../routes.ts";
+import { isPageWaiting, isRefusalWaiting } from "../waiting/is-waiting.ts";
 
 const Message = UiSchema.TaggedEnum({ UpdatedSearch: { q: Schema.String } });
 
@@ -28,10 +29,10 @@ const TABS = [
     hint: "The API refuses these players, and their profile is off the site. Ban someone on their own page.",
   },
   {
-    tab: "refused",
-    label: "Refused",
-    find: "Find a refused player",
-    hint: "New profiles with data that the real game can't produce. They get their profile once they sync normal data. Whoever keeps trying for a week with a name the hiscores don't know gets banned.",
+    tab: "let-in",
+    label: "Let in",
+    find: "Find a player you let in",
+    hint: "They were refused before, or banned without a profile. Their next sync makes their profile, whatever is in it, and then they are off this list.",
   },
   {
     tab: "clan-pages",
@@ -72,7 +73,15 @@ export const PlayersPage = Html.component({
     const { q = "", tab: open } = h.props.route.search;
     const { find, hint } = TABS.find(({ tab }) => tab === open) ?? TABS[0];
     const { bans, pages, refused } = h.queries;
-    const counts = [countOf(bans), countOf(refused), countOf(pages)];
+    const letIn = AsyncResult.map(
+      refused,
+      Array.filter(Predicate.not(isRefusalWaiting)),
+    );
+    const decidedPages = AsyncResult.map(
+      pages,
+      Array.filter(Predicate.not(isPageWaiting)),
+    );
+    const counts = [countOf(bans), countOf(letIn), countOf(decidedPages)];
     const term = q.trim().toLowerCase();
     const matches = (...texts: ReadonlyArray<string | null>) =>
       texts.some((text) => text?.toLowerCase().includes(term));
@@ -111,17 +120,17 @@ export const PlayersPage = Html.component({
             ? nobody
             : h.ul.key("bans").children(shown.map((ban) => BanRow(h, ban)));
         }),
-      open === "refused" &&
-        Loaded(h, refused, (refused) => {
-          const shown = refused.filter(({ username }) => matches(username));
+      open === "let-in" &&
+        Loaded(h, letIn, (letIn) => {
+          const shown = letIn.filter(({ username }) => matches(username));
           return shown.length === 0
             ? nobody
             : h.ul
-                .key("refused")
-                .children(shown.map((profile) => RefusedRow(h, profile)));
+                .key("let in")
+                .children(shown.map((profile) => LetInRow(h, profile)));
         }),
       open === "clan-pages" &&
-        Loaded(h, pages, (pages) => {
+        Loaded(h, decidedPages, (pages) => {
           const shown = pages.filter((page) =>
             matches(page.clanName, knownAs(page)),
           );

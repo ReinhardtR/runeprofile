@@ -5,7 +5,7 @@ import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator, type Play } from "effect/ui/testing";
 
 import { account, refusedProfile } from "../testing/example-answers.ts";
-import { json, withApp } from "../testing/with-app.ts";
+import { json, later, withApp } from "../testing/with-app.ts";
 
 const { role } = HtmlLocator;
 const field = role("combobox", {
@@ -50,14 +50,17 @@ describe("search", () => {
   );
 
   it.effect("finds clans, pages and who has no profile too", () =>
-    searching("ban", ({ play, url }) =>
-      Effect.gen(function* () {
-        yield* play.expect(option(/^Ex Banned/)).toExist();
-        yield* play.expect(option(/^The Pax/)).toExist();
-        yield* play.click(option("Banned players"));
-        yield* soon;
-        assert.strictEqual(url(), "/players");
-      }),
+    searching(
+      "ban",
+      ({ play, url }) =>
+        Effect.gen(function* () {
+          yield* play.expect(option(/^Ex Banned/)).toExist();
+          yield* play.expect(option(/^The Ban/)).toExist();
+          yield* play.click(option("Banned players"));
+          yield* soon;
+          assert.strictEqual(url(), "/players");
+        }),
+      { "/clans/search": json([{ name: "The Ban", memberCount: 5 }]) },
     ),
   );
 
@@ -115,6 +118,109 @@ describe("search", () => {
           })),
         ),
       },
+    ),
+  );
+
+  /** Each takes a second, so that the last answer is still on the screen. */
+  const slowly = {
+    "/accounts/search": (body: unknown) => {
+      const term = `${Reflect.get(Object(body), "term")}`;
+      const names = ["Ex 1", "Ex 2", "Ex I", "Ex Iron", "Ex Ironman"];
+      // No more than two of them fit in an answer.
+      const found = names
+        .filter((name) => name.toLowerCase().includes(term))
+        .slice(0, 2);
+      return later(
+        1,
+        found.map((name) => account(name)),
+      );
+    },
+  };
+  const late = Effect.repeat(soon, { times: 2 });
+
+  it.effect("only shows who fits what is typed by now", () =>
+    searching(
+      "ex",
+      ({ play }) =>
+        Effect.gen(function* () {
+          yield* late;
+          yield* play.expect(option(/Ex 1The Pax$/)).toExist();
+          yield* play.type(field, "ex 2");
+          yield* play.expect(option(/Ex 1The Pax$/)).toBeAbsent();
+          yield* play.expect(option(/Ex 2The Pax$/)).toExist();
+          yield* play.type(field, "ex iron");
+          yield* play.expect(role("option")).toHaveCount(0);
+          yield* play.expect(Locator.text("Searching…")).toExist();
+          yield* late;
+          yield* play.expect(role("option")).toHaveCount(2);
+        }),
+      slowly,
+    ),
+  );
+
+  it.effect("waits for the answer when Enter comes first", () =>
+    searching(
+      "ex",
+      ({ play, url }) =>
+        Effect.gen(function* () {
+          yield* late;
+          yield* play.type(field, "ex i");
+          yield* late;
+          yield* play.expect(option(/Ex IronThe Pax$/)).toExist();
+          yield* play.expect(option(/Ex 1The Pax$/)).toBeAbsent();
+          yield* play.type(field, "ex iron");
+          yield* play.press("Enter");
+          yield* soon;
+          assert.strictEqual(url(), "/icons");
+          yield* late;
+          yield* play.expect(role("dialog")).toBeAbsent();
+          assert.strictEqual(url(), "/player/Ex%20Iron");
+        }),
+      slowly,
+    ),
+  );
+
+  it.effect("forgets Enter when the text changes, or the answer fails", () =>
+    searching(
+      "ex",
+      ({ answers, play, url }) =>
+        Effect.gen(function* () {
+          yield* play.type(field, "ex i");
+          yield* play.press("Enter");
+          yield* play.type(field, "ex iron");
+          yield* late;
+          yield* play.expect(option(/Ex IronThe Pax$/)).toExist();
+          assert.strictEqual(url(), "/icons");
+
+          answers.set("/accounts/search", "broken");
+          yield* play.type(field, "ex 2");
+          yield* play.press("Enter");
+          yield* late;
+          yield* play.expect(role("alert")).toExist();
+          answers.set("/accounts/search", json([account("Ex 2")]));
+          yield* play.type(field, "ex 2 ");
+          yield* play.type(field, "ex 2");
+          yield* late;
+          yield* play.expect(role("dialog")).toExist();
+          assert.strictEqual(url(), "/icons");
+        }),
+      slowly,
+    ),
+  );
+
+  it.effect("goes at once to who was picked with the arrow keys", () =>
+    searching(
+      "ex",
+      ({ play, url }) =>
+        Effect.gen(function* () {
+          yield* late;
+          yield* play.type(field, "ex ");
+          yield* play.press("ArrowDown");
+          yield* play.press("Enter");
+          yield* play.expect(role("dialog")).toBeAbsent();
+          assert.strictEqual(url(), "/player/Ex%202");
+        }),
+      slowly,
     ),
   );
 

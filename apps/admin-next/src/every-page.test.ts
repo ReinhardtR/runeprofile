@@ -20,8 +20,8 @@ const PAGES: ReadonlyArray<readonly [url: string, text: string | RegExp]> = [
   ["/player/Example?tab=double", "Delete 1 activity"],
   ["/player/Example?tab=clan", "See the members"],
   ["/players", /^Banned automatically/],
-  ["/players?tab=refused", /^Tried on 2 days/],
-  ["/players?tab=clan-pages", "Waits for you"],
+  ["/players?tab=let-in", /^They were refused before/],
+  ["/players?tab=clan-pages", /^What clan supporters put/],
   ["/clan/The%20Pax", "Owner"],
   ["/api-keys", "Example app"],
   ["/discord-preview?tab=presets", "One of each kind"],
@@ -33,6 +33,10 @@ for (const [url, text] of PAGES) {
     withApp({ url }, (admin) =>
       Effect.gen(function* () {
         yield* admin.play.expect(Locator.text(text)).toExist();
+        assert.match(
+          admin.play.root.head().title ?? "",
+          /^.+ · RuneProfile admin$/,
+        );
         assert.deepStrictEqual(admin.done(), []);
       }),
     ),

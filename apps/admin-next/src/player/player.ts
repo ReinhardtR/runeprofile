@@ -33,6 +33,7 @@ import { ListItems } from "../items/queries.ts";
 import { ModelOfPlayer } from "../models/model-of-player.ts";
 import { NameDecision } from "../names/name-decision.ts";
 import { AppRoute, PlayerRoute } from "../routes.ts";
+import { isPageWaiting } from "../waiting/is-waiting.ts";
 import { PlayerBan } from "./player-ban.ts";
 import { PlayerClan } from "./player-clan.ts";
 import { PlayerHistory } from "./player-history.ts";
@@ -155,7 +156,7 @@ export const Player = Html.component({
       {
         tab: "clan",
         label: "Clan",
-        todo: page?.status === "pending" ? "1" : undefined,
+        todo: page !== undefined && isPageWaiting(page) ? "1" : undefined,
       },
       { tab: "model", label: "Model" },
     ] as const;
@@ -198,14 +199,16 @@ export const Player = Html.component({
             ),
             account.bannedName !== null &&
               PlayerBan(h, { account, ban }).key("ban"),
-            AccountActions(h, {
-              key: "actions",
-              props: { account },
-              onEmit: {
-                Renamed: ({ username }) => Message.Renamed({ username }),
-              },
-            }),
-            PlayerHistory(h, { account, ban }),
+            // The API refuses their syncs, and nobody finds their profile.
+            account.bannedName === null &&
+              AccountActions(h, {
+                key: "actions",
+                props: { account },
+                onEmit: {
+                  Renamed: ({ username }) => Message.Renamed({ username }),
+                },
+              }),
+            PlayerHistory(h, account),
             PlayerLook(h, account),
             BanOrDelete(h, { key: "ban-or-delete", props: { account } }),
           ),

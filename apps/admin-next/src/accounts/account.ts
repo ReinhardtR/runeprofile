@@ -58,3 +58,18 @@ const LONGEST_NAME = 12;
 /** Or else a search is for a name. */
 export const isPartOfId = (term: string): boolean =>
   term.length > LONGEST_NAME && !isPlaceholderUsername(term);
+
+/**
+ * As the database finds them. The answer to an earlier text stays until the
+ * next one is there, and can have others.
+ */
+export const isFoundBy = (
+  typed: string,
+  { bannedName, id, username }: Pick<Account, "bannedName" | "id" | "username">,
+): boolean => {
+  const term = typed.trim();
+  if (isPartOfId(term)) return id.startsWith(term);
+  return [username, bannedName].some((name) =>
+    name?.toLowerCase().includes(term.toLowerCase()),
+  );
+};

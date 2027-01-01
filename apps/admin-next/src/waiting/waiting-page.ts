@@ -1,7 +1,7 @@
-import { DateTime, Effect, Schema, Struct } from "effect";
+import { DateTime, Effect, Predicate, Schema, Struct } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlCommand } from "effect/ui/html";
 
 import { linkClass } from "@runeprofile/ui/button";
 import { CheckIcon, SearchIcon } from "@runeprofile/ui/icons";
@@ -12,6 +12,7 @@ import { TabLinks } from "@runeprofile/ui/tabs";
 import type { Failure } from "../api/api-error.ts";
 import type { Ban } from "../bans/bans-api.ts";
 import { ListBans } from "../bans/queries.ts";
+import { DECISIONS } from "../components/decisions.ts";
 import { problemOf } from "../components/loaded.ts";
 import { TryAgain } from "../components/try-again.ts";
 import {
@@ -34,7 +35,7 @@ import { QUEUES } from "./queues.ts";
 const Message = UiSchema.TaggedEnum({
   ChangedList: {},
   ChangedEntries: {},
-  Opened: { id: Schema.String, place: Schema.Int },
+  Opened: { id: Schema.String, place: Schema.Int, isClick: Schema.Boolean },
   EnteredOpen: {},
   LeftOpen: {},
   HandledItems: { key: Schema.String },
@@ -43,14 +44,28 @@ const Message = UiSchema.TaggedEnum({
 const Events = UiSchema.TaggedEnum({ HandledItems: { key: Schema.String } });
 
 const OPEN = "open-entry";
+const OpenEntry = Html.ref("OpenEntry", "section");
+
+/** On a narrow screen it is below the whole list. On others it never moves. */
+const showOpen = HtmlCommand.ScrollIntoView.make({ ref: OpenEntry }).pipe(
+  Command.asNoop,
+);
 
 /** Between the list and what can be done, without the mouse. */
 const FocusOn = Command.make(
   "FocusOn",
-  { args: { selector: Schema.String } },
-  ({ selector }) =>
+  {
+    args: {
+      /** The first one that is there. */
+      selectors: Schema.Array(Schema.String),
+    },
+  },
+  ({ selectors }) =>
     Effect.sync(() => {
-      document.querySelector<HTMLElement>(selector)?.focus();
+      selectors
+        .map((selector) => document.querySelector<HTMLElement>(selector))
+        .find(Predicate.isNotNull)
+        ?.focus();
       return Component.noop;
     }),
 );
@@ -198,9 +213,10 @@ export const WaitingPage = Html.component({
   update: {
     ChangedList: ($) => $.set(keepOpen($, { ...$.model, place: 0 })),
     ChangedEntries: ($) => $.set(keepOpen($, $.model)),
-    Opened: ($, { id, place }) => {
+    Opened: ($, { id, isClick, place }) => {
       const { route } = $.props;
-      const opened = $.set({ openId: id, place });
+      const set = $.set({ openId: id, place });
+      const opened = isClick ? set.run(showOpen) : set;
       return route.search.open === id
         ? opened
         : opened.run(
@@ -212,11 +228,13 @@ export const WaitingPage = Html.component({
     EnteredOpen: ($) =>
       $.run(
         FocusOn.make({
-          selector: `#${OPEN} :is(button, input):not(:disabled)`,
+          selectors: [`[${DECISIONS}] button`, ":is(button, input)"].map(
+            (control) => `#${OPEN} ${control}:not(:disabled)`,
+          ),
         }),
       ),
     LeftOpen: ($) =>
-      $.run(FocusOn.make({ selector: "[data-row] [aria-current=true]" })),
+      $.run(FocusOn.make({ selectors: ["[data-row] [aria-current=true]"] })),
     HandledItems: ($, message) => $.emit(Events.HandledItems(message)),
   },
   head: () => [Head.title("Waiting")],
@@ -306,7 +324,8 @@ export const WaitingPage = Html.component({
           EntryList(h, {
             entries,
             open,
-            onOpen: (id, place) => Message.Opened({ id, place }),
+            onOpen: (id, place, isClick) =>
+              Message.Opened({ id, place, isClick }),
             onEnter: () => Message.EnteredOpen(),
           }),
           banned > 0 &&
@@ -322,9 +341,10 @@ export const WaitingPage = Html.component({
               ),
         ),
         h.section
+          .ref(OpenEntry)
           .attrs({ id: OPEN, "aria-label": "What is open" })
           .class(
-            "min-w-0 p-6 lg:sticky lg:top-13 lg:max-h-[calc(100dvh-3.25rem)] lg:self-start lg:overflow-y-auto",
+            "min-w-0 scroll-mt-13 p-6 max-lg:min-h-[calc(100dvh-3.25rem)] lg:sticky lg:top-13 lg:max-h-[calc(100dvh-3.25rem)] lg:self-start lg:overflow-y-auto",
           )
           .on("keydown", ({ key }) =>
             key === "Escape" ? Message.LeftOpen() : undefined,

@@ -3,7 +3,6 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Head, Router, UiSchema } from "effect/ui";
 import { Html, HtmlHead } from "effect/ui/html";
 
-import { SearchIcon } from "@runeprofile/ui/icons";
 import { Loading, Nothing } from "@runeprofile/ui/nothing";
 import { ToastList } from "@runeprofile/ui/toast-list";
 
@@ -13,6 +12,7 @@ import { ClanPage } from "./clans/clan-page.ts";
 import { ArrowKeys } from "./components/arrow-keys.ts";
 import { DoubleSearch } from "./duplicates/double-search.ts";
 import { IconsPage } from "./icons/icons-page.ts";
+import { NotFoundPage } from "./layout/not-found-page.ts";
 import { TopBar } from "./layout/top-bar.ts";
 import { PlayerPage } from "./player/player-page.ts";
 import { PlayersPage } from "./players/players-page.ts";
@@ -105,8 +105,7 @@ export const App = Html.component({
                   }),
                 DiscordPreview: (route) =>
                   SimulatorPage(h, { props: { route } }),
-                NotFound: () =>
-                  Nothing(h, "This page doesn't exist", { icon: SearchIcon }),
+                NotFound: () => NotFoundPage(h, {}),
               }),
             ),
         ],
