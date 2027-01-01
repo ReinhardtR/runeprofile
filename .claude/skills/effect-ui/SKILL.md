@@ -165,6 +165,8 @@ h.div.children(story && Story(h, story).key("story"), Title(h).key("title"));
 - `waiting` is only about asking again. A next page has its own state, `loaded.more._tag`, and can be `Failed`.
 - Another period also needs `stepsBack: 0`: what belongs together is set together, with `$.set`.
 - `Router.patchSearch` replaces the address. Back should undo a picked tab: `{ history: "push" }`.
+- Back brings a Model as it was, but not the answer that it waited for, so `isBusy` stays true. A button or
+  a dialog takes `restore: false`, a page `restore: (model) => ({ ...model, isBusy: false })`.
 - A shortcut is silent while someone types or a dialog is open: `whileTyping`, `whileModal`.
 - An event stops at the innermost element that handles it, and parts of the kit handle keys. So Escape
   for a whole part is a shortcut in `subscriptions`, as in `collection-log/log-view.ts`.

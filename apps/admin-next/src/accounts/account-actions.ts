@@ -8,7 +8,7 @@ import { ExternalIcon, PencilIcon, RefreshIcon } from "@runeprofile/ui/icons";
 import { failed, succeeded } from "@runeprofile/ui/toasts";
 
 import { messageOf } from "../api/api-error.ts";
-import { outside } from "../components/profile-link.ts";
+import { outside } from "../components/outside.ts";
 import { Account } from "./account.ts";
 import { EditAccountDialog } from "./edit-account-dialog.ts";
 import { knownAs } from "./known-as.ts";

@@ -11,6 +11,7 @@ import {
   getCombatAchievementTaskPoints,
 } from "@runeprofile/runescape";
 import { GameIcon } from "@runeprofile/ui/game-icon";
+import { plural } from "@runeprofile/ui/numbers";
 import { caTierIcon } from "@runeprofile/ui/sprites";
 
 import { ScrollArea } from "../../components/scroll-area.ts";
@@ -74,7 +75,7 @@ const TaskRow = <M>(
                 TaskDetail(
                   h,
                   "Type",
-                  `${task.type} (+${points} ${points === 1 ? "point" : "points"})`,
+                  `${task.type} (+${plural(points, "point")})`,
                 ),
                 TaskDetail(h, "Description", task.description),
               ),

@@ -48,6 +48,7 @@ export const ActivityDialog = Html.component({
     isBusy: Schema.Boolean,
   }),
   message: Message,
+  restore: false,
   events: Events,
 }).make({
   init: ($) => ({ form: $.props.form, errors: {}, isBusy: false }),

@@ -99,6 +99,7 @@ export const bulkButton = <T, E, R, V = never>(options: {
       hasReport: Schema.Boolean,
     }),
     message: Message,
+    restore: false,
     events: Events,
   }).make({
     init: () => ({

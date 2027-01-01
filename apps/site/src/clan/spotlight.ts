@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 import { Clan } from "@runeprofile/contract/site/clans";
 import { ClanLinks, ClanMoment } from "@runeprofile/domain/clan";
 import { LoaderIcon } from "@runeprofile/ui/icons";
+import { plural } from "@runeprofile/ui/numbers";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { type TipParts, Tips } from "@runeprofile/ui/tips";
 
@@ -259,10 +260,11 @@ const HighlightCell = (
     );
 };
 
+/** As high as a cell, or all that is below moves when those come. */
 const PlaceholderCell = <M>(h: Html.H<M>, index: number) =>
   h.li
     .key(`placeholder-${index}`)
-    .class(CELL, "flex-col gap-y-3")
+    .class(CELL, "h-25.5 flex-col justify-center gap-y-3")
     .children(Skeleton(h).class("h-8 w-28"), Skeleton(h).class("h-5 w-32"));
 
 const Title = <M>(
@@ -288,12 +290,14 @@ const Title = <M>(
         h.div
           .class("min-w-0")
           .children(
-            h[heading].class("text-page text-mark").children(name),
+            h[heading]
+              .class("text-page text-mark [overflow-wrap:anywhere]")
+              .children(name),
             total === undefined
               ? Skeleton(h).class("h-5 w-20")
               : h.p
                   .class("mt-1 text-muted-foreground")
-                  .children(`${total} ${total === 1 ? "member" : "members"}`),
+                  .children(plural(total, "member")),
             branding && BrandingLinks(h, branding.links),
           ),
       )

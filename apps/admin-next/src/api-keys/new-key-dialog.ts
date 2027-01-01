@@ -47,6 +47,7 @@ export const NewKeyDialog = Html.component({
     key: Schema.NullOr(Schema.String),
   }),
   message: Message,
+  restore: false,
   events: Events,
 }).make({
   init: () => ({

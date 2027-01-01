@@ -34,6 +34,7 @@ export const QuantityCell = Html.component({
     isBusy: Schema.Boolean,
   }),
   message: Message,
+  restore: false,
 }).make({
   init: () => ({ draft: null, isBusy: false }),
   update: {

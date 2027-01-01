@@ -84,13 +84,6 @@ export const MoreIcon = <M>(h: Html.H<M>) =>
 export const PlusIcon = <M>(h: Html.H<M>) =>
   outline(h).children(h.path.attrs({ d: "M5 12h14M12 5v14" }));
 
-export const ShieldIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.path.attrs({
-      d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
-    }),
-  );
-
 export const UsersIcon = <M>(h: Html.H<M>) =>
   outline(h).children(
     h.path.attrs({ d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" }),
@@ -121,19 +114,6 @@ export const RefreshIcon = <M>(h: Html.H<M>) =>
     h.path.attrs({ d: "M21 3v5h-5" }),
     h.path.attrs({ d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" }),
     h.path.attrs({ d: "M8 16H3v5" }),
-  );
-
-export const ImageIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.rect.attrs({ width: "18", height: "18", x: "3", y: "3", rx: "2" }),
-    h.circle.attrs({ cx: "9", cy: "9", r: "2" }),
-    h.path.attrs({ d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" }),
-  );
-
-export const BanIcon = <M>(h: Html.H<M>) =>
-  outline(h).children(
-    h.circle.attrs({ cx: "12", cy: "12", r: "10" }),
-    h.path.attrs({ d: "m4.9 4.9 14.2 14.2" }),
   );
 
 export const CubeIcon = <M>(h: Html.H<M>) =>

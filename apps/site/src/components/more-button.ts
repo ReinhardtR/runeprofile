@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { Component, Mount, type Query } from "effect/ui";
+import { Component, Mount, type Query, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { buttonClass } from "@runeprofile/ui/button";
@@ -43,24 +43,32 @@ const HandOverFocus = Mount.make(
 /** Under a list, for as long as there is more of it. */
 export const MoreButton = <M>(
   h: Html.H<M>,
-  options: { readonly more: Query.More<unknown>; readonly onClick: M },
+  options: {
+    readonly more: Query.More<unknown>;
+    readonly onClick: M;
+    readonly label?: string;
+    /** Instead of "Loading...", without words of its own. */
+    readonly spinner?: View.Input<M>;
+  },
 ) => {
-  const { _tag } = options.more;
-  if (_tag === "End") return undefined;
+  const { label = "Show more", more, spinner } = options;
+  if (more._tag === "End") return undefined;
+  // Not `disabled` then: that loses the focus of who pressed it.
+  const isLoading = more._tag === "Loading";
   return h.button
-    // A disabled one loses the focus of who pressed it.
     .attrs({
       type: "button",
-      "aria-disabled": _tag === "Loading" ? "true" : undefined,
+      "aria-disabled": isLoading ? "true" : undefined,
+      "aria-label": isLoading && spinner !== undefined ? label : undefined,
     })
-    .on("click", () => (_tag === "Loading" ? undefined : options.onClick))
+    .on("click", () => (isLoading ? undefined : options.onClick))
     .onMount(HandOverFocus())
     .class(buttonClass(), "w-full aria-disabled:opacity-50")
     .children(
-      _tag === "Loading"
-        ? "Loading..."
-        : _tag === "Failed"
+      isLoading
+        ? (spinner ?? "Loading...")
+        : more._tag === "Failed"
           ? "Couldn't load more. Try again"
-          : "Show more",
+          : label,
     );
 };

@@ -3,8 +3,9 @@ import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
 
+import { shortTimeline } from "@runeprofile/ui/testing/timeline";
+
 import { ActivityFeedCases } from "../profile/activities/activity-feed.cases.ts";
-import { shortTimeline } from "./timeline.ts";
 
 layer(TestHost.layer())("the timeline of a Play", (it) => {
   it.effect("says what someone did, and which answers came", () =>

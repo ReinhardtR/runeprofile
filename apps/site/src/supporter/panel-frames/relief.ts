@@ -6,7 +6,7 @@ const BAR = 7;
 /** The middle of the bar, counted from the edge of the image. */
 export const MID = OUTSET + (BAR - 1) / 2;
 /** How far in from the edge anything is drawn. */
-export const REACH = 24;
+const REACH = 24;
 
 const LIGHT = [-0.46, -0.62, 0.64] as const;
 const OUTLINE = [9, 8, 8] as const;

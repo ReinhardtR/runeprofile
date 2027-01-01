@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import type { Group } from "@runeprofile/contract/site/groups";
 import { linkClass } from "@runeprofile/ui/button";
 import { GameIcon } from "@runeprofile/ui/game-icon";
+import { plural } from "@runeprofile/ui/numbers";
 import { LoadingNote, Skeleton } from "@runeprofile/ui/skeleton";
 import { accountTypeIcon } from "@runeprofile/ui/sprites";
 
@@ -21,7 +22,7 @@ import { AppRoute, GroupRoute } from "../routes.ts";
 import { GroupActivities } from "./group-activities.ts";
 import { GroupLog } from "./group-log.ts";
 import { GroupScene } from "./group-scene.ts";
-import { GetGroup, isGroupName } from "./queries.ts";
+import { GetGroup, GetGroupActivities, isGroupName } from "./queries.ts";
 import { mostCommon } from "./shared-log.ts";
 
 const PAGE_ID = "group";
@@ -68,9 +69,7 @@ const Title = <M>(h: Html.H<M>, { name, members }: Group) => {
     ),
     h.p
       .class("text-muted-foreground")
-      .children(
-        `Group · ${members.length} ${members.length === 1 ? "member" : "members"}`,
-      ),
+      .children(`Group · ${plural(members.length, "member")}`),
   );
 };
 
@@ -127,6 +126,19 @@ export const GroupPage = Html.component({
       query: GetGroup,
       args: ({ props: { route } }) =>
         isGroupName(route.params.name) ? { params: route.params } : undefined,
+    },
+    // `GroupActivities` shows these, but only asks once the group is there.
+    activities: {
+      query: GetGroupActivities,
+      args: ({
+        props: {
+          route: { params, search },
+        },
+      }) =>
+        isGroupName(params.name)
+          ? { params, query: { page: search.activityPage ?? 1 } }
+          : undefined,
+      restore: false,
     },
   },
 })

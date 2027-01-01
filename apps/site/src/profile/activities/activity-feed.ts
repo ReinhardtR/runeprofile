@@ -5,7 +5,6 @@ import { Html } from "effect/ui/html";
 
 import { ActivityType } from "@runeprofile/domain/activity";
 import { listClass } from "@runeprofile/ui/box";
-import { buttonClass } from "@runeprofile/ui/button";
 import { LoaderIcon } from "@runeprofile/ui/icons";
 import { NotLoaded, Nothing } from "@runeprofile/ui/nothing";
 import { Skeleton } from "@runeprofile/ui/skeleton";
@@ -16,6 +15,7 @@ import { FeedPicture } from "../../activities/activity-picture.ts";
 import { Sentence } from "../../activities/phrases.ts";
 import { storyOf } from "../../activities/stories.ts";
 import { itemAtlasQuery } from "../../api/item-atlas.ts";
+import { MoreButton } from "../../components/more-button.ts";
 import { ListActivities } from "../queries.ts";
 import { TypeFilter } from "./type-filter.ts";
 
@@ -70,8 +70,6 @@ export const ActivityFeed = Html.component({
       return sentence ? [{ activity, sentence }] : [];
     });
 
-    const isLoadingMore = loaded?.more._tag === "Loading";
-
     return h.div.class("flex flex-col gap-y-3 p-3 sm:p-4").children(
       h.div.class("flex items-center justify-between").children(
         h.p.class("text-title").children("Activities"),
@@ -123,21 +121,12 @@ export const ActivityFeed = Html.component({
           ),
         ),
       loaded &&
-        loaded.more._tag !== "End" &&
-        h.button
-          .attr("type", "button")
-          .disabled(isLoadingMore)
-          .on("click", Message.RequestedMore())
-          // The icon has no name.
-          .attr("aria-label", isLoadingMore ? "Load more" : undefined)
-          .class(buttonClass())
-          .children(
-            isLoadingMore
-              ? LoaderIcon(h).class("size-4 animate-spin")
-              : loaded.more._tag === "Failed"
-                ? "Couldn't load more. Try again"
-                : "Load more",
-          ),
+        MoreButton(h, {
+          more: loaded.more,
+          onClick: Message.RequestedMore(),
+          label: "Load more",
+          spinner: LoaderIcon(h).class("size-4 animate-spin"),
+        }),
     );
   },
 });
