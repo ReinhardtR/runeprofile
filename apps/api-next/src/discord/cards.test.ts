@@ -4,12 +4,13 @@ import { TestClock } from "effect/testing";
 import { vi } from "vitest";
 
 import { accountTypeOf } from "@runeprofile/domain/account";
+import { decodePng } from "@runeprofile/model-renderer/rasterizer";
 import { COLLECTION_LOG_ITEM_IDS } from "@runeprofile/runescape/collection-log";
 
 import { Bucket } from "../platform/bucket.ts";
 import { itemLabelOf } from "./activity-links.ts";
 import { Cards } from "./cards.ts";
-import { DEFAULT_MODEL } from "./cards/draw.ts";
+import { DEFAULT_MODEL, drawPortrait } from "./cards/draw.ts";
 import type { Topic } from "./topics.ts";
 
 // Drawing needs the WebAssembly of a Worker, so a card is the HTML here.
@@ -139,6 +140,44 @@ describe("the portrait", () => {
     }),
   );
 });
+
+/** As high as a player, and wide enough to fill a card. */
+const wall = () => {
+  const header = new TextEncoder().encode(
+    "ply\nformat binary_little_endian 1.0\nelement vertex 4\nelement face 2\nend_header\n",
+  );
+  const shorts = (...numbers: ReadonlyArray<number>) => [
+    ...new Uint8Array(Int16Array.from(numbers).buffer),
+  ];
+  const corners = [
+    [-900, 0],
+    [900, 0],
+    [900, 200],
+    [-900, 200],
+  ] as const;
+  return Uint8Array.of(
+    ...header,
+    ...corners.flatMap(([x, z]) => [...shorts(x, 0, z), 200, 90, 90]),
+    ...[3, ...shorts(0, 1, 2), 3, ...shorts(0, 2, 3)],
+  );
+};
+
+it.effect("a portrait is faint behind the text, and has round corners", () =>
+  Effect.gen(function* () {
+    const portrait = yield* drawPortrait(wall(), 231);
+    const bytes = Buffer.from(portrait.split(",")[1] ?? "", "base64");
+    const { width, rgba } = yield* Effect.promise(() => decodePng(bytes));
+    const alphaAt = (x: number, y: number) => rgba[(y * width + x) * 4 + 3];
+    assert.deepStrictEqual(
+      [20, 400, 600, 790].map((x) => alphaAt(x, 115)),
+      [145, 145, 255, 255],
+    );
+    assert.deepStrictEqual(
+      [0, 11, 788, 799].map((x) => alphaAt(x, 230)),
+      [0, 145, 255, 0],
+    );
+  }),
+);
 
 it.effect("the model is read once for cards of any height", () =>
   Effect.gen(function* () {
