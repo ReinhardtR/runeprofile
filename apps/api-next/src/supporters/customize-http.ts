@@ -5,16 +5,13 @@ import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ClanPageForm } from "@runeprofile/contract/site/customize";
-import {
-  NotLoggedIn,
-  OtherProfile,
-  PatreonStateMismatch,
-} from "@runeprofile/contract/site/errors";
+import { PatreonStateMismatch } from "@runeprofile/contract/site/errors";
 
 import { ClanPages } from "../clans/clan-pages.ts";
 import { readForm } from "../platform/forms.ts";
 import { addAccountToLog, addToLog } from "../platform/request-log.ts";
 import { SITE } from "../platform/site.ts";
+import * as BrowserSession from "../sessions/browser-session.ts";
 import { SESSION_LIFETIME, Sessions } from "../sessions/sessions.ts";
 import { Api } from "../site/api.ts";
 import { Patreon } from "./patreon.ts";
@@ -33,7 +30,7 @@ const redirectUriOf = ({ headers }: HttpServerRequest.HttpServerRequest) => {
 };
 
 const COOKIES = {
-  session: { name: "__Host-session", lifetime: SESSION_LIFETIME },
+  session: { name: BrowserSession.COOKIE, lifetime: SESSION_LIFETIME },
   /** What Patreon has to send back, so nobody else can finish for them. */
   state: { name: "__Host-patreon-state", lifetime: Duration.minutes(15) },
   /** Whose Patreon it is, while they choose which profile it leaves. */
@@ -44,10 +41,7 @@ const COOKIES = {
 };
 type Cookie = (typeof COOKIES)[keyof typeof COOKIES];
 
-const readCookie = ({ name }: Cookie) =>
-  HttpServerRequest.HttpServerRequest.useSync(
-    ({ cookies }) => cookies[name] ?? "",
-  );
+const readCookie = ({ name }: Cookie) => BrowserSession.readCookie(name);
 
 /**
  * Not readable by scripts, and never sent along with a request that another
@@ -77,27 +71,12 @@ export const CustomizeHttp = HttpApiBuilder.group(
   "customize",
   Effect.fnUntraced(function* (handlers) {
     const sessions = yield* Sessions;
+    const browserSession = yield* BrowserSession.make;
     const supporters = yield* Supporters;
     const clanPages = yield* ClanPages;
     const patreon = yield* Patreon;
     const replaceTokens = yield* ReplaceTokens;
     const random = yield* SecureRandom.SecureRandom;
-
-    /** The one profile that this browser may change. */
-    const findSession = Effect.gen(function* () {
-      const token = yield* readCookie(COOKIES.session);
-      if (token === "") return yield* new NotLoggedIn();
-      return yield* Effect.tap(sessions.get(token), ({ accountId }) =>
-        addAccountToLog(accountId),
-      );
-    });
-
-    /** For changes, by a tab that says which profile it shows. */
-    const findSessionFor = Effect.fnUntraced(function* (username: string) {
-      const session = yield* findSession;
-      if (session.username !== username) return yield* new OtherProfile();
-      return session;
-    });
 
     return handlers.handleAll({
       link: Effect.fnUntraced(function* ({ payload: { id, page }, request }) {
@@ -117,7 +96,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
       }),
 
       get: () =>
-        findSession.pipe(
+        browserSession.find.pipe(
           Effect.flatMap(({ accountId }) =>
             supporters.customization(accountId),
           ),
@@ -133,7 +112,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
       }),
 
       saveLook: Effect.fnUntraced(function* ({ payload: { username, look } }) {
-        const { accountId } = yield* findSessionFor(username);
+        const { accountId } = yield* browserSession.findFor(username);
         return yield* supporters.saveLook(accountId, look);
       }),
 
@@ -141,7 +120,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
         payload: { username },
         request,
       }) {
-        const { hash } = yield* findSessionFor(username);
+        const { hash } = yield* browserSession.findFor(username);
         const state = Hex.encode(yield* random.randomBytes(32));
         const url = yield* patreon.loginUrl({
           state,
@@ -157,7 +136,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
         payload: { code, state },
         request,
       }) {
-        const { accountId, hash } = yield* findSession;
+        const { accountId, hash } = yield* browserSession.find;
         const expected = yield* readCookie(COOKIES.state);
         yield* removeCookie(COOKIES.state);
         if (!isEqual(expected, `${state}.${hash}`)) {
@@ -186,7 +165,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
       replacePatreon: Effect.fnUntraced(function* ({
         payload: { username, replace },
       }) {
-        const { accountId, hash } = yield* findSessionFor(username);
+        const { accountId, hash } = yield* browserSession.findFor(username);
         const userId = yield* replaceTokens.read(
           yield* readCookie(COOKIES.replaceToken),
           hash,
@@ -201,12 +180,12 @@ export const CustomizeHttp = HttpApiBuilder.group(
       disconnectPatreon: Effect.fnUntraced(function* ({
         payload: { username },
       }) {
-        const { accountId } = yield* findSessionFor(username);
+        const { accountId } = yield* browserSession.findFor(username);
         return yield* supporters.disconnect(accountId);
       }),
 
       getClan: Effect.fnUntraced(function* () {
-        const { accountId } = yield* findSession;
+        const { accountId } = yield* browserSession.find;
         return yield* clanPages.customization(accountId);
       }),
 
@@ -215,7 +194,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
           payload,
           ClanPageForm,
         );
-        const { accountId } = yield* findSessionFor(username);
+        const { accountId } = yield* browserSession.findFor(username);
         yield* clanPages.save(accountId, {
           ...changes,
           moves: move !== undefined,

@@ -1,0 +1,179 @@
+import { assert, describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+
+import { Api, codeOf, logIn, newBrowser } from "../testing/browser.ts";
+import {
+  claimClan,
+  insertCompetition,
+  insertCompetitor,
+  makeStaff,
+} from "../testing/competitions.ts";
+import { accountIdOf, insertMember } from "../testing/rows.ts";
+
+const plan = (columns: object = {}) => ({
+  title: " Example ",
+  metrics: ["Attack"],
+  startsAt: null,
+  endsAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+  ...columns,
+});
+
+/** Alice has the clan, Bob is staff, and Carol a member. */
+const withClan = <A, E, R>(test: (clanId: number) => Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    yield* insertMember("Alice", { clanRank: 126 });
+    yield* insertMember("Bob");
+    yield* insertMember("Carol");
+    const clanId = yield* claimClan("Alice");
+    yield* makeStaff("Bob", clanId);
+    return yield* test(clanId);
+  }).pipe(Effect.provide(Api.layer));
+
+describe("managing competitions", () => {
+  it.live("goes from making one to cancelling it", () =>
+    withClan(
+      Effect.fnUntraced(function* () {
+        const bob = yield* logIn("Bob");
+        const username = "Bob";
+        const path = "/customize/competitions";
+        const made = yield* bob.post(path, { username, ...plan() });
+        assert.strictEqual(made.status, 200);
+        assert.deepInclude(made.body, { title: "Example", status: "running" });
+        const own = `${path}/${made.body.id}`;
+
+        const changed = yield* bob.post(own, {
+          username,
+          ...plan({ title: "Race" }),
+        });
+        assert.deepInclude(changed.body, { title: "Race" });
+        yield* bob.post(`${own}/players`, {
+          username,
+          player: "Carol",
+          isRemoved: true,
+        });
+        const { headers, body } = yield* bob.get(own);
+        assert.strictEqual(headers.get("cache-control"), "no-store");
+        assert.deepInclude(body, { username, removed: ["Carol"] });
+        assert.deepInclude(body.competition, { clanName: "The Pax", total: 2 });
+
+        yield* bob.post(`${own}/cancel`, { username });
+        const list = yield* bob.get(path);
+        assert.deepInclude(list.body, { username, competitions: [] });
+        assert.isNull((yield* bob.get(own)).body);
+      }),
+    ),
+  );
+
+  it.live("needs a login of someone who runs the clan", () =>
+    withClan(
+      Effect.fnUntraced(function* (clanId) {
+        const id = yield* insertCompetition(clanId);
+        const own = `/customize/competitions/${id}`;
+        const attempts = (
+          browser: Effect.Success<typeof newBrowser>,
+          username: string,
+        ) =>
+          Effect.forEach(
+            [
+              ["/customize/competitions", plan()],
+              [own, plan()],
+              [`${own}/cancel`, {}],
+              [`${own}/players`, { player: "Carol", isRemoved: true }],
+            ] as const,
+            ([path, body]) =>
+              Effect.map(
+                browser.post(path, {
+                  username,
+                  // Who knows an id still can't do anything with it.
+                  id: accountIdOf("Alice"),
+                  ...body,
+                }),
+                codeOf,
+              ),
+          );
+        const everyTime = (answer: unknown) => [answer, answer, answer, answer];
+
+        const nobody = yield* newBrowser;
+        const carol = yield* logIn("Carol");
+        const bob = yield* logIn("Bob");
+        assert.deepStrictEqual(
+          yield* attempts(nobody, "Alice"),
+          everyTime([401, "NotLoggedIn"]),
+        );
+        assert.deepStrictEqual(
+          yield* attempts(carol, "Carol"),
+          everyTime([403, "NotClanStaff"]),
+        );
+        assert.deepStrictEqual(
+          yield* attempts(bob, "Alice"),
+          everyTime([409, "OtherProfile"]),
+        );
+        for (const browser of [nobody, carol]) {
+          for (const path of ["/customize/competitions", own]) {
+            const { status, body } = yield* browser.get(path);
+            assert.deepStrictEqual([status, body], [200, null]);
+          }
+        }
+      }),
+    ),
+  );
+
+  it.live("shows staff nothing of another clan", () =>
+    withClan(
+      Effect.fnUntraced(function* () {
+        const other = yield* claimClan(null, { name: "Other" });
+        const id = yield* insertCompetition(other);
+        const bob = yield* logIn("Bob");
+        assert.isNull((yield* bob.get(`/customize/competitions/${id}`)).body);
+      }),
+    ),
+  );
+
+  it.live("takes no plan that can't be", () =>
+    withClan(
+      Effect.fnUntraced(function* () {
+        const bob = yield* logIn("Bob");
+        for (const wrong of [
+          { title: "  " },
+          { title: "a".repeat(41) },
+          { title: "\u202eexample" },
+          { metrics: [] },
+          { metrics: ["Attack", "Zulrah"] },
+          { metrics: ["Attack", "Attack"] },
+          { metrics: ["Something"] },
+          { endsAt: "tomorrow" },
+        ]) {
+          const { status } = yield* bob.post("/customize/competitions", {
+            username: "Bob",
+            ...plan(wrong),
+          });
+          assert.strictEqual(status, 400, JSON.stringify(wrong));
+        }
+      }),
+    ),
+  );
+});
+
+describe("reading competitions", () => {
+  it.live("is for everyone, and without ids of accounts", () =>
+    withClan(
+      Effect.fnUntraced(function* (clanId) {
+        const api = yield* Api;
+        const id = yield* insertCompetition(clanId);
+        yield* insertCompetitor(id, "Carol", [[1], [5]]);
+        const list = yield* api.send("/clans/the%20pax/competitions");
+        assert.deepInclude(list.body.competitions[0], { id, title: "Example" });
+        const one = yield* api.send(`/competitions/${id}`);
+        assert.include(one.headers.get("cache-control"), "s-maxage=60");
+        assert.deepInclude(one.body.players[0], { username: "Carol", rank: 1 });
+        for (const { body } of [list, one]) {
+          assert.notInclude(JSON.stringify(body), accountIdOf("Carol"));
+        }
+        for (const path of ["0", "99", "2147483648", "x"]) {
+          const { status } = yield* api.send(`/competitions/${path}`);
+          assert.include([400, 404], status);
+        }
+      }),
+    ),
+  );
+});

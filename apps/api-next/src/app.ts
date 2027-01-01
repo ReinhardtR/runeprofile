@@ -21,6 +21,10 @@ import { Admin } from "./admin/admin.ts";
 import { ClanImagesHttp } from "./clans/clan-images-http.ts";
 import { ClansHttp } from "./clans/clans-http.ts";
 import { PublicClansHttp } from "./clans/public-clans-http.ts";
+import {
+  CompetitionsHttp,
+  ManageCompetitionsHttp,
+} from "./competitions/competitions-http.ts";
 import { ActivityMessages } from "./discord/activity-messages.ts";
 import { Cards } from "./discord/cards.ts";
 import { DiscordBot } from "./discord/discord-bot.ts";
@@ -76,6 +80,8 @@ const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
     DiscordHttp,
     SimulateHttp,
     CustomizeHttp,
+    CompetitionsHttp,
+    ManageCompetitionsHttp,
     PatreonHttp,
   ]),
   Layer.provide([

@@ -1,5 +1,7 @@
 import { Effect, Schema, pipe } from "effect";
 
+import { MAX_OPEN } from "@runeprofile/domain/competitions";
+
 const message = (text: string) =>
   Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(text)));
 
@@ -171,6 +173,56 @@ export class InvalidImage extends Schema.TaggedError<InvalidImage>()(
   "InvalidImage",
   { message: message("This picture can't be used. Please try another one.") },
   { httpApiStatus: 400 },
+) {}
+
+export class NotClanStaff extends Schema.TaggedError<NotClanStaff>()(
+  "NotClanStaff",
+  { message: message("Only the owner of a clan and their staff can do this.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class CompetitionNotFound extends Schema.TaggedError<CompetitionNotFound>()(
+  "CompetitionNotFound",
+  { message: message("This competition doesn't exist.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class InvalidCompetition extends Schema.TaggedError<InvalidCompetition>()(
+  "InvalidCompetition",
+  { message: Schema.String },
+  { httpApiStatus: 400 },
+) {}
+
+export class CompetitionStarted extends Schema.TaggedError<CompetitionStarted>()(
+  "CompetitionStarted",
+  {
+    message: message(
+      "This competition has started, so only its title and end can change.",
+    ),
+  },
+  { httpApiStatus: 409 },
+) {}
+
+export class CompetitionOver extends Schema.TaggedError<CompetitionOver>()(
+  "CompetitionOver",
+  { message: message("This competition is over, so it can't change.") },
+  { httpApiStatus: 409 },
+) {}
+
+export class TooManyCompetitions extends Schema.TaggedError<TooManyCompetitions>()(
+  "TooManyCompetitions",
+  {
+    message: message(
+      `A clan can have ${MAX_OPEN} competitions at once, with the planned ones.`,
+    ),
+  },
+  { httpApiStatus: 409 },
+) {}
+
+export class NotInCompetition extends Schema.TaggedError<NotInCompetition>()(
+  "NotInCompetition",
+  { message: message("This player isn't in the competition.") },
+  { httpApiStatus: 404 },
 ) {}
 
 /** The website and the plugin read the kind of an error from `code`. */

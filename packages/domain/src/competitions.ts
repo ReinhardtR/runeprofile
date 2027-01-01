@@ -168,6 +168,9 @@ export const beginWith = (
 const hasLastTotals = ({ totalsAt }: Standing, endsAt: number) =>
   totalsAt !== null && totalsAt >= endsAt;
 
+export const isEnding = (now: number, endsAt: number) =>
+  now >= endsAt && now <= endsAt + SYNC_WINDOW;
+
 /** With what the plugin sent. */
 export const afterSync = (
   standing: Standing,
@@ -374,9 +377,13 @@ export const byPlace: Order.Order<Place> = Order.combine(
 export const rankPlayers = <Player extends Place>(
   players: ReadonlyArray<Player>,
 ): ReadonlyArray<Player & { readonly rank: number | null }> => {
+  const before: { readonly rank: number; readonly gained: number | null } = {
+    rank: 0,
+    gained: 0,
+  };
   const [, ranked] = Array.mapAccum(
     Array.sort(players, byPlace),
-    { rank: 0, gained: 0 as number | null },
+    before,
     (previous, player, index) => {
       const { gained } = player;
       const rank = gained === previous.gained ? previous.rank : index + 1;
@@ -447,17 +454,19 @@ export const MIN_HOURS_LONG = 1;
 export const MAX_OPEN = 3;
 export const MAX_TITLE = 40;
 
+export const TIME_PROBLEMS = {
+  starts_in_the_past: "The start is in the past.",
+  starts_too_late: `The start can be up to ${MAX_DAYS_AHEAD} days from now.`,
+  ends_in_the_past: "The end is in the past.",
+  too_short: `It has to take at least ${MIN_HOURS_LONG} hour.`,
+  too_long: `It can take up to ${MAX_DAYS_LONG} days.`,
+};
+
 /** Why these times can't be, if so. */
 export const problemWithTimes = (
   { startsAt, endsAt }: { readonly startsAt: number; readonly endsAt: number },
   { now, hasStarted }: { readonly now: number; readonly hasStarted: boolean },
-):
-  | "starts_in_the_past"
-  | "starts_too_late"
-  | "ends_in_the_past"
-  | "too_short"
-  | "too_long"
-  | null => {
+): keyof typeof TIME_PROBLEMS | null => {
   if (!hasStarted && startsAt < now) return "starts_in_the_past";
   if (!hasStarted && startsAt > now + MAX_DAYS_AHEAD * DAY) {
     return "starts_too_late";

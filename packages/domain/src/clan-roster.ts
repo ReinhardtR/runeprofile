@@ -21,3 +21,20 @@ export const RosterTitles = Schema.Record(
   Schema.Struct({ icon: Schema.Finite, title: Schema.String }),
 );
 export type RosterTitles = typeof RosterTitles.Type;
+
+const GAPS = [" ", "\u00a0", "_", "-"];
+/** Each one more is four times as many spellings, and names rarely have two. */
+const MAX_MIXED_GAPS = 3;
+
+/** How a name can be written in the database, for a query that uses an index. */
+export const spellingsOf = (key: string): ReadonlyArray<string> => {
+  const [first = "", ...rest] = key.split(" ");
+  if (rest.length > MAX_MIXED_GAPS) {
+    return GAPS.map((gap) => key.replaceAll(" ", gap));
+  }
+  return rest.reduce<ReadonlyArray<string>>(
+    (starts, part) =>
+      starts.flatMap((start) => GAPS.map((gap) => start + gap + part)),
+    [first],
+  );
+};

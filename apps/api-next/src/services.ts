@@ -12,6 +12,10 @@ import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
 import { ClanReports } from "./clans/clan-reports.ts";
 import { Clans } from "./clans/clans.ts";
+import { CompetitionClock } from "./competitions/competition-clock.ts";
+import { CompetitionEditor } from "./competitions/competition-editor.ts";
+import { Competitions } from "./competitions/competitions.ts";
+import { Standings } from "./competitions/standings.ts";
 import { Groups } from "./groups/groups.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
 import { HiscoreGains } from "./hiscores/hiscore-gains.ts";
@@ -41,7 +45,7 @@ const Sync = Layer.mergeAll(Syncs.layer, HiscoreChecks.layer).pipe(
   Layer.provideMerge(Names.layer),
   Layer.provideMerge(NameProof.layer),
   Layer.provideMerge(HiscoreGains.layer),
-  Layer.provideMerge(Activities.layer),
+  Layer.provideMerge(Layer.mergeAll(Activities.layer, Standings.layer)),
   Layer.provideMerge(
     Layer.mergeAll(Players.layer, Hiscores.layer, History.layer),
   ),
@@ -62,7 +66,12 @@ export const Services = Layer.mergeAll(
   Clans.layer,
   ClanMoments.layer,
   ClanList.layer,
-  ClanAccess.layer,
+  CompetitionEditor.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(ClanAccess.layer, CompetitionClock.layer),
+    ),
+  ),
+  Competitions.layer,
   ApiKeys.layer,
   ClanPages.layer,
   ReplaceTokens.layer,
