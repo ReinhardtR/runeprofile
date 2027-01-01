@@ -12,7 +12,7 @@ import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
-import { GetClanMembers } from "../clan/queries.ts";
+import { GetOwnMembers } from "../competition/manage-api.ts";
 import { GetClanSyncs } from "./api.ts";
 import { DecideOnSync, Decision } from "./change-clan.ts";
 import { Changes } from "./clan-list-changes.ts";
@@ -236,8 +236,8 @@ export const ClanLists = Html.component({
       args: ({ props }) => ({ username: props.username }),
     },
     members: {
-      query: GetClanMembers,
-      args: ({ props }) => ({ params: { name: props.clanName } }),
+      query: GetOwnMembers,
+      args: ({ props: { clanName } }) => ({ clanName }),
     },
   },
   restore: false,

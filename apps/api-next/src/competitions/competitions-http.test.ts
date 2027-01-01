@@ -129,6 +129,21 @@ describe("managing competitions", () => {
           yield* attempts(bob, "Alice"),
           everyTime([409, "OtherProfile"]),
         );
+        const members = "/customize/clan/members";
+        assert.deepStrictEqual(codeOf(yield* nobody.get(members)), [
+          401,
+          "NotLoggedIn",
+        ]);
+        assert.deepStrictEqual(codeOf(yield* carol.get(members)), [
+          403,
+          "NotClanStaff",
+        ]);
+        const { headers, body } = yield* bob.get(members);
+        assert.strictEqual(headers.get("cache-control"), "no-store");
+        assert.lengthOf(body.members, 3);
+        for (const name of ["Alice", "Bob", "Carol"]) {
+          assert.notInclude(JSON.stringify(body), accountIdOf(name));
+        }
         for (const browser of [nobody, carol]) {
           for (const path of ["/customize/competitions", own]) {
             const { status, body } = yield* browser.get(path);

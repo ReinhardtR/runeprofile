@@ -13,6 +13,7 @@ import {
   GetClanMoments,
   GetMembersWithoutProfile,
 } from "../clan/queries.ts";
+import { GetOwnMembers } from "../competition/manage-api.ts";
 import { CustomizeClient, GetClanCustomization, GetClanSyncs } from "./api.ts";
 import { ActionFailed, orActionFailed } from "./session.ts";
 
@@ -85,6 +86,7 @@ export class DecideOnSync extends Command.Service<DecideOnSync>()(
       GetClanMembers,
       GetClanMoments,
       GetMembersWithoutProfile,
+      GetOwnMembers,
       GetClanSyncs.entry({ username }),
       // Who leaves the clan isn't staff anymore, and that can be you.
       GetClanCustomization.entry({ username }),

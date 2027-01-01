@@ -12,7 +12,7 @@ import { ModelPerks } from "@runeprofile/domain/perks";
 import { CachePolicy } from "../cache-policy.ts";
 import { Time, WholeNumberParam, pageFields, pageQuery } from "../paging.ts";
 import { RateLimitPolicy } from "../rate-limit-policy.ts";
-import { ClanName } from "./clans.ts";
+import { ClanName, Member } from "./clans.ts";
 import {
   AccountNotFound,
   CompetitionNotFound,
@@ -206,6 +206,11 @@ const notStaff = [
 export class ManageCompetitionsGroup extends HttpApiGroup.make(
   "manageCompetitions",
 ).add(
+  /** What everyone gets of these is up to 10 minutes old. */
+  HttpApiEndpoint.get("members", "/customize/clan/members", {
+    success: Schema.Struct({ members: Schema.Array(Member) }),
+    error: [withCode(NotLoggedIn), withCode(NotClanStaff)],
+  }),
   /** Null for who can't change the competitions of a clan. */
   HttpApiEndpoint.get("list", "/customize/competitions", {
     query: listQuery,

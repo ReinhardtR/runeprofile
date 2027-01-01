@@ -45,6 +45,16 @@ const ofStaff = {
 /** Someone can log in as another player in between. */
 const fresh = { ...fromSite, ...inBrowser, ...ofStaff, staleTime: 0 } as const;
 
+export class GetOwnMembers extends UiHttpApi.QueryService<GetOwnMembers>()(
+  "GetOwnMembers",
+  {
+    ...fresh,
+    endpoint: "members",
+    args: { clanName: Schema.String },
+    request: () => ({}),
+  },
+) {}
+
 export class ListOwnCompetitions extends UiHttpApi.InfiniteService<ListOwnCompetitions>()(
   "ListOwnCompetitions",
   {
@@ -105,6 +115,7 @@ export class SetPlayer extends UiHttpApi.CommandService<SetPlayer>()(
 ) {}
 
 export const manageLayer = Layer.mergeAll(
+  GetOwnMembers.layer,
   ListOwnCompetitions.layer,
   GetOwnCompetition.layer,
   CreateCompetition.layer,

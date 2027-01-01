@@ -13,7 +13,7 @@ import { Loading, NotLoaded, Nothing } from "@runeprofile/ui/nothing";
 import { SearchField } from "@runeprofile/ui/search-field";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
-import { GetClanMembers } from "../clan/queries.ts";
+import { GetOwnMembers } from "../competition/manage-api.ts";
 import { SetClanStaff } from "./change-clan.ts";
 import { MemberName, type MembersByName, byName } from "./member-name.ts";
 import {
@@ -33,7 +33,7 @@ const Message = UiSchema.TaggedEnum({
 });
 type H = Html.H<typeof Message.Type>;
 
-const TryAgain = tryAgainFor(GetClanMembers);
+const TryAgain = tryAgainFor(GetOwnMembers);
 
 const Staff = (
   h: H,
@@ -92,9 +92,9 @@ export const ClanStaff = Html.component({
   reads: { session: CustomizeSession },
   queries: {
     members: {
-      query: GetClanMembers,
-      args: ({ props }) =>
-        props.isOpen ? { params: { name: props.clanName } } : undefined,
+      query: GetOwnMembers,
+      args: ({ props: { clanName, isOpen } }) =>
+        isOpen ? { clanName } : undefined,
     },
   },
   restore: false,

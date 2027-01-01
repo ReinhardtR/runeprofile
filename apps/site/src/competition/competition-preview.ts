@@ -12,9 +12,10 @@ import { Skeleton } from "@runeprofile/ui/skeleton";
 
 import { Now } from "../browser/now.ts";
 import { inOrder } from "../clan/members.ts";
-import { GetClanMembers, GetMembersWithoutProfile } from "../clan/queries.ts";
+import { GetMembersWithoutProfile } from "../clan/queries.ts";
 import { CompetitionTimes } from "./competition-times.ts";
 import { CompetitorName } from "./competitor-name.ts";
+import { GetOwnMembers } from "./manage-api.ts";
 import { MetricList } from "./metric-list.ts";
 import { gainedText } from "./metrics.ts";
 import { millisOf, momentText } from "./times.ts";
@@ -59,7 +60,11 @@ export const CompetitionPreview = Html.component({
   message: Schema.Never,
   reads: { now: Now },
   queries: {
-    members: { query: GetClanMembers, args: clanOf },
+    members: {
+      query: GetOwnMembers,
+      args: ({ props: { clanName, standing } }) =>
+        standing === undefined ? { clanName } : undefined,
+    },
     others: { query: GetMembersWithoutProfile, args: clanOf },
   },
 }).make({

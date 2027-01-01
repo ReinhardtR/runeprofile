@@ -6,7 +6,7 @@ import { Html, HtmlHead } from "effect/ui/html";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { TabStore } from "../browser/storage.ts";
-import { GetClanMembers, GetMembersWithoutProfile } from "../clan/queries.ts";
+import { GetMembersWithoutProfile } from "../clan/queries.ts";
 import { CompetitionLayout } from "../competition/competition-layout.ts";
 import { manageLayer } from "../competition/manage-api.ts";
 import { NotStaff } from "../competition/not-staff.ts";
@@ -140,7 +140,6 @@ export const CustomizeClanPage = Html.component({
       DecideOnSync.layer,
       GetClanCustomization.layer,
       GetClanSyncs.layer,
-      GetClanMembers.layer,
       GetMembersWithoutProfile.layer,
       GetExampleClan.layer,
       manageLayer,

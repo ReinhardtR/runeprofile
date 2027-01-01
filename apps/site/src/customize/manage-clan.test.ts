@@ -40,7 +40,7 @@ const ANSWERS = {
   },
   "/customize/clan": ownedClan,
   "/customize/clan/syncs": clanLists,
-  "/clans/The%20Pax/members": {
+  "/customize/clan/members": {
     members: ["Example", "Ex Iron", "Ex Maxed"].map(member),
   },
 };
@@ -164,10 +164,12 @@ layer(TestHost.layer(), { buildPerTest: true })(
             ...history,
           ],
         };
+        all["/customize/clan/members"] = { members: [member("Example")] };
         yield* click("Use this list");
         assert.deepStrictEqual(sent, [
           ["/customize/clan/syncs/confirm", { username: "Example", id: 3 }],
         ]);
+        yield* shows("2 members in the game, 1 with a RuneProfile");
         yield* shows(QUESTION, 0);
         yield* shows("1 left, 1 new rank");
         yield* tab("Members");
@@ -399,7 +401,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the tabs of a clan", (it) => {
   it.effect("don't make up how many members there are", () =>
     Effect.gen(function* () {
       const { shows } = yield* openPage({
-        "/clans/The%20Pax/members": undefined,
+        "/customize/clan/members": undefined,
       });
       yield* shows("Logged in as Example");
     }),

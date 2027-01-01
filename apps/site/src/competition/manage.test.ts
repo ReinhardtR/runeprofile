@@ -67,7 +67,7 @@ const siteWith = (
   sent: Sent = [],
 ) => {
   const all: Readonly<Record<string, unknown>> = {
-    "GET /clans/The%20Pax/members": exampleSite["/clans/The%20Pax/members"],
+    "GET /customize/clan/members": exampleSite["/clans/The%20Pax/members"],
     "GET /clans/The%20Pax/without-profile":
       exampleSite["/clans/The%20Pax/without-profile"],
     ...answers,

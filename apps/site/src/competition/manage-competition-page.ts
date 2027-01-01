@@ -3,7 +3,7 @@ import { Component, Head } from "effect/ui";
 import { Html, HtmlHead } from "effect/ui/html";
 
 import { Now } from "../browser/now.ts";
-import { GetClanMembers, GetMembersWithoutProfile } from "../clan/queries.ts";
+import { GetMembersWithoutProfile } from "../clan/queries.ts";
 import { ManageCompetitionRoute } from "../routes.ts";
 import { manageLayer } from "./manage-api.ts";
 import { OwnCompetition } from "./own-competition.ts";
@@ -12,7 +12,6 @@ import { OwnCompetition } from "./own-competition.ts";
 export const manageLayers = [
   Now,
   manageLayer,
-  GetClanMembers.layer,
   GetMembersWithoutProfile.layer,
 ] as const;
 

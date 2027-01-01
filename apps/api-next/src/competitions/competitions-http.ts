@@ -1,7 +1,10 @@
 import { Effect, Option, Struct } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
+import { NotClanStaff } from "@runeprofile/contract/site/errors";
+
 import { ClanAccess } from "../clans/clan-access.ts";
+import { Clans } from "../clans/clans.ts";
 import { addToLog } from "../platform/request-log.ts";
 import * as BrowserSession from "../sessions/browser-session.ts";
 import { Api } from "../site/api.ts";
@@ -33,6 +36,7 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
     const competitionEditor = yield* CompetitionEditor;
     const competitionClock = yield* CompetitionClock;
     const clanAccess = yield* ClanAccess;
+    const clans = yield* Clans;
     const browserSession = yield* BrowserSession.make;
 
     /** Whoever this browser is logged in as, when they run a clan. */
@@ -43,6 +47,13 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
     }).pipe(Effect.catchTag("NotLoggedIn", () => Effect.succeedNone));
 
     return handlers.handleAll({
+      members: Effect.fnUntraced(function* () {
+        const { accountId } = yield* browserSession.find;
+        const mandate = yield* clanAccess.find(accountId);
+        if (Option.isNone(mandate)) return yield* new NotClanStaff();
+        return { members: yield* clans.allMembers(mandate.value.clanName) };
+      }),
+
       list: Effect.fnUntraced(function* ({ query }) {
         const editor = yield* findEditor;
         if (Option.isNone(editor)) return null;

@@ -9,7 +9,8 @@ import { Note } from "@runeprofile/ui/note";
 import { formatNumber, plural } from "@runeprofile/ui/numbers";
 import { TabLinks } from "@runeprofile/ui/tabs";
 
-import { GetClanMembers, GetMembersWithoutProfile } from "../clan/queries.ts";
+import { GetMembersWithoutProfile } from "../clan/queries.ts";
+import { GetOwnMembers } from "../competition/manage-api.ts";
 import { OwnCompetitions } from "../competition/own-competitions.ts";
 import { Logo } from "../layout/logo.ts";
 import { AppRoute, ManageClanRoute } from "../routes.ts";
@@ -20,12 +21,6 @@ import { ClanEditor } from "./clan-editor.ts";
 import { ClanLists } from "./clan-lists.ts";
 import { ClanStaff } from "./clan-staff.ts";
 import { LoadingPreview } from "./customize-layout.ts";
-
-const clanOf = ({
-  props,
-}: {
-  readonly props: { readonly clanName: string };
-}) => ({ params: { name: props.clanName } });
 
 /** What the owner of a clan and their staff can do, in tabs. */
 export const ManageClan = Html.component({
@@ -44,8 +39,14 @@ export const ManageClan = Html.component({
       query: GetClanSyncs,
       args: ({ props }) => ({ username: props.customization.username }),
     },
-    members: { query: GetClanMembers, args: clanOf },
-    others: { query: GetMembersWithoutProfile, args: clanOf },
+    members: {
+      query: GetOwnMembers,
+      args: ({ props: { clanName } }) => ({ clanName }),
+    },
+    others: {
+      query: GetMembersWithoutProfile,
+      args: ({ props }) => ({ params: { name: props.clanName } }),
+    },
   },
   restore: false,
 }).make({

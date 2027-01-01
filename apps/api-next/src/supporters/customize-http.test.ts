@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
+import type { Member } from "@runeprofile/contract/site/clans";
 import { insert } from "@runeprofile/database/testing";
 
 import { patreonNews } from "../recordings/testing/world.ts";
@@ -453,6 +454,10 @@ describe("running a clan", () => {
       username = "Alice",
     ) => browser.post(`/customize/clan/syncs/${decision}`, { username, id });
     const syncsOf = (browser: Browser) => browser.get("/customize/clan/syncs");
+    const membersOf = Effect.fnUntraced(function* (browser: Browser) {
+      const { body } = yield* browser.get("/customize/clan/members");
+      return body.members.map((member: Member) => member.username);
+    });
 
     it.live("goes from the plugin to the website and back", () =>
       Effect.gen(function* () {
@@ -482,12 +487,19 @@ describe("running a clan", () => {
             before: { rank: 1, icon: 1, title: "Member" },
           },
         ]);
+        assert.deepStrictEqual(yield* membersOf(alice), [
+          "Alice",
+          "Bob",
+          "Carol",
+        ]);
         const confirmed = yield* decide(alice, "confirm", id);
         assert.isNull(confirmed.body.waiting);
+        assert.deepStrictEqual(yield* membersOf(alice), ["Alice", "Bob"]);
         const [applied] = confirmed.body.history;
         assert.strictEqual(applied.status, "applied");
         const undone = yield* decide(alice, "undo", applied.id);
         assert.strictEqual(undone.body.history[0].status, "undone");
+        assert.include(yield* membersOf(alice), "Carol");
         assert.deepStrictEqual(codeOf(yield* decide(alice, "undo", id)), [
           409,
           "ClanSyncGone",
