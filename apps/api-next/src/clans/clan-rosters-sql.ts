@@ -31,6 +31,24 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** Of the clan with this name now. */
+  const find = flow(
+    SqlSchema.findOneOption({
+      Request: Schema.String,
+      Result: Schema.Struct({
+        members: Members,
+        titles: RosterTitles,
+        takenAt: Timestamp.Timestamp,
+      }),
+      execute: (clanName) => sql`
+        select members, titles, taken_at
+        from clan_rosters join clans on clans.id = clan_id
+        where lower(name) = lower(${clanName}) and blocked_at is null
+      `,
+    }),
+    Effect.orDie,
+  );
+
   const remove = flow(
     SqlSchema.void({
       Request: Schema.Int,
@@ -61,5 +79,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { save, remove, findTakenNames };
+  return { save, find, remove, findTakenNames };
 });

@@ -19,7 +19,13 @@ import { brandingOf } from "./branding.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
 import { Feed } from "./feed.ts";
 import { Members } from "./members.ts";
-import { GetClan, GetClanMembers, GetClanMoments, clanIn } from "./queries.ts";
+import {
+  GetClan,
+  GetClanMembers,
+  GetClanMoments,
+  GetMembersWithoutProfile,
+  clanIn,
+} from "./queries.ts";
 import { clanSearch } from "./search.ts";
 import { Spotlight } from "./spotlight.ts";
 
@@ -175,4 +181,10 @@ export const ClanPage = Html.component({
       );
     },
   })
-  .pipe(Component.provide([GetClanMembers.layer, playerModels]));
+  .pipe(
+    Component.provide([
+      GetClanMembers.layer,
+      GetMembersWithoutProfile.layer,
+      playerModels,
+    ]),
+  );

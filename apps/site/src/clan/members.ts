@@ -3,7 +3,10 @@ import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import type { Member } from "@runeprofile/contract/site/clans";
+import type {
+  Member,
+  MembersWithoutProfile,
+} from "@runeprofile/contract/site/clans";
 import { listClass } from "@runeprofile/ui/box";
 import { SearchIcon } from "@runeprofile/ui/icons";
 import { NotLoaded, Nothing } from "@runeprofile/ui/nothing";
@@ -12,7 +15,8 @@ import { Skeleton } from "@runeprofile/ui/skeleton";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { MemberName } from "./member-name.ts";
-import { GetClanMembers } from "./queries.ts";
+import { GetClanMembers, GetMembersWithoutProfile } from "./queries.ts";
+import { PART, WithoutProfile } from "./without-profile.ts";
 
 const Rank = <M>(
   h: Html.H<M>,
@@ -40,6 +44,8 @@ const Rank = <M>(
   );
 
 const TryAgain = tryAgainFor(GetClanMembers);
+const TryOthersAgain = tryAgainFor(GetMembersWithoutProfile);
+const NOBODY: MembersWithoutProfile = { takenAt: null, members: [] };
 
 /** Within a rank who supports us comes first, and then they go by name. */
 const inOrder = Array.sortBy<ReadonlyArray<Member>>(
@@ -50,32 +56,48 @@ const inOrder = Array.sortBy<ReadonlyArray<Member>>(
   ),
 );
 
-const Message = UiSchema.TaggedEnum({ Typed: { search: Schema.String } });
+const Message = UiSchema.TaggedEnum({
+  Typed: { search: Schema.String },
+  ClickedMore: {},
+});
 
-/** Everyone in the clan at once, under their rank. */
+/** Everyone in the clan at once: under their rank, and then who has no profile. */
 export const Members = Html.component({
   name: "Members",
   props: Schema.Struct({ name: Schema.String }),
-  model: Schema.Struct({ search: Schema.String }),
+  model: Schema.Struct({
+    search: Schema.String,
+    /** How many without a profile are on the page. */
+    limit: Schema.Int,
+  }),
   message: Message,
   queries: {
     clan: {
       query: GetClanMembers,
       args: ({ props }) => ({ params: { name: props.name } }),
     },
+    others: {
+      query: GetMembersWithoutProfile,
+      args: ({ props }) => ({ params: { name: props.name } }),
+    },
   },
 }).make({
-  init: () => ({ search: "" }),
-  update: { Typed: (_, { search }) => ({ search }) },
-  view: (h, { search }) =>
+  init: () => ({ search: "", limit: PART }),
+  update: {
+    Typed: (_, { search }) => ({ search, limit: PART }),
+    ClickedMore: ($) => $.evolve({ limit: $.model.limit + PART }),
+  },
+  view: (h, { search, limit }) =>
     AsyncResult.builder(h.queries.clan)
       .onSuccess(({ members }) => {
         const term = search.trim().toLowerCase();
+        const isFound = (name: string) => name.toLowerCase().includes(term);
+        const { others } = h.queries;
+        const roster = AsyncResult.getOrElse(others, () => NOBODY);
+        const found = roster.members.filter(({ name }) => isFound(name));
         // Sorted by rank, so the groups are too.
         const ranks = Map.groupBy(
-          inOrder(members).filter(({ username }) =>
-            username.toLowerCase().includes(term),
-          ),
+          inOrder(members).filter(({ username }) => isFound(username)),
           ({ clan }) => clan.title,
         );
         return h.div.children(
@@ -84,13 +106,32 @@ export const Members = Html.component({
             value: search,
             onType: (value) => Message.Typed({ search: value }),
           }).class("mb-4"),
-          h.div.class(listClass).children(
-            ranks.size === 0 &&
-              Nothing(h, "No member by that name", { icon: SearchIcon }),
-            [...ranks].map(([title, members]) =>
-              Rank(h, { title, members }).key(title),
-            ),
-          ),
+          (ranks.size > 0 || found.length === 0) &&
+            h.div
+              .key("members")
+              .class(listClass)
+              .children(
+                ranks.size === 0 &&
+                  Nothing(h, "No member by that name", { icon: SearchIcon }),
+                [...ranks].map(([title, members]) =>
+                  Rank(h, { title, members }).key(title),
+                ),
+              ),
+          found.length > 0 &&
+            WithoutProfile(h, {
+              roster,
+              found,
+              limit,
+              onMore: Message.ClickedMore(),
+            }).key("others"),
+          AsyncResult.isFailure(others) &&
+            NotLoaded(
+              h,
+              "Couldn't load the members without a RuneProfile",
+              TryOthersAgain(h, { props: { isAsking: others.waiting } }),
+            )
+              .class("mt-6")
+              .key("failure"),
         );
       })
       .onFailure((_, { waiting }) =>

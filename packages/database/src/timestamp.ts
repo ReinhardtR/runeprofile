@@ -11,6 +11,10 @@ export type Timestamp = typeof Timestamp.Type;
 export const toDateTime = (timestamp: Timestamp): DateTime.Utc =>
   DateTime.makeUnsafe(`${timestamp.replace(" ", "T")}Z`);
 
+/** For the browser: `2026-01-15T12:00:00.123Z`. */
+export const toIso = (timestamp: Timestamp) =>
+  DateTime.formatIso(toDateTime(timestamp));
+
 const MICROS = 1_000_000;
 
 /** Since 1970, like everything in Effect and JavaScript that counts time. */

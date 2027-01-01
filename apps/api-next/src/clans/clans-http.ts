@@ -8,6 +8,7 @@ import { withDropName } from "@runeprofile/domain/activity-names";
 import { addToLog } from "../platform/request-log.ts";
 import { Api } from "../site/api.ts";
 import { ClanMoments } from "./clan-moments.ts";
+import { ClanRosters } from "./clan-rosters.ts";
 import { Clans, type FeedItem } from "./clans.ts";
 
 const toActivity = ({ addedAt, activity, ...row }: FeedItem): ClanActivity => ({
@@ -21,6 +22,7 @@ export const ClansHttp = HttpApiBuilder.group(
   Effect.fnUntraced(function* (handlers) {
     const clans = yield* Clans;
     const clanMoments = yield* ClanMoments;
+    const rosters = yield* ClanRosters;
     return handlers.handleAll({
       get: Effect.fnUntraced(function* ({ params: { name }, query }) {
         yield* addToLog({ clan_name: name });
@@ -46,6 +48,11 @@ export const ClansHttp = HttpApiBuilder.group(
       members: Effect.fnUntraced(function* ({ params: { name } }) {
         yield* addToLog({ clan_name: name });
         return { members: yield* clans.allMembers(name) };
+      }),
+
+      withoutProfile: Effect.fnUntraced(function* ({ params: { name } }) {
+        yield* addToLog({ clan_name: name });
+        return yield* rosters.newcomers(name);
       }),
 
       moments: Effect.fnUntraced(function* ({ params: { name } }) {

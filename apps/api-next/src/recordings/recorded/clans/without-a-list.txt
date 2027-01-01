@@ -1,0 +1,6 @@
+GET /clans/the%20pax/without-profile
+200
+content-type: application/json
+vary: Origin
+
+{"members": [], "takenAt": null}

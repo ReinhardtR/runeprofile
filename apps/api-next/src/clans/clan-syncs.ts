@@ -1,4 +1,4 @@
-import { Context, DateTime, Effect, Layer, Option } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 
 import type {
   ClanSyncChanges,
@@ -36,9 +36,6 @@ import { ClanRosters } from "./clan-rosters.ts";
 import * as ClanSyncsSql from "./clan-syncs-sql.ts";
 
 const KEPT_SYNCS = 10;
-
-const toIso = (at: Timestamp.Timestamp) =>
-  DateTime.formatIso(Timestamp.toDateTime(at));
 
 const countsOf = (changes: ReadonlyArray<ClanChange>) => {
   const leavers = leaversIn(changes).length;
@@ -256,7 +253,7 @@ export class ClanSyncs extends Context.Service<
             plan && {
               id: found.id,
               by: found.by,
-              takenAt: toIso(found.takenAt),
+              takenAt: Timestamp.toIso(found.takenAt),
               ...showChanges(plan.changes, names),
               renamed: plan.renamed,
               listed: found.members.length,
@@ -268,8 +265,8 @@ export class ClanSyncs extends Context.Service<
               id,
               status,
               by,
-              takenAt: toIso(takenAt),
-              undoneAt: undoneAt && toIso(undoneAt),
+              takenAt: Timestamp.toIso(takenAt),
+              undoneAt: undoneAt && Timestamp.toIso(undoneAt),
               ...showChanges(changes, names),
             }),
           ),
@@ -330,8 +327,8 @@ export class ClanSyncs extends Context.Service<
         const times = yield* queries.findSyncTimes(id);
         return {
           clan,
-          lastSyncAt: last?.at ? toIso(last.at) : null,
-          syncTimes: times.map(({ at }) => toIso(at)),
+          lastSyncAt: last?.at ? Timestamp.toIso(last.at) : null,
+          syncTimes: times.map(({ at }) => Timestamp.toIso(at)),
         };
       });
 

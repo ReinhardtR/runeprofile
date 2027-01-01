@@ -83,6 +83,10 @@ export const exampleSite = {
   "/clans/The%20Pax": clan,
   "/clans/The%20Pax/moments": { moments: [] },
   "/clans/The%20Pax/members": { members: clan.members },
+  "/clans/The%20Pax/without-profile": {
+    takenAt: "2026-12-30T10:00:00.000Z",
+    members: [{ name: "Ex Newcomer", icon: 10, title: "Recruit" }],
+  },
   "/clans/The%20Pax/activities": { ...LAST_PAGE, activities },
   "/groups/Example": group,
   "/groups/Example/activities": {
