@@ -51,6 +51,7 @@ export const Candidate = Schema.Struct({
 export interface Candidate extends Schema.Schema.Type<typeof Candidate> {}
 
 export const BlockedClan = Schema.Struct({
+  clanId: Schema.Int,
   name: Schema.String,
   blockedAt: Timestamp,
   memberCount: Schema.Finite,
@@ -59,6 +60,8 @@ export interface BlockedClan extends Schema.Schema.Type<typeof BlockedClan> {}
 
 /** Who runs a clan. */
 export const ClanRun = Schema.Struct({
+  /** Null when nobody claimed it yet. */
+  clanId: Schema.NullOr(Schema.Int),
   name: Schema.String,
   owner: Schema.NullOr(Owner),
   claimedAt: Schema.NullOr(Timestamp),

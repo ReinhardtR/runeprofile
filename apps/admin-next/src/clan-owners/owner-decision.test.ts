@@ -131,8 +131,8 @@ describe("the page of a clan", () => {
               .filter(({ path }) => path === "/clan-owners/set-blocked")
               .map(({ body }) => body),
             [
-              { clanName, isBlocked: true },
-              { clanName, isBlocked: false },
+              { clanId: 1, clanName, isBlocked: true },
+              { clanId: 1, clanName, isBlocked: false },
             ],
           );
         }),

@@ -130,9 +130,15 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
   },
   "/clan-owners": [candidate],
   "/clan-owners/list-blocked": [
-    { name: "Ex Clan", blockedAt: "1969-12-30 12:00:00", memberCount: 2 },
+    {
+      clanId: 2,
+      name: "Ex Clan",
+      blockedAt: "1969-12-30 12:00:00",
+      memberCount: 2,
+    },
   ],
   "/clan-owners/find": {
+    clanId: 1,
     name: "The Pax",
     owner: candidate.owner,
     claimedAt: "1969-12-01 12:00:00",

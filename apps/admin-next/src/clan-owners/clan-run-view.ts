@@ -13,9 +13,8 @@ import { OwnerDecision } from "./owner-decision.ts";
 
 /** Who runs a clan, and who else could. */
 export const ClanRunView = <M>(h: Html.H<M>, clan: ClanRun) => {
-  const { blockedAt, candidates, claimedAt, listedAt, name, owner, staff } =
-    clan;
-  const isBlocked = blockedAt !== null;
+  const { candidates, claimedAt, clanId, listedAt, name, owner, staff } = clan;
+  const isBlocked = clan.blockedAt !== null;
   return [
     h.section
       .key("run")
@@ -74,7 +73,7 @@ export const ClanRunView = <M>(h: Html.H<M>, clan: ClanRun) => {
             }),
           BlockClanButton(h, {
             key: "block",
-            props: { clanName: name, isBlocked },
+            props: { clanId, clanName: name, isBlocked },
           }),
         ),
       ),

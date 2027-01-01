@@ -111,7 +111,11 @@ export const make = Effect.gen(function* () {
       Request: Schema.Void,
       Result: BlockedClan,
       execute: () => sql`
-        select name, blocked_at, ${memberCount(sql`name`)} as member_count
+        select
+          id as clan_id,
+          name,
+          blocked_at,
+          ${memberCount(sql`name`)} as member_count
         from clans where blocked_at is not null
         order by blocked_at desc
       `,
@@ -125,6 +129,7 @@ export const make = Effect.gen(function* () {
       Result: Schema.Struct(Struct.omit(ClanRun.fields, ["candidates"])),
       execute: (name) => sql`
         select
+          clans.id as clan_id,
           coalesce(
             clans.name,
             (

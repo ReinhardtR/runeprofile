@@ -10,7 +10,7 @@ import { BlockClanButton } from "./actions.ts";
 import type { BlockedClan, Candidate } from "./clan-owners-api.ts";
 
 export const BlockedClanRow = <M>(h: Html.H<M>, clan: BlockedClan) => {
-  const { blockedAt, memberCount, name } = clan;
+  const { blockedAt, clanId, memberCount, name } = clan;
   return Row(h, {
     key: `blocked ${name}`,
     title: [ClanLink(h, name).key("clan")],
@@ -21,7 +21,7 @@ export const BlockedClanRow = <M>(h: Html.H<M>, clan: BlockedClan) => {
     actions: [
       BlockClanButton(h, {
         key: `allow ${name}`,
-        props: { clanName: name, isBlocked: true },
+        props: { clanId, clanName: name, isBlocked: true },
       }),
     ],
   });

@@ -90,6 +90,7 @@ describe("who runs a clan", () => {
         const clan = yield* client.clanOwners.find({ payload });
         const { candidates, staff, ...rest } = clan;
         assert.deepInclude(rest, {
+          clanId,
           name: "The Pax",
           claimedAt: Timestamp.make("2026-01-01 00:00:00"),
           blockedAt: null,
@@ -122,7 +123,12 @@ describe("who runs a clan", () => {
       Effect.gen(function* () {
         yield* insertAccount("Alice", owner);
         const clan = yield* client.clanOwners.find({ payload });
-        assert.deepInclude(clan, { name: "The Pax", owner: null, staff: [] });
+        assert.deepInclude(clan, {
+          clanId: null,
+          name: "The Pax",
+          owner: null,
+          staff: [],
+        });
         assert.deepStrictEqual(
           clan.candidates.map(({ username }) => username),
           ["Alice"],
@@ -344,9 +350,11 @@ describe("blocking a clan", () => {
   it.live("deletes nothing, and can be undone", () =>
     withWorker(({ client }) =>
       Effect.gen(function* () {
-        yield* insertPax;
+        const clanId = yield* insertPax;
         const setBlocked = (isBlocked: boolean) =>
-          client.clanOwners.setBlocked({ payload: { ...PAX, isBlocked } });
+          client.clanOwners.setBlocked({
+            payload: { ...PAX, clanId, isBlocked },
+          });
         const { changes } = yield* changesOf(setBlocked(true));
         const { clans, ...others } = changes;
         assert.deepStrictEqual(others, {});
@@ -357,6 +365,25 @@ describe("blocking a clan", () => {
         assert.deepStrictEqual(again.changes, {});
         const undone = yield* changesOf(setBlocked(false));
         assert.deepStrictEqual(undone.changes["clans"]?.came, clans?.went);
+      }),
+    ),
+  );
+
+  it.live("does nothing once the clan has another name", () =>
+    withWorker(({ client }) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* insertPax;
+        const { clanId } = yield* client.clanOwners.find({ payload });
+        yield* sql`update clans set name = 'The Pox'`;
+        const { changes } = yield* changesOf(
+          Effect.flip(
+            client.clanOwners.setBlocked({
+              payload: { ...PAX, clanId, isBlocked: true },
+            }),
+          ),
+        );
+        assert.deepStrictEqual(changes, {});
       }),
     ),
   );

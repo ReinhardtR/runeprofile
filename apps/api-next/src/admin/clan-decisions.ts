@@ -128,12 +128,19 @@ export class ClanDecisions extends Context.Service<
       );
 
       const setBlocked = Effect.fn("ClanDecisions.setBlocked")(
-        ({ clanName, isBlocked }: ClanBlock) =>
+        ({ clanId, clanName, isBlocked }: ClanBlock) =>
           transaction(
             Effect.gen(function* () {
-              const { id: clanId, name } =
-                yield* claimsQueries.lockClan(clanName);
-              const changed = yield* queries.setBlocked({ clanId, isBlocked });
+              const { id, name } = yield* claimsQueries.lockClan(clanName);
+              if (clanId !== null && clanId !== id) {
+                return yield* notDone(
+                  `That clan isn't called ${clanName} anymore. Nothing was done.`,
+                );
+              }
+              const changed = yield* queries.setBlocked({
+                clanId: id,
+                isBlocked,
+              });
               if (Option.isNone(changed)) {
                 return yield* notDone(
                   isBlocked

@@ -108,8 +108,10 @@ export const BlockClanButton = actionButton({
             "Nobody can claim or run it, and its logo, banner and links are hidden. Its members and their activities still show. Nothing is deleted.",
           isDangerous: true,
         },
-  run: ({ clanName, isBlocked }) =>
-    SetClanBlocked.make({ payload: { clanName, isBlocked: !isBlocked } }),
+  run: ({ clanId, clanName, isBlocked }) =>
+    SetClanBlocked.make({
+      payload: { clanId, clanName, isBlocked: !isBlocked },
+    }),
   done: ({ clanName, isBlocked }) =>
     isBlocked ? `Allowed ${clanName} again` : `Blocked ${clanName}`,
 });

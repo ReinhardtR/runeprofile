@@ -64,9 +64,9 @@ const give = Effect.fnUntraced(function* (
 });
 const takeBack = (ownerId: AccountId) =>
   ClanDecisions.use((decisions) => decisions.takeBack({ clanName, ownerId }));
-const setBlocked = (isBlocked: boolean) =>
+const setBlocked = (isBlocked: boolean, clanId: number | null = null) =>
   ClanDecisions.use((decisions) =>
-    decisions.setBlocked({ clanName, isBlocked }),
+    decisions.setBlocked({ clanId, clanName, isBlocked }),
   );
 const claimOf = Effect.fnUntraced(function* (name: string) {
   const sql = yield* SqlClient.SqlClient;
@@ -322,6 +322,21 @@ describe("a clan that someone else has", () => {
       );
       assert.strictEqual(yield* roleOf("Mallory"), "owner");
       assert.strictEqual(yield* roleOf("Bob"), "staff");
+    }).pipe(withMallory),
+  );
+
+  it.effect("isn't blocked by a name that it doesn't have anymore", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const clanId = yield* insertClan();
+      yield* sql`update clans set name = 'The Pox'`;
+      assert.strictEqual(
+        yield* why(setBlocked(true, clanId)),
+        "That clan isn't called The Pax anymore. Nothing was done.",
+      );
+      assert.deepStrictEqual(yield* sql`select name, blocked_at from clans`, [
+        { name: "The Pox", blockedAt: null },
+      ]);
     }).pipe(withMallory),
   );
 });

@@ -177,6 +177,8 @@ export interface ClanTakeover extends Schema.Schema.Type<typeof ClanTakeover> {}
 
 export const ClanBlock = Schema.Struct({
   clanName: Schema.NonEmptyString,
+  /** Null when nobody claimed it yet. */
+  clanId: Schema.NullOr(Schema.Int),
   isBlocked: Schema.Boolean,
 });
 export interface ClanBlock extends Schema.Schema.Type<typeof ClanBlock> {}
