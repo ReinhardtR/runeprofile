@@ -1,6 +1,7 @@
 import { Array, Clock, Effect, Order, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { ClanName } from "@runeprofile/contract/site/clans";
 import { Sync } from "@runeprofile/contract/site/plugin";
 import { AccountId } from "@runeprofile/domain/account";
 import type { HiscoreEntry } from "@runeprofile/domain/hiscores";
@@ -145,16 +146,15 @@ const ITEMS = Array.sortWith(
   Order.Number,
 );
 
-/** Enough of them for a second page, two with someone who supports us. */
-const CLANS = [
-  "Ex Copper Keep",
-  "Ex Salt Harbour",
-  ...["Amber", "Hazel", "Old", "Quiet", "Silver", "Winter"].flatMap((first) =>
-    ["Anvil", "Drum", "Finches", "Kettle", "Lantern", "Mill", "Orchard"]
-      .concat("Oxen", "Reed")
-      .map((second) => `Ex ${first} ${second}`),
-  ),
-];
+/** Enough of them for a second page, also of those that support us. */
+const CLANS = ["Ash", "Ice", "Oak", "Old", "Red", "Sea", "Tin", "Wet"]
+  .flatMap((first) =>
+    ["Anvil", "Boat", "Crown", "Drum", "Finch", "Lamp", "Mill", "Oxen"].map(
+      (second) => `Ex ${first} ${second}`,
+    ),
+  )
+  .map((name) => Schema.decodeSync(ClanName)(name));
+const SUPPORTING_CLANS = CLANS.filter((_, index) => index % 7 === 0);
 
 const firstPart = <A>(all: ReadonlyArray<A>, part: number, more = 0) =>
   all.slice(0, Math.floor(all.length * part) + more);
@@ -352,7 +352,7 @@ export const makeUpPlayers = Effect.gen(function* () {
   yield* sql`
     with owners as (
       select id, clan_name from accounts
-      where clan_name = any (${CLANS.slice(0, 2)}::text[]) and clan_rank = 126
+      where clan_name = any (${SUPPORTING_CLANS}::text[]) and clan_rank = 126
     ), supporting as (
       insert into supporters (account_id, patreon_tier, has_free_clan_perks)
       select id, 'clan', true from owners
