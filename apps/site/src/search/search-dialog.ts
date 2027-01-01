@@ -23,7 +23,7 @@ import { pickable, pickedName } from "../components/pickable.ts";
 import { AppRoute } from "../routes.ts";
 import { closeClass, searchClass } from "./look.ts";
 import { PlayerSearch, PlayerSearchMessage } from "./player-search.ts";
-import { SearchPlayers } from "./search-players.ts";
+import { SearchPlayers } from "./queries.ts";
 
 const Message = UiSchema.TaggedEnum({
   RequestedClose: {},

@@ -34,7 +34,8 @@ export const TabLinks = <M>(
           .class(tabClass)
           .attrs({ href, "aria-current": isOpen ? "page" : undefined })
           .children(
-            label,
+            // The space is for who hears it.
+            `${label} `,
             count !== undefined && h.span.class(tabCountClass).children(count),
             todo !== undefined && Tag(h, todo, "warning"),
           ),

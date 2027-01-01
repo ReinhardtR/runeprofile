@@ -18,8 +18,14 @@ import { LoadingPage } from "./layout/loading-page.ts";
 import { PageNotFound } from "./layout/page-not-found.ts";
 import { GetProfile } from "./profile/queries.ts";
 import { GetProgress } from "./progress/queries.ts";
-import { AppRoute } from "./routes.ts";
+import { AppRoute, type SearchRoute } from "./routes.ts";
 import { PlayerSearch } from "./search/player-search.ts";
+import {
+  ListClans,
+  ListSupportingClans,
+  SearchClansAndGroups,
+  SearchPlayers,
+} from "./search/queries.ts";
 import { SearchLauncher } from "./search/search-launcher.ts";
 import { settings } from "./settings/flags.ts";
 
@@ -30,6 +36,9 @@ const ProfilePage = page("ProfilePage", () =>
   import("./profile/profile-page.ts").then((module) => module.ProfilePage),
 );
 
+const SearchPage = page("SearchPage", () =>
+  import("./search/search-page.ts").then((module) => module.SearchPage),
+);
 const GuidePage = page("GuidePage", () =>
   import("./info/guide-page.ts").then((module) => module.GuidePage),
 );
@@ -76,6 +85,10 @@ const pageQueries = Layer.mergeAll(
   GetClan.layer,
   GetClanMoments.layer,
   ListClanActivities.layer,
+  SearchPlayers.layer,
+  SearchClansAndGroups.layer,
+  ListSupportingClans.layer,
+  ListClans.layer,
   GetGroup.layer,
   GetGroupActivities.layer,
   GetGroupHiscores.layer,
@@ -108,6 +121,9 @@ export const App = Html.component({
         Privacy: () => [Router.page(PrivacyPage)],
         Customize: () => [Router.page(CustomizePage)],
         CustomizeClan: () => [Router.page(CustomizeClanPage)],
+        SearchPlayers: (route) => [Router.page(SearchPage, { route })],
+        SearchClans: (route) => [Router.page(SearchPage, { route })],
+        SearchGroups: (route) => [Router.page(SearchPage, { route })],
         Clan: (route) => [Router.page(ClanPage, { route })],
         Group: (route) => [Router.page(GroupPage, { route })],
         Progress: (route) => [Router.page(ProgressPage, { route })],
@@ -118,6 +134,13 @@ export const App = Html.component({
     view: (h, { route }) => {
       const fallbackOf = (page: Parameters<typeof brokenPage>[1]) =>
         brokenPage(h, page, LoadingPage(h));
+      // One page, so the field keeps its text and focus on another tab.
+      const search = (route: typeof SearchRoute.Type) =>
+        SearchPage(h, {
+          key: "search",
+          props: { route },
+          fallback: fallbackOf(SearchPage),
+        });
       return h.div.children(
         AlertBanner(h, {}),
         AppRoute.match(route, {
@@ -158,6 +181,9 @@ export const App = Html.component({
               key: "customize-clan",
               fallback: fallbackOf(CustomizeClanPage),
             }),
+          SearchPlayers: search,
+          SearchClans: search,
+          SearchGroups: search,
           Clan: (route) =>
             ClanPage(h, {
               key: AppRoute.printPath(route),

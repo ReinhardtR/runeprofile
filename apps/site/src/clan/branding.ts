@@ -14,12 +14,12 @@ export interface Branding {
   readonly links: ClanLinks;
 }
 
-const imageUrl = (file: string | null) =>
+export const clanImageUrl = (file: string | null) =>
   file ? `/api/clan-images/${file}` : undefined;
 
 export const brandingOf = (page: ClanPage): Branding => ({
-  logoUrl: imageUrl(page.logo),
-  bannerUrl: imageUrl(page.banner),
+  logoUrl: clanImageUrl(page.logo),
+  bannerUrl: clanImageUrl(page.banner),
   links: page.links,
 });
 

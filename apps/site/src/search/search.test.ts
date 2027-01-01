@@ -8,7 +8,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 
 import { App } from "../app.ts";
 import { AppRoute } from "../routes.ts";
-import { examplePlayer } from "../testing/example-activities.ts";
+import { foundPlayer } from "../testing/example-activities.ts";
 import { exampleProfile } from "../testing/example-profile.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 
@@ -40,7 +40,7 @@ const searchFor = (query: string) =>
     return play;
   });
 
-layer(siteWhere([examplePlayer]), {
+layer(siteWhere([foundPlayer]), {
   buildPerTest: true,
 })("the search", (it) => {
   it.effect("goes to who was picked, and closes", () =>

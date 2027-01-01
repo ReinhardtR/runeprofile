@@ -9,9 +9,15 @@ const WAIT_FOR_PROFILE = `<link rel="expect" href="#${PROFILE_END_ID}" blocking=
 
 const PAGE_PRELOADS = /<link [^>]*data-page="([\w-]+)"[^>]*>\s*/g;
 
+/** Most pages are called after their route. */
+const pageOf = (tag: AppRoute["_tag"] | undefined) =>
+  tag?.startsWith("Search")
+    ? "search"
+    : String.snakeToKebab(String.pascalToSnake(tag ?? ""));
+
 /** Adds what the first load of a page needs, which navigating to it doesn't. */
 export const completeDocument = (html: string, route: AppRoute | undefined) => {
-  const page = String.snakeToKebab(String.pascalToSnake(route?._tag ?? ""));
+  const page = pageOf(route?._tag);
   const preloaded = html.replace(PAGE_PRELOADS, (link, name: string) =>
     name === `${page}-page` ? link : "",
   );

@@ -8,12 +8,12 @@ import { SiteClient } from "../api/site-client.ts";
 import { Header } from "../layout/header.ts";
 import { AppRoute } from "../routes.ts";
 import { ApiFake } from "../testing/api-fake.ts";
-import { exampleProfile } from "../testing/example-profile.ts";
+import { foundPlayer } from "../testing/example-activities.ts";
 import { FakeAnswers } from "../testing/fake-answers.ts";
 import { PlayerSearch } from "./player-search.ts";
 import { SearchLauncher } from "./search-launcher.ts";
 
-const { username, accountType, perks } = exampleProfile;
+const { username } = foundPlayer;
 
 const siteWhere = (found: Effect.Effect<Response>) =>
   Layer.mergeAll(
@@ -23,9 +23,7 @@ const siteWhere = (found: Effect.Effect<Response>) =>
     ).pipe(Layer.provideMerge(ApiFake([]))),
   );
 
-const Site = siteWhere(
-  Effect.sync(() => Response.json([{ username, accountType, perks }])),
-);
+const Site = siteWhere(Effect.sync(() => Response.json([foundPlayer])));
 const BrokenSite = siteWhere(
   Effect.sync(() => new Response(null, { status: 500 })),
 );

@@ -50,3 +50,14 @@ for (const [what, { text, needs }] of Object.entries(LARGE)) {
     }),
   );
 }
+
+it.live("the code of a page is asked for right away", () =>
+  Effect.gen(function* () {
+    const site = yield* freshSite();
+    for (const [page, [path]] of Object.entries(PAGES)) {
+      const { body } = yield* site.get(path);
+      const preloads = filesIn(body, /data-page="([\w-]+)"/g);
+      assert.strictEqual(preloads.length > 0, page !== "NotFound", page);
+    }
+  }),
+);
