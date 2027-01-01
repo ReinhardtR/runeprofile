@@ -2,21 +2,21 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Struct } from "effect";
 
 import { withWorker } from "../testing/worker.ts";
-import type { CardPreview, Simulation } from "./simulator-api.ts";
+import type { Simulation } from "./simulator-api.ts";
 
 const player = {
   rsn: "TestPlayer",
   accountType: { id: 1, key: "ironman", name: "Ironman" },
 };
-const activity: CardPreview["activity"] = {
-  type: "level_up",
-  data: { name: "Attack", level: 99 },
-};
+const activities: Simulation["activities"] = [
+  { type: "level_up", data: { name: "Attack", level: 99 } },
+  { type: "level_up", data: { name: "Slayer", level: 75 } },
+];
 const simulation: Simulation = {
   ...player,
   channelId: "1",
   format: "cards",
-  activities: [activity],
+  activities,
 };
 
 describe("the simulator", () => {
@@ -48,12 +48,18 @@ describe("the simulator", () => {
         outside.answer = () =>
           new Response("a card", { headers: { "content-type": "image/png" } });
         const card = yield* client.simulator.preview({
-          payload: { ...player, activity },
+          payload: { ...player, activities },
         });
         assert.strictEqual(new TextDecoder().decode(card), "a card");
+        const [request, ...others] = outside.requests;
+        assert.lengthOf(others, 0);
+        assert.strictEqual(
+          request?.url,
+          "https://api.example.com/simulate/discord/card-preview",
+        );
         assert.deepStrictEqual(
-          outside.requests.map(({ url }) => new URL(url).pathname),
-          ["/simulate/discord/card-preview"],
+          yield* Effect.promise(async () => request?.json()),
+          { rsn: player.rsn, accountType: 1, activities },
         );
       }),
     ),

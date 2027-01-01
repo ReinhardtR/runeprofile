@@ -51,7 +51,7 @@ const TYPES = AccountTypes.map(({ id, name }) => ({
 const Preview = Schema.Struct({
   label: Schema.String,
   player: SimulatedPlayer,
-  activity: Activity,
+  activities: Schema.NonEmptyArray(Activity),
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -108,7 +108,9 @@ export const SimulatorPage = Html.component({
       args: ({ model: { preview } }) =>
         preview === null
           ? undefined
-          : { payload: { ...preview.player, activity: preview.activity } },
+          : {
+              payload: { ...preview.player, activities: preview.activities },
+            },
     },
   },
 }).make({
@@ -186,7 +188,7 @@ export const SimulatorPage = Html.component({
               preview: {
                 label: "By hand",
                 player: playerOf($.model),
-                activity,
+                activities: [activity],
               },
             });
       }
@@ -304,9 +306,9 @@ export const SimulatorPage = Html.component({
             onEmit: {
               Sent: ({ activities, player }) =>
                 Message.RequestedSend({ player, activities }),
-              Previewed: ({ activity, label, player }) =>
+              Previewed: ({ activities, label, player }) =>
                 Message.RequestedPreview({
-                  preview: { activity, label, player },
+                  preview: { activities, label, player },
                 }),
             },
           }),
@@ -372,7 +374,7 @@ export const SimulatorPage = Html.component({
                         .on(
                           "click",
                           Message.RequestedPreview({
-                            preview: { activity, label, player },
+                            preview: { activities: [activity], label, player },
                           }),
                         )
                         .children("Preview"),
