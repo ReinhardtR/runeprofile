@@ -527,6 +527,22 @@ describe("the end", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("takes it back from who made up their start too", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* turnChecksOn();
+      const clanId = yield* insertClan();
+      yield* insertIdle("Faker", 3, { Attack: 20_000_000 }, IN_CLAN);
+      world.hiscores = attack(1_000_000);
+      const id = yield* insertCompetition(clanId, { starts: 1, ends: 26 });
+      yield* hours(5);
+      yield* syncAs("Faker", 29_000_000);
+      yield* hours(36);
+      assert.deepStrictEqual(yield* rankingOf(id), ["- Faker 0"]);
+      assert.strictEqual(yield* statusOf(id), "final");
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("is that of the clock for someone who plays on", () =>
     Effect.gen(function* () {
       const world = yield* World;

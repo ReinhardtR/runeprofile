@@ -254,20 +254,14 @@ const gainedXp = (
       );
 
 const isOfSomeoneElse = (
-  { startTotals, startSource, totals, totalsAt, totalsSource }: Standing,
+  { totals, totalsAt, totalsSource }: Standing,
   found: Reading,
   metrics: ReadonlyArray<number>,
 ) => {
-  // They never go down there.
-  const atLeast =
-    totalsSource === "hiscores"
-      ? totals
-      : startSource === "hiscores"
-        ? startTotals
-        : [];
   const hours = totalsAt === null ? 0 : (found.at - totalsAt) / HOUR;
   return (
-    isLowerSomewhere(found.totals, atLeast) ||
+    // They never go down there.
+    (totalsSource === "hiscores" && isLowerSomewhere(found.totals, totals)) ||
     isMoreXpThanPossible(gainedXp(metrics, totals, found.totals), hours)
   );
 };
