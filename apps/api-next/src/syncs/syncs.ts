@@ -15,6 +15,7 @@ import type {
 } from "@runeprofile/contract/site/errors";
 import { accountTypeOf } from "@runeprofile/domain/account";
 import { Activity } from "@runeprofile/domain/activity";
+import { highestKillCountsOf } from "@runeprofile/domain/boss-progress";
 import {
   type Changes,
   NO_PROGRESS,
@@ -42,6 +43,7 @@ import { Activities } from "../activities/activities.ts";
 import { FakeProfiles } from "../bans/fake-profiles.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
 import { ClanReports } from "../clans/clan-reports.ts";
+import { Standings } from "../competitions/standings.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { HiscoreGains } from "../hiscores/hiscore-gains.ts";
 import { History, currentDay } from "../history/history.ts";
@@ -84,6 +86,7 @@ export class Syncs extends Context.Service<
       const bossRecords = yield* BossRecords;
       const fakeProfiles = yield* FakeProfiles;
       const clanReports = yield* ClanReports;
+      const standings = yield* Standings;
       const activityMessages = yield* ActivityMessages;
       const models = yield* Models;
       const kv = yield* Kv;
@@ -356,6 +359,17 @@ export class Syncs extends Context.Service<
           yield* runInBackground(
             "Saving a clan report",
             clanReports.save(id, report.clan),
+          );
+        }
+        if (Object.values(report.skills).some((xp) => xp > 0)) {
+          yield* runInBackground(
+            "Updating competitions",
+            standings.addSync({
+              id,
+              username,
+              skills: progress.skills,
+              killCounts: highestKillCountsOf(saved.bosses),
+            }),
           );
         }
         if (!isNew) {
