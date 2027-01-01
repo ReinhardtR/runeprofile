@@ -255,7 +255,7 @@ export async function renderAvatarDataUri(
   // section: weapons and banners extend across the card *behind* the
   // content panel instead of being cut at a narrow canvas edge — the only
   // hard clip left is the card border itself.
-  const rgba = renderScene([{ model: parseModel(bytes), yaw: 2.49 }], {
+  const rgba = renderScene([{ model: await parseModel(bytes), yaw: 2.49 }], {
     width: CARD_WIDTH,
     height: CARD_HEIGHT,
     cropTop: MODEL_CROP_TOP,
@@ -264,11 +264,6 @@ export async function renderAvatarDataUri(
     fit: "height",
     centerOn: "head",
     anchorX: 120 / 720,
-    // Anti-aliasing the polygon edges matters at the size the card is
-    // shown, not the size it is drawn: a large file gets scaled down by
-    // Discord, which smooths them for free. This overrides the renderer's
-    // default of 2 — four times the pixels for nothing visible here.
-    supersample: 1,
   });
   return png(bytesToBase64(await encodePng(rgba, CARD_WIDTH, CARD_HEIGHT)));
 }

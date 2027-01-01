@@ -10,8 +10,8 @@ export { type ModelFormat, detectModelFormat } from "../format";
 export { parseGlb } from "./glb";
 export { parsePly } from "./ply";
 export type { ParsedModel } from "./ply";
-export { renderScene, estimateBody, downsample } from "./rasterizer";
-export type { ModelInstance, RenderOptions, BodyEstimate } from "./rasterizer";
+export { renderScene, downsample } from "./rasterizer";
+export type { ModelInstance, RenderOptions } from "./rasterizer";
 export { encodePng, decodePng } from "./png";
 
 /**
@@ -19,7 +19,9 @@ export { encodePng, decodePng } from "./png";
  * GLB is what the plugin uploads now, PLY is whatever a profile last
  * synced before the switch. Uses the same sniffing rule as loadModel.
  */
-export function parseModel(data: ArrayBuffer | Uint8Array): ParsedModel {
+export async function parseModel(
+  data: ArrayBuffer | Uint8Array,
+): Promise<ParsedModel> {
   return detectModelFormat(data) === "glb" ? parseGlb(data) : parsePly(data);
 }
 
@@ -29,7 +31,7 @@ export async function renderModelToPng(
   options: RenderOptions & Omit<ModelInstance, "model">,
 ): Promise<Uint8Array> {
   const { yaw, offsetX, offsetZ, ...renderOptions } = options;
-  const parsed = parseModel(model);
+  const parsed = await parseModel(model);
   const rgba = renderScene(
     [{ model: parsed, yaw, offsetX, offsetZ }],
     renderOptions,

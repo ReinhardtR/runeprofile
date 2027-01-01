@@ -41,7 +41,7 @@ const drawPortrait = Effect.fnUntraced(function* (
     ],
     { concurrency: "unbounded" },
   );
-  const model = yield* Effect.try(() => parseModel(bytes));
+  const model = yield* Effect.tryPromise(() => parseModel(bytes));
   const shown = { width: 0, height: 0 };
   yield* observeSize(canvas, () => {
     const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);

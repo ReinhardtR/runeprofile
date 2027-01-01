@@ -7,8 +7,8 @@ vary: Origin
 
 bucket delete alice-pet
 bucket put alice model/gltf-binary <8 bytes, e1ba4237ca1c>
-bucket put player-pictures/1/face/<token 1> image/png <0 bytes, e3b0c44298fc>
-bucket put player-pictures/1/portrait/<token 1> image/png <0 bytes, e3b0c44298fc>
+bucket put player-pictures/2/face/<token 1> image/png <0 bytes, e3b0c44298fc>
+bucket put player-pictures/2/portrait/<token 1> image/png <0 bytes, e3b0c44298fc>
 rate limit plugin for 192.0.2.1
 
 POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Alice.png", "https://runeprofile.com/og/Alice"]}

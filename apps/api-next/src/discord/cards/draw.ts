@@ -32,7 +32,8 @@ export const drawPortrait = Effect.fn("drawPortrait")(function* (
   model: Uint8Array,
   height: number,
 ) {
-  const scene = renderScene([{ model: parseModel(model), yaw: 2.49 }], {
+  const parsed = yield* Effect.promise(() => parseModel(model));
+  const scene = renderScene([{ model: parsed, yaw: 2.49 }], {
     width: CARD.width,
     height,
     cropTop: 0.32 * (208 / 240) * (height / CARD.height),
@@ -41,8 +42,6 @@ export const drawPortrait = Effect.fn("drawPortrait")(function* (
     fit: "height",
     centerOn: "head",
     anchorX: 120 / 720,
-    // Discord makes it smaller, which smooths the edges too.
-    supersample: 1,
   });
   const image = yield* Effect.promise(() =>
     encodePng(scene, CARD.width, height),
