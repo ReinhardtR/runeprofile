@@ -75,10 +75,7 @@ export const Header = Html.component({
                   )
                   .children(
                     SearchIcon(h).class("size-4 shrink-0"),
-                    h.span
-                      .class("max-lg:hidden")
-                      .children("Search by username..."),
-                    h.span.class("lg:hidden").children("Search..."),
+                    "Search...",
                     h.kbd
                       .class(
                         "ml-auto rounded-tag border border-border-strong px-1.5 font-sans text-xs font-semibold max-sm:hidden",
