@@ -145,6 +145,17 @@ const ITEMS = Array.sortWith(
   Order.Number,
 );
 
+/** Enough of them for a second page, two with someone who supports us. */
+const CLANS = [
+  "Ex Copper Keep",
+  "Ex Salt Harbour",
+  ...["Amber", "Hazel", "Old", "Quiet", "Silver", "Winter"].flatMap((first) =>
+    ["Anvil", "Drum", "Finches", "Kettle", "Lantern", "Mill", "Orchard"]
+      .concat("Oxen", "Reed")
+      .map((second) => `Ex ${first} ${second}`),
+  ),
+];
+
 const firstPart = <A>(all: ReadonlyArray<A>, part: number, more = 0) =>
   all.slice(0, Math.floor(all.length * part) + more);
 
@@ -324,6 +335,30 @@ export const makeUpPlayers = Effect.gen(function* () {
   yield* sql`
     insert into clan_pages (account_id, clan_name, status, links)
     values (${example}, ${CLAN}, 'approved', ${JSON.stringify(links)})
+  `;
+  // Only names, for the list of clans. Nobody looks at these players.
+  yield* sql`
+    insert into accounts (
+      id, username, account_type, clan_name, clan_rank, clan_icon, clan_title,
+      updated_at
+    )
+    select
+      lpad(row_number() over ()::text, 28, '0'), 'Ex ' || row_number() over (),
+      0, clan.name, case member when 1 then 126 else 10 end, 10, 'Member',
+      now() - member % (2 + clan.place % 4) * interval '8 days'
+    from unnest(${CLANS}::text[]) with ordinality as clan (name, place),
+      generate_series(1, 5 + clan.place * 37 % 50) as member
+  `;
+  yield* sql`
+    with owners as (
+      select id, clan_name from accounts
+      where clan_name = any (${CLANS.slice(0, 2)}::text[]) and clan_rank = 126
+    ), supporting as (
+      insert into supporters (account_id, patreon_tier, has_free_clan_perks)
+      select id, 'clan', true from owners
+    )
+    insert into clan_pages (account_id, clan_name, status)
+    select id, clan_name, 'approved' from owners
   `;
   // The numbers on the front page are estimates of Postgres.
   yield* sql`analyze`;

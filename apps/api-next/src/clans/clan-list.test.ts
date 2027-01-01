@@ -46,7 +46,6 @@ describe("the list of clans", () => {
           { name: "Large", members: 8, active: 5 },
           { name: "Asleep", members: 9, active: 1 },
         ],
-        total: 3,
         nextPage: null,
       });
     }).pipe(onOwnDatabase),
@@ -55,11 +54,11 @@ describe("the list of clans", () => {
   it.effect("is read once an hour, and before that by who asks first", () =>
     Effect.gen(function* () {
       yield* insertClan("Busy", 6);
-      assert.strictEqual((yield* readPage(1)).total, 1);
+      assert.lengthOf((yield* readPage(1)).clans, 1);
       yield* insertClan("Later", 6);
-      assert.strictEqual((yield* readPage(1)).total, 1);
+      assert.lengthOf((yield* readPage(1)).clans, 1);
       yield* ClanList.use((clanList) => clanList.recount);
-      assert.strictEqual((yield* readPage(1)).total, 2);
+      assert.lengthOf((yield* readPage(1)).clans, 2);
     }).pipe(onOwnDatabase),
   );
 
@@ -100,7 +99,6 @@ describe("the list of clans", () => {
       assert.strictEqual(first.nextPage, 2);
       assert.deepStrictEqual(second, {
         clans: [{ name: "Clan 150", members: 5, active: 5 }],
-        total: 51,
         nextPage: null,
       });
       assert.deepStrictEqual((yield* readPage(3)).clans, []);

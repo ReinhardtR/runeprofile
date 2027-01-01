@@ -8,6 +8,9 @@ import { RateLimitPolicy } from "../rate-limit-policy.ts";
 /** What a search gives at most, of each kind. */
 export const MOST_FOUND = 20;
 
+/** Of smaller clans, only a search finds the name. */
+export const SMALLEST_LISTED = 5;
+
 export const FoundGroup = Schema.Struct({
   name: Schema.String,
   /** How many have a profile. */
@@ -68,8 +71,6 @@ export class SearchGroup extends HttpApiGroup.make("search").add(
     },
     success: Schema.Struct({
       clans: Schema.Array(ListedClan),
-      /** On all pages. */
-      total: Schema.Finite,
       nextPage: Schema.NullOr(Schema.Finite),
     }),
   }).annotate(CachePolicy, {

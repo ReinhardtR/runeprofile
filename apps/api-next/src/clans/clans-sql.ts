@@ -3,7 +3,11 @@ import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { Direction } from "@runeprofile/contract/paging";
 import { Member } from "@runeprofile/contract/site/clans";
-import { ListedClan, SupportingClan } from "@runeprofile/contract/site/search";
+import {
+  ListedClan,
+  SMALLEST_LISTED,
+  SupportingClan,
+} from "@runeprofile/contract/site/search";
 import { Timestamp, nullIfInvalid } from "@runeprofile/database";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 import { Activity } from "@runeprofile/domain/activity";
@@ -40,9 +44,6 @@ const FeedRow = Schema.Struct({
 export interface FeedRow extends Schema.Schema.Type<typeof FeedRow> {}
 
 const MOMENT_TYPES = MomentEvent.discriminants;
-
-/** Only its own name finds a smaller clan. */
-const SMALLEST_LISTED = 5;
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;

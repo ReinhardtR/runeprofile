@@ -13,7 +13,6 @@ const Counted = Schema.Array(ListedClan);
 
 interface Page {
   readonly clans: ReadonlyArray<ListedClan>;
-  readonly total: number;
   readonly nextPage: number | null;
 }
 
@@ -61,7 +60,6 @@ export class ClanList extends Context.Service<
         const end = number * PAGE_SIZE;
         return {
           clans: clans.slice(end - PAGE_SIZE, end),
-          total: clans.length,
           nextPage: end < clans.length ? number + 1 : null,
         };
       });

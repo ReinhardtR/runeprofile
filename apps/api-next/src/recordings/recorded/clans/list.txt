@@ -41,6 +41,6 @@ cache-control: public, max-age=0, s-maxage=600
 content-type: application/json
 vary: Origin
 
-{"clans": [], "nextPage": null, "total": 0}
+{"clans": [], "nextPage": null}
 
 edge cache put clan-list
