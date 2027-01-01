@@ -222,7 +222,7 @@ export class ProfilesGroup extends HttpApiGroup.make("profiles").add(
   })
     .annotate(RateLimitPolicy, "search")
     .annotate(CachePolicy, {
-      cache: "profile-search",
+      cache: "profile-search-v2",
       control: "public, max-age=30, s-maxage=60",
     }),
   HttpApiEndpoint.get("get", "/profiles/:username", {

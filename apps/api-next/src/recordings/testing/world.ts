@@ -54,6 +54,13 @@ export const hitRateLimit = () => {
   world.isRateLimited = true;
 };
 
+/** As if another version of the API answered this a moment ago. */
+export const keepInEdgeCache = (name: string, path: string) =>
+  void world.edge.set(
+    `${name} https://api.runeprofile.com${path}`,
+    Response.json("from another version"),
+  );
+
 /** As if they opened the link of the plugin before. */
 export const logIn = (player: Exclude<keyof typeof ID, "erin">) => () =>
   void world.cookies.set("__Host-session", token(ID[player]));
