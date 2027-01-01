@@ -29,12 +29,19 @@ const LAST_PAGE = {
 const own = {
   ...LAST_PAGE,
   username: "Example",
+  isPaused: false,
   clanName: "The Pax",
   competitions: [listedCompetition],
 };
 const ownOne = {
   username: "Example",
-  competition: exampleCompetition,
+  competition: {
+    ...exampleCompetition,
+    players: exampleCompetition.players.map((player) => ({
+      ...player,
+      formerName: null,
+    })),
+  },
   removed: ["Ex Gone"],
 };
 
@@ -192,7 +199,7 @@ layer(siteWith({ [`GET ${ONE}`]: ownOne }, changed))(
             `POST ${ONE}/players`,
             { username, player: "Ex Gone", isRemoved: false },
           ],
-          [`POST ${ONE}/cancel`, { username }],
+          [`POST ${ONE}/delete`, { username }],
         ]);
       }),
     );
@@ -216,7 +223,7 @@ layer(
   );
 });
 
-const over = { ...exampleCompetition, status: "final" };
+const over = { ...ownOne.competition, status: "final" };
 layer(siteWith({ [`GET ${ONE}`]: { ...ownOne, competition: over } }))(
   "a competition that is over",
   (it) => {

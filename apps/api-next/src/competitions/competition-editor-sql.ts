@@ -21,6 +21,11 @@ const Editable = Schema.Struct({
   settledAt: Schema.NullOr(Millis),
 });
 
+const FormerName = Schema.Struct({
+  username: Schema.String,
+  formerName: Schema.String,
+});
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
@@ -112,5 +117,36 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { countOpen, create, lock, change, remove, setExcluded };
+  /** What players were called when they came in, when it's not their name now. */
+  const findFormerNames = flow(
+    SqlSchema.findAll({
+      Request: Id,
+      Result: FormerName,
+      execute: (id) => sql`
+        select accounts.username, old_name as former_name
+        from competition_players as players
+        join accounts on accounts.id = players.account_id
+        cross join lateral (
+          select old_name from name_changes
+          where name_changes.account_id = accounts.id
+            and changed_at > counts_from
+          order by changed_at
+          limit 1
+        ) as first_change
+        where competition_id = ${id}
+          and lower(old_name) <> lower(accounts.username)
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  return {
+    countOpen,
+    create,
+    lock,
+    change,
+    remove,
+    setExcluded,
+    findFormerNames,
+  };
 });

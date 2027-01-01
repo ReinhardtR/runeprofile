@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Struct } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { ClanAccess } from "../clans/clan-access.ts";
@@ -47,7 +47,12 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
         if (Option.isNone(editor)) return null;
         const { clanName } = editor.value;
         const { rows, ...cursors } = yield* competitions.list(clanName, query);
-        return { ...editor.value, competitions: rows, ...cursors };
+        return {
+          ...editor.value,
+          isPaused: false,
+          competitions: rows,
+          ...cursors,
+        };
       }),
 
       get: Effect.fnUntraced(function* ({ params: { id }, query }) {
@@ -61,7 +66,16 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
           );
         if (competition?.clanName !== clanName) return null;
         const removed = yield* competitionEditor.removed(id);
-        return { username, competition, removed };
+        const formerNames = yield* competitionEditor.formerNames(id);
+        const players = competition.players.map((player) => ({
+          ...player,
+          formerName: formerNames.get(player.username) ?? null,
+        }));
+        return {
+          username,
+          competition: Struct.assign(competition, { players }),
+          removed,
+        };
       }),
 
       create: Effect.fnUntraced(function* ({ payload }) {
@@ -76,12 +90,12 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
         return yield* competitionEditor.change(accountId, id, plan);
       }),
 
-      cancel: Effect.fnUntraced(function* ({
+      delete: Effect.fnUntraced(function* ({
         params: { id },
         payload: { username },
       }) {
         const { accountId } = yield* browserSession.findFor(username);
-        yield* competitionEditor.cancel(accountId, id);
+        yield* competitionEditor.remove(accountId, id);
       }),
 
       setPlayer: Effect.fnUntraced(function* ({

@@ -88,6 +88,11 @@ export const ClanManagement = Schema.Struct({
   renamedFrom: Schema.NullOr(Schema.String),
   /** While we have to look at their claim, or when we turned it down. */
   claim: Schema.NullOr(ClanClaimStatus),
+  /**
+   * Another clan here has the name that theirs seems to have now. We decide who
+   * gets it. Meanwhile theirs keeps everything, under its old name.
+   */
+  isNameInUse: Schema.Boolean,
   /** Only for who has a role. */
   staff: Schema.Array(ClanStaffMember),
 });
@@ -112,6 +117,12 @@ export const ClanCustomization = Schema.Struct({
   /** Null when the clan has none yet. */
   status: Schema.NullOr(ClanPageStatus),
   page: ClanPage,
+  /**
+   * A change that we have to approve first, as the clan has another owner since
+   * we approved the page. Until then `page` keeps showing. Saving changes this
+   * one while it waits.
+   */
+  waiting: Schema.NullOr(ClanPage),
   /** Null without a clan. */
   management: Schema.NullOr(ClanManagement),
 });

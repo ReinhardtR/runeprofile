@@ -18,11 +18,13 @@ const approved = {
     canClaim: false,
     renamedFrom: null,
     claim: null,
+    isNameInUse: false,
     staff: [],
   },
   patreon: { tier: "clan", otherProfiles: [] },
   status: "approved" as const,
   page: { logo: null, banner: null, links: {} },
+  waiting: null,
 } satisfies ClanCustomization;
 
 describe("the links of a clan", () => {

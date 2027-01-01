@@ -150,6 +150,7 @@ export class ClanPages extends Context.Service<
             banner: page?.banner ?? null,
             links: page?.links ?? {},
           },
+          waiting: null,
         };
       });
 

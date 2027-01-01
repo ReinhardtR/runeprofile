@@ -18,6 +18,7 @@ import {
   CompetitionNotFound,
   CompetitionOver,
   CompetitionStarted,
+  CompetitionsPaused,
   InvalidCompetition,
   InvalidCursor,
   NotClanStaff,
@@ -91,6 +92,24 @@ const competitionsFields = {
   competitions: Schema.Array(Competition),
   ...pageFields("competitions"),
 };
+
+/** What only the owner of the clan and their staff get to see of a player. */
+export const ManagedCompetitor = Schema.Struct({
+  ...Competitor.fields,
+  /** Their name when they came in, when they have another one now. */
+  formerName: Schema.NullOr(Schema.String),
+});
+export interface ManagedCompetitor extends Schema.Schema.Type<
+  typeof ManagedCompetitor
+> {}
+
+export const ManagedCompetition = Schema.Struct({
+  ...CompetitionPage.fields,
+  players: Schema.Array(ManagedCompetitor),
+});
+export interface ManagedCompetition extends Schema.Schema.Type<
+  typeof ManagedCompetition
+> {}
 
 const params = {
   id: WholeNumberParam.check(
@@ -171,6 +190,11 @@ export class ManageCompetitionsGroup extends HttpApiGroup.make(
     success: Schema.NullOr(
       Schema.Struct({
         ...shownProfile,
+        /**
+         * While we can't ask the hiscores. None can be made or started then, and
+         * planned ones are put off.
+         */
+        isPaused: Schema.Boolean,
         clanName: Schema.String,
         ...competitionsFields,
       }),
@@ -184,7 +208,7 @@ export class ManageCompetitionsGroup extends HttpApiGroup.make(
     success: Schema.NullOr(
       Schema.Struct({
         ...shownProfile,
-        competition: CompetitionPage,
+        competition: ManagedCompetition,
         /** The names of who they took out. */
         removed: Schema.Array(Schema.String),
       }),
@@ -198,6 +222,7 @@ export class ManageCompetitionsGroup extends HttpApiGroup.make(
       ...notStaff,
       withCode(InvalidCompetition),
       withCode(TooManyCompetitions),
+      withCode(CompetitionsPaused),
     ],
   }).annotate(RateLimitPolicy, "customize"),
   HttpApiEndpoint.post("change", "/customize/competitions/:id", {
@@ -210,9 +235,12 @@ export class ManageCompetitionsGroup extends HttpApiGroup.make(
       withCode(CompetitionStarted),
       withCode(CompetitionOver),
       withCode(InvalidCompetition),
+      /** Only for one that would start now. */
+      withCode(CompetitionsPaused),
     ],
   }).annotate(RateLimitPolicy, "customize"),
-  HttpApiEndpoint.post("cancel", "/customize/competitions/:id/cancel", {
+  /** For good, also one that is over. */
+  HttpApiEndpoint.post("delete", "/customize/competitions/:id/delete", {
     params,
     payload: Schema.Struct(shownProfile),
     error: [...notStaff, withCode(CompetitionNotFound)],
