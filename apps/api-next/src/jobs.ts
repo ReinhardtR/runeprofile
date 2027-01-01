@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import { ClanClaims } from "./clans/clan-claims.ts";
 import { ClanList } from "./clans/clan-list.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
 import { CompetitionClock } from "./competitions/competition-clock.ts";
@@ -36,6 +37,7 @@ export const JOBS: Jobs<
   | Supporters
   | Sessions
   | HiscoreChecks
+  | ClanClaims
   | ClanPages
   | ClanList
   | CompetitionClock
@@ -44,6 +46,10 @@ export const JOBS: Jobs<
     {
       what: "Settling names that people wait for",
       run: Names.use((names) => names.sweepStaleClaims),
+    },
+    {
+      what: "Giving clans to who waited a month",
+      run: ClanClaims.use((clanClaims) => clanClaims.giveUndisputed),
     },
     {
       what: "Checking who supports us",

@@ -5,6 +5,7 @@ import type {
   ClanCandidate,
   ClanClaimDenial,
   ClanGrant,
+  ClanNameReturn,
   ClanOwnerCheck,
   ClanTakeover,
 } from "@runeprofile/contract/admin-rpc";
@@ -34,6 +35,9 @@ export class ClanDecisions extends Context.Service<
     readonly give: (grant: ClanGrant) => Effect.Effect<void, NotDone>;
     readonly deny: (denial: ClanClaimDenial) => Effect.Effect<void, NotDone>;
     readonly takeBack: (takeover: ClanTakeover) => Effect.Effect<void, NotDone>;
+    readonly giveNameBack: (
+      request: ClanNameReturn,
+    ) => Effect.Effect<void, NotDone>;
     readonly setBlocked: (block: ClanBlock) => Effect.Effect<void, NotDone>;
   }
 >()("runeprofile/ClanDecisions") {
@@ -62,16 +66,15 @@ export class ClanDecisions extends Context.Service<
             `They don't have the owner's rank in ${clanName} anymore.`,
           );
         }
-        const renamed = yield* claims.findRenamed(
-          standing.value.clanId,
-          accountId,
+        const { clanId } = standing.value;
+        const renamed = Option.getOrNull(
+          yield* claims.findRenamed(clanId, accountId),
         );
         return {
           ...evidence.value,
-          renamedFrom: Option.match(renamed, {
-            onNone: () => null,
-            onSome: ({ name }) => name,
-          }),
+          clanId,
+          renamedFrom: renamed?.name ?? null,
+          isNameInUse: renamed?.isNameInUse ?? false,
         };
       });
 
@@ -79,26 +82,32 @@ export class ClanDecisions extends Context.Service<
         ({ accountId, clanName, evidence: seen, ownerId }: ClanGrant) =>
           transaction(
             Effect.gen(function* () {
-              const clan = yield* claimsQueries.lockClan(clanName);
+              const { clan } = yield* claims.lock(clanName, {
+                ownerId: accountId,
+              });
               if (clan.ownerId !== ownerId || accountId === ownerId) {
                 return yield* otherOwner(clan.name);
               }
-              const standing = yield* access.findStanding(accountId);
-              if (Option.exists(standing, ({ isBlocked }) => isBlocked)) {
+              const now = yield* check({ accountId, clanName });
+              // Their own clan can get the name of a blocked one.
+              if (clan.isBlocked && now.renamedFrom === null) {
                 return yield* notDone(
                   `${clan.name} is blocked, so nobody can own it.`,
                 );
               }
-              const now = yield* check({ accountId, clanName });
+              const isOtherClan =
+                seen.clanId !== null && seen.clanId !== now.clanId;
               if (
+                isOtherClan ||
                 !isNoWorse(now, seen) ||
-                now.renamedFrom !== seen.renamedFrom
+                now.renamedFrom !== seen.renamedFrom ||
+                now.isNameInUse !== seen.isNameInUse
               ) {
                 return yield* notDone(
                   "What speaks for and against them changed since you looked. Nothing was done.",
                 );
               }
-              yield* claims.give(clan, accountId);
+              yield* claims.give(clan, accountId, "admin");
             }),
           ),
       );
@@ -118,7 +127,7 @@ export class ClanDecisions extends Context.Service<
         ({ clanName, ownerId }: ClanTakeover) =>
           transaction(
             Effect.gen(function* () {
-              const clan = yield* claimsQueries.lockClan(clanName);
+              const { clan } = yield* claims.lock(clanName, { ownerId });
               if (clan.ownerId !== ownerId) {
                 return yield* otherOwner(clan.name);
               }
@@ -127,11 +136,37 @@ export class ClanDecisions extends Context.Service<
           ),
       );
 
+      const giveNameBack = Effect.fn("ClanDecisions.giveNameBack")(
+        ({ clanId, clanName }: ClanNameReturn) =>
+          transaction(
+            Effect.gen(function* () {
+              const { clan, other } = yield* claims.lock(clanName, { clanId });
+              if (other === null || other.hasName || other.name !== clanName) {
+                return yield* notDone(
+                  "This clan changed since you looked. Nothing was done.",
+                );
+              }
+              const { isInUse } = yield* claimsQueries.isInUse(clan.id);
+              if (isInUse) {
+                return yield* notDone(
+                  `Another clan is called ${clan.name} now. Nothing was done.`,
+                );
+              }
+              yield* claimsQueries.rename({
+                from: other,
+                to: { ...clan, name: clanName },
+                givenBy: "admin",
+              });
+            }),
+          ),
+      );
+
       const setBlocked = Effect.fn("ClanDecisions.setBlocked")(
         ({ clanId, clanName, isBlocked }: ClanBlock) =>
           transaction(
             Effect.gen(function* () {
-              const { id, name } = yield* claimsQueries.lockClan(clanName);
+              const { clan } = yield* claims.lock(clanName, { ownerId: null });
+              const { id, name } = clan;
               if (clanId !== null && clanId !== id) {
                 return yield* notDone(
                   `That clan isn't called ${clanName} anymore. Nothing was done.`,
@@ -152,7 +187,14 @@ export class ClanDecisions extends Context.Service<
           ),
       );
 
-      return ClanDecisions.of({ check, give, deny, takeBack, setBlocked });
+      return ClanDecisions.of({
+        check,
+        give,
+        deny,
+        takeBack,
+        giveNameBack,
+        setBlocked,
+      });
     }),
   );
 }

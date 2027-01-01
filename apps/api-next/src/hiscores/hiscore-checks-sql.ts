@@ -203,9 +203,9 @@ export const make = Effect.gen(function* () {
             from supporters join accounts on accounts.id = account_id
             where has_free_clan_perks
               or (patreon_tier = 'clan' and exists (
-                select from clan_looks
+                select from clan_sponsors
                 where sponsor_id = account_id
-                  and clan_looks.patreon_user_id = supporters.patreon_user_id
+                  and clan_sponsors.patreon_user_id = supporters.patreon_user_id
               ))
           )
         )

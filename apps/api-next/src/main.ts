@@ -48,6 +48,11 @@ export class AdminRpc
   takeClanBack(takeover: Parameters<Contract.AdminRpc["takeClanBack"]>[0]) {
     return this.#finish(app.admin.takeClanBack(takeover));
   }
+  giveClanNameBack(
+    request: Parameters<Contract.AdminRpc["giveClanNameBack"]>[0],
+  ) {
+    return this.#finish(app.admin.giveClanNameBack(request));
+  }
   setClanBlocked(block: Parameters<Contract.AdminRpc["setClanBlocked"]>[0]) {
     return this.#finish(app.admin.setClanBlocked(block));
   }

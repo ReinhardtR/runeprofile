@@ -8,19 +8,22 @@ export default Effect.gen(function* () {
   yield* sql`SET LOCAL lock_timeout = '2s'`;
   // In the order of a sync, or they can wait for each other.
   yield* sql`LOCK TABLE accounts IN SHARE ROW EXCLUSIVE MODE`;
-  yield* sql`LOCK TABLE clan_pages, supporters IN SHARE MODE`;
+  yield* sql`LOCK TABLE clan_pages, supporters, clan_reports IN SHARE MODE`;
 
+  // One that lost its name to another clan keeps the last one it had.
   yield* sql`
     CREATE TABLE clans (
       id integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
       name text NOT NULL,
+      name_lost_at timestamp,
       owner_id text REFERENCES accounts(id) ON DELETE set null,
       claimed_at timestamp,
+      given_by text,
       blocked_at timestamp,
       created_at timestamp DEFAULT now() NOT NULL
     )
   `;
-  yield* sql`CREATE UNIQUE INDEX clans_name_unique_index ON clans USING btree (lower(name))`;
+  yield* sql`CREATE UNIQUE INDEX clans_name_unique_index ON clans USING btree (lower(name)) WHERE name_lost_at is null`;
   yield* sql`CREATE UNIQUE INDEX clans_owner_id_unique_index ON clans USING btree (owner_id)`;
 
   yield* sql`
@@ -43,21 +46,32 @@ export default Effect.gen(function* () {
   `;
   yield* sql`CREATE INDEX clan_claims_clan_id_index ON clan_claims USING btree (clan_id)`;
 
+  // The one that shows, and a change that waits for us.
   yield* sql`
     CREATE TABLE clan_looks (
-      clan_id integer PRIMARY KEY NOT NULL REFERENCES clans(id) ON DELETE cascade,
+      id integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+      clan_id integer NOT NULL REFERENCES clans(id) ON DELETE cascade,
       status text DEFAULT 'pending' NOT NULL,
       logo text,
       banner text,
       links jsonb DEFAULT '{}'::jsonb NOT NULL,
-      sponsor_id text REFERENCES accounts(id) ON DELETE set null,
-      patreon_user_id text,
+      approved_at timestamp,
       updated_at timestamp DEFAULT now() NOT NULL,
       created_at timestamp DEFAULT now() NOT NULL
     )
   `;
-  yield* sql`CREATE UNIQUE INDEX clan_looks_patreon_user_id_unique_index ON clan_looks USING btree (patreon_user_id)`;
-  yield* sql`CREATE INDEX clan_looks_sponsor_id_index ON clan_looks USING btree (sponsor_id)`;
+  yield* sql`CREATE UNIQUE INDEX clan_looks_clan_id_unique_index ON clan_looks USING btree (clan_id, (status = 'pending'))`;
+
+  // Who pays for the page of a clan, whatever it looks like.
+  yield* sql`
+    CREATE TABLE clan_sponsors (
+      clan_id integer PRIMARY KEY NOT NULL REFERENCES clans(id) ON DELETE cascade,
+      sponsor_id text REFERENCES accounts(id) ON DELETE set null,
+      patreon_user_id text
+    )
+  `;
+  yield* sql`CREATE UNIQUE INDEX clan_sponsors_patreon_user_id_unique_index ON clan_sponsors USING btree (patreon_user_id)`;
+  yield* sql`CREATE INDEX clan_sponsors_sponsor_id_index ON clan_sponsors USING btree (sponsor_id)`;
 
   yield* sql`
     CREATE TABLE clan_name_changes (
@@ -99,6 +113,9 @@ export default Effect.gen(function* () {
   yield* sql`CREATE INDEX clan_syncs_clan_id_index ON clan_syncs USING btree (clan_id, created_at)`;
   yield* sql`CREATE UNIQUE INDEX clan_syncs_waiting_unique_index ON clan_syncs USING btree (clan_id) WHERE status = 'waiting'`;
 
+  // For who owns a clan: what everyone in it says.
+  yield* sql`CREATE INDEX clan_reports_lower_clan_name_index ON clan_reports USING btree (lower(clan_name))`;
+
   // Clans with a page, or someone an admin let change it.
   yield* sql`
     insert into clans (name)
@@ -132,34 +149,44 @@ export default Effect.gen(function* () {
   // One page for each clan: first one that shows or would once approved. One that
   // was turned down only when there is no other, as that was about who made it.
   yield* sql`
-    insert into clan_looks (
-      clan_id, status, logo, banner, links, sponsor_id, patreon_user_id,
-      updated_at, created_at
+    with best_pages as (
+      select distinct on (clans.id)
+        clans.id as clan_id, clan_pages.status, logo, banner, links,
+        clan_pages.account_id as sponsor_id,
+        case when has_patreon_clan_page then patreon_user_id end
+          as patreon_user_id,
+        clan_pages.updated_at, clan_pages.created_at
+      from clan_pages
+      join clans on lower(clans.name) = lower(clan_pages.clan_name)
+      join accounts on accounts.id = clan_pages.account_id
+      left join supporters on supporters.account_id = clan_pages.account_id
+      where clan_pages.status <> 'replaced'
+      order by
+        clans.id,
+        clan_pages.status <> 'blocked' desc,
+        coalesce(
+          lower(accounts.clan_name) = lower(clans.name)
+            and not exists (
+              select from bans where bans.account_id = accounts.id
+            )
+            and (
+              has_free_clan_perks
+              or (patreon_tier = 'clan' and has_patreon_clan_page)
+            ),
+          false
+        ) desc,
+        clan_pages.status = 'approved' desc,
+        clan_pages.updated_at desc
+    ), pages as (
+      insert into clan_looks (
+        clan_id, status, logo, banner, links, approved_at, updated_at, created_at
+      )
+      select
+        clan_id, status, logo, banner, links,
+        case when status = 'approved' then now() end, updated_at, created_at
+      from best_pages
     )
-    select distinct on (clans.id)
-      clans.id, clan_pages.status, logo, banner, links, clan_pages.account_id,
-      case when has_patreon_clan_page then patreon_user_id end,
-      clan_pages.updated_at, clan_pages.created_at
-    from clan_pages
-    join clans on lower(clans.name) = lower(clan_pages.clan_name)
-    join accounts on accounts.id = clan_pages.account_id
-    left join supporters on supporters.account_id = clan_pages.account_id
-    where clan_pages.status <> 'replaced'
-    order by
-      clans.id,
-      clan_pages.status <> 'blocked' desc,
-      coalesce(
-        lower(accounts.clan_name) = lower(clans.name)
-          and not exists (
-            select from bans where bans.account_id = accounts.id
-          )
-          and (
-            has_free_clan_perks
-            or (patreon_tier = 'clan' and has_patreon_clan_page)
-          ),
-        false
-      ) desc,
-      clan_pages.status = 'approved' desc,
-      clan_pages.updated_at desc
+    insert into clan_sponsors (clan_id, sponsor_id, patreon_user_id)
+    select clan_id, sponsor_id, patreon_user_id from best_pages
   `;
 });

@@ -19,6 +19,8 @@ export const ClaimEvidence = Schema.Struct({
    * who is still in the clan that this looks like the new name of.
    */
   disagree: Schema.Int,
+  /** Members who synced lately, while their game named nobody. */
+  silent: Schema.Int,
   /** Others in either clan who have the rank of the owner. */
   otherOwners: Schema.Array(Schema.String),
 });
@@ -33,13 +35,20 @@ export const isNoWorse = (now: ClaimEvidence, seen: ClaimEvidence): boolean =>
   now.disagree <= seen.disagree &&
   now.otherOwners.every((name) => seen.otherOwners.includes(name));
 
-export const isProven = ({
+/** Whether nobody says that it's someone else's. */
+export const isUndisputed = ({
   isKnownPlayer,
-  agree,
   disagree,
   otherOwners,
 }: ClaimEvidence): boolean =>
-  isKnownPlayer &&
-  agree >= ENOUGH_MEMBERS &&
-  disagree === 0 &&
-  otherOwners.length === 0;
+  isKnownPlayer && disagree === 0 && otherOwners.length === 0;
+
+export const isProven = (evidence: ClaimEvidence): boolean =>
+  isUndisputed(evidence) && evidence.agree >= ENOUGH_MEMBERS;
+
+/**
+ * Whether the clan that we knew by this name is gone from the game, so another
+ * one can have it. Members who don't say who owns theirs can still be in it.
+ */
+export const isAbandoned = (evidence: ClaimEvidence): boolean =>
+  isProven(evidence) && evidence.silent === 0;

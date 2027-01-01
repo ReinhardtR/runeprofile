@@ -7,9 +7,14 @@ import { RosterTitles } from "@runeprofile/domain/clan-roster";
 import { ClanChange, ClanFields } from "@runeprofile/domain/clan-sync";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
+import { isCalled } from "./clan-access-sql.ts";
 import { Members } from "./clan-rosters-sql.ts";
 
 const Ids = Schema.Array(AccountId);
+
+/** Whether a row of `clan_syncs` took anyone off. */
+export const hasLeavers = (sql: SqlClient.SqlClient) =>
+  sql`jsonb_path_exists(changes, '$[*] ? (@.after == null)')`;
 
 const State = Schema.Struct({
   now: Timestamp.Timestamp,
@@ -27,6 +32,7 @@ const Profile = Schema.Struct({
   clan: ClanFields,
   joinedOn: Schema.NullOr(Schema.String),
   hasSyncedSince: Schema.Boolean,
+  isNameTaken: Schema.Boolean,
 });
 
 const Waiting = Schema.Struct({
@@ -104,7 +110,7 @@ export const make = Effect.gen(function* () {
       Result: Schema.Struct({ id: AccountId }),
       execute: (clanId) => sql`
         select accounts.id
-        from accounts join clans on lower(clan_name) = lower(clans.name)
+        from accounts join clans on ${isCalled(sql, sql`clan_name`)}
         where clans.id = ${clanId}
         order by accounts.id
         for no key update of accounts
@@ -149,8 +155,13 @@ export const make = Effect.gen(function* () {
             order by reported_at desc
             limit 1
           ) as joined_on,
-          updated_at > ${takenAt}::timestamp as has_synced_since
-        from accounts join clans on lower(clan_name) = lower(clans.name)
+          updated_at > ${takenAt}::timestamp as has_synced_since,
+          exists (
+            select from accounts as other
+            where lower(other.pending_username) = lower(accounts.username)
+              and other.id <> accounts.id
+          ) as is_name_taken
+        from accounts join clans on ${isCalled(sql, sql`clan_name`)}
         where clans.id = ${clanId}
           and (${ids}::text[] is null or accounts.id = any(${ids}::text[]))
         order by lower(username)
@@ -305,6 +316,19 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** For good, also when they come back or the list is undone. */
+  const removeStaff = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({ clanId: Schema.Int, ids: Ids }),
+      execute: ({ clanId, ids }) => sql`
+        delete from clan_staff
+        where clan_id = ${clanId} and account_id = any(${ids}::text[])
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** And for a month what removed someone, so that it can be undone. */
   const keepLatest = flow(
     SqlSchema.void({
       Request: Schema.Struct({ clanId: Schema.Int, count: Schema.Int }),
@@ -314,6 +338,10 @@ export const make = Effect.gen(function* () {
           where clan_id = ${clanId} and status <> 'waiting'
           order by id desc
           offset ${count}
+        ) and not (
+          status = 'applied'
+          and applied_at > now() - interval '30 days'
+          and ${hasLeavers(sql)}
         )
       `,
     }),
@@ -328,7 +356,7 @@ export const make = Effect.gen(function* () {
         select
           accounts.id,
           username,
-          coalesce(lower(clan_name) = lower(clans.name), false) as is_in_clan
+          coalesce(${isCalled(sql, sql`clan_name`)}, false) as is_in_clan
         from accounts join clans on clans.id = ${clanId}
         where accounts.id = any(${ids}::text[]) and ${isNotBanned(sql)}
       `,
@@ -359,21 +387,30 @@ export const make = Effect.gen(function* () {
       Request: AccountId,
       Result: Schema.Struct({ at: Timestamp.Timestamp }),
       execute: (id) => sql`
+        with theirs as (
+          select starts_at, ends_at
+          from competition_players as players
+          join competitions on competitions.id = competition_id
+          join clans on clans.id = clan_id
+          where account_id = ${id}
+            and not is_excluded
+            and settled_at is null
+            and ends_at > now()
+            and blocked_at is null
+          union all
+          select starts_at, ends_at
+          from accounts
+          join clans on ${isCalled(sql, sql`clan_name`)}
+          join competitions on clan_id = clans.id
+          where accounts.id = ${id}
+            and settled_at is null
+            and starts_at > now()
+            and blocked_at is null
+        )
         select distinct at
-        from competitions
-        join clans on clans.id = competitions.clan_id
+        from theirs
         cross join lateral unnest(array[starts_at, ends_at]) as times (at)
-        where blocked_at is null
-          and at > now() and at <= now() + interval '1 day'
-          and (
-            competitions.id in (
-              select competition_id from competition_players
-              where account_id = ${id} and not is_excluded
-            )
-            or (starts_at > now() and lower(clans.name) = (
-              select lower(clan_name) from accounts where id = ${id}
-            ))
-          )
+        where at > now() and at <= now() + interval '1 day'
           and not exists (select from bans where account_id = ${id})
         order by at
       `,
@@ -395,6 +432,7 @@ export const make = Effect.gen(function* () {
     dismiss,
     undo,
     findDone,
+    removeStaff,
     keepLatest,
     findPlayers,
     findLastSync,

@@ -140,8 +140,15 @@ export interface ClanCandidate extends Schema.Schema.Type<
 
 export const ClanOwnerCheck = Schema.Struct({
   ...ClaimEvidence.fields,
+  /** Null when we know nothing of this clan yet. */
+  clanId: Schema.NullOr(Schema.Int),
   /** Their own clan, when this looks like the new name of it. */
   renamedFrom: Schema.NullOr(Schema.String),
+  /**
+   * Another clan has the name that theirs would get. That one would keep all that
+   * it has, without a name.
+   */
+  isNameInUse: Schema.Boolean,
 });
 export interface ClanOwnerCheck extends Schema.Schema.Type<
   typeof ClanOwnerCheck
@@ -174,6 +181,15 @@ export const ClanTakeover = Schema.Struct({
   ownerId: AccountId,
 });
 export interface ClanTakeover extends Schema.Schema.Type<typeof ClanTakeover> {}
+
+/** To give a clan the last name it had, when no other clan has that now. */
+export const ClanNameReturn = Schema.Struct({
+  clanId: Schema.Int,
+  clanName: Schema.String,
+});
+export interface ClanNameReturn extends Schema.Schema.Type<
+  typeof ClanNameReturn
+> {}
 
 export const ClanBlock = Schema.Struct({
   clanName: Schema.NonEmptyString,
@@ -214,6 +230,9 @@ export interface AdminRpc {
   /** They can't claim it again, and who they picked can't run it anymore. */
   readonly takeClanBack: (
     takeover: typeof ClanTakeover.Encoded,
+  ) => Promise<void>;
+  readonly giveClanNameBack: (
+    request: typeof ClanNameReturn.Encoded,
   ) => Promise<void>;
   /** Nobody can run a blocked clan, and what they put on its page is hidden. */
   readonly setClanBlocked: (block: typeof ClanBlock.Encoded) => Promise<void>;

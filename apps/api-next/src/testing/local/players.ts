@@ -396,9 +396,12 @@ export const makeUpPlayers = Effect.gen(function* () {
       insert into clans (name, owner_id, claimed_at)
       values (${CLAN}, ${example}, now())
       returning id
+    ), sponsor as (
+      insert into clan_sponsors (clan_id, sponsor_id)
+      select id, ${example} from clan
     )
-    insert into clan_looks (clan_id, sponsor_id, status, links)
-    select id, ${example}, 'approved', ${JSON.stringify(links)} from clan
+    insert into clan_looks (clan_id, status, approved_at, links)
+    select id, 'approved', now(), ${JSON.stringify(links)} from clan
   `;
   yield* sendClanLists;
   // Only names, for the list of clans. Nobody looks at these players.
@@ -425,9 +428,12 @@ export const makeUpPlayers = Effect.gen(function* () {
       insert into clans (name, owner_id, claimed_at)
       select clan_name, id, now() from owners
       returning id, owner_id
+    ), paid as (
+      insert into clan_sponsors (clan_id, sponsor_id)
+      select id, owner_id from claimed
     )
-    insert into clan_looks (clan_id, sponsor_id, status)
-    select id, owner_id, 'approved' from claimed
+    insert into clan_looks (clan_id, status, approved_at)
+    select id, 'approved', now() from claimed
   `;
   yield* makeUpCompetitions({
     name: CLAN,

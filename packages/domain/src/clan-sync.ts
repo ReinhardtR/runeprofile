@@ -11,6 +11,12 @@ import { CLAN_OWNER_RANK } from "./clan.ts";
 const MAX_NAMES = 1000;
 const GAME_NAME = /^[a-z\d _\-\u00a0]{1,12}$/i;
 
+/** What the game calls someone who lost their name, and has to choose one. */
+const hasNoName = ({ name }: RosterMember) => name.startsWith("#");
+
+export const namedMembers = (members: ReadonlyArray<RosterMember>) =>
+  members.filter((member) => !hasNoName(member));
+
 /** What the game says about a clan. */
 export interface Roster {
   readonly members: ReadonlyArray<RosterMember>;
@@ -19,13 +25,14 @@ export interface Roster {
 
 /** Whether this can be all members of a clan. */
 export const isValidRoster = ({ members }: Roster) => {
-  const keys = members.map(({ name }) => nameKey(name));
+  const named = namedMembers(members);
+  const keys = named.map(({ name }) => nameKey(name));
   return (
     keys.length > 0 &&
-    keys.length <= MAX_NAMES &&
+    members.length <= MAX_NAMES &&
     new Set(keys).size === keys.length &&
     keys.every((key) => key !== "") &&
-    members.every(({ name }) => GAME_NAME.test(name))
+    named.every(({ name }) => GAME_NAME.test(name))
   );
 };
 
@@ -54,6 +61,8 @@ export interface RosterProfile extends Player {
   readonly joinedOn: string | null;
   /** After the list was taken. */
   readonly hasSyncedSince: boolean;
+  /** Someone else has their `username` in the game now. */
+  readonly isNameTaken: boolean;
 }
 
 const keysOf = ({
@@ -73,6 +82,17 @@ export const ClanChange = Schema.Struct({
   after: Schema.NullOr(ClanFields),
 });
 export interface ClanChange extends Schema.Schema.Type<typeof ClanChange> {}
+
+/** Not when the one with their name can be someone else, who took it since. */
+const isSurelyThem = (
+  { username, pendingUsername, isNameTaken, joinedOn }: RosterProfile,
+  member: RosterMember,
+) =>
+  nameKey(member.name) === nameKey(pendingUsername ?? username) &&
+  (pendingUsername !== null || !isNameTaken) &&
+  (joinedOn === null ||
+    member.joinedOn === null ||
+    joinedOn === member.joinedOn);
 
 const isSame = Schema.toEquivalence(ClanFields);
 const isSameOrNone = Schema.toEquivalence(Schema.NullOr(ClanFields));
@@ -134,6 +154,7 @@ export const planSync = (
 
   const newRanks = listed.flatMap(({ profile, member }) => {
     if (!member || !canChange(profile)) return [];
+    if (!isSurelyThem(profile, member)) return [];
     const { rank } = member;
     const title = roster.titles[rank];
     // A list makes nobody the owner, as anyone can make one up. Without a title

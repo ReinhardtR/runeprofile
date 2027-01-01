@@ -11,6 +11,7 @@ import {
   isOnRoster,
   isValidRoster,
   leaversIn,
+  namedMembers,
   planSync,
   planUndo,
 } from "./clan-sync.ts";
@@ -43,6 +44,7 @@ const profile = (
   clan: clanOf(1),
   joinedOn: null,
   hasSyncedSince: false,
+  isNameTaken: false,
   ...columns,
 });
 const plan = (
@@ -152,6 +154,51 @@ describe("a list of members", () => {
     assert.isEmpty(planSync({ members, titles }, profiles, null).changes);
   });
 
+  it("leaves the rank of whose name can be someone else's now", () => {
+    const captain = (joinedOn: string | null = null) =>
+      member("bob", 5, joinedOn);
+    const bob = (columns: Partial<RosterProfile> = {}) => [
+      profile("bob", columns),
+    ];
+    const promoted = { ...NOTHING, ranks: { bob: "5 50 Captain" } };
+    for (const [list, players] of [
+      [captain("2026-01-02"), bob({ joinedOn: "2026-01-03" })],
+      [captain(), bob({ isNameTaken: true })],
+      [captain(), bob({ pendingUsername: "rob" })],
+    ] as const) {
+      assert.deepStrictEqual(plan([list], players), NOTHING);
+    }
+    for (const [list, players] of [
+      [captain("2026-01-02"), bob({ joinedOn: "2026-01-02" })],
+      [captain(), bob({ joinedOn: "2026-01-02" })],
+      [captain("2026-01-02"), bob()],
+    ] as const) {
+      assert.deepStrictEqual(plan([list], players), promoted);
+    }
+    // That someone else waits for this name, and gets what the list says.
+    const waits = profile("player 1", { pendingUsername: "Bob" });
+    assert.deepStrictEqual(
+      plan([captain()], [...bob({ isNameTaken: true }), waits]),
+      { ...NOTHING, ranks: { "player 1": "5 50 Captain" } },
+    );
+  });
+
+  it("skips who has no name in the game, unless the day tells who it is", () => {
+    const nameless = member("#Player1234", 5, "2026-01-02");
+    const old = profile("old", { joinedOn: "2026-01-02" });
+    assert.deepStrictEqual(
+      plan([member("alice"), nameless], [profile("alice"), old]),
+      { ...NOTHING, renamed: ["old"] },
+    );
+    assert.deepStrictEqual(
+      plan([member("alice"), nameless], [profile("alice"), profile("old")]),
+      { ...NOTHING, leavers: ["old"] },
+    );
+    assert.deepStrictEqual(namedMembers([member("alice"), nameless]), [
+      member("alice"),
+    ]);
+  });
+
   it("can't take the clan from its owner, or give it to someone", () => {
     const players = [
       profile("alice", { clan: clanOf(126) }),
@@ -183,6 +230,8 @@ describe("a list of members", () => {
     assert.isFalse(isValid());
     assert.isFalse(isValid("Alice", "ALICE"));
     assert.isFalse(isValid("a b", "a_b"));
+    assert.isTrue(isValid("Alice", "#Player1234", "#Player1234"));
+    assert.isFalse(isValid("#Player1234"));
     for (const name of ["", " ", "_", "thirteen char", "<b>", "Zé", "a\nb"]) {
       assert.isFalse(isValid("Alice", name), name);
     }
@@ -235,6 +284,7 @@ const Profiles = Schema.Array(
     rank: Rank,
     joinedOn: Day,
     hasSyncedSince: Schema.Boolean,
+    isNameTaken: Schema.Boolean,
   }),
 ).check(Schema.isMaxLength(7));
 

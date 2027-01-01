@@ -44,7 +44,7 @@ const connect = (name: string, userId = "u1") =>
 const payers = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   return yield* sql<{ readonly patreonUserId: string }>`
-    select patreon_user_id from clan_looks where patreon_user_id is not null
+    select patreon_user_id from clan_sponsors where patreon_user_id is not null
   `;
 });
 

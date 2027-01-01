@@ -59,21 +59,21 @@ export class ClanStaff extends Context.Service<
             ? yield* claimsQueries.findClaim({ accountId: id, clanId })
             : Option.none();
         const renamed = mayClaim
-          ? yield* claims.findRenamed(clanId, id)
-          : Option.none();
+          ? Option.getOrNull(yield* claims.findRenamed(clanId, id))
+          : null;
+        // Theirs isn't the clan that we blocked, which only has that name here.
+        const isTheirsBlocked = isBlocked && renamed === null;
         return {
           role,
-          isBlocked,
-          canClaim: mayClaim && !isBlocked && Option.isNone(claim),
-          renamedFrom: Option.match(renamed, {
-            onNone: () => null,
-            onSome: ({ name }) => name,
-          }),
+          isBlocked: isTheirsBlocked,
+          canClaim: mayClaim && !isTheirsBlocked && Option.isNone(claim),
+          renamedFrom:
+            renamed?.hasName && !renamed.isBlocked ? renamed.name : null,
           claim: Option.match(claim, {
             onNone: () => null,
             onSome: ({ status }) => status,
           }),
-          isNameInUse: false,
+          isNameInUse: renamed?.isNameInUse ?? false,
           staff:
             role === null || clanId === null
               ? []

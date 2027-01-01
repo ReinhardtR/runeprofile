@@ -182,7 +182,7 @@ export const make = Effect.gen(function* () {
         sql.batch([
           // The page stays with the clan, without who paid for it.
           sql`
-            update clan_looks set patreon_user_id = null
+            update clan_sponsors set patreon_user_id = null
             where sponsor_id = ${id} and patreon_user_id is not null
           `,
           sql`delete from accounts where id = ${id}`,

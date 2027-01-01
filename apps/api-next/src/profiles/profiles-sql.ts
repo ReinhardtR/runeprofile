@@ -11,6 +11,7 @@ import { SavedXp } from "@runeprofile/domain/player-state";
 import { PLACEHOLDER_PREFIX } from "@runeprofile/runescape/usernames";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
+import { isCalled } from "../clans/clan-access-sql.ts";
 import { Month } from "../history/history-sql.ts";
 import { startsWith } from "../search/starts-with.ts";
 import { isSupporting, support } from "../supporters/supporters-sql.ts";
@@ -315,7 +316,7 @@ export const make = Effect.gen(function* () {
               'isClanStaff', exists (
                 select from clan_staff join clans on clans.id = clan_id
                 where account_id = accounts.id
-                  and lower(clans.name) = lower(clan_name)
+                  and ${isCalled(sql, sql`clan_name`)}
                   and blocked_at is null
               ),
               'createdAt', created_at::text,

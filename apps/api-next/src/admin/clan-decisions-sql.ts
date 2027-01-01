@@ -3,6 +3,8 @@ import { SqlClient, SqlSchema } from "effect/sql";
 
 import { AccountId } from "@runeprofile/domain/account";
 
+import { isCalled } from "../clans/clan-access-sql.ts";
+
 const Changed = Schema.Struct({ clanId: Schema.Int });
 
 export const make = Effect.gen(function* () {
@@ -20,7 +22,7 @@ export const make = Effect.gen(function* () {
         update clan_claims set status = 'denied'
         from clans
         where clans.id = clan_id
-          and lower(clans.name) = ${clanName.toLowerCase()}
+          and ${isCalled(sql, sql`${clanName}`)}
           and account_id = ${accountId}
           and clan_claims.created_at = ${createdAt}::timestamp
           and status = 'pending'
@@ -40,7 +42,8 @@ export const make = Effect.gen(function* () {
       execute: ({ clanId, ownerId }) =>
         sql.batch([
           sql`
-            update clans set owner_id = null, claimed_at = null
+            update clans
+            set owner_id = null, claimed_at = null, given_by = null
             where id = ${clanId}
           `,
           sql`delete from clan_staff where clan_id = ${clanId}`,

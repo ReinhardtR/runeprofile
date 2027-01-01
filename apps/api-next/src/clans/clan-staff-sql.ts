@@ -5,6 +5,7 @@ import { ClanStaffMember } from "@runeprofile/contract/site/customize";
 import { AccountId } from "@runeprofile/domain/account";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
+import { isCalled } from "./clan-access-sql.ts";
 
 const Member = Schema.Struct({ accountId: AccountId, clanId: Schema.Int });
 
@@ -18,7 +19,7 @@ export const make = Effect.gen(function* () {
       execute: (clanId) => sql`
         select
           username,
-          coalesce(lower(clan_name) = lower(clans.name), false) as is_in_clan
+          coalesce(${isCalled(sql, sql`clan_name`)}, false) as is_in_clan
         from clan_staff
         join accounts on accounts.id = clan_staff.account_id
         join clans on clans.id = clan_id
@@ -35,7 +36,7 @@ export const make = Effect.gen(function* () {
       Result: Schema.Struct({ id: AccountId }),
       execute: ({ clanId, username }) => sql`
         select accounts.id
-        from clans join accounts on lower(clan_name) = lower(clans.name)
+        from clans join accounts on ${isCalled(sql, sql`clan_name`)}
         where clans.id = ${clanId}
           and lower(username) = ${username.toLowerCase()}
           and ${isNotBanned(sql)}

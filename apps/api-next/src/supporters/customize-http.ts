@@ -96,8 +96,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
         readonly payload: { readonly username: string; readonly id: number };
       }) {
         const { accountId } = yield* browserSession.findFor(username);
-        yield* clanSyncs[decide](accountId, id);
-        return yield* clanSyncs.overview(accountId);
+        return yield* clanSyncs[decide](accountId, id);
       });
 
     return handlers.handleAll({

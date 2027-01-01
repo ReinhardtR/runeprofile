@@ -94,12 +94,16 @@ export const seed = Effect.gen(function* () {
   yield* insert("clan_looks", {
     ...times(5),
     clanId: 1,
-    sponsorId: ID.alice,
-    patreonUserId: "patron-1",
     status: "approved",
+    approvedAt: ago(5),
     logo: LOGO,
     banner: BANNER,
     links: { discord: "https://discord.gg/pax" },
+  });
+  yield* insert("clan_sponsors", {
+    clanId: 1,
+    sponsorId: ID.alice,
+    patreonUserId: "patron-1",
   });
   yield* insert("player_skills", [
     {

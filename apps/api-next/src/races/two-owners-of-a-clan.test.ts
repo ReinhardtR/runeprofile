@@ -1,7 +1,8 @@
 import { assert, it } from "@effect/vitest";
-import { Effect, Fiber } from "effect";
+import { Effect, Exit, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { ClanDecisions } from "../admin/clan-decisions.ts";
 import { ClanClaims } from "../clans/clan-claims.ts";
 import { ClanStaff } from "../clans/clan-staff.ts";
 import {
@@ -12,6 +13,7 @@ import {
   ownerOf,
   says,
 } from "../testing/clans.ts";
+import { contentOf, fillClan } from "../testing/filled-clan.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertClan } from "../testing/rows.ts";
 import { TestLayer, makeSlow, sleep } from "../testing/world.ts";
@@ -83,4 +85,63 @@ it.effect("who just lost a clan can't pick staff for it", () =>
     assert.strictEqual(_tag, "NotClanOwner");
     assert.isEmpty(yield* sql`select from clan_staff`);
   }).pipe(withPax),
+);
+
+it.effect("clans that want each other's name don't wait for each other", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const clans = ["The Pax", "The Pox", "The Pix"];
+    const owners = ["Alice", "Zed", "Mia"];
+    const joinedOn = "2024-03-09";
+    const contents = new Map<number, unknown>();
+    for (const [n, owner] of owners.entries()) {
+      const clanName = clans[n] ?? "";
+      const friends = [1, 2, 3, 4, 5].map((friend) => `${owner} ${friend}`);
+      if (owner !== "Alice") yield* insertKnown(owner, { clanRank: 126 });
+      for (const friend of friends) yield* insertKnown(friend);
+      const { clanId } = yield* fillClan(clanName, {
+        owner,
+        staff: `${owner} 1`,
+      });
+      contents.set(clanId, yield* contentOf(clanId));
+      // Each has the name of the next one now.
+      const next = clans[(n + 1) % clans.length] ?? "";
+      for (const name of [owner, ...friends]) {
+        yield* says(name, owner, { clanName, joinedOn, daysAgo: 2 });
+        yield* change(name, { clanName: next });
+        yield* says(name, owner, { clanName: next, joinedOn });
+      }
+    }
+    // Nobody of before is there to object.
+    for (const name of MEMBERS) yield* change(name, { clanName: "Other" });
+    yield* makeSlow("clans");
+    const take = (owner: string, n: number) =>
+      ClanDecisions.use((decisions) =>
+        Effect.gen(function* () {
+          const clanName = clans[(n + 1) % clans.length] ?? "";
+          const accountId = accountIdOf(owner);
+          const evidence = yield* decisions.check({ accountId, clanName });
+          const ownerId = accountIdOf(owners[(n + 1) % owners.length] ?? "");
+          yield* decisions.give({ accountId, clanName, ownerId, evidence });
+        }),
+      );
+    const isBroken = <A, E, R>(work: Effect.Effect<A, E, R>) =>
+      Effect.map(Effect.exit(work), Exit.hasDies);
+    const broken = yield* Effect.all(
+      owners.flatMap((owner, n) => [
+        isBroken(claim(owner)),
+        isBroken(take(owner, n)),
+      ]),
+      { concurrency: "unbounded" },
+    );
+    assert.notInclude(broken, true);
+    const names = yield* sql<{ readonly name: string }>`
+      select name from clans where name_lost_at is null
+    `;
+    assert.lengthOf(new Set(names.map(({ name }) => name)), names.length);
+    for (const [clanId, before] of contents) {
+      const { parts } = yield* contentOf(clanId);
+      assert.deepStrictEqual(parts, (before as { parts: typeof parts }).parts);
+    }
+  }).pipe(Effect.provide(ClanDecisions.layer), withPax),
 );
