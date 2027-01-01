@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 import { buttonClass } from "@runeprofile/ui/button";
 import { SearchIcon } from "@runeprofile/ui/icons";
 import { inputClass } from "@runeprofile/ui/input";
+import { SEARCH_KEYS, SearchKeys } from "@runeprofile/ui/search-keys";
 
 import { DISCORD_INVITE_URL, newTab } from "../components/external-links.ts";
 import { BotIcon, DiscordIcon } from "../components/icons.ts";
@@ -36,6 +37,7 @@ export const Header = Html.component({
   props: Schema.Struct({
     /** The page to search on has a field of its own. */
     hasSearch: Schema.optional(Schema.Boolean),
+    isClans: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({ isAtTop: Schema.Boolean }),
   message: Message,
@@ -60,27 +62,32 @@ export const Header = Html.component({
         h.div.class(containerClass, "flex h-16 items-center gap-2").children(
           Logo(h, { isShortOnPhones: true }),
           h.a
-            .attr("href", AppRoute.SearchClans.href())
-            .class(buttonClass({ variant: "ghost" }), "md:mr-auto md:ml-4")
+            .attrs({
+              href: AppRoute.SearchClans.href(),
+              "aria-current": h.props.isClans ? "page" : undefined,
+            })
+            .class(
+              buttonClass({ variant: "ghost" }),
+              "aria-[current=page]:text-foreground md:mr-auto md:ml-4",
+            )
             .children("Clans"),
           h.div
             .class("flex min-w-0 flex-1 items-center justify-end md:flex-none")
             .children(
               h.props.hasSearch !== false &&
                 h.a
-                  .attr("href", AppRoute.SearchPlayers.href())
+                  .attrs({
+                    href: AppRoute.SearchPlayers.href(),
+                    "aria-keyshortcuts": SEARCH_KEYS,
+                  })
                   .class(
                     inputClass,
-                    "mr-2 flex items-center gap-2 text-muted-foreground md:w-62",
+                    "mr-2 flex items-center gap-2 text-muted-foreground sm:w-48 md:w-62",
                   )
                   .children(
                     SearchIcon(h).class("size-4 shrink-0"),
                     "Search...",
-                    h.kbd
-                      .class(
-                        "ml-auto rounded-tag border border-border-strong px-1.5 font-sans text-xs font-semibold max-sm:hidden",
-                      )
-                      .children("⌘K"),
+                    SearchKeys(h, {}),
                   ),
               h.a
                 .attrs({

@@ -8,6 +8,7 @@ import { inputClass } from "@runeprofile/ui/input";
 import { backdropClass } from "@runeprofile/ui/layers";
 import { optionClass } from "@runeprofile/ui/options";
 import { PlayerName } from "@runeprofile/ui/player-name";
+import { SEARCH_KEYS, SearchKeys } from "@runeprofile/ui/search-keys";
 
 import { SearchAccounts } from "../accounts/queries.ts";
 import { ListBans, ListRefusedProfiles } from "../bans/queries.ts";
@@ -136,16 +137,12 @@ export const Search = Html.component({
           inputClass,
           "flex w-64 items-center gap-2 text-faint-foreground max-sm:w-control max-sm:justify-center max-sm:px-0",
         )
-        .attrs({ type: "button", "aria-keyshortcuts": "Control+K Meta+K" })
+        .attrs({ type: "button", "aria-keyshortcuts": SEARCH_KEYS })
         .on("click", Message.Toggled())
         .children(
           SearchIcon(h).class("size-4"),
           h.span.class("max-sm:sr-only").children("Find a player or clan"),
-          h.kbd
-            .class(
-              "ml-auto rounded-tag border border-border-strong px-1.5 font-sans text-xs font-semibold max-sm:hidden",
-            )
-            .children("⌘K"),
+          SearchKeys(h, {}),
         ),
       Dialog(h, {
         props: { open: isOpen, modal: "trap-focus" },

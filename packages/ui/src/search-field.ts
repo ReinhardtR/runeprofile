@@ -2,27 +2,23 @@ import { Effect } from "effect";
 import { Component, Mount, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-import { CloseIcon, LoaderIcon, SearchIcon } from "@runeprofile/ui/icons";
-import { inputClass } from "@runeprofile/ui/input";
+import { CloseIcon, LoaderIcon, SearchIcon } from "./icons.ts";
+import { inputClass } from "./input.ts";
 
 export const searchInputClass = `${inputClass} px-9`;
 
-/**
- * Puts the cursor behind what a field starts with. Not where a finger does the
- * work: there it brings up the keyboard, over what was found.
- */
-export const TakeCursor = Mount.make(
-  "TakeCursor",
+/** The button goes with the text, so without this the focus is nowhere. */
+const CursorToField = Mount.make(
+  "CursorToField",
   {},
-  (field: HTMLInputElement) =>
-    Effect.sync(() => {
-      const end = field.value.length;
-      if (end > 0 && window.matchMedia("(pointer: fine)").matches) {
-        field.focus({ preventScroll: true });
-        field.setSelectionRange(end, end);
-      }
-      return Component.noop;
-    }),
+  (button: HTMLButtonElement) => {
+    const field = button.parentElement?.querySelector("input");
+    const onClick = () => field?.focus();
+    return Effect.acquireRelease(
+      Effect.sync(() => button.addEventListener("click", onClick)),
+      () => Effect.sync(() => button.removeEventListener("click", onClick)),
+    ).pipe(Effect.as(Component.noop));
+  },
 );
 
 /** What is in and around every field that searches. */
@@ -36,7 +32,7 @@ export const SearchFrame = <M, R = never>(
   },
 ) => {
   const { input, isSearching, onClear } = options;
-  return h.div.class("relative sm:max-w-sm").children(
+  return h.div.class("relative w-full sm:max-w-sm").children(
     (isSearching ? LoaderIcon(h).class("animate-spin") : SearchIcon(h)).class(
       "pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-faint-foreground",
     ),
@@ -44,9 +40,10 @@ export const SearchFrame = <M, R = never>(
     onClear !== undefined &&
       h.button
         .attrs({ type: "button", "aria-label": "Clear" })
-        // The cursor stays in the field.
+        // Otherwise a phone puts its keyboard away and brings it back.
         .on("mousedown", () => undefined, { preventDefault: "always" })
         .on("click", onClear)
+        .onMount(CursorToField())
         .class(
           "absolute inset-y-0 right-0 grid w-9 place-items-center text-muted-foreground hover:text-foreground",
         )
@@ -54,7 +51,7 @@ export const SearchFrame = <M, R = never>(
   );
 };
 
-/** For a word that what is under it has to have. */
+/** Leaves only what fits of what is below it. The label is "Find a …". */
 export const SearchField = <M>(
   h: Html.H<M>,
   options: {
@@ -66,10 +63,10 @@ export const SearchField = <M>(
   const { label, value, onType } = options;
   return SearchFrame(h, {
     input: h.input
-      .attrs({ type: "text", placeholder: label, "aria-label": label })
-      .prop("value", value)
+      .attrs({ type: "search", placeholder: label, "aria-label": label })
+      .value(value)
       .on("input", ({ value }) => onType(value))
-      .class(searchInputClass),
+      .class(searchInputClass, "[&::-webkit-search-cancel-button]:hidden"),
     onClear: value === "" ? undefined : onType(""),
   });
 };

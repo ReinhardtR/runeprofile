@@ -73,7 +73,7 @@ export const GroupScene = Html.component({
     const usernames = members.map(({ username }) => username);
     return h.div.class("relative flex flex-1 flex-col").children(
       h.div
-        .class("peer relative min-h-56 flex-1 lg:absolute lg:inset-0")
+        .class("peer relative min-h-56 flex-1 xl:absolute xl:inset-0")
         .children(
           isCodeMissing
             ? h.div
@@ -92,7 +92,7 @@ export const GroupScene = Html.component({
       // Below the characters, or above them where there is the room.
       h.div
         .class(
-          "flex flex-wrap justify-center gap-2 px-4 pb-4 lg:absolute lg:inset-x-0 lg:top-4 lg:z-20 lg:hidden lg:gap-x-6 lg:p-0 lg:peer-has-data-loaded:flex",
+          "flex flex-wrap justify-center gap-2 px-4 pb-4 xl:absolute xl:inset-x-0 xl:top-4 xl:z-20 xl:hidden xl:gap-x-6 xl:p-0 xl:peer-has-data-loaded:flex",
         )
         .children(
           members.map(({ username, accountType, perks }, index) => {
@@ -103,7 +103,7 @@ export const GroupScene = Html.component({
               .key(username)
               .attr("href", AppRoute.Profile.href({ params: { username } }))
               .class(
-                "flex shrink-0 cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-control border border-border bg-background/80 px-3 py-1.5 font-runescape text-game font-bold solid-text-shadow hover:underline lg:translate-x-(--shift)",
+                "flex shrink-0 cursor-pointer items-center space-x-1.5 whitespace-nowrap rounded-control border border-border bg-background/80 px-3 py-1.5 font-runescape text-game font-bold solid-text-shadow hover:underline xl:translate-x-(--shift)",
               )
               .style({ "--shift": `${shift}%` })
               .children(

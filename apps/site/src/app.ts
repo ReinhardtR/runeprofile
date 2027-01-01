@@ -15,7 +15,6 @@ import {
 import { GetEventLeaderboards, GetMetrics } from "./home/queries.ts";
 import { siteHead } from "./layout/head.ts";
 import { LoadingPage } from "./layout/loading-page.ts";
-import { PageNotFound } from "./layout/page-not-found.ts";
 import { GetProfile } from "./profile/queries.ts";
 import { GetProgress } from "./progress/queries.ts";
 import { AppRoute, SearchRoute } from "./routes.ts";
@@ -68,6 +67,9 @@ const CustomizeClanPage = page("CustomizeClanPage", () =>
   import("./customize/customize-clan-page.ts").then(
     (module) => module.CustomizeClanPage,
   ),
+);
+const NotFoundPage = page("NotFoundPage", () =>
+  import("./layout/not-found-page.ts").then((module) => module.NotFoundPage),
 );
 const TermsPage = page("TermsPage", () =>
   import("./legal/terms-page.ts").then((module) => module.TermsPage),
@@ -142,7 +144,7 @@ export const App = Html.component({
         Clan: (route) => [Router.page(ClanPage, { route })],
         Group: (route) => [Router.page(GroupPage, { route })],
         Progress: (route) => [Router.page(ProgressPage, { route })],
-        NotFound: () => [],
+        NotFound: () => [Router.page(NotFoundPage)],
       }),
       // That page does something else with it.
       !isSearching(model.route) && searchShortcut(AppMessage.PressedSearch()),
@@ -219,7 +221,11 @@ export const App = Html.component({
               props: { route },
               fallback: fallbackOf(ProgressPage),
             }),
-          NotFound: () => PageNotFound(h),
+          NotFound: () =>
+            NotFoundPage(h, {
+              key: "not-found",
+              fallback: fallbackOf(NotFoundPage),
+            }),
         }),
       );
     },

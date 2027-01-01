@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { UiSchema } from "effect/ui";
+import { Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { COLLECTION_LOG_TABS } from "@runeprofile/runescape/collection-log";
@@ -7,9 +7,9 @@ import { listClass } from "@runeprofile/ui/box";
 import { SearchIcon } from "@runeprofile/ui/icons";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { plural } from "@runeprofile/ui/numbers";
+import { SearchField } from "@runeprofile/ui/search-field";
 import { Tag } from "@runeprofile/ui/tag";
 
-import { SearchField } from "../components/search-field.ts";
 import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { canonical } from "../layout/head.ts";
@@ -64,7 +64,10 @@ export const AliasesPage = Html.component({
 }).make({
   init: () => ({ query: "" }),
   update: (_, { query }) => ({ query }),
-  head: () => [canonical(AppRoute.Aliases.href())],
+  head: () => [
+    Head.title("Collection Log Aliases | RuneProfile"),
+    canonical(AppRoute.Aliases.href()),
+  ],
   view: (h, { query }) => {
     const tabs = searchPages(COLLECTION_LOG_TABS, query);
     const pages = tabs.flatMap((tab) => tab.pages);

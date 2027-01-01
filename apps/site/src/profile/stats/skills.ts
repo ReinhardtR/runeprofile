@@ -7,6 +7,7 @@ import { GameIcon } from "@runeprofile/ui/game-icon";
 import { Tips } from "@runeprofile/ui/tips";
 
 import { DetailList } from "../../components/detail-list.ts";
+import { tipActionClass } from "../../components/wiki-link.ts";
 import { SaveFlag, savedFlag } from "../../settings/flags.ts";
 import { type Tile, levelTiles } from "./levels.ts";
 
@@ -26,6 +27,9 @@ interface Toggle<M> {
   readonly isVirtual: boolean;
   readonly onToggle: M;
 }
+
+const otherLevels = ({ isVirtual }: Toggle<unknown>) =>
+  isVirtual ? "real levels" : "virtual levels";
 
 const TileContent = <M>(h: Html.H<M>, tile: Tile, isVirtual: boolean) => [
   GameIcon(h, {
@@ -85,7 +89,7 @@ export const Skills = Html.component({
     const all = [...tiles.skills, tiles.combat, tiles.total];
 
     return Tips(h, {
-      props: { delay: 100 },
+      props: { delay: 100, opensOnTap: true },
       view: (tips) => {
         const shown = all.find((tile) => h.id(tile.name) === tips.shownId);
         const shownToggle = shown && toggleOf(shown);
@@ -105,41 +109,46 @@ export const Skills = Html.component({
             ? trigger
                 .class("cursor-pointer")
                 .attr("aria-pressed", `${toggle.isVirtual}`)
-                .on("click", toggle.onToggle)
+                // A finger gets what it is first, with the switch in there.
+                .on("click", ({ pointerType }) =>
+                  pointerType === "touch" ? undefined : toggle.onToggle,
+                )
             : trigger;
         };
 
-        return h.div
-          .class("flex h-full flex-col gap-y-px p-1 pt-2")
-          .children(
-            h.div
-              .class("grid flex-1 grid-cols-3 grid-rows-8 gap-px")
-              .children(
-                tiles.skills.map((tile) => LevelTile(tile, toggleOf(tile))),
-              ),
-            h.div
-              .class("grid h-[31px] grid-cols-2 gap-px")
-              .children(
-                LevelTile(tiles.combat, undefined),
-                LevelTile(tiles.total, toggleOf(tiles.total)),
-              ),
-            tips
-              .positioner(h.div.class("pointer-events-none"))
-              .children(
-                shown &&
-                  tips
-                    .popup(h.div)
-                    .children(
-                      DetailList(h, shown.details),
-                      shownToggle &&
-                        h.p
+        return h.div.class("flex h-full flex-col gap-y-px p-1 pt-2").children(
+          h.div
+            .class("grid flex-1 grid-cols-3 grid-rows-8 gap-px")
+            .children(
+              tiles.skills.map((tile) => LevelTile(tile, toggleOf(tile))),
+            ),
+          h.div
+            .class("grid h-[31px] grid-cols-2 gap-px")
+            .children(
+              LevelTile(tiles.combat, undefined),
+              LevelTile(tiles.total, toggleOf(tiles.total)),
+            ),
+          tips
+            .positioner(h.div.class(!tips.isTapped && "pointer-events-none"))
+            .children(
+              shown &&
+                tips.popup(h.div).children(
+                  DetailList(h, shown.details),
+                  shownToggle &&
+                    (tips.isTapped
+                      ? h.button
+                          .attr("type", "button")
+                          .on("click", shownToggle.onToggle)
+                          .class(tipActionClass)
+                          .children(`Show ${otherLevels(shownToggle)}`)
+                      : h.p
                           .class("pb-1 pt-1.5 text-xs text-muted-foreground")
                           .children(
-                            `Click to show ${shownToggle.isVirtual ? "real" : "virtual"} levels`,
-                          ),
-                    ),
-              ),
-          );
+                            `Click to show ${otherLevels(shownToggle)}`,
+                          )),
+                ),
+            ),
+        );
       },
     });
   },

@@ -17,6 +17,8 @@ import { Loading, Nothing } from "../nothing.ts";
 import { Pages } from "../pages.ts";
 import { pickField } from "../pick-field.ts";
 import { PlayerName } from "../player-name.ts";
+import { SearchField } from "../search-field.ts";
+import { SearchKeys } from "../search-keys.ts";
 import { SelectField } from "../select-field.ts";
 import { SwitchField } from "../switch-field.ts";
 import { Checkbox, Table, checkboxCellClass } from "../table.ts";
@@ -116,6 +118,9 @@ export const Gallery = Html.component({
               .on("click", Message.ClickedDelete())
               .children("Delete"),
             h.button.class(buttonClass()).disabled(true).children("Not now"),
+            h.button
+              .class(buttonClass(), "w-48")
+              .children("Search", SearchKeys(h, {})),
             MenuButton(h, {
               key: "more",
               props: {
@@ -173,6 +178,11 @@ export const Gallery = Html.component({
               key: "found",
               props: { label: "Find one", value: fruit },
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            }),
+            SearchField(h, {
+              label: "Find a name",
+              value: text,
+              onType: (text) => Message.Typed({ text }),
             }),
             SwitchField(h, {
               label: "Ripe",

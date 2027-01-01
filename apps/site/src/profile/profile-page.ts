@@ -83,7 +83,7 @@ export const ProfilePage = Html.component({
         : ProfileSkeleton(h);
       return h.div.children(
         // A grid, so the rail has its width before it has arrived.
-        h.div
+        h.main
           .class(
             "relative grid min-h-screen grid-cols-[minmax(0,1fr)_4rem] overflow-x-clip",
           )

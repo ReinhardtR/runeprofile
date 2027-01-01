@@ -4,7 +4,6 @@ import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { ChoiceRow } from "@runeprofile/ui/choice-row";
-import { UsersIcon } from "@runeprofile/ui/icons";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { tabClass, tabCountClass, tabsClass } from "@runeprofile/ui/tabs";
 
@@ -12,8 +11,7 @@ import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
 import { Header } from "../layout/header.ts";
-import { HomeLink } from "../layout/home-link.ts";
-import { MessagePage } from "../layout/message-page.ts";
+import { Hint, NotFound } from "../layout/not-found.ts";
 import { pageFailureFor } from "../layout/page-failure.ts";
 import { AppRoute, ClanRoute } from "../routes.ts";
 import { playerModels } from "../scene/preload-player.ts";
@@ -31,17 +29,16 @@ const LEADERS = { limit: 5, direction: "next" } as const;
 const Message = UiSchema.TaggedEnum({ Picked: clanSearch });
 type Message = typeof Message.Type;
 
-const ClanNotFound = <M>(h: Html.H<M>) =>
-  MessagePage(h, {
-    status: 404,
-    icon: UsersIcon,
-    title: "Clan not found",
-    text: h.p.children(
-      "Nobody in this clan has a profile yet.",
-      h.br,
-      "Members show up here once they update their profile with the plugin.",
+const ClanNotFound = <M>(h: Html.H<M>, name: string) =>
+  NotFound(h, {
+    kind: "clan",
+    name,
+    search: { label: "Find a clan", action: AppRoute.SearchClans.href() },
+    hints: Hint(h).children(
+      h.p.children(
+        "Nobody in this clan has a profile yet. Members show up here once they update their profile with the plugin.",
+      ),
     ),
-    actions: HomeLink(h),
   });
 
 const Tab = <M>(h: Html.H<M>, isOpen: boolean) =>
@@ -141,11 +138,11 @@ export const ClanPage = Html.component({
     view: (h) => {
       const { params, search } = h.props.route;
       const asked = clanIn(params);
-      if (Option.isNone(asked)) return ClanNotFound(h);
+      if (Option.isNone(asked)) return ClanNotFound(h, params.name);
       const { name } = asked.value;
       const { clan, moments } = h.queries;
       const failure = AsyncResult.builder(clan)
-        .onErrorTag("ClanNotFound", () => ClanNotFound(h))
+        .onErrorTag("ClanNotFound", () => ClanNotFound(h, name))
         .onFailure((_, failure) => ClanFailure(h, failure))
         .orNull();
       if (failure) return failure;

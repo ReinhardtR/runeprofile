@@ -1,5 +1,5 @@
 import { Effect, Queue, Schema, Stream } from "effect";
-import { Mount, UiSchema, type View } from "effect/ui";
+import { Head, Mount, UiSchema, type View } from "effect/ui";
 import { Html, type HtmlHead } from "effect/ui/html";
 
 import { ChevronDownIcon } from "@runeprofile/ui/icons";
@@ -130,7 +130,7 @@ export const articlePage = (options: {
   }).make({
     init: () => ({ activeId: sections[0]?.id ?? "" }),
     update: { ScrolledTo: (_, { sectionId }) => ({ activeId: sectionId }) },
-    head: () => options.head,
+    head: () => [Head.title(`${options.title} | RuneProfile`), ...options.head],
     view: (h, { activeId }) =>
       h.div.children(
         Header(h, {}),

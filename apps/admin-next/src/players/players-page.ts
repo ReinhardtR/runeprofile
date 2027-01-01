@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import { BAN_REASONS } from "@runeprofile/runescape";
 import { SearchIcon } from "@runeprofile/ui/icons";
 import { Nothing } from "@runeprofile/ui/nothing";
+import { SearchField } from "@runeprofile/ui/search-field";
 import { TabLinks } from "@runeprofile/ui/tabs";
 
 import { knownAs } from "../accounts/known-as.ts";
@@ -15,7 +16,6 @@ import { RefusedRow } from "../bans/refused-row.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
 import { SentPageBox } from "../clan-pages/sent-page-view.ts";
 import { Loaded } from "../components/loaded.ts";
-import { SearchField } from "../components/search-field.ts";
 import { AppRoute } from "../routes.ts";
 
 const Message = UiSchema.TaggedEnum({ UpdatedSearch: { q: Schema.String } });
@@ -99,7 +99,7 @@ export const PlayersPage = Html.component({
           SearchField(h, {
             label: find,
             value: q,
-            onUpdate: (q) => Message.UpdatedSearch({ q }),
+            onType: (q) => Message.UpdatedSearch({ q }),
           }),
         ),
       open === undefined &&

@@ -24,11 +24,12 @@ export const activeThisWeek = (active: number) =>
   `${formatNumber(active)} active this week`;
 
 /** One of what a search found. */
-export interface Row<M> {
+export interface Row {
   readonly name: string;
+  readonly isSupporter: boolean;
   readonly to: AppRoute;
   /** Only for the tab that is open. */
-  readonly draw: () => View.Input<M, Scope.Scope>;
+  readonly draw: <M>(h: Html.H<M>) => View.Input<M, Scope.Scope>;
 }
 
 /** On a phone, what else there is to say goes under the name. */
@@ -55,15 +56,13 @@ const Line = <M, R = never>(
     ),
 ];
 
-export const playerRow = <M>(
-  h: Html.H<M>,
-  player: ProfileSearchResult,
-): Row<M> => {
+export const playerRow = (player: ProfileSearchResult): Row => {
   const { username, accountType, perks, clanName, totalLevel } = player;
   return {
     name: username,
+    isSupporter: perks !== null,
     to: AppRoute.Profile({ params: { username } }),
-    draw: () =>
+    draw: (h) =>
       Line(h, {
         picture: Face(h, { username, picture: pictureOf(username, "face") }),
         name: PlayerName(h, { username, accountType, perks }),
@@ -75,12 +74,13 @@ export const playerRow = <M>(
   };
 };
 
-export const clanRow = <M>(h: Html.H<M>, clan: FoundClan): Row<M> => {
+export const clanRow = (clan: FoundClan): Row => {
   const { name, logo, isSupporter, members, active } = clan;
   return {
     name,
+    isSupporter,
     to: AppRoute.Clan({ params: { name } }),
-    draw: () =>
+    draw: (h) =>
       Line(h, {
         picture: ClanTile(h, { name, logo, isSupporter }),
         name: [
@@ -92,13 +92,11 @@ export const clanRow = <M>(h: Html.H<M>, clan: FoundClan): Row<M> => {
   };
 };
 
-export const groupRow = <M>(
-  h: Html.H<M>,
-  { name, members }: FoundGroup,
-): Row<M> => ({
+export const groupRow = ({ name, members }: FoundGroup): Row => ({
   name,
+  isSupporter: false,
   to: AppRoute.Group({ params: { name } }),
-  draw: () =>
+  draw: (h) =>
     Line(h, {
       picture: ClanTile(h, { name }),
       name: h.span.class("truncate").children(name),

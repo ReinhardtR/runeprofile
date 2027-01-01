@@ -12,7 +12,7 @@ const paxHeart = clan("The Paxton", true);
 const search = (
   result: AsyncResult.AsyncResult<ReadonlyArray<typeof pax>>,
   typed: string,
-) => foundIn(result, typed, (clan) => clan);
+) => foundIn(result, typed);
 
 const answer = (...found: ReadonlyArray<typeof pax>) =>
   AsyncResult.success(found);

@@ -37,7 +37,9 @@ for (const [page, [url, text]] of Object.entries(PAGES)) {
             return play.root.head().title;
           }),
         );
+        const isNamed = title !== "RuneProfile";
         assert.include(title, "RuneProfile");
+        assert.strictEqual(isNamed, page !== "Home", title);
         const { url: now } = router.location();
         assert.strictEqual(now, url, "it changed its own address");
 
@@ -45,7 +47,9 @@ for (const [page, [url, text]] of Object.entries(PAGES)) {
         assert.include(html, text);
         // Customize says "Loading" until the browser knows who it is.
         const titles = html.match(/<h1.*?<\/h1>/gs) ?? [];
-        assert.lengthOf(titles, text === "Loading" ? 0 : 1);
+        const once = text === "Loading" ? 0 : 1;
+        assert.lengthOf(titles, once);
+        assert.lengthOf(html.match(/<main/g) ?? [], once);
         if (page === "Home") assert.include(titles[0], "RuneProfile");
         assert.include(adopted, "/App");
       }),

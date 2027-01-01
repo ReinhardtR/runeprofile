@@ -1,4 +1,4 @@
-import { Array, Option } from "effect";
+import { Array, Option, type Scope } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { Query, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
@@ -11,6 +11,7 @@ import {
 import { listClass } from "@runeprofile/ui/box";
 import { NotLoaded } from "@runeprofile/ui/nothing";
 import { formatNumber, plural } from "@runeprofile/ui/numbers";
+import { Pages } from "@runeprofile/ui/pages";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { TryAgainButton } from "@runeprofile/ui/try-again";
 
@@ -23,11 +24,14 @@ import { ClanHeart, activeThisWeek } from "./rows.ts";
 const hrefOf = (name: string) => AppRoute.Clan.href({ params: { name } });
 
 const Heading = <M>(h: Html.H<M>) =>
-  h.h2.class("mb-3 flex items-center gap-2 text-title");
+  h.h2.class("flex items-center gap-2 text-title");
 
 const CARDS = "mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
+const CARD_HEIGHT = "h-37.25 sm:h-43.25";
 const CARD = "overflow-hidden rounded-box border bg-card";
 const BANNER = "h-20 sm:h-26";
+/** Full rows, whether there are one, two or three beside each other. */
+const CARDS_PER_PAGE = 6;
 
 const Card = <M>(h: Html.H<M>, clan: SupportingClan) => {
   const { name, logo, members, active } = clan;
@@ -36,7 +40,7 @@ const Card = <M>(h: Html.H<M>, clan: SupportingClan) => {
   const picture = banner ?? clanImageUrl(logo);
   return h.a
     .attr("href", hrefOf(name))
-    .class(CARD, "group hover:border-border-strong")
+    .class(CARD, CARD_HEIGHT, "group hover:border-border-strong")
     .children(
       h.div
         .class(BANNER, "overflow-hidden bg-picked/50")
@@ -67,7 +71,7 @@ const Card = <M>(h: Html.H<M>, clan: SupportingClan) => {
                   ClanHeart(h),
                 ),
               h.p
-                .class("mt-0.5 text-xs text-muted-foreground")
+                .class("mt-0.5 truncate text-xs text-muted-foreground")
                 .children(
                   `${plural(members, "member")} · ${activeThisWeek(active)}`,
                 ),
@@ -102,12 +106,61 @@ const Line = <M>(h: Html.H<M>, { name, members, active }: ListedClan) =>
       ),
   );
 
+const Supporters = <M>(
+  h: Html.H<M>,
+  options: {
+    /** Left out while they load. */
+    readonly clans: ReadonlyArray<SupportingClan> | undefined;
+    readonly page: number;
+    readonly onPage: (page: number) => M;
+  },
+) => {
+  const { clans, onPage } = options;
+  const total = clans?.length ?? 0;
+  const page = Math.min(
+    options.page,
+    Math.max(1, Math.ceil(total / CARDS_PER_PAGE)),
+  );
+  const shown = clans?.slice(
+    (page - 1) * CARDS_PER_PAGE,
+    page * CARDS_PER_PAGE,
+  );
+  // So the last page is as high as the others.
+  const isShort = page > 1 && shown && shown.length < CARDS_PER_PAGE;
+  return h.section.children(
+    h.div
+      .class("mb-3 flex min-h-control items-center justify-between gap-2")
+      .children(
+        Heading(h).children("Supporters", ClanHeart(h)),
+        Pages(h, {
+          page,
+          perPage: CARDS_PER_PAGE,
+          total,
+          isInHeading: true,
+          onPick: onPage,
+        }),
+      ),
+    h.div
+      .class(CARDS)
+      .children(
+        shown?.map((clan) => Card(h, clan).key(clan.name)) ??
+          Array.range(1, 3).map((n) =>
+            Skeleton(h).key(`${n}`).class(CARD_HEIGHT, "rounded-box"),
+          ),
+        isShort &&
+          Array.range(shown.length + 1, CARDS_PER_PAGE).map((n) =>
+            h.div.key(`no clan ${n}`).class(CARD_HEIGHT),
+          ),
+      ),
+  );
+};
+
 interface Loaded {
   readonly items: ReadonlyArray<ListedClan>;
   readonly more: Query.More<unknown>;
 }
 
-/** All clans to look through, the ones that support us first. */
+/** Clans to look through, the ones that support us first. */
 export const ClanDirectory = <M>(
   h: Html.H<M>,
   options: {
@@ -115,11 +168,13 @@ export const ClanDirectory = <M>(
       { readonly clans: ReadonlyArray<SupportingClan> },
       unknown
     >;
+    readonly supportersPage: number;
+    readonly onSupportersPage: (page: number) => M;
     readonly clans: AsyncResult.AsyncResult<Loaded, unknown>;
     readonly onMore: M;
     readonly onTryAgain: M;
   },
-): View.Input<M> => {
+): View.Input<M, Scope.Scope> => {
   const { onMore, onTryAgain } = options;
   const supporting = Option.getOrUndefined(
     AsyncResult.value(options.supporting),
@@ -138,19 +193,16 @@ export const ClanDirectory = <M>(
   return [
     supporting?.length !== 0 &&
       !AsyncResult.isFailure(options.supporting) &&
-      h.section.children(
-        Heading(h).children("Supporters", ClanHeart(h)),
-        h.div
-          .class(CARDS)
-          .children(
-            supporting?.map((clan) => Card(h, clan).key(clan.name)) ??
-              Array.range(1, 3).map((n) =>
-                Skeleton(h).key(`${n}`).class("h-37.25 rounded-box sm:h-43.25"),
-              ),
-          ),
-      ),
+      Supporters(h, {
+        clans: supporting,
+        page: options.supportersPage,
+        onPage: options.onSupportersPage,
+      }),
     h.section.children(
-      Heading(h).children("All clans"),
+      // The ones above it aren't in it.
+      Heading(h)
+        .class("mb-3")
+        .children(supporting?.length === 0 ? "All clans" : "Other clans"),
       h.div
         .class(listClass, "mb-3")
         .children(

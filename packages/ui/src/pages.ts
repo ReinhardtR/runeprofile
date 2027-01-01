@@ -15,13 +15,15 @@ export const Pages = <M>(
     readonly page: number;
     readonly perPage: number;
     readonly total: number;
+    /** At the end of a heading: one page back or on, and nothing that moves. */
+    readonly isInHeading?: boolean;
   } & (
     | { readonly hrefOf: (page: number) => string }
     /** For a list that isn't on top of its page, or following a link jumps there. */
     | { readonly onPick: (page: number) => M }
   ),
 ) => {
-  const { page, perPage, total } = options;
+  const { isInHeading, page, perPage, total } = options;
   const last = Math.ceil(total / perPage);
   const isFirst = page <= 1;
   const isLast = page >= last;
@@ -41,6 +43,7 @@ export const Pages = <M>(
     },
     { label: "Last page", to: last, icon: ChevronsRightIcon, isOff: isLast },
   ];
+  const shown = isInHeading ? steps.slice(1, 3) : steps;
   const look = buttonClass({ variant: "ghost", size: "icon" });
   return (
     last > 1 &&
@@ -48,14 +51,18 @@ export const Pages = <M>(
       .class("flex items-center gap-1")
       .attr("aria-label", "Pages")
       .children(
-        steps.map(({ icon, isOff, label, to }) =>
+        shown.map(({ icon, isOff, label, to }) =>
           "onPick" in options
             ? h.button
                 .key(label)
-                .class(look)
-                .attrs({ type: "button", "aria-label": label })
-                .disabled(isOff)
-                .on("click", options.onPick(to))
+                .class(look, isOff && "opacity-50")
+                // A disabled one loses the focus of who got here with it.
+                .attrs({
+                  type: "button",
+                  "aria-label": label,
+                  "aria-disabled": isOff ? "true" : undefined,
+                })
+                .on("click", () => (isOff ? undefined : options.onPick(to)))
                 .children(icon(h).class("size-4"))
             : h.a
                 .key(label)
@@ -68,7 +75,10 @@ export const Pages = <M>(
                 .children(icon(h).class("size-4")),
         ),
         h.span
-          .class("px-2 text-muted-foreground")
+          .class(
+            "px-2 whitespace-nowrap text-muted-foreground tabular-nums",
+            isInHeading && "-order-1",
+          )
           .children(`Page ${page} of ${last}`),
       )
   );

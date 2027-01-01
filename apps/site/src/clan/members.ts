@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Array, Order, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -7,10 +7,10 @@ import type { Member } from "@runeprofile/contract/site/clans";
 import { listClass } from "@runeprofile/ui/box";
 import { SearchIcon } from "@runeprofile/ui/icons";
 import { NotLoaded, Nothing } from "@runeprofile/ui/nothing";
+import { SearchField } from "@runeprofile/ui/search-field";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
-import { SearchField } from "../components/search-field.ts";
 import { MemberName } from "./member-name.ts";
 import { GetClanMembers } from "./queries.ts";
 
@@ -41,6 +41,15 @@ const Rank = <M>(
 
 const TryAgain = tryAgainFor(GetClanMembers);
 
+/** Within a rank who supports us comes first, and then they go by name. */
+const inOrder = Array.sortBy<ReadonlyArray<Member>>(
+  Order.mapInput(Order.flip(Order.Number), ({ clan }: Member) => clan.rank),
+  Order.mapInput(Order.Boolean, ({ perks }: Member) => perks === null),
+  Order.mapInput(Order.String, ({ username }: Member) =>
+    username.toLowerCase(),
+  ),
+);
+
 const Message = UiSchema.TaggedEnum({ Typed: { search: Schema.String } });
 
 /** Everyone in the clan at once, under their rank. */
@@ -62,9 +71,9 @@ export const Members = Html.component({
     AsyncResult.builder(h.queries.clan)
       .onSuccess(({ members }) => {
         const term = search.trim().toLowerCase();
-        // Already sorted by rank, so the groups are too.
+        // Sorted by rank, so the groups are too.
         const ranks = Map.groupBy(
-          members.filter(({ username }) =>
+          inOrder(members).filter(({ username }) =>
             username.toLowerCase().includes(term),
           ),
           ({ clan }) => clan.title,
