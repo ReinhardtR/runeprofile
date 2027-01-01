@@ -206,3 +206,12 @@ it.effect("a page that was replaced doesn't come back", () =>
     assert.deepStrictEqual(looks, []);
   }),
 );
+
+it.effect("an editor without a clan doesn't make one without a name", () =>
+  Effect.gen(function* () {
+    const { clans, staff } = yield* migrated([
+      { id: "editor", clan: "", support: { isClanEditor: true } },
+    ]);
+    assert.deepStrictEqual([clans, staff], [[], []]);
+  }),
+);

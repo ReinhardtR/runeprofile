@@ -283,6 +283,22 @@ describe("a later list", () => {
   );
 });
 
+it.effect("what lists changed doesn't show the rank of who hides now", () =>
+  Effect.gen(function* () {
+    yield* insertMember("Me");
+    yield* applyFirst([...EVERYONE, "Me"]);
+    yield* send("Alice", [...without("Fay"), "Me"], {
+      ranks: { Cat: 5, Me: 5 },
+    });
+    yield* sync({ clan: { name: "", rank: -1, icon: -1, title: "" } });
+    const [last] = (yield* overviewOf("Alice")).history;
+    const namesOf = (all: ReadonlyArray<{ readonly username: string }> = []) =>
+      all.map(({ username }) => username);
+    assert.deepStrictEqual(namesOf(last?.rankChanges), ["Cat"]);
+    assert.deepStrictEqual(namesOf(last?.leavers), ["Fay"]);
+  }).pipe(withClan),
+);
+
 describe("undoing a list", () => {
   it.effect("gives back what was there", () =>
     Effect.gen(function* () {

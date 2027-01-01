@@ -46,7 +46,7 @@ export class ClanRosters extends Context.Service<
         members: ReadonlyArray<RosterMember>,
       ) {
         const taken = yield* queries.findTakenNames(
-          members.flatMap(({ name }) => spellingsOf(nameKey(name))),
+          members.flatMap(({ name }) => spellingsOf(name)),
         );
         const keys = new Set(taken.map(({ name }) => nameKey(name)));
         return members.filter(({ name }) => !keys.has(nameKey(name)));

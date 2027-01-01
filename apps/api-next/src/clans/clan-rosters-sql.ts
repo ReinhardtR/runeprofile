@@ -73,7 +73,8 @@ export const make = Effect.gen(function* () {
         select pending_username from accounts
         where lower(pending_username) = any(${names}::text[])
         union all
-        select username from bans where lower(username) = any(${names}::text[])
+        select username from bans
+        where lower(username) in (select unnest(${names}::text[]))
       `,
     }),
     Effect.orDie,
