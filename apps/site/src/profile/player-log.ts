@@ -115,8 +115,6 @@ export const PlayerLog = Html.component({
     const hiscores = Option.getOrUndefined(
       AsyncResult.value(h.queries.hiscores),
     );
-    const onPick = (pageName: string) =>
-      PlayerLogEvents.PickedPage({ pageName });
 
     const personalBests = profile.personalBests.filter(
       (personalBest) => personalBest.page === page.name,
@@ -124,38 +122,38 @@ export const PlayerLog = Html.component({
     const bossName = bossOf(page.name);
 
     return LogView(h, {
-      selected,
-      items: profile.items,
-      owned,
-      onPick,
-      counts: h.div(
-        KillCounts(
-          h,
-          pageKillCounts({
-            page,
-            hiscores,
-            fromPlugin: profile.nonHiscoreKillCounts,
-          }),
+      props: { pageName: page.name, items: profile.items },
+      onEmit: ({ pageName }) => PlayerLogEvents.PickedPage({ pageName }),
+      slots: {
+        counts: h.div(
+          KillCounts(
+            h,
+            pageKillCounts({
+              page,
+              hiscores,
+              fromPlugin: profile.nonHiscoreKillCounts,
+            }),
+          ),
+          PersonalBests(
+            h,
+            personalBests.filter(({ extra }) => !extra),
+          ),
+          bossName && BossButton(h, bossName),
         ),
-        PersonalBests(
-          h,
-          personalBests.filter(({ extra }) => !extra),
-        ),
-        bossName && BossButton(h, bossName),
-      ),
-      extra: ExtraPersonalBests(h, {
-        page: page.name,
-        personalBests: personalBests.filter(({ extra }) => extra),
-        table: profile.personalBestTables.find(
-          (table) => table.page === page.name,
-        ),
-      }),
-      grid: ItemGrid(h, {
-        page,
-        owned,
-        atlas: h.queries.atlas,
-        killCounts: luckKillCounts(owned, hiscores),
-      }),
+        extra: ExtraPersonalBests(h, {
+          page: page.name,
+          personalBests: personalBests.filter(({ extra }) => extra),
+          table: profile.personalBestTables.find(
+            (table) => table.page === page.name,
+          ),
+        }),
+        grid: ItemGrid(h, {
+          page,
+          owned,
+          atlas: h.queries.atlas,
+          killCounts: luckKillCounts(owned, hiscores),
+        }),
+      },
     });
   },
 });

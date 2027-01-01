@@ -125,17 +125,17 @@ export const GroupLog = Html.component({
       )
       .children(
         LogView(h, {
-          selected,
-          items,
-          owned,
-          onPick: (pageName) => Message.Picked({ pageName }),
-          counts: KillCounts(h, killCountShares(page, hiscores)),
-          grid: ItemGrid(h, {
-            page,
-            owned,
-            atlas: h.queries.atlas,
-            sharesOf: (id) => itemShares(members, id)?.map(detailOf),
-          }),
+          props: { pageName: page.name, items },
+          onEmit: ({ pageName }) => Message.Picked({ pageName }),
+          slots: {
+            counts: KillCounts(h, killCountShares(page, hiscores)),
+            grid: ItemGrid(h, {
+              page,
+              owned,
+              atlas: h.queries.atlas,
+              sharesOf: (id) => itemShares(members, id)?.map(detailOf),
+            }),
+          },
         }),
       );
   },

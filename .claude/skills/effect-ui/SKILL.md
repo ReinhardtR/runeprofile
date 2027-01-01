@@ -166,6 +166,8 @@ h.div.children(story && Story(h, story).key("story"), Title(h).key("title"));
 - Another period also needs `stepsBack: 0`: what belongs together is set together, with `$.set`.
 - `Router.patchSearch` replaces the address. Back should undo a picked tab: `{ history: "push" }`.
 - A shortcut is silent while someone types or a dialog is open: `whileTyping`, `whileModal`.
+- An event stops at the innermost element that handles it, and parts of the kit handle keys. So Escape
+  for a whole part is a shortcut in `subscriptions`, as in `collection-log/log-view.ts`.
 - A helper that takes children is `<R = never>(…)`. With only `<R>` the error shows up in `client.ts`.
 
 ## Bugs of Effect UI we work around, until an update fixes them
@@ -173,5 +175,5 @@ h.div.children(story && Story(h, story).key("story"), Title(h).key("title"));
 - 12478: `modal: true` on a dialog hangs the page under a password manager. Ours are `modal: "trap-focus"`
   with the class `holds-page`.
 - 12454: "Try again" does nothing when the whole app failed, so `layout/error-page.ts` has plain links.
-- `Autocomplete` says nothing when what was picked is already typed: use `components/pickable.ts`.
+- `Autocomplete` says nothing when what was picked is already typed: end the labels of its items with `\n`.
 - `server: false` works on an API query, but has no type: spread `inBrowser` from `api/site-client.ts`.
