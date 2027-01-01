@@ -260,10 +260,11 @@ const HighlightCell = (
     );
 };
 
+/** As high as a cell, or all that is below moves when those come. */
 const PlaceholderCell = <M>(h: Html.H<M>, index: number) =>
   h.li
     .key(`placeholder-${index}`)
-    .class(CELL, "flex-col gap-y-3")
+    .class(CELL, "h-25.5 flex-col justify-center gap-y-3")
     .children(Skeleton(h).class("h-8 w-28"), Skeleton(h).class("h-5 w-32"));
 
 const Title = <M>(
