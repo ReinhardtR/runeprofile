@@ -103,11 +103,15 @@ const feedWhereOlder = (older: Effect.Effect<Response>) =>
 const button = (name: string) => HtmlLocator.role("button", { name });
 
 layer(feedWhereOlder(Effect.never))("while older ones load", (it) => {
-  it.effect("the button keeps its name", () =>
+  it.effect("the button keeps its name and the focus", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Feed, { username: "Example" });
+      yield* play.focus(button("Load more"));
       yield* play.click(button("Load more"));
-      yield* play.expect(button("Load more")).toBeDisabled();
+      yield* play
+        .expect(button("Load more"))
+        .toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(button("Load more")).toBeFocused();
     }),
   );
 });
