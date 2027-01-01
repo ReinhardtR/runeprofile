@@ -40,4 +40,4 @@ vary: Origin
   "prevCursor": null
 }
 
-edge cache put clan-activities
+edge cache put clan-activities-v2

@@ -10,7 +10,7 @@ import {
   NO_DATABASE,
   startApi,
 } from "./recordings/testing/whole-api.ts";
-import { envOf } from "./recordings/testing/world.ts";
+import { envOf, keepInEdgeCache } from "./recordings/testing/world.ts";
 
 const ask = startApi(NO_DATABASE);
 
@@ -66,6 +66,22 @@ describe("when we fail", () => {
     });
     assert.include(lines[0].error_message, "ECONNREFUSED");
   });
+});
+
+/** These had other fields, or cursors that only the public API still reads. */
+describe("what the API before this one kept in the edge cache", () => {
+  for (const [name, path] of [
+    ["group", "/groups/example"],
+    ["example-clan-v2", "/metrics/example-clan"],
+    ["profile-search", "/profiles?q=example"],
+    ["clan-activities", "/clans/example/activities"],
+  ] as const) {
+    it(`isn't read: ${name}`, async () => {
+      keepInEdgeCache(name, path);
+      // There is no database to get a new answer from.
+      assert.strictEqual((await send(path)).status, 500);
+    });
+  }
 });
 
 describe("what Postgres can't read", () => {

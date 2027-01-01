@@ -14,5 +14,5 @@ vary: Origin
   }
 ]
 
-edge cache put profile-search
+edge cache put profile-search-v2
 rate limit search for 192.0.2.1

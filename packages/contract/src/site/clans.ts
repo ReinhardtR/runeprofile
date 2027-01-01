@@ -92,7 +92,7 @@ export class ClansGroup extends HttpApiGroup.make("clans").add(
     }),
     error: withCode(InvalidCursor),
   }).annotate(CachePolicy, {
-    cache: "clan-activities",
+    cache: "clan-activities-v2",
     control: "public, max-age=0, s-maxage=600",
   }),
 ) {}
