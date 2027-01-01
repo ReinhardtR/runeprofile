@@ -11,7 +11,7 @@ import {
 import { Timestamp, nullIfInvalid } from "@runeprofile/database";
 import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
 import { Activity } from "@runeprofile/domain/activity";
-import { CLAN_OWNER_RANK, ClanPage, ClanRank } from "@runeprofile/domain/clan";
+import { ClanPage, ClanRank } from "@runeprofile/domain/clan";
 import { MomentEvent } from "@runeprofile/domain/clan-moments";
 import { PerksOfSupport } from "@runeprofile/domain/perks";
 
@@ -20,6 +20,7 @@ import { isNotBanned } from "../bans/bans-sql.ts";
 import { MemberCursor } from "../paging/cursor.ts";
 import { startsWith } from "../search/starts-with.ts";
 import { support } from "../supporters/supporters-sql.ts";
+import { looks } from "./clan-looks-sql.ts";
 
 const player = {
   username: Schema.String,
@@ -117,21 +118,13 @@ export const make = Effect.gen(function* () {
   );
 
   /**
-   * The pages that show. Gone as soon as whoever made it leaves, may not edit it
-   * anymore or stops supporting. Coming back brings it back.
+   * The pages that show. Gone as soon as whoever pays for it leaves or stops
+   * supporting. Coming back brings it back.
    */
   const pages = sql`(
-    select lower(clan_pages.clan_name) as clan, logo, banner, links
-    from clan_pages
-    join accounts on accounts.id = clan_pages.account_id
-    join supporters on supporters.account_id = clan_pages.account_id
-    where lower(accounts.clan_name) = lower(clan_pages.clan_name)
-      and status = 'approved'
-      and (clan_rank = ${CLAN_OWNER_RANK} or is_clan_editor)
-      and (
-        has_free_clan_perks
-        or (patreon_tier = 'clan' and has_patreon_clan_page)
-      )
+    select lower(clan_name) as clan, logo, banner, links
+    from ${looks(sql)} look
+    where status = 'approved' and is_covered and not is_clan_blocked
   ) pages`;
 
   /** Clans, for a list of them. A few friends aren't a clan yet. */

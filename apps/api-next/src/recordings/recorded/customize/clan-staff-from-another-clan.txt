@@ -1,0 +1,9 @@
+POST /customize/clan/staff
+404
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{"code": "NotClanMember", "message": "This player isn't in your clan on RuneProfile."}
+
+rate limit customize for 192.0.2.1

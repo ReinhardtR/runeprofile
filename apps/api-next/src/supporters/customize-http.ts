@@ -10,8 +10,11 @@ import {
   OtherProfile,
   PatreonStateMismatch,
 } from "@runeprofile/contract/site/errors";
+import type { AccountId } from "@runeprofile/domain/account";
 
+import { ClanClaims } from "../clans/clan-claims.ts";
 import { ClanPages } from "../clans/clan-pages.ts";
+import { ClanStaff } from "../clans/clan-staff.ts";
 import { readForm } from "../platform/forms.ts";
 import { addAccountToLog, addToLog } from "../platform/request-log.ts";
 import { SITE } from "../platform/site.ts";
@@ -79,6 +82,8 @@ export const CustomizeHttp = HttpApiBuilder.group(
     const sessions = yield* Sessions;
     const supporters = yield* Supporters;
     const clanPages = yield* ClanPages;
+    const clanClaims = yield* ClanClaims;
+    const clanStaff = yield* ClanStaff;
     const patreon = yield* Patreon;
     const replaceTokens = yield* ReplaceTokens;
     const random = yield* SecureRandom.SecureRandom;
@@ -97,6 +102,12 @@ export const CustomizeHttp = HttpApiBuilder.group(
       const session = yield* findSession;
       if (session.username !== username) return yield* new OtherProfile();
       return session;
+    });
+
+    const showClan = Effect.fnUntraced(function* (id: AccountId) {
+      const customization = yield* clanPages.customization(id);
+      const management = yield* clanStaff.management(id);
+      return { ...customization, management };
     });
 
     return handlers.handleAll({
@@ -207,7 +218,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
 
       getClan: Effect.fnUntraced(function* () {
         const { accountId } = yield* findSession;
-        return yield* clanPages.customization(accountId);
+        return yield* showClan(accountId);
       }),
 
       saveClan: Effect.fnUntraced(function* ({ payload }) {
@@ -220,7 +231,21 @@ export const CustomizeHttp = HttpApiBuilder.group(
           ...changes,
           moves: move !== undefined,
         });
-        return yield* clanPages.customization(accountId);
+        return yield* showClan(accountId);
+      }),
+
+      claimClan: Effect.fnUntraced(function* ({ payload: { username } }) {
+        const { accountId } = yield* findSessionFor(username);
+        yield* clanClaims.claim(accountId);
+        return yield* showClan(accountId);
+      }),
+
+      setClanStaff: Effect.fnUntraced(function* ({
+        payload: { username, member, isStaff },
+      }) {
+        const { accountId } = yield* findSessionFor(username);
+        yield* clanStaff[isStaff ? "add" : "remove"](accountId, member);
+        return yield* showClan(accountId);
       }),
     });
   }),

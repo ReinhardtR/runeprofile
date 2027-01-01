@@ -78,7 +78,7 @@ const AccountRow = Schema.Struct({
       ...player,
       clanName: Schema.NullOr(Schema.String),
       clanRank: Schema.NullOr(Schema.Finite),
-      isClanEditor: Schema.Boolean,
+      isClanStaff: Schema.Boolean,
       createdAt: Schema.String,
       updatedAt: Schema.String,
     }),
@@ -312,9 +312,11 @@ export const make = Effect.gen(function* () {
               'accountType', account_type,
               'clanName', clan_name,
               'clanRank', clan_rank,
-              'isClanEditor', exists (
-                select from supporters
-                where account_id = accounts.id and is_clan_editor
+              'isClanStaff', exists (
+                select from clan_staff join clans on clans.id = clan_id
+                where account_id = accounts.id
+                  and lower(clans.name) = lower(clan_name)
+                  and blocked_at is null
               ),
               'createdAt', created_at::text,
               'updatedAt', updated_at::text

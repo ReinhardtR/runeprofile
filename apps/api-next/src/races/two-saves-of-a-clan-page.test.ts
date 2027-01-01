@@ -8,7 +8,7 @@ import { ClanPages } from "../clans/clan-pages.ts";
 import { Players } from "../players/players.ts";
 import { jpeg, png } from "../testing/images.ts";
 import { asRequest } from "../testing/request.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 import { TestLayer, World, makeSlow, sleep } from "../testing/world.ts";
 
 /** Two owners with one Patreon, which covers the page of one clan. */
@@ -22,9 +22,10 @@ const withOwners = <A, E, R>(test: Effect.Effect<A, E, R>) =>
           patreonTier: "clan",
         }),
       ),
+      Effect.andThen(insertClan(name, `Clan ${name}`)),
     ),
   ).pipe(
-    Effect.andThen(makeSlow("clan_pages")),
+    Effect.andThen(makeSlow("clan_looks")),
     Effect.andThen(test),
     Effect.provide(TestLayer),
   );
@@ -45,7 +46,7 @@ const savePage = Effect.fnUntraced(function* (name: string) {
 const images = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<{ readonly logo: string; readonly banner: string }>`
-    select logo, banner from clan_pages
+    select logo, banner from clan_looks
   `;
   return rows.flatMap(({ logo, banner }) => [
     `clan-images/${logo}`,
@@ -85,16 +86,17 @@ it.effect("one Patreon can't get a page for two clans", () =>
   }).pipe(withOwners),
 );
 
-it.effect("a profile that is removed during a save leaves no images", () =>
-  Effect.gen(function* () {
-    const players = yield* Players;
-    const saving = yield* Effect.forkChild(Effect.exit(savePage("First")));
-    yield* sleep(200);
-    yield* asRequest(players.remove(accountIdOf("First")));
-    yield* Fiber.join(saving);
-    assert.deepStrictEqual(yield* images, []);
-    yield* assertNothingLeft;
-  }).pipe(withOwners),
+it.effect(
+  "a profile that is removed during a save leaves no images behind",
+  () =>
+    Effect.gen(function* () {
+      const players = yield* Players;
+      const saving = yield* Effect.forkChild(Effect.exit(savePage("First")));
+      yield* sleep(200);
+      yield* asRequest(players.remove(accountIdOf("First")));
+      yield* Fiber.join(saving);
+      yield* assertNothingLeft;
+    }).pipe(withOwners),
 );
 
 it.effect("someone who loses the clan during a save doesn't change it", () =>

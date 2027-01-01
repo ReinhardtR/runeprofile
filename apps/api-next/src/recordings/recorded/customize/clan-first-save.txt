@@ -9,17 +9,24 @@ vary: Origin
   "elsewhere": null
   "hasClanPerks": true
   "isCovered": true
+  "management": {
+    "canClaim": false
+    "claim": null
+    "isBlocked": false
+    "renamedFrom": null
+    "role": "owner"
+    "staff": []
+  }
   "page": {"banner": null, "links": {"website": "https://example.org/"}, "logo": null}
   "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
+  "sharedBy": null
   "status": "pending"
   "username": "Alice"
 }
 
-+ clan_pages <id of alice> {"banner": null, "clan_name": "The Pax", "created_at": "2026-01-15T12:00:00", "links": {"website": "https://example.org/"}, "logo": null, "status": "pending", "updated_at": "2026-01-15T12:00:00"}
-~ supporters <id of alice> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
-~ supporters <id of bob> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
++ clan_looks 1 {"banner": null, "created_at": "2026-01-15T12:00:00", "links": {"website": "https://example.org/"}, "logo": null, "patreon_user_id": "patron-1", "sponsor_id": "<id of alice>", "status": "pending", "updated_at": "2026-01-15T12:00:00"}
 
-kv put clan-page-told:<id of alice> for 7776000s "the pax"
+kv put clan-page-told:clan 1 for 7776000s "yes"
 rate limit customize for 192.0.2.1
 
 POST https://discord.com/api/webhooks/owner {

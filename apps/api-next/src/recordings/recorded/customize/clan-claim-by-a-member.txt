@@ -1,0 +1,9 @@
+POST /customize/clan/claim
+403
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{"code": "NotClanOwner", "message": "Only the owner of a clan can do this."}
+
+rate limit customize for 192.0.2.1

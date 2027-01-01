@@ -1,5 +1,7 @@
 import { Effect, Schema, pipe } from "effect";
 
+import { MAX_CLAN_STAFF } from "@runeprofile/domain/clan";
+
 const message = (text: string) =>
   Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(text)));
 
@@ -149,10 +151,56 @@ export class NotClanEditor extends Schema.TaggedError<NotClanEditor>()(
   "NotClanEditor",
   {
     message: message(
-      "Only the owner of a clan can change its page, or someone we gave permission.",
+      "Only the owner who claimed a clan and their staff can change its page.",
     ),
   },
   { httpApiStatus: 403 },
+) {}
+
+export class NotClanOwner extends Schema.TaggedError<NotClanOwner>()(
+  "NotClanOwner",
+  { message: message("Only the owner of a clan can do this.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class ClanBlocked extends Schema.TaggedError<ClanBlocked>()(
+  "ClanBlocked",
+  { message: message("This clan can't be managed right now.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class NotClanMember extends Schema.TaggedError<NotClanMember>()(
+  "NotClanMember",
+  { message: message("This player isn't in your clan on RuneProfile.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class ClanStaffFull extends Schema.TaggedError<ClanStaffFull>()(
+  "ClanStaffFull",
+  { message: message(`A clan can have up to ${MAX_CLAN_STAFF} staff.`) },
+  { httpApiStatus: 409 },
+) {}
+
+export class NotClanStaff extends Schema.TaggedError<NotClanStaff>()(
+  "NotClanStaff",
+  { message: message("Only the owner of a clan and their staff can do this.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class InvalidRoster extends Schema.TaggedError<InvalidRoster>()(
+  "InvalidRoster",
+  { message: message("This list of members can't be used.") },
+  { httpApiStatus: 400 },
+) {}
+
+export class ClanSyncGone extends Schema.TaggedError<ClanSyncGone>()(
+  "ClanSyncGone",
+  {
+    message: message(
+      "This changed since you looked. Nothing was done. Look at it again first.",
+    ),
+  },
+  { httpApiStatus: 409 },
 ) {}
 
 export class ClanPageBlocked extends Schema.TaggedError<ClanPageBlocked>()(

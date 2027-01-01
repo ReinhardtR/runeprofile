@@ -9,12 +9,21 @@ vary: Origin
   "elsewhere": null
   "hasClanPerks": true
   "isCovered": true
+  "management": {
+    "canClaim": false
+    "claim": null
+    "isBlocked": false
+    "renamedFrom": null
+    "role": "owner"
+    "staff": []
+  }
   "page": {
     "banner": "10000000-0000-4000-8000-000000000002.jpg"
     "links": {"discord": "https://discord.gg/pax"}
     "logo": "10000000-0000-4000-8000-000000000001.png"
   }
   "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
+  "sharedBy": null
   "status": "approved"
   "username": "Alice"
 }

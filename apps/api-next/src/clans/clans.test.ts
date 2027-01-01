@@ -8,6 +8,7 @@ import { readBothWays } from "../testing/pages.ts";
 import {
   accountIdOf,
   insertActivity,
+  insertLook,
   insertMember,
   uuid,
 } from "../testing/rows.ts";
@@ -114,14 +115,12 @@ describe("the page of a clan", () => {
     yield* insertMember("Owner", { clanRank: 126, ...options.account });
     yield* insert("supporters", {
       accountId: accountIdOf("Owner"),
+      patreonUserId: "u1",
       patreonTier: "clan",
-      hasPatreonClanPage: true,
       ...options.supporter,
     });
-    yield* insert("clan_pages", {
-      accountId: accountIdOf("Owner"),
-      clanName: "The Pax",
-      status: "approved",
+    yield* insertLook("Owner", {
+      patreonUserId: "u1",
       logo: "logo.png",
       links: { discord: "https://discord.gg/pax" },
       ...options.page,
@@ -130,14 +129,12 @@ describe("the page of a clan", () => {
 
   it.effect.each(
     cases({
-      "of an owner who supports us": {},
-      "with free perks": {
+      "paid for by the owner": {},
+      "paid for with free perks": {
         supporter: { patreonTier: null, hasFreeClanPerks: true },
+        page: { patreonUserId: null },
       },
-      "of an editor": {
-        account: { clanRank: 5 },
-        supporter: { isClanEditor: true },
-      },
+      "paid for by a member": { account: { clanRank: 5 } },
     }),
   )("shows when it is %s", ([, columns]) =>
     Effect.gen(function* () {
@@ -165,11 +162,11 @@ describe("the page of a clan", () => {
     cases({
       "isn't approved": { page: { status: "pending" } },
       "is blocked": { page: { status: "blocked" } },
-      "is from someone who left": { account: { clanName: "Other" } },
-      "is from someone who isn't the owner": { account: { clanRank: 125 } },
+      "is paid for by someone who left": { account: { clanName: "Other" } },
+      "is paid for by nobody": { page: { sponsorId: null } },
       "isn't paid for anymore": { supporter: { patreonTier: null } },
       "is of another tier": { supporter: { patreonTier: "supporter" } },
-      "wasn't chosen": { supporter: { hasPatreonClanPage: false } },
+      "isn't what their Patreon is for": { page: { patreonUserId: "u2" } },
     }),
   )("doesn't show when it %s", ([, columns]) =>
     Effect.gen(function* () {
@@ -254,10 +251,8 @@ describe("search", () => {
         accountId: accountIdOf("Owner"),
         hasFreeClanPerks: true,
       });
-      yield* insert("clan_pages", {
-        accountId: accountIdOf("Owner"),
+      yield* insertLook("Owner", {
         clanName: "The Zoo",
-        status: "approved",
         banner: "banner.png",
       });
       const clans = yield* Clans;

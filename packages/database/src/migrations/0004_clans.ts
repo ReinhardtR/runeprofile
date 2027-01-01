@@ -141,6 +141,7 @@ export default Effect.gen(function* () {
     join clans on lower(clans.name) = lower(clan_pages.clan_name)
     join accounts on accounts.id = clan_pages.account_id
     left join supporters on supporters.account_id = clan_pages.account_id
+    where clan_pages.status <> 'replaced'
     order by
       clans.id,
       clan_pages.status <> 'blocked' desc,

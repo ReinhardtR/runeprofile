@@ -8,7 +8,7 @@ import { Postgres, insert } from "@runeprofile/database/testing";
 import { type Init, startApi } from "../recordings/testing/whole-api.ts";
 import { patreonNews } from "../recordings/testing/world.ts";
 import { png } from "../testing/images.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 
 interface Answer {
   readonly status: number;
@@ -372,7 +372,11 @@ describe("the page of a clan", () => {
       accountId: accountIdOf("Alice"),
       patreonUserId: "u1",
       patreonTier: "clan",
-    }).pipe(Effect.andThen(test), withPlayers);
+    }).pipe(
+      Effect.andThen(insertClan("Alice", "Clan of Alice")),
+      Effect.andThen(test),
+      withPlayers,
+    );
 
   const save = (browser: Browser, fields: Record<string, string | File>) =>
     browser.postForm("/customize/clan", {
@@ -410,7 +414,7 @@ describe("the page of a clan", () => {
         assert.strictEqual((yield* save(browser, fields)).status, 400);
       }
       const sql = yield* SqlClient.SqlClient;
-      assert.deepStrictEqual(yield* sql`select from clan_pages`, []);
+      assert.deepStrictEqual(yield* sql`select from clan_looks`, []);
     }).pipe(withSupport),
   );
 
@@ -438,5 +442,77 @@ describe("the page of a clan", () => {
       assert.strictEqual(yield* statusOf(max), 400);
       assert.strictEqual(yield* statusOf(max + 1), 413);
     }).pipe(withSupport),
+  );
+});
+
+describe("running a clan", () => {
+  /** Alice owns it in the game, and Bob is a member. */
+  const withOwner = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`update accounts set clan_name = 'The Pax', clan_rank = 1`;
+      yield* sql`
+        update accounts set clan_rank = 126 where username = 'Alice'
+      `;
+      return yield* test;
+    }).pipe(withPlayers);
+
+  const IDS = ["Alice", "Bob", "Carol"].map(accountIdOf);
+  const claim = (browser: Browser, username: string) =>
+    browser.post("/customize/clan/claim", { username });
+  const setStaff = (browser: Browser, fields: object) =>
+    browser.post("/customize/clan/staff", {
+      username: "Alice",
+      member: "Bob",
+      isStaff: true,
+      ...fields,
+    });
+
+  it.live("is for who claimed it, with staff that they pick", () =>
+    Effect.gen(function* () {
+      const alice = yield* logIn("Alice");
+      const bob = yield* logIn("Bob");
+      const claimed = yield* claim(alice, "Alice");
+      assert.strictEqual(claimed.status, 200);
+      assert.strictEqual(claimed.body.management.claim, "pending");
+      assert.strictEqual((yield* setStaff(alice, {})).status, 403);
+      assert.strictEqual((yield* claim(bob, "Bob")).body.code, "NotClanOwner");
+
+      yield* insertClan("Alice");
+      const picked = yield* setStaff(alice, {});
+      assert.deepStrictEqual(picked.body.management.staff, [
+        { username: "Bob", isInClan: true },
+      ]);
+      const seen = yield* bob.get("/customize/clan");
+      assert.strictEqual(seen.body.management.role, "staff");
+      assert.isTrue(seen.body.clan.canEdit);
+      assert.strictEqual(
+        (yield* setStaff(bob, { username: "Bob", member: "Carol" })).status,
+        403,
+      );
+      const removed = yield* setStaff(alice, { isStaff: false });
+      assert.deepStrictEqual(removed.body.management.staff, []);
+
+      for (const answer of [claimed, picked, seen, removed]) {
+        for (const id of IDS) assert.notInclude(JSON.stringify(answer), id);
+      }
+    }).pipe(withOwner),
+  );
+
+  it.live("needs a login for the profile that the page shows", () =>
+    Effect.gen(function* () {
+      yield* insertClan("Alice");
+      const bob = yield* logIn("Bob");
+      const nobody = yield* newBrowser;
+      for (const [browser, status] of [
+        [bob, 409],
+        [nobody, 401],
+      ] as const) {
+        assert.strictEqual((yield* claim(browser, "Alice")).status, status);
+        assert.strictEqual((yield* setStaff(browser, {})).status, status);
+      }
+      const sql = yield* SqlClient.SqlClient;
+      assert.isEmpty(yield* sql`select from clan_staff`);
+    }).pipe(withOwner),
   );
 });

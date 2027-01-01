@@ -111,11 +111,16 @@ export class Supporters extends Context.Service<
         const own = yield* queries.findOwn(accountId);
         // Deleted while Patreon was answering.
         if (Option.isNone(own)) return yield* new AccountNotFound();
-        const { needsCover, userId: before } = own.value;
+        const { clanToCover, userId: before } = own.value;
+        // What the one from before paid for doesn't show by this one.
+        if (before !== null && before !== userId) {
+          yield* queries.disconnect(accountId);
+        }
         yield* queries.connect({ accountId, userId, tier });
         // A clan page from before comes back, unless another profile has one.
-        if (needsCover && !others.some(({ hasClanPage }) => hasClanPage)) {
-          yield* queries.coverClanPage({ accountId, userId });
+        const isFree = !others.some(({ hasClanPage }) => hasClanPage);
+        if (clanToCover !== null && isFree) {
+          yield* queries.coverClanPage({ clanId: clanToCover, userId });
         }
         return { replaceOneOf: null, isNew: before !== userId };
       });
@@ -171,6 +176,7 @@ export class Supporters extends Context.Service<
       ) {
         const { newSupporters, ...outcome } = yield* transaction(
           Effect.gen(function* () {
+            yield* queries.lockClanOf(accountId);
             yield* queries.lockPatreon(userId);
             // Its other profiles too, as nothing we have is newer.
             const { newSupporters } = yield* queries.setTier({ userId, tier });
@@ -196,6 +202,7 @@ export class Supporters extends Context.Service<
       ) {
         const { replaced, ...outcome } = yield* transaction(
           Effect.gen(function* () {
+            yield* queries.lockClanOf(accountId);
             yield* queries.lockPatreon(userId);
             const others = yield* queries.findOtherProfiles({
               accountId,
@@ -234,7 +241,9 @@ export class Supporters extends Context.Service<
       const disconnect = Effect.fn("Supporters.disconnect")(function* (
         id: AccountId,
       ) {
-        yield* queries.disconnect(id);
+        yield* transaction(
+          Effect.andThen(queries.lockClanOf(id), queries.disconnect(id)),
+        );
         return yield* showChange(id);
       });
 

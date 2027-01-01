@@ -7,10 +7,12 @@ import { Bans } from "./bans/bans.ts";
 import { FakeProfiles } from "./bans/fake-profiles.ts";
 import { BossRecords } from "./boss-records/boss-records.ts";
 import { ClanAccess } from "./clans/clan-access.ts";
+import { ClanClaims } from "./clans/clan-claims.ts";
 import { ClanList } from "./clans/clan-list.ts";
 import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
 import { ClanReports } from "./clans/clan-reports.ts";
+import { ClanStaff } from "./clans/clan-staff.ts";
 import { Clans } from "./clans/clans.ts";
 import { Groups } from "./groups/groups.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
@@ -38,6 +40,7 @@ import { Syncs } from "./syncs/syncs.ts";
 const Sync = Layer.mergeAll(Syncs.layer, HiscoreChecks.layer).pipe(
   Layer.provideMerge(Layer.mergeAll(FakeProfiles.layer, BossRecords.layer)),
   Layer.provideMerge(Layer.mergeAll(Bans.layer, ClanReports.layer)),
+  Layer.provideMerge(ClanClaims.layer),
   Layer.provideMerge(Names.layer),
   Layer.provideMerge(NameProof.layer),
   Layer.provideMerge(HiscoreGains.layer),
@@ -62,9 +65,10 @@ export const Services = Layer.mergeAll(
   Clans.layer,
   ClanMoments.layer,
   ClanList.layer,
-  ClanAccess.layer,
+  Layer.mergeAll(ClanStaff.layer, ClanPages.layer).pipe(
+    Layer.provideMerge(ClanAccess.layer),
+  ),
   ApiKeys.layer,
-  ClanPages.layer,
   ReplaceTokens.layer,
   Sessions.layer.pipe(Layer.provideMerge(Sync)),
   Supporters.layer.pipe(

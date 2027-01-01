@@ -510,7 +510,7 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   ],
   "customize/clan first save": [
     logIn("alice"),
-    { table: "clan_pages" },
+    { table: "clan_looks" },
     postForm("/customize/clan", { username: "Alice", links: LINKS }),
   ],
   "customize/clan save wrong size": [
@@ -528,6 +528,40 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "customize/clan save without support": [
     logIn("carol"),
     postForm("/customize/clan", { username: "Carol", links: LINKS }),
+  ],
+
+  "customize/clan claim": [
+    logIn("alice"),
+    { table: "clans" },
+    post("/customize/clan/claim", { username: "Alice" }),
+  ],
+  "customize/clan claim by a member": [
+    logIn("bob"),
+    post("/customize/clan/claim", { username: "Bob" }),
+  ],
+  "customize/clan staff": [
+    logIn("alice"),
+    post("/customize/clan/staff", {
+      username: "Alice",
+      member: "bob",
+      isStaff: true,
+    }),
+    logIn("bob"),
+    get("/customize/clan"),
+    logIn("alice"),
+    post("/customize/clan/staff", {
+      username: "Alice",
+      member: "Bob",
+      isStaff: false,
+    }),
+  ],
+  "customize/clan staff from another clan": [
+    logIn("alice"),
+    post("/customize/clan/staff", {
+      username: "Alice",
+      member: "Carol",
+      isStaff: true,
+    }),
   ],
 
   "patreon/connect": [

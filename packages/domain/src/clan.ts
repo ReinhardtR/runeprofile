@@ -17,6 +17,12 @@ export { CLAN_OWNER_RANK } from "@runeprofile/runescape/clan-page";
 export const ClanRole = Schema.Literals(["owner", "staff"]);
 export type ClanRole = typeof ClanRole.Type;
 
+export const MAX_CLAN_STAFF = 20;
+
+/** Of a claim that we have to look at. One that we approve is gone. */
+export const ClanClaimStatus = Schema.Literals(["pending", "denied"]);
+export type ClanClaimStatus = typeof ClanClaimStatus.Type;
+
 export const ClanRank = Schema.Struct({
   rank: Schema.Finite,
   icon: Schema.Finite,
@@ -80,8 +86,6 @@ export const ClanPageStatus = Schema.Literals([
   "pending",
   "approved",
   "blocked",
-  /** Another page of the clan took its place. It is kept, but doesn't show. */
-  "replaced",
 ]);
 export type ClanPageStatus = typeof ClanPageStatus.Type;
 

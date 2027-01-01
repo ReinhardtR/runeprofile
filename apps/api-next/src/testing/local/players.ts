@@ -333,8 +333,13 @@ export const makeUpPlayers = Effect.gen(function* () {
   `;
   const links = { discord: "https://discord.gg/example" };
   yield* sql`
-    insert into clan_pages (account_id, clan_name, status, links)
-    values (${example}, ${CLAN}, 'approved', ${JSON.stringify(links)})
+    with clan as (
+      insert into clans (name, owner_id, claimed_at)
+      values (${CLAN}, ${example}, now())
+      returning id
+    )
+    insert into clan_looks (clan_id, sponsor_id, status, links)
+    select id, ${example}, 'approved', ${JSON.stringify(links)} from clan
   `;
   // Only names, for the list of clans. Nobody looks at these players.
   yield* sql`
@@ -356,9 +361,13 @@ export const makeUpPlayers = Effect.gen(function* () {
     ), supporting as (
       insert into supporters (account_id, patreon_tier, has_free_clan_perks)
       select id, 'clan', true from owners
+    ), claimed as (
+      insert into clans (name, owner_id, claimed_at)
+      select clan_name, id, now() from owners
+      returning id, owner_id
     )
-    insert into clan_pages (account_id, clan_name, status)
-    select id, clan_name, 'approved' from owners
+    insert into clan_looks (clan_id, sponsor_id, status)
+    select id, owner_id, 'approved' from claimed
   `;
   // The numbers on the front page are estimates of Postgres.
   yield* sql`analyze`;

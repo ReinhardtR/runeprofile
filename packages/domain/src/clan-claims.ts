@@ -1,0 +1,35 @@
+import { Schema } from "effect";
+
+/** How many members have to agree before a claim needs no admin. */
+export const ENOUGH_MEMBERS = 5;
+
+/**
+ * What speaks for and against someone owning the clan they are in. Everyone
+ * sends their own data, so it is other members who have to back it up. They only
+ * know the owner's name, and a free name can be taken by any profile, so the
+ * profile has to have that name for a while too.
+ */
+export const ClaimEvidence = Schema.Struct({
+  /** Both the profile and its name are older than a month. */
+  isKnownPlayer: Schema.Boolean,
+  /** Members whose game named them lately, with a profile that isn't new. */
+  agree: Schema.Int,
+  /** Members whose game named someone else lately. */
+  disagree: Schema.Int,
+  /** Others in the clan who have the rank of the owner. */
+  otherOwners: Schema.Array(Schema.String),
+});
+export interface ClaimEvidence extends Schema.Schema.Type<
+  typeof ClaimEvidence
+> {}
+
+export const isProven = ({
+  isKnownPlayer,
+  agree,
+  disagree,
+  otherOwners,
+}: ClaimEvidence): boolean =>
+  isKnownPlayer &&
+  agree >= ENOUGH_MEMBERS &&
+  disagree === 0 &&
+  otherOwners.length === 0;
