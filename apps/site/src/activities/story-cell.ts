@@ -5,6 +5,7 @@ import type { TipParts } from "@runeprofile/ui/tips";
 
 import type { ItemAtlasResult } from "../api/item-atlas.ts";
 import { newTab, wikiUrl } from "../components/external-links.ts";
+import { WikiLink } from "../components/wiki-link.ts";
 import { ActivityPicture } from "./activity-picture.ts";
 import type { Activity } from "./activity.ts";
 import { PlainSentence, thingsIn } from "./phrases.ts";
@@ -19,6 +20,9 @@ interface StoryOptions {
   readonly story: Story;
 }
 
+const wikiPageOf = (story: Story) =>
+  thingsIn(story.sentence).find(({ isLinked }) => isLinked)?.thing;
+
 /** The picture of an activity, that tells its story in a tooltip. */
 export const StoryCell = <M>(
   h: Html.H<M>,
@@ -29,9 +33,10 @@ export const StoryCell = <M>(
   },
 ) => {
   const { id, activity, story, atlas, itemSize } = options;
-  const things = thingsIn(story.sentence);
-  const wikiPage = things.find(({ isLinked }) => isLinked)?.thing;
-  const isMilestone = things.some(({ isMilestone }) => isMilestone);
+  const wikiPage = wikiPageOf(story);
+  const isMilestone = thingsIn(story.sentence).some(
+    ({ isMilestone }) => isMilestone,
+  );
   const content = [
     h.span
       .class("flex items-center justify-center drop-shadow-solid")
@@ -58,13 +63,14 @@ export const StoryCell = <M>(
         .children(content);
 };
 
-/** The tooltip of whichever of the cells is pointed at. */
+/** The tooltip of whichever of the cells is pointed at, or tapped. */
 export const StoryTip = <M>(
   h: Html.H<M>,
   tips: TipParts,
   cells: ReadonlyArray<StoryOptions>,
 ) => {
   const shown = cells.find(({ id }) => id === tips.shownId);
+  const wikiPage = shown && tips.isTapped && wikiPageOf(shown.story);
   return tips.positioner(h.div).children(
     shown &&
       tips
@@ -81,6 +87,7 @@ export const StoryTip = <M>(
           h.p
             .class("mt-1 text-xs text-muted-foreground")
             .children(formatRelativeTime(shown.activity.createdAt)),
+          wikiPage && WikiLink(h, wikiPage),
         ),
   );
 };
