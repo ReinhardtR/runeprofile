@@ -51,6 +51,15 @@ layer(siteWith({ "/competitions/1": exampleCompetition }), {
     }),
   );
 
+  it.effect("starts with what someone gained most", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CompetitionPage, props);
+      yield* play
+        .expect(HtmlLocator.role("list", { name: "Gained by Example" }))
+        .toHaveText("30K20K");
+    }),
+  );
+
   it.effect("has nothing that only staff can do", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(CompetitionPage, props);
@@ -70,6 +79,25 @@ layer(siteWith({ "/competitions/1": exampleCompetition }), {
       yield* TestClock.adjust("3 minutes");
       yield* play.expect(Locator.text("Provisional")).toExist();
       yield* play.expect(Locator.text("Running")).toBeAbsent();
+    }),
+  );
+});
+
+const [first, second, unknown] = exampleCompetition.players;
+layer(
+  siteWith({
+    "/competitions/1": {
+      ...exampleCompetition,
+      status: "provisional",
+      players: [first, { ...second, isConfirmed: true }, unknown],
+    },
+  }),
+)("a provisional result", (it) => {
+  it.effect("says whose numbers still have to be checked", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(millisOf(exampleCompetition.endsAt) + 60_000);
+      const play = yield* HtmlPlay.make(CompetitionPage, props);
+      yield* play.expect(Locator.text("Not checked yet")).toHaveCount(1);
     }),
   );
 });
