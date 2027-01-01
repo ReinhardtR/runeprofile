@@ -51,6 +51,15 @@ const Done = Schema.Struct({
 
 const One = Schema.Struct({ id: Schema.Int, clanId: Schema.Int });
 
+const ChangedPlayer = Schema.Struct({
+  id: AccountId,
+  username: Schema.String,
+  isInClan: Schema.Boolean,
+});
+export interface ChangedPlayer extends Schema.Schema.Type<
+  typeof ChangedPlayer
+> {}
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
@@ -311,13 +320,17 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  const findNames = flow(
+  const findPlayers = flow(
     SqlSchema.findAll({
-      Request: Ids,
-      Result: Schema.Struct({ id: AccountId, username: Schema.String }),
-      execute: (ids) => sql`
-        select id, username from accounts
-        where id = any(${ids}::text[]) and ${isNotBanned(sql)}
+      Request: Schema.Struct({ clanId: Schema.Int, ids: Ids }),
+      Result: ChangedPlayer,
+      execute: ({ clanId, ids }) => sql`
+        select
+          accounts.id,
+          username,
+          coalesce(lower(clan_name) = lower(clans.name), false) as is_in_clan
+        from accounts join clans on clans.id = ${clanId}
+        where accounts.id = any(${ids}::text[]) and ${isNotBanned(sql)}
       `,
     }),
     Effect.orDie,
@@ -384,7 +397,7 @@ export const make = Effect.gen(function* () {
     undo,
     findDone,
     keepLatest,
-    findNames,
+    findPlayers,
     findLastSync,
     findSyncTimes,
   };

@@ -42,14 +42,19 @@ const countsOf = (changes: ReadonlyArray<ClanChange>) => {
   return { leavers, rankChanges: changes.length - leavers };
 };
 
-/** Changes as the website shows them: with names, and never with an id. */
+/**
+ * Changes as the website shows them: with names, and never with an id. A rank
+ * only of who is in the clan now, as the others can have turned sharing off.
+ */
 const showChanges = (
   changes: ReadonlyArray<ClanChange>,
-  names: ReadonlyMap<AccountId, string>,
+  players: ReadonlyMap<AccountId, ClanSyncsSql.ChangedPlayer>,
 ): ClanSyncChanges => {
   const named = changes.flatMap(({ accountId, before, after }) => {
-    const username = names.get(accountId);
-    return username === undefined ? [] : [{ username, before, after }];
+    const player = players.get(accountId);
+    return player && (after === null || player.isInClan)
+      ? [{ username: player.username, before, after }]
+      : [];
   });
   const rankOf = ({ rank, icon, title }: ClanChange["before"]) => ({
     rank,
@@ -243,9 +248,9 @@ export class ClanSyncs extends Context.Service<
             changes.map(({ accountId }) => accountId),
           ),
         );
-        const names = new Map(
-          (yield* queries.findNames([...ids])).map(
-            ({ id, username }) => [id, username] as const,
+        const players = new Map(
+          (yield* queries.findPlayers({ clanId, ids: [...ids] })).map(
+            (player) => [player.id, player] as const,
           ),
         );
         return {
@@ -254,7 +259,7 @@ export class ClanSyncs extends Context.Service<
               id: found.id,
               by: found.by,
               takenAt: Timestamp.toIso(found.takenAt),
-              ...showChanges(plan.changes, names),
+              ...showChanges(plan.changes, players),
               renamed: plan.renamed,
               listed: found.members.length,
               notOnRuneProfile: (yield* rosters.withoutProfile(found.members))
@@ -267,7 +272,7 @@ export class ClanSyncs extends Context.Service<
               by,
               takenAt: Timestamp.toIso(takenAt),
               undoneAt: undoneAt && Timestamp.toIso(undoneAt),
-              ...showChanges(changes, names),
+              ...showChanges(changes, players),
             }),
           ),
         };
