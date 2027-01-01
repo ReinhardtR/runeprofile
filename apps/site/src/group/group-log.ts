@@ -4,6 +4,8 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { GroupMember } from "@runeprofile/contract/site/groups";
+import { MAX_LOOKED_UP } from "@runeprofile/contract/site/hiscores";
+import { Username } from "@runeprofile/contract/site/players";
 import { withCommas } from "@runeprofile/ui/numbers";
 import { Tips } from "@runeprofile/ui/tips";
 
@@ -28,6 +30,9 @@ import {
 } from "./shared-log.ts";
 
 const UNKNOWN = "?";
+
+/** Not for the placeholder of someone who waits for their name. */
+const canBeOnHiscores = Schema.is(Username);
 
 const detailOf = ({ username, count }: Share): Detail => ({
   label: username,
@@ -96,12 +101,15 @@ export const GroupLog = Html.component({
     atlas: itemAtlasQuery,
     hiscores: {
       query: GetGroupHiscores,
-      args: ({ props }) => ({
-        payload: {
-          usernames: props.members.map(({ username }) => username),
-          leaderboard: "normal" as const,
-        },
-      }),
+      args: ({ props }) => {
+        const usernames = props.members
+          .map(({ username }) => username)
+          .filter(canBeOnHiscores)
+          .slice(0, MAX_LOOKED_UP);
+        return usernames.length === 0
+          ? undefined
+          : { payload: { usernames, leaderboard: "normal" as const } };
+      },
     },
   },
 }).make({
