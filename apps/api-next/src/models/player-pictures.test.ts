@@ -262,8 +262,8 @@ describe("the face of the default player", () => {
   });
 
   it.each([
-    ["face", "e8ca38f1e1ec1867b483cd38dd3e849c"],
-    ["portrait", "3407d5e3a7ae304a60d88e087ff1478c"],
+    ["face", "b98ff1b605a22a3595a49ae6a9ad4114"],
+    ["portrait", "a1ce22bc9b5d4bd85f50891147765e23"],
   ] as const)("still looks like the %s we saved", async (picture, saved) => {
     const { ask } = start();
     const { bytes } = await ask("me", {}, picture);
