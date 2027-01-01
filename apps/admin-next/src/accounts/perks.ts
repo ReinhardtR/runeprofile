@@ -12,8 +12,4 @@ export const PERKS: Record<
     label: "Free clan perks",
     hint: "Without Patreon",
   },
-  isClanEditor: {
-    label: "Clan editor",
-    hint: "Without being the owner",
-  },
 };

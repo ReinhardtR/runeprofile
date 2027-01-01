@@ -5,6 +5,7 @@ import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import { knownAs } from "../accounts/known-as.ts";
 import { RefusedView } from "../bans/refused-view.ts";
+import { OwnerDecision } from "../clan-owners/owner-decision.ts";
 import { SentPageView } from "../clan-pages/sent-page-view.ts";
 import { Person } from "../components/person.ts";
 import { DiscrepancyDecision } from "../discrepancies/discrepancy-decision.ts";
@@ -17,6 +18,8 @@ const questionOf = (entry: Entry): string => {
   switch (entry.queue) {
     case "names":
       return `Who is ${entry.of.wantedName.name}?`;
+    case "clan-claims":
+      return `Who owns ${entry.of.clanName}?`;
     case "clan-pages":
       return `Is this fine for ${entry.of.clanName}?`;
     case "refused":
@@ -40,6 +43,8 @@ const bodyOf = <M>(
         props: entry.of,
         onEmit: { Given: () => undefined },
       });
+    case "clan-claims":
+      return OwnerDecision(h, { key: "owner", props: entry.of });
     case "clan-pages":
       return SentPageView(h, entry.of);
     case "refused":

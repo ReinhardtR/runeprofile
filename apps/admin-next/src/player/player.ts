@@ -106,7 +106,9 @@ export const Player = Html.component({
       ? bans.value.find(isTheirs)
       : undefined;
     const page = AsyncResult.isSuccess(pages)
-      ? pages.value.find(isTheirs)
+      ? pages.value.find(
+          (page) => page.clanName.toLowerCase() === clanName?.toLowerCase(),
+        )
       : undefined;
     const extra = AsyncResult.isSuccess(double)
       ? markDuplicates(double.value).length

@@ -172,7 +172,7 @@ describe("finding accounts", () => {
         `;
         yield* insert("supporters", {
           accountId: ALICE,
-          isClanEditor: true,
+          hasFreeClanPerks: true,
           patreonTier: "clan",
           cosmetics: { nameEffect: "gold", backdrop: "not-there-anymore" },
         });
@@ -189,7 +189,7 @@ describe("finding accounts", () => {
           groupName: null,
           isResyncQueued: false,
           isLogQuiet: true,
-          perks: ["isClanEditor"],
+          perks: ["hasFreeClanPerks"],
           support: {
             cosmetics: { nameEffect: "gold" },
             isEarlySupporter: false,

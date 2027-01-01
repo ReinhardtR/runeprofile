@@ -100,12 +100,13 @@ interface Lists {
 
 const listOf = ({ props, queries, reads: { search } }: Lists) => {
   const { show } = props.route.search;
-  const { items, names, pages, refused } = queries;
+  const { claims, items, names, pages, refused } = queries;
   const results: ReadonlyArray<{
     readonly queue: Queue;
     readonly result: AsyncResult.AsyncResult<unknown, Failure>;
   }> = [
     { queue: "names", result: names },
+    { queue: "clan-claims", result: claims },
     { queue: "clan-pages", result: pages },
     { queue: "refused", result: refused },
     { queue: "items", result: items },
@@ -198,6 +199,7 @@ export const WaitingPage = Html.component({
   events: Events,
   queries: {
     names: { ...waitingQueries.names, onChange },
+    claims: { ...waitingQueries.claims, onChange },
     pages: { ...waitingQueries.pages, onChange },
     refused: { ...waitingQueries.refused, onChange },
     items: { ...waitingQueries.items, onChange },

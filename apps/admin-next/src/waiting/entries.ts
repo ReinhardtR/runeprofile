@@ -12,8 +12,11 @@ import type { Failure } from "../api/api-error.ts";
 import { toSecond } from "../api/timestamp.ts";
 import type { RefusedProfile } from "../bans/bans-api.ts";
 import { ListRefusedProfiles } from "../bans/queries.ts";
+import type { Candidate } from "../clan-owners/clan-owners-api.ts";
+import { ListClanClaims } from "../clan-owners/queries.ts";
 import type { SentPage } from "../clan-pages/clan-pages-api.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
+import { supportText } from "../clan-pages/support-text.ts";
 import { someOf } from "../components/some-of.ts";
 import type { ListedDiscrepancy } from "../discrepancies/discrepancies-api.ts";
 import { keyOf } from "../discrepancies/handle-many.ts";
@@ -23,10 +26,15 @@ import { itemName } from "../items/item-name.ts";
 import { daysAgo } from "../names/days-ago.ts";
 import type { NameClaim } from "../names/names-api.ts";
 import { ListNameClaims } from "../names/queries.ts";
-import { isPageWaiting, isRefusalWaiting } from "./is-waiting.ts";
+import {
+  isClaimWaiting,
+  isPageWaiting,
+  isRefusalWaiting,
+} from "./is-waiting.ts";
 
 type Subject =
   | { readonly queue: "names"; readonly of: NameClaim }
+  | { readonly queue: "clan-claims"; readonly of: Candidate }
   | { readonly queue: "clan-pages"; readonly of: SentPage }
   | { readonly queue: "refused"; readonly of: RefusedProfile }
   | { readonly queue: "items"; readonly of: ListedDiscrepancy }
@@ -47,6 +55,7 @@ const none = () => ({});
 /** Who shows what waits asks for all of it. */
 export const waitingQueries = {
   names: { query: ListNameClaims, args: none },
+  claims: { query: ListClanClaims, args: none },
   pages: { query: ListClanPages, args: none },
   refused: { query: ListRefusedProfiles, args: none },
   items: { query: ListDiscrepancies, args: none },
@@ -56,6 +65,7 @@ type Listed<A> = AsyncResult.AsyncResult<ReadonlyArray<A>, Failure>;
 
 export interface Found {
   readonly names: Listed<NameClaim>;
+  readonly claims: Listed<Candidate>;
   readonly pages: Listed<SentPage>;
   readonly refused: Listed<RefusedProfile>;
   readonly items: Listed<ListedDiscrepancy>;
@@ -112,17 +122,24 @@ export const entriesOf = (
       fact: holderText(of.wantedName),
       time: of.updatedAt,
     })),
+    ...valueOf(found.claims)
+      .filter(isClaimWaiting)
+      .map((of) => ({
+        queue: "clan-claims" as const,
+        of,
+        id: `${of.clanName} by ${knownAs(of)}`,
+        text: `${knownAs(of)} claims ${of.clanName}`,
+        fact: `${of.owner === null ? "Nobody" : knownAs(of.owner)} owns it now, ${plural(of.memberCount, "member")}`,
+        time: of.claim?.createdAt ?? of.updatedAt,
+      })),
     ...valueOf(found.pages)
       .filter(isPageWaiting)
       .map((of) => ({
         queue: "clan-pages" as const,
         of,
-        id: `${of.clanName} by ${knownAs(of)}`,
+        id: of.clanName,
         text: `${of.clanName} has a new page`,
-        fact:
-          of.replaces === null
-            ? `From ${knownAs(of)}`
-            : `From ${knownAs(of)}. Replaces the page of ${of.replaces}`,
+        fact: supportText(of),
         time: of.updatedAt,
       })),
     ...valueOf(found.refused)

@@ -2,6 +2,7 @@ import { Schema, SchemaGetter, Struct } from "effect";
 
 import { AccountId } from "@runeprofile/domain/account";
 import { BanReason } from "@runeprofile/domain/bans";
+import { ClaimEvidence } from "@runeprofile/domain/clan-claims";
 import { HiscoresFit } from "@runeprofile/domain/hiscores";
 
 /** What the API says when it doesn't know itself whether something was done. */
@@ -128,6 +129,58 @@ export const NameCheck = Schema.Struct({
 });
 export interface NameCheck extends Schema.Schema.Type<typeof NameCheck> {}
 
+/** Someone who has the owner's rank in this clan, as far as their game says. */
+export const ClanCandidate = Schema.Struct({
+  clanName: Schema.String,
+  accountId: AccountId,
+});
+export interface ClanCandidate extends Schema.Schema.Type<
+  typeof ClanCandidate
+> {}
+
+export const ClanOwnerCheck = Schema.Struct({
+  ...ClaimEvidence.fields,
+  /** Their own clan, when this looks like the new name of it. */
+  renamedFrom: Schema.NullOr(Schema.String),
+});
+export interface ClanOwnerCheck extends Schema.Schema.Type<
+  typeof ClanOwnerCheck
+> {}
+
+/**
+ * To make someone the owner of a clan, with what it was decided on. When the
+ * clan has another owner since, or less speaks for it, nothing happens.
+ */
+export const ClanGrant = Schema.Struct({
+  ...ClanCandidate.fields,
+  /** Null when the clan has no owner. */
+  ownerId: Schema.NullOr(AccountId),
+  evidence: ClanOwnerCheck,
+});
+export interface ClanGrant extends Schema.Schema.Type<typeof ClanGrant> {}
+
+export const ClanClaimDenial = Schema.Struct({
+  ...ClanCandidate.fields,
+  /** When they claimed it. */
+  createdAt: Schema.String,
+});
+export interface ClanClaimDenial extends Schema.Schema.Type<
+  typeof ClanClaimDenial
+> {}
+
+/** To take a clan back from this owner. */
+export const ClanTakeover = Schema.Struct({
+  clanName: Schema.String,
+  ownerId: AccountId,
+});
+export interface ClanTakeover extends Schema.Schema.Type<typeof ClanTakeover> {}
+
+export const ClanBlock = Schema.Struct({
+  clanName: Schema.NonEmptyString,
+  isBlocked: Schema.Boolean,
+});
+export interface ClanBlock extends Schema.Schema.Type<typeof ClanBlock> {}
+
 /**
  * What the API does for the admin. It has no URL: only a worker of ours with a
  * binding to it can call it, and that one checks who asks. A call that fails
@@ -148,6 +201,20 @@ export interface AdminRpc {
   readonly giveName: (grant: typeof NameGrant.Encoded) => Promise<void>;
   /** Asks the hiscores about the name that this player waits for. */
   readonly checkName: (accountId: string) => Promise<NameCheck>;
+  /** What speaks for and against them owning the clan. */
+  readonly checkClanOwner: (
+    candidate: typeof ClanCandidate.Encoded,
+  ) => Promise<ClanOwnerCheck>;
+  readonly giveClan: (grant: typeof ClanGrant.Encoded) => Promise<void>;
+  readonly denyClanClaim: (
+    denial: typeof ClanClaimDenial.Encoded,
+  ) => Promise<void>;
+  /** They can't claim it again, and who they picked can't run it anymore. */
+  readonly takeClanBack: (
+    takeover: typeof ClanTakeover.Encoded,
+  ) => Promise<void>;
+  /** Nobody can run a blocked clan, and what they put on its page is hidden. */
+  readonly setClanBlocked: (block: typeof ClanBlock.Encoded) => Promise<void>;
   /** A small PNG, of the default player for who has no model. */
   readonly drawFace: (username: string) => Promise<Uint8Array<ArrayBuffer>>;
 }

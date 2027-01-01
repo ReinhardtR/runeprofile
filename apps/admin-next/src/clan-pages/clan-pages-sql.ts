@@ -1,12 +1,9 @@
 import { Effect, Schema, flow } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { AccountId } from "@runeprofile/domain/account";
-import { CLAN_OWNER_RANK } from "@runeprofile/domain/clan";
-
 import { SeenPage, SentPage } from "./clan-pages-api.ts";
 
-const Changed = Schema.Struct({ accountId: AccountId });
+const Changed = Schema.Struct({ clanId: Schema.Int });
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -17,94 +14,72 @@ export const make = Effect.gen(function* () {
       Result: SentPage,
       execute: () => sql`
         select
-          page.account_id, page.clan_name, status, logo, banner, links,
-          page.updated_at,
-          accounts.username,
-          bans.username as banned_name,
-          account_type,
-          accounts.updated_at as last_synced_at,
-          coalesce(lower(accounts.clan_name) = lower(page.clan_name), false)
-            as is_in_clan,
-          coalesce(accounts.clan_rank = ${CLAN_OWNER_RANK}, false) as is_owner,
-          is_clan_editor is true as is_clan_editor,
-          patreon_tier,
-          has_patreon_clan_page is true as has_patreon_clan_page,
-          has_free_clan_perks is true as has_free_clan_perks,
-          member_count,
-          other_owners,
+          clan_id, name as clan_name, blocked_at is not null as is_clan_blocked,
+          status, logo, banner, links, look.updated_at,
           (
-            select coalesce(bans.username, accounts.username)
-            from clan_pages as other
-            join accounts on accounts.id = other.account_id
-            left join bans on bans.account_id = other.account_id
-            where status = 'approved'
-              and lower(other.clan_name) = lower(page.clan_name)
-              and other.account_id <> page.account_id
-          ) as replaces
-        from clan_pages as page
-        join accounts on accounts.id = page.account_id
-        left join bans on bans.account_id = page.account_id
-        left join supporters on supporters.account_id = page.account_id
-        cross join lateral (
-          select
-            count(*)::int as member_count,
-            coalesce(
-              json_agg(username order by username) filter (
-                where clan_rank = ${CLAN_OWNER_RANK} and id <> page.account_id
-              ),
-              '[]'
-            ) as other_owners
-          from accounts as member
-          where lower(member.clan_name) = lower(page.clan_name)
-        ) as members
+            select count(*)::int from accounts as member
+            where lower(member.clan_name) = lower(name)
+          ) as member_count,
+          (
+            select json_build_object(
+              'username', owner.username,
+              'bannedName', bans.username,
+              'accountType', owner.account_type
+            )
+            from accounts as owner
+            left join bans on bans.account_id = owner.id
+            where owner.id = owner_id
+          ) as owner,
+          (
+            select count(*)::int from clan_staff
+            where clan_staff.clan_id = clans.id
+          ) as staff_count,
+          (
+            select json_build_object(
+              'username', sponsor.username,
+              'bannedName', bans.username,
+              'accountType', sponsor.account_type,
+              'isInClan', lower(sponsor.clan_name) = lower(name) is true,
+              'hasFreeClanPerks', has_free_clan_perks is true,
+              'patreonTier', patreon_tier,
+              'isPatreonForThis',
+                supporters.patreon_user_id = look.patreon_user_id is true
+            )
+            from accounts as sponsor
+            left join bans on bans.account_id = sponsor.id
+            left join supporters on supporters.account_id = sponsor.id
+            where sponsor.id = sponsor_id
+          ) as sponsor
+        from clan_looks as look join clans on clans.id = clan_id
         order by
-          array_position(
-            array['pending', 'approved', 'replaced', 'blocked'], status
-          ),
-          page.updated_at
+          array_position(array['pending', 'approved', 'blocked'], status),
+          look.updated_at
       `,
     }),
     Effect.orDie,
   );
 
-  /** All versions for a clan, so that only one can be approved at a time. */
-  const lockClan = flow(
-    SqlSchema.void({
-      Request: Schema.String,
-      execute: (clanName) => sql`
-        select from clan_pages where lower(clan_name) = lower(${clanName})
-        order by account_id
-        for update
-      `,
-    }),
-    Effect.orDie,
-  );
-
-  /** They stay as they are, for when their owner saves or we approve them. */
-  const replaceOthers = flow(
-    SqlSchema.void({
-      Request: SeenPage,
-      execute: ({ accountId, clanName }) => sql`
-        update clan_pages set status = 'replaced'
-        where lower(clan_name) = lower(${clanName})
-          and status = 'approved'
-          and account_id <> ${accountId}
-      `,
-    }),
-    Effect.orDie,
-  );
+  /** The version that the admin saw, of a clan that still has that name. */
+  const isSeen = ({
+    clanId,
+    clanName,
+    updatedAt,
+  }: typeof SeenPage.Encoded) => sql`
+    clan_id = ${clanId}
+    and updated_at = ${updatedAt}
+    and exists (
+      select from clans where clans.id = clan_id and name = ${clanName}
+    )
+  `;
 
   const approve = flow(
     SqlSchema.findOneOption({
       Request: SeenPage,
       Result: Changed,
-      execute: ({ accountId, clanName, updatedAt }) => sql`
-        update clan_pages set status = 'approved'
-        where account_id = ${accountId}
-          and status in ('pending', 'replaced')
-          and clan_name = ${clanName}
-          and updated_at = ${updatedAt}
-        returning account_id
+      execute: (seen) => sql`
+        update clan_looks set status = 'approved'
+        where ${isSeen(seen)} and status = 'pending'
+        returning clan_id
       `,
     }),
     Effect.orDie,
@@ -117,11 +92,9 @@ export const make = Effect.gen(function* () {
         logo: Schema.NullOr(Schema.String),
         banner: Schema.NullOr(Schema.String),
       }),
-      execute: ({ accountId, clanName, updatedAt }) => sql`
-        select logo, banner from clan_pages
-        where account_id = ${accountId}
-          and clan_name = ${clanName}
-          and updated_at = ${updatedAt}
+      execute: (seen) => sql`
+        select logo, banner from clan_looks
+        where ${isSeen(seen)} and status <> 'blocked'
         for update
       `,
     }),
@@ -130,41 +103,33 @@ export const make = Effect.gen(function* () {
 
   const block = flow(
     SqlSchema.void({
-      Request: AccountId,
-      execute: (accountId) => sql`
-        update clan_pages set
+      Request: Schema.Int,
+      execute: (clanId) => sql`
+        update clan_looks set
           status = 'blocked',
           logo = null,
           banner = null,
           links = '{}',
           updated_at = now()
-        where account_id = ${accountId}
+        where clan_id = ${clanId}
       `,
     }),
     Effect.orDie,
   );
 
-  /** Blocking it left nothing to judge, so its owner has to send it again. */
+  /** Blocking it left nothing on it, so the clan starts over. */
   const unblock = flow(
     SqlSchema.findOneOption({
-      Request: AccountId,
+      Request: SeenPage,
       Result: Changed,
-      execute: (accountId) => sql`
-        update clan_pages set status = 'replaced'
-        where account_id = ${accountId} and status = 'blocked'
-        returning account_id
+      execute: (seen) => sql`
+        delete from clan_looks
+        where ${isSeen(seen)} and status = 'blocked'
+        returning clan_id
       `,
     }),
     Effect.orDie,
   );
 
-  return {
-    list,
-    lockClan,
-    replaceOthers,
-    approve,
-    lockImages,
-    block,
-    unblock,
-  };
+  return { list, approve, lockImages, block, unblock };
 });

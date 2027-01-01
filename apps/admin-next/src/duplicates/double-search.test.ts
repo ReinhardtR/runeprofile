@@ -50,7 +50,7 @@ describe("the search for double activities", () => {
       withApp({ url }, ({ asked, play }) =>
         Effect.gen(function* () {
           yield* TestClock.adjust("10 minutes");
-          yield* play.expect(role("link", { name: /^Waiting ?4$/ })).toExist();
+          yield* play.expect(role("link", { name: /^Waiting ?5$/ })).toExist();
           assert.notInclude(
             asked.map(({ path }) => path),
             SEARCH,
@@ -183,7 +183,7 @@ describe("the search for double activities", () => {
           yield* soon;
           yield* router.navigate(AppRoute.Waiting.href());
           yield* play.expect(role("link", { name: /^Double ?1$/ })).toExist();
-          yield* play.expect(role("link", { name: /^All ?4$/ })).toExist();
+          yield* play.expect(role("link", { name: /^All ?5$/ })).toExist();
           yield* router.navigate(page);
           yield* play.expect(button(/^Example has/)).toExist();
         }),

@@ -23,6 +23,13 @@ export interface ClaimEvidence extends Schema.Schema.Type<
   typeof ClaimEvidence
 > {}
 
+/** Whether nothing speaks more against it, or less for it, than it did. */
+export const isNoWorse = (now: ClaimEvidence, seen: ClaimEvidence): boolean =>
+  (now.isKnownPlayer || !seen.isKnownPlayer) &&
+  now.agree >= seen.agree &&
+  now.disagree <= seen.disagree &&
+  now.otherOwners.every((name) => seen.otherOwners.includes(name));
+
 export const isProven = ({
   isKnownPlayer,
   agree,

@@ -15,6 +15,7 @@ const Clan = Schema.Struct({
 export interface Clan extends Schema.Schema.Type<typeof Clan> {}
 
 const RenamedClan = Schema.Struct({ id: Schema.Int, name: Schema.String });
+export interface RenamedClan extends Schema.Schema.Type<typeof RenamedClan> {}
 
 const Claim = Schema.Struct({ accountId: AccountId, clanId: Schema.Int });
 

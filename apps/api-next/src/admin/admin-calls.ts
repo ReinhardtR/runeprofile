@@ -3,6 +3,11 @@ import { Cause, Effect, Schema } from "effect";
 import {
   AccountUpdate,
   type AdminRpc,
+  ClanBlock,
+  ClanCandidate,
+  ClanClaimDenial,
+  ClanGrant,
+  ClanTakeover,
   NameGrant,
   NewBan,
   Resend,
@@ -10,7 +15,8 @@ import {
 } from "@runeprofile/contract/admin-rpc";
 import { AccountId } from "@runeprofile/domain/account";
 
-import { Admin, NotDone } from "./admin.ts";
+import { Admin } from "./admin.ts";
+import { NotDone } from "./not-done.ts";
 
 /** Only an `Error` of the language itself keeps its message between workers. */
 const withMessage = ({ message }: Error) => Promise.reject(new Error(message));
@@ -57,6 +63,19 @@ export const make = (
     deleteAccount: call(AccountId, (admin, id) => admin.deleteAccount(id)),
     giveName: call(NameGrant, (admin, grant) => admin.giveName(grant)),
     checkName: call(AccountId, (admin, id) => admin.checkName(id)),
+    checkClanOwner: call(ClanCandidate, ({ clans }, candidate) =>
+      clans.check(candidate),
+    ),
+    giveClan: call(ClanGrant, ({ clans }, grant) => clans.give(grant)),
+    denyClanClaim: call(ClanClaimDenial, ({ clans }, denial) =>
+      clans.deny(denial),
+    ),
+    takeClanBack: call(ClanTakeover, ({ clans }, takeover) =>
+      clans.takeBack(takeover),
+    ),
+    setClanBlocked: call(ClanBlock, ({ clans }, block) =>
+      clans.setBlocked(block),
+    ),
     drawFace: call(Schema.NonEmptyString, (admin, name) =>
       admin.drawFace(name),
     ),

@@ -13,11 +13,17 @@ import { knownAs } from "../accounts/known-as.ts";
 import { BanRow } from "../bans/ban-row.ts";
 import { LetInRow } from "../bans/let-in-row.ts";
 import { ListBans, ListRefusedProfiles } from "../bans/queries.ts";
+import { BlockedClanRow, ClaimRow } from "../clan-owners/clan-rows.ts";
+import { ListBlockedClans, ListClanClaims } from "../clan-owners/queries.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
 import { SentPageBox } from "../clan-pages/sent-page-view.ts";
 import { Loaded } from "../components/loaded.ts";
 import { AppRoute } from "../routes.ts";
-import { isPageWaiting, isRefusalWaiting } from "../waiting/is-waiting.ts";
+import {
+  isClaimWaiting,
+  isPageWaiting,
+  isRefusalWaiting,
+} from "../waiting/is-waiting.ts";
 
 const Message = UiSchema.TaggedEnum({ UpdatedSearch: { q: Schema.String } });
 
@@ -35,10 +41,16 @@ const TABS = [
     hint: "They were refused before, or banned without a profile. Their next sync makes their profile, whatever is in it, and then they are off this list.",
   },
   {
+    tab: "clans",
+    label: "Clans",
+    find: "Find a clan or who claimed it",
+    hint: "Clans that you blocked, and claims that don't wait for you. To change who owns a clan, open it.",
+  },
+  {
     tab: "clan-pages",
     label: "Clan pages",
     find: "Find a clan page",
-    hint: "What clan supporters put on the page of their clan. A clan is approved once: later changes show right away, until you take the page down. A page that another one replaced is kept, and can be approved again.",
+    hint: "What owners and staff put on the page of their clan. A clan is approved once: later changes show right away, until you take the page down.",
   },
 ] as const;
 
@@ -56,6 +68,8 @@ export const PlayersPage = Html.component({
   queries: {
     bans: { query: ListBans, args: () => ({}) },
     refused: { query: ListRefusedProfiles, args: () => ({}) },
+    blocked: { query: ListBlockedClans, args: () => ({}) },
+    claims: { query: ListClanClaims, args: () => ({}) },
     pages: { query: ListClanPages, args: () => ({}) },
   },
 }).make({
@@ -72,7 +86,7 @@ export const PlayersPage = Html.component({
   view: (h) => {
     const { q = "", tab: open } = h.props.route.search;
     const { find, hint } = TABS.find(({ tab }) => tab === open) ?? TABS[0];
-    const { bans, pages, refused } = h.queries;
+    const { bans, blocked, claims, pages, refused } = h.queries;
     const letIn = AsyncResult.map(
       refused,
       Array.filter(Predicate.not(isRefusalWaiting)),
@@ -81,7 +95,25 @@ export const PlayersPage = Html.component({
       pages,
       Array.filter(Predicate.not(isPageWaiting)),
     );
-    const counts = [countOf(bans), countOf(letIn), countOf(decidedPages)];
+    const clans = AsyncResult.map(
+      AsyncResult.all({ blocked, claims }),
+      ({ blocked, claims }) => [
+        ...blocked.map((clan) => ({
+          names: [clan.name],
+          view: BlockedClanRow(h, clan),
+        })),
+        ...claims.filter(Predicate.not(isClaimWaiting)).map((claim) => ({
+          names: [claim.clanName, knownAs(claim)],
+          view: ClaimRow(h, claim),
+        })),
+      ],
+    );
+    const counts = [
+      countOf(bans),
+      countOf(letIn),
+      countOf(clans),
+      countOf(decidedPages),
+    ];
     const term = q.trim().toLowerCase();
     const matches = (...texts: ReadonlyArray<string | null>) =>
       texts.some((text) => text?.toLowerCase().includes(term));
@@ -129,10 +161,17 @@ export const PlayersPage = Html.component({
                 .key("let in")
                 .children(shown.map((profile) => LetInRow(h, profile)));
         }),
+      open === "clans" &&
+        Loaded(h, clans, (clans) => {
+          const shown = clans.filter(({ names }) => matches(...names));
+          return shown.length === 0
+            ? nobody
+            : h.ul.key("clans").children(shown.map(({ view }) => view));
+        }),
       open === "clan-pages" &&
         Loaded(h, decidedPages, (pages) => {
           const shown = pages.filter((page) =>
-            matches(page.clanName, knownAs(page)),
+            matches(page.clanName, page.owner && knownAs(page.owner)),
           );
           return shown.length === 0
             ? nobody

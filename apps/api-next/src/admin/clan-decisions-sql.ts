@@ -1,0 +1,80 @@
+import { Effect, Schema, flow } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+
+import { AccountId } from "@runeprofile/domain/account";
+
+const Changed = Schema.Struct({ clanId: Schema.Int });
+
+export const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  const denyClaim = flow(
+    SqlSchema.findOneOption({
+      Request: Schema.Struct({
+        accountId: AccountId,
+        clanName: Schema.String,
+        createdAt: Schema.String,
+      }),
+      Result: Changed,
+      execute: ({ accountId, clanName, createdAt }) => sql`
+        update clan_claims set status = 'denied'
+        from clans
+        where clans.id = clan_id
+          and lower(clans.name) = ${clanName.toLowerCase()}
+          and account_id = ${accountId}
+          and clan_claims.created_at = ${createdAt}::timestamp
+          and status = 'pending'
+        returning clan_id
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /**
+   * Who ran it, and the lists that came from them, go. The owner gets a claim
+   * that we turned down, or they would just claim it again.
+   */
+  const takeBack = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({ clanId: Schema.Int, ownerId: AccountId }),
+      execute: ({ clanId, ownerId }) =>
+        sql.batch([
+          sql`
+            update clans set owner_id = null, claimed_at = null
+            where id = ${clanId}
+          `,
+          sql`delete from clan_staff where clan_id = ${clanId}`,
+          sql`delete from clan_rosters where clan_id = ${clanId}`,
+          sql`
+            delete from clan_syncs
+            where clan_id = ${clanId} and status = 'waiting'
+          `,
+          sql`
+            insert into clan_claims (account_id, clan_id, status)
+            values (${ownerId}, ${clanId}, 'denied')
+            on conflict (account_id, clan_id) do update set status = 'denied'
+          `,
+        ]),
+    }),
+    Effect.orDie,
+  );
+
+  /** None when it already was. */
+  const setBlocked = flow(
+    SqlSchema.findOneOption({
+      Request: Schema.Struct({
+        clanId: Schema.Int,
+        isBlocked: Schema.Boolean,
+      }),
+      Result: Changed,
+      execute: ({ clanId, isBlocked }) => sql`
+        update clans set blocked_at = case when ${isBlocked} then now() end
+        where id = ${clanId} and (blocked_at is null) = ${isBlocked}
+        returning id as clan_id
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  return { denyClaim, takeBack, setBlocked };
+});

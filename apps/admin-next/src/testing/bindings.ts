@@ -84,6 +84,15 @@ export const bindingsOf = (
       deleteAccount: (id) => recorded("deleteAccount", api.deleteAccount(id)),
       giveName: (grant) => recorded("giveName", api.giveName(grant)),
       checkName: (id) => recorded("checkName", api.checkName(id)),
+      checkClanOwner: (candidate) =>
+        recorded("checkClanOwner", api.checkClanOwner(candidate)),
+      giveClan: (grant) => recorded("giveClan", api.giveClan(grant)),
+      denyClanClaim: (denial) =>
+        recorded("denyClanClaim", api.denyClanClaim(denial)),
+      takeClanBack: (takeover) =>
+        recorded("takeClanBack", api.takeClanBack(takeover)),
+      setClanBlocked: (block) =>
+        recorded("setClanBlocked", api.setClanBlocked(block)),
       drawFace: (name) => recorded("drawFace", api.drawFace(name)),
     },
     ASSETS: {

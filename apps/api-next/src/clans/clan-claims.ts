@@ -33,6 +33,22 @@ export class ClanClaims extends Context.Service<
      * would, or it would be the easy way to get one.
      */
     readonly followRename: (clanName: string) => Effect.Effect<void>;
+    /**
+     * Makes someone the owner, or gives the clan that they have this new name.
+     * For a transaction that has the clan locked.
+     */
+    readonly give: (
+      clan: ClanClaimsSql.Clan,
+      ownerId: AccountId,
+    ) => Effect.Effect<void>;
+    /**
+     * Their own clan, when this one looks like the new name of it. Without an id
+     * when we know nothing of this one yet.
+     */
+    readonly findRenamed: (
+      clanId: number | null,
+      ownerId: AccountId,
+    ) => Effect.Effect<Option.Option<ClanClaimsSql.RenamedClan>>;
   }
 >()("runeprofile/ClanClaims") {
   static readonly layer = Layer.effect(
@@ -52,23 +68,25 @@ export class ClanClaims extends Context.Service<
           Option.exists(({ role }) => role === "owner"),
         );
 
-      /** For a transaction that has the clan locked. */
-      const give = Effect.fnUntraced(function* (
-        clan: ClanClaimsSql.Clan,
+      const findRenamed = Effect.fn("ClanClaims.findRenamed")(function* (
+        clanId: number | null,
         ownerId: AccountId,
       ) {
         const renamed = yield* queries.findRenamed(ownerId);
-        if (Option.isSome(renamed)) {
-          const { isInUse } = yield* queries.isInUse(clan.id);
-          if (!isInUse) {
-            return yield* queries.rename({
-              from: renamed.value,
-              to: clan,
-              ownerId,
-            });
-          }
-        }
-        yield* queries.setOwner({ accountId: ownerId, clanId: clan.id });
+        if (Option.isNone(renamed) || clanId === null) return renamed;
+        const { isInUse } = yield* queries.isInUse(clanId);
+        return isInUse ? Option.none() : renamed;
+      });
+
+      const give = Effect.fn("ClanClaims.give")(function* (
+        clan: ClanClaimsSql.Clan,
+        ownerId: AccountId,
+      ) {
+        yield* Option.match(yield* findRenamed(clan.id, ownerId), {
+          onNone: () =>
+            queries.setOwner({ accountId: ownerId, clanId: clan.id }),
+          onSome: (from) => queries.rename({ from, to: clan, ownerId }),
+        });
       });
 
       const findStanding = Effect.fnUntraced(function* (id: AccountId) {
@@ -137,7 +155,7 @@ export class ClanClaims extends Context.Service<
         );
       });
 
-      return ClanClaims.of({ claim, followRename });
+      return ClanClaims.of({ claim, followRename, give, findRenamed });
     }),
   );
 }
