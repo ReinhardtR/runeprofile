@@ -137,7 +137,7 @@ describe("a face", () => {
     // The endpoint says how long.
     assert.isNull(first.control);
     const reads = await readsOf(ask("ME"));
-    assert.deepStrictEqual(reads, [`player-pictures/2/face/${hashOf(RED)}`]);
+    assert.deepStrictEqual(reads, [`player-pictures/3/face/${hashOf(RED)}`]);
     assert.deepStrictEqual(await ask("me"), first);
   });
 
@@ -177,7 +177,7 @@ describe("a face", () => {
     world.files.set("me", RED);
     await run(PlayerPictures.use((pictures) => pictures.drawAll("Me")));
     const [face, portrait] = ["face", "portrait"].map(
-      (picture) => `player-pictures/2/${picture}/${hashOf(RED)}`,
+      (picture) => `player-pictures/3/${picture}/${hashOf(RED)}`,
     );
     assert.deepStrictEqual([...world.files.keys()], ["me", face, portrait]);
     assert.deepStrictEqual(await readsOf(ask("me")), [face]);
@@ -208,7 +208,7 @@ describe("a face of another model", () => {
     const before = await ask("me");
     await run(Models.use((models) => models.rename("me", "new me")));
     assert.deepStrictEqual(await readsOf(ask("New Me")), [
-      `player-pictures/2/face/${hashOf(RED)}`,
+      `player-pictures/3/face/${hashOf(RED)}`,
     ]);
     assert.strictEqual((await ask("new me")).hash, before.hash);
     assert.notStrictEqual((await ask("me")).hash, before.hash);
@@ -225,7 +225,7 @@ describe("a face of another model", () => {
   });
 
   it("can't be asked for as if it were a name", () => {
-    const { length } = `player-pictures/2/face/${hashOf(RED)}`;
+    const { length } = `player-pictures/3/face/${hashOf(RED)}`;
     assert.isAbove(length, "twelve chars".length + "-pet".length);
   });
 });
@@ -240,7 +240,7 @@ describe("the face of the default player", () => {
     });
     assert.deepStrictEqual(await ask("other"), face);
     assert.deepStrictEqual(await readsOf(ask("me")), [
-      "player-pictures/2/face/default",
+      "player-pictures/3/face/default",
     ]);
     const headers = { "if-none-match": face.etag };
     assert.deepInclude(await ask("me", headers), {
@@ -262,8 +262,8 @@ describe("the face of the default player", () => {
   });
 
   it.each([
-    ["face", "b98ff1b605a22a3595a49ae6a9ad4114"],
-    ["portrait", "a1ce22bc9b5d4bd85f50891147765e23"],
+    ["face", "1afa9477e6d9659eee54610d675bc805"],
+    ["portrait", "b5e7d21b07b30905ee91158924fbf01e"],
   ] as const)("still looks like the %s we saved", async (picture, saved) => {
     const { ask } = start();
     const { bytes } = await ask("me", {}, picture);

@@ -7,9 +7,7 @@ import { decodeTextures } from "./textures";
  * Parses the binary glTF models the plugin uploads into the flat
  * vertex-color triangle soup the rasterizer consumes.
  *
- * Faithful to geometry, vertex colors and textures, but not to per-face
- * translucency (which the site's three.js renderer does honor):
- * mostly-transparent faces are dropped rather than blended.
+ * Faithful to geometry, vertex colors, textures and per-face translucency.
  *
  * Output is in the same coordinate space parsePly produces, so everything
  * downstream (yaw conventions, body framing) applies unchanged. The
@@ -52,6 +50,7 @@ export async function parseGlb(
     indices: [],
     lifts: [],
     uvs: [],
+    alphas: [],
     images: [],
   };
 
@@ -80,6 +79,7 @@ export async function parseGlb(
     colors: Uint8Array.from(soup.colors),
     indices: Uint32Array.from(soup.indices),
     lifts,
+    alphas: Float32Array.from(soup.alphas),
     showsBacks: bare.length > 0,
     ...(images.size > 0 && {
       textures: {
@@ -96,9 +96,14 @@ type Soup = {
   indices: number[];
   lifts: number[];
   uvs: number[];
+  /** Per face */
+  alphas: number[];
   /** Per face, which image of the file is on it */
   images: number[];
 };
+
+/** What we make of it: a position, a color, a lift and two for a texture. */
+const NUMBERS_OF_A_VERTEX = 9;
 
 const NO_IMAGE = -1;
 const UNREADABLE_IMAGE = -2;
@@ -113,9 +118,6 @@ const MAX_PRIORITY = 11;
 
 const CHUNK_JSON = 0x4e4f534a; // "JSON"
 const CHUNK_BIN = 0x004e4942; // "BIN\0"
-
-/** Faces this transparent are dropped instead of drawn opaque. */
-const ALPHA_CUTOFF = 0.5;
 
 type GltfDocument = {
   scene?: number;
@@ -137,6 +139,7 @@ type GltfDocument = {
     }[];
   }[];
   materials?: {
+    alphaMode?: string;
     pbrMetallicRoughness?: {
       baseColorFactor?: number[];
       baseColorTexture?: { index: number };
@@ -169,22 +172,34 @@ const COMPONENTS_PER_TYPE: Record<string, number> = {
   VEC4: 4,
 };
 
+type Accessor = { values: Float32Array; components: number };
+
 class GltfReader {
   readonly json: GltfDocument;
   readonly bin: Uint8Array | null;
   readonly parts = new Budget("parts", MAX_PARTS);
   readonly numbers = new Budget("numbers", MAX_NUMBERS);
+  private readonly accessors = new Map<number, Accessor>();
 
   constructor(json: GltfDocument, bin: Uint8Array | null) {
     this.json = json;
     this.bin = bin;
   }
 
+  /** Once, as the parts of a model share them. */
+  readAccessor(index: number): Accessor {
+    const known = this.accessors.get(index);
+    if (known) return known;
+    const accessor = this.decodeAccessor(index);
+    this.accessors.set(index, accessor);
+    return accessor;
+  }
+
   /**
    * Reads an accessor into numbers. Normalized integer types come back in
    * 0..1 (or -1..1), floats as-is.
    */
-  readAccessor(index: number): { values: Float32Array; components: number } {
+  private decodeAccessor(index: number): Accessor {
     const accessor = this.json.accessors?.[index];
     if (!accessor) throw new Error(`Invalid GLB: missing accessor ${index}`);
     const components = COMPONENTS_PER_TYPE[accessor.type] ?? 1;
@@ -318,13 +333,12 @@ function appendPrimitive(
   const positionAccessor = primitive.attributes["POSITION"];
   if (positionAccessor == null) return;
   const position = doc.readAccessor(positionAccessor);
-  const vertexCount = Math.floor(position.values.length / 3);
 
   const colorAccessor = primitive.attributes["COLOR_0"];
   const color = colorAccessor != null ? doc.readAccessor(colorAccessor) : null;
 
-  const material =
-    doc.json.materials?.[primitive.material ?? -1]?.pbrMetallicRoughness;
+  const { alphaMode, pbrMetallicRoughness: material } =
+    doc.json.materials?.[primitive.material ?? -1] ?? {};
   const factor = material?.baseColorFactor ?? [1, 1, 1, 1];
 
   const texture = doc.json.textures?.[material?.baseColorTexture?.index ?? -1];
@@ -335,10 +349,8 @@ function appendPrimitive(
 
   const priorities = doc.readOptional(primitive.attributes["_PRIORITY"]);
 
-  const vertexBase = positions.length / 3;
-  const alphas = new Float32Array(vertexCount);
-
-  for (let i = 0; i < vertexCount; i++) {
+  const addVertex = (i: number): number => {
+    doc.numbers.spend(NUMBERS_OF_A_VERTEX);
     const x = position.values[i * 3]!;
     const y = position.values[i * 3 + 1]!;
     const z = position.values[i * 3 + 2]!;
@@ -355,44 +367,48 @@ function appendPrimitive(
       wy * GAME_UNITS_PER_GLTF_UNIT,
     );
 
-    let r = factor[0] ?? 1;
-    let g = factor[1] ?? 1;
-    let b = factor[2] ?? 1;
-    let a = factor[3] ?? 1;
-    if (color) {
-      r = color.values[i * color.components]!;
-      g = color.values[i * color.components + 1]!;
-      b = color.values[i * color.components + 2]!;
-      if (color.components === 4) a = color.values[i * color.components + 3]!;
-    }
     // The plugin writes sRGB bytes into COLOR_0 (the site's loader decodes
     // them to linear for three's pipeline, which re-encodes on output) —
     // for a PNG they can pass straight through, exactly like PLY colors.
-    colors.push(
-      Math.round(Math.min(1, Math.max(0, r)) * 255),
-      Math.round(Math.min(1, Math.max(0, g)) * 255),
-      Math.round(Math.min(1, Math.max(0, b)) * 255),
-    );
-    alphas[i] = a;
+    for (const channel of [0, 1, 2]) {
+      const value =
+        color?.values[i * color.components + channel] ?? factor[channel] ?? 1;
+      colors.push(Math.round(Math.min(1, Math.max(0, value)) * 255));
+    }
     soup.lifts.push(Math.min(priorities?.[i] ?? 0, MAX_PRIORITY) * LIFT);
     soup.uvs.push(uvs?.[i * 2] ?? 0, uvs?.[i * 2 + 1] ?? 0);
-  }
+    return positions.length / 3 - 1;
+  };
 
-  const faceIndices =
-    primitive.indices != null
-      ? doc.readAccessor(primitive.indices).values
-      : Float32Array.from({ length: vertexCount }, (_, i) => i);
+  const alphaOf = (i: number): number => {
+    if (alphaMode !== "BLEND") return 1;
+    if (color?.components !== 4) return factor[3] ?? 1;
+    return color.values[i * 4 + 3] ?? 1;
+  };
 
-  for (let f = 0; f + 2 < faceIndices.length; f += 3) {
-    const a = faceIndices[f]!;
-    const b = faceIndices[f + 1]!;
-    const c = faceIndices[f + 2]!;
-    // The rasterizer has a z-buffer, not an alpha blender: drop faces that
-    // are mostly transparent instead of drawing them opaque.
-    const alpha = (alphas[a]! + alphas[b]! + alphas[c]!) / 3;
-    if (alpha < ALPHA_CUTOFF) continue;
+  // Parts of a model share their vertices, so only take the ones of this part.
+  const added = new Map<number, number>();
+  const vertexOf = (i: number): number => {
+    const known = added.get(i);
+    if (known !== undefined) return known;
+    const vertex = addVertex(i);
+    added.set(i, vertex);
+    return vertex;
+  };
+
+  const corners =
+    primitive.indices == null
+      ? undefined
+      : doc.readAccessor(primitive.indices).values;
+  const count = corners?.length ?? Math.floor(position.values.length / 3);
+  doc.numbers.spend(count);
+  for (let f = 0; f + 2 < count; f += 3) {
+    const face = [f, f + 1, f + 2].map((i) => corners?.[i] ?? i);
+    const alpha = face.reduce((sum, i) => sum + alphaOf(i), 0) / 3;
+    if (!(alpha > 0)) continue;
     soup.images.push(image);
-    indices.push(vertexBase + a, vertexBase + b, vertexBase + c);
+    soup.alphas.push(Math.min(alpha, 1));
+    indices.push(...face.map(vertexOf));
   }
 }
 

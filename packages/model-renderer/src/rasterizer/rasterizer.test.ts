@@ -28,7 +28,7 @@ const draw = async (
   glb: Uint8Array,
   options: Partial<RenderOptions & { yaw: number }> = {},
 ) => {
-  const { yaw = 0, ...rest } = options;
+  const { yaw = Math.PI, ...rest } = options;
   const rgba = renderScene([{ model: await parseModel(glb), yaw }], {
     width: SIZE,
     height: SIZE,
@@ -253,7 +253,54 @@ it("keeps a part with a high priority behind what is in front of it", async () =
 
 it("doesn't draw a part from behind", async () => {
   const glb = makeGlb([wall({ color: [1, 0, 0] })]);
-  expect((await draw(glb, { yaw: Math.PI })).boxOf(RED).pixels).toBe(0);
+  expect((await draw(glb, { yaw: 0 })).boxOf(RED).pixels).toBe(0);
+});
+
+it("isn't mirrored, and looks to the right with less yaw", async () => {
+  const glb = makeGlb([
+    plate([-50, 0], [0, 100], 0, { color: [1, 0, 0] }),
+    plate([0, 50], [0, 100], 0, { color: [0, 1, 0] }),
+    plate([-5, 5], [40, 60], 40, { color: [0, 0, 1] }),
+  ]);
+  const { at, boxOf } = await draw(glb);
+  expect([at(0.2, 0.5), at(0.8, 0.5)]).toEqual([RED, GREEN]);
+  const turned = await draw(glb, { yaw: 2.49 });
+  expect(turned.boxOf(BLUE).left).toBeGreaterThan(boxOf(BLUE).right);
+});
+
+it("blends what is see-through over all that is behind it", async () => {
+  const solid = wall({ color: [1, 0, 0] });
+  const green = plate([-50, 50], [0, 100], 10, { color: [0, 1, 0, 0.5] });
+  const blue = plate([-50, 50], [0, 100], 20, { color: [0, 0, 1, 0.5] });
+  for (const parts of [
+    [solid, green, blue],
+    [blue, green, solid],
+  ]) {
+    const { at } = await draw(makeGlb(parts));
+    expect(at(0.5, 0.5)).toEqual([64, 64, 127, 255]);
+  }
+  const alone = await draw(makeGlb([green]));
+  expect(alone.at(0.5, 0.5)).toEqual([0, 255, 0, 128]);
+});
+
+it("only leaves out of a texture what has no alpha at all", async () => {
+  const texture = await textureOf(2, [255, 0, 0, 22], [0, 255, 0, 0]);
+  const { at } = await draw(makeGlb([wall({ texture: 0 })], [texture]));
+  expect([at(0.25, 0.5), at(0.75, 0.5)]).toEqual([RED, NOTHING]);
+});
+
+it("draws a model of many parts that share their corners", async () => {
+  const model = await parseModel(makeGlb(pieces(800, 0, 0)));
+  expect(model.positions).toHaveLength(400 * 4 * 3);
+});
+
+it.each([
+  ["one large part", [wall({ layers: 1_000 })], 200],
+  ["many parts", Array.from({ length: 90 }, () => wall({})), 200],
+])("doesn't read a small file that repeats %s", async (_, parts, times) => {
+  await expect(parseModel(makeGlb(parts, [], times))).rejects.toThrow(
+    "too many",
+  );
 });
 
 it("looks from 8 degrees above", async () => {
@@ -314,33 +361,82 @@ it("goes to the head that is above the player, not to what is beside it", async 
   expect(armed.boxOf(RED)).toEqual(alone);
 });
 
-const SITTING = person(120);
-const CRAWLING = [
-  plate([-90, 60], [30, 110], 0, BODY),
-  plate([60, 96], [40, 80], 0, HEAD),
+/** Many small ones in one place, like the game makes a hat or a beard of. */
+const pieces = (
+  count: number,
+  x: number,
+  y: number,
+  more: Omit<Part, "corners"> = HEAD,
+) =>
+  Array.from({ length: count / 2 }, (_, i) =>
+    plate([x + (i % 4) * 3 - 6, x + (i % 4) * 3], [y - 4, y + 4], i % 3, more),
+  );
+
+/** In the order of the game: a hat first, a beard last. */
+const inOrder = (
+  hat: readonly [x: number, y: number],
+  beard: readonly [x: number, y: number],
+  between: readonly Part[],
+  more: { hat?: Omit<Part, "corners">; beard?: Omit<Part, "corners"> } = {},
+) => [
+  ...pieces(30, ...hat, more.hat),
+  ...between,
+  ...pieces(280, 0, 20, BODY),
+  ...pieces(10, ...beard, more.beard),
 ];
 
-it("shows all of who doesn't stand", async () => {
-  for (const parts of [SITTING, CRAWLING]) {
-    const { rgba, boxOf } = await draw(makeGlb(parts), {
-      ...CARD,
-      anchorX: 0.25,
-    });
-    const [body, head] = [boxOf(BLUE), boxOf(RED)];
-    expect(head.pixels).toBeGreaterThan(50);
-    expect(Math.min(body.left, head.left)).toBeGreaterThanOrEqual(0.01);
-    expect(Math.max(body.right, head.right)).toBeLessThanOrEqual(0.5);
-    expect(rgba.subarray(0, SIZE * 4).every((byte) => byte === 0)).toBe(true);
+const GREEN_PART = { color: [0, 1, 0] } as const;
+const LYING = [plate([-90, 60], [10, 40], 0, BODY)];
+
+it("shows who lies down as large as who stands", async () => {
+  const boxOf = async (parts: readonly Part[]) =>
+    (await draw(makeGlb(parts), CARD)).boxOf(GREEN);
+  const standing = await boxOf(
+    inOrder([0, 180], [0, 165], person(202), { hat: GREEN_PART }),
+  );
+  const byHat = await boxOf(
+    inOrder([90, 30], [-80, 10], LYING, { hat: GREEN_PART }),
+  );
+  const byBeard = await boxOf(
+    inOrder([-20, 20], [80, 40], LYING, { beard: GREEN_PART }),
+  );
+  const widthOf = ({ left, right }: typeof standing) => right - left;
+  for (const head of [byHat, byBeard]) {
+    expect(widthOf(head)).toBeCloseTo(widthOf(standing), 1);
+    expect((head.left + head.right) / 2).toBeCloseTo(0.5, 1);
+    expect(Math.abs(head.top - standing.top)).toBeLessThan(0.1);
   }
 });
 
-it("shows the face of who sits in a small picture, if it is on top", async () => {
-  const small = { ...CARD, closeUp: true };
-  const standing = (await draw(makeGlb(person(202)), small)).boxOf(RED);
-  expect((await draw(makeGlb(SITTING), small)).boxOf(RED)).toEqual(standing);
-  expect((await draw(makeGlb(CRAWLING), small)).rgba).toEqual(
-    (await draw(makeGlb(CRAWLING), CARD)).rgba,
+it("shows all of what isn't a player", async () => {
+  const facet = plate([-90, -89], [0, 1], 0, BODY);
+  const crystal = [...Array.from({ length: 200 }, () => facet), ...LYING];
+  for (const parts of [LYING, crystal]) {
+    const { boxOf } = await draw(makeGlb(parts), CARD);
+    const { left, right } = boxOf(BLUE);
+    expect(left).toBeGreaterThan(0);
+    expect(right).toBeLessThan(0.99);
+    expect(right - left).toBeGreaterThan(0.8);
+  }
+});
+
+it("goes to the hat when something else is where the head should be", async () => {
+  const { boxOf } = await draw(
+    makeGlb(
+      inOrder(
+        [50, 190],
+        [-25, 5],
+        [
+          plate([-30, 30], [0, 162], 0, BODY),
+          plate([30, 70], [150, 200], 0, GREEN_PART),
+          plate([-10, 10], [162, 210], 0, BODY),
+        ],
+      ),
+    ),
+    CARD,
   );
+  const { left, right } = boxOf(GREEN);
+  expect((left + right) / 2).toBeCloseTo(0.5, 1);
 });
 
 it("looks at the player, and not at their pet", async () => {
@@ -349,12 +445,14 @@ it("looks at the player, and not at their pet", async () => {
     makeGlb([plate([-20, 20], [0, 60], 0, { color: [0, 1, 0] })]),
   );
   const options = { ...CARD, width: SIZE, height: SIZE, supersample: 1 };
-  const alone = pictureOf(renderScene([{ model: player, yaw: 0 }], options));
+  const alone = pictureOf(
+    renderScene([{ model: player, yaw: Math.PI }], options),
+  );
   const together = pictureOf(
     renderScene(
       [
-        { model: pet, yaw: 0, offsetX: 90 },
-        { model: player, yaw: 0 },
+        { model: pet, yaw: Math.PI, offsetX: 90 },
+        { model: player, yaw: Math.PI },
       ],
       options,
     ),
@@ -369,8 +467,8 @@ it("shows both heads of two players", async () => {
   const { at } = pictureOf(
     renderScene(
       [
-        { model: tall!, yaw: 0, offsetX: -40 },
-        { model: low!, yaw: 0, offsetX: 40 },
+        { model: tall!, yaw: Math.PI, offsetX: -40 },
+        { model: low!, yaw: Math.PI, offsetX: 40 },
       ],
       { ...CARD, width: SIZE, height: SIZE, supersample: 1 },
     ),

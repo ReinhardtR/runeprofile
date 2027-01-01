@@ -54,10 +54,6 @@ const TRUNK_LOW = 80;
 const TRUNK_HIGH = 140;
 /** What is lower isn't someone who stands, or there is nothing like a body. */
 const MIN_STANDING_HEIGHT = 150;
-/** Who sits or kneels, and no pet or thing. */
-const MIN_SITTING_HEIGHT = 100;
-/** Anything wider on top is a back. */
-const MAX_HEAD_WIDTH = 56;
 
 const medianOf = (numbers: number[]): number | undefined =>
   numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 2)];
@@ -96,8 +92,6 @@ export function findBody(
   indices: Uint32Array,
   /** The x of the player's own tile */
   standsAt: number,
-  /** Also of who sits or kneels, if their head is clearly on top */
-  alsoSitting = false,
 ): Body | undefined {
   const count = pts.length / 3;
   let minX = Infinity;
@@ -239,10 +233,7 @@ export function findBody(
     }
   }
   const bodyHeight = bodyTopRow < 0 ? 0 : bodyTopRow * CELL;
-  const stands = bodyHeight >= MIN_STANDING_HEIGHT;
-  if (!stands && !(alsoSitting && bodyHeight >= MIN_SITTING_HEIGHT)) {
-    return undefined;
-  }
+  if (bodyHeight < MIN_STANDING_HEIGHT) return undefined;
 
   const rowAt = (heightAboveFeet: number) =>
     Math.min(rows - 1, Math.max(0, Math.round(heightAboveFeet / CELL)));
@@ -254,15 +245,7 @@ export function findBody(
       .sort((a, b) => Math.abs(a.midX - standsAt) - Math.abs(b.midX - standsAt))
       .at(0);
 
-  const topRuns = Array.from({ length: HEAD_SIZE / CELL }, (_, i) =>
-    headRun(bodyTopRow - i),
-  );
-  const isHeadOnTop = topRuns.every(
-    (run) => run && run.width <= MAX_HEAD_WIDTH,
-  );
-  if (!stands && !isHeadOnTop) return undefined;
-
-  let headRow = stands ? rowAt(TRUNK_HIGH) : bodyTopRow;
+  let headRow = rowAt(TRUNK_HIGH);
   for (let r = headRow; r < rows && r - headRow <= MAX_NECK / CELL; r++) {
     if (headRun(r)) headRow = r;
   }
