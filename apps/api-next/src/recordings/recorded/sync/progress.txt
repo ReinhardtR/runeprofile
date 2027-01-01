@@ -57,11 +57,11 @@ POST https://discord.com/api/v10/channels/clan-channel/messages (Bot discord-tok
     {"color": 855308, "image": {"url": "attachment://activity-4.png"}}
   ]
 }
-files[0] image/png <4267 bytes, 04b652cb2398>
-files[1] image/png <4139 bytes, 7329eb0f0a1c>
-files[2] image/png <4098 bytes, 2d9f0fade1b4>
-files[3] image/png <4904 bytes, cfda66817564>
-files[4] image/png <4275 bytes, ac8bbbbb898c>
+files[0] image/png <4267 bytes, de7c903a9a54>
+files[1] image/png <4139 bytes, a28fed9d9eb0>
+files[2] image/png <4098 bytes, 973b35d8953f>
+files[3] image/png <4904 bytes, c7441bedf088>
+files[4] image/png <4275 bytes, 3c3f82936303>
 POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
   "allowed_mentions": {"parse": []}
   "embeds": [

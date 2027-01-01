@@ -276,7 +276,7 @@ export const layoutOf = (
 
         <div style="display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: ${px(16)};">
           <div style="display: flex;">
-            <span style="font-size: ${px(19)}; color: #8b8b82; line-height: 1; ${OUTLINE}">runeprofile.com/${escapeHtml(username)}</span>
+            <span style="font-size: ${px(19)}; color: #acaca3; line-height: 1; ${OUTLINE}">runeprofile.com/${escapeHtml(username)}</span>
           </div>
         </div>
       </div>

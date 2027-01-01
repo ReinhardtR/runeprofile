@@ -3,4 +3,4 @@ POST /simulate/discord/card-preview
 content-type: image/png
 vary: Origin
 
-<8872 bytes, 69ebba70aa36>
+<8872 bytes, dae5d7bc6727>
