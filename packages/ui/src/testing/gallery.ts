@@ -2,14 +2,13 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
-import { BigNumber } from "../big-number.ts";
 import { boxClass } from "../box.ts";
 import { buttonClass, linkClass } from "../button.ts";
 import { ChoiceRow } from "../choice-row.ts";
 import { CopyButton } from "../copy-button.ts";
 import { Face } from "../face.ts";
 import { Facts } from "../facts.ts";
-import { UsersIcon, WarningIcon } from "../icons.ts";
+import { WarningIcon } from "../icons.ts";
 import { MenuButton } from "../menu-button.ts";
 import { ModalForm } from "../modal-form.ts";
 import { Note } from "../note.ts";
@@ -219,13 +218,6 @@ export const Gallery = Html.component({
               ),
             ],
           }),
-          h.div.class("grid grid-cols-4").children(
-            BigNumber(h, {
-              label: "Players",
-              value: "1,234",
-              icon: UsersIcon(h).class("size-7"),
-            }),
-          ),
           h.section.class(boxClass, "grid gap-3").children(
             h.h2.class("text-title").children("A box"),
             Facts(h, [

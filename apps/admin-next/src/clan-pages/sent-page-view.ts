@@ -11,12 +11,17 @@ import { TimeAgo } from "@runeprofile/ui/time-ago";
 
 import { knownAs } from "../accounts/known-as.ts";
 import { DECISIONS } from "../components/decisions.ts";
+import { outside } from "../components/outside.ts";
 import { Person } from "../components/person.ts";
-import { outside } from "../components/profile-link.ts";
 import { AppRoute } from "../routes.ts";
 import { ApproveButton, BlockButton, UnblockButton } from "./actions.ts";
 import type { SentPage } from "./clan-pages-api.ts";
-import { canBeApproved, isEmpty, noticesOf, supportText } from "./support-text.ts";
+import {
+  canBeApproved,
+  isEmpty,
+  noticesOf,
+  supportText,
+} from "./support-text.ts";
 
 const STATUS = {
   pending: ["Waits for you", "warning"],
