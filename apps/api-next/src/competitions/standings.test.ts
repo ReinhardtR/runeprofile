@@ -6,20 +6,19 @@ import { TestClock } from "effect/testing";
 import {
   advance,
   applyRoster,
-  claimClan,
   insertCompetition,
   insertCompetitor,
   rankingOf,
   readRanking,
   syncAs,
 } from "../testing/competitions.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 import { TestLayer } from "../testing/world.ts";
 
 describe("a sync", () => {
   it.effect("counts in every competition that someone is in", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* syncAs("Alice", 1_000);
       const attack = yield* insertCompetition(clanId, { starts: 1 });
       const both = yield* insertCompetition(clanId, {
@@ -46,7 +45,7 @@ describe("a sync", () => {
 
   it.effect("counts nothing of what was gained before the start", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* syncAs("Alice", 1_000);
       const id = yield* insertCompetition(clanId, { starts: 1 });
       yield* TestClock.adjust("1 hour");
@@ -63,7 +62,7 @@ describe("a sync", () => {
 
   it.effect("counts up to five minutes after the end, and only the first", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       yield* insertMember("Bob");
       const id = yield* insertCompetition(clanId, { ends: 1 });
@@ -84,7 +83,7 @@ describe("a sync", () => {
 
   it.effect("says nothing while the game is loading", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       const id = yield* insertCompetition(clanId, { starts: 1 });
       yield* TestClock.adjust("1 hour");
@@ -99,7 +98,7 @@ describe("a sync", () => {
 
   it.effect("links a profile to who was there by name", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const id = yield* insertCompetition(clanId);
       yield* insertCompetitor(id, "new_name", [[500], [700]], {
         hasProfile: false,
@@ -116,7 +115,7 @@ describe("a sync", () => {
 
   it.effect("goes on after a name change, also when a list has both", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* syncAs("Alice", 1_000);
       const id = yield* insertCompetition(clanId, { starts: 1 });
       yield* applyRoster(clanId, ["Alice"]);
@@ -135,7 +134,7 @@ describe("a sync", () => {
 
   it.effect("keeps someone out who was taken out by either name", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       const id = yield* insertCompetition(clanId);
       yield* insertCompetitor(id, "Alice", [[1], [5]]);
@@ -151,7 +150,7 @@ describe("a sync", () => {
   it.effect("changes nothing once it's settled, cancelled or not begun", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       const now = "2027-01-01";
       for (const columns of [
@@ -181,7 +180,7 @@ describe("someone who deletes their profile", () => {
   it.effect("is there by name for as long as they're on the list", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       const id = yield* insertCompetition(clanId);
       yield* insertCompetitor(id, "Alice", [[1], [5]]);

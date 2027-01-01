@@ -13,7 +13,8 @@ vary: Origin
 - clan_activities 00000001-0000-4000-8000-000000000000
 - clan_activities 00000002-0000-4000-8000-000000000000
 - clan_activities 00000005-0000-4000-8000-000000000000
-- clan_pages <id of alice>
+~ clan_looks 1 sponsor_id: "<id of alice>" -> null
+~ clans 1 owner_id: "<id of alice>" -> null
 - combat_achievement_tiers <id of alice> 1
 - combat_achievement_varps <id of alice>
 - player_diaries <id of alice>
@@ -27,8 +28,6 @@ vary: Origin
 
 bucket delete alice
 bucket delete alice-pet
-bucket delete clan-images/10000000-0000-4000-8000-000000000001.png
-bucket delete clan-images/10000000-0000-4000-8000-000000000002.jpg
 bucket delete player-pictures/4/face/<token 3>
 bucket delete player-pictures/4/portrait/<token 3>
 kv delete item-discrepancy:<id of alice>

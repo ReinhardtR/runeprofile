@@ -10,7 +10,16 @@ const approved = {
   clan: { name: "The Pax", canEdit: true },
   hasClanPerks: true,
   isCovered: true,
+  sharedBy: null,
   elsewhere: null,
+  management: {
+    role: "owner" as const,
+    isBlocked: false,
+    canClaim: false,
+    renamedFrom: null,
+    claim: null,
+    staff: [],
+  },
   patreon: { tier: "clan", otherProfiles: [] },
   status: "approved" as const,
   page: { logo: null, banner: null, links: {} },
@@ -65,6 +74,7 @@ describe("the page of a clan", () => {
     const others = {
       ...approved,
       clan: { name: "The Pax", canEdit: false },
+      management: { ...approved.management, role: null },
     };
     assert.isFalse(canSave(others));
     assert.match(explanationOf(others) ?? "", /^Only the owner of The Pax/);

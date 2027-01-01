@@ -102,7 +102,7 @@ export const describeChanges = (before: Rows, after: Rows) => {
 const TODAY = new Date().toISOString().slice(0, 10);
 
 /** The clock of the database is the only one that isn't ours. */
-const TIMES = /\b(\d{4}-\d\d-\d\d)([T ])\d\d:\d\d:\d\d(\.\d+)?\b/g;
+const TIMES = /\b(\d{4}-\d\d-\d\d)([T ])\d\d:\d\d:\d\d(\.\d+)?(?![\d.])/g;
 const [DAY, TIME] = NOW.toISOString().slice(0, 19).split("T");
 
 /** Hides what is random or secret, and says whose account an id is. */

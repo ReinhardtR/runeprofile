@@ -51,6 +51,21 @@ export class GetClanCustomization extends UiHttpApi.QueryService<GetClanCustomiz
   },
 ) {}
 
+export class GetClanSyncs extends UiHttpApi.QueryService<GetClanSyncs>()(
+  "GetClanSyncs",
+  {
+    ...fromSite,
+    ...inBrowser,
+    api: CustomizeApi,
+    client: CustomizeClient,
+    group: "customize",
+    endpoint: "getClanSyncs",
+    /** Who is logged in. */
+    args: { username: Schema.String },
+    request: () => ({}),
+  },
+) {}
+
 /** What to tell someone about a call that failed. */
 export const messageOf = (
   error:

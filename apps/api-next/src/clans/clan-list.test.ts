@@ -6,7 +6,7 @@ import { Postgres, insert } from "@runeprofile/database/testing";
 
 import { Kv } from "../platform/kv.ts";
 import { asRequest, memoryKv } from "../testing/request.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf, insertLook, insertMember } from "../testing/rows.ts";
 import { ClanList } from "./clan-list.ts";
 
 const onOwnDatabase = Effect.provide(
@@ -71,11 +71,7 @@ describe("the list of clans", () => {
         accountId: accountIdOf("Owner"),
         hasFreeClanPerks: true,
       });
-      yield* insert("clan_pages", {
-        accountId: accountIdOf("Owner"),
-        clanName: "the pax",
-        status: "approved",
-      });
+      yield* insertLook("Owner", { clanName: "the pax" });
       yield* ClanList.use((clanList) => clanList.recount);
 
       const names = Effect.map(readPage(1), ({ clans }) =>

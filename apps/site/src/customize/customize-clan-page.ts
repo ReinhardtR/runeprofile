@@ -6,9 +6,16 @@ import { Html, HtmlHead } from "effect/ui/html";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { TabStore } from "../browser/storage.ts";
+import { GetClanMembers } from "../clan/queries.ts";
 import { GetExampleClan } from "../home/queries.ts";
 import { playerModels } from "../scene/preload-player.ts";
-import { CustomizeClient, GetClanCustomization, messageOf } from "./api.ts";
+import {
+  CustomizeClient,
+  GetClanCustomization,
+  GetClanSyncs,
+  messageOf,
+} from "./api.ts";
+import { ClaimClan, DecideOnSync, SetClanStaff } from "./change-clan.ts";
 import { ClanEditor } from "./clan-editor.ts";
 import { BrokenPreview, LoadingPreview } from "./customize-layout.ts";
 import { SaveClanPage } from "./save-clan-page.ts";
@@ -90,7 +97,12 @@ export const CustomizeClanPage = Html.component({
       CustomizeSession,
       sessionLayer,
       SaveClanPage.layer,
+      ClaimClan.layer,
+      SetClanStaff.layer,
+      DecideOnSync.layer,
       GetClanCustomization.layer,
+      GetClanSyncs.layer,
+      GetClanMembers.layer,
       GetExampleClan.layer,
       playerModels,
     ]),

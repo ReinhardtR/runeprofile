@@ -18,6 +18,30 @@ const Standing = Schema.Struct({
 });
 export interface Standing extends Schema.Schema.Type<typeof Standing> {}
 
+/** A player's `Standing` in the clan they are in. None for who is banned. */
+export const standingOf = (sql: SqlClient.SqlClient, id: string) => sql`
+  select
+    username,
+    nullif(clan_name, '') as clan_name,
+    clans.id as clan_id,
+    blocked_at is not null as is_blocked,
+    is_game_owner,
+    case
+      when blocked_at is not null then null
+      when is_game_owner and owner_id = accounts.id then 'owner'
+      when clan_staff.account_id is not null then 'staff'
+    end as role
+  from accounts
+  cross join lateral (
+    select coalesce(clan_name <> '' and clan_rank = ${CLAN_OWNER_RANK}, false)
+      as is_game_owner
+  ) as game
+  left join clans on lower(clans.name) = lower(clan_name)
+  left join clan_staff
+    on clan_staff.account_id = accounts.id and clan_staff.clan_id = clans.id
+  where accounts.id = ${id} and ${isNotBanned(sql)}
+`;
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
@@ -25,28 +49,7 @@ export const make = Effect.gen(function* () {
     SqlSchema.findOneOption({
       Request: AccountId,
       Result: Standing,
-      execute: (id) => sql`
-        select
-          username,
-          nullif(clan_name, '') as clan_name,
-          clans.id as clan_id,
-          blocked_at is not null as is_blocked,
-          is_game_owner,
-          case
-            when blocked_at is not null then null
-            when is_game_owner and owner_id = accounts.id then 'owner'
-            when clan_staff.account_id is not null then 'staff'
-          end as role
-        from accounts
-        cross join lateral (
-          select coalesce(clan_name <> '' and clan_rank = ${CLAN_OWNER_RANK}, false)
-            as is_game_owner
-        ) as game
-        left join clans on lower(clans.name) = lower(clan_name)
-        left join clan_staff
-          on clan_staff.account_id = accounts.id and clan_staff.clan_id = clans.id
-        where accounts.id = ${id} and ${isNotBanned(sql)}
-      `,
+      execute: (id) => standingOf(sql, id),
     }),
     Effect.orDie,
   );

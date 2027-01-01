@@ -67,6 +67,11 @@ export class OwnerNews extends Context.Service<
       clanName: string,
       username: string,
     ) => Effect.Effect<boolean>;
+    /** When we have to look at who owns a clan. */
+    readonly clanClaim: (
+      clanName: string,
+      username: string,
+    ) => Effect.Effect<void>;
     readonly newMember: (member: {
       readonly name: string | null;
       readonly tier: SupportTier | null;
@@ -164,6 +169,14 @@ export class OwnerNews extends Context.Service<
             url: `${ADMIN}/?show=clan-pages`,
             fields: { Clan: clanName, "Sent in by": username },
           }),
+        clanClaim: (clanName, username) =>
+          Effect.asVoid(
+            tellOwner({
+              title: "A clan waits for its owner",
+              url: `${ADMIN}/?show=clan-claims`,
+              fields: { Clan: clanName, "Claimed by": username },
+            }),
+          ),
         newMember: ({ name, tier }) =>
           Effect.asVoid(
             tellOwner({

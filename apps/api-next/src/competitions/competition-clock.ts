@@ -1,6 +1,5 @@
 import { Array, Clock, Context, Effect, Layer, Option } from "effect";
 
-import type { AccountId } from "@runeprofile/domain/account";
 import { highestKillCountsOf } from "@runeprofile/domain/boss-progress";
 import { nameKey } from "@runeprofile/domain/clan-roster";
 import {
@@ -19,7 +18,6 @@ import * as StandingsSql from "./standings-sql.ts";
 
 /** So the plugins can go first: they sync in the first minute. */
 const FIRST_CHECK_AFTER = 2 * 60_000;
-const DAY = 24 * 60 * 60_000;
 
 /** Starts competitions, ends them, and says when to ask the hiscores. */
 export class CompetitionClock extends Context.Service<
@@ -29,13 +27,6 @@ export class CompetitionClock extends Context.Service<
     readonly advance: Effect.Effect<void>;
     /** For one that starts right away. */
     readonly advanceOne: (id: number) => Effect.Effect<void>;
-    /**
-     * When the competitions of a player start and end in the next 24 hours, in
-     * milliseconds. Their plugin syncs then.
-     */
-    readonly syncTimesOf: (
-      id: AccountId,
-    ) => Effect.Effect<ReadonlyArray<number>>;
   }
 >()("runeprofile/CompetitionClock") {
   static readonly layer = Layer.effect(
@@ -183,21 +174,7 @@ export class CompetitionClock extends Context.Service<
         );
       }).pipe(Effect.withSpan("CompetitionClock.advance"));
 
-      const syncTimesOf = Effect.fn("CompetitionClock.syncTimesOf")(function* (
-        accountId: AccountId,
-      ) {
-        const now = yield* Clock.currentTimeMillis;
-        const times = yield* queries.findTimes({ accountId, now });
-        return [
-          ...new Set(
-            times.flatMap(({ startsAt, endsAt }) => [startsAt, endsAt]),
-          ),
-        ]
-          .filter((time) => time > now && time <= now + DAY)
-          .sort((a, b) => a - b);
-      });
-
-      return CompetitionClock.of({ advance, advanceOne, syncTimesOf });
+      return CompetitionClock.of({ advance, advanceOne });
     }),
   );
 }

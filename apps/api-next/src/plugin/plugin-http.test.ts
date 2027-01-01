@@ -55,6 +55,7 @@ layer(Api.layer, { excludeTestServices: true })("the plugin", (it) => {
       ["/profiles/boss-records", 32 * KB, JSON_BODY],
       ["/profiles/set-default-clog-page", 32 * KB, JSON_BODY],
       ["/profiles", 128 * KB, JSON_BODY],
+      ["/clans/sync", 128 * KB, JSON_BODY],
       ["/profiles/models", (2 * 512 + 16) * KB, FORM],
     ] as const) {
       it.effect(`of ${path} is ${max / KB} KB and not a byte more`, () =>

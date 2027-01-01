@@ -1,0 +1,30 @@
+POST /customize/clan/claim
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "clan": {"canEdit": false, "name": "The Pax"}
+  "elsewhere": null
+  "hasClanPerks": true
+  "isCovered": true
+  "management": {
+    "canClaim": false
+    "claim": "pending"
+    "isBlocked": false
+    "renamedFrom": null
+    "role": null
+    "staff": []
+  }
+  "page": {"banner": null, "links": {}, "logo": null}
+  "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
+  "sharedBy": null
+  "status": null
+  "username": "Alice"
+}
+
++ clan_claims <id of alice> 2 {"created_at": "2026-01-15T12:00:00", "status": "pending"}
++ clans 2 {"blocked_at": null, "claimed_at": null, "created_at": "2026-01-15T12:00:00", "name": "The Pax", "owner_id": null}
+
+rate limit customize for 192.0.2.1

@@ -1,0 +1,208 @@
+import { NodeServices } from "@effect/platform-node";
+import { assert, it } from "@effect/vitest";
+import { Effect, Redacted } from "effect";
+import { SqlClient } from "effect/sql";
+
+import * as Database from "./database.ts";
+import * as Migrations from "./migrations.ts";
+import { insert } from "./testing/insert.ts";
+import * as Postgres from "./testing/postgres.ts";
+
+interface Supporter {
+  readonly id: string;
+  /** Of who made it, as it is now. */
+  readonly clan?: string;
+  readonly rank?: number;
+  readonly page?: object;
+  readonly support?: object;
+}
+
+const FREE = { hasFreeClanPerks: true };
+const at = (day: number) => `2026-12-0${day} 12:00:00`;
+
+/** What the tables for clans make of what was there before them. */
+const migrated = (supporters: ReadonlyArray<Supporter>) =>
+  Effect.gen(function* () {
+    const url = yield* Postgres.emptyUrl;
+    return yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* Migrations.runBaseline;
+      for (const supporter of supporters) {
+        const { id, clan = "The Pax", rank = 1, page, support } = supporter;
+        yield* insert("accounts", {
+          id,
+          username: id,
+          accountType: 0,
+          clanName: clan,
+          clanRank: rank,
+        });
+        if (support) {
+          yield* insert("supporters", { accountId: id, ...support });
+        }
+        if (page) {
+          yield* insert("clan_pages", {
+            accountId: id,
+            clanName: "The Pax",
+            updatedAt: at(1),
+            ...page,
+          });
+        }
+      }
+      yield* Migrations.run;
+      return {
+        clans: yield* sql`
+          select lower(name) as name, owner_id from clans order by 1
+        `,
+        staff: yield* sql`
+          select account_id, lower(name) as clan
+          from clan_staff join clans on id = clan_id order by account_id
+        `,
+        looks: yield* sql`
+          select lower(name) as clan, sponsor_id, status, patreon_user_id
+          from clan_looks join clans on id = clan_id order by 1
+        `,
+      };
+    }).pipe(Effect.provide(Database.layer(Redacted.make(url))));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+it.effect("an owner with an approved page has their clan already", () =>
+  Effect.gen(function* () {
+    const { clans, staff, looks } = yield* migrated([
+      {
+        id: "owner",
+        rank: 126,
+        page: { status: "approved" },
+        support: {
+          patreonUserId: "u1",
+          patreonTier: "clan",
+          hasPatreonClanPage: true,
+          // They would stay staff when they hand the clan over.
+          isClanEditor: true,
+        },
+      },
+      {
+        id: "waiting",
+        clan: "Other",
+        rank: 126,
+        page: { clanName: "other", status: "pending" },
+      },
+      {
+        id: "left",
+        clan: "Other",
+        rank: 126,
+        page: { clanName: "Third", status: "approved" },
+      },
+      { id: "editor", clan: "the pax", support: { isClanEditor: true } },
+      { id: "nobody", clan: "Fourth" },
+    ]);
+    assert.deepStrictEqual(clans, [
+      { name: "other", ownerId: null },
+      { name: "the pax", ownerId: "owner" },
+      { name: "third", ownerId: null },
+    ]);
+    assert.deepStrictEqual(staff, [{ accountId: "editor", clan: "the pax" }]);
+    assert.deepStrictEqual(looks, [
+      {
+        clan: "other",
+        sponsorId: "waiting",
+        status: "pending",
+        patreonUserId: null,
+      },
+      {
+        clan: "the pax",
+        sponsorId: "owner",
+        status: "approved",
+        patreonUserId: "u1",
+      },
+      {
+        clan: "third",
+        sponsorId: "left",
+        status: "approved",
+        patreonUserId: null,
+      },
+    ]);
+  }),
+);
+
+const shows: Supporter = {
+  id: "shows",
+  page: { status: "approved" },
+  support: FREE,
+};
+
+it.effect.each<readonly [string, ReadonlyArray<Supporter>]>([
+  [
+    "a newer one that waits",
+    [
+      shows,
+      { id: "b", page: { status: "pending", updatedAt: at(5) }, support: FREE },
+    ],
+  ],
+  [
+    "one that was turned down",
+    [shows, { id: "b", page: { status: "blocked", updatedAt: at(5) } }],
+  ],
+  [
+    "one of someone who doesn't support us anymore",
+    [
+      {
+        ...shows,
+        support: {
+          patreonTier: "clan",
+          patreonUserId: "u1",
+          hasPatreonClanPage: true,
+        },
+      },
+      {
+        id: "b",
+        page: { status: "pending", updatedAt: at(5) },
+        support: { patreonUserId: "u2", hasPatreonClanPage: true },
+      },
+    ],
+  ],
+  [
+    "one that was replaced",
+    [
+      shows,
+      {
+        id: "b",
+        page: { status: "replaced", updatedAt: at(5) },
+        support: FREE,
+      },
+    ],
+  ],
+  [
+    "one of someone who left",
+    [
+      {
+        ...shows,
+        page: { status: "pending" },
+      },
+      {
+        id: "b",
+        clan: "Other",
+        page: { status: "pending", updatedAt: at(5) },
+        support: FREE,
+      },
+    ],
+  ],
+])("a clan keeps the page that shows, not %s", ([, supporters]) =>
+  Effect.gen(function* () {
+    for (const order of [supporters, supporters.toReversed()]) {
+      const { looks } = yield* migrated(order);
+      assert.deepStrictEqual(
+        looks.map(({ sponsorId }) => sponsorId),
+        ["shows"],
+      );
+    }
+  }),
+);
+
+it.effect("a page that was replaced doesn't come back", () =>
+  Effect.gen(function* () {
+    const { looks } = yield* migrated([
+      { id: "a", page: { status: "replaced" }, support: FREE },
+    ]);
+    assert.deepStrictEqual(looks, []);
+  }),
+);

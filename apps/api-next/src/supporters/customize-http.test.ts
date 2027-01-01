@@ -13,8 +13,9 @@ import {
   logIn,
   newBrowser,
 } from "../testing/browser.ts";
+import { listOf } from "../testing/clan-lists.ts";
 import { png } from "../testing/images.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 
 const startPatreonLogin = Effect.fnUntraced(function* (
   browser: Browser,
@@ -288,7 +289,11 @@ describe("the page of a clan", () => {
       accountId: accountIdOf("Alice"),
       patreonUserId: "u1",
       patreonTier: "clan",
-    }).pipe(Effect.andThen(test), withPlayers);
+    }).pipe(
+      Effect.andThen(insertClan("Alice", "Clan of Alice")),
+      Effect.andThen(test),
+      withPlayers,
+    );
 
   const save = (browser: Browser, fields: Record<string, string | File>) =>
     browser.postForm("/customize/clan", {
@@ -326,7 +331,7 @@ describe("the page of a clan", () => {
         assert.strictEqual((yield* save(browser, fields)).status, 400);
       }
       const sql = yield* SqlClient.SqlClient;
-      assert.deepStrictEqual(yield* sql`select from clan_pages`, []);
+      assert.deepStrictEqual(yield* sql`select from clan_looks`, []);
     }).pipe(withSupport),
   );
 
@@ -355,4 +360,230 @@ describe("the page of a clan", () => {
       assert.strictEqual(yield* statusOf(max + 1), 413);
     }).pipe(withSupport),
   );
+});
+
+describe("running a clan", () => {
+  /** Alice owns it in the game, and Bob is a member. */
+  const withOwner = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`update accounts set clan_name = 'The Pax', clan_rank = 1`;
+      yield* sql`
+        update accounts set clan_rank = 126 where username = 'Alice'
+      `;
+      return yield* test;
+    }).pipe(withPlayers);
+
+  const IDS = ["Alice", "Bob", "Carol"].map(accountIdOf);
+  const claim = (browser: Browser, username: string) =>
+    browser.post("/customize/clan/claim", { username });
+  const setStaff = (browser: Browser, fields: object) =>
+    browser.post("/customize/clan/staff", {
+      username: "Alice",
+      member: "Bob",
+      isStaff: true,
+      ...fields,
+    });
+
+  it.live("is for who claimed it, with staff that they pick", () =>
+    Effect.gen(function* () {
+      const alice = yield* logIn("Alice");
+      const bob = yield* logIn("Bob");
+      const claimed = yield* claim(alice, "Alice");
+      assert.strictEqual(claimed.status, 200);
+      assert.strictEqual(claimed.body.management.claim, "pending");
+      assert.strictEqual((yield* setStaff(alice, {})).status, 403);
+      assert.strictEqual((yield* claim(bob, "Bob")).body.code, "NotClanOwner");
+
+      yield* insertClan("Alice");
+      const picked = yield* setStaff(alice, {});
+      assert.deepStrictEqual(picked.body.management.staff, [
+        { username: "Bob", isInClan: true },
+      ]);
+      const seen = yield* bob.get("/customize/clan");
+      assert.strictEqual(seen.body.management.role, "staff");
+      assert.isTrue(seen.body.clan.canEdit);
+      assert.strictEqual(
+        (yield* setStaff(bob, { username: "Bob", member: "Carol" })).status,
+        403,
+      );
+      const removed = yield* setStaff(alice, { isStaff: false });
+      assert.deepStrictEqual(removed.body.management.staff, []);
+
+      for (const answer of [claimed, picked, seen, removed]) {
+        for (const id of IDS) assert.notInclude(JSON.stringify(answer), id);
+      }
+    }).pipe(withOwner),
+  );
+
+  it.live("needs a login for the profile that the page shows", () =>
+    Effect.gen(function* () {
+      yield* insertClan("Alice");
+      const bob = yield* logIn("Bob");
+      const nobody = yield* newBrowser;
+      for (const [browser, status] of [
+        [bob, 409],
+        [nobody, 401],
+      ] as const) {
+        assert.strictEqual((yield* claim(browser, "Alice")).status, status);
+        assert.strictEqual((yield* setStaff(browser, {})).status, status);
+      }
+      const sql = yield* SqlClient.SqlClient;
+      assert.isEmpty(yield* sql`select from clan_staff`);
+    }).pipe(withOwner),
+  );
+
+  describe("with lists of the game", () => {
+    const sendList = Effect.fnUntraced(function* (
+      name: string,
+      names: ReadonlyArray<string>,
+      fields: object = {},
+    ) {
+      const plugin = yield* newBrowser;
+      return yield* plugin.post("/clans/sync", {
+        id: accountIdOf(name),
+        ...listOf(names),
+        ...fields,
+      });
+    });
+    const decide = (
+      browser: Browser,
+      decision: "confirm" | "dismiss" | "undo",
+      id: number,
+      username = "Alice",
+    ) => browser.post(`/customize/clan/syncs/${decision}`, { username, id });
+    const syncsOf = (browser: Browser) => browser.get("/customize/clan/syncs");
+
+    it.live("goes from the plugin to the website and back", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        const sent = yield* sendList("Alice", ["Alice", "Bob"]);
+        const { url, ...counts } = sent.body;
+        assert.deepStrictEqual(counts, {
+          result: "waiting",
+          leavers: 1,
+          rankChanges: 0,
+          notOnRuneProfile: 0,
+        });
+        const { origin, pathname, hash } = new URL(url);
+        assert.strictEqual(
+          origin + pathname,
+          "https://runeprofile.com/customize/clan",
+        );
+
+        const alice = yield* newBrowser;
+        const token = hash.slice(1);
+        yield* alice.post("/customize/session", { token });
+        const seen = yield* syncsOf(alice);
+        const { id, leavers } = seen.body.waiting;
+        assert.deepStrictEqual(leavers, [
+          {
+            username: "Carol",
+            before: { rank: 1, icon: 1, title: "Member" },
+          },
+        ]);
+        const confirmed = yield* decide(alice, "confirm", id);
+        assert.isNull(confirmed.body.waiting);
+        const [applied] = confirmed.body.history;
+        assert.strictEqual(applied.status, "applied");
+        const undone = yield* decide(alice, "undo", applied.id);
+        assert.strictEqual(undone.body.history[0].status, "undone");
+        assert.deepStrictEqual(codeOf(yield* decide(alice, "undo", id)), [
+          409,
+          "ClanSyncGone",
+        ]);
+
+        for (const answer of [sent, seen, confirmed, undone]) {
+          for (const id of IDS) assert.notInclude(JSON.stringify(answer), id);
+        }
+      }).pipe(withOwner),
+    );
+
+    it.live("gives no login for one that came by itself", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        const sent = yield* sendList("Alice", ["Alice"], { isAutomatic: true });
+        assert.strictEqual(sent.body.result, "waiting");
+        assert.notProperty(sent.body, "url");
+      }).pipe(withOwner),
+    );
+
+    it.live("takes what the plugin leaves out, but no nonsense", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        const members = [
+          { name: "Alice", rank: 126 },
+          { name: "Bob", rank: 1, joinedOn: "yesterday" },
+        ];
+        const fine = yield* sendList("Alice", [], { members });
+        assert.strictEqual(fine.status, 200);
+        for (const fields of [
+          { members: [{ name: "Alice", rank: 1000 }] },
+          { members, titles: { x: { icon: 1, title: "" } } },
+          { members, titles: { 1: { icon: 1, title: "a".repeat(51) } } },
+          { members, isAutomatic: "no" },
+        ]) {
+          const { status } = yield* sendList("Alice", [], fields);
+          assert.strictEqual(status, 400);
+        }
+        assert.deepStrictEqual(codeOf(yield* sendList("Alice", ["Bob"])), [
+          400,
+          "InvalidRoster",
+        ]);
+      }).pipe(withOwner),
+    );
+
+    it.live("needs the login of staff", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        yield* sendList("Alice", ["Alice"]);
+        const bob = yield* logIn("Bob");
+        const nobody = yield* newBrowser;
+        assert.deepStrictEqual(codeOf(yield* sendList("Bob", ["Bob"])), [
+          403,
+          "NotClanStaff",
+        ]);
+        assert.strictEqual((yield* syncsOf(nobody)).status, 401);
+        assert.deepStrictEqual(codeOf(yield* syncsOf(bob)), [
+          403,
+          "NotClanStaff",
+        ]);
+        for (const decision of ["confirm", "dismiss", "undo"] as const) {
+          for (const [browser, username, status] of [
+            [nobody, "Alice", 401],
+            [bob, "Alice", 409],
+            [bob, "Bob", 403],
+          ] as const) {
+            const answer = yield* decide(browser, decision, 1, username);
+            assert.strictEqual(answer.status, status);
+          }
+        }
+        const sql = yield* SqlClient.SqlClient;
+        assert.deepStrictEqual(yield* sql`select status from clan_syncs`, [
+          { status: "waiting" },
+        ]);
+      }).pipe(withOwner),
+    );
+
+    it.live("tells the plugin who may send one", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        const plugin = yield* newBrowser;
+        const mine = (name: string) =>
+          plugin.post("/clans/mine", { id: accountIdOf(name) });
+        assert.deepStrictEqual((yield* mine("Alice")).body, {
+          clan: { name: "The Pax", role: "owner" },
+          lastSyncAt: null,
+          syncTimes: [],
+        });
+        for (const name of ["Bob", "Stranger"]) {
+          const { status, body } = yield* mine(name);
+          assert.deepStrictEqual(
+            [status, body],
+            [200, { clan: null, lastSyncAt: null, syncTimes: [] }],
+          );
+        }
+      }).pipe(withOwner),
+    );
+  });
 });

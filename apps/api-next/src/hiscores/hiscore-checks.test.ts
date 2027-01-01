@@ -29,7 +29,7 @@ import {
   whoIsOnHold,
 } from "../testing/hiscore-checks.ts";
 import { asRequest } from "../testing/request.ts";
-import { accountIdOf } from "../testing/rows.ts";
+import { accountIdOf, insertLook } from "../testing/rows.ts";
 import { TestLayer, World, sleep, sync, whenAsked } from "../testing/world.ts";
 import { SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
 import { PAUSE_KEY } from "./hiscore-checks.ts";
@@ -889,11 +889,31 @@ describe("the queue", () => {
         accountId: accountIdOf("Clan supporter"),
         hasFreeClanPerks: true,
       });
+      // With a Patreon that is for the page of their clan, or for another one.
+      for (const [name, patreonUserId] of [
+        ["Payer", "u1"],
+        ["Not payer", "u2"],
+      ] as const) {
+        yield* insertIdle(name, 2, {}, inClan(`Clan of ${name}`));
+        yield* insertIdle(`Of ${name}`, 2, {}, inClan(`Clan of ${name}`));
+        yield* insert("supporters", {
+          accountId: accountIdOf(name),
+          patreonUserId,
+          patreonTier: "clan",
+        });
+      }
+      yield* insertLook("Payer", {
+        clanName: "Clan of Payer",
+        patreonUserId: "u1",
+      });
       yield* planChecks;
       assert.deepStrictEqual(yield* whoHasATurn, [
         "Clan supporter",
         "Early",
         "Member",
+        "Not payer",
+        "Of Payer",
+        "Payer",
         "Stopped",
         "Supporter",
       ]);

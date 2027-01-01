@@ -214,35 +214,6 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** In the next day, of a player and of the clan that they say they are in. */
-  const findTimes = flow(
-    SqlSchema.findAll({
-      Request: Schema.Struct({ accountId: AccountId, now: Millis }),
-      Result: Schema.Struct({ startsAt: Millis, endsAt: Millis }),
-      execute: ({ accountId, now }) => sql`
-        select starts_at, ends_at
-        from competition_players
-        join competitions on competitions.id = competition_id
-        where account_id = ${accountId}
-          and ${isOpen}
-          and ends_at > ${now}
-          and ends_at <= ${now}::timestamp + interval '1 day'
-        union
-        select starts_at, ends_at
-        from accounts
-        join clans on lower(name) = lower(clan_name)
-        join competitions on clan_id = clans.id
-        where accounts.id = ${accountId}
-          and blocked_at is null
-          and ${isOpen}
-          and stage = 'planned'
-          and ends_at > ${now}
-          and starts_at <= ${now}::timestamp + interval '1 day'
-      `,
-    }),
-    Effect.orDie,
-  );
-
   return {
     findDue,
     lock,
@@ -251,6 +222,5 @@ export const make = Effect.gen(function* () {
     findKeys,
     planChecks,
     settle,
-    findTimes,
   };
 });

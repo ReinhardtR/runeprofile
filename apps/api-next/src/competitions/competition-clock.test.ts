@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Array, Clock, Effect } from "effect";
+import { Array, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -7,10 +7,8 @@ import { insert } from "@runeprofile/database/testing";
 import { placeholderUsername } from "@runeprofile/runescape/usernames";
 
 import {
-  HOUR,
   advance,
   applyRoster,
-  claimClan,
   insertCompetition,
   insertCompetitor,
   rankingOf,
@@ -19,7 +17,7 @@ import {
   syncAs,
 } from "../testing/competitions.ts";
 import { insertIdle, ranked, turnChecksOn } from "../testing/hiscore-checks.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 import {
   TestLayer,
   World,
@@ -27,7 +25,6 @@ import {
   sleep,
   whenAsked,
 } from "../testing/world.ts";
-import { CompetitionClock } from "./competition-clock.ts";
 
 const IN_CLAN = { clanName: "The Pax", clanRank: 1 };
 
@@ -50,7 +47,7 @@ const ban = (name: string) =>
 describe("the start", () => {
   it.effect("takes everyone on the last list, without who is hidden", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       yield* insertMember("Old name", { pendingUsername: "New_name" });
       // In the clan by their profile, but not on the list.
@@ -86,7 +83,7 @@ describe("the start", () => {
 
   it.effect("takes who has a profile when the clan has no list", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       yield* insertMember("Shy", { clanName: null });
       const id = yield* insertCompetition(clanId, { starts: 1 });
@@ -99,7 +96,7 @@ describe("the start", () => {
   it.effect("happens once when the cron runs twice at the same time", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* applyRoster(clanId, ["Alice", "Bob"]);
       const id = yield* insertCompetition(clanId, { starts: 1 });
       yield* TestClock.adjust("1 hour");
@@ -117,8 +114,8 @@ describe("the start", () => {
   it.effect("happens a minute later when the cron stops halfway", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const clanId = yield* claimClan();
-      const other = yield* claimClan(null, { name: "Other" });
+      const clanId = yield* insertClan();
+      const other = yield* insertClan(null, "Other");
       yield* applyRoster(clanId, ["Alice", "Bob"]);
       yield* applyRoster(other, ["Carol"]);
       const id = yield* insertCompetition(clanId, { starts: 1 });
@@ -146,7 +143,7 @@ describe("the start", () => {
   it.effect("works for a clan of 500", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const names = Array.makeBy(500, (i) => `Player ${1_000 + i}`);
       yield* Effect.forEach(
         names.slice(0, 200),
@@ -171,7 +168,7 @@ describe("the start", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* turnChecksOn();
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertIdle("Alice", 3, { Attack: 1_000 }, IN_CLAN);
       yield* applyRoster(clanId, ["Alice", "No profile"]);
       const id = yield* insertCompetition(clanId, { starts: 1 });
@@ -204,8 +201,8 @@ describe("the start", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* turnChecksOn();
-      const clanId = yield* claimClan();
-      const other = yield* claimClan(null, { name: "Other" });
+      const clanId = yield* insertClan();
+      const other = yield* insertClan(null, "Other");
       yield* applyRoster(clanId, ["No profile"]);
       yield* applyRoster(other, ["no_profile"]);
       const ids = [
@@ -229,7 +226,7 @@ describe("the start", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* turnChecksOn();
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertIdle("Alice", 3, { Attack: 1_000 }, IN_CLAN);
       const id = yield* insertCompetition(clanId, { starts: 1 });
       yield* TestClock.adjust("1 hour");
@@ -248,7 +245,7 @@ describe("the start", () => {
   it.effect("is found in the clan also after it got another name", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const id = yield* insertCompetition(clanId, { starts: 1 });
       yield* insertMember("Alice", { clanName: "New Pax" });
       yield* insertMember("Bob");
@@ -263,7 +260,7 @@ describe("the start", () => {
   it.effect("waits for a change that is being saved", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       const id = yield* insertCompetition(clanId, { starts: 1 });
       yield* TestClock.adjust("1 hour");
@@ -291,7 +288,7 @@ describe("the start", () => {
 describe("while it goes on", () => {
   it.effect("who is new on a list joins, and counts from then", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertIdle("Alice", 3, { Attack: 1_000 }, IN_CLAN);
       yield* applyRoster(clanId, ["Alice"]);
       const id = yield* insertCompetition(clanId, { starts: 1, ends: 72 });
@@ -325,7 +322,7 @@ describe("while it goes on", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* turnChecksOn();
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       yield* insertMember("Bob");
       const id = yield* insertCompetition(clanId, { starts: -48, ends: 13 });
@@ -352,7 +349,7 @@ describe("while it goes on", () => {
       const world = yield* World;
       const sql = yield* SqlClient.SqlClient;
       yield* turnChecksOn();
-      const id = yield* insertCompetition(yield* claimClan());
+      const id = yield* insertCompetition(yield* insertClan());
       yield* insertMember("Alice");
       yield* insertCompetitor(id, "Alice", [[1_000], [1_500]], {
         totalsAt: "2026-12-31",
@@ -373,7 +370,7 @@ describe("while it goes on", () => {
   it.effect("nobody is asked about under a name that isn't theirs", () =>
     Effect.gen(function* () {
       yield* turnChecksOn();
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const id = yield* insertCompetition(clanId);
       const due = { nextCheckAt: "2026-12-31" };
       yield* insertMember("Alice", { pendingUsername: "Malice" });
@@ -390,7 +387,7 @@ describe("while it goes on", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* turnChecksOn();
-      const id = yield* insertCompetition(yield* claimClan());
+      const id = yield* insertCompetition(yield* insertClan());
       yield* syncAs("Alice", 1_000);
       yield* insertCompetitor(id, "Alice", [[1_000], [1_000]], {
         nextCheckAt: "2026-12-31",
@@ -411,7 +408,7 @@ describe("while it goes on", () => {
       const world = yield* World;
       const sql = yield* SqlClient.SqlClient;
       yield* turnChecksOn();
-      const id = yield* insertCompetition(yield* claimClan());
+      const id = yield* insertCompetition(yield* insertClan());
       yield* syncAs("Alice", 1_000);
       yield* insertCompetitor(id, "Alice", [[1_000], [1_000]], {
         totalsAt: "2026-12-31",
@@ -435,7 +432,7 @@ describe("the end", () => {
     Effect.gen(function* () {
       const world = yield* World;
       yield* turnChecksOn();
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       yield* insertMember("Faker");
       const id = yield* insertCompetition(clanId, { ends: 1 });
@@ -471,7 +468,7 @@ describe("the end", () => {
       const world = yield* World;
       yield* turnChecksOn();
       yield* insertMember("Alice");
-      const id = yield* insertCompetition(yield* claimClan(), { ends: 1 });
+      const id = yield* insertCompetition(yield* insertClan(), { ends: 1 });
       yield* insertCompetitor(id, "Alice", [[1_000], [1_000]], AT_START);
       yield* TestClock.adjust("50 minutes");
       yield* syncAs("Alice", 1_500);
@@ -497,7 +494,7 @@ describe("the end", () => {
       const world = yield* World;
       yield* turnChecksOn();
       yield* insertIdle("Alice", 3, { Attack: 1_000 }, IN_CLAN);
-      const id = yield* insertCompetition(yield* claimClan(), { ends: 1 });
+      const id = yield* insertCompetition(yield* insertClan(), { ends: 1 });
       yield* insertCompetitor(id, "Alice", [[1_000], [1_000]], {
         ...AT_START,
         nextCheckAt: "2026-12-31",
@@ -513,7 +510,7 @@ describe("the end", () => {
 
   it.effect("is final after a day without the hiscores", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* applyRoster(clanId, ["Alice", "No profile"]);
       yield* insertIdle("Alice", 0, { Attack: 1_000 }, IN_CLAN);
       const id = yield* insertCompetition(clanId, { starts: 1, ends: 3 });
@@ -541,7 +538,7 @@ describe("the end", () => {
       const world = yield* World;
       yield* turnChecksOn();
       world.hiscores = null;
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* applyRoster(clanId, ["No profile"]);
       const id = yield* insertCompetition(clanId, { ends: 1 });
       yield* insertCompetitor(id, "No profile", [[null], [null]], {
@@ -559,7 +556,7 @@ describe("the end", () => {
 
   it.effect("doesn't wait for who is banned, and that says nothing", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       yield* insertMember("Alice");
       yield* insertMember("Faker");
       const id = yield* insertCompetition(clanId, { ends: 1 });
@@ -572,37 +569,6 @@ describe("the end", () => {
       yield* advance;
       assert.strictEqual(yield* statusOf(id), "final");
       assert.deepStrictEqual(yield* rankingOf(id), ["- Alice 0"]);
-    }).pipe(Effect.provide(TestLayer)),
-  );
-});
-
-describe("when a plugin has to sync", () => {
-  it.effect("is at the starts and ends of the next day", () =>
-    Effect.gen(function* () {
-      const clanId = yield* claimClan();
-      const other = yield* claimClan(null, { name: "Other" });
-      yield* insertMember("Alice");
-      const now = yield* Clock.currentTimeMillis;
-      const times = [
-        { starts: 2, ends: 30 },
-        { starts: 1, ends: 2 },
-        { starts: 30, ends: 60 },
-        { starts: 3, ends: 4, cancelledAt: "2026-12-31" },
-      ];
-      for (const time of times) yield* insertCompetition(clanId, time);
-      yield* insertCompetition(other, { starts: 5 });
-      // They were in that clan before.
-      const theirs = yield* insertCompetition(other, { ends: 6 });
-      yield* insertCompetitor(theirs, "Alice", [[1], [1]]);
-      const clock = yield* CompetitionClock;
-      const hours = (yield* clock.syncTimesOf(accountIdOf("Alice"))).map(
-        (time) => Math.round((time - now) / HOUR),
-      );
-      assert.deepStrictEqual(hours, [1, 2, 6]);
-      assert.deepStrictEqual(
-        yield* clock.syncTimesOf(accountIdOf("Nobody")),
-        [],
-      );
     }).pipe(Effect.provide(TestLayer)),
   );
 });

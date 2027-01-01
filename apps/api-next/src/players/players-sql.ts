@@ -175,19 +175,6 @@ export const make = Effect.gen(function* () {
       ])
       .pipe(Effect.orDie);
 
-  const findClanImages = flow(
-    SqlSchema.findOneOption({
-      Request: AccountId,
-      Result: Schema.Struct({
-        logo: Schema.NullOr(Schema.String),
-        banner: Schema.NullOr(Schema.String),
-      }),
-      execute: (id) =>
-        sql`select logo, banner from clan_pages where account_id = ${id}`,
-    }),
-    Effect.orDie,
-  );
-
   const remove = flow(
     SqlSchema.void({
       Request: AccountId,
@@ -204,7 +191,6 @@ export const make = Effect.gen(function* () {
     findStanding,
     findXp,
     setDefaultClogPage,
-    findClanImages,
     removeProgress,
     remove,
   };

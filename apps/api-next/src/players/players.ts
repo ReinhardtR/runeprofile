@@ -6,12 +6,10 @@ import type { BossProgress } from "@runeprofile/domain/boss-progress";
 import { knownSkillsOf } from "@runeprofile/domain/player-state";
 import type { Progress } from "@runeprofile/domain/progress";
 
-import { removeClanImages } from "../clans/clan-images.ts";
 import { Models } from "../models/models.ts";
 import { PlayerPictures } from "../models/player-pictures.ts";
 import { ShareImages } from "../models/share-images.ts";
 import { runInBackground } from "../platform/background.ts";
-import { Bucket } from "../platform/bucket.ts";
 import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { forgetDiscrepancy } from "../syncs/item-discrepancies.ts";
@@ -64,7 +62,6 @@ export class Players extends Context.Service<
       const models = yield* Models;
       const playerPictures = yield* PlayerPictures;
       const shareImages = yield* ShareImages;
-      const bucket = yield* Bucket;
       const kv = yield* Kv;
 
       const get = Effect.fn("Players.get")(function* (id: AccountId) {
@@ -96,20 +93,13 @@ export class Players extends Context.Service<
       );
 
       const remove = Effect.fn("Players.remove")(function* (id: AccountId) {
-        const { username, images } = yield* transaction(
+        const username = yield* transaction(
           Effect.gen(function* () {
             const account = yield* queries.lock(id);
             if (Option.isNone(account)) return yield* new AccountNotFound();
-            const page = yield* queries.findClanImages(id);
             yield* queries.removeProgress(id);
             yield* queries.remove(id);
-            return {
-              username: account.value.username,
-              images: Option.match(page, {
-                onNone: () => [],
-                onSome: ({ logo, banner }) => [logo, banner],
-              }),
-            };
+            return account.value.username;
           }),
         );
 
@@ -121,7 +111,6 @@ export class Players extends Context.Service<
           log: "Error",
           message: "Removing models failed",
         });
-        yield* removeClanImages(bucket, images);
         yield* runInBackground(
           "Forgetting an item discrepancy",
           forgetDiscrepancy(kv, id),

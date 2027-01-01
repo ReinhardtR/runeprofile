@@ -6,7 +6,7 @@ vary: Origin
 
 {
   "code": "NotClanEditor"
-  "message": "Only the owner of a clan can change its page, or someone we gave permission."
+  "message": "Only the owner who claimed a clan and their staff can change its page."
 }
 
 rate limit customize for 192.0.2.1

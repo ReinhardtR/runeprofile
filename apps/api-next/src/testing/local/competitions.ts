@@ -1,16 +1,8 @@
-import { Array, Clock, DateTime, Effect } from "effect";
+import { Clock, DateTime, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { nameKey } from "@runeprofile/domain/clan-roster";
 import { ALL_SKILLS, metricsNamed } from "@runeprofile/domain/competitions";
-
-/** Some of the clan play without RuneProfile. */
-const WITHOUT_PROFILE = [
-  "Pax Angler",
-  "Pax Baker",
-  "Pax Climber",
-  ...Array.makeBy(48, (i) => `Pax Nr ${i + 1}`),
-];
 
 const COMPETITIONS = [
   {
@@ -38,7 +30,7 @@ const COMPETITIONS = [
     stage: "running",
     isSettled: false,
     most: 600_000,
-    others: WITHOUT_PROFILE.length,
+    others: 500,
   },
   {
     title: "Slayer weekend",
@@ -54,11 +46,11 @@ const COMPETITIONS = [
 /** One of each kind for a clan, with these of its members in them. */
 export const makeUpCompetitions = Effect.fnUntraced(function* (clan: {
   readonly name: string;
-  readonly ownerId: string;
   readonly members: ReadonlyArray<{
     readonly id: string;
     readonly username: string;
   }>;
+  readonly withoutProfile: ReadonlyArray<string>;
 }) {
   const sql = yield* SqlClient.SqlClient;
   const now = yield* Clock.currentTimeMillis;
@@ -69,25 +61,13 @@ export const makeUpCompetitions = Effect.fnUntraced(function* (clan: {
     );
 
   const [row] = yield* sql<{ readonly id: number }>`
-    insert into clans (name, owner_id, claimed_at)
-    values (${clan.name}, ${clan.ownerId}, now())
-    on conflict (lower(name)) do update set owner_id = excluded.owner_id
-    returning id
+    select id from clans where name = ${clan.name}
   `;
   const clanId = row?.id ?? 0;
   const people = [
     ...clan.members,
-    ...WITHOUT_PROFILE.map((username) => ({ id: null, username })),
+    ...clan.withoutProfile.map((username) => ({ id: null, username })),
   ];
-  const members = people.map(({ username }) => ({
-    name: username,
-    rank: 1,
-    joinedOn: null,
-  }));
-  yield* sql`
-    insert into clan_rosters (clan_id, members, titles, taken_at)
-    values (${clanId}, ${JSON.stringify(members)}, '{}', now())
-  `;
 
   for (const competition of COMPETITIONS) {
     const { title, stage, isSettled, most, others } = competition;

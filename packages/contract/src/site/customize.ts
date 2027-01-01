@@ -3,8 +3,10 @@ import { HttpIncomingMessage } from "effect/http";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 
 import {
+  ClanClaimStatus,
   ClanPage,
   ClanPageStatus,
+  ClanRole,
   TypedClanLinks,
 } from "@runeprofile/domain/clan";
 import { Badge, Cosmetics, SupportTier } from "@runeprofile/domain/perks";
@@ -14,12 +16,18 @@ import { TimeLimit, UPLOAD_TIME_LIMIT } from "../time-limit.ts";
 import {
   AccountNotFound,
   Banned,
+  ClanBlocked,
   ClanPageBlocked,
   ClanPageElsewhere,
+  ClanStaffFull,
   ClanSupportRequired,
+  ClanSyncGone,
   InvalidImage,
   LoginLinkExpired,
   NotClanEditor,
+  NotClanMember,
+  NotClanOwner,
+  NotClanStaff,
   NotLoggedIn,
   OtherProfile,
   PatreonError,
@@ -64,7 +72,30 @@ export interface ConnectPatreonResult extends Schema.Schema.Type<
   typeof ConnectPatreonResult
 > {}
 
-/** What a player sees about the page of their clan. */
+export const ClanStaffMember = Schema.Struct({
+  username: Schema.String,
+  /** Without that they can't do anything until they are back. */
+  isInClan: Schema.Boolean,
+});
+
+/** What a player sees about running the clan they are in. */
+export const ClanManagement = Schema.Struct({
+  role: Schema.NullOr(ClanRole),
+  isBlocked: Schema.Boolean,
+  /** They own it in the game, and didn't claim it yet. */
+  canClaim: Schema.Boolean,
+  /** What the clan that they claimed was called, when this looks like it. */
+  renamedFrom: Schema.NullOr(Schema.String),
+  /** While we have to look at their claim, or when we turned it down. */
+  claim: Schema.NullOr(ClanClaimStatus),
+  /** Only for who has a role. */
+  staff: Schema.Array(ClanStaffMember),
+});
+export interface ClanManagement extends Schema.Schema.Type<
+  typeof ClanManagement
+> {}
+
+/** What a player sees about their clan and its page. */
 export const ClanCustomization = Schema.Struct({
   username: Schema.String,
   clan: Schema.NullOr(
@@ -73,18 +104,73 @@ export const ClanCustomization = Schema.Struct({
   hasClanPerks: Schema.Boolean,
   /** False when a saved page needs saving again before it can show. */
   isCovered: Schema.Boolean,
+  /** Who else pays for the page already. */
+  sharedBy: Schema.NullOr(Schema.String),
   /** The other profile that their Patreon covers the clan page of. */
   elsewhere: Schema.NullOr(Schema.String),
   patreon: Schema.NullOr(PatreonConnection),
-  /** Null when it has to be sent in, for the first time or again. */
-  status: Schema.NullOr(
-    ClanPageStatus.pick(["pending", "approved", "blocked"]),
-  ),
+  /** Null when the clan has none yet. */
+  status: Schema.NullOr(ClanPageStatus),
   page: ClanPage,
+  /** Null without a clan. */
+  management: Schema.NullOr(ClanManagement),
 });
 export interface ClanCustomization extends Schema.Schema.Type<
   typeof ClanCustomization
 > {}
+
+const SyncedRank = Schema.Struct({
+  rank: Schema.NullOr(Schema.Finite),
+  icon: Schema.NullOr(Schema.Finite),
+  title: Schema.NullOr(Schema.String),
+});
+
+/** What a list of members changes, or did. */
+export const ClanSyncChanges = Schema.Struct({
+  leavers: Schema.Array(
+    Schema.Struct({ username: Schema.String, before: SyncedRank }),
+  ),
+  rankChanges: Schema.Array(
+    Schema.Struct({
+      username: Schema.String,
+      before: SyncedRank,
+      after: SyncedRank,
+    }),
+  ),
+});
+export type ClanSyncChanges = typeof ClanSyncChanges.Type;
+
+const clanSync = {
+  id: Schema.Int,
+  /** Whose plugin sent it. Null when they have no profile anymore. */
+  by: Schema.NullOr(Schema.String),
+  takenAt: Schema.String,
+  ...ClanSyncChanges.fields,
+};
+
+/** The lists of the game that staff sent of their clan. */
+export const ClanSyncs = Schema.Struct({
+  /** What one would change when someone says yes to it. */
+  waiting: Schema.NullOr(
+    Schema.Struct({
+      ...clanSync,
+      /** Who stays, as they probably have another name now. */
+      renamed: Schema.Array(Schema.String),
+      /** How many are on it, and how many of those have no profile. */
+      listed: Schema.Int,
+      notOnRuneProfile: Schema.Int,
+    }),
+  ),
+  /** The last ones, latest first. */
+  history: Schema.Array(
+    Schema.Struct({
+      ...clanSync,
+      status: Schema.Literals(["applied", "dismissed", "undone"]),
+      undoneAt: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+export interface ClanSyncs extends Schema.Schema.Type<typeof ClanSyncs> {}
 
 /** Ours come out at 20 to 300 KB, so this is only a guard against abuse. */
 const MAX_IMAGE_SIZE = ByteSize.mebibytes(1);
@@ -127,6 +213,16 @@ export const ClanPageForm = Schema.Struct({
 
 const noProfile = [withCode(NotLoggedIn), withCode(AccountNotFound)] as const;
 const otherProfile = [...noProfile, withCode(OtherProfile)] as const;
+
+/** Which list they looked at, so nothing happens when there is another one. */
+const decisionOnSync = {
+  payload: Schema.Struct({
+    ...shownProfile,
+    id: Schema.Int.check(Schema.isInt32()),
+  }),
+  success: ClanSyncs,
+  error: [...otherProfile, withCode(NotClanStaff), withCode(ClanSyncGone)],
+} as const;
 
 /**
  * How someone's own profile and clan look. The plugin knows the id of a player,
@@ -221,4 +317,45 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     .annotate(RateLimitPolicy, "customize")
     .annotate(HttpIncomingMessage.MaxBodySize, MAX_FORM_SIZE)
     .annotate(TimeLimit, UPLOAD_TIME_LIMIT),
+
+  HttpApiEndpoint.post("claimClan", "/customize/clan/claim", {
+    payload: Schema.Struct(shownProfile),
+    success: ClanCustomization,
+    error: [...otherProfile, withCode(NotClanOwner), withCode(ClanBlocked)],
+  }).annotate(RateLimitPolicy, "customize"),
+  HttpApiEndpoint.post("setClanStaff", "/customize/clan/staff", {
+    payload: Schema.Struct({
+      ...shownProfile,
+      /** The name of who becomes staff, or stops being it. */
+      member: Schema.String.check(Schema.isBetweenLength(1, 20)),
+      isStaff: Schema.Boolean,
+    }),
+    success: ClanCustomization,
+    error: [
+      ...otherProfile,
+      withCode(NotClanOwner),
+      withCode(NotClanMember),
+      withCode(ClanStaffFull),
+    ],
+  }).annotate(RateLimitPolicy, "customize"),
+
+  HttpApiEndpoint.get("getClanSyncs", "/customize/clan/syncs", {
+    success: ClanSyncs,
+    error: [...noProfile, withCode(NotClanStaff)],
+  }),
+  HttpApiEndpoint.post(
+    "confirmClanSync",
+    "/customize/clan/syncs/confirm",
+    decisionOnSync,
+  ).annotate(RateLimitPolicy, "customize"),
+  HttpApiEndpoint.post(
+    "dismissClanSync",
+    "/customize/clan/syncs/dismiss",
+    decisionOnSync,
+  ).annotate(RateLimitPolicy, "customize"),
+  HttpApiEndpoint.post(
+    "undoClanSync",
+    "/customize/clan/syncs/undo",
+    decisionOnSync,
+  ).annotate(RateLimitPolicy, "customize"),
 ) {}

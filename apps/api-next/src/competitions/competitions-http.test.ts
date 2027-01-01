@@ -3,12 +3,15 @@ import { Effect } from "effect";
 
 import { Api, codeOf, logIn, newBrowser } from "../testing/browser.ts";
 import {
-  claimClan,
   insertCompetition,
   insertCompetitor,
-  makeStaff,
 } from "../testing/competitions.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import {
+  accountIdOf,
+  insertClan,
+  insertMember,
+  insertStaff,
+} from "../testing/rows.ts";
 
 const plan = (columns: object = {}) => ({
   title: " Example ",
@@ -24,8 +27,8 @@ const withClan = <A, E, R>(test: (clanId: number) => Effect.Effect<A, E, R>) =>
     yield* insertMember("Alice", { clanRank: 126 });
     yield* insertMember("Bob");
     yield* insertMember("Carol");
-    const clanId = yield* claimClan("Alice");
-    yield* makeStaff("Bob", clanId);
+    const clanId = yield* insertClan("Alice");
+    yield* insertStaff("Bob", clanId);
     return yield* test(clanId);
   }).pipe(Effect.provide(Api.layer));
 
@@ -121,7 +124,7 @@ describe("managing competitions", () => {
   it.live("shows staff nothing of another clan", () =>
     withClan(
       Effect.fnUntraced(function* () {
-        const other = yield* claimClan(null, { name: "Other" });
+        const other = yield* insertClan(null, "Other");
         const id = yield* insertCompetition(other);
         const bob = yield* logIn("Bob");
         assert.isNull((yield* bob.get(`/customize/competitions/${id}`)).body);

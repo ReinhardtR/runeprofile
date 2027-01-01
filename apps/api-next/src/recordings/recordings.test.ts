@@ -4,6 +4,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { expect, vi } from "vitest";
 
+import { listOf } from "../testing/clan-lists.ts";
 import {
   Recorder,
   type Step,
@@ -70,6 +71,13 @@ const finishPatreon: Step = ({ url }) =>
     code: "code",
     state: new URL(String(url)).searchParams.get("state"),
   });
+
+const clanList = (names: ReadonlyArray<string>) => ({
+  id: ID.alice,
+  ...listOf(names, { ranks: { Bob: 5 } }),
+});
+const decideOnSync = (decision: "confirm" | "dismiss" | "undo", id: number) =>
+  post(`/customize/clan/syncs/${decision}`, { username: "Alice", id });
 
 const SITE = { origin: "https://runeprofile.com" };
 const OTHER_SITE = { origin: "https://example.com" };
@@ -510,7 +518,7 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   ],
   "customize/clan first save": [
     logIn("alice"),
-    { table: "clan_pages" },
+    { table: "clan_looks" },
     postForm("/customize/clan", { username: "Alice", links: LINKS }),
   ],
   "customize/clan save wrong size": [
@@ -528,6 +536,59 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "customize/clan save without support": [
     logIn("carol"),
     postForm("/customize/clan", { username: "Carol", links: LINKS }),
+  ],
+
+  "customize/clan claim": [
+    logIn("alice"),
+    { table: "clans" },
+    post("/customize/clan/claim", { username: "Alice" }),
+  ],
+  "customize/clan claim by a member": [
+    logIn("bob"),
+    post("/customize/clan/claim", { username: "Bob" }),
+  ],
+  "customize/clan staff": [
+    logIn("alice"),
+    post("/customize/clan/staff", {
+      username: "Alice",
+      member: "bob",
+      isStaff: true,
+    }),
+    logIn("bob"),
+    get("/customize/clan"),
+    logIn("alice"),
+    post("/customize/clan/staff", {
+      username: "Alice",
+      member: "Bob",
+      isStaff: false,
+    }),
+  ],
+  "customize/clan staff from another clan": [
+    logIn("alice"),
+    post("/customize/clan/staff", {
+      username: "Alice",
+      member: "Carol",
+      isStaff: true,
+    }),
+  ],
+
+  "plugin/clan list": [
+    post("/clans/sync", clanList(["Alice", "Bob", "Newcomer"])),
+    logIn("alice"),
+    get("/customize/clan/syncs"),
+    decideOnSync("confirm", 1),
+    post("/clans/sync", clanList(["Alice"])),
+    decideOnSync("undo", 3),
+    get("/customize/clan/syncs"),
+    post("/clans/sync", clanList(["Alice"])),
+    decideOnSync("dismiss", 4),
+  ],
+  "plugin/clan list by a member": [
+    post("/clans/sync", { ...clanList(["Alice", "Bob"]), id: ID.bob }),
+  ],
+  "plugin/my clan": [
+    post("/clans/mine", { id: ID.alice }),
+    post("/clans/mine", { id: ID.bob }),
   ],
 
   "patreon/connect": [

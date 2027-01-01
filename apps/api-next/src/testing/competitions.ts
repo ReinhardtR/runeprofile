@@ -31,22 +31,6 @@ const lastId = Effect.fnUntraced(function* (table: string) {
   return row?.id ?? 0;
 });
 
-/** A clan that has an owner here. Gives its id. */
-export const claimClan = Effect.fnUntraced(function* (
-  ownerName: string | null = null,
-  columns: Columns = {},
-) {
-  yield* insert("clans", {
-    name: "The Pax",
-    ownerId: ownerName && accountIdOf(ownerName),
-    ...columns,
-  });
-  return yield* lastId("clans");
-});
-
-export const makeStaff = (username: string, clanId: number) =>
-  insert("clan_staff", { accountId: accountIdOf(username), clanId });
-
 /** The last list of a clan, with these names on it. */
 export const applyRoster = Effect.fnUntraced(function* (
   clanId: number,

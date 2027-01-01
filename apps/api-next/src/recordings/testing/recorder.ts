@@ -34,7 +34,7 @@ export interface Cron {
 
 /** Removes everything in a table. */
 export interface Empty {
-  readonly table: "supporters" | "clan_pages";
+  readonly table: "supporters" | "clan_looks" | "clans";
 }
 
 /** The JSON of the answer before it. */
@@ -132,7 +132,7 @@ const make = Effect.fnUntraced(function* (url: string) {
   const startOver = Effect.gen(function* () {
     World.startOver();
     const names = sql.csv(tables.map(({ name }) => sql`${sql(name)}`));
-    yield* sql`truncate ${names} cascade`;
+    yield* sql`truncate ${names} restart identity cascade`;
     yield* seed;
     // For the row estimates in /metrics.
     yield* sql`analyze accounts, activities`;

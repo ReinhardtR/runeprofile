@@ -10,13 +10,16 @@ import { MAX_OPEN, TIME_PROBLEMS } from "@runeprofile/domain/competitions";
 import {
   HOUR,
   applyRoster,
-  claimClan,
   insertCompetition,
   insertCompetitor,
-  makeStaff,
   rankingOf,
 } from "../testing/competitions.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import {
+  accountIdOf,
+  insertClan,
+  insertMember,
+  insertStaff,
+} from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
 import { TestLayer } from "../testing/world.ts";
 import { CompetitionEditor } from "./competition-editor.ts";
@@ -89,9 +92,9 @@ const withClan = <A, E, R>(test: (clanId: number) => Effect.Effect<A, E, R>) =>
     yield* insertMember("Bob");
     yield* insertMember("Carol");
     yield* insertMember("Dave", { clanRank: 126, clanName: "Other" });
-    const clanId = yield* claimClan("Alice");
-    yield* makeStaff("Bob", clanId);
-    yield* claimClan("Dave", { name: "Other" });
+    const clanId = yield* insertClan("Alice");
+    yield* insertStaff("Bob", clanId);
+    yield* insertClan("Dave", "Other");
     return yield* test(clanId);
   }).pipe(Effect.provide(TestLayer));
 

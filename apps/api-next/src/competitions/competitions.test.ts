@@ -6,7 +6,6 @@ import { insert } from "@runeprofile/database/testing";
 
 import {
   applyRoster,
-  claimClan,
   inHours,
   insertCompetition,
   insertCompetitor,
@@ -14,7 +13,7 @@ import {
   readRanking,
 } from "../testing/competitions.ts";
 import { readBothWays } from "../testing/pages.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
+import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
 import { TestLayer } from "../testing/world.ts";
 import { Competitions } from "./competitions.ts";
@@ -35,7 +34,7 @@ const gained = (amount: number) => [[1_000], [1_000 + amount]] as const;
 describe("the competitions of a clan", () => {
   it.effect("are there with the newest first, in pages", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const competitions = yield* Competitions;
       for (const [title, starts] of [
         ["A", -72],
@@ -67,7 +66,7 @@ describe("the competitions of a clan", () => {
 
   it.effect("say how far they are", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const now = yield* inHours(0);
       yield* insertCompetition(clanId, { starts: 1, ends: 2 });
       yield* insertCompetition(clanId, { starts: -1, ends: 2 });
@@ -87,8 +86,8 @@ describe("the competitions of a clan", () => {
   it.effect("don't show when they're cancelled, or when it's blocked", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const clanId = yield* claimClan();
-      const other = yield* claimClan(null, { name: "Other" });
+      const clanId = yield* insertClan();
+      const other = yield* insertClan(null, "Other");
       const now = yield* inHours(0);
       const cancelled = yield* insertCompetition(clanId, { cancelledAt: now });
       const id = yield* insertCompetition(clanId, { title: "Ours" });
@@ -117,7 +116,7 @@ describe("a ranking", () => {
     "starts with who gained most, and ends with who we don't know",
     () =>
       Effect.gen(function* () {
-        const clanId = yield* claimClan();
+        const clanId = yield* insertClan();
         const id = yield* insertCompetition(clanId, {
           metrics: ["Mining", "Attack"],
         });
@@ -188,7 +187,7 @@ describe("a ranking", () => {
 
   it.effect("says from when someone is counted, if that isn't the start", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const id = yield* insertCompetition(clanId);
       const joined = "2026-12-24T12:00:00";
       yield* insertMember("Alice");
@@ -208,7 +207,7 @@ describe("a ranking", () => {
 
   it.effect("has who is on the list without a profile, by name", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const id = yield* insertCompetition(clanId);
       yield* insertMember("Alice");
       yield* insertCompetitor(id, "Alice", gained(1));
@@ -227,7 +226,7 @@ describe("a ranking", () => {
 
   it.effect("keeps who left the clan, and who left for another one", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const id = yield* insertCompetition(clanId);
       yield* insertMember("Alice", { clanName: null });
       yield* insertMember("Bob", { clanName: "Other" });
@@ -240,7 +239,7 @@ describe("a ranking", () => {
 
   it.effect("gives no hint of who is banned or doesn't share their clan", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const names = ["Alice", "Shy", "Banned", "Mixed_up-name", "Old name"];
       yield* insertMember("Alice");
       yield* insertMember("Shy", { clanName: null });
@@ -281,7 +280,7 @@ describe("a ranking", () => {
 
   it.effect("has only profiles that say so for a clan without a list", () =>
     Effect.gen(function* () {
-      const clanId = yield* claimClan();
+      const clanId = yield* insertClan();
       const id = yield* insertCompetition(clanId);
       yield* insertMember("Alice");
       yield* insertMember("Shy", { clanName: null });
@@ -294,7 +293,7 @@ describe("a ranking", () => {
 
   it.effect("has nobody before the start", () =>
     Effect.gen(function* () {
-      const id = yield* insertCompetition(yield* claimClan(), { starts: 1 });
+      const id = yield* insertCompetition(yield* insertClan(), { starts: 1 });
       assert.deepStrictEqual(yield* rankingOf(id), []);
     }).pipe(Effect.provide(TestLayer)),
   );

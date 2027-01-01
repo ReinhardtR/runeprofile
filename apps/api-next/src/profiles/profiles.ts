@@ -141,7 +141,7 @@ export class Profiles extends Context.Service<
           username,
           accountType: account.accountType.name,
           clanName,
-          canCustomizeClan: !!clanName && (isOwner || account.isClanEditor),
+          canCustomizeClan: !!clanName && (isOwner || account.isClanStaff),
           createdAt,
           updatedAt,
         };

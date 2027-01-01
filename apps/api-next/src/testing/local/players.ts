@@ -18,6 +18,7 @@ import { SKILLS } from "@runeprofile/runescape/skills";
 import { getLevelFromXP } from "@runeprofile/runescape/xp";
 
 import { Activities } from "../../activities/activities.ts";
+import { ClanSyncs } from "../../clans/clan-syncs.ts";
 import { reportOf } from "../../syncs/report.ts";
 import { Syncs } from "../../syncs/syncs.ts";
 import { asRequest } from "../request.ts";
@@ -271,6 +272,63 @@ const standingStill = (at: number, clock: Clock.Clock): Clock.Clock => ({
   sleep: (duration) => clock.sleep(duration),
 });
 
+/** Members who never made a profile. */
+const NEWCOMERS = CLANS.slice(0, 40).map((name) => name.slice(3));
+
+/** One of staff that changes a little, and one that waits for a yes. */
+const sendClanLists = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const clanSyncs = yield* ClanSyncs;
+  const owner = AccountId.make(idOf("Example"));
+  const members = PLAYERS.flatMap(({ username, clan }) =>
+    clan ? [{ name: username, rank: clan.rank, joinedOn: null }] : [],
+  );
+  const newcomers = NEWCOMERS.map((name, index) => ({
+    name,
+    rank: index < 6 ? 50 : 10,
+    joinedOn: null,
+  }));
+  const titles = Object.fromEntries(
+    PLAYERS.flatMap(({ clan }) =>
+      clan ? [[clan.rank, { icon: clan.rank % 60, title: clan.title }]] : [],
+    ),
+  );
+  const send = (changed: { readonly [name: string]: number | null }) =>
+    clanSyncs.send(owner, {
+      clanName: CLAN,
+      members: [...members, ...newcomers].flatMap((member) => {
+        const { [member.name]: rank = member.rank } = changed;
+        return rank === null ? [] : [{ ...member, rank }];
+      }),
+      titles,
+      isAutomatic: false,
+    });
+
+  yield* send({});
+  const { waiting } = yield* clanSyncs.overview(owner);
+  if (waiting) yield* clanSyncs.confirm(owner, waiting.id);
+  yield* send({ "Ex Casual": 50, "Ex Maxed": 100 });
+  // As if it would remove too many to do by itself.
+  yield* sql`
+    insert into clan_syncs
+      (clan_id, status, changes, members, titles, started_by, taken_at)
+    select clan_id, 'waiting', '[]', (
+      select jsonb_agg(
+        case when member->>'name' = 'Ex Casual'
+          then member || '{"rank": 10}' else member
+        end
+      )
+      from jsonb_array_elements(members) as member
+      where member->>'name' not in ('Ex Ultimate', ${WIDE_NAME})
+    ), titles, sent_by, now()
+    from clan_rosters
+  `;
+  yield* sql`
+    insert into clan_staff (account_id, clan_id)
+    select ${idOf("Ex Iron")}, clan_id from clan_rosters
+  `;
+});
+
 const DAY = 86_400_000;
 const DROPS = [20997, 22486, 13576];
 
@@ -334,9 +392,15 @@ export const makeUpPlayers = Effect.gen(function* () {
   `;
   const links = { discord: "https://discord.gg/example" };
   yield* sql`
-    insert into clan_pages (account_id, clan_name, status, links)
-    values (${example}, ${CLAN}, 'approved', ${JSON.stringify(links)})
+    with clan as (
+      insert into clans (name, owner_id, claimed_at)
+      values (${CLAN}, ${example}, now())
+      returning id
+    )
+    insert into clan_looks (clan_id, sponsor_id, status, links)
+    select id, ${example}, 'approved', ${JSON.stringify(links)} from clan
   `;
+  yield* sendClanLists;
   // Only names, for the list of clans. Nobody looks at these players.
   yield* sql`
     insert into accounts (
@@ -357,16 +421,20 @@ export const makeUpPlayers = Effect.gen(function* () {
     ), supporting as (
       insert into supporters (account_id, patreon_tier, has_free_clan_perks)
       select id, 'clan', true from owners
+    ), claimed as (
+      insert into clans (name, owner_id, claimed_at)
+      select clan_name, id, now() from owners
+      returning id, owner_id
     )
-    insert into clan_pages (account_id, clan_name, status)
-    select id, clan_name, 'approved' from owners
+    insert into clan_looks (clan_id, sponsor_id, status)
+    select id, owner_id, 'approved' from claimed
   `;
   yield* makeUpCompetitions({
     name: CLAN,
-    ownerId: example,
     members: PLAYERS.flatMap(({ username, clan }) =>
       clan ? [{ id: idOf(username), username }] : [],
     ),
+    withoutProfile: NEWCOMERS,
   });
   // The numbers on the front page are estimates of Postgres.
   yield* sql`analyze`;

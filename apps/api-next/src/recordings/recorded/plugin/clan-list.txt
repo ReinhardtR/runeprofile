@@ -1,0 +1,271 @@
+POST /clans/sync
+200
+content-type: application/json
+vary: Origin
+
+{
+  "leavers": 0
+  "notOnRuneProfile": 1
+  "rankChanges": 1
+  "result": "waiting"
+  "url": "https://runeprofile.com/customize/clan#<token 1>"
+}
+
++ clan_syncs 1 {"applied_at": null, "changes": [], "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": [{"joinedOn": null, "name": "Alice", "rank": 126}, {"joinedOn": null, "name": "Bob", "rank": 5}, {"joinedOn": null, "name": "Newcomer", "rank": 1}], "started_by": "<id of alice>", "status": "waiting", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}, "undone_at": null}
++ profile_tokens <token 2> {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "expires_at": "2026-01-15T12:00:00", "kind": "link"}
+- profile_tokens <token 3>
+
+rate limit plugin for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+GET /customize/clan/syncs
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "history": []
+  "waiting": {
+    "by": "Alice"
+    "id": 1
+    "leavers": []
+    "listed": 3
+    "notOnRuneProfile": 1
+    "rankChanges": [
+      {
+        "after": {"icon": 50, "rank": 5, "title": "Captain"}
+        "before": {"icon": 1, "rank": 10, "title": "Member"}
+        "username": "Bob"
+      }
+    ]
+    "renamed": []
+    "takenAt": "2026-01-15T12:00:00Z"
+  }
+}
+
+--------------------------------------------------------------------------------
+
+POST /customize/clan/syncs/confirm
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "history": [
+    {
+      "by": "Alice"
+      "id": 2
+      "leavers": []
+      "rankChanges": [
+        {
+          "after": {"icon": 50, "rank": 5, "title": "Captain"}
+          "before": {"icon": 1, "rank": 10, "title": "Member"}
+          "username": "Bob"
+        }
+      ]
+      "status": "applied"
+      "takenAt": "2026-01-15T12:00:00Z"
+      "undoneAt": null
+    }
+  ]
+  "waiting": null
+}
+
+~ accounts <id of bob> clan_icon: 1 -> 50
+~ accounts <id of bob> clan_rank: 10 -> 5
+~ accounts <id of bob> clan_title: "Member" -> "Captain"
++ clan_rosters 1 {"members": [{"joinedOn": null, "name": "Alice", "rank": 126}, {"joinedOn": null, "name": "Bob", "rank": 5}, {"joinedOn": null, "name": "Newcomer", "rank": 1}], "sent_by": "<id of alice>", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}}
+- clan_syncs 1
++ clan_syncs 2 {"applied_at": "2026-01-15T12:00:00", "changes": [{"accountId": "<id of bob>", "after": {"clanName": "The Pax", "icon": 50, "rank": 5, "title": "Captain"}, "before": {"clanName": "The Pax", "icon": 1, "rank": 10, "title": "Member"}, "syncedAt": "2026-01-14 12:00:00"}], "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": null, "started_by": "<id of alice>", "status": "applied", "taken_at": "2026-01-15T12:00:00", "titles": null, "undone_at": null}
+
+rate limit customize for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+POST /clans/sync
+200
+content-type: application/json
+vary: Origin
+
+{"leavers": 1, "notOnRuneProfile": 0, "rankChanges": 0, "result": "applied"}
+
+~ accounts <id of bob> clan_icon: 50 -> null
+~ accounts <id of bob> clan_name: "The Pax" -> null
+~ accounts <id of bob> clan_rank: 5 -> null
+~ accounts <id of bob> clan_title: "Captain" -> null
+~ clan_rosters 1 members: [
+  {"joinedOn": null, "name": "Alice", "rank": 126}
+  {"joinedOn": null, "name": "Bob", "rank": 5}
+  {"joinedOn": null, "name": "Newcomer", "rank": 1}
+] -> [{"joinedOn": null, "name": "Alice", "rank": 126}]
+~ clan_rosters 1 taken_at: "2026-01-15T12:00:00" -> "2026-01-15T12:00:00"
++ clan_syncs 3 {"applied_at": "2026-01-15T12:00:00", "changes": [{"accountId": "<id of bob>", "after": null, "before": {"clanName": "The Pax", "icon": 50, "rank": 5, "title": "Captain"}, "syncedAt": "2026-01-14 12:00:00"}], "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": null, "started_by": "<id of alice>", "status": "applied", "taken_at": "2026-01-15T12:00:00", "titles": null, "undone_at": null}
+
+rate limit plugin for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+POST /customize/clan/syncs/undo
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "history": [
+    {
+      "by": "Alice"
+      "id": 3
+      "leavers": [{"before": {"icon": 50, "rank": 5, "title": "Captain"}, "username": "Bob"}]
+      "rankChanges": []
+      "status": "undone"
+      "takenAt": "2026-01-15T12:00:00Z"
+      "undoneAt": "2026-01-15T12:00:00Z"
+    }
+    {
+      "by": "Alice"
+      "id": 2
+      "leavers": []
+      "rankChanges": [
+        {
+          "after": {"icon": 50, "rank": 5, "title": "Captain"}
+          "before": {"icon": 1, "rank": 10, "title": "Member"}
+          "username": "Bob"
+        }
+      ]
+      "status": "applied"
+      "takenAt": "2026-01-15T12:00:00Z"
+      "undoneAt": null
+    }
+  ]
+  "waiting": null
+}
+
+~ accounts <id of bob> clan_icon: null -> 50
+~ accounts <id of bob> clan_name: null -> "The Pax"
+~ accounts <id of bob> clan_rank: null -> 5
+~ accounts <id of bob> clan_title: null -> "Captain"
+- clan_rosters 1
+~ clan_syncs 3 status: "applied" -> "undone"
+~ clan_syncs 3 undone_at: null -> "2026-01-15T12:00:00"
+
+rate limit customize for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+GET /customize/clan/syncs
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "history": [
+    {
+      "by": "Alice"
+      "id": 3
+      "leavers": [{"before": {"icon": 50, "rank": 5, "title": "Captain"}, "username": "Bob"}]
+      "rankChanges": []
+      "status": "undone"
+      "takenAt": "2026-01-15T12:00:00Z"
+      "undoneAt": "2026-01-15T12:00:00Z"
+    }
+    {
+      "by": "Alice"
+      "id": 2
+      "leavers": []
+      "rankChanges": [
+        {
+          "after": {"icon": 50, "rank": 5, "title": "Captain"}
+          "before": {"icon": 1, "rank": 10, "title": "Member"}
+          "username": "Bob"
+        }
+      ]
+      "status": "applied"
+      "takenAt": "2026-01-15T12:00:00Z"
+      "undoneAt": null
+    }
+  ]
+  "waiting": null
+}
+
+--------------------------------------------------------------------------------
+
+POST /clans/sync
+200
+content-type: application/json
+vary: Origin
+
+{
+  "leavers": 1
+  "notOnRuneProfile": 0
+  "rankChanges": 0
+  "result": "waiting"
+  "url": "https://runeprofile.com/customize/clan#<token 4>"
+}
+
++ clan_syncs 4 {"applied_at": null, "changes": [], "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": [{"joinedOn": null, "name": "Alice", "rank": 126}], "started_by": "<id of alice>", "status": "waiting", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}, "undone_at": null}
+- profile_tokens <token 2>
++ profile_tokens <token 5> {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "expires_at": "2026-01-15T12:00:00", "kind": "link"}
+
+rate limit plugin for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+POST /customize/clan/syncs/dismiss
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "history": [
+    {
+      "by": "Alice"
+      "id": 4
+      "leavers": []
+      "rankChanges": []
+      "status": "dismissed"
+      "takenAt": "2026-01-15T12:00:00Z"
+      "undoneAt": null
+    }
+    {
+      "by": "Alice"
+      "id": 3
+      "leavers": [{"before": {"icon": 50, "rank": 5, "title": "Captain"}, "username": "Bob"}]
+      "rankChanges": []
+      "status": "undone"
+      "takenAt": "2026-01-15T12:00:00Z"
+      "undoneAt": "2026-01-15T12:00:00Z"
+    }
+    {
+      "by": "Alice"
+      "id": 2
+      "leavers": []
+      "rankChanges": [
+        {
+          "after": {"icon": 50, "rank": 5, "title": "Captain"}
+          "before": {"icon": 1, "rank": 10, "title": "Member"}
+          "username": "Bob"
+        }
+      ]
+      "status": "applied"
+      "takenAt": "2026-01-15T12:00:00Z"
+      "undoneAt": null
+    }
+  ]
+  "waiting": null
+}
+
+~ clan_syncs 4 status: "waiting" -> "dismissed"
+~ clan_syncs 4 titles: {
+  "1": {"icon": 1, "title": "Member"}
+  "5": {"icon": 50, "title": "Captain"}
+  "126": {"icon": 126, "title": "Owner"}
+} -> null
+~ clan_syncs 4 members: [{"joinedOn": null, "name": "Alice", "rank": 126}] -> null
+
+rate limit customize for 192.0.2.1

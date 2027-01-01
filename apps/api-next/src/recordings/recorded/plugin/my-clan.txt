@@ -1,0 +1,19 @@
+POST /clans/mine
+200
+content-type: application/json
+vary: Origin
+
+{"clan": {"name": "The Pax", "role": "owner"}, "lastSyncAt": null, "syncTimes": []}
+
+rate limit plugin for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+POST /clans/mine
+200
+content-type: application/json
+vary: Origin
+
+{"clan": null, "lastSyncAt": null, "syncTimes": []}
+
+rate limit plugin for 192.0.2.1

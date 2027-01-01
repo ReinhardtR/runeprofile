@@ -69,7 +69,7 @@ export default Effect.gen(function* () {
     )
   `;
 
-  // The last list that the game gave of a clan. It has names without a profile.
+  // The last list of the game that was applied. It has names without a profile.
   yield* sql`
     CREATE TABLE clan_rosters (
       clan_id integer PRIMARY KEY NOT NULL REFERENCES clans(id) ON DELETE cascade,
@@ -79,13 +79,16 @@ export default Effect.gen(function* () {
       taken_at timestamp NOT NULL
     )
   `;
-  // What a list changed, or would. Old values are kept to undo it.
+  // What a list changed, or would. Old values are kept to undo it, and the list
+  // itself for as long as it waits.
   yield* sql`
     CREATE TABLE clan_syncs (
       id integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
       clan_id integer NOT NULL REFERENCES clans(id) ON DELETE cascade,
       status text NOT NULL,
       changes jsonb NOT NULL,
+      members jsonb,
+      titles jsonb,
       started_by text REFERENCES accounts(id) ON DELETE set null,
       taken_at timestamp NOT NULL,
       applied_at timestamp,
@@ -141,6 +144,7 @@ export default Effect.gen(function* () {
     join clans on lower(clans.name) = lower(clan_pages.clan_name)
     join accounts on accounts.id = clan_pages.account_id
     left join supporters on supporters.account_id = clan_pages.account_id
+    where clan_pages.status <> 'replaced'
     order by
       clans.id,
       clan_pages.status <> 'blocked' desc,

@@ -201,12 +201,8 @@
           "name": "achievement_diary_tiers_account_id_accounts_id_fk",
           "tableFrom": "achievement_diary_tiers",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -214,11 +210,7 @@
       "compositePrimaryKeys": {
         "achievement_diary_tiers_account_id_area_id_tier_pk": {
           "name": "achievement_diary_tiers_account_id_area_id_tier_pk",
-          "columns": [
-            "account_id",
-            "area_id",
-            "tier"
-          ]
+          "columns": ["account_id", "area_id", "tier"]
         }
       },
       "uniqueConstraints": {},
@@ -332,12 +324,8 @@
           "name": "activities_account_id_accounts_id_fk",
           "tableFrom": "activities",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -393,12 +381,8 @@
           "name": "combat_achievement_tiers_account_id_accounts_id_fk",
           "tableFrom": "combat_achievement_tiers",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -406,10 +390,7 @@
       "compositePrimaryKeys": {
         "combat_achievement_tiers_account_id_id_pk": {
           "name": "combat_achievement_tiers_account_id_id_pk",
-          "columns": [
-            "account_id",
-            "id"
-          ]
+          "columns": ["account_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -484,12 +465,8 @@
           "name": "discord_users_account_id_accounts_id_fk",
           "tableFrom": "discord_users",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -660,12 +637,8 @@
           "name": "items_account_id_accounts_id_fk",
           "tableFrom": "items",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -673,10 +646,7 @@
       "compositePrimaryKeys": {
         "items_account_id_id_pk": {
           "name": "items_account_id_id_pk",
-          "columns": [
-            "account_id",
-            "id"
-          ]
+          "columns": ["account_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -729,12 +699,8 @@
           "name": "quests_account_id_accounts_id_fk",
           "tableFrom": "quests",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -742,10 +708,7 @@
       "compositePrimaryKeys": {
         "quests_account_id_id_pk": {
           "name": "quests_account_id_id_pk",
-          "columns": [
-            "account_id",
-            "id"
-          ]
+          "columns": ["account_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -798,12 +761,8 @@
           "name": "skills_account_id_accounts_id_fk",
           "tableFrom": "skills",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -811,10 +770,7 @@
       "compositePrimaryKeys": {
         "skills_account_id_name_pk": {
           "name": "skills_account_id_name_pk",
-          "columns": [
-            "account_id",
-            "name"
-          ]
+          "columns": ["account_id", "name"]
         }
       },
       "uniqueConstraints": {},

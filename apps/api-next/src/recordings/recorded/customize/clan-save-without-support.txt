@@ -4,6 +4,9 @@ cache-control: no-store
 content-type: application/json
 vary: Origin
 
-{"code": "ClanSupportRequired", "message": "Only clan supporters can change their clan's page."}
+{
+  "code": "NotClanEditor"
+  "message": "Only the owner who claimed a clan and their staff can change its page."
+}
 
 rate limit customize for 192.0.2.1

@@ -2,11 +2,13 @@ import { Effect, Option } from "effect";
 
 import { nameKey, spellingsOf } from "@runeprofile/domain/clan-roster";
 
+import * as ClanRostersSql from "../clans/clan-rosters-sql.ts";
 import * as CompetitionPlayersSql from "./competition-players-sql.ts";
 import type { CompetitionPlayer } from "./competition-players-sql.ts";
 
 export const make = Effect.gen(function* () {
   const queries = yield* CompetitionPlayersSql.make;
+  const rosters = yield* ClanRostersSql.make;
 
   /**
    * The ones of these names that aren't free: someone with a profile has it or
@@ -14,7 +16,7 @@ export const make = Effect.gen(function* () {
    */
   const takenAmong = Effect.fnUntraced(function* (keys: ReadonlyArray<string>) {
     if (keys.length === 0) return new Set<string>();
-    const taken = yield* queries.findTakenNames(keys.flatMap(spellingsOf));
+    const taken = yield* rosters.findTakenNames(keys.flatMap(spellingsOf));
     return new Set(taken.map(({ name }) => nameKey(name)));
   });
 

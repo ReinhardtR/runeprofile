@@ -23,6 +23,7 @@ import { Kv } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import * as PlayersSql from "../players/players-sql.ts";
 import * as SupportersSql from "../supporters/supporters-sql.ts";
+import { ClanAccess } from "./clan-access.ts";
 import {
   clanImageKey,
   isValidClanImage,
@@ -30,6 +31,7 @@ import {
 } from "./clan-images.ts";
 import * as ClanPagesSql from "./clan-pages-sql.ts";
 
+type Customization = Omit<ClanCustomization, "management">;
 type Image = { readonly bytes: Uint8Array };
 
 export interface ClanPageChanges {
@@ -43,30 +45,14 @@ export interface ClanPageChanges {
 
 const EXTENSIONS = { logo: "png", banner: "jpg" };
 
-const isSameClan = (a: string, b: string) =>
-  a.toLowerCase() === b.toLowerCase();
-
-/** Null when they have to send it in, also because another page replaced it. */
-const statusOf = ({
-  page,
-  clanName,
-}: ClanPagesSql.Editor): ClanCustomization["status"] => {
-  if (page === null || page.status === "replaced") return null;
-  // For another clan it has to be sent in again.
-  const counts =
-    page.status === "blocked" ||
-    (clanName !== null && isSameClan(page.clanName, clanName));
-  return counts ? page.status : null;
-};
-
-/** What a clan supporter puts on the page of their clan. */
+/** The page of a clan, which its owner and staff look after together. */
 export class ClanPages extends Context.Service<
   ClanPages,
   {
     /** What they see about it themselves. */
     readonly customization: (
       id: AccountId,
-    ) => Effect.Effect<ClanCustomization, AccountNotFound>;
+    ) => Effect.Effect<Customization, AccountNotFound>;
     /**
      * The first time for a clan we have to approve it. After that, changes show
      * right away.
@@ -92,37 +78,31 @@ export class ClanPages extends Context.Service<
     Effect.gen(function* () {
       const transaction = yield* Transactions.make;
       const queries = yield* ClanPagesSql.make;
+      const access = yield* ClanAccess;
       const supportersQueries = yield* SupportersSql.make;
       const playersQueries = yield* PlayersSql.make;
       const bucket = yield* Bucket;
       const ownerNews = yield* OwnerNews;
       const kv = yield* Kv;
 
-      /** Has the clan. A page can wait for one after another. */
-      const toldKey = (id: AccountId) => `clan-page-told:${id}`;
+      const toldKey = (clanId: number) => `clan-page-told:clan ${clanId}`;
 
-      /** Says whether we heard it. */
+      /** When our Discord is down we hear it later. */
       const tell = Effect.fnUntraced(function* ({
-        accountId,
+        clanId,
         clanName,
         username,
       }: ClanPagesSql.WaitingPage) {
-        const isHeard = yield* ownerNews.clanReview(clanName, username);
-        if (isHeard) {
-          yield* kv.mark(toldKey(accountId), clanName.toLowerCase(), {
-            expiresIn: "90 days",
-          });
+        if (yield* ownerNews.clanReview(clanName, username)) {
+          yield* kv.mark(toldKey(clanId), "yes", { expiresIn: "90 days" });
         }
-        return isHeard;
       });
 
       const tellOnce = Effect.fnUntraced(function* (
         page: ClanPagesSql.WaitingPage,
       ) {
-        const told = yield* kv.getText(toldKey(page.accountId));
-        if (!Option.contains(told, page.clanName.toLowerCase())) {
-          yield* tell(page);
-        }
+        const told = yield* kv.getText(toldKey(page.clanId));
+        if (Option.isNone(told)) yield* tell(page);
       });
 
       const tellOfWaiting = Effect.gen(function* () {
@@ -151,18 +131,20 @@ export class ClanPages extends Context.Service<
         id: AccountId,
       ) {
         const editor = yield* findEditor(id);
-        const { username, clanName, page, patreon } = editor;
+        const { username, clanName, role, sharedBy, page, patreon } = editor;
         return {
           username,
           clan:
             clanName === null
               ? null
-              : { name: clanName, canEdit: editor.canEdit },
-          hasClanPerks: editor.paidBy !== null || editor.hasFreePerks,
-          isCovered: editor.isCovered,
+              : { name: clanName, canEdit: role !== null },
+          hasClanPerks:
+            sharedBy !== null || editor.paidBy !== null || editor.hasFreePerks,
+          isCovered: page?.isCovered ?? true,
+          sharedBy,
           elsewhere: editor.elsewhere,
           patreon,
-          status: statusOf(editor),
+          status: page?.status ?? null,
           page: {
             logo: page?.logo ?? null,
             banner: page?.banner ?? null,
@@ -177,16 +159,16 @@ export class ClanPages extends Context.Service<
         { moves }: ClanPageChanges,
       ) {
         const editor = yield* findEditor(id);
-        const { clanName, canEdit, paidBy, page } = editor;
-        if (paidBy === null && !editor.hasFreePerks) {
+        const { role, sharedBy, paidBy, page } = editor;
+        if (role === null) return yield* new NotClanEditor();
+        if (page?.status === "blocked") return yield* new ClanPageBlocked();
+        if (sharedBy === null && paidBy === null && !editor.hasFreePerks) {
           return yield* new ClanSupportRequired();
         }
-        if (clanName === null || !canEdit) return yield* new NotClanEditor();
-        if (page?.status === "blocked") return yield* new ClanPageBlocked();
         if (editor.elsewhere !== null && !moves) {
           return yield* new ClanPageElsewhere();
         }
-        return { ...editor, clanName };
+        return editor;
       });
 
       const toUpload = Effect.fnUntraced(function* (
@@ -203,7 +185,7 @@ export class ClanPages extends Context.Service<
         accountId: AccountId,
         changes: ClanPageChanges,
       ) {
-        const { paidBy } = yield* checkEditor(accountId, changes);
+        yield* checkEditor(accountId, changes);
         const logo = changes.logo && (yield* toUpload("logo", changes.logo));
         const banner =
           changes.banner && (yield* toUpload("banner", changes.banner));
@@ -223,6 +205,10 @@ export class ClanPages extends Context.Service<
           Effect.andThen(
             transaction(
               Effect.gen(function* () {
+                const mandate = yield* access.lock(accountId);
+                if (Option.isNone(mandate)) return yield* new NotClanEditor();
+                const { clanId, clanName } = mandate.value;
+                const { paidBy } = yield* findEditor(accountId);
                 if (paidBy !== null) {
                   yield* supportersQueries.lockPatreon(paidBy);
                 }
@@ -230,18 +216,22 @@ export class ClanPages extends Context.Service<
                 yield* playersQueries.lock(accountId);
                 const editor = yield* checkEditor(accountId, changes);
                 if (editor.paidBy !== null) {
-                  yield* supportersQueries.coverClanPage({
-                    accountId,
-                    userId: editor.paidBy,
+                  yield* queries.releaseOthers({
+                    clanId,
+                    patreonUserId: editor.paidBy,
                   });
                 }
                 const saved = yield* queries.save({
-                  accountId,
-                  change: { ...change, clanName: editor.clanName },
+                  clanId,
+                  change,
+                  payer:
+                    editor.sharedBy === null
+                      ? { sponsorId: accountId, patreonUserId: editor.paidBy }
+                      : null,
                 });
                 // Blocked at this very moment.
                 if (Option.isNone(saved)) return yield* new ClanPageBlocked();
-                return editor;
+                return { ...editor, clanId, clanName };
               }),
             ),
           ),
@@ -258,16 +248,8 @@ export class ClanPages extends Context.Service<
           ]),
         );
         // Not for each change that they make while it waits.
-        if (statusOf(before) === null) {
-          yield* runInBackground(
-            "Telling of a clan page",
-            Effect.gen(function* () {
-              if (yield* tell({ ...before, accountId })) return;
-              // From when they had a page for this clan before. Only now, as KV
-              // takes one write a second for a key.
-              yield* kv.remove(toldKey(accountId));
-            }),
-          );
+        if (before.page === null) {
+          yield* runInBackground("Telling of a clan page", tell(before));
         }
       });
 

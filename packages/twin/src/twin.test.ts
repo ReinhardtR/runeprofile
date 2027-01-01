@@ -95,8 +95,7 @@ const PLANTED = {
   "a key that stays": /^kv\.seconds: 3600 -> null/,
   "a missing delete": /^kv: missing "old:Alice"/,
   "another file": /^file\.bytes: /,
-  "another file type":
-    /^file\.metadata\.http\.contentType: "a\/b" -> "a\/c"/,
+  "another file type": /^file\.metadata\.http\.contentType: "a\/b" -> "a\/c"/,
   "a double message": /^call: 2 -> 3 items/,
   "a missing message": /^call: 2 -> 1 items/,
   "messages in another order": /^call\[\]\.body\.content: /,

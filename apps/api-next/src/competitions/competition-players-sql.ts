@@ -91,26 +91,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /**
-   * The names among these that someone with a profile has or waits for, or that
-   * we banned.
-   */
-  const findTakenNames = flow(
-    SqlSchema.findAll({
-      Request: Names,
-      Result: Schema.Struct({ name: Schema.String }),
-      execute: (names) => sql`
-        select username as name from accounts
-        where lower(username) = any(${names}::text[])
-        union all
-        select pending_username from accounts
-        where lower(pending_username) = any(${names}::text[])
-        union all
-        select username from bans where lower(username) = any(${names}::text[])
-      `,
-    }),
-    Effect.orDie,
-  );
-
-  return { findAll, findRoster, findTakenNames };
+  return { findAll, findRoster };
 });

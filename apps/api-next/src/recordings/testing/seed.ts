@@ -76,7 +76,6 @@ export const seed = Effect.gen(function* () {
       cosmetics: { nameEffect: "ember", backdrop: "arcane-circle" },
       patreonUserId: "patron-1",
       patreonTier: "clan",
-      hasPatreonClanPage: true,
     },
     {
       ...times(5),
@@ -86,10 +85,17 @@ export const seed = Effect.gen(function* () {
       patreonTier: "clan",
     },
   ]);
-  yield* insert("clan_pages", {
+  yield* insert("clans", {
+    name: "The Pax",
+    ownerId: ID.alice,
+    claimedAt: ago(5),
+    createdAt: ago(5),
+  });
+  yield* insert("clan_looks", {
     ...times(5),
-    accountId: ID.alice,
-    clanName: "The Pax",
+    clanId: 1,
+    sponsorId: ID.alice,
+    patreonUserId: "patron-1",
     status: "approved",
     logo: LOGO,
     banner: BANNER,

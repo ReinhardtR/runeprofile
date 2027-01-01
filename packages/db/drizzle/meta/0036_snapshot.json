@@ -283,12 +283,8 @@
           "name": "achievement_diary_tiers_account_id_accounts_id_fk",
           "tableFrom": "achievement_diary_tiers",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -296,11 +292,7 @@
       "compositePrimaryKeys": {
         "achievement_diary_tiers_account_id_area_id_tier_pk": {
           "name": "achievement_diary_tiers_account_id_area_id_tier_pk",
-          "columns": [
-            "account_id",
-            "area_id",
-            "tier"
-          ]
+          "columns": ["account_id", "area_id", "tier"]
         }
       },
       "uniqueConstraints": {},
@@ -405,12 +397,8 @@
           "name": "activities_account_id_accounts_id_fk",
           "tableFrom": "activities",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -582,12 +570,8 @@
           "name": "boss_records_account_id_accounts_id_fk",
           "tableFrom": "boss_records",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -695,12 +679,8 @@
           "name": "clan_activities_activity_id_activities_id_fk",
           "tableFrom": "clan_activities",
           "tableTo": "activities",
-          "columnsFrom": [
-            "activity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["activity_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -791,12 +771,8 @@
           "name": "clan_pages_account_id_accounts_id_fk",
           "tableFrom": "clan_pages",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -856,12 +832,8 @@
           "name": "clan_reports_account_id_accounts_id_fk",
           "tableFrom": "clan_reports",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -869,10 +841,7 @@
       "compositePrimaryKeys": {
         "clan_reports_account_id_clan_name_pk": {
           "name": "clan_reports_account_id_clan_name_pk",
-          "columns": [
-            "account_id",
-            "clan_name"
-          ]
+          "columns": ["account_id", "clan_name"]
         }
       },
       "uniqueConstraints": {},
@@ -909,12 +878,8 @@
           "name": "combat_achievement_tiers_account_id_accounts_id_fk",
           "tableFrom": "combat_achievement_tiers",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -922,10 +887,7 @@
       "compositePrimaryKeys": {
         "combat_achievement_tiers_account_id_id_pk": {
           "name": "combat_achievement_tiers_account_id_id_pk",
-          "columns": [
-            "account_id",
-            "id"
-          ]
+          "columns": ["account_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -956,12 +918,8 @@
           "name": "combat_achievement_varps_account_id_accounts_id_fk",
           "tableFrom": "combat_achievement_varps",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1078,12 +1036,8 @@
           "name": "discord_users_account_id_accounts_id_fk",
           "tableFrom": "discord_users",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1286,12 +1240,8 @@
           "name": "hiscore_checks_account_id_accounts_id_fk",
           "tableFrom": "hiscore_checks",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1354,12 +1304,8 @@
           "name": "items_account_id_accounts_id_fk",
           "tableFrom": "items",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1367,10 +1313,7 @@
       "compositePrimaryKeys": {
         "items_account_id_id_pk": {
           "name": "items_account_id_id_pk",
-          "columns": [
-            "account_id",
-            "id"
-          ]
+          "columns": ["account_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -1414,12 +1357,8 @@
           "name": "name_changes_account_id_accounts_id_fk",
           "tableFrom": "name_changes",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1427,10 +1366,7 @@
       "compositePrimaryKeys": {
         "name_changes_account_id_changed_at_pk": {
           "name": "name_changes_account_id_changed_at_pk",
-          "columns": [
-            "account_id",
-            "changed_at"
-          ]
+          "columns": ["account_id", "changed_at"]
         }
       },
       "uniqueConstraints": {},
@@ -1467,12 +1403,8 @@
           "name": "player_diaries_account_id_accounts_id_fk",
           "tableFrom": "player_diaries",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1524,12 +1456,8 @@
           "name": "player_history_account_id_accounts_id_fk",
           "tableFrom": "player_history",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1537,10 +1465,7 @@
       "compositePrimaryKeys": {
         "player_history_account_id_month_pk": {
           "name": "player_history_account_id_month_pk",
-          "columns": [
-            "account_id",
-            "month"
-          ]
+          "columns": ["account_id", "month"]
         }
       },
       "uniqueConstraints": {},
@@ -1583,12 +1508,8 @@
           "name": "player_items_account_id_accounts_id_fk",
           "tableFrom": "player_items",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1633,12 +1554,8 @@
           "name": "player_quests_account_id_accounts_id_fk",
           "tableFrom": "player_quests",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1672,12 +1589,8 @@
           "name": "player_skills_account_id_accounts_id_fk",
           "tableFrom": "player_skills",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1761,12 +1674,8 @@
           "name": "profile_tokens_account_id_accounts_id_fk",
           "tableFrom": "profile_tokens",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1806,12 +1715,8 @@
           "name": "quests_account_id_accounts_id_fk",
           "tableFrom": "quests",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1819,10 +1724,7 @@
       "compositePrimaryKeys": {
         "quests_account_id_id_pk": {
           "name": "quests_account_id_id_pk",
-          "columns": [
-            "account_id",
-            "id"
-          ]
+          "columns": ["account_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -1925,12 +1827,8 @@
           "name": "skills_account_id_accounts_id_fk",
           "tableFrom": "skills",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1938,10 +1836,7 @@
       "compositePrimaryKeys": {
         "skills_account_id_name_pk": {
           "name": "skills_account_id_name_pk",
-          "columns": [
-            "account_id",
-            "name"
-          ]
+          "columns": ["account_id", "name"]
         }
       },
       "uniqueConstraints": {},
@@ -2059,12 +1954,8 @@
           "name": "supporters_account_id_accounts_id_fk",
           "tableFrom": "supporters",
           "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }

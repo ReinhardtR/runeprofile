@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
 import { AccountId } from "@runeprofile/domain/account";
@@ -21,6 +22,47 @@ export const insertMember = (
     clanTitle: "Member",
     ...columns,
   });
+
+/** Gives a clan someone who claimed it. */
+export const insertClan = Effect.fnUntraced(function* (
+  ownerName: string | null = null,
+  name = "The Pax",
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const ownerId = ownerName && accountIdOf(ownerName);
+  const [clan] = yield* sql<{ readonly id: number }>`
+    insert into clans ${sql.insert({ name, ownerId })}
+    on conflict (lower(name)) do update
+    set owner_id = coalesce(excluded.owner_id, clans.owner_id)
+    returning id
+  `;
+  return clan?.id ?? 0;
+});
+
+export const insertStaff = Effect.fnUntraced(function* (
+  username: string,
+  clanId: number,
+) {
+  yield* insert("clan_staff", { accountId: accountIdOf(username), clanId });
+});
+
+/** Saves the page of a clan, which shows when this player pays for it. */
+export const insertLook = Effect.fnUntraced(function* (
+  sponsorName: string,
+  {
+    clanName = "The Pax",
+    ...columns
+  }: { readonly clanName?: string; readonly [column: string]: unknown } = {},
+) {
+  const clanId = yield* insertClan(null, clanName);
+  yield* insert("clan_looks", {
+    clanId,
+    sponsorId: accountIdOf(sponsorName),
+    status: "approved",
+    ...columns,
+  });
+  return clanId;
+});
 
 /** Saves an activity, in the feed of the clan too. */
 export const insertActivity = Effect.fnUntraced(function* (activity: {
