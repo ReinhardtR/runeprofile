@@ -8,6 +8,7 @@ import heroImage from "#assets/misc/hero-image.avif";
 import type { Html } from "effect/ui/html";
 
 import { HeroLinks } from "./hero-links.ts";
+import { HeroText } from "./hero-text.ts";
 import { Metrics, type MetricsResult } from "./metrics.ts";
 
 const TRACKED = [
@@ -29,9 +30,7 @@ const Title = <M>(h: Html.H<M>) =>
           h.span.class("text-mark").children("RUNE"),
           h.span.class("text-link").children("PROFILE"),
         ),
-      h.p
-        .class("text-base font-medium drop-shadow-solid")
-        .children("Share your Old School RuneScape achievements"),
+      HeroText(h),
       h.div
         .class(
           "mt-1 flex items-center justify-center gap-4 rounded-box bg-background/80 px-5 py-3",
