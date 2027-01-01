@@ -33,7 +33,7 @@ const toFile = Effect.fn("toFile")(function* (icon: Icon, scale: Scale) {
   };
 });
 
-export const zipOf = (
+const zipOf = (
   folder: string,
   files: ReadonlyArray<{ readonly name: string; readonly bytes: Uint8Array }>,
 ) =>

@@ -24,11 +24,6 @@ const dayMonthYear = formatter("en-GB", {
   month: "long",
   year: "numeric",
 });
-const time = formatter("en-US", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
 
 /** Like "2 January 2026". */
 const day = (date: DateTime.Utc) => dayMonthYear(date);
@@ -46,10 +41,6 @@ export const formatDate = formatWith(day);
 
 /** Like "Friday 2 January", in the visitor's time zone. */
 export const formatDay = formatWith(dayOfYear);
-
-export const formatDatetime = formatWith(
-  (date) => `${day(date)}, ${time(date)}`,
-);
 
 /** Counts back within the last week. Before that, the date says more. */
 export const formatRelativeTime = formatWith((date) => {
