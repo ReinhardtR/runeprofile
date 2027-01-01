@@ -2,7 +2,11 @@ import type { Clan } from "@runeprofile/contract/site/clans";
 import type { Group } from "@runeprofile/contract/site/groups";
 import type { Progress } from "@runeprofile/contract/site/profiles";
 
-import { examplePlayer, repeatedActivities } from "./example-activities.ts";
+import {
+  examplePlayer,
+  foundPlayer,
+  repeatedActivities,
+} from "./example-activities.ts";
 import { exampleProfile } from "./example-profile.ts";
 
 const LAST_PAGE = {
@@ -38,6 +42,8 @@ const clan: typeof Clan.Type = {
   ],
 };
 
+const listed = { name: "The Pax", members: 30, active: 12 };
+
 const group: Group = {
   name: "Example",
   members: [
@@ -62,6 +68,18 @@ export const exampleSite = {
   "/profiles/Example": exampleProfile,
   "/profiles/Example/progress": progress,
   "/profiles/Example/activities": { ...LAST_PAGE, activities },
+  "/profiles": [foundPlayer],
+  "/search/clans-and-groups": {
+    clans: [{ ...listed, isSupporter: true, logo: null }],
+    groups: [{ name: "Example", members: 1 }],
+  },
+  "/search/supporting-clans": {
+    clans: [{ ...listed, logo: null, banner: null }],
+  },
+  "/search/clan-list": {
+    clans: [{ ...listed, name: "The Other Pax" }],
+    nextPage: null,
+  },
   "/clans/The%20Pax": clan,
   "/clans/The%20Pax/moments": { moments: [] },
   "/clans/The%20Pax/members": { members: clan.members },

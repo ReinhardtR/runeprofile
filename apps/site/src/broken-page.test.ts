@@ -19,7 +19,6 @@ const gone = vi.hoisted(() => () => {
   throw new Error("Failed to fetch dynamically imported module");
 });
 vi.mock("./info/guide-page.ts", gone);
-vi.mock("./search/search-dialog.ts", gone);
 vi.mock("./scene/group-stage.ts", gone);
 
 vi.mock("./info/aliases-page.ts", () => ({
@@ -44,7 +43,6 @@ const appAt = (url: string) =>
   ).pipe(Layer.provideMerge(TestHost.layer()));
 
 const link = (name: string | RegExp) => HtmlLocator.role("link", { name });
-const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
 
 layer(appAt("/info/guide"))("a page whose code can't be loaded", (it) => {
   it.effect("reloads, and can be tried again", () =>
@@ -81,22 +79,6 @@ layer(appAt("/info/alias"), { buildPerTest: true })(
     );
   },
 );
-
-layer(appAt("/legal/terms"))("a search whose code can't be loaded", (it) => {
-  it.effect("says so once it's opened, and can be closed", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(App, Router.props(AppRoute));
-      yield* play.expect(link("Try again")).toHaveCount(0);
-
-      yield* play.click(button(/Search/));
-      yield* play.expectMount(ReloadForCode());
-      yield* play.expect(link("Try again")).toExist();
-
-      yield* play.click(button("Close"));
-      yield* play.expect(link("Try again")).toHaveCount(0);
-    }),
-  );
-});
 
 layer(appAt("/group/Example"))("a group whose code can't be loaded", (it) => {
   it.effect("says so, next to the names", () =>

@@ -4,12 +4,12 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { listClass } from "@runeprofile/ui/box";
-import { buttonClass } from "@runeprofile/ui/button";
 import { formatDay } from "@runeprofile/ui/dates";
 import { NotLoaded, Nothing } from "@runeprofile/ui/nothing";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { TryAgainButton } from "@runeprofile/ui/try-again";
 
+import { MoreButton } from "../components/more-button.ts";
 import { dayEntries, isShown } from "./day-entries.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
 import { PlayerDay } from "./player-day.ts";
@@ -107,19 +107,7 @@ export const Feed = Html.component({
             ),
           ),
       ),
-      hasMore &&
-        h.button
-          .attr("type", "button")
-          .disabled(loaded.more._tag === "Loading")
-          .on("click", Message.RequestedMore())
-          .class(buttonClass(), "w-full")
-          .children(
-            loaded.more._tag === "Loading"
-              ? "Loading..."
-              : loaded.more._tag === "Failed"
-                ? "Couldn't load more. Try again"
-                : "Show more",
-          ),
+      MoreButton(h, { more: loaded.more, onClick: Message.RequestedMore() }),
     );
   },
 });

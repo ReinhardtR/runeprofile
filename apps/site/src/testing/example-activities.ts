@@ -12,6 +12,13 @@ export const examplePlayer = {
   perks: { badge: "supporter", nameEffect: "blood" },
 } as const;
 
+/** How the search finds them. */
+export const foundPlayer = {
+  ...examplePlayer,
+  clanName: "The Pax",
+  totalLevel: 1500,
+};
+
 /** The same player over and over, for a few days. */
 export const repeatedActivities = (options: {
   readonly days: number;

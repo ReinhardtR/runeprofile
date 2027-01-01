@@ -103,7 +103,9 @@ const Layout = <Scene, Log, Activities>(
           .class("flex flex-col gap-y-8")
           .children(
             h.div
-              .class("h-100 overflow-hidden rounded-box border bg-card")
+              .class(
+                "flex min-h-100 flex-col overflow-hidden rounded-box border bg-card lg:h-100",
+              )
               .children(parts.scene),
             h.div
               .class("flex flex-col gap-8 lg:flex-row")
@@ -183,7 +185,7 @@ export const GroupPage = Html.component({
                 Skeleton(h).class("h-8 w-64 max-w-full"),
                 Skeleton(h).class("mt-1 h-5 w-36"),
               ),
-            scene: Skeleton(h).class("size-full"),
+            scene: Skeleton(h).class("flex-1"),
             log: Skeleton(h).class("h-120"),
             activities: Skeleton(h).class("h-120"),
           }),

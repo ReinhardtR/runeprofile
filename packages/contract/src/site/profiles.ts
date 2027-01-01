@@ -112,6 +112,9 @@ export const ProfileSearchResult = Schema.Struct({
   username: Name,
   accountType: AccountType,
   perks: Schema.NullOr(NamePerks),
+  clanName: Schema.NullOr(Name),
+  /** Null when nothing is saved. */
+  totalLevel: Schema.NullOr(Count),
 });
 export interface ProfileSearchResult extends Schema.Schema.Type<
   typeof ProfileSearchResult

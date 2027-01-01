@@ -13,13 +13,17 @@ export const SupporterName = <M>(
     readonly perks: NamePerks | null;
     readonly badgeSize?: number;
     readonly class?: string;
+    /** For a name that is cut when there is no room for all of it. */
+    readonly title?: string;
     /** Where the same player can be named more than once. */
     readonly key?: string | undefined;
   },
 ) => {
-  const { username, perks, badgeSize = 14, key = username } = options;
+  const { username, perks, badgeSize = 14, title, key = username } = options;
   return [
-    StyledName(h, { username, effect: perks?.nameEffect }).class(options.class),
+    StyledName(h, { username, effect: perks?.nameEffect })
+      .attr("title", title)
+      .class(options.class),
     perks &&
       Badge(h, {
         key: `badge-${key}`,

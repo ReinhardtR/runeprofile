@@ -48,10 +48,24 @@ export interface Figure {
   readonly model: Object3D;
 }
 
+interface StageView {
+  readonly fov: number;
+  readonly distance: number;
+  /** How much of the ground has to fit. Farther away when it doesn't. */
+  readonly minWidth?: number;
+}
+
+/** How wide the view is for each step away. */
+const spread = ({ fov }: StageView, aspect: number) =>
+  2 * Math.tan((fov * Math.PI) / 360) * aspect;
+
+export const distanceFor = (view: StageView, aspect: number) =>
+  Math.max(view.distance, (view.minWidth ?? 0) / spread(view, aspect));
+
 /** Characters on a canvas, drawn when asked to or all the time. */
 export const createStage = (
   canvas: HTMLCanvasElement,
-  view: { readonly fov: number; readonly distance: number },
+  view: StageView,
   update: (time: number) => void = () => undefined,
 ) => {
   const renderer = createRenderer(canvas);
@@ -119,12 +133,12 @@ export const createStage = (
     },
     /** How much of the ground fits, in the units of the scene. */
     get width() {
-      const height = 2 * Math.tan((view.fov * Math.PI) / 360) * view.distance;
-      return height * camera.aspect;
+      return spread(view, camera.aspect) * camera.position.z;
     },
     resize(width: number, height: number) {
       if (!width || !height) return;
       camera.aspect = width / height;
+      camera.position.z = distanceFor(view, camera.aspect);
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
       draw();

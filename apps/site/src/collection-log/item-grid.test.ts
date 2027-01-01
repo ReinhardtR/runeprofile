@@ -3,8 +3,11 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schedule, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { BrowserHost, Html, HtmlServer } from "effect/ui/html";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
 import { vi } from "vitest";
 
+import { TAP } from "../testing/tap.ts";
 import { ItemGrid } from "./item-grid.ts";
 import { findPage, ownedItems } from "./owned-items.ts";
 
@@ -91,3 +94,22 @@ describe("the tooltip of an item", () => {
     }),
   );
 });
+
+it.effect("a finger gets the tooltip, with a link to the wiki", () =>
+  Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(Grid, { quantity: 1 });
+    const wiki = HtmlLocator.role("link", { name: "Open on the wiki" });
+    yield* play.expect(wiki).toBeAbsent();
+    yield* play.fire(
+      HtmlLocator.role("link", { name: "Abyssal orphan" }),
+      "click",
+      TAP,
+    );
+    yield* play
+      .expect(wiki)
+      .toHaveAttribute(
+        "href",
+        "https://oldschool.runescape.wiki/w/Abyssal_orphan",
+      );
+  }).pipe(Effect.provide(TestHost.layer())),
+);

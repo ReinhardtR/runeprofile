@@ -14,10 +14,6 @@ import { SearchField } from "../components/search-field.ts";
 import { MemberName } from "./member-name.ts";
 import { GetClanMembers } from "./queries.ts";
 
-/** Beside the icons a long name doesn't fit. Under them it is as high as a face. */
-const UNDER_THE_ICONS =
-  "grid! grid-cols-[repeat(4,auto)_1fr] text-game leading-none [&>:first-child]:row-span-2 [&>.truncate]:col-[2/-1] [&>.truncate]:row-start-2";
-
 const Rank = <M>(
   h: Html.H<M>,
   options: { readonly title: string; readonly members: ReadonlyArray<Member> },
@@ -27,8 +23,9 @@ const Rank = <M>(
       .class("w-32 shrink-0 text-xs text-muted-foreground sm:leading-8.5")
       .children(options.title),
     h.ul
+      // As many as fit beside each other with a name of twelve wide letters.
       .class(
-        "grid flex-1 grid-cols-2 gap-x-4 gap-y-2.5 md:grid-cols-4 lg:grid-cols-5",
+        "grid flex-1 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-x-3 gap-y-2.5",
       )
       .children(
         options.members.map((member) =>
@@ -36,7 +33,7 @@ const Rank = <M>(
             .key(member.username)
             .class("flex min-w-0")
             .children(
-              MemberName(h, member, { hasFace: true }).class(UNDER_THE_ICONS),
+              MemberName(h, member, { hasFace: true }).class("text-game"),
             ),
         ),
       ),

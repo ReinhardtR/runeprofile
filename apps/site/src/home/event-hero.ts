@@ -13,6 +13,7 @@ import {
 import { Logo } from "../layout/logo.ts";
 import { Countdown } from "./countdown.ts";
 import { HeroLinks } from "./hero-links.ts";
+import { HeroText } from "./hero-text.ts";
 import { Leaderboards } from "./leaderboards.ts";
 import { Metrics, type MetricsResult } from "./metrics.ts";
 import { VideoBackground } from "./video-background.ts";
@@ -31,10 +32,9 @@ export const EventHero = <M>(
   options: {
     readonly event: FrontpageEvent;
     readonly metrics: MetricsResult;
-    readonly onSearch: M;
   },
 ) => {
-  const { event, metrics, onSearch } = options;
+  const { event, metrics } = options;
   const { launchesAt } = event;
   return h.div.class("flex flex-1 flex-col").children(
     // The art runs from edge to edge, behind everything.
@@ -68,10 +68,13 @@ export const EventHero = <M>(
                     Countdown(h, { props: { to: launchesAt } }),
                 ),
               h.div
-                .class(
-                  "flex w-fit flex-row flex-wrap items-center gap-2 rounded-box bg-background/80 p-4",
-                )
-                .children(HeroLinks(h, { onSearch })),
+                .class("w-fit rounded-box bg-background/80 p-4")
+                .children(
+                  HeroText(h).class("mb-3"),
+                  h.div
+                    .class("flex flex-row flex-wrap items-center gap-2")
+                    .children(HeroLinks(h)),
+                ),
             ),
         ),
       // On a big screen the board fills the height of the hero instead of

@@ -54,6 +54,7 @@ import * as PublicAccess from "./public/access.ts";
 import { DocsPage } from "./public/docs-page.ts";
 import * as PublicErrors from "./public/errors.ts";
 import { PublicApi } from "./public/public-api.ts";
+import { SearchHttp } from "./search/search-http.ts";
 import { Services } from "./services.ts";
 import * as Site from "./site/api.ts";
 import { CustomizeHttp } from "./supporters/customize-http.ts";
@@ -65,6 +66,7 @@ const SiteRoutes = HttpApiBuilder.layer(Site.Api).pipe(
     ClansHttp,
     ClanImagesHttp,
     GroupsHttp,
+    SearchHttp,
     ModelsHttp,
     ModelUploadHttp,
     HiscoresHttp,
@@ -120,6 +122,7 @@ const platform = (env: Env) =>
     Bucket.layer(env.BUCKET),
     RateLimiters.layer({
       search: env.SEARCH_RATE_LIMIT,
+      clanSearch: env.CLAN_SEARCH_RATE_LIMIT,
       customize: env.CUSTOMIZE_RATE_LIMIT,
       plugin: env.PLUGIN_RATE_LIMIT,
       hiscores: env.HISCORES_RATE_LIMIT,

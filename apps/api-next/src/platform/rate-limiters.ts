@@ -3,6 +3,7 @@ import { Headers, type HttpServerRequest } from "effect/http";
 
 type Name =
   | "search"
+  | "clanSearch"
   | "customize"
   | "plugin"
   | "hiscores"

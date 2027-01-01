@@ -1,4 +1,12 @@
-import { Context, DateTime, Effect, Layer, type Option, flow } from "effect";
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Number,
+  type Option,
+  flow,
+} from "effect";
 
 import {
   AccountNotFound,
@@ -12,13 +20,17 @@ import type {
   ProfileSearchResult,
   Progress,
 } from "@runeprofile/contract/site/profiles";
+import { MOST_FOUND } from "@runeprofile/contract/site/search";
 import type { AccountId } from "@runeprofile/domain/account";
 import { CLAN_OWNER_RANK } from "@runeprofile/domain/clan";
+import { inSearchOrder } from "@runeprofile/domain/search-order";
+import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
 
 import * as CollectionLog from "./collection-log.ts";
 import { profileOf } from "./profile.ts";
 import * as ProfilesSql from "./profiles-sql.ts";
 import { progressOf } from "./progress.ts";
+import { allSkillsOf } from "./public-account.ts";
 
 /** Reads something of the player with a name. Capitals don't matter in it. */
 type ByUsername<A> = (username: string) => Effect.Effect<A, AccountNotFound>;
@@ -26,6 +38,9 @@ type SavedPart<Part extends keyof ProfilesSql.PlayerRow> = Pick<
   ProfilesSql.PlayerRow,
   Part
 >;
+
+const totalLevelOf = (xp: ProfilesSql.PlayerRow["xp"]) =>
+  xp && Number.sumAll(allSkillsOf(xp).map(({ level }) => level));
 
 const orNotFound = <A>(
   found: Effect.Effect<Option.Option<A>>,
@@ -47,7 +62,7 @@ export class Profiles extends Context.Service<
       CollectionLogPage,
       AccountNotFound | CollectionLogPageNotFound
     >;
-    /** The players whose name starts with this. */
+    /** The players whose name starts with this, in the order of a search. */
     readonly search: (
       start: string,
     ) => Effect.Effect<ReadonlyArray<ProfileSearchResult>>;
@@ -99,9 +114,20 @@ export class Profiles extends Context.Service<
         },
       );
 
-      const search = Effect.fn("Profiles.search")((start: string) =>
-        start === "" ? Effect.succeed([]) : queries.search(start),
-      );
+      const search = Effect.fn("Profiles.search")(function* (start: string) {
+        if (start === "") return [];
+        const found = (yield* queries.search({ start, limit: MOST_FOUND }))
+          .filter(({ username }) => !isPlaceholderUsername(username))
+          .map(({ clan, xp, ...player }) => ({
+            ...player,
+            clanName: clan?.name ?? null,
+            totalLevel: totalLevelOf(xp),
+          }));
+        return inSearchOrder(found, start, ({ username, perks }) => ({
+          name: username,
+          isSupporter: perks !== null,
+        })).slice(0, MOST_FOUND);
+      });
 
       const accountInfo = Effect.fn("Profiles.accountInfo")(function* (
         id: AccountId,

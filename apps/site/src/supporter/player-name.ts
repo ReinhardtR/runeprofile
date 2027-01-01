@@ -46,6 +46,12 @@ export const PlayerName = <M>(
         src: accountTypeIcon(accountType.key),
         alt: accountType.name,
       }),
-      SupporterName(h, { username, perks, key, class: "truncate" }),
+      SupporterName(h, {
+        username,
+        perks,
+        key,
+        class: "truncate",
+        title: username,
+      }),
     );
 };

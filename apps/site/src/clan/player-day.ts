@@ -42,7 +42,7 @@ export const PlayerDay = Html.component({
       TimeAgo(h, createdAt).class("shrink-0 text-xs text-muted-foreground");
 
     return Tips(h, {
-      props: { closeOnClick: false },
+      props: { closeOnClick: false, opensOnTap: true },
       view: (tips) =>
         h.div
           .class(

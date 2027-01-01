@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Layer } from "effect";
+import { Array, DateTime, Effect, Layer } from "effect";
 
 import { InvalidCursor } from "@runeprofile/contract/site/errors";
 import { Postgres, insert } from "@runeprofile/database/testing";
@@ -149,6 +149,15 @@ describe("the page of a clan", () => {
         links: { discord: "https://discord.gg/pax" },
       });
       assert.isNull(yield* clans.page("Other"));
+      assert.deepStrictEqual(yield* clans.search("the", 5), [
+        {
+          name: "The Pax",
+          members: 1,
+          active: 1,
+          isSupporter: true,
+          logo: "logo.png",
+        },
+      ]);
     }).pipe(onOwnDatabase),
   );
 
@@ -165,8 +174,117 @@ describe("the page of a clan", () => {
   )("doesn't show when it %s", ([, columns]) =>
     Effect.gen(function* () {
       yield* insertPage(columns);
+      yield* insertMember("Member");
       const clans = yield* Clans;
       assert.isNull(yield* clans.page("The Pax"));
+      const [found] = yield* clans.search("the pax", 5);
+      assert.deepInclude(found, { isSupporter: false, logo: null });
+      assert.deepStrictEqual(yield* clans.supporting, []);
+    }).pipe(onOwnDatabase),
+  );
+});
+
+describe("search", () => {
+  const LONG_AGO = "2026-01-01 00:00:00";
+
+  const insertClan = (name: string, members: number) =>
+    Effect.forEach(Array.range(1, members), (n) =>
+      insertMember(`${name} ${n}`, { clanName: name }),
+    );
+  const namesOf = (found: ReadonlyArray<{ readonly name: string }>) =>
+    found.map(({ name }) => name);
+
+  it.effect("counts who shows up as a member", () =>
+    Effect.gen(function* () {
+      yield* insertClan("The Pax", 5);
+      yield* insertMember("Away", { updatedAt: LONG_AGO });
+      yield* insertMember("Without rank", { clanRank: null });
+      yield* insertMember("Hidden", { clanTitle: "" });
+      yield* insertMember("Cheater");
+      yield* insert("bans", {
+        accountId: accountIdOf("Cheater"),
+        username: "Cheater",
+        reason: "Cheating",
+      });
+      const clans = yield* Clans;
+
+      const pax = {
+        name: "The Pax",
+        members: 6,
+        active: 5,
+        isSupporter: false,
+        logo: null,
+      };
+      assert.deepStrictEqual(yield* clans.search("THE", 5), [pax]);
+      assert.deepStrictEqual(yield* clans.search("%", 5), []);
+      assert.deepStrictEqual(yield* clans.search("", 5), []);
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("finds a small clan by its own name only", () =>
+    Effect.gen(function* () {
+      yield* insertClan("The Few", 4);
+      yield* insertClan("The Few more", 5);
+      yield* insertMember("Cheater", { clanName: "The Banned" });
+      yield* insert("bans", {
+        accountId: accountIdOf("Cheater"),
+        username: "Cheater",
+        reason: "Cheating",
+      });
+      const clans = yield* Clans;
+
+      const search = (typed: string) =>
+        Effect.map(clans.search(typed, 5), namesOf);
+      assert.deepStrictEqual(yield* search("the fe"), ["The Few more"]);
+      assert.deepStrictEqual(yield* search("the few"), [
+        "The Few",
+        "The Few more",
+      ]);
+      assert.deepStrictEqual(yield* search("the banned"), []);
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("finds a clan with a page after many others", () =>
+    Effect.gen(function* () {
+      for (const name of ["The", "The a", "The b", "The c", "The d"]) {
+        yield* insertClan(name, 5);
+      }
+      yield* insertMember("Owner", { clanRank: 126, clanName: "The Zoo" });
+      yield* insert("supporters", {
+        accountId: accountIdOf("Owner"),
+        hasFreeClanPerks: true,
+      });
+      yield* insert("clan_pages", {
+        accountId: accountIdOf("Owner"),
+        clanName: "The Zoo",
+        status: "approved",
+        banner: "banner.png",
+      });
+      const clans = yield* Clans;
+
+      const search = (typed: string) =>
+        Effect.map(clans.search(typed, 4), namesOf);
+      assert.deepStrictEqual(yield* search("th"), [
+        "The Zoo",
+        "The",
+        "The a",
+        "The b",
+      ]);
+      assert.deepStrictEqual(yield* search("the"), [
+        "The",
+        "The Zoo",
+        "The a",
+        "The b",
+      ]);
+      assert.deepStrictEqual(yield* clans.supporting, [
+        {
+          name: "The Zoo",
+          members: 1,
+          active: 1,
+          logo: null,
+          banner: "banner.png",
+        },
+      ]);
     }).pipe(onOwnDatabase),
   );
 });

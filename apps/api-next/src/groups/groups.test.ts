@@ -43,6 +43,30 @@ describe("a group", () => {
     }).pipe(onOwnDatabase),
   );
 
+  it.effect("is found by its whole name", () =>
+    Effect.gen(function* () {
+      yield* insertMember("Alice", { groupName: "The Duo" });
+      yield* insertMember("Bob", { groupName: "The Duo" });
+      yield* insertMember("Cheater", { groupName: "The Duo" });
+      yield* insertMember("Alone", { groupName: "The Banned" });
+      for (const username of ["Cheater", "Alone"]) {
+        yield* insert("bans", {
+          accountId: accountIdOf(username),
+          username,
+          reason: "Cheating",
+        });
+      }
+      const groups = yield* Groups;
+
+      assert.deepStrictEqual(yield* groups.search("the DUO"), [
+        { name: "The Duo", members: 2 },
+      ]);
+      assert.deepStrictEqual(yield* groups.search("The Banned"), []);
+      assert.deepStrictEqual(yield* groups.search("The"), []);
+      assert.deepStrictEqual(yield* groups.search(""), []);
+    }).pipe(onOwnDatabase),
+  );
+
   it.effect("has a collection log together", () =>
     Effect.gen(function* () {
       const group = { groupName: "The Duo" };

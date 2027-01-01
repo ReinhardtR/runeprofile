@@ -1,0 +1,19 @@
+GET /search/supporting-clans
+200
+cache-control: public, max-age=0, s-maxage=60
+content-type: application/json
+vary: Origin
+
+{
+  "clans": [
+    {
+      "active": 0
+      "banner": "10000000-0000-4000-8000-000000000002.jpg"
+      "logo": "10000000-0000-4000-8000-000000000001.png"
+      "members": 2
+      "name": "The Pax"
+    }
+  ]
+}
+
+edge cache put supporting-clans

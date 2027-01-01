@@ -10,7 +10,6 @@ import { whenNear } from "../browser/when-near.ts";
 import { Footer } from "../layout/footer.ts";
 import { canonical } from "../layout/head.ts";
 import { AppRoute } from "../routes.ts";
-import { PlayerSearch, PlayerSearchMessage } from "../search/player-search.ts";
 import { DefaultHero } from "./default-hero.ts";
 import { EventHero } from "./event-hero.ts";
 import { GetMetrics } from "./queries.ts";
@@ -33,23 +32,17 @@ const ExampleClan = page("ExampleClan", () =>
 
 const Example = Html.ref("Example", "div");
 
-const Message = UiSchema.TaggedEnum({
-  PressedSearch: {},
-  PressedScroll: {},
-});
+const Message = UiSchema.TaggedEnum({ PressedScroll: {} });
 
 export const HomePage = Html.component({
   name: "HomePage",
   model: Schema.Null,
   message: Message,
-  reads: { search: PlayerSearch },
   queries: { metrics: { query: GetMetrics, args: () => ({}) } },
 })
   .make({
     init: () => null,
     update: {
-      PressedSearch: ($) =>
-        $.send(PlayerSearch, PlayerSearchMessage.OpenedSearch()),
       PressedScroll: ($) =>
         $.run(
           HtmlCommand.ScrollIntoView.make({
@@ -61,7 +54,6 @@ export const HomePage = Html.component({
     head: () => [canonical(AppRoute.Home.href())],
     view: (h) => {
       const { metrics } = h.queries;
-      const onSearch = Message.PressedSearch();
       return h.div.children(
         h.div.class("flex flex-col").children(
           h.div
@@ -70,10 +62,9 @@ export const HomePage = Html.component({
             )
             .children(
               FRONTPAGE_EVENT
-                ? EventHero(h, { event: FRONTPAGE_EVENT, metrics, onSearch })
+                ? EventHero(h, { event: FRONTPAGE_EVENT, metrics })
                 : DefaultHero(h, {
                     metrics,
-                    onSearch,
                     onScroll: Message.PressedScroll(),
                   }),
             ),

@@ -25,10 +25,6 @@ import {
 } from "../../components/icons.ts";
 import { noScrollbarClass } from "../../components/scroll-area.ts";
 import { AppRoute } from "../../routes.ts";
-import {
-  PlayerSearch,
-  PlayerSearchMessage,
-} from "../../search/player-search.ts";
 import { GetHiscores } from "../queries.ts";
 import { HiscoresList } from "./hiscores-list.ts";
 import { SideSheet } from "./side-sheet.ts";
@@ -45,7 +41,6 @@ const Sheet = Schema.Literals(["activities", "hiscores"]);
 const Message = UiSchema.TaggedEnum({
   PressedSheet: { sheet: Sheet },
   RequestedClose: { sheet: Sheet },
-  PressedSearch: {},
 });
 
 const BUTTON =
@@ -70,7 +65,6 @@ export const SideRail = Html.component({
   }),
   model: Schema.Struct({ sheet: Schema.NullOr(Sheet) }),
   message: Message,
-  reads: { search: PlayerSearch },
   queries: {
     hiscores: {
       query: GetHiscores,
@@ -94,8 +88,6 @@ export const SideRail = Html.component({
     }),
     RequestedClose: ($, { sheet }) =>
       $.model.sheet === sheet ? { sheet: null } : $.model,
-    PressedSearch: ($) =>
-      $.send(PlayerSearch, PlayerSearchMessage.OpenedSearch()),
   },
   view: (h, { sheet }) => {
     const { username } = h.props;
@@ -186,11 +178,8 @@ export const SideRail = Html.component({
                   Cover(h, LoaderIcon(h).class("animate-spin")),
                 hasFailed && Cover(h, CloseIcon(h).class("stroke-danger")),
               ),
-              tips
-                .trigger(h.button.id(tipId("search")))
-                .attrs({ type: "button", "aria-label": tipOf[tipId("search")] })
-                .on("click", Message.PressedSearch())
-                .class(BUTTON, "mt-auto", h.reads.search.isOpen ? OPEN : PLAIN)
+              Link("search", { href: AppRoute.SearchPlayers.href() })
+                .class(PLAIN, "mt-auto")
                 .children(SearchIcon(h).class("size-6 stroke-mark")),
               Link("bot", { href: AppRoute.DiscordBot.href() })
                 .class(PLAIN, "hover:text-mark")

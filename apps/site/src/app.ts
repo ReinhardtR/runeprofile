@@ -1,5 +1,5 @@
 import { Layer, Schema } from "effect";
-import { Component, Router, UiSchema } from "effect/ui";
+import { Command, Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { AlertBanner } from "./alerts/alert-banner.ts";
@@ -18,9 +18,14 @@ import { LoadingPage } from "./layout/loading-page.ts";
 import { PageNotFound } from "./layout/page-not-found.ts";
 import { GetProfile } from "./profile/queries.ts";
 import { GetProgress } from "./progress/queries.ts";
-import { AppRoute } from "./routes.ts";
-import { PlayerSearch } from "./search/player-search.ts";
-import { SearchLauncher } from "./search/search-launcher.ts";
+import { AppRoute, SearchRoute } from "./routes.ts";
+import {
+  ListClans,
+  ListSupportingClans,
+  SearchClansAndGroups,
+  SearchPlayers,
+} from "./search/queries.ts";
+import { searchShortcut } from "./search/shortcut.ts";
 import { settings } from "./settings/flags.ts";
 
 const HomePage = page("HomePage", () =>
@@ -29,6 +34,12 @@ const HomePage = page("HomePage", () =>
 const ProfilePage = page("ProfilePage", () =>
   import("./profile/profile-page.ts").then((module) => module.ProfilePage),
 );
+
+const SearchPage = page("SearchPage", () =>
+  import("./search/search-page.ts").then((module) => module.SearchPage),
+);
+/** So it is there at once, from wherever someone searches. */
+export const preloadSearch = () => SearchPage.preload();
 
 const GuidePage = page("GuidePage", () =>
   import("./info/guide-page.ts").then((module) => module.GuidePage),
@@ -76,6 +87,10 @@ const pageQueries = Layer.mergeAll(
   GetClan.layer,
   GetClanMoments.layer,
   ListClanActivities.layer,
+  SearchPlayers.layer,
+  SearchClansAndGroups.layer,
+  ListSupportingClans.layer,
+  ListClans.layer,
   GetGroup.layer,
   GetGroupActivities.layer,
   GetGroupHiscores.layer,
@@ -83,7 +98,12 @@ const pageQueries = Layer.mergeAll(
   GetEventLeaderboards.layer,
 ).pipe(Layer.provideMerge(SiteClient.layer));
 
-const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
+const AppMessage = UiSchema.TaggedEnum({
+  ChangedRoute: { route: AppRoute },
+  PressedSearch: {},
+});
+
+const isSearching = Schema.is(SearchRoute);
 
 export const App = Html.component({
   name: "App",
@@ -93,7 +113,15 @@ export const App = Html.component({
 })
   .make({
     init: ($) => ({ route: $.props.route }),
-    update: { ChangedRoute: (_, { route }) => ({ route }) },
+    update: {
+      ChangedRoute: (_, { route }) => ({ route }),
+      PressedSearch: ($) =>
+        $.run(
+          Router.push(AppRoute, AppRoute.SearchPlayers({ search: {} })).pipe(
+            Command.asNoop,
+          ),
+        ),
+    },
     subscriptions: ({ model }) => [
       Router.subscription(AppRoute, model.route, (route) =>
         AppMessage.ChangedRoute({ route }),
@@ -108,16 +136,28 @@ export const App = Html.component({
         Privacy: () => [Router.page(PrivacyPage)],
         Customize: () => [Router.page(CustomizePage)],
         CustomizeClan: () => [Router.page(CustomizeClanPage)],
+        SearchPlayers: (route) => [Router.page(SearchPage, { route })],
+        SearchClans: (route) => [Router.page(SearchPage, { route })],
+        SearchGroups: (route) => [Router.page(SearchPage, { route })],
         Clan: (route) => [Router.page(ClanPage, { route })],
         Group: (route) => [Router.page(GroupPage, { route })],
         Progress: (route) => [Router.page(ProgressPage, { route })],
         NotFound: () => [],
       }),
+      // That page does something else with it.
+      !isSearching(model.route) && searchShortcut(AppMessage.PressedSearch()),
     ],
     head: () => siteHead,
     view: (h, { route }) => {
       const fallbackOf = (page: Parameters<typeof brokenPage>[1]) =>
         brokenPage(h, page, LoadingPage(h));
+      // One page, so the field keeps its text and focus on another tab.
+      const search = (route: typeof SearchRoute.Type) =>
+        SearchPage(h, {
+          key: "search",
+          props: { route },
+          fallback: fallbackOf(SearchPage),
+        });
       return h.div.children(
         AlertBanner(h, {}),
         AppRoute.match(route, {
@@ -158,6 +198,9 @@ export const App = Html.component({
               key: "customize-clan",
               fallback: fallbackOf(CustomizeClanPage),
             }),
+          SearchPlayers: search,
+          SearchClans: search,
+          SearchGroups: search,
           Clan: (route) =>
             ClanPage(h, {
               key: AppRoute.printPath(route),
@@ -178,8 +221,7 @@ export const App = Html.component({
             }),
           NotFound: () => PageNotFound(h),
         }),
-        SearchLauncher(h, {}),
       );
     },
   })
-  .pipe(Component.provide([PlayerSearch, pageQueries, settings]));
+  .pipe(Component.provide([pageQueries, settings]));

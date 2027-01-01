@@ -17,6 +17,7 @@ import { type Detail, DetailList } from "../components/detail-list.ts";
 import { newTab, wikiUrl } from "../components/external-links.ts";
 import { ItemIcon } from "../components/item-icon.ts";
 import { ScrollArea } from "../components/scroll-area.ts";
+import { WikiLink } from "../components/wiki-link.ts";
 import type { OwnedItem, OwnedItems } from "./owned-items.ts";
 
 /** A lot of numbers, and nobody on a phone sees them. */
@@ -89,7 +90,7 @@ const ItemDetails = <M>(
   );
 };
 
-/** The items of a page. Hovering one shows how rare it is. */
+/** The items of a page. Pointing at one, or a tap, shows how rare it is. */
 export const ItemGrid = <M>(
   h: Html.H<M>,
   options: {
@@ -107,7 +108,7 @@ export const ItemGrid = <M>(
 
   return Tips(h, {
     key: page.name,
-    props: {},
+    props: { opensOnTap: true },
     view: (tips) => {
       const shown = page.items.find((id) => triggerId(id) === tips.shownId);
       return h.div
@@ -149,6 +150,9 @@ export const ItemGrid = <M>(
                   killCounts,
                   shares: sharesOf?.(shown),
                 }),
+              shown !== undefined &&
+                tips.isTapped &&
+                WikiLink(h, itemName(shown)),
             ),
           ),
         );

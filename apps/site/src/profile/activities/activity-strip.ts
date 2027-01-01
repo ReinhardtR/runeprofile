@@ -46,8 +46,7 @@ export const ActivityStrip = Html.component({
     }
 
     return Tips(h, {
-      // A tap shows the story, and there is nothing else a click could do.
-      props: { closeOnClick: false },
+      props: { closeOnClick: false, opensOnTap: true },
       view: (tips) =>
         panel.children(
           h.ul

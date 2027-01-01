@@ -30,13 +30,21 @@ interface Player {
   readonly daysOfTen: number;
   readonly accountType?: number;
   readonly clan?: { readonly rank: number; readonly title: string };
-  readonly isInGroup?: boolean;
+  readonly group?: { readonly name: string; readonly size: number };
 }
 
 const CLAN = "The Pax";
-const GROUP = "Example Grp";
 const member = (rank: number, title: string) => ({ clan: { rank, title } });
-const inGroup = { accountType: 4, isInGroup: true };
+const inGroup = { accountType: 4, group: { name: "Example Grp", size: 3 } };
+const inBigGroup = {
+  accountType: 5,
+  group: { name: "Example Five", size: 5 },
+  progress: 0.2,
+  since: 0,
+  daysOfTen: 0,
+};
+/** As wide as a name can be. */
+const WIDE_NAME = "WWWWWWWWWWWW";
 
 const PLAYERS: ReadonlyArray<Player> = [
   {
@@ -97,6 +105,15 @@ const PLAYERS: ReadonlyArray<Player> = [
     since: 30,
     daysOfTen: 5,
   },
+  { ...inBigGroup, username: "Ex Five One" },
+  { ...inBigGroup, username: "Ex Five Two" },
+  { ...inBigGroup, username: "Ex Five Four" },
+  { ...inBigGroup, username: "Ex Five Five" },
+  {
+    ...inBigGroup,
+    ...member(50, "Sergeant"),
+    username: WIDE_NAME,
+  },
   { username: "Ex Old", progress: 0.4, since: 300, daysOfTen: 0 },
   { username: "Ex New", progress: 0, since: 0, daysOfTen: 0 },
 ];
@@ -127,6 +144,17 @@ const ITEMS = Array.sortWith(
   (id) => (id * 7919) % 1009,
   Order.Number,
 );
+
+/** Enough of them for a second page, two with someone who supports us. */
+const CLANS = [
+  "Ex Copper Keep",
+  "Ex Salt Harbour",
+  ...["Amber", "Hazel", "Old", "Quiet", "Silver", "Winter"].flatMap((first) =>
+    ["Anvil", "Drum", "Finches", "Kettle", "Lantern", "Mill", "Orchard"]
+      .concat("Oxen", "Reed")
+      .map((second) => `Ex ${first} ${second}`),
+  ),
+];
 
 const firstPart = <A>(all: ReadonlyArray<A>, part: number, more = 0) =>
   all.slice(0, Math.floor(all.length * part) + more);
@@ -185,7 +213,10 @@ const syncOf = (player: Player, played: number): typeof Sync.Encoded => {
     ...(clan && {
       clan: { name: CLAN, icon: clan.rank % 60, owner: "Example", ...clan },
     }),
-    ...(player.isInGroup && { groupName: GROUP, gimGroupSize: 3 }),
+    ...(player.group && {
+      groupName: player.group.name,
+      gimGroupSize: player.group.size,
+    }),
     varps: Object.fromEntries(varps),
     varbits: Object.fromEntries(varbits),
     items: Object.fromEntries(items.map((id) => [id, 1 + (id % 3)])),
@@ -297,12 +328,37 @@ export const makeUpPlayers = Effect.gen(function* () {
       (account_id, cosmetics, patreon_tier, has_free_clan_perks)
     values
       (${example}, ${JSON.stringify(look)}, 'clan', true),
-      (${idOf("Ex Iron")}, ${JSON.stringify({ nameEffect: "frost" })}, 'supporter', false)
+      (${idOf("Ex Iron")}, ${JSON.stringify({ nameEffect: "frost" })}, 'supporter', false),
+      (${idOf(WIDE_NAME)}, ${JSON.stringify({ nameEffect: "frost" })}, 'supporter', false)
   `;
   const links = { discord: "https://discord.gg/example" };
   yield* sql`
     insert into clan_pages (account_id, clan_name, status, links)
     values (${example}, ${CLAN}, 'approved', ${JSON.stringify(links)})
+  `;
+  // Only names, for the list of clans. Nobody looks at these players.
+  yield* sql`
+    insert into accounts (
+      id, username, account_type, clan_name, clan_rank, clan_icon, clan_title,
+      updated_at
+    )
+    select
+      lpad(row_number() over ()::text, 28, '0'), 'Ex ' || row_number() over (),
+      0, clan.name, case member when 1 then 126 else 10 end, 10, 'Member',
+      now() - member % (2 + clan.place % 4) * interval '8 days'
+    from unnest(${CLANS}::text[]) with ordinality as clan (name, place),
+      generate_series(1, 5 + clan.place * 37 % 50) as member
+  `;
+  yield* sql`
+    with owners as (
+      select id, clan_name from accounts
+      where clan_name = any (${CLANS.slice(0, 2)}::text[]) and clan_rank = 126
+    ), supporting as (
+      insert into supporters (account_id, patreon_tier, has_free_clan_perks)
+      select id, 'clan', true from owners
+    )
+    insert into clan_pages (account_id, clan_name, status)
+    select id, clan_name, 'approved' from owners
   `;
   // The numbers on the front page are estimates of Postgres.
   yield* sql`analyze`;

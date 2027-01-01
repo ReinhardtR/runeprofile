@@ -7,6 +7,7 @@ import { GroupsGroup } from "@runeprofile/contract/site/groups";
 import { HiscoresGroup } from "@runeprofile/contract/site/hiscores";
 import { MetricsGroup } from "@runeprofile/contract/site/metrics";
 import { ProfilesGroup } from "@runeprofile/contract/site/profiles";
+import { SearchGroup } from "@runeprofile/contract/site/search";
 
 import { ApiUrl } from "./api-url.ts";
 import { Retries, retryReads } from "./retry-reads.ts";
@@ -18,6 +19,7 @@ export class SiteApi extends HttpApi.make("site").add(
   GroupsGroup,
   HiscoresGroup,
   MetricsGroup,
+  SearchGroup,
 ) {}
 
 export class SiteClient extends Context.Service<

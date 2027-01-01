@@ -255,6 +255,7 @@ const Outside = Layer.unwrap(
       Mac.layerWebCrypto.pipe(Layer.provideMerge(SecureRandom.layerWebCrypto)),
       RateLimiters.layer({
         search: noLimit,
+        clanSearch: noLimit,
         customize: noLimit,
         plugin: noLimit,
         hiscores: noLimit,
