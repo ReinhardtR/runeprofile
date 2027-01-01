@@ -160,6 +160,12 @@ const simulate = (more: object = {}) =>
     ...more,
   });
 const previewCard = post("/simulate/discord/card-preview", simulated);
+const manyLevels = {
+  activities: Array.from({ length: 11 }, (_, i) => ({
+    type: "level_up",
+    data: { name: "Attack", level: 60 + i },
+  })),
+};
 const news = {
   achievementDiaryTiers: [],
   items: {},
@@ -417,6 +423,10 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "discord/autocomplete": [watch(AUTOCOMPLETE, "player", "add", { rsn: "a" })],
   "discord/simulate embeds": [simulate()],
   "discord/simulate cards": [simulate({ format: "cards", badge: "supporter" })],
+  "discord/simulate many at once": [
+    simulate(manyLevels),
+    post("/simulate/discord/card-preview", { ...simulated, ...manyLevels }),
+  ],
   "discord/simulate in production": [{ ...simulate(), isOfPublicBot: true }],
   "discord/simulate invalid": [post("/simulate/discord", {})],
   "discord/card preview": [previewCard],

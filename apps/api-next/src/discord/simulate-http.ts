@@ -11,6 +11,7 @@ import {
 } from "./discord-messages.ts";
 import { embedOf } from "./embeds.ts";
 import { Forbidden, type Simulated } from "./simulate-api.ts";
+import { type Topic, topicsOf } from "./topics.ts";
 
 export const SimulateHttp = HttpApiBuilder.group(
   Api,
@@ -33,42 +34,42 @@ export const SimulateHttp = HttpApiBuilder.group(
       accountType,
     });
 
-    const draw = Effect.fnUntraced(function* (simulated: Simulated) {
+    const prepareCards = Effect.fnUntraced(function* (simulated: Simulated) {
       const portrait = yield* cards.portraitOf(simulated.rsn);
-      return yield* Effect.forEach(simulated.activities, (activity) =>
+      return (topic: Topic) =>
         cards.draw({
           ...playerOf(simulated),
           badge: simulated.badge,
           portrait,
-          activity,
-        }),
-      );
+          topic,
+        });
     });
 
     return handlers.handleAll({
       post: Effect.fnUntraced(function* ({ payload }) {
         yield* refusePublicBot;
+        const topics = topicsOf(payload.activities);
         const contents: Contents =
           payload.format === "cards"
-            ? yield* draw(payload)
-            : payload.activities.map((activity, i) =>
-                embedOf(applicationId, playerOf(payload), activity, i),
+            ? yield* Effect.forEach(topics, yield* prepareCards(payload))
+            : topics.map((topic, i) =>
+                embedOf(applicationId, playerOf(payload), topic, i),
               );
         yield* Effect.forEach(
           Array.chunksOf(contents, MAX_PER_MESSAGE),
           (batch) =>
             Effect.orDie(discordMessages.post(payload.channelId, batch)),
         );
-        return { sent: contents.length };
+        return { sent: payload.activities.length };
       }),
 
       previewCard: Effect.fnUntraced(function* ({ payload }) {
         yield* refusePublicBot;
-        const [card] = yield* draw({
-          ...payload,
-          activities: [payload.activities[0]],
-        });
-        return card.png;
+        const { activities } = payload;
+        const [first = activities[0]] = topicsOf(activities);
+        const cardOf = yield* prepareCards(payload);
+        const { png } = yield* cardOf(first);
+        return png;
       }),
     });
   }),

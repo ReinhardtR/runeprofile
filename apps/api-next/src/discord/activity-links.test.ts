@@ -35,6 +35,17 @@ describe("the link", () => {
     );
   });
 
+  it("goes to the whole log, or all skills, for many at once", () => {
+    assert.strictEqual(
+      linkTo("Example", { type: "many_items", activities: [] }),
+      "https://runeprofile.com/Example",
+    );
+    assert.strictEqual(
+      linkTo("Example", { type: "many_levels", activities: [] }),
+      "https://runeprofile.com/Example?tab=skills",
+    );
+  });
+
   it("goes to the tier of a combat achievement", () => {
     const linkOf = (taskIndex: number) =>
       linkTo("Example", {
