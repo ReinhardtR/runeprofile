@@ -6,8 +6,8 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 
 import { AppRoute } from "../routes.ts";
-import { exampleCompetition } from "../testing/example-site.ts";
-import { queriesOn } from "../testing/fake-api.ts";
+import { exampleCompetition, exampleSite } from "../testing/example-site.ts";
+import { pageOn } from "../testing/fake-api.ts";
 import { CompetitionPage } from "./competition-page.ts";
 import { GetCompetition } from "./queries.ts";
 import { millisOf } from "./times.ts";
@@ -17,7 +17,7 @@ const props = { route: AppRoute.Competition({ params: { id: "1" } }) };
 const siteWith = (answers: Readonly<Record<string, unknown>>) =>
   Layer.mergeAll(
     Router.memory({ routes: AppRoute, url: "/competition/1" }),
-    queriesOn(GetCompetition.layer, answers),
+    pageOn(GetCompetition.layer, answers),
   ).pipe(Layer.provideMerge(TestHost.layer()));
 
 layer(siteWith({ "/competitions/1": exampleCompetition }), {
@@ -26,15 +26,35 @@ layer(siteWith({ "/competitions/1": exampleCompetition }), {
   it.effect("has no link or face for who has no RuneProfile", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(CompetitionPage, props);
+      // On top of the page, below that, and in the ranking.
       yield* play
         .expect(HtmlLocator.role("link", { name: "Example" }))
-        .toExist();
+        .toHaveCount(3);
       yield* play
         .expect(HtmlLocator.role("link", { name: /Ex Hiscores/ }))
         .toBeAbsent();
       yield* play.expect(Locator.tag("img")).toExist();
       yield* play.click(HtmlLocator.role("button", { name: "Ex Hiscores" }));
       yield* play.expect(Locator.text("No RuneProfile yet")).toExist();
+    }),
+  );
+
+  it.effect("shows who is picked from the first places", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CompetitionPage, props);
+      yield* play.expect(Locator.text("In the lead")).toExist();
+      yield* play.click(
+        HtmlLocator.role("button", { name: "Show Ex Hiscores, 2nd" }),
+      );
+      yield* play.expect(Locator.text("In the lead")).toBeAbsent();
+      yield* play.expect(Locator.text("No RuneProfile yet")).toExist();
+    }),
+  );
+
+  it.effect("says how far someone is behind", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CompetitionPage, props);
+      yield* play.expect(Locator.text("40K behind Example")).toHaveCount(1);
     }),
   );
 
@@ -108,6 +128,67 @@ layer(siteWith({}))("a competition that isn't there", (it) => {
       const word = { route: AppRoute.Competition({ params: { id: "one" } }) };
       const play = yield* HtmlPlay.make(CompetitionPage, word);
       yield* play.expect(Locator.text("This competition isn't here")).toExist();
+    }),
+  );
+});
+
+const metrics = ["Attack", "Strength", "Defence", "Ranged", "Magic", "Mining"];
+layer(
+  siteWith({
+    "/competitions/1": {
+      ...exampleCompetition,
+      metrics,
+      players: [{ ...first, gains: [10, 20, 30, 40, 50, 0] }],
+    },
+  }),
+)("more than four gains of a player", (it) => {
+  it.effect("show when someone asks for them", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(CompetitionPage, props);
+      const gains = play.expect(
+        HtmlLocator.role("list", { name: "Gained by Example" }),
+      );
+      yield* gains.toHaveText("50403020+1");
+      yield* play.click(
+        HtmlLocator.role("button", { name: "Show 1 more of Example" }),
+      );
+      yield* gains.toHaveText("5040302010Less");
+    }),
+  );
+});
+
+layer(
+  siteWith({
+    ...exampleSite,
+    "/competitions/1": {
+      ...exampleCompetition,
+      status: "planned",
+      total: 0,
+      totalGained: 0,
+      unknown: 0,
+      players: [],
+    },
+  }),
+)("a competition that has to start", (it) => {
+  it.effect("counts down, and says who takes part", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(
+        millisOf(exampleCompetition.startsAt) - 50 * 60 * 60_000,
+      );
+      const play = yield* HtmlPlay.make(CompetitionPage, props);
+      yield* TestClock.adjust("1 second");
+      yield* play
+        .expect(Locator.text(/^Everyone in The Pax takes part/))
+        .toExist();
+      yield* play
+        .expect(HtmlLocator.role("link", { name: /^Example/ }))
+        .toExist();
+      yield* play
+        .expect(HtmlLocator.role("button", { name: "Ex Newcomer" }))
+        .toExist();
+      yield* play
+        .expect(HtmlLocator.role("list", { name: "Ranking" }))
+        .toBeAbsent();
     }),
   );
 });

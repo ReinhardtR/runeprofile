@@ -1,4 +1,5 @@
 import { SKILLS } from "@runeprofile/runescape/skills";
+import { formatAmount } from "@runeprofile/ui/numbers";
 import { hiscoreIcon, skillIcon } from "@runeprofile/ui/sprites";
 
 const isSkill = (name: string) => SKILLS.includes(name);
@@ -25,4 +26,17 @@ export const metricsText = (metrics: ReadonlyArray<string>, most = 3) => {
   const named = isCut ? shown.slice(0, most - 1) : shown.slice(0, -1);
   const last = isCut ? `${shown.length - named.length} more` : shown.at(-1);
   return `${named.join(", ")} and ${last}`;
+};
+
+/** "6.4M XP" or "1 kill" */
+export const gainedText = (gained: number, metrics: ReadonlyArray<string>) => {
+  const unit = unitOf(metrics);
+  return `${formatAmount(gained)} ${unit === "kills" && gained === 1 ? "kill" : unit}`;
+};
+
+/** "1st", "22nd" or "113th" */
+export const ordinal = (rank: number) => {
+  const isTeen = Math.floor((rank % 100) / 10) === 1;
+  const ending = isTeen ? undefined : ["st", "nd", "rd"][(rank % 10) - 1];
+  return `${rank}${ending ?? "th"}`;
 };

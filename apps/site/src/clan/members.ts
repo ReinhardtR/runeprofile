@@ -48,7 +48,7 @@ const TryOthersAgain = tryAgainFor(GetMembersWithoutProfile);
 const NOBODY: MembersWithoutProfile = { takenAt: null, members: [] };
 
 /** Within a rank who supports us comes first, and then they go by name. */
-const inOrder = Array.sortBy<ReadonlyArray<Member>>(
+export const inOrder = Array.sortBy<ReadonlyArray<Member>>(
   Order.mapInput(Order.flip(Order.Number), ({ clan }: Member) => clan.rank),
   Order.mapInput(Order.Boolean, ({ perks }: Member) => perks === null),
   Order.mapInput(Order.String, ({ username }: Member) =>

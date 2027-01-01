@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 import { UiHttpApi } from "effect/ui";
 
-import { fromSite, inBrowser } from "../api/site-client.ts";
+import { fromSite } from "../api/site-client.ts";
 
 const pageQuery = (limit: number) => (cursor: Option.Option<string>) => ({
   limit,
@@ -19,11 +19,10 @@ export class ListCompetitions extends UiHttpApi.InfiniteService<ListCompetitions
   "ListCompetitions",
   {
     ...fromSite,
-    ...inBrowser,
     group: "competitions",
     endpoint: "list",
     args: { name: Schema.String },
-    items: (page) => page.competitions,
+    items: (page) => page.ended,
     key: ({ id }) => `${id}`,
     cursor: Schema.String,
     next: (lastPage) => Option.fromNullOr(lastPage.nextCursor),

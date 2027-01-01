@@ -1,5 +1,10 @@
+import { Struct } from "effect";
+
 import type { Clan } from "@runeprofile/contract/site/clans";
-import type { CompetitionPage } from "@runeprofile/contract/site/competitions";
+import type {
+  CompetitionPage,
+  ListedCompetition,
+} from "@runeprofile/contract/site/competitions";
 import type { Group } from "@runeprofile/contract/site/groups";
 import type { Progress } from "@runeprofile/contract/site/profiles";
 
@@ -109,7 +114,11 @@ export const listedCompetition = {
   startsAt,
   endsAt,
   status,
-};
+  total: 3,
+  leaders: exampleCompetition.players
+    .slice(0, 2)
+    .map(Struct.pick(["username", "profile", "rank", "gained"])),
+} satisfies ListedCompetition;
 
 const activities = repeatedActivities({ days: 2, perDay: 3 });
 
@@ -143,7 +152,8 @@ export const exampleSite = {
   "/clans/The%20Pax/activities": { ...LAST_PAGE, activities },
   "/clans/The%20Pax/competitions": {
     ...LAST_PAGE,
-    competitions: [listedCompetition],
+    open: [listedCompetition],
+    ended: [],
   },
   "/competitions/1": exampleCompetition,
   "/groups/Example": group,
