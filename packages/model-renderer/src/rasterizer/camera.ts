@@ -6,6 +6,9 @@ const ANGLE = (8 * Math.PI) / 180;
 const COS = Math.cos(ANGLE);
 const SIN = Math.sin(ANGLE);
 
+/** How far the crown, which is highest from above, is behind the face. */
+const CROWN_DEPTH = 9;
+
 const tiltedY = (y: number, z: number) => y * COS - z * SIN;
 
 /** From straight on, where bodies are measured, to what the camera sees. */
@@ -39,7 +42,9 @@ export function viewOfBodies(
   { width, height }: Size,
 ): View {
   const { padding = 0.02, cropTop = 1, headroomTop = 0 } = options;
-  const tops = bodies.map(({ top, headDepth }) => tiltedY(top, headDepth));
+  const tops = bodies.map(({ top, headDepth }) =>
+    tiltedY(top, headDepth - CROWN_DEPTH),
+  );
   const top = Math.max(...tops);
   const left = Math.min(...bodies.map((body) => body.left));
   const right = Math.max(...bodies.map((body) => body.right));
