@@ -71,6 +71,7 @@ export const actionButton = <P extends object, E, A, R>(options: {
     props,
     model: Schema.Struct({ isAsking: Schema.Boolean, isBusy: Schema.Boolean }),
     message: Message,
+    restore: false,
     events: Events,
   }).make({
     init: () => ({ isAsking: false, isBusy: false }),

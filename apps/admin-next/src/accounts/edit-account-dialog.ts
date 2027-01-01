@@ -51,6 +51,7 @@ export const EditAccountDialog = Html.component({
     isBusy: Schema.Boolean,
   }),
   message: Message,
+  restore: false,
   events: Events,
 }).make({
   init: ($) => ({

@@ -26,6 +26,7 @@ export const DeleteAccountDialog = Html.component({
   props: Schema.Struct({ accountId: AccountId, username: Schema.String }),
   model: Schema.Struct({ typed: Schema.String, isBusy: Schema.Boolean }),
   message: Message,
+  restore: false,
   events: Events,
 }).make({
   init: () => ({ typed: "", isBusy: false }),

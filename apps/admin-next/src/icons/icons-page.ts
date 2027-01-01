@@ -51,6 +51,7 @@ export const IconsPage = Html.component({
     isBusy: Schema.Boolean,
   }),
   message: Message,
+  restore: (model) => ({ ...model, isBusy: false }),
   queries: { files: { query: GetIcons, args: () => ({}) } },
 }).make({
   init: () => ({ percent: 100, selected: [], isBusy: false }),

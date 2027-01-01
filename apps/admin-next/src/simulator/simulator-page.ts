@@ -101,6 +101,7 @@ export const SimulatorPage = Html.component({
     isBusy: Schema.Boolean,
   }),
   message: Message,
+  restore: (model) => ({ ...model, isBusy: false }),
   queries: {
     defaults: { query: GetSimulatorDefaults, args: () => ({}) },
     card: {
