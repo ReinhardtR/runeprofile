@@ -17,7 +17,7 @@ const Watch = Schema.Struct({
   target: Schema.String,
 });
 
-/** Still has to go through `parseDiscordChannelSettings`. */
+/** Still has to go through `parseSettings`. */
 const StoredSettings = Schema.Unknown;
 
 const Watched = Schema.Struct({

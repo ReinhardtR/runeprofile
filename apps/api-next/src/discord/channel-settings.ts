@@ -1,20 +1,77 @@
-import { Effect, Equal, Predicate, Record } from "effect";
+import {
+  Effect,
+  Equal,
+  Option,
+  Predicate,
+  Record,
+  Schema,
+  SchemaGetter,
+} from "effect";
 
 import type { Activity, ActivityType } from "@runeprofile/domain/activity";
 import {
+  CA_TASK_DEFAULT_TIER_THRESHOLD,
   type ChannelActivityFilters,
   DEFAULT_CHANNEL_SETTINGS,
   type DiscordChannelSettings,
   type StoredDiscordChannelSettings,
   getActivityThresholdConfig,
-  parseDiscordChannelSettings,
 } from "@runeprofile/runescape/activity-filters";
+
+const Filters = Schema.Struct({
+  mode: Schema.Literals(["blocklist", "allowlist"]),
+  // Any text, so what a newer version of us saved can still be read.
+  types: Schema.mutable(Schema.Array(Schema.String)),
+  thresholds: Schema.Record(Schema.String, Schema.Finite),
+});
+
+const Settings = Schema.Struct({
+  version: Schema.Literal(2),
+  filters: Filters.pipe(
+    Schema.withDecodingDefaultTypeKey(
+      Effect.succeed(DEFAULT_CHANNEL_SETTINGS.filters),
+    ),
+  ),
+  format: Schema.Literals(["cards", "embeds"]).pipe(
+    Schema.withDecodingDefaultTypeKey(
+      Effect.succeed(DEFAULT_CHANNEL_SETTINGS.format),
+    ),
+  ),
+});
+
+/**
+ * From before there were combat achievement tasks. Without a threshold these
+ * channels would hear of every easy one.
+ */
+const FirstSettings = Schema.Struct({
+  version: Schema.Literal(1),
+  filters: Filters,
+}).pipe(
+  Schema.decodeTo(Schema.toType(Settings), {
+    decode: SchemaGetter.transform(({ filters }) => ({
+      version: 2 as const,
+      filters: {
+        ...filters,
+        thresholds: {
+          combat_achievement_task_completed: CA_TASK_DEFAULT_TIER_THRESHOLD,
+          ...filters.thresholds,
+        },
+      },
+      format: "cards" as const,
+    })),
+    encode: SchemaGetter.forbidden(() => "Settings are saved as version 2"),
+  }),
+);
+
+const decodeSettings = Schema.decodeUnknownOption(
+  Schema.Union([Settings, FirstSettings]),
+);
 
 /** The defaults for a channel without settings, or with ones we can't read. */
 export const parseSettings = Effect.fnUntraced(function* (stored: unknown) {
   if (Predicate.isNullish(stored)) return DEFAULT_CHANNEL_SETTINGS;
-  const settings = parseDiscordChannelSettings(stored);
-  if (settings) return settings;
+  const settings = decodeSettings(stored);
+  if (Option.isSome(settings)) return settings.value;
   yield* Effect.logError("A channel has settings we don't know", stored);
   return DEFAULT_CHANNEL_SETTINGS;
 });

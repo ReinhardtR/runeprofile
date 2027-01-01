@@ -33,7 +33,7 @@ You can read more about how to use RuneProfile here: [runeprofile.com/info/guide
 
 ## Project Structure
 
-This project is a monorepo managed using Turborepo.
+This project is a monorepo of pnpm workspaces.
 
 - `apps/site`: The website, in Effect UI.
 - `apps/api-next`: The API, in Effect.

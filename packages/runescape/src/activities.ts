@@ -1,145 +1,74 @@
-import { z } from "zod";
-
-import {
-  ActivityEventType,
-  type ActivityEventTypeValue,
-} from "./activity-types.ts";
+import type { ActivityEventType } from "./activity-types.ts";
 
 export * from "./activity-types.ts";
 
-const activityEventTypeValues = Object.values(ActivityEventType) as [
-  ActivityEventTypeValue,
-  ...ActivityEventTypeValue[],
-];
+type Event<Type extends keyof typeof ActivityEventType, Data> = {
+  type: (typeof ActivityEventType)[Type];
+  data: Data;
+};
 
-export const ActivityEventTypeSchema = z.enum(activityEventTypeValues);
-
-export const LevelUpEventSchema = z.object({
-  type: z.literal(ActivityEventType.LEVEL_UP),
-  data: z.object({
-    name: z.string(),
-    level: z.number(),
-  }),
-});
-export type LevelUpEvent = z.infer<typeof LevelUpEventSchema>;
-
-export const NewItemObtainedEventSchema = z.object({
-  type: z.literal(ActivityEventType.NEW_ITEM_OBTAINED),
-  data: z.object({
-    itemId: z.number(),
-  }),
-});
-export type NewItemObtainedEvent = z.infer<typeof NewItemObtainedEventSchema>;
-
-export const AchievementDiaryTierCompletedEventSchema = z.object({
-  type: z.literal(ActivityEventType.ACHIEVEMENT_DIARY_TIER_COMPLETED),
-  data: z.object({
-    areaId: z.number(),
-    tier: z.number(),
-  }),
-});
-export type AchievementDiaryTierCompletedEvent = z.infer<
-  typeof AchievementDiaryTierCompletedEventSchema
+export type LevelUpEvent = Event<"LEVEL_UP", { name: string; level: number }>;
+export type NewItemObtainedEvent = Event<
+  "NEW_ITEM_OBTAINED",
+  { itemId: number }
 >;
-
-export const CombatAchievementTierCompletedEventSchema = z.object({
-  type: z.literal(ActivityEventType.COMBAT_ACHIEVEMENT_TIER_COMPLETED),
-  data: z.object({
-    tierId: z.number(),
-  }),
-});
-export type CombatAchievementTierCompletedEvent = z.infer<
-  typeof CombatAchievementTierCompletedEventSchema
+export type AchievementDiaryTierCompletedEvent = Event<
+  "ACHIEVEMENT_DIARY_TIER_COMPLETED",
+  { areaId: number; tier: number }
 >;
-
-export const CombatAchievementTierReachedEventSchema = z.object({
-  type: z.literal(ActivityEventType.COMBAT_ACHIEVEMENT_TIER_REACHED),
-  data: z.object({
-    tierId: z.number(),
-  }),
-});
-export type CombatAchievementTierReachedEvent = z.infer<
-  typeof CombatAchievementTierReachedEventSchema
+export type CombatAchievementTierCompletedEvent = Event<
+  "COMBAT_ACHIEVEMENT_TIER_COMPLETED",
+  { tierId: number }
 >;
-
-export const CombatAchievementTaskCompletedEventSchema = z.object({
-  type: z.literal(ActivityEventType.COMBAT_ACHIEVEMENT_TASK_COMPLETED),
-  data: z.object({
-    taskIndex: z.number(),
-  }),
-});
-export type CombatAchievementTaskCompletedEvent = z.infer<
-  typeof CombatAchievementTaskCompletedEventSchema
+export type CombatAchievementTierReachedEvent = Event<
+  "COMBAT_ACHIEVEMENT_TIER_REACHED",
+  { tierId: number }
 >;
-
-export const QuestCompletedEventSchema = z.object({
-  type: z.literal(ActivityEventType.QUEST_COMPLETED),
-  data: z.object({
-    questId: z.number(),
-  }),
-});
-export type QuestCompletedEvent = z.infer<typeof QuestCompletedEventSchema>;
-
-export const MaxedEventSchema = z.object({
-  type: z.literal(ActivityEventType.MAXED),
-  data: z.object({}),
-});
-export type MaxedEvent = z.infer<typeof MaxedEventSchema>;
-
-export const XpMilestoneEventSchema = z.object({
-  type: z.literal(ActivityEventType.XP_MILESTONE),
-  data: z.object({
-    name: z.string(),
-    xp: z.number(),
-  }),
-});
-export type XpMilestoneEvent = z.infer<typeof XpMilestoneEventSchema>;
-
-export const ValuableDropEventSchema = z.object({
-  type: z.literal(ActivityEventType.VALUABLE_DROP),
-  data: z.object({
-    itemId: z.number(),
-    value: z.number(),
-  }),
-});
-export type ValuableDropEvent = z.infer<typeof ValuableDropEventSchema>;
-
+export type CombatAchievementTaskCompletedEvent = Event<
+  "COMBAT_ACHIEVEMENT_TASK_COMPLETED",
+  { taskIndex: number }
+>;
+export type QuestCompletedEvent = Event<"QUEST_COMPLETED", { questId: number }>;
+export type MaxedEvent = Event<"MAXED", {}>;
+export type XpMilestoneEvent = Event<
+  "XP_MILESTONE",
+  { name: string; xp: number }
+>;
+export type ValuableDropEvent = Event<
+  "VALUABLE_DROP",
+  { itemId: number; value: number }
+>;
 /**
  * A pet drop, first or duplicate. A first pet is also a new collection log
  * item, so it comes with a `new_item_obtained` event for the same item.
  */
-export const PetObtainedEventSchema = z.object({
-  type: z.literal(ActivityEventType.PET_OBTAINED),
-  data: z.object({
-    itemId: z.number(),
+export type PetObtainedEvent = Event<
+  "PET_OBTAINED",
+  {
+    itemId: number;
     /** 1 for a first pet, or how many a duplicate brings the player to. */
-    count: z.number().int().min(1),
-  }),
-});
-export type PetObtainedEvent = z.infer<typeof PetObtainedEventSchema>;
-export const KcMilestoneEventSchema = z.object({
-  type: z.literal(ActivityEventType.KC_MILESTONE),
-  data: z.object({
+    count: number;
+  }
+>;
+export type KcMilestoneEvent = Event<
+  "KC_MILESTONE",
+  {
     /** The boss or activity's name on the hiscores. */
-    boss: z.string(),
-    kc: z.number(),
-  }),
-});
-export type KcMilestoneEvent = z.infer<typeof KcMilestoneEventSchema>;
+    boss: string;
+    kc: number;
+  }
+>;
 
-export const ActivityEventSchema = z.discriminatedUnion("type", [
-  LevelUpEventSchema,
-  NewItemObtainedEventSchema,
-  AchievementDiaryTierCompletedEventSchema,
-  CombatAchievementTierCompletedEventSchema,
-  CombatAchievementTierReachedEventSchema,
-  CombatAchievementTaskCompletedEventSchema,
-  QuestCompletedEventSchema,
-  MaxedEventSchema,
-  XpMilestoneEventSchema,
-  ValuableDropEventSchema,
-  PetObtainedEventSchema,
-  KcMilestoneEventSchema,
-]);
-
-export type ActivityEvent = z.infer<typeof ActivityEventSchema>;
+export type ActivityEvent =
+  | LevelUpEvent
+  | NewItemObtainedEvent
+  | AchievementDiaryTierCompletedEvent
+  | CombatAchievementTierCompletedEvent
+  | CombatAchievementTierReachedEvent
+  | CombatAchievementTaskCompletedEvent
+  | QuestCompletedEvent
+  | MaxedEvent
+  | XpMilestoneEvent
+  | ValuableDropEvent
+  | PetObtainedEvent
+  | KcMilestoneEvent;
