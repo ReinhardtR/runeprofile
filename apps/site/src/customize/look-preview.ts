@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -8,7 +8,7 @@ import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { CharacterCard } from "../profile/character-card.ts";
 import { ProfileView, ProfileViewEvents } from "../profile/profile-view.ts";
-import { GetProfile } from "../profile/queries.ts";
+import { GetProfile, playerIn } from "../profile/queries.ts";
 import { ProfileSearch } from "../profile/search.ts";
 import { BrokenPreview, LoadingPreview } from "./customize-layout.ts";
 
@@ -16,6 +16,8 @@ const Resized = UiSchema.TaggedEnum({ Resized: { isWide: Schema.Boolean } });
 const Message = Schema.Union([Resized, ProfileViewEvents]);
 
 const TryAgain = tryAgainFor(GetProfile);
+
+const BROKEN = "Couldn't load the profile";
 
 /** A real profile, with a look that isn't saved yet. */
 export const LookPreview = Html.component({
@@ -34,7 +36,10 @@ export const LookPreview = Html.component({
   queries: {
     profile: {
       query: GetProfile,
-      args: ({ props }) => ({ params: { username: props.username } }),
+      args: ({ props }) =>
+        Option.getOrUndefined(
+          Option.map(playerIn(props), (params) => ({ params })),
+        ),
       restore: false,
     },
   },
@@ -53,6 +58,16 @@ export const LookPreview = Html.component({
   ],
   view: (h, { isWide, search }) => {
     const { look, badge } = h.props;
+    // Someone who waits for their name has a placeholder, and no page.
+    if (Option.isNone(playerIn(h.props))) {
+      return BrokenPreview(
+        h,
+        BROKEN,
+        h.p
+          .class("text-muted-foreground")
+          .children("It shows here once it has your name."),
+      );
+    }
     return h.div.class("contents").children(
       AsyncResult.builder(h.queries.profile)
         .onSuccess((saved) => {
@@ -72,7 +87,7 @@ export const LookPreview = Html.component({
         .onFailure((_, { waiting }) =>
           BrokenPreview(
             h,
-            "Couldn't load the profile",
+            BROKEN,
             TryAgain(h, { props: { isAsking: waiting } }),
           ),
         )

@@ -11,6 +11,9 @@ import { Username } from "./players.ts";
 export const Leaderboard = Schema.Literals(Struct.keys(HISCORE_LEADERBOARDS));
 export type Leaderboard = typeof Leaderboard.Type;
 
+/** How many players can be looked up at once. */
+export const MAX_LOOKED_UP = 10;
+
 /** We pass it on as it is, so it can have more. */
 const Hiscores = Schema.Struct({
   skills: Schema.Array(
@@ -44,7 +47,7 @@ export class HiscoresGroup extends HttpApiGroup.make("hiscores").add(
     payload: Schema.Struct({
       usernames: Schema.Array(Username).check(
         Schema.isMinLength(1),
-        Schema.isMaxLength(10),
+        Schema.isMaxLength(MAX_LOOKED_UP),
       ),
       leaderboard: Leaderboard,
     }),
