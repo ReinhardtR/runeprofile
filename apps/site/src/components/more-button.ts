@@ -44,7 +44,8 @@ const HandOverFocus = Mount.make(
 export const MoreButton = <M>(
   h: Html.H<M>,
   options: {
-    readonly more: Query.More<unknown>;
+    /** Left out when it is all here, and only has to be shown. */
+    readonly more?: Query.More<unknown>;
     readonly onClick: M;
     readonly label?: string;
     /** Instead of "Loading...", without words of its own. */
@@ -52,9 +53,9 @@ export const MoreButton = <M>(
   },
 ) => {
   const { label = "Show more", more, spinner } = options;
-  if (more._tag === "End") return undefined;
+  if (more?._tag === "End") return undefined;
   // Not `disabled` then: that loses the focus of who pressed it.
-  const isLoading = more._tag === "Loading";
+  const isLoading = more?._tag === "Loading";
   return h.button
     .attrs({
       type: "button",
@@ -67,7 +68,7 @@ export const MoreButton = <M>(
     .children(
       isLoading
         ? (spinner ?? "Loading...")
-        : more._tag === "Failed"
+        : more?._tag === "Failed"
           ? "Couldn't load more. Try again"
           : label,
     );

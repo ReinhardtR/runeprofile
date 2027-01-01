@@ -14,6 +14,7 @@ import { formatAmount, formatNumber } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
 import { type TipParts, Tips } from "@runeprofile/ui/tips";
 
+import { NoProfileTip, noProfileClass } from "../clan/without-profile.ts";
 import { PlayerName } from "../supporter/player-name.ts";
 import { isOverall, metricIcon, unitOf } from "./metrics.ts";
 
@@ -43,7 +44,8 @@ const Name = (h: H, tips: TipParts, competitor: CompetitorData) => {
         .attr("type", "button")
         .class(
           // Below the names that have a face in front of them.
-          "ml-10 min-w-0 cursor-default! truncate text-left font-runescape text-game-lg font-bold text-faint-foreground solid-text-shadow",
+          noProfileClass,
+          "ml-10 min-w-0 truncate text-left text-game-lg",
         )
         .children(username);
 };
@@ -229,9 +231,7 @@ export const Ranking = Html.component({
                 );
               }),
             ),
-          tips
-            .positioner(h.div)
-            .children(tips.popup(h.div).children("No RuneProfile yet")),
+          NoProfileTip(h, tips),
         ),
     });
   },

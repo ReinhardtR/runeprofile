@@ -38,6 +38,21 @@ export const Clan = Schema.Struct({
   ...pageFields("members"),
 });
 
+/** Who is in the clan in the game, but never made a profile. */
+export const MembersWithoutProfile = Schema.Struct({
+  /** When the game gave the list they are on. Null without a list. */
+  takenAt: Schema.NullOr(Schema.String),
+  /** Highest rank first. */
+  members: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      icon: Schema.NullOr(Schema.Finite),
+      title: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+export type MembersWithoutProfile = typeof MembersWithoutProfile.Type;
+
 export const ClanActivity = Activity.mapMembers(
   Tuple.map(
     Schema.fieldsAssign({
@@ -70,6 +85,11 @@ export class ClansGroup extends HttpApiGroup.make("clans").add(
   }).annotate(CachePolicy, {
     cache: "clan-members",
     control: "public, max-age=0, s-maxage=600",
+  }),
+  // Not cached: who makes a profile is off it at once.
+  HttpApiEndpoint.get("withoutProfile", "/clans/:name/without-profile", {
+    params,
+    success: MembersWithoutProfile,
   }),
   HttpApiEndpoint.get("moments", "/clans/:name/moments", {
     params,

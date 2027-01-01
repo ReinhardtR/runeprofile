@@ -417,6 +417,7 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "clans/clan unknown": [get("/clans/nobody")],
   "clans/clan bad cursor": [get("/clans/the%20pax?cursor=u-%25E0")],
   "clans/members": [get("/clans/the%20pax/members")],
+  "clans/without a list": [get("/clans/the%20pax/without-profile")],
   "clans/moments": [
     get("/clans/the%20pax/moments"),
     get("/clans/the%20pax/moments?again"),
