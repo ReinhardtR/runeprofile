@@ -16,7 +16,7 @@ import { outside } from "../components/profile-link.ts";
 import { AppRoute } from "../routes.ts";
 import { ApproveButton, BlockButton, UnblockButton } from "./actions.ts";
 import type { SentPage } from "./clan-pages-api.ts";
-import { noticesOf, supportText } from "./support-text.ts";
+import { canBeApproved, isEmpty, noticesOf, supportText } from "./support-text.ts";
 
 const STATUS = {
   pending: ["Waits for you", "warning"],
@@ -24,6 +24,9 @@ const STATUS = {
   replaced: ["Replaced", "plain"],
   blocked: ["Taken down", "danger"],
 } as const;
+
+/** Once we took it down, and allowed it again. */
+const NOT_SENT_AGAIN = ["Not sent in again yet", "plain"] as const;
 
 export const clanImage = (file: string): string =>
   `/api/clan-pages/images/${encodeURIComponent(file)}`;
@@ -106,7 +109,7 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
       .class("flex flex-wrap items-center gap-2")
       .attr(DECISIONS, "")
       .children(
-        (status === "pending" || status === "replaced") &&
+        canBeApproved(page) &&
           ApproveButton(h, {
             key: `approve ${accountId}`,
             props: { ...seen, replaces },
@@ -120,7 +123,8 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
 
 export const SentPageBox = <M>(h: Html.H<M>, page: SentPage) => {
   const { accountId, clanName, status } = page;
-  const [text, color] = STATUS[status];
+  const [text, color] =
+    status === "replaced" && isEmpty(page) ? NOT_SENT_AGAIN : STATUS[status];
   return h.section
     .key(accountId)
     .class(boxClass, "flex flex-col gap-4")

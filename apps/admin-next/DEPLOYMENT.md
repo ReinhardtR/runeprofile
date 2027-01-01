@@ -30,8 +30,10 @@ Right before that push, in the dashboard under Workers & Pages →
 - **Variables**: `NODE_VERSION` is 24 or higher, as in the `package.json` at the
   root. The ones of the old app can go.
 
-Don't connect a second build: every push would deploy the admin twice. The API
-goes first: some buttons need methods that only its new `AdminRpc` has.
+Don't connect a second build: every push would deploy the admin twice. Builds of
+other branches are off, or have these commands too. Don't use the admin until
+the API is deployed as well: some buttons need methods that only its new
+`AdminRpc` has.
 
 Git leaves files that it doesn't know: delete `apps/admin/.env`, `.next` and
 `.open-next` from every computer.

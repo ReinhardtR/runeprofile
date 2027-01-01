@@ -1,4 +1,4 @@
-import { Predicate } from "effect";
+import { Predicate, Record } from "effect";
 
 import { knownAs } from "../accounts/known-as.ts";
 import type { SentPage } from "./clan-pages-api.ts";
@@ -40,11 +40,17 @@ const senderText = (page: SentPage): string | null => {
     : `${username} sent it, but isn't the owner anymore, so the page is hidden.${owners}`;
 };
 
+export const isEmpty = ({ banner, links, logo }: SentPage): boolean =>
+  logo === null && banner === null && Record.isEmptyRecord(links);
+
+/** Later changes show right away, so never one that has nothing to judge. */
+export const canBeApproved = (page: SentPage): boolean =>
+  (page.status === "pending" || page.status === "replaced") && !isEmpty(page);
+
 /** What to know before a decision, in at most two lines. */
 export const noticesOf = (page: SentPage): ReadonlyArray<string> => {
-  const { isInClan, isOwner, otherOwners, replaces, status } = page;
+  const { isInClan, isOwner, otherOwners, replaces } = page;
   const isDisputed = isInClan && isOwner && otherOwners.length > 0;
-  const canBeApproved = status === "pending" || status === "replaced";
   const consequences = [
     replaces === null
       ? null
@@ -53,6 +59,6 @@ export const noticesOf = (page: SentPage): ReadonlyArray<string> => {
   ].filter(Predicate.isNotNull);
   return [
     senderText(page),
-    canBeApproved && consequences.length > 0 ? consequences.join(" ") : null,
+    canBeApproved(page) && consequences.length > 0 ? consequences.join(" ") : null,
   ].filter(Predicate.isNotNull);
 };

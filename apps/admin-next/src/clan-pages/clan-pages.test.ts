@@ -250,7 +250,7 @@ describe("clan pages", () => {
         const unblock = (accountId: typeof ALICE) =>
           client.clanPages.unblock({ payload: { accountId } });
         yield* unblock(ALICE);
-        assert.strictEqual((yield* statuses)["Alice"], "pending");
+        assert.strictEqual((yield* statuses)["Alice"], "replaced");
         const { changes: none } = yield* changesOf(
           Effect.all([
             Effect.flip(unblock(BOB)),

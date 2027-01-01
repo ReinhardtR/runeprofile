@@ -5,7 +5,7 @@ import { accountTypeOf } from "@runeprofile/domain/account";
 import { Timestamp } from "../api/timestamp.ts";
 import { accountIdOf } from "../testing/rows.ts";
 import type { SentPage } from "./clan-pages-api.ts";
-import { noticesOf } from "./support-text.ts";
+import { canBeApproved, noticesOf } from "./support-text.ts";
 
 const NOW = Timestamp.make("2026-01-01 12:00:00");
 
@@ -18,7 +18,7 @@ const sent = (more: Partial<SentPage> = {}): SentPage => ({
   status: "pending",
   logo: null,
   banner: null,
-  links: {},
+  links: { discord: "https://discord.gg/example" },
   updatedAt: NOW,
   lastSyncedAt: NOW,
   isInClan: true,
@@ -63,4 +63,11 @@ it("says who sent a page and why that matters, in two lines at most", () => {
     noticesOf(sent({ isOwner: false, status: "approved", replaces: "Ex One" })),
     ["Example sent it, but isn't the owner anymore, so the page is hidden."],
   );
+});
+
+it("lets a page be approved only when there is something to judge", () => {
+  assert.isTrue(canBeApproved(sent()));
+  assert.isTrue(canBeApproved(sent({ status: "replaced" })));
+  assert.isFalse(canBeApproved(sent({ status: "replaced", links: {} })));
+  assert.isFalse(canBeApproved(sent({ status: "approved" })));
 });

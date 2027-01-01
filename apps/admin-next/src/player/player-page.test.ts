@@ -354,17 +354,21 @@ describe("the page of a player", () => {
             }),
           );
         }
-        yield* withApp(
-          { ...page, answers: { [path]: refused("No.") } },
-          ({ play }) =>
+        for (const [answer, reason] of [
+          [refused("No."), "No."],
+          // How Cloudflare Access says it.
+          [json(null, 401), "Your login has ended. Reload to log in again."],
+        ] as const) {
+          yield* withApp({ ...page, answers: { [path]: answer } }, ({ play }) =>
             Effect.gen(function* () {
               yield* act(play);
               yield* soon;
               yield* play.expect(Locator.text(failed)).toExist();
-              yield* play.expect(Locator.text("No.")).toExist();
+              yield* play.expect(Locator.text(reason)).toExist();
               yield* play.expect(Locator.text(unsure)).toBeAbsent();
             }),
-        );
+          );
+        }
       }),
     );
   }

@@ -31,7 +31,7 @@ POST https://discord.com/api/webhooks/owner {
         {"inline": true, "name": "Sent in by", "value": "Alice"}
       ]
       "title": "A clan page waits for approval"
-      "url": "https://admin.runeprofile.com/clan-pages"
+      "url": "https://admin.runeprofile.com/?show=clan-pages"
     }
   ]
 }

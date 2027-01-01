@@ -144,12 +144,13 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** Blocking it left nothing to judge, so its owner has to send it again. */
   const unblock = flow(
     SqlSchema.findOneOption({
       Request: AccountId,
       Result: Changed,
       execute: (accountId) => sql`
-        update clan_pages set status = 'pending'
+        update clan_pages set status = 'replaced'
         where account_id = ${accountId} and status = 'blocked'
         returning account_id
       `,

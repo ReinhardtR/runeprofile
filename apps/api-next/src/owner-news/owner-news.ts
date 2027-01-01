@@ -26,7 +26,7 @@ const TIER_NAMES: Record<SupportTier, string> = {
   clan: "Clan Supporter",
 };
 
-const BANS_PAGE = "https://admin.runeprofile.com/bans";
+const ADMIN = "https://admin.runeprofile.com";
 
 /** Discord ends a link at the first bracket. */
 const link = (text: string, url: string) =>
@@ -148,7 +148,7 @@ export class OwnerNews extends Context.Service<
           ),
       );
 
-      /** Anyone can cause these. All of them are on the bans page. */
+      /** Anyone can cause these. The admin app shows all of them. */
       const tellOfFake = Effect.fnUntraced(function* (news: News) {
         if (yield* limiters.allows("fakeProfileNews", "all")) {
           yield* tellOwner(news);
@@ -161,7 +161,7 @@ export class OwnerNews extends Context.Service<
         clanReview: (clanName, username) =>
           tellOwner({
             title: "A clan page waits for approval",
-            url: "https://admin.runeprofile.com/clan-pages",
+            url: `${ADMIN}/?show=clan-pages`,
             fields: { Clan: clanName, "Sent in by": username },
           }),
         newMember: ({ name, tier }) =>
@@ -185,7 +185,7 @@ export class OwnerNews extends Context.Service<
             const now = yield* DateTime.nowAsDate;
             yield* tellOfFake({
               title: "New profile refused, it looks fake",
-              url: BANS_PAGE,
+              url: `${ADMIN}/?show=refused`,
               description: `${linksOf(username, profile)}\n${next}`,
               fields: { Name: username, ...describeFakeProfile(profile, now) },
             });
@@ -196,8 +196,8 @@ export class OwnerNews extends Context.Service<
             const now = yield* DateTime.nowAsDate;
             yield* tellOfFake({
               title: "Account banned, it kept looking fake",
-              url: BANS_PAGE,
-              description: `${linksOf(username, profile)}\nRefused on ${daysRefused} different days. Can be undone on the bans page.`,
+              url: `${ADMIN}/players?q=${encodeURIComponent(username)}`,
+              description: `${linksOf(username, profile)}\nRefused on ${daysRefused} different days. Can be undone in the admin app.`,
               fields: { Name: username, ...describeFakeProfile(profile, now) },
             });
           },

@@ -8,12 +8,17 @@ export class AdminClient extends Context.Service<
   AdminClient,
   HttpApiClient.ForApi<typeof Api>
 >()("runeprofile/admin/AdminClient") {
-  /** The server refuses anything but a read that isn't sent as JSON. */
   static readonly layer = Layer.effect(
     AdminClient,
     HttpApiClient.make(Api, {
       transformClient: HttpClient.mapRequest(
-        HttpClientRequest.setHeader("content-type", "application/json"),
+        HttpClientRequest.setHeaders({
+          // The server refuses anything but a read that isn't sent as JSON.
+          "content-type": "application/json",
+          // Or Cloudflare Access sends us to its login page once the login has
+          // ended, and that looks like an answer that got lost.
+          "x-requested-with": "XMLHttpRequest",
+        }),
       ),
     }),
   );

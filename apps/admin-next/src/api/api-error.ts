@@ -8,12 +8,15 @@ export type Failure =
 
 export const UNEXPECTED = "The server didn't answer.";
 
+const LOGIN_ENDED = "Your login has ended. Reload to log in again.";
+
 export const messageOf = (failure: Failure): string => {
   switch (failure._tag) {
     case "HttpApiClientError":
-      return UNEXPECTED;
+      // From Cloudflare Access, before anything reached us.
+      return failure.status === 401 ? LOGIN_ENDED : UNEXPECTED;
     case "Forbidden":
-      return "Your login has ended. Reload to log in again.";
+      return LOGIN_ENDED;
     default:
       return failure.message;
   }

@@ -23,6 +23,10 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^(status: 200 -> 204|header\.content-type: "application\/json" -> nothing|body: )/,
   },
   {
+    reason: "Our own news links to the pages of the new admin app",
+    what: /^call\[\]\.body\.embeds\[\]\.(url: "https:\/\/admin\.runeprofile\.com\/\S*" -> "https:\/\/admin\.runeprofile\.com\/|description: .* on the bans page\." -> .* in the admin app\.")/,
+  },
+  {
     reason: "Who isn't logged in gets an answer, not an error",
     path: /^GET \/customize\/session$/,
     what: /^(status: 401 -> 200|body: \{"code":"NotLoggedIn",.* -> "null")/,

@@ -66,6 +66,9 @@ export const exampleApi = (more: AnswersByPath = {}) => {
   ]);
   const client = HttpClient.make((request, url) => {
     const path = url.pathname.replace("/api", "");
+    if (request.headers["x-requested-with"] !== "XMLHttpRequest") {
+      return Effect.die(`Cloudflare Access can't answer ${path} with a 401`);
+    }
     const { body } = request;
     const sent: unknown =
       body._tag === "Uint8Array"
