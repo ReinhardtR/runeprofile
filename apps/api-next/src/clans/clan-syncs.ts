@@ -1,0 +1,341 @@
+import { Context, DateTime, Effect, Layer, Option } from "effect";
+
+import type {
+  ClanSyncChanges,
+  ClanSyncs as Overview,
+} from "@runeprofile/contract/site/customize";
+import {
+  type AccountNotFound,
+  type Banned,
+  ClanSyncGone,
+  InvalidRoster,
+  NotClanStaff,
+} from "@runeprofile/contract/site/errors";
+import type {
+  ClanList,
+  ClanSyncResult,
+} from "@runeprofile/contract/site/plugin";
+import { Timestamp } from "@runeprofile/database";
+import type { AccountId } from "@runeprofile/domain/account";
+import { nameKey } from "@runeprofile/domain/clan-roster";
+import {
+  type ClanChange,
+  type Roster,
+  isDrastic,
+  isOnRoster,
+  isValidRoster,
+  leaversIn,
+  planSync,
+  planUndo,
+} from "@runeprofile/domain/clan-sync";
+
+import * as Transactions from "../platform/transactions.ts";
+import { Players } from "../players/players.ts";
+import { ClanAccess, type ClanMandate } from "./clan-access.ts";
+import { ClanRosters } from "./clan-rosters.ts";
+import * as ClanSyncsSql from "./clan-syncs-sql.ts";
+
+const KEPT_SYNCS = 10;
+
+const toIso = (at: Timestamp.Timestamp) =>
+  DateTime.formatIso(Timestamp.toDateTime(at));
+
+const countsOf = (changes: ReadonlyArray<ClanChange>) => {
+  const leavers = leaversIn(changes).length;
+  return { leavers, rankChanges: changes.length - leavers };
+};
+
+/** Changes as the website shows them: with names, and never with an id. */
+const showChanges = (
+  changes: ReadonlyArray<ClanChange>,
+  names: ReadonlyMap<AccountId, string>,
+): ClanSyncChanges => {
+  const named = changes.flatMap(({ accountId, before, after }) => {
+    const username = names.get(accountId);
+    return username === undefined ? [] : [{ username, before, after }];
+  });
+  const rankOf = ({ rank, icon, title }: ClanChange["before"]) => ({
+    rank,
+    icon,
+    title,
+  });
+  return {
+    leavers: named.flatMap(({ username, before, after }) =>
+      after ? [] : [{ username, before: rankOf(before) }],
+    ),
+    rankChanges: named.flatMap(({ username, before, after }) =>
+      after ? [{ username, before: rankOf(before), after: rankOf(after) }] : [],
+    ),
+  };
+};
+
+interface MyClan {
+  /** Null for who may not run it. */
+  readonly clan: Pick<ClanMandate, "clanName" | "role"> | null;
+  readonly lastSyncAt: string | null;
+  readonly syncTimes: ReadonlyArray<string>;
+}
+
+type OfList<E> = Effect.Effect<void, NotClanStaff | E>;
+
+/** Keeps a clan like the game says it is, by lists of its staff. */
+export class ClanSyncs extends Context.Service<
+  ClanSyncs,
+  {
+    /**
+     * Applies a list. It waits for a yes when it is the first one, or when it
+     * would remove many.
+     */
+    readonly send: (
+      id: AccountId,
+      list: ClanList,
+    ) => Effect.Effect<
+      ClanSyncResult,
+      AccountNotFound | Banned | NotClanStaff | InvalidRoster
+    >;
+    readonly overview: (id: AccountId) => Effect.Effect<Overview, NotClanStaff>;
+    readonly confirm: (id: AccountId, syncId: number) => OfList<ClanSyncGone>;
+    readonly dismiss: (id: AccountId, syncId: number) => OfList<ClanSyncGone>;
+    /** Gives back what one changed. The next list waits for a yes again. */
+    readonly undo: (id: AccountId, syncId: number) => OfList<ClanSyncGone>;
+    /** What the plugin of any player asks now and then. */
+    readonly mine: (id: AccountId) => Effect.Effect<MyClan>;
+  }
+>()("runeprofile/ClanSyncs") {
+  static readonly layer = Layer.effect(
+    ClanSyncs,
+    Effect.gen(function* () {
+      const transaction = yield* Transactions.make;
+      const queries = yield* ClanSyncsSql.make;
+      const access = yield* ClanAccess;
+      const rosters = yield* ClanRosters;
+      const players = yield* Players;
+
+      /** Runs a change by staff, who can't lose the clan meanwhile. */
+      const asStaff = <A, E, R>(
+        id: AccountId,
+        change: (clan: ClanMandate) => Effect.Effect<A, E, R>,
+      ) =>
+        transaction(
+          Effect.gen(function* () {
+            const clan = yield* access.lock(id);
+            if (Option.isNone(clan)) return yield* new NotClanStaff();
+            return yield* change(clan.value);
+          }),
+        );
+
+      /** For a transaction. Nobody in the clan can sync until it is over. */
+      const lockProfiles = Effect.fnUntraced(function* (
+        clanId: number,
+        takenAt: Timestamp.Timestamp,
+      ) {
+        const members = yield* queries.lockMembers(clanId);
+        const ids = members.map(({ id }) => id);
+        return yield* queries.findProfiles({ clanId, takenAt, ids });
+      });
+
+      const apply = Effect.fnUntraced(function* (
+        sync: Roster & {
+          readonly clanId: number;
+          readonly startedBy: AccountId | null;
+          readonly takenAt: Timestamp.Timestamp;
+        },
+        changes: ReadonlyArray<ClanChange>,
+      ) {
+        const { clanId, members, titles, startedBy, takenAt } = sync;
+        yield* rosters.save({
+          clanId,
+          members,
+          titles,
+          sentBy: startedBy,
+          takenAt,
+        });
+        if (changes.length === 0) return;
+        yield* queries.saveClans(
+          changes.map(({ accountId, after }) => ({ accountId, clan: after })),
+        );
+        yield* queries.addApplied({ clanId, changes, startedBy, takenAt });
+        yield* queries.keepLatest({ clanId, count: KEPT_SYNCS });
+      });
+
+      const send = Effect.fn("ClanSyncs.send")(function* (
+        id: AccountId,
+        { clanName, members, titles, isAutomatic }: ClanList,
+      ) {
+        yield* players.get(id);
+        const sent = yield* asStaff(
+          id,
+          Effect.fnUntraced(function* (clan) {
+            const { clanId } = clan;
+            const roster = { members, titles };
+            const isOther = nameKey(clanName) !== nameKey(clan.clanName);
+            if (isOther || !isValidRoster(roster)) {
+              return yield* new InvalidRoster();
+            }
+            const state = yield* queries.findState(clanId);
+            if (isAutomatic && state.hadOneThisHour) {
+              return { result: "too_soon", changes: [] } as const;
+            }
+
+            const takenAt = state.now;
+            const profiles = yield* lockProfiles(clanId, takenAt);
+            const sender = profiles.find(({ accountId }) => accountId === id);
+            if (!sender || !isOnRoster(roster, sender)) {
+              return yield* new InvalidRoster();
+            }
+            const { changes } = planSync(roster, profiles, state.ownerId);
+            const sync = { ...roster, clanId, startedBy: id, takenAt };
+
+            yield* queries.removeWaiting(clanId);
+            if (!state.hasRoster || isDrastic(changes, profiles.length)) {
+              yield* queries.addWaiting(sync);
+              return { result: "waiting", changes } as const;
+            }
+            yield* apply(sync, changes);
+            return {
+              result: changes.length === 0 ? "unchanged" : "applied",
+              changes,
+            } as const;
+          }),
+        );
+        const withoutProfile =
+          sent.result === "too_soon"
+            ? []
+            : yield* rosters.withoutProfile(members);
+        return {
+          result: sent.result,
+          ...countsOf(sent.changes),
+          notOnRuneProfile: withoutProfile.length,
+        };
+      });
+
+      /** What a list that waits would change now. */
+      const planOf = Effect.fnUntraced(function* (
+        clanId: number,
+        waiting: ClanSyncsSql.Waiting,
+      ) {
+        const { ownerId } = yield* queries.findState(clanId);
+        const profiles = yield* queries.findProfiles({
+          clanId,
+          takenAt: waiting.takenAt,
+          ids: null,
+        });
+        const { changes, renamed } = planSync(waiting, profiles, ownerId);
+        const isRenamed = new Set(renamed);
+        return {
+          changes,
+          renamed: profiles
+            .filter(({ accountId }) => isRenamed.has(accountId))
+            .map(({ username }) => username),
+        };
+      });
+
+      const overview = Effect.fn("ClanSyncs.overview")(function* (
+        id: AccountId,
+      ) {
+        const clan = yield* access.find(id);
+        if (Option.isNone(clan)) return yield* new NotClanStaff();
+        const { clanId } = clan.value;
+        const found = Option.getOrNull(yield* queries.findWaiting(clanId));
+        const plan = found && (yield* planOf(clanId, found));
+        const done = yield* queries.findDone(clanId);
+
+        const all = [plan ?? { changes: [] }, ...done];
+        const ids = new Set(
+          all.flatMap(({ changes }) =>
+            changes.map(({ accountId }) => accountId),
+          ),
+        );
+        const names = new Map(
+          (yield* queries.findNames([...ids])).map(
+            ({ id, username }) => [id, username] as const,
+          ),
+        );
+        return {
+          waiting: found &&
+            plan && {
+              id: found.id,
+              by: found.by,
+              takenAt: toIso(found.takenAt),
+              ...showChanges(plan.changes, names),
+              renamed: plan.renamed,
+              listed: found.members.length,
+              notOnRuneProfile: (yield* rosters.withoutProfile(found.members))
+                .length,
+            },
+          history: done.map(
+            ({ id, status, by, takenAt, undoneAt, changes }) => ({
+              id,
+              status,
+              by,
+              takenAt: toIso(takenAt),
+              undoneAt: undoneAt && toIso(undoneAt),
+              ...showChanges(changes, names),
+            }),
+          ),
+        };
+      });
+
+      const confirm = Effect.fn("ClanSyncs.confirm")(
+        (id: AccountId, syncId: number) =>
+          asStaff(
+            id,
+            Effect.fnUntraced(function* ({ clanId }) {
+              const waiting = yield* queries.findWaiting(clanId);
+              if (Option.isNone(waiting) || waiting.value.id !== syncId) {
+                return yield* new ClanSyncGone();
+              }
+              const sync = { ...waiting.value, clanId };
+              const { ownerId } = yield* queries.findState(clanId);
+              const profiles = yield* lockProfiles(clanId, sync.takenAt);
+              yield* queries.removeWaiting(clanId);
+              yield* apply(sync, planSync(sync, profiles, ownerId).changes);
+            }),
+          ),
+      );
+
+      const dismiss = Effect.fn("ClanSyncs.dismiss")(
+        (id: AccountId, syncId: number) =>
+          asStaff(
+            id,
+            Effect.fnUntraced(function* ({ clanId }) {
+              const gone = yield* queries.dismiss({ id: syncId, clanId });
+              if (Option.isNone(gone)) return yield* new ClanSyncGone();
+              yield* queries.keepLatest({ clanId, count: KEPT_SYNCS });
+            }),
+          ),
+      );
+
+      const undo = Effect.fn("ClanSyncs.undo")(
+        (id: AccountId, syncId: number) =>
+          asStaff(
+            id,
+            Effect.fnUntraced(function* ({ clanId }) {
+              const undone = yield* queries.undo({ id: syncId, clanId });
+              if (Option.isNone(undone)) return yield* new ClanSyncGone();
+              const { changes } = undone.value;
+              const ids = changes.map(({ accountId }) => accountId);
+              yield* queries.lockPlayers(ids);
+              const now = yield* queries.findNow(ids);
+              yield* queries.saveClans(planUndo(changes, now));
+              // Or the next one would do the same again.
+              yield* rosters.remove(clanId);
+            }),
+          ),
+      );
+
+      const mine = Effect.fn("ClanSyncs.mine")(function* (id: AccountId) {
+        const clan = Option.getOrNull(yield* access.find(id));
+        const last = clan && (yield* queries.findLastSync(clan.clanId));
+        const times = yield* queries.findSyncTimes(id);
+        return {
+          clan,
+          lastSyncAt: last?.at ? toIso(last.at) : null,
+          syncTimes: times.map(({ at }) => toIso(at)),
+        };
+      });
+
+      return ClanSyncs.of({ send, overview, confirm, dismiss, undo, mine });
+    }),
+  );
+}

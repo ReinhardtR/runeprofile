@@ -12,7 +12,9 @@ import { ClanList } from "./clans/clan-list.ts";
 import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
 import { ClanReports } from "./clans/clan-reports.ts";
+import { ClanRosters } from "./clans/clan-rosters.ts";
 import { ClanStaff } from "./clans/clan-staff.ts";
+import { ClanSyncs } from "./clans/clan-syncs.ts";
 import { Clans } from "./clans/clans.ts";
 import { Groups } from "./groups/groups.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
@@ -65,12 +67,17 @@ export const Services = Layer.mergeAll(
   Clans.layer,
   ClanMoments.layer,
   ClanList.layer,
-  Layer.mergeAll(ClanStaff.layer, ClanPages.layer).pipe(
-    Layer.provideMerge(ClanAccess.layer),
-  ),
   ApiKeys.layer,
   ReplaceTokens.layer,
-  Sessions.layer.pipe(Layer.provideMerge(Sync)),
+  Layer.mergeAll(
+    Sessions.layer,
+    ClanStaff.layer,
+    ClanPages.layer,
+    ClanSyncs.layer,
+  ).pipe(
+    Layer.provideMerge(Layer.mergeAll(ClanAccess.layer, ClanRosters.layer)),
+    Layer.provideMerge(Sync),
+  ),
   Supporters.layer.pipe(
     Layer.provideMerge(Layer.mergeAll(Patreon.layer, ShareImages.layer)),
   ),

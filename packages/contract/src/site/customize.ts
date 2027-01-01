@@ -21,11 +21,13 @@ import {
   ClanPageElsewhere,
   ClanStaffFull,
   ClanSupportRequired,
+  ClanSyncGone,
   InvalidImage,
   LoginLinkExpired,
   NotClanEditor,
   NotClanMember,
   NotClanOwner,
+  NotClanStaff,
   NotLoggedIn,
   OtherProfile,
   PatreonError,
@@ -117,6 +119,61 @@ export interface ClanCustomization extends Schema.Schema.Type<
   typeof ClanCustomization
 > {}
 
+const SyncedRank = Schema.Struct({
+  rank: Schema.NullOr(Schema.Finite),
+  icon: Schema.NullOr(Schema.Finite),
+  title: Schema.NullOr(Schema.String),
+});
+
+/** What a list of members changes, or did. */
+export const ClanSyncChanges = Schema.Struct({
+  leavers: Schema.Array(
+    Schema.Struct({ username: Schema.String, before: SyncedRank }),
+  ),
+  rankChanges: Schema.Array(
+    Schema.Struct({
+      username: Schema.String,
+      before: SyncedRank,
+      after: SyncedRank,
+    }),
+  ),
+});
+export interface ClanSyncChanges extends Schema.Schema.Type<
+  typeof ClanSyncChanges
+> {}
+
+const clanSync = {
+  id: Schema.Int,
+  /** Whose plugin sent it. Null when they have no profile anymore. */
+  by: Schema.NullOr(Schema.String),
+  takenAt: Schema.String,
+  ...ClanSyncChanges.fields,
+};
+
+/** The lists of the game that staff sent of their clan. */
+export const ClanSyncs = Schema.Struct({
+  /** What one would change when someone says yes to it. */
+  waiting: Schema.NullOr(
+    Schema.Struct({
+      ...clanSync,
+      /** Who stays, as they probably have another name now. */
+      renamed: Schema.Array(Schema.String),
+      /** How many are on it, and how many of those have no profile. */
+      listed: Schema.Int,
+      notOnRuneProfile: Schema.Int,
+    }),
+  ),
+  /** The last ones, latest first. */
+  history: Schema.Array(
+    Schema.Struct({
+      ...clanSync,
+      status: Schema.Literals(["applied", "dismissed", "undone"]),
+      undoneAt: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+export interface ClanSyncs extends Schema.Schema.Type<typeof ClanSyncs> {}
+
 /** Ours come out at 20 to 300 KB, so this is only a guard against abuse. */
 const MAX_IMAGE_SIZE = ByteSize.mebibytes(1);
 /** Both images, and some room for the links and the form around them. */
@@ -158,6 +215,16 @@ export const ClanPageForm = Schema.Struct({
 
 const noProfile = [withCode(NotLoggedIn), withCode(AccountNotFound)] as const;
 const otherProfile = [...noProfile, withCode(OtherProfile)] as const;
+
+/** Which list they looked at, so nothing happens when there is another one. */
+const decisionOnSync = {
+  payload: Schema.Struct({
+    ...shownProfile,
+    id: Schema.Int.check(Schema.isInt32()),
+  }),
+  success: ClanSyncs,
+  error: [...otherProfile, withCode(NotClanStaff), withCode(ClanSyncGone)],
+} as const;
 
 /**
  * How someone's own profile and clan look. The plugin knows the id of a player,
@@ -273,4 +340,24 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
       withCode(ClanStaffFull),
     ],
   }).annotate(RateLimitPolicy, "customize"),
+
+  HttpApiEndpoint.get("getClanSyncs", "/customize/clan/syncs", {
+    success: ClanSyncs,
+    error: [...noProfile, withCode(NotClanStaff)],
+  }),
+  HttpApiEndpoint.post(
+    "confirmClanSync",
+    "/customize/clan/syncs/confirm",
+    decisionOnSync,
+  ).annotate(RateLimitPolicy, "customize"),
+  HttpApiEndpoint.post(
+    "dismissClanSync",
+    "/customize/clan/syncs/dismiss",
+    decisionOnSync,
+  ).annotate(RateLimitPolicy, "customize"),
+  HttpApiEndpoint.post(
+    "undoClanSync",
+    "/customize/clan/syncs/undo",
+    decisionOnSync,
+  ).annotate(RateLimitPolicy, "customize"),
 ) {}

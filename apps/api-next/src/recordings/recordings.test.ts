@@ -4,6 +4,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { expect, vi } from "vitest";
 
+import { listOf } from "../testing/clan-lists.ts";
 import {
   Recorder,
   type Step,
@@ -70,6 +71,13 @@ const finishPatreon: Step = ({ url }) =>
     code: "code",
     state: new URL(String(url)).searchParams.get("state"),
   });
+
+const clanList = (names: ReadonlyArray<string>) => ({
+  id: ID.alice,
+  ...listOf(names, { ranks: { Bob: 5 } }),
+});
+const decideOnSync = (decision: "confirm" | "dismiss" | "undo", id: number) =>
+  post(`/customize/clan/syncs/${decision}`, { username: "Alice", id });
 
 const SITE = { origin: "https://runeprofile.com" };
 const OTHER_SITE = { origin: "https://example.com" };
@@ -562,6 +570,25 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
       member: "Carol",
       isStaff: true,
     }),
+  ],
+
+  "plugin/clan list": [
+    post("/clans/sync", clanList(["Alice", "Bob", "Newcomer"])),
+    logIn("alice"),
+    get("/customize/clan/syncs"),
+    decideOnSync("confirm", 1),
+    post("/clans/sync", clanList(["Alice"])),
+    decideOnSync("undo", 3),
+    get("/customize/clan/syncs"),
+    post("/clans/sync", clanList(["Alice"])),
+    decideOnSync("dismiss", 4),
+  ],
+  "plugin/clan list by a member": [
+    post("/clans/sync", { ...clanList(["Alice", "Bob"]), id: ID.bob }),
+  ],
+  "plugin/my clan": [
+    post("/clans/mine", { id: ID.alice }),
+    post("/clans/mine", { id: ID.bob }),
   ],
 
   "patreon/connect": [

@@ -15,20 +15,19 @@ import type { AccountId } from "@runeprofile/domain/account";
 import { ClanClaims } from "../clans/clan-claims.ts";
 import { ClanPages } from "../clans/clan-pages.ts";
 import { ClanStaff } from "../clans/clan-staff.ts";
+import { ClanSyncs } from "../clans/clan-syncs.ts";
 import { readForm } from "../platform/forms.ts";
 import { addAccountToLog, addToLog } from "../platform/request-log.ts";
 import { SITE } from "../platform/site.ts";
 import { SESSION_LIFETIME, Sessions } from "../sessions/sessions.ts";
 import { Api } from "../site/api.ts";
+import { DEV_SITE, PAGES, loginLinkTo } from "./login-links.ts";
 import { Patreon } from "./patreon.ts";
 import { REPLACE_TOKEN_LIFETIME, ReplaceTokens } from "./replace-tokens.ts";
 import { Supporters } from "./supporters.ts";
 
-const DEV_SITE = "http://localhost:3001";
 /** Patreon only sends people back to the ones that we registered. */
 const DEV_SITES = new Set([DEV_SITE, "http://localhost:3002"]);
-
-const PAGES = { profile: "/customize", clan: "/customize/clan" };
 
 const redirectUriOf = ({ headers }: HttpServerRequest.HttpServerRequest) => {
   const { origin = "" } = headers;
@@ -84,6 +83,7 @@ export const CustomizeHttp = HttpApiBuilder.group(
     const clanPages = yield* ClanPages;
     const clanClaims = yield* ClanClaims;
     const clanStaff = yield* ClanStaff;
+    const clanSyncs = yield* ClanSyncs;
     const patreon = yield* Patreon;
     const replaceTokens = yield* ReplaceTokens;
     const random = yield* SecureRandom.SecureRandom;
@@ -110,14 +110,22 @@ export const CustomizeHttp = HttpApiBuilder.group(
       return { ...customization, management };
     });
 
+    const decideOnSync = (decide: "confirm" | "dismiss" | "undo") =>
+      Effect.fnUntraced(function* ({
+        payload: { username, id },
+      }: {
+        readonly payload: { readonly username: string; readonly id: number };
+      }) {
+        const { accountId } = yield* findSessionFor(username);
+        yield* clanSyncs[decide](accountId, id);
+        return yield* clanSyncs.overview(accountId);
+      });
+
     return handlers.handleAll({
       link: Effect.fnUntraced(function* ({ payload: { id, page }, request }) {
         yield* addAccountToLog(id);
         const token = yield* sessions.createLink(id);
-        const { hostname } = new URL(request.originalUrl);
-        const site = hostname === "localhost" ? DEV_SITE : SITE;
-        // After the #, so it never ends up in logs or a Referer header.
-        return { url: `${site}${PAGES[page]}#${token}` };
+        return { url: loginLinkTo(page, token, request) };
       }),
 
       logIn: Effect.fnUntraced(function* ({ payload }) {
@@ -247,6 +255,14 @@ export const CustomizeHttp = HttpApiBuilder.group(
         yield* clanStaff[isStaff ? "add" : "remove"](accountId, member);
         return yield* showClan(accountId);
       }),
+
+      getClanSyncs: Effect.fnUntraced(function* () {
+        const { accountId } = yield* findSession;
+        return yield* clanSyncs.overview(accountId);
+      }),
+      confirmClanSync: decideOnSync("confirm"),
+      dismissClanSync: decideOnSync("dismiss"),
+      undoClanSync: decideOnSync("undo"),
     });
   }),
 );
