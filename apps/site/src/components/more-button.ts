@@ -27,12 +27,13 @@ const HandOverFocus = Mount.make(
         Effect.sync(() => {
           const { activeElement, body } = document;
           const isLost = activeElement === body || activeElement === button;
-          if (!before || !isLost) return;
+          const last = before;
+          if (!last || !isLost) return;
           // What came is only there after the button went.
           queueMicrotask(() => {
             const all = controls();
-            const next = all[all.indexOf(before) + 1];
-            if (before.isConnected) next?.focus({ preventScroll: true });
+            const next = all[all.indexOf(last) + 1];
+            if (last.isConnected) next?.focus({ preventScroll: true });
           });
         }),
     ).pipe(Effect.as(Component.noop));
