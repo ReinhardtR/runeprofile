@@ -277,6 +277,10 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
 
   // Discord
   {
+    reason: "Cards have the player on the right, and not our logo",
+    what: /^call\[\]\.body\[\]\.value: "\d+ bytes \w+" -> "\d+ bytes \w+" \("POST https:\/\/discord\.com\/api\/v10\/channels\/[^/"]+\/messages"\)/,
+  },
+  {
     reason: "Many new levels share a card",
     scenario: "many of a kind",
     kind: /^news: eleven levels$/,
