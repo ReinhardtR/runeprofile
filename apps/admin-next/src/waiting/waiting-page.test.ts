@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
+import type { Html } from "effect/ui/html";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 
@@ -16,6 +17,19 @@ const { role } = HtmlLocator;
 const button = (name: string | RegExp) => role("button", { name });
 const question = (name: string) => role("heading", { name });
 const soon = TestClock.adjust("1 second");
+
+const SECOND_CLICK: Html.ClickPayload = {
+  button: 0,
+  x: 0,
+  y: 0,
+  shift: false,
+  ctrl: false,
+  alt: false,
+  meta: false,
+  pointerId: 1,
+  pointerType: "mouse",
+  clickCount: 2,
+};
 
 const CLAIMS = [
   nameClaim("Ex One", "First"),
@@ -135,6 +149,22 @@ describe("the front page", () => {
           yield* play.expect(give).toBeDisabled();
           assert.deepStrictEqual(done(), ["/accounts/give-name"]);
         }),
+    ),
+  );
+
+  it.effect("does nothing to the next one with the end of a double click", () =>
+    withApp(names, ({ answers, done, play }) =>
+      Effect.gen(function* () {
+        const keeps = button(/ keeps it$/);
+        answers.set("/names", json(CLAIMS.slice(1)));
+        yield* play.click(keeps);
+        yield* soon;
+        yield* play.expect(question("Who is Second?")).toExist();
+        yield* play.fire(keeps, "click", SECOND_CLICK);
+        yield* play.expectIgnored();
+        yield* soon;
+        assert.deepStrictEqual(done(), ["/accounts/clear-name"]);
+      }),
     ),
   );
 
