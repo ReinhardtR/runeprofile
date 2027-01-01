@@ -267,7 +267,7 @@ export class Syncs extends Context.Service<
         return {
           isNew,
           areItemsReplaced,
-          isResyncing: player.forceResync,
+          wasResyncAsked: player.forceResync,
           isSettled: !isRaised(player),
           before,
           progress: {
@@ -401,7 +401,7 @@ export class Syncs extends Context.Service<
             saveDiscrepancy(report, saved.areItemsReplaced ? progress : before),
           );
         }
-        if (!saved.isResyncing) {
+        if (!saved.wasResyncAsked) {
           const known = saved.bosses?.killCounts ?? {};
           yield* runInBackground(
             "Looking up kill counts",
