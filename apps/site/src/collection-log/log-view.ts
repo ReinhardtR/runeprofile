@@ -117,7 +117,8 @@ export const LogView = Html.component({
             "osrs-plate flex w-full shrink-0 cursor-pointer items-center justify-center text-game font-bold @xl:hidden",
           )
           .children(
-            h.span.class("truncate").children(page.name),
+            // Two lines fit too.
+            h.span.class("-my-1 line-clamp-2 leading-none").children(page.name),
             (isListed ? CloseIcon(h) : ChevronDownIcon(h)).class("ml-1 size-6"),
           ),
         // The items stay where they are under the list, so the size stays too.
