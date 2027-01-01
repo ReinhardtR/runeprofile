@@ -44,6 +44,11 @@ const ban = (name: string) =>
     reason: "other",
   });
 
+const hours = (times: number) =>
+  Effect.repeat(Effect.andThen(TestClock.adjust("1 hour"), runJobs), {
+    times: times - 1,
+  });
+
 describe("the start", () => {
   it.effect("takes everyone on the last list, without who is hidden", () =>
     Effect.gen(function* () {
@@ -403,6 +408,48 @@ describe("while it goes on", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("counts from 0 for who never killed it", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* turnChecksOn();
+      const clanId = yield* insertClan();
+      yield* applyRoster(clanId, ["Alice"]);
+      const id = yield* insertCompetition(clanId, {
+        starts: 1,
+        ends: 24,
+        metrics: ["Zulrah"],
+      });
+      yield* TestClock.adjust("1 hour");
+      yield* advance;
+      world.hiscores = ranked({ Attack: 1_000 }, { Zulrah: 0 });
+      yield* TestClock.adjust("3 minutes");
+      yield* runJobs;
+      world.hiscores = ranked({ Attack: 1_000 }, { Zulrah: 30 });
+      yield* hours(24);
+      assert.deepStrictEqual(yield* rankingOf(id), ["1 Alice 30"]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("takes back kills that someone never had", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* turnChecksOn();
+      yield* insertMember("Faker");
+      const id = yield* insertCompetition(yield* insertClan(), {
+        ends: 24,
+        metrics: ["Zulrah"],
+      });
+      yield* insertCompetitor(id, "Faker", [[0], [0]], {
+        totalsSource: "plugin",
+        totalsAt: "2026-12-31",
+      });
+      world.hiscores = ranked({ Attack: 1_000 }, { Zulrah: 0 });
+      yield* syncAs("Faker", 1_000, { killCounts: { zulrah: 900 } });
+      yield* hours(33);
+      assert.deepStrictEqual(yield* rankingOf(id), ["- Faker 0"]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("a sync that wasn't counted is counted by the next check", () =>
     Effect.gen(function* () {
       const world = yield* World;
@@ -427,10 +474,6 @@ describe("while it goes on", () => {
 
 describe("the end", () => {
   const AT_START = { totalsSource: "plugin", totalsAt: "2026-12-31" };
-  const hours = (times: number) =>
-    Effect.repeat(Effect.andThen(TestClock.adjust("1 hour"), runJobs), {
-      times: times - 1,
-    });
 
   it.effect("takes back what the plugin made up", () =>
     Effect.gen(function* () {

@@ -63,13 +63,25 @@ describe("what counts", () => {
     assert.deepStrictEqual(
       totalsOfEntry(metrics, {
         skills: [
-          { name: "Attack", xp: -1 },
+          { name: "Attack", xp: 0 },
           { name: "Mining", xp: 50 },
         ],
         activities: [{ name: "Zulrah", score: 7 }],
       }),
-      [null, 50, 7],
+      [0, 50, 7],
     );
+  });
+
+  it("is next to nothing when the hiscores have no number", () => {
+    const entry = {
+      skills: [{ name: "Attack", xp: -1 }],
+      activities: [{ name: "Zulrah", score: -1 }],
+    };
+    assert.deepStrictEqual(totalsOfEntry([ATTACK], entry), [0]);
+    const bosses = metricsNamed(["Zulrah"]);
+    assert.deepStrictEqual(totalsOfEntry(bosses, entry), [0]);
+    const others = metricsNamed(["Vorkath"]);
+    assert.deepStrictEqual(totalsOfEntry(others, entry), [null]);
   });
 
   it("is XP or kills", () => {

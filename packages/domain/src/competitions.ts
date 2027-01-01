@@ -5,7 +5,6 @@ import {
   SKILL_METRICS,
   isBossMetric,
 } from "@runeprofile/runescape/history-metrics";
-import { getHiscoreBossKillCounts } from "@runeprofile/runescape/kc-milestones";
 
 import { isMoreXpThanPossible } from "./hiscore-checks.ts";
 import type { HiscoreEntry } from "./hiscores.ts";
@@ -63,15 +62,23 @@ export const totalsOfProfile = (
   });
 };
 
-/** What the hiscores have. Without a rank they only say that it's not much. */
+/**
+ * What the hiscores have. They say -1 about who hasn't logged in since they
+ * count what has no rank. That's less than 5 kills, or hardly any XP.
+ */
 export const totalsOfEntry = (
   metrics: ReadonlyArray<number>,
-  entry: HiscoreEntry,
-): Totals =>
-  totalsOfProfile(metrics, {
-    skills: entry.skills.filter(({ xp }) => xp > 0),
-    killCounts: getHiscoreBossKillCounts(entry),
+  { skills, activities }: HiscoreEntry,
+): Totals => {
+  const numbers = new Map([
+    ...skills.map(({ name, xp }) => [name, xp] as const),
+    ...activities.map(({ name, score }) => [name, score] as const),
+  ]);
+  return metrics.map((metric) => {
+    const total = numbers.get(METRIC_NAMES.get(metric) ?? "");
+    return total === undefined ? null : Math.max(0, total);
   });
+};
 
 /** A plugin has this long to say what a player had at a moment. */
 export const SYNC_WINDOW = 5 * MINUTE;
