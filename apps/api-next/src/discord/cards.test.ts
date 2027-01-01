@@ -4,10 +4,13 @@ import { TestClock } from "effect/testing";
 import { vi } from "vitest";
 
 import { accountTypeOf } from "@runeprofile/domain/account";
+import { COLLECTION_LOG_ITEM_IDS } from "@runeprofile/runescape/collection-log";
 
 import { Bucket } from "../platform/bucket.ts";
+import { itemLabelOf } from "./activity-links.ts";
 import { Cards } from "./cards.ts";
 import { DEFAULT_MODEL } from "./cards/draw.ts";
+import type { Topic } from "./topics.ts";
 
 // Drawing needs the WebAssembly of a Worker, so a card is the HTML here.
 vi.mock("@runeprofile/image-renderer", () => ({
@@ -61,6 +64,11 @@ const HUGE_PLY = new TextEncoder().encode(
   "ply\nformat binary_little_endian 1.0\nelement vertex 400000000\nelement face 1\nend_header\n",
 );
 
+/** The fifty items of the collection log with the longest names. */
+const LONG_NAMES = COLLECTION_LOG_ITEM_IDS.toSorted(
+  (a, b) => itemLabelOf(b).length - itemLabelOf(a).length,
+).slice(0, 50);
+
 const withCards = <A, E>(
   test: Effect.Effect<A, E, Cards>,
   get: (key: string) => Promise<unknown> = async () => null,
@@ -71,7 +79,9 @@ const withCards = <A, E>(
   );
 
 const portraitOf = (username: string) =>
-  Cards.use((cards) => cards.portraitOf(username));
+  Cards.use((cards) => cards.portraitOf(username)).pipe(
+    Effect.flatMap((portrait) => portrait(231)),
+  );
 const fileOf = (bytes: Uint8Array<ArrayBuffer>) => ({
   arrayBuffer: async () => bytes.buffer,
 });
@@ -130,25 +140,97 @@ describe("the portrait", () => {
   );
 });
 
-it.effect("a card shows what someone did, and says it too", () =>
-  withCards(
-    Effect.gen(function* () {
+it.effect("the model is read once for cards of any height", () =>
+  Effect.gen(function* () {
+    const get = vi.fn(async () => null);
+    const [low, high, again] = yield* withCards(
+      Effect.gen(function* () {
+        const cards = yield* Cards;
+        const portrait = yield* cards.portraitOf("Alice");
+        return yield* Effect.all([portrait(231), portrait(400), portrait(231)]);
+      }),
+      get,
+    );
+    assert.lengthOf(get.mock.calls, 1);
+    assert.strictEqual(low, again);
+    assert.notStrictEqual(low, high);
+  }),
+);
+
+describe("a card", () => {
+  const draw = Effect.fnUntraced(
+    function* (topic: Topic) {
       const cards = yield* Cards;
       const { png, alt } = yield* cards.draw({
         username: "Alice",
         accountType: accountTypeOf(1),
         badge: "supporter",
-        portrait: "data:portrait",
-        activity: {
-          type: "valuable_drop",
-          data: { itemId: 20997, value: 1_400_000_000 },
-        },
+        portrait: (height) => Effect.succeed(`data:portrait-${height}`),
+        topic,
+      });
+      return { alt, html: new TextDecoder().decode(png) };
+    },
+    (effect) => withCards(effect),
+  );
+
+  it.effect("shows what someone did, and says it too", () =>
+    Effect.gen(function* () {
+      const { alt, html } = yield* draw({
+        type: "valuable_drop",
+        data: { itemId: 20997, value: 1_400_000_000 },
       });
       assert.strictEqual(alt, "Alice received a valuable drop");
-      const html = new TextDecoder().decode(png);
-      for (const part of ["Alice", "Twisted bow", "data:portrait"]) {
+      for (const part of ["Alice", "Twisted bow", "data:portrait-231"]) {
         assert.include(html, part);
       }
     }),
-  ),
-);
+  );
+
+  it.effect("shows many levels, and says which", () =>
+    Effect.gen(function* () {
+      const { alt, html } = yield* draw({
+        type: "many_levels",
+        activities: [
+          { type: "level_up", data: { name: "Attack", level: 75 } },
+          { type: "level_up", data: { name: "Slayer", level: 99 } },
+        ],
+      });
+      assert.strictEqual(
+        alt,
+        "Alice reached 2 new levels: Attack 75, Slayer 99",
+      );
+      for (const part of ["Levels", "+2", ">75<", ">99<"]) {
+        assert.include(html, part);
+      }
+    }),
+  );
+
+  it.effect("is higher for more items, and names what fits", () =>
+    Effect.gen(function* () {
+      const drawItems = (itemIds: ReadonlyArray<number>) =>
+        draw({
+          type: "many_items",
+          activities: itemIds.map((itemId) => ({
+            type: "new_item_obtained",
+            data: { itemId },
+          })),
+        });
+      const few = yield* drawItems(LONG_NAMES.slice(0, 8));
+      assert.include(few.html, "data:portrait-239");
+      const many = yield* drawItems(LONG_NAMES);
+      assert.include(many.html, "data:portrait-552");
+      assert.include(many.html, "+50");
+
+      // Discord refuses more.
+      assert.isAtMost(many.alt.length, 1024);
+      const [, named = "", left] =
+        /^Alice filled 50 collection log slots: (.*) and (\d+) more$/.exec(
+          many.alt,
+        ) ?? [];
+      const names = LONG_NAMES.map(itemLabelOf);
+      const shown = 50 - Number(left);
+      assert.strictEqual(named, names.slice(0, shown).join(", "));
+      assert.isAbove(many.alt.length + (names[shown]?.length ?? 0), 1024);
+    }),
+  );
+});

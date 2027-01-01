@@ -1,4 +1,3 @@
-import { Activity } from "@runeprofile/domain/activity";
 import { droppedItemNameOf } from "@runeprofile/domain/item-names";
 import {
   COLLECTION_LOG_TABS,
@@ -8,6 +7,7 @@ import {
 import { getCombatAchievementTaskByIndex } from "@runeprofile/runescape/combat-achievements";
 
 import { profileUrl } from "../platform/site.ts";
+import { Topic } from "./topics.ts";
 
 export const itemLabelOf = (itemId: number) =>
   droppedItemNameOf(itemId) ?? `Unknown Item (${itemId})`;
@@ -38,7 +38,7 @@ const toItem = ({ data }: { readonly data: { readonly itemId: number } }) =>
 const toSkills = () => "?tab=skills";
 const toTier = (tierId: number) => `?tab=cas&ca-tier=${tierId}`;
 
-const searchOf = Activity.match({
+const searchOf = Topic.match({
   new_item_obtained: toItem,
   pet_obtained: toItem,
   valuable_drop: toItem,
@@ -54,8 +54,10 @@ const searchOf = Activity.match({
     const task = getCombatAchievementTaskByIndex(data.taskIndex);
     return task ? toTier(task.tierId) : "?tab=cas";
   },
+  many_items: () => "",
+  many_levels: toSkills,
 });
 
 /** The part of the player's profile that shows it. */
-export const linkTo = (username: string, activity: Activity) =>
-  `${profileUrl(username)}${searchOf(activity)}`;
+export const linkTo = (username: string, topic: Topic) =>
+  `${profileUrl(username)}${searchOf(topic)}`;

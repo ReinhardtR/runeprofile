@@ -38,7 +38,7 @@ const Events = UiSchema.TaggedEnum({
   },
   Previewed: {
     player: SimulatedPlayer,
-    activity: Activity,
+    activities: Schema.NonEmptyArray(Activity),
     label: Schema.String,
   },
 });
@@ -111,18 +111,20 @@ export const FromAccount = Html.component({
           : $.model;
       }
       case "ClickedPreview": {
+        const activities = Array.getSomes(chosen.map(activityOf));
         const [first] = chosen;
-        const activity =
-          first === undefined ? Option.none() : activityOf(first);
         return account === null ||
           first === undefined ||
-          Option.isNone(activity)
+          !Array.isArrayNonEmpty(activities)
           ? $.model
           : $.emit(
               Events.Previewed({
                 player: playerOf(account),
-                activity: activity.value,
-                label: describeActivity(first).title,
+                activities,
+                label:
+                  chosen.length === 1
+                    ? describeActivity(first).title
+                    : `First card of ${chosen.length} activities`,
               }),
             );
       }
@@ -199,9 +201,11 @@ export const FromAccount = Html.component({
                   h.button
                     .class(buttonClass())
                     .attr("type", "button")
-                    .disabled(selected.length === 0)
+                    .disabled(
+                      selected.length === 0 || selected.length > MAX_SIMULATED,
+                    )
                     .on("click", Message.ClickedPreview())
-                    .children("Preview the first"),
+                    .children("Preview the first card"),
                   selected.length > MAX_SIMULATED &&
                     h.span
                       .class("text-danger")

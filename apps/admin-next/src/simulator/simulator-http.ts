@@ -62,15 +62,9 @@ export const SimulatorHttp = HttpApiBuilder.group(
           orWhyNot,
         ),
 
-      preview: ({ payload: { activity, ...player } }) =>
+      preview: ({ payload }) =>
         HttpClientRequest.post("/simulate/discord/card-preview").pipe(
-          HttpClientRequest.schemaBodyJson(
-            Schema.Struct({
-              rsn: CardPreview.fields.rsn,
-              accountType: CardPreview.fields.accountType,
-              activities: Schema.Array(CardPreview.fields.activity),
-            }),
-          )({ ...player, activities: [activity] }),
+          HttpClientRequest.schemaBodyJson(CardPreview)(payload),
           Effect.orDie,
           Effect.flatMap(client.execute),
           Effect.flatMap((response) => response.arrayBuffer),
