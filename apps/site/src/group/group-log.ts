@@ -27,9 +27,11 @@ import {
   sharedItems,
 } from "./shared-log.ts";
 
+const UNKNOWN = "?";
+
 const detailOf = ({ username, count }: Share): Detail => ({
   label: username,
-  value: count === null ? "?" : withCommas(count),
+  value: count === null ? UNKNOWN : withCommas(count),
 });
 
 const KillCounts = <M>(
@@ -43,9 +45,11 @@ const KillCounts = <M>(
       const lines = killCounts.map(({ label, shares }) => ({
         id: h.id("kill-count", label),
         label,
-        value: withCommas(
-          shares.reduce((total, { count }) => total + (count ?? 0), 0),
-        ),
+        value: shares.some(({ count }) => count !== null)
+          ? withCommas(
+              shares.reduce((total, { count }) => total + (count ?? 0), 0),
+            )
+          : UNKNOWN,
         shares,
       }));
       const shown = lines.find(({ id }) => id === tips.shownId);
@@ -57,7 +61,9 @@ const KillCounts = <M>(
             .class("block cursor-default text-left leading-none")
             .children(
               `${label}: `,
-              h.span.class("text-osrs-white").children(value),
+              h.span
+                .class(value === UNKNOWN ? "text-osrs-gray" : "text-osrs-white")
+                .children(value),
             ),
         ),
         tips
