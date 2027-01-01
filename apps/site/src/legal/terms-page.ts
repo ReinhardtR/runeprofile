@@ -138,7 +138,7 @@ const SECTIONS: ReadonlyArray<ArticleSection> = [
         "RuneProfile is free and run as a hobby. It is provided on a best-effort basis: there is no uptime guarantee, no support commitment, and no promise that any given feature will keep working. Features may be added, changed or removed at any time, and the service may be taken offline permanently.",
       ),
       Paragraph(h).children(
-        "You can support RuneProfile with a membership on Patreon. As thanks, members get cosmetic extras, such as a badge and a different look for their profile. They last while the membership is active and can change over time. A membership does not buy a service level or priority support, and everything else on RuneProfile stays free.",
+        "You can support RuneProfile with a membership on Patreon. As thanks, members get cosmetic extras, such as a badge, a different look for their profile and a place at the top of our lists. They last while the membership is active and can change over time. A membership does not buy a service level or priority support, and everything else on RuneProfile stays free.",
       ),
       Paragraph(h).children(
         "Payments, cancellations and refunds go through Patreon, under Patreon's terms. One membership covers two RuneScape accounts of yours and one clan page. You can switch them for others.",
@@ -217,7 +217,7 @@ export const TermsPage = articlePage({
   title: "Terms of Service",
   intro:
     "The rules for using the RuneProfile website, public API, RuneLite plugin and Discord bot.",
-  lastUpdated: "26 December 2026",
+  lastUpdated: "1 January 2027",
   head: legalHead({
     title: "Terms of Service",
     description:
