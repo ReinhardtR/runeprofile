@@ -7,14 +7,11 @@ import { Autocomplete } from "effect/ui/kit";
 import { MOST_FOUND } from "@runeprofile/contract/site/search";
 import { UserIcon, UsersIcon } from "@runeprofile/ui/icons";
 import { Loading, NotLoaded, Nothing } from "@runeprofile/ui/nothing";
+import { SearchFrame, searchInputClass } from "@runeprofile/ui/search-field";
 import { TabLinks } from "@runeprofile/ui/tabs";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
-import {
-  SearchFrame,
-  TakeCursor,
-  searchInputClass,
-} from "../components/search-field.ts";
+import { TakeCursor } from "../browser/take-cursor.ts";
 import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";

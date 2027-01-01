@@ -7,10 +7,10 @@ import { AccountId } from "@runeprofile/domain/account";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { withCommas } from "@runeprofile/ui/numbers";
 import { Pages } from "@runeprofile/ui/pages";
+import { SearchField } from "@runeprofile/ui/search-field";
 import { SelectField } from "@runeprofile/ui/select-field";
 
 import { Loaded } from "../components/loaded.ts";
-import { SearchField } from "../components/search-field.ts";
 import { select, selectAll } from "../components/selection.ts";
 import { AppRoute, ItemOrder, PlayerRoute } from "../routes.ts";
 import { ItemId } from "./items-api.ts";
@@ -103,7 +103,7 @@ export const ItemsList = Html.component({
             SearchField(h, {
               label: "Find an item by name or ID",
               value: search.item ?? "",
-              onUpdate: (item) => Message.UpdatedFilter({ item }),
+              onType: (item) => Message.UpdatedFilter({ item }),
             }),
             h.div.class("w-44").children(
               SelectField(h, {

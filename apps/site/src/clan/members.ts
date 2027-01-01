@@ -7,10 +7,10 @@ import type { Member } from "@runeprofile/contract/site/clans";
 import { listClass } from "@runeprofile/ui/box";
 import { SearchIcon } from "@runeprofile/ui/icons";
 import { NotLoaded, Nothing } from "@runeprofile/ui/nothing";
+import { SearchField } from "@runeprofile/ui/search-field";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
-import { SearchField } from "../components/search-field.ts";
 import { MemberName } from "./member-name.ts";
 import { GetClanMembers } from "./queries.ts";
 

@@ -9,6 +9,7 @@ import { buttonClass } from "@runeprofile/ui/button";
 import { SearchIcon } from "@runeprofile/ui/icons";
 import { Nothing } from "@runeprofile/ui/nothing";
 import { PlayerName } from "@runeprofile/ui/player-name";
+import { SearchField } from "@runeprofile/ui/search-field";
 
 import { Account } from "../accounts/account.ts";
 import { knownAs } from "../accounts/known-as.ts";
@@ -18,7 +19,6 @@ import { ActivitiesTable } from "../activities/activities-table.ts";
 import { describeActivity } from "../activities/describe-activity.ts";
 import { ListActivities } from "../activities/queries.ts";
 import { Loaded } from "../components/loaded.ts";
-import { SearchField } from "../components/search-field.ts";
 import { select, selectAll } from "../components/selection.ts";
 import { MAX_SIMULATED, SimulatedPlayer } from "./simulator-api.ts";
 
@@ -135,7 +135,7 @@ export const FromAccount = Html.component({
       SearchField(h, {
         label: "Find a player",
         value: term,
-        onUpdate: (term) => Message.UpdatedTerm({ term }),
+        onType: (term) => Message.UpdatedTerm({ term }),
       }),
       term.trim() !== "" &&
         Loaded(

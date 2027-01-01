@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 import { buttonClass } from "@runeprofile/ui/button";
 import { SearchIcon } from "@runeprofile/ui/icons";
 import { inputClass } from "@runeprofile/ui/input";
+import { SEARCH_KEYS, SearchKeys } from "@runeprofile/ui/search-keys";
 
 import { DISCORD_INVITE_URL, newTab } from "../components/external-links.ts";
 import { BotIcon, DiscordIcon } from "../components/icons.ts";
@@ -68,19 +69,18 @@ export const Header = Html.component({
             .children(
               h.props.hasSearch !== false &&
                 h.a
-                  .attr("href", AppRoute.SearchPlayers.href())
+                  .attrs({
+                    href: AppRoute.SearchPlayers.href(),
+                    "aria-keyshortcuts": SEARCH_KEYS,
+                  })
                   .class(
                     inputClass,
-                    "mr-2 flex items-center gap-2 text-muted-foreground md:w-62",
+                    "mr-2 flex items-center gap-2 text-muted-foreground sm:w-48 md:w-62",
                   )
                   .children(
                     SearchIcon(h).class("size-4 shrink-0"),
                     "Search...",
-                    h.kbd
-                      .class(
-                        "ml-auto rounded-tag border border-border-strong px-1.5 font-sans text-xs font-semibold max-sm:hidden",
-                      )
-                      .children("⌘K"),
+                    SearchKeys(h, {}),
                   ),
               h.a
                 .attrs({

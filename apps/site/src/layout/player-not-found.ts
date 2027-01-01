@@ -1,12 +1,9 @@
 import type { Html } from "effect/ui/html";
 
 import { buttonClass, linkClass } from "@runeprofile/ui/button";
+import { SearchFrame, searchInputClass } from "@runeprofile/ui/search-field";
 
-import {
-  SearchFrame,
-  TakeCursor,
-  searchInputClass,
-} from "../components/search-field.ts";
+import { TakeCursor } from "../browser/take-cursor.ts";
 import { AppRoute } from "../routes.ts";
 import { containerClass } from "./container.ts";
 import { Footer } from "./footer.ts";

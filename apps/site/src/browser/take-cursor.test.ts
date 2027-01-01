@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { BrowserHost, Html } from "effect/ui/html";
 import { vi } from "vitest";
 
-import { TakeCursor } from "./search-field.ts";
+import { TakeCursor } from "./take-cursor.ts";
 
 const Field = Html.component({
   name: "Field",
