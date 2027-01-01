@@ -114,6 +114,22 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^kv: extra "clan-page-told:/,
   },
 
+  {
+    reason: "A search finds more, and says more of who it finds",
+    path: /^GET \/profiles\?q=/,
+    what: /^body(\[\]\.(clanName|totalLevel): nothing -> |: \d+ -> \d+ items)/,
+  },
+  {
+    reason: "A search has who supports us first",
+    path: /^GET \/profiles\?q=/,
+    what: /^body\[\]\.(username|accountType\.(id|key|name)|perks\b.*): /,
+  },
+  {
+    reason: "We count the clans every hour",
+    path: /^0 \* \* \* \*$/,
+    what: /^kv: extra "clan-list:v1"/,
+  },
+
   // Syncs
   {
     reason: "The cache of a sync no longer has old values that nobody reads",
