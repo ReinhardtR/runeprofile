@@ -14,9 +14,11 @@ export const make = Effect.gen(function* () {
    * The ones of these names that aren't free: someone with a profile has it or
    * waits for it, or we banned who had it.
    */
-  const takenAmong = Effect.fnUntraced(function* (keys: ReadonlyArray<string>) {
-    if (keys.length === 0) return new Set<string>();
-    const taken = yield* rosters.findTakenNames(keys.flatMap(spellingsOf));
+  const takenAmong = Effect.fnUntraced(function* (
+    names: ReadonlyArray<string>,
+  ) {
+    if (names.length === 0) return new Set<string>();
+    const taken = yield* rosters.findTakenNames(names.flatMap(spellingsOf));
     return new Set(taken.map(({ name }) => nameKey(name)));
   });
 
@@ -33,7 +35,7 @@ export const make = Effect.gen(function* () {
       ({ names }) => new Set(names.map(nameKey)),
     );
     const taken = yield* takenAmong(
-      players.flatMap(({ profile, nameKey }) => (profile ? [] : [nameKey])),
+      players.flatMap(({ profile, username }) => (profile ? [] : [username])),
     );
     const isVisible = (player: CompetitionPlayer) => {
       const { profile } = player;

@@ -66,7 +66,7 @@ export class CompetitionClock extends Context.Service<
         ]);
         const names = roster.members.map(({ name }) => name);
         const taken = yield* competitionPlayers.takenAmong(
-          names.map(nameKey).filter((key) => !byKey.has(key)),
+          names.filter((name) => !byKey.has(nameKey(name))),
         );
         return names.flatMap((name) => {
           const member = byKey.get(nameKey(name)) ?? null;

@@ -86,6 +86,20 @@ describe("the start", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("hides who doesn't share their clan, also with odd gaps", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan();
+      yield* insertMember("-Shy_", { clanName: null });
+      yield* applyRoster(clanId, ["Alice", "-shy_", "-Late_"]);
+      const id = yield* insertCompetition(clanId, { starts: 1 });
+      yield* TestClock.adjust("1 hour");
+      yield* advance;
+      assert.deepStrictEqual(yield* rankingOf(id), ["- -Late_ ?", "- Alice ?"]);
+      yield* insertMember("-Late_", { clanName: null });
+      assert.deepStrictEqual(yield* rankingOf(id), ["- Alice ?"]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("takes who has a profile when the clan has no list", () =>
     Effect.gen(function* () {
       const clanId = yield* insertClan();
