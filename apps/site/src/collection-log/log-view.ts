@@ -114,10 +114,9 @@ export const LogView = Html.component({
           .attrs({ type: "button", "aria-expanded": `${isListed}` })
           .on("click", Message.ClickedPlate())
           .class(
-            "osrs-plate flex w-full shrink-0 cursor-pointer items-center justify-center text-game font-bold @xl:hidden",
+            "osrs-plate flex h-13 w-full shrink-0 cursor-pointer items-center justify-center text-game font-bold @xl:hidden",
           )
           .children(
-            // Two lines fit too.
             h.span.class("-my-1 line-clamp-2 leading-none").children(page.name),
             (isListed ? CloseIcon(h) : ChevronDownIcon(h)).class("ml-1 size-6"),
           ),
