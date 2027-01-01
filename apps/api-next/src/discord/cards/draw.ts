@@ -42,8 +42,6 @@ export const drawPortrait = Effect.fn("drawPortrait")(function* (
     fit: "height",
     centerOn: "head",
     anchorX: 120 / 720,
-    // Discord makes it smaller, which smooths the edges too.
-    supersample: 1,
   });
   const image = yield* Effect.promise(() =>
     encodePng(scene, CARD.width, height),

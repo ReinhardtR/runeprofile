@@ -264,11 +264,6 @@ export async function renderAvatarDataUri(
     fit: "height",
     centerOn: "head",
     anchorX: 120 / 720,
-    // Anti-aliasing the polygon edges matters at the size the card is
-    // shown, not the size it is drawn: a large file gets scaled down by
-    // Discord, which smooths them for free. This overrides the renderer's
-    // default of 2 — four times the pixels for nothing visible here.
-    supersample: 1,
   });
   return png(bytesToBase64(await encodePng(rgba, CARD_WIDTH, CARD_HEIGHT)));
 }
