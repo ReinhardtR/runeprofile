@@ -42,8 +42,9 @@ describe("the pages of a group's activities", () => {
     Effect.gen(function* () {
       const scene = yield* activitiesOf(21, 99);
       scene.expect(Locator.text("Nothing on this page")).toExist();
-      scene.expect(button("Next page")).toBeDisabled();
-      scene.expect(button("Last page")).toBeDisabled();
+      const isOff = { "aria-disabled": "true" };
+      scene.expect(button("Next page")).toHaveAttributes(isOff);
+      scene.expect(button("Last page")).toHaveAttributes(isOff);
       scene
         .click(button("Previous page"))
         .emitted({ _tag: "PickedPage", page: 3 });
