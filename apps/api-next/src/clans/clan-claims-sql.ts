@@ -41,9 +41,25 @@ export const make = Effect.gen(function* () {
               where account_id = accounts.id and changed_at > ${monthAgo}
             ) as is_known_player
           from accounts where id = ${id}
+        ), people as (
+          select accounts.id, clan, true as is_member
+          from claimant join accounts on lower(accounts.clan_name) = clan
+          union
+          -- Taken off by a list, maybe of the one who wants the clan.
+          select accounts.id, clan, false
+          from claimant
+          join clan_reports on lower(clan_reports.clan_name) = clan
+          join accounts
+            on accounts.id = account_id and accounts.clan_name is null
+          where not exists (
+            select from clan_reports as later
+            where later.account_id = accounts.id
+              and later.reported_at > clan_reports.reported_at
+          )
         ), members as (
           select
             accounts.username,
+            is_member,
             clan_rank = ${CLAN_OWNER_RANK} as is_owner,
             accounts.created_at < ${monthAgo} as is_known,
             (
@@ -54,15 +70,17 @@ export const make = Effect.gen(function* () {
               order by reported_at desc
               limit 1
             ) as owner
-          from claimant join accounts on lower(accounts.clan_name) = clan
+          from people join accounts using (id)
           where accounts.id <> ${id}
             and accounts.updated_at > ${monthAgo}
             and ${isNotBanned(sql)}
         )
         select
           is_known_player,
-          (select count(*) from members where owner = name and is_known)::int
-            as agree,
+          (
+            select count(*) from members
+            where owner = name and is_known and is_member
+          )::int as agree,
           (select count(*) from members where owner <> name)::int as disagree,
           array(
             select username from members where is_owner order by lower(username)

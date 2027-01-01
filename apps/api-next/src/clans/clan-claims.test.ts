@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import { insert } from "@runeprofile/database/testing";
 import { nameKey } from "@runeprofile/domain/clan-roster";
 
+import { listOf } from "../testing/clan-lists.ts";
 import {
   MEMBERS,
   ban,
@@ -27,6 +28,7 @@ import * as ClanClaimsSql from "./clan-claims-sql.ts";
 import { ClanClaims } from "./clan-claims.ts";
 import { ClanReports } from "./clan-reports.ts";
 import { ClanStaff } from "./clan-staff.ts";
+import { ClanSyncs } from "./clan-syncs.ts";
 
 const onOwnDatabase = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.andThen(insertPax, test).pipe(Effect.provide(TestLayer));
@@ -257,6 +259,33 @@ describe("someone who makes up their own profile", () => {
       }
       assert.strictEqual((yield* claim("Mallory"))?.claim, "pending");
       assert.isNull(yield* ownerOf());
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect("can't win by taking off who disagrees, as staff", () =>
+    Effect.gen(function* () {
+      const syncs = yield* ClanSyncs;
+      const mallory = accountIdOf("Mallory");
+      const fakes = [1, 2, 3, 4, 5].map((n) => `Fake ${n}`);
+      for (const name of ["Mallory", ...fakes]) {
+        yield* insertKnown(name);
+        yield* says(name, "Mallory");
+      }
+      // Alice had it, and gave it to Bob in the game.
+      yield* insertStaff("Mallory", yield* insertClan("Alice"));
+      for (const name of MEMBERS) yield* says(name, "Bob");
+      yield* change("Alice", { clanName: "Other" });
+
+      yield* syncs.send(mallory, listOf(["Mallory", ...fakes]));
+      const { waiting } = yield* syncs.overview(mallory);
+      yield* syncs.confirm(mallory, waiting?.id ?? 0);
+      yield* change("Mallory", { clanRank: 126 });
+      assert.strictEqual((yield* claim("Mallory"))?.claim, "pending");
+
+      // Who is in another clan since has no say in it.
+      for (const name of MEMBERS) yield* change(name, { clanName: "Other" });
+      yield* claim("Mallory");
+      assert.strictEqual(yield* ownerOf(), "Mallory");
     }).pipe(onOwnDatabase),
   );
 });

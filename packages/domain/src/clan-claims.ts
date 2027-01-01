@@ -14,7 +14,7 @@ export const ClaimEvidence = Schema.Struct({
   isKnownPlayer: Schema.Boolean,
   /** Members whose game named them lately, with a profile that isn't new. */
   agree: Schema.Int,
-  /** Members whose game named someone else lately. */
+  /** Members whose game named someone else lately, also when a list took them off. */
   disagree: Schema.Int,
   /** Others in the clan who have the rank of the owner. */
   otherOwners: Schema.Array(Schema.String),
