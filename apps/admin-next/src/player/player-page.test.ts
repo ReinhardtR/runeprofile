@@ -133,12 +133,18 @@ describe("the page of a player", () => {
         Effect.gen(function* () {
           yield* play.expect(role("heading", { name: /Ex Banned$/ })).toExist();
           yield* play.expect(Locator.text(/~hidden/)).toBeAbsent();
-          yield* play.expect(button("Ask for a full sync")).toExist();
-          yield* play.expect(button("Edit")).toBeAbsent();
           yield* play
             .expect(role("heading", { name: "Banned for abuse" }))
             .toExist();
-          yield* play.expect(Locator.text("Told twice")).toHaveCount(2);
+          // The box says it, so what is below it doesn't say it again.
+          yield* play.expect(Locator.text("Told twice")).toHaveCount(1);
+          yield* play.expect(Locator.text(/^Banned$/)).toBeAbsent();
+          for (const useless of ["Edit", "Ask for a full sync"]) {
+            yield* play.expect(button(useless)).toBeAbsent();
+          }
+          yield* play
+            .expect(role("link", { name: "On the site" }))
+            .toBeAbsent();
           yield* play.click(button("Unban Ex Banned"));
           yield* play
             .expect(role("dialog", { name: "Unban Ex Banned?" }))

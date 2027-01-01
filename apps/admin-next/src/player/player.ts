@@ -198,14 +198,16 @@ export const Player = Html.component({
             ),
             account.bannedName !== null &&
               PlayerBan(h, { account, ban }).key("ban"),
-            AccountActions(h, {
-              key: "actions",
-              props: { account },
-              onEmit: {
-                Renamed: ({ username }) => Message.Renamed({ username }),
-              },
-            }),
-            PlayerHistory(h, { account, ban }),
+            // The API refuses their syncs, and nobody finds their profile.
+            account.bannedName === null &&
+              AccountActions(h, {
+                key: "actions",
+                props: { account },
+                onEmit: {
+                  Renamed: ({ username }) => Message.Renamed({ username }),
+                },
+              }),
+            PlayerHistory(h, account),
             PlayerLook(h, account),
             BanOrDelete(h, { key: "ban-or-delete", props: { account } }),
           ),

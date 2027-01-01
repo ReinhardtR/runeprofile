@@ -25,7 +25,7 @@ const Message = UiSchema.TaggedEnum({
 
 const Events = UiSchema.TaggedEnum({ Renamed: { username: Schema.String } });
 
-/** What is done the most, and undone the easiest. */
+/** What is done the most, and undone the easiest. Not for who is banned. */
 export const AccountActions = Html.component({
   name: "AccountActions",
   props: Schema.Struct({ account: Account }),
@@ -67,13 +67,12 @@ export const AccountActions = Html.component({
   view: (h, { isEditing }) => {
     const { account } = h.props;
     return h.div.class("flex flex-col gap-2").children(
-      account.bannedName === null &&
-        h.button
-          .key("edit-button")
-          .class(buttonClass({ variant: "primary" }))
-          .attr("type", "button")
-          .on("click", Message.ClickedEdit())
-          .children(PencilIcon(h).class("size-4"), "Edit"),
+      h.button
+        .key("edit-button")
+        .class(buttonClass({ variant: "primary" }))
+        .attr("type", "button")
+        .on("click", Message.ClickedEdit())
+        .children(PencilIcon(h).class("size-4"), "Edit"),
       h.button
         .key("resync")
         .class(buttonClass())
