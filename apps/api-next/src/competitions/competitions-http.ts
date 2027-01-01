@@ -45,7 +45,7 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
         const editor = yield* findEditor;
         if (Option.isNone(editor)) return null;
         const list = yield* competitions.list(editor.value.clanName, query);
-        return { ...editor.value, isPaused: false, ...list };
+        return Struct.assign(list, { ...editor.value, isPaused: false });
       }),
 
       get: Effect.fnUntraced(function* ({ params: { id }, query }) {

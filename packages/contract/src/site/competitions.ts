@@ -7,7 +7,7 @@ import {
   canBeAddedUp,
   metricsNamed,
 } from "@runeprofile/domain/competitions";
-import { NamePerks } from "@runeprofile/domain/perks";
+import { ModelPerks } from "@runeprofile/domain/perks";
 
 import { CachePolicy } from "../cache-policy.ts";
 import { Time, WholeNumberParam, pageFields, pageQuery } from "../paging.ts";
@@ -55,7 +55,7 @@ export const Competitor = Schema.Struct({
   profile: Schema.NullOr(
     Schema.Struct({
       accountType: AccountType,
-      perks: Schema.NullOr(NamePerks),
+      perks: Schema.NullOr(ModelPerks),
     }),
   ),
   /** Null for who gained nothing, or who we have no numbers of. */
@@ -157,7 +157,7 @@ export class CompetitionsGroup extends HttpApiGroup.make("competitions").add(
     success: CompetitionPage,
     error: [withCode(CompetitionNotFound), withCode(InvalidCursor)],
   }).annotate(CachePolicy, {
-    cache: "competitions",
+    cache: "competitions-v2",
     control: "public, max-age=0, s-maxage=60",
   }),
 ) {}

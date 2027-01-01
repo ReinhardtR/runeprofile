@@ -49,8 +49,14 @@ describe("the competitions of a clan", () => {
         yield* insertCompetition(clanId, { title, starts, ends });
       }
       assert.deepStrictEqual(yield* titlesOf("THE pax"), [
-        ...["Season", "Week", "B"],
-        ...["Long", "D", "C", "E", "A"],
+        "Season",
+        "Week",
+        "B",
+        "Long",
+        "D",
+        "C",
+        "E",
+        "A",
       ]);
       const pages = [["Long", "D"], ["C", "E"], ["A"]];
       assert.deepStrictEqual(
