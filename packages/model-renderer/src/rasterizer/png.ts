@@ -49,16 +49,20 @@ export async function encode(image: {
   ]);
 }
 
+export type Image = {
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray;
+};
+
 /**
- * Minimal PNG decoder, enough to read back what a renderer just produced:
- * 8-bit, non-interlaced, RGB or RGBA. Exists so an image can be rendered
- * larger than it will be shown and then area-averaged down — small text
- * rasterised directly at its final size loses its thin strokes, where the
- * same text drawn big and averaged down keeps them as soft grey.
+ * Minimal PNG decoder, enough for what the plugin and our own renderers make:
+ * 8-bit, non-interlaced, RGB or RGBA.
  */
 export async function decodePng(
   data: Uint8Array,
-): Promise<{ width: number; height: number; rgba: Uint8ClampedArray }> {
+  maxPixels = Infinity,
+): Promise<Image> {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let width = 0;
   let height = 0;
@@ -99,9 +103,10 @@ export async function decodePng(
     offset += 12 + length;
   }
   if (width === 0 || height === 0) throw new Error("PNG has no IHDR");
+  if (width * height > maxPixels) throw new Error("PNG is too large");
 
-  const raw = await inflate(concat(idat));
   const stride = width * channels;
+  const raw = await inflate(concat(idat), (stride + 1) * height);
   const rgba = new Uint8ClampedArray(width * height * 4);
   let prior = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {
@@ -152,11 +157,37 @@ export async function decodePng(
   return { width, height, rgba };
 }
 
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
-    .stream()
-    .pipeThrough(new DecompressionStream("deflate"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+const INFLATED_AT_ONCE = 1024;
+
+/**
+ * Stops as soon as there is more than there should be. It goes in bit by bit,
+ * as one large part can come out a thousand times larger before we see any.
+ */
+async function inflate(data: Uint8Array, size: number): Promise<Uint8Array> {
+  let start = 0;
+  const parts = new ReadableStream<BufferSource>({
+    pull(controller) {
+      if (start >= data.length) return controller.close();
+      controller.enqueue(data.slice(start, (start += INFLATED_AT_ONCE)));
+    },
+  });
+  const reader = parts
+    .pipeThrough(new DecompressionStream("deflate"))
+    .getReader();
+  const inflated = new Uint8Array(size);
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (length + value.length > size) {
+      await reader.cancel();
+      throw new Error("PNG has more in it than its size");
+    }
+    inflated.set(value, length);
+    length += value.length;
+  }
+  if (length < size) throw new Error("PNG has less in it than its size");
+  return inflated;
 }
 
 async function deflate(data: Uint8Array): Promise<Uint8Array> {
