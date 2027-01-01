@@ -10,7 +10,7 @@ import {
   NotClanEditor,
 } from "@runeprofile/contract/site/errors";
 import type { AccountId } from "@runeprofile/domain/account";
-import type { ClanLinks } from "@runeprofile/domain/clan";
+import type { ClanLinks, ClanPage } from "@runeprofile/domain/clan";
 import {
   CLAN_IMAGES,
   type ClanImageKind,
@@ -43,6 +43,12 @@ export interface ClanPageChanges {
   readonly moves: boolean;
 }
 
+const toPage = ({ logo, banner, links }: ClanPage): ClanPage => ({
+  logo,
+  banner,
+  links,
+});
+
 const EXTENSIONS = { logo: "png", banner: "jpg" };
 
 /** The page of a clan, which its owner and staff look after together. */
@@ -54,8 +60,8 @@ export class ClanPages extends Context.Service<
       id: AccountId,
     ) => Effect.Effect<Customization, AccountNotFound>;
     /**
-     * The first time for a clan we have to approve it. After that, changes show
-     * right away.
+     * The first time for a clan, and for each owner it gets, we have to approve
+     * it. After that, changes show right away.
      */
     readonly save: (
       id: AccountId,
@@ -85,23 +91,23 @@ export class ClanPages extends Context.Service<
       const ownerNews = yield* OwnerNews;
       const kv = yield* Kv;
 
-      const toldKey = (clanId: number) => `clan-page-told:clan ${clanId}`;
+      const toldKey = (id: number) => `clan-page-told:page ${id}`;
 
       /** When our Discord is down we hear it later. */
       const tell = Effect.fnUntraced(function* ({
-        clanId,
+        id,
         clanName,
         username,
       }: ClanPagesSql.WaitingPage) {
         if (yield* ownerNews.clanReview(clanName, username)) {
-          yield* kv.mark(toldKey(clanId), "yes", { expiresIn: "90 days" });
+          yield* kv.mark(toldKey(id), "yes", { expiresIn: "90 days" });
         }
       });
 
       const tellOnce = Effect.fnUntraced(function* (
         page: ClanPagesSql.WaitingPage,
       ) {
-        const told = yield* kv.getText(toldKey(page.clanId));
+        const told = yield* kv.getText(toldKey(page.id));
         if (Option.isNone(told)) yield* tell(page);
       });
 
@@ -131,7 +137,8 @@ export class ClanPages extends Context.Service<
         id: AccountId,
       ) {
         const editor = yield* findEditor(id);
-        const { username, clanName, role, sharedBy, page, patreon } = editor;
+        const { username, clanName, role, sharedBy, patreon } = editor;
+        const { page, waiting } = editor;
         return {
           username,
           clan:
@@ -145,12 +152,8 @@ export class ClanPages extends Context.Service<
           elsewhere: editor.elsewhere,
           patreon,
           status: page?.status ?? null,
-          page: {
-            logo: page?.logo ?? null,
-            banner: page?.banner ?? null,
-            links: page?.links ?? {},
-          },
-          waiting: null,
+          page: page ? toPage(page) : { logo: null, banner: null, links: {} },
+          waiting: waiting && toPage(waiting),
         };
       });
 
@@ -197,7 +200,7 @@ export class ClanPages extends Context.Service<
           ...(banner !== undefined && { banner: banner && banner.name }),
         };
 
-        const before = yield* Effect.forEach(
+        const saved = yield* Effect.forEach(
           uploads,
           ({ name, ...file }) => bucket.put(clanImageKey(name), file),
           { concurrency: "unbounded", discard: true },
@@ -222,17 +225,29 @@ export class ClanPages extends Context.Service<
                     patreonUserId: editor.paidBy,
                   });
                 }
-                const saved = yield* queries.save({
+                if (editor.sharedBy === null) {
+                  yield* queries.savePayer({
+                    clanId,
+                    sponsorId: accountId,
+                    patreonUserId: editor.paidBy,
+                  });
+                }
+
+                const { username, page, waiting } = editor;
+                const needsApproval =
+                  page?.status === "approved" && !page.isOfThisOwner;
+                const before = waiting ?? (needsApproval ? null : page);
+                if (before !== null) {
+                  yield* queries.change({ id: before.id, change });
+                  return { before, added: null };
+                }
+                const { id } = yield* queries.add({
+                  logo: page?.logo ?? null,
+                  banner: page?.banner ?? null,
+                  ...change,
                   clanId,
-                  change,
-                  payer:
-                    editor.sharedBy === null
-                      ? { sponsorId: accountId, patreonUserId: editor.paidBy }
-                      : null,
                 });
-                // Blocked at this very moment.
-                if (Option.isNone(saved)) return yield* new ClanPageBlocked();
-                return { ...editor, clanId, clanName };
+                return { before, added: { id, clanId, clanName, username } };
               }),
             ),
           ),
@@ -241,16 +256,22 @@ export class ClanPages extends Context.Service<
           ),
         );
 
+        const replaced = [
+          logo === undefined ? null : saved.before?.logo,
+          banner === undefined ? null : saved.before?.banner,
+        ].filter(Predicate.isNotNullish);
         yield* runInBackground(
           "Removing clan images",
-          removeClanImages(bucket, [
-            logo === undefined ? null : before.page?.logo,
-            banner === undefined ? null : before.page?.banner,
-          ]),
+          Effect.flatMap(queries.findUnused(replaced), (unused) =>
+            removeClanImages(
+              bucket,
+              unused.map(({ image }) => image),
+            ),
+          ),
         );
         // Not for each change that they make while it waits.
-        if (before.page === null) {
-          yield* runInBackground("Telling of a clan page", tell(before));
+        if (saved.added !== null) {
+          yield* runInBackground("Telling of a clan page", tell(saved.added));
         }
       });
 

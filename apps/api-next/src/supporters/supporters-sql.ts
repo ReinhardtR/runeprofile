@@ -5,6 +5,8 @@ import { Customization } from "@runeprofile/contract/site/customize";
 import { AccountId } from "@runeprofile/domain/account";
 import { Cosmetics, Support, SupportTier } from "@runeprofile/domain/perks";
 
+import { isCalled } from "../clans/clan-access-sql.ts";
+
 /** A player's `Support`, in a query on `accounts`. */
 export const support = (sql: SqlClient.SqlClient) => sql`(
   select json_build_object(
@@ -141,9 +143,9 @@ export const make = Effect.gen(function* () {
           username,
           patreon_tier as tier,
           not has_free_clan_perks and exists (
-            select from clan_looks
+            select from clan_sponsors
             where sponsor_id = account_id
-              and clan_looks.patreon_user_id = supporters.patreon_user_id
+              and clan_sponsors.patreon_user_id = supporters.patreon_user_id
           ) as has_clan_page
         from supporters join accounts on accounts.id = account_id
         where patreon_user_id = ${userId} and account_id <> ${accountId}
@@ -165,9 +167,9 @@ export const make = Effect.gen(function* () {
         select
           patreon_user_id as user_id,
           (
-            select clan_id from clan_looks join clans on clans.id = clan_id
+            select clan_id from clan_sponsors join clans on clans.id = clan_id
             where sponsor_id = accounts.id
-              and lower(clans.name) = lower(clan_name)
+              and ${isCalled(sql, sql`clan_name`)}
               and has_free_clan_perks is not true
           ) as clan_to_cover
         from accounts left join supporters on account_id = accounts.id
@@ -207,7 +209,7 @@ export const make = Effect.gen(function* () {
             where account_id = ${id}
           `,
           sql`
-            update clan_looks set patreon_user_id = null
+            update clan_sponsors set patreon_user_id = null
             where sponsor_id = ${id} and patreon_user_id is not null
           `,
         ]),
@@ -223,11 +225,11 @@ export const make = Effect.gen(function* () {
         // Separately, as the database allows only one at any moment.
         sql.batch([
           sql`
-            update clan_looks set patreon_user_id = null
+            update clan_sponsors set patreon_user_id = null
             where patreon_user_id = ${userId}
           `,
           sql`
-            update clan_looks set patreon_user_id = ${userId}
+            update clan_sponsors set patreon_user_id = ${userId}
             where clan_id = ${clanId}
           `,
         ]),

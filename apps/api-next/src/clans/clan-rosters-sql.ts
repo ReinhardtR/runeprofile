@@ -5,6 +5,8 @@ import { Timestamp } from "@runeprofile/database";
 import { AccountId } from "@runeprofile/domain/account";
 import { RosterMember, RosterTitles } from "@runeprofile/domain/clan-roster";
 
+import { isCalled } from "./clan-access-sql.ts";
+
 export const Members = Schema.Array(RosterMember);
 
 export const make = Effect.gen(function* () {
@@ -43,7 +45,7 @@ export const make = Effect.gen(function* () {
       execute: (clanName) => sql`
         select members, titles, taken_at
         from clan_rosters join clans on clans.id = clan_id
-        where lower(name) = lower(${clanName}) and blocked_at is null
+        where ${isCalled(sql, sql`${clanName}`)} and blocked_at is null
       `,
     }),
     Effect.orDie,

@@ -1,12 +1,19 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
 
-import { ENOUGH_MEMBERS, isNoWorse, isProven } from "./clan-claims.ts";
+import {
+  ENOUGH_MEMBERS,
+  isAbandoned,
+  isNoWorse,
+  isProven,
+  isUndisputed,
+} from "./clan-claims.ts";
 
 const PROVEN = {
   isKnownPlayer: true,
   agree: ENOUGH_MEMBERS,
   disagree: 0,
+  silent: 0,
   otherOwners: [],
 };
 
@@ -17,6 +24,24 @@ describe("a claim", () => {
     assert.isFalse(isProven({ ...PROVEN, agree: 100, disagree: 1 }));
     assert.isFalse(isProven({ ...PROVEN, isKnownPlayer: false }));
     assert.isFalse(isProven({ ...PROVEN, otherOwners: ["Example"] }));
+  });
+
+  it("is undisputed for as long as nobody disagrees", () => {
+    assert.isTrue(isUndisputed({ ...PROVEN, agree: 0, silent: 9 }));
+    for (const disputed of [
+      { isKnownPlayer: false },
+      { disagree: 1 },
+      { otherOwners: ["Example"] },
+    ]) {
+      assert.isFalse(isUndisputed({ ...PROVEN, ...disputed }));
+    }
+  });
+
+  it("takes a name from nobody while someone can still be in that clan", () => {
+    assert.isTrue(isAbandoned(PROVEN));
+    assert.isTrue(isProven({ ...PROVEN, silent: 1 }));
+    assert.isFalse(isAbandoned({ ...PROVEN, silent: 1 }));
+    assert.isFalse(isAbandoned({ ...PROVEN, agree: 0 }));
   });
 
   it("is worse once more speaks against it, or less for it", () => {
@@ -43,6 +68,7 @@ describe("a claim", () => {
         disagree: Schema.Int.check(
           Schema.isBetween({ minimum: 0, maximum: 2 }),
         ),
+        silent: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2 })),
         otherOwners: Schema.Array(Schema.String).check(Schema.isMaxLength(1)),
       }),
     ],

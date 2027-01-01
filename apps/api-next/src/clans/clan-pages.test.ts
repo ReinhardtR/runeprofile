@@ -3,7 +3,7 @@ import { Effect, Exit } from "effect";
 import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
-import type { ClanLinks } from "@runeprofile/domain/clan";
+import type { ClanLinks, ClanPage } from "@runeprofile/domain/clan";
 import type { SupportTier } from "@runeprofile/domain/perks";
 
 import { Players } from "../players/players.ts";
@@ -59,7 +59,9 @@ const setTier = (patreonTier: SupportTier | null) =>
   changeRows("supporters", { patreonTier });
 const setStatus = (status: "approved" | "blocked") =>
   SqlClient.SqlClient.use(
-    (sql) => sql`update clan_looks set status = ${status}`,
+    (sql) => sql`
+      update clan_looks set status = ${status}, approved_at = updated_at
+    `,
   );
 /** As if they have a clan of their own, which they claimed. */
 const moveToOwnClan = Effect.fnUntraced(function* (name: Name, clan: string) {
@@ -151,6 +153,120 @@ describe("who can change a clan's page", () => {
         yield* tagOf(pages.customization(nobody)),
         "AccountNotFound",
       );
+    }).pipe(withClan),
+  );
+});
+
+describe("a page after the clan got another owner", () => {
+  const TWITCH: ClanLinks = { twitch: "https://twitch.tv/pax" };
+  const withNewOwner = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* savePage("Owner", { links: DISCORD, logo: png() });
+      yield* setStatus("approved");
+      yield* changeRows("accounts", { clanRank: 126 }, "Deputy");
+      yield* changeRows("accounts", { clanRank: 1 }, "Owner");
+      yield* sql`
+        update clans
+        set owner_id = ${accountIdOf("Deputy")},
+          claimed_at = clock_timestamp()
+      `;
+      return yield* test;
+    }).pipe(withClan);
+  /** What an admin does to a change. */
+  const approveChange = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`delete from clan_looks where status = 'approved'`;
+    yield* setStatus("approved");
+  });
+  const shownLinks = Effect.map(publicPage(), (page) => page?.links);
+
+  it.effect("stays, while their first change waits for us", () =>
+    Effect.gen(function* () {
+      const { files, news } = yield* World;
+      const shown = yield* publicPage();
+      const first = yield* savePage("Deputy", { links: TWITCH, logo: png() });
+      assert.strictEqual(first.status, "approved");
+      assert.deepStrictEqual<ClanPage | null>(first.page, shown);
+      assert.deepStrictEqual(first.waiting?.links, TWITCH);
+      assert.notStrictEqual(first.waiting?.logo, shown?.logo);
+      assert.deepStrictEqual(yield* publicPage(), shown);
+      assert.strictEqual(files.size, 2);
+
+      const second = yield* savePage("Deputy", { links: TWITCH, logo: png() });
+      assert.notStrictEqual(second.waiting?.logo, first.waiting?.logo);
+      assert.strictEqual(files.size, 2);
+      const third = yield* savePage("Deputy", { links: TWITCH, logo: null });
+      assert.isNull(third.waiting?.logo);
+      assert.deepStrictEqual(yield* publicPage(), shown);
+      assert.strictEqual(files.size, 1);
+      assert.lengthOf(news, 2);
+
+      yield* approveChange;
+      assert.deepStrictEqual(yield* shownLinks, TWITCH);
+      const after = yield* savePage("Deputy", { links: DISCORD });
+      assert.deepInclude(after, { status: "approved", waiting: null });
+      assert.deepStrictEqual(yield* shownLinks, DISCORD);
+      assert.lengthOf(news, 2);
+    }).pipe(withNewOwner),
+  );
+
+  it.effect("keeps the images that the change leaves as they are", () =>
+    Effect.gen(function* () {
+      const { files } = yield* World;
+      const shown = yield* publicPage();
+      const { waiting } = yield* savePage("Deputy", { links: TWITCH });
+      assert.strictEqual(waiting?.logo, shown?.logo);
+      yield* savePage("Deputy", { logo: null });
+      assert.deepStrictEqual(yield* publicPage(), shown);
+      assert.strictEqual(files.size, 1);
+    }).pipe(withNewOwner),
+  );
+
+  it.effect("doesn't change through who owned it, or through staff", () =>
+    Effect.gen(function* () {
+      const change = { links: TWITCH };
+      assert.strictEqual(
+        yield* tagOf(savePage("Owner", change)),
+        "NotClanEditor",
+      );
+      assert.isNull((yield* readPage("Owner")).waiting);
+
+      const sql = yield* SqlClient.SqlClient;
+      const [clan] = yield* sql<{ readonly id: number }>`select id from clans`;
+      yield* insertStaff("Owner", clan?.id ?? 0);
+      const { waiting } = yield* savePage("Owner", change);
+      assert.deepStrictEqual(waiting?.links, TWITCH);
+      assert.deepStrictEqual(yield* shownLinks, DISCORD);
+    }).pipe(withNewOwner),
+  );
+
+  it.effect("waits again when the change is of the owner before them", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* savePage("Deputy", { links: TWITCH });
+      yield* changeRows("accounts", { clanRank: 126 }, "Owner");
+      yield* sql`
+        update clans
+        set owner_id = ${accountIdOf("Owner")}, claimed_at = clock_timestamp()
+      `;
+      yield* approveChange;
+      assert.deepStrictEqual(yield* shownLinks, TWITCH);
+      assert.isNotNull((yield* savePage("Owner")).waiting);
+      assert.deepStrictEqual(yield* shownLinks, TWITCH);
+    }).pipe(withNewOwner),
+  );
+
+  it.effect("waits as before when we never approved it", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* savePage("Owner", { links: DISCORD });
+      yield* sql`update clans set claimed_at = clock_timestamp()`;
+      const saved = yield* savePage("Owner", { links: TWITCH });
+      assert.deepInclude(saved, { status: "pending", waiting: null });
+      assert.deepStrictEqual(saved.page.links, TWITCH);
+      assert.strictEqual(yield* countLooks, 1);
+      assert.isNull(yield* publicPage());
     }).pipe(withClan),
   );
 });
@@ -356,7 +472,7 @@ describe("two profiles on one Patreon", () => {
   const covered = Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{ readonly username: string }>`
-      select username from clan_looks join accounts on id = sponsor_id
+      select username from clan_sponsors join accounts on id = sponsor_id
       where patreon_user_id is not null
     `;
     return rows.map(({ username }) => username);
@@ -428,7 +544,7 @@ describe("two profiles on one Patreon", () => {
       assert.isNotNull(yield* publicPage("Second"));
       // The database holds the line too.
       const sql = yield* SqlClient.SqlClient;
-      const both = sql`update clan_looks set patreon_user_id = 'u1'`;
+      const both = sql`update clan_sponsors set patreon_user_id = 'u1'`;
       assert.isTrue(Exit.isFailure(yield* Effect.exit(both)));
     }).pipe(withShared),
   );
@@ -482,7 +598,7 @@ describe("connecting another Patreon", () => {
   const payer = SqlClient.SqlClient.use(
     (sql) =>
       sql<{ readonly patreonUserId: string | null }>`
-        select patreon_user_id from clan_looks
+        select patreon_user_id from clan_sponsors
       `,
   ).pipe(Effect.map(([look]) => look?.patreonUserId));
 
@@ -500,7 +616,7 @@ describe("connecting another Patreon", () => {
       yield* connect("u2");
       assert.deepStrictEqual(
         yield* SqlClient.SqlClient.use(
-          (sql) => sql`select sponsor_id, patreon_user_id from clan_looks
+          (sql) => sql`select sponsor_id, patreon_user_id from clan_sponsors
             order by clan_id`,
         ),
         [
@@ -582,7 +698,7 @@ describe("images", () => {
       assert.strictEqual(files.size, 2);
       const sql = yield* SqlClient.SqlClient;
       assert.deepStrictEqual(
-        yield* sql`select patreon_user_id from clan_looks`,
+        yield* sql`select patreon_user_id from clan_sponsors`,
         [{ patreonUserId: null }],
       );
 

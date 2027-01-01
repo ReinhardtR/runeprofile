@@ -26,9 +26,9 @@ vary: Origin
   "waiting": null
 }
 
-+ clan_looks 1 {"banner": null, "created_at": "2026-01-15T12:00:00", "links": {"website": "https://example.org/"}, "logo": null, "patreon_user_id": "patron-1", "sponsor_id": "<id of alice>", "status": "pending", "updated_at": "2026-01-15T12:00:00"}
++ clan_looks 2 {"approved_at": null, "banner": null, "clan_id": 1, "created_at": "2026-01-15T12:00:00", "links": {"website": "https://example.org/"}, "logo": null, "status": "pending", "updated_at": "2026-01-15T12:00:00"}
 
-kv put clan-page-told:clan 1 for 7776000s "yes"
+kv put clan-page-told:page 2 for 7776000s "yes"
 rate limit customize for 192.0.2.1
 
 POST https://discord.com/api/webhooks/owner {

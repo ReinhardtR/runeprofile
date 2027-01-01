@@ -58,8 +58,12 @@ const migrated = (supporters: ReadonlyArray<Supporter>) =>
           from clan_staff join clans on id = clan_id order by account_id
         `,
         looks: yield* sql`
-          select lower(name) as clan, sponsor_id, status, patreon_user_id
-          from clan_looks join clans on id = clan_id order by 1
+          select lower(name) as clan, sponsor_id, status, patreon_user_id,
+            approved_at is not null as is_approved
+          from clan_looks
+          join clans on clans.id = clan_id
+          join clan_sponsors using (clan_id)
+          order by 1
         `,
       };
     }).pipe(Effect.provide(Database.layer(Redacted.make(url))));
@@ -107,18 +111,21 @@ it.effect("an owner with an approved page has their clan already", () =>
         sponsorId: "waiting",
         status: "pending",
         patreonUserId: null,
+        isApproved: false,
       },
       {
         clan: "the pax",
         sponsorId: "owner",
         status: "approved",
         patreonUserId: "u1",
+        isApproved: true,
       },
       {
         clan: "third",
         sponsorId: "left",
         status: "approved",
         patreonUserId: null,
+        isApproved: true,
       },
     ]);
   }),

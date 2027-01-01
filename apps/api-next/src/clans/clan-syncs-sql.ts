@@ -7,6 +7,7 @@ import { RosterTitles } from "@runeprofile/domain/clan-roster";
 import { ClanChange, ClanFields } from "@runeprofile/domain/clan-sync";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
+import { isCalled } from "./clan-access-sql.ts";
 import { Members } from "./clan-rosters-sql.ts";
 
 const Ids = Schema.Array(AccountId);
@@ -104,7 +105,7 @@ export const make = Effect.gen(function* () {
       Result: Schema.Struct({ id: AccountId }),
       execute: (clanId) => sql`
         select accounts.id
-        from accounts join clans on lower(clan_name) = lower(clans.name)
+        from accounts join clans on ${isCalled(sql, sql`clan_name`)}
         where clans.id = ${clanId}
         order by accounts.id
         for no key update of accounts
@@ -150,7 +151,7 @@ export const make = Effect.gen(function* () {
             limit 1
           ) as joined_on,
           updated_at > ${takenAt}::timestamp as has_synced_since
-        from accounts join clans on lower(clan_name) = lower(clans.name)
+        from accounts join clans on ${isCalled(sql, sql`clan_name`)}
         where clans.id = ${clanId}
           and (${ids}::text[] is null or accounts.id = any(${ids}::text[]))
         order by lower(username)
@@ -328,7 +329,7 @@ export const make = Effect.gen(function* () {
         select
           accounts.id,
           username,
-          coalesce(lower(clan_name) = lower(clans.name), false) as is_in_clan
+          coalesce(${isCalled(sql, sql`clan_name`)}, false) as is_in_clan
         from accounts join clans on clans.id = ${clanId}
         where accounts.id = any(${ids}::text[]) and ${isNotBanned(sql)}
       `,
@@ -359,21 +360,30 @@ export const make = Effect.gen(function* () {
       Request: AccountId,
       Result: Schema.Struct({ at: Timestamp.Timestamp }),
       execute: (id) => sql`
+        with theirs as (
+          select starts_at, ends_at
+          from competition_players as players
+          join competitions on competitions.id = competition_id
+          join clans on clans.id = clan_id
+          where account_id = ${id}
+            and not is_excluded
+            and settled_at is null
+            and ends_at > now()
+            and blocked_at is null
+          union all
+          select starts_at, ends_at
+          from accounts
+          join clans on ${isCalled(sql, sql`clan_name`)}
+          join competitions on clan_id = clans.id
+          where accounts.id = ${id}
+            and settled_at is null
+            and starts_at > now()
+            and blocked_at is null
+        )
         select distinct at
-        from competitions
-        join clans on clans.id = competitions.clan_id
+        from theirs
         cross join lateral unnest(array[starts_at, ends_at]) as times (at)
-        where blocked_at is null
-          and at > now() and at <= now() + interval '1 day'
-          and (
-            competitions.id in (
-              select competition_id from competition_players
-              where account_id = ${id} and not is_excluded
-            )
-            or (starts_at > now() and lower(clans.name) = (
-              select lower(clan_name) from accounts where id = ${id}
-            ))
-          )
+        where at > now() and at <= now() + interval '1 day'
           and not exists (select from bans where account_id = ${id})
         order by at
       `,

@@ -3,6 +3,7 @@ import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
 import { AccountId } from "@runeprofile/domain/account";
+import type { ClanPageStatus } from "@runeprofile/domain/clan";
 
 export const accountIdOf = (username: string) =>
   AccountId.make(username.toLowerCase().padEnd(28, "0"));
@@ -32,7 +33,7 @@ export const insertClan = Effect.fnUntraced(function* (
   const ownerId = ownerName && accountIdOf(ownerName);
   const [clan] = yield* sql<{ readonly id: number }>`
     insert into clans ${sql.insert({ name, ownerId })}
-    on conflict (lower(name)) do update
+    on conflict (lower(name)) where name_lost_at is null do update
     set owner_id = coalesce(excluded.owner_id, clans.owner_id)
     returning id
   `;
@@ -51,16 +52,26 @@ export const insertLook = Effect.fnUntraced(function* (
   sponsorName: string,
   {
     clanName = "The Pax",
+    sponsorId = accountIdOf(sponsorName),
+    patreonUserId = null,
+    status = "approved",
     ...columns
-  }: { readonly clanName?: string; readonly [column: string]: unknown } = {},
+  }: {
+    readonly clanName?: string;
+    readonly sponsorId?: string | null;
+    readonly patreonUserId?: string | null;
+    readonly status?: ClanPageStatus;
+    readonly [column: string]: unknown;
+  } = {},
 ) {
   const clanId = yield* insertClan(null, clanName);
   yield* insert("clan_looks", {
     clanId,
-    sponsorId: accountIdOf(sponsorName),
-    status: "approved",
+    status,
+    approvedAt: status === "approved" ? "now" : null,
     ...columns,
   });
+  yield* insert("clan_sponsors", { clanId, sponsorId, patreonUserId });
   return clanId;
 });
 

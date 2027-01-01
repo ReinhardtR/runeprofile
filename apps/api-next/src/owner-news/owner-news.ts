@@ -72,6 +72,11 @@ export class OwnerNews extends Context.Service<
       clanName: string,
       username: string,
     ) => Effect.Effect<void>;
+    /** When someone got a clan that they waited for, without one of us. */
+    readonly clanGiven: (
+      clanName: string,
+      username: string,
+    ) => Effect.Effect<void>;
     readonly newMember: (member: {
       readonly name: string | null;
       readonly tier: SupportTier | null;
@@ -175,6 +180,14 @@ export class OwnerNews extends Context.Service<
               title: "A clan waits for its owner",
               url: `${ADMIN}/?show=clan-claims`,
               fields: { Clan: clanName, "Claimed by": username },
+            }),
+          ),
+        clanGiven: (clanName, username) =>
+          Effect.asVoid(
+            tellOwner({
+              title: "A clan went to who claimed it a month ago",
+              url: `${ADMIN}/?show=clans-given`,
+              fields: { Clan: clanName, Owner: username },
             }),
           ),
         newMember: ({ name, tier }) =>

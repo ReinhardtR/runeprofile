@@ -1,5 +1,5 @@
 import { Effect, Schema, flow } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { AccountId } from "@runeprofile/domain/account";
 import { CLAN_OWNER_RANK, ClanRole } from "@runeprofile/domain/clan";
@@ -17,6 +17,14 @@ const Standing = Schema.Struct({
   role: Schema.NullOr(ClanRole),
 });
 export interface Standing extends Schema.Schema.Type<typeof Standing> {}
+
+/** Whether `clans` has this name. Not once another one got it from them. */
+export const isCalled = (
+  sql: SqlClient.SqlClient,
+  name: Statement.Fragment,
+) => sql`(
+  clans.name_lost_at is null and lower(clans.name) = lower(${name})
+)`;
 
 /** A player's `Standing` in the clan they are in. None for who is banned. */
 export const standingOf = (sql: SqlClient.SqlClient, id: string) => sql`
@@ -36,7 +44,7 @@ export const standingOf = (sql: SqlClient.SqlClient, id: string) => sql`
     select coalesce(clan_name <> '' and clan_rank = ${CLAN_OWNER_RANK}, false)
       as is_game_owner
   ) as game
-  left join clans on lower(clans.name) = lower(clan_name)
+  left join clans on ${isCalled(sql, sql`clan_name`)}
   left join clan_staff
     on clan_staff.account_id = accounts.id and clan_staff.clan_id = clans.id
   where accounts.id = ${id} and ${isNotBanned(sql)}

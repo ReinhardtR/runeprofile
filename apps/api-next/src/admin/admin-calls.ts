@@ -7,6 +7,7 @@ import {
   ClanCandidate,
   ClanClaimDenial,
   ClanGrant,
+  ClanNameReturn,
   ClanTakeover,
   NameGrant,
   NewBan,
@@ -72,6 +73,9 @@ export const make = (
     ),
     takeClanBack: call(ClanTakeover, ({ clans }, takeover) =>
       clans.takeBack(takeover),
+    ),
+    giveClanNameBack: call(ClanNameReturn, ({ clans }, request) =>
+      clans.giveNameBack(request),
     ),
     setClanBlocked: call(ClanBlock, ({ clans }, block) =>
       clans.setBlocked(block),

@@ -18,6 +18,7 @@ import {
   ownerOf,
   says,
 } from "../testing/clans.ts";
+import { clanNames, contentOf, fillClan } from "../testing/filled-clan.ts";
 import { asRequest } from "../testing/request.ts";
 import { accountIdOf, insertClan, insertStaff } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
@@ -101,8 +102,11 @@ describe("deciding on a claim", () => {
         isKnownPlayer: true,
         agree: 5,
         disagree: 0,
+        silent: 1,
         otherOwners: ["Mallory"],
+        clanId: null,
         renamedFrom: null,
+        isNameInUse: false,
       });
       assert.deepInclude(yield* check("Mallory", "the pax"), {
         agree: 0,
@@ -338,5 +342,169 @@ describe("a clan that someone else has", () => {
         { name: "The Pox", blockedAt: null },
       ]);
     }).pipe(withMallory),
+  );
+});
+
+describe("a name that two clans have", () => {
+  const joined = { joinedOn: "2024-03-09" };
+
+  /** Alice's clan is called The Pox now. Zed still owns the one here. */
+  const withConflict = <A, E, R>(
+    test: (ids: {
+      readonly pax: number;
+      readonly pox: number;
+    }) => Effect.Effect<A, E, R>,
+  ) =>
+    Effect.gen(function* () {
+      yield* insertKnown("Alice", { clanRank: 126 });
+      yield* insertKnown("Bob");
+      yield* insertKnown("Zed", { clanName: "The Pox", clanRank: 126 });
+      yield* insertKnown("Yan", { clanName: "The Pox" });
+      yield* says("Alice", "Alice", joined);
+      const pax = yield* fillClan("The Pax", { owner: "Alice", staff: "Bob" });
+      const pox = yield* fillClan("The Pox", { owner: "Zed", staff: "Yan" });
+      yield* change("Alice", { clanName: "The Pox" });
+      yield* says("Alice", "Alice", { clanName: "The Pox", ...joined });
+      yield* claim("Alice");
+      return yield* test({ pax: pax.clanId, pox: pox.clanId });
+    }).pipe(Effect.provide(Live));
+
+  const ZED = accountIdOf("Zed");
+  const giveName = Effect.fnUntraced(function* (more: object = {}) {
+    const evidence = yield* check("Alice", "The Pox");
+    const decisions = yield* ClanDecisions;
+    yield* decisions.give({
+      accountId: ALICE,
+      clanName: "The Pox",
+      ownerId: ZED,
+      evidence: Struct.assign(evidence, more),
+    });
+  });
+  const giveNameBack = (clanId: number, name = "The Pox") =>
+    ClanDecisions.use((decisions) =>
+      decisions.giveNameBack({ clanId, clanName: name }),
+    );
+  const TAKEN = "Another clan is called The Pox now. Nothing was done.";
+  const CHANGED = "This clan changed since you looked. Nothing was done.";
+
+  it.effect("goes to the other one when we say so, and nothing else", () =>
+    withConflict(
+      Effect.fnUntraced(function* ({ pax, pox }) {
+        const both = Effect.all([contentOf(pax), contentOf(pox)]);
+        assert.deepInclude(yield* check("Alice", "The Pox"), {
+          clanId: pox,
+          renamedFrom: "The Pax",
+          isNameInUse: true,
+        });
+        const changed =
+          "What speaks for and against them changed since you looked. Nothing was done.";
+        for (const seen of [
+          { clanId: pax },
+          { renamedFrom: null },
+          { isNameInUse: false },
+        ]) {
+          assert.strictEqual(yield* why(giveName(seen)), changed);
+        }
+        assert.deepStrictEqual(yield* clanNames, ["The Pax", "The Pox"]);
+
+        const [before, after] = [
+          yield* both,
+          yield* Effect.andThen(giveName(), both),
+        ];
+        assert.deepStrictEqual(yield* clanNames, ["The Pox", "The Pox (lost)"]);
+        assert.deepStrictEqual(after[0], before[0]);
+        assert.deepStrictEqual(after[1]?.parts, before[1]?.parts);
+        // Only the claim that we said yes to is gone.
+        assert.lengthOf(before[1]?.claims ?? [], 2);
+        assert.lengthOf(after[1]?.claims ?? [], 1);
+        assert.strictEqual(yield* roleOf("Alice"), "owner");
+        for (const name of ["Zed", "Yan"]) {
+          assert.isNull(yield* roleOf(name));
+        }
+      }),
+    ),
+  );
+
+  it.effect("can go to a clan that we blocked, which stays blocked", () =>
+    withConflict(
+      Effect.fnUntraced(function* ({ pax }) {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`update clans set blocked_at = now() where id = ${pax}`;
+        yield* giveName();
+        assert.deepStrictEqual(yield* clanNames, ["The Pox", "The Pox (lost)"]);
+        assert.isNull(yield* roleOf("Alice"));
+      }),
+    ),
+  );
+
+  it.effect("can come from a clan that we blocked", () =>
+    withConflict(
+      Effect.fnUntraced(function* ({ pox }) {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`update clans set blocked_at = now() where id = ${pox}`;
+        yield* giveName();
+        assert.strictEqual(yield* roleOf("Alice"), "owner");
+        assert.deepStrictEqual(
+          yield* sql`select id from clans where blocked_at is not null`,
+          [{ id: pox }],
+        );
+      }),
+    ),
+  );
+
+  it.effect("goes back when it is free, and only then", () =>
+    withConflict(
+      Effect.fnUntraced(function* ({ pax, pox }) {
+        const sql = yield* SqlClient.SqlClient;
+        assert.strictEqual(yield* why(giveNameBack(pox)), CHANGED);
+        yield* giveName();
+        assert.strictEqual(yield* why(giveNameBack(pax)), CHANGED);
+        assert.strictEqual(yield* why(giveNameBack(pox)), TAKEN);
+        assert.strictEqual(yield* why(giveNameBack(pox, "Other")), CHANGED);
+        assert.deepStrictEqual(yield* clanNames, ["The Pox", "The Pox (lost)"]);
+
+        yield* sql`update clans set name = 'The Pix' where id = ${pax}`;
+        // Who waits for the name doesn't have it yet.
+        yield* insertKnown("Mallory", { clanName: "The Pox", clanRank: 126 });
+        yield* claim("Mallory");
+        const before = yield* contentOf(pox);
+        const reasons = yield* Effect.all(
+          [why(giveNameBack(pox)), why(giveNameBack(pox))],
+          { concurrency: "unbounded" },
+        );
+        assert.sameMembers(reasons, [undefined, CHANGED]);
+        assert.deepStrictEqual(yield* clanNames, ["The Pix", "The Pox"]);
+        const after = yield* contentOf(pox);
+        assert.deepStrictEqual(after.parts, before.parts);
+        assert.strictEqual(yield* roleOf("Zed"), "owner");
+        assert.strictEqual(yield* roleOf("Yan"), "staff");
+        assert.strictEqual((yield* claimOf("Mallory"))?.status, "pending");
+      }),
+    ),
+  );
+
+  it.effect("keeps our no for who claimed it", () =>
+    withConflict(
+      Effect.fnUntraced(function* () {
+        const found = yield* claimOf("Alice");
+        const decisions = yield* ClanDecisions;
+        yield* decisions.deny({
+          accountId: ALICE,
+          clanName: "The Pox",
+          createdAt: found?.createdAt ?? "",
+        });
+        yield* change("Zed", { clanRank: 1, days: 40 });
+        yield* change("Yan", { days: 40 });
+        for (const name of MEMBERS.filter((name) => name !== "Bob")) {
+          yield* insertKnown(name, { clanName: "The Pox" });
+        }
+        yield* change("Bob", { clanName: "The Pox" });
+        for (const name of MEMBERS) {
+          yield* says(name, "Alice", { clanName: "The Pox", ...joined });
+        }
+        yield* claim("Alice");
+        assert.deepStrictEqual(yield* clanNames, ["The Pax", "The Pox"]);
+      }),
+    ),
   );
 });

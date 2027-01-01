@@ -23,7 +23,7 @@ export interface SavedCompetition extends Schema.Schema.Type<
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  /** Not those of a clan that we blocked. */
+  /** Not those of a clan that we blocked, or whose name another one has. */
   const competitions = sql`(
     select
       competitions.id,
@@ -35,7 +35,7 @@ export const make = Effect.gen(function* () {
       ends_at,
       settled_at
     from competitions join clans on clans.id = clan_id
-    where blocked_at is null
+    where blocked_at is null and name_lost_at is null
   ) competitions`;
 
   const forwards = { order: sql.literal("desc"), after: sql.literal("<") };
