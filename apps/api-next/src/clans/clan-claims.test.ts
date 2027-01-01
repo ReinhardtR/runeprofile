@@ -436,6 +436,26 @@ describe("a clan with a new name", () => {
     }).pipe(withClaimed),
   );
 
+  it.effect("isn't one that its owner left to someone else", () =>
+    Effect.gen(function* () {
+      // Bob has it in the game now. Alice started another with friends, and
+      // says that she joined that one on the same day.
+      yield* change("Bob", { clanRank: 126 });
+      for (const name of MEMBERS) {
+        yield* sync(name, "The Pax", { owner: "Bob" });
+      }
+      for (const n of [1, 2, 3, 4, 5]) {
+        yield* insertKnown(`Friend ${n}`);
+        yield* sync(`Friend ${n}`, "Other", { joinedOn: "2026-12-01" });
+      }
+      yield* sync("Alice", "Other");
+      assert.strictEqual((yield* claim("Alice"))?.claim, "pending");
+      assert.deepStrictEqual((yield* managementOf("Bob"))?.staff, [
+        { username: "Bob", isInClan: true },
+      ]);
+    }).pipe(withClaimed),
+  );
+
   it.effect("doesn't lose what the clan with that name has", () =>
     Effect.gen(function* () {
       yield* insertKnown("Zed");

@@ -14,9 +14,12 @@ export const ClaimEvidence = Schema.Struct({
   isKnownPlayer: Schema.Boolean,
   /** Members whose game named them lately, with a profile that isn't new. */
   agree: Schema.Int,
-  /** Members whose game named someone else lately, also when a list took them off. */
+  /**
+   * Members whose game named someone else lately. Also who a list took off, and
+   * who is still in the clan that this looks like the new name of.
+   */
   disagree: Schema.Int,
-  /** Others in the clan who have the rank of the owner. */
+  /** Others in either clan who have the rank of the owner. */
   otherOwners: Schema.Array(Schema.String),
 });
 export interface ClaimEvidence extends Schema.Schema.Type<
