@@ -119,10 +119,8 @@ const dropThemeOf = (value: number) => {
   return value >= 10_000_000 ? PINK_DROP : GOLD_DROP;
 };
 
-export const logo = png(assets.logo);
-
 const skillIconOf = (skill: string) =>
-  pngIn(assets.skillIcons, skill.toLowerCase()) ?? logo;
+  pngIn(assets.skillIcons, skill.toLowerCase()) ?? png(hiscoreIcons.Overall);
 
 const tierIconOf = (tierId: number | undefined) =>
   pngIn(assets.caTierIcons, String(tierId)) ?? png(assets.caIcon);
@@ -181,7 +179,7 @@ export const cardContentOf: (topic: Topic) => CardContent = Topic.match({
     return {
       theme: TEAL,
       verb: isFirst ? "got a first kill" : "hit a KC milestone",
-      icon: pngIn(hiscoreIcons, boss) ?? logo,
+      icon: pngIn(hiscoreIcons, boss) ?? png(assets.caIcon),
       title,
       subtitle: mode ? `${isFirst ? "First " : ""}${mode} KC` : kills,
       value: kc >= 10_000 ? abbreviate(kc) : withCommas(kc),

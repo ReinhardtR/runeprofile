@@ -23,8 +23,8 @@ POST https://discord.com/api/v10/channels/clan-channel/messages (Bot discord-tok
     {"color": 855308, "image": {"url": "attachment://activity-1.png"}}
   ]
 }
-files[0] image/png <9555 bytes, b7a427140737>
-files[1] image/png <9555 bytes, b7a427140737>
+files[0] image/png <8941 bytes, 53625aba7c03>
+files[1] image/png <8941 bytes, 53625aba7c03>
 POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
   "allowed_mentions": {"parse": []}
   "embeds": [

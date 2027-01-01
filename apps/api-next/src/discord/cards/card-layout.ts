@@ -14,7 +14,6 @@ import {
   type OneContent,
   type TextColor,
   type Theme,
-  logo,
   png,
 } from "./card-content.ts";
 import { measure } from "./fonts.ts";
@@ -31,13 +30,14 @@ const toPixels = (units: number) => units * PIXELS_PER_UNIT;
 const px = (units: number) => `${toPixels(units)}px`;
 
 const RADIUS = 10;
+export const CORNER_RADIUS = toPixels(RADIUS);
 const BORDER = 2;
-/** Left of it is the player. */
-const CONTENT = { left: 258, right: 26 };
+/** Right of it is the player. */
+const CONTENT = { left: 30, right: 254 };
 /** Between the name and the link. Fits a title of two lines. */
 const BAND = { top: 55, height: 118 };
 const PANEL = { border: 2, paddingX: 19, paddingY: 13, gap: 15 };
-const ICON_SIZE = 64;
+const ICON_SIZE = 66;
 const SUBTITLE = { size: 23, lineHeight: 1.1, top: 3 };
 const TITLE_LINE_HEIGHT = 1.05;
 const VALUE_SIZE = 52;
@@ -160,13 +160,13 @@ const background = ({ accent, isFlashy, sheen }: Theme) =>
     ),
     ...(isFlashy
       ? [
-          `linear-gradient(105deg, ${rgba(accent, 0.22)} 0%, ${rgba(accent, 0.22 / 3)} 39%, rgba(0,0,0,0) 65%)`,
-          "linear-gradient(to left, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 36%)",
+          `linear-gradient(255deg, ${rgba(accent, 0.22)} 0%, ${rgba(accent, 0.22 / 3)} 39%, rgba(0,0,0,0) 65%)`,
+          "linear-gradient(to right, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 36%)",
           "linear-gradient(to top, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0) 24%)",
         ]
       : [
-          `linear-gradient(105deg, ${rgba(accent, 0.16)} 0%, ${rgba(accent, 0.05)} 30%, rgba(0,0,0,0) 55%)`,
-          "linear-gradient(to left, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 30%)",
+          `linear-gradient(255deg, ${rgba(accent, 0.16)} 0%, ${rgba(accent, 0.05)} 30%, rgba(0,0,0,0) 55%)`,
+          "linear-gradient(to right, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 30%)",
         ]
     ).map(gradient),
     ...(sheen === undefined ? [] : [gradient(sheen)]),
@@ -213,9 +213,7 @@ const panelOfOne = ({ theme, icon, value, ...content }: OneContent) => {
   return `
     <div style="display: flex; flex-direction: column; justify-content: center; position: absolute; left: 0; right: 0; top: ${px(BAND.top)}; height: ${px(BAND.height)};">
       <div style="${PANEL_STYLE} align-items: center; gap: ${px(PANEL.gap)}; padding: ${px(PANEL.paddingY)} ${px(PANEL.paddingX)};">
-        <div style="display: flex; align-items: center; justify-content: center; width: ${px(ICON_SIZE)}; height: ${px(ICON_SIZE)}; background-color: rgba(255,255,255,0.08); border-radius: ${px(6)}; border: ${px(1)} solid rgba(255,255,255,0.06);">
-          <img src="${icon}" width="${toPixels(48)}" height="${toPixels(48)}" />
-        </div>
+        <img src="${icon}" width="${toPixels(ICON_SIZE)}" height="${toPixels(ICON_SIZE)}" style="object-fit: contain;" />
         <div style="display: flex; flex-direction: column; gap: ${px(SUBTITLE.top)}; flex: 1;">
           <span style="font-size: ${px(size)}; font-weight: 700; color: #e2e2e2; line-height: ${TITLE_LINE_HEIGHT}; ${SHADOW}">${escapeHtml(title)}</span>
           <div style="display: flex;">${textIn(subtitleColor, subtitle, `font-size: ${px(SUBTITLE.size)}; line-height: ${SUBTITLE.lineHeight}; ${SHADOW}`)}</div>
@@ -261,27 +259,24 @@ export const layoutOf = (
   return `
     <div style="display: flex; position: relative; width: ${width}px; height: ${height}px; background-color: #0d0d0c; font-family: 'RuneScape'; border-radius: ${px(RADIUS)};">
       ${background(theme)}
-      <img src="${portrait}" width="${width}" height="${height}" style="${FULL_SIZE}" />
+      <img src="${portrait}" width="${width}" height="${height}" style="position: absolute; left: 0; top: 0;" />
       <div style="display: flex; position: absolute; left: ${px(BORDER)}; top: ${px(BORDER)}; bottom: ${px(BORDER)}; width: ${px(3)}; border-radius: ${px(RADIUS)} 0 0 ${px(RADIUS)}; background-image: ${edge};"></div>
       ${layer(`border: ${px(BORDER)} solid #3b3831;`)}
 
       <div style="display: flex; position: absolute; left: ${px(CONTENT.left)}; top: 0; bottom: 0; right: ${px(CONTENT.right)};">
         <div style="display: flex; flex-direction: column; position: absolute; left: 0; right: 0; top: ${px(16)};">
-          <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
-            <div style="display: flex; align-items: center; gap: ${px(11)};">
-              ${accountIcon(accountType?.key)}
-              <div style="display: flex;">${textIn(nameColor, username, `font-size: ${px(35)}; font-weight: 700; line-height: 1; ${OUTLINE}`)}</div>
-              ${badge ? badgeHtml(badge, toPixels(26)) : ""}
-            </div>
-            <img src="${logo}" width="${toPixels(32)}" height="${toPixels(32)}" style="opacity: 0.9;" />
+          <div style="display: flex; align-items: center; gap: ${px(11)};">
+            ${accountIcon(accountType?.key)}
+            <div style="display: flex;">${textIn(nameColor, username, `font-size: ${px(35)}; font-weight: 700; line-height: 1; ${OUTLINE}`)}</div>
+            ${badge ? badgeHtml(badge, toPixels(26)) : ""}
           </div>
         </div>
 
         ${"tiles" in content ? panelOfMany(content) : panelOfOne(content)}
 
         <div style="display: flex; flex-direction: column; position: absolute; left: 0; right: 0; bottom: ${px(16)};">
-          <div style="display: flex; align-items: center; justify-content: flex-end;">
-            <span style="font-size: ${px(19)}; color: #8b8b82; line-height: 1; ${OUTLINE}">runeprofile.com/${escapeHtml(username)}</span>
+          <div style="display: flex;">
+            <span style="font-size: ${px(19)}; color: #acaca3; line-height: 1; ${OUTLINE}">runeprofile.com/${escapeHtml(username)}</span>
           </div>
         </div>
       </div>

@@ -33,9 +33,5 @@ export const ApiRoutes = HttpApiBuilder.layer(Api).pipe(
     NamesHttp,
     SimulatorHttp,
   ]),
-  Layer.provide([
-    AdminOnlyLive,
-    OnlyStorableLive,
-    ApiRpc.layer,
-  ]),
+  Layer.provide([AdminOnlyLive, OnlyStorableLive, ApiRpc.layer]),
 );

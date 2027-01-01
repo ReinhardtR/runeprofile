@@ -19,7 +19,7 @@ POST https://discord.com/api/v10/channels/clan-channel/messages (Bot discord-tok
   "attachments": [{"description": "Alice hit a KC milestone", "filename": "activity-0.png", "id": 0}]
   "embeds": [{"color": 855308, "image": {"url": "attachment://activity-0.png"}}]
 }
-files[0] image/png <4889 bytes, 0361c2bbc79d>
+files[0] image/png <4275 bytes, 3c3f82936303>
 POST https://discord.com/api/v10/channels/player-channel/messages (Bot discord-token) {
   "allowed_mentions": {"parse": []}
   "embeds": [

@@ -3,7 +3,7 @@ import { UiHttpApi } from "effect/ui";
 
 import { GroupName } from "@runeprofile/contract/site/groups";
 
-import { fromSite } from "../api/site-client.ts";
+import { fromSite, inBrowser } from "../api/site-client.ts";
 
 /** Whether a group could have it. */
 export const isGroupName = Schema.is(GroupName);
@@ -21,5 +21,6 @@ export class GetGroupActivities extends UiHttpApi.QueryService<GetGroupActivitie
 
 export class GetGroupHiscores extends UiHttpApi.QueryService<GetGroupHiscores>()(
   "GetGroupHiscores",
-  { ...fromSite, group: "hiscores", endpoint: "batch" },
+  // The official hiscores take a second, and the page doesn't wait for them.
+  { ...fromSite, ...inBrowser, group: "hiscores", endpoint: "batch" },
 ) {}

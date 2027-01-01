@@ -16,8 +16,8 @@ const OTHER = accountIdOf("other");
 const filesOf = (name: string, logo: string) => [
   name,
   `clan-images/${logo}`,
-  `player-pictures/3/face/etag of ${name}`,
-  `player-pictures/3/portrait/etag of ${name}`,
+  `player-pictures/4/face/etag of ${name}`,
+  `player-pictures/4/portrait/etag of ${name}`,
 ];
 
 describe("a player", () => {

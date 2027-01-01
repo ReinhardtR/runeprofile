@@ -33,6 +33,7 @@ type Answers = Readonly<Record<string, unknown>>;
 export const freshSite = Effect.fnUntraced(function* (other: Answers = {}) {
   const answers: Answers = { ...exampleSite, ...other };
   const logged: Array<string> = [];
+  const asked: Array<string> = [];
   const site = yield* Effect.acquireRelease(
     Effect.sync(
       () =>
@@ -45,6 +46,7 @@ export const freshSite = Effect.fnUntraced(function* (other: Answers = {}) {
               API: async (request) => {
                 await setTimeout(100);
                 const { pathname } = new URL(request.url);
+                asked.push(pathname);
                 const answer = answers[pathname];
                 if (!answer) return new Response(null, { status: 404 });
                 return answer instanceof Response
@@ -63,6 +65,7 @@ export const freshSite = Effect.fnUntraced(function* (other: Answers = {}) {
   yield* Effect.promise(() => site.ready);
   return {
     logged,
+    asked,
     get: (path: string) =>
       Effect.promise(async () => {
         const url = `https://site.test${path}`;
