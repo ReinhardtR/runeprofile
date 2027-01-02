@@ -85,7 +85,11 @@ export class ClanMemberChecks extends Context.Service<
         if (missing.length === 0) return { missing: 0, removed: 0 };
 
         const checks = (yield* queries.findChecks(clan.clanName)).map(
-          (one) => ({ ...one, takenAt: millisOf(one.takenAt) }),
+          ({ accountId, takenAt, missing }) => ({
+            accountId,
+            takenAt: millisOf(takenAt),
+            missing: new Set(missing),
+          }),
         );
         const leavers = missing.filter(({ accountId, syncedAt }) =>
           hasLeft({ accountId, syncedAt: millisOf(syncedAt) }, checks),

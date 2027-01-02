@@ -148,6 +148,18 @@ describe("a clan that nobody manages", () => {
     }).pipe(withClan),
   );
 
+  it.effect("keeps who still sends lists themselves", () =>
+    Effect.gen(function* () {
+      yield* send("Alice", without("Fay"));
+      yield* send("Bob", without("Fay"));
+      yield* wait(24);
+      yield* send("Fay", EVERYONE);
+      yield* wait(1);
+      yield* send("Cat", without("Fay"));
+      assert.isTrue(yield* isInClan("Fay"));
+    }).pipe(withClan),
+  );
+
   it.effect("keeps who probably has another name now", () =>
     Effect.gen(function* () {
       yield* says("Fay", "Alice", { joinedOn: "2024-03-09" });

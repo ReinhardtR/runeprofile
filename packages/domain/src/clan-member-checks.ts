@@ -6,7 +6,7 @@ export interface MemberCheck {
   /** In milliseconds, like every time here. */
   readonly takenAt: number;
   /** Who says to be in the clan, and wasn't on the list. */
-  readonly missing: ReadonlyArray<AccountId>;
+  readonly missing: ReadonlySet<AccountId>;
 }
 
 export const NEEDED_MEMBERS = 3;
@@ -16,23 +16,19 @@ const NEEDED_TIME = 24 * 60 * 60 * 1000;
 /**
  * Whether members agree that someone left: different ones, for a day, and nobody
  * saw them in the clan since. Anyone can make up a list, so one is never enough.
+ * One of their own says that they are still there, like a sync.
  */
 export const hasLeft = (
   player: { readonly accountId: AccountId; readonly syncedAt: number },
   checks: ReadonlyArray<MemberCheck>,
 ) => {
-  const isMissing = ({ missing }: MemberCheck) =>
-    missing.includes(player.accountId);
-  const others = checks.filter(
-    ({ accountId, takenAt }) =>
-      accountId !== player.accountId && takenAt > player.syncedAt,
-  );
+  const isMissing = ({ accountId, missing }: MemberCheck) =>
+    accountId !== player.accountId && missing.has(player.accountId);
+  const later = checks.filter(({ takenAt }) => takenAt > player.syncedAt);
   const lastSeen = Math.max(
-    ...others
-      .filter((check) => !isMissing(check))
-      .map(({ takenAt }) => takenAt),
+    ...later.filter((check) => !isMissing(check)).map(({ takenAt }) => takenAt),
   );
-  const since = others.filter(({ takenAt }) => takenAt > lastSeen);
+  const since = later.filter(({ takenAt }) => takenAt > lastSeen);
   const times = since.map(({ takenAt }) => takenAt);
   return (
     new Set(since.map(({ accountId }) => accountId)).size >= NEEDED_MEMBERS &&
