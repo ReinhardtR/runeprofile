@@ -24,6 +24,8 @@ const ON_PURPOSE = [
   new RegExp(
     `^/paths//drop-rates/{itemId}/get/parameters/0/schema can be null`,
   ),
+  // A new link that a clan can have.
+  /^\/components\/schemas\/ClanResponse\/properties\/page\/properties\/links\/properties( are discord, website, youtube, twitch(, x)?$|\/x\/)/,
   // Effect's own note on a file. No tool knows it.
   new RegExp(`${ROUTE}/responses/200/content/[^ ]+/x-effect-stream/`),
 ];
