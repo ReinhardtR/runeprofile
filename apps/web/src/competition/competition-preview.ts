@@ -1,4 +1,4 @@
-import { DateTime, Option, Schema } from "effect";
+import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Html } from "effect/ui/html";
 
@@ -21,15 +21,6 @@ import { gainedText } from "./metrics.ts";
 import { millisOf, momentText } from "./times.ts";
 
 const FIRST = 3;
-const HOUR = 60 * 60_000;
-const DAY = 24 * HOUR;
-
-/** It runs from when someone is done here, so a week is still a week by then. */
-const fromStart = (now: number | null, endsAt: string) => {
-  if (now === null) return null;
-  const left = millisOf(endsAt) - now;
-  return left < DAY ? now : millisOf(endsAt) - Math.round(left / HOUR) * HOUR;
-};
 
 const clanOf = ({
   props: { clanName, standing },
@@ -47,9 +38,8 @@ export const CompetitionPreview = Html.component({
     clanName: Schema.String,
     title: Schema.String,
     metrics: Schema.Array(Schema.String),
-    /** Left out to start right away. */
+    /** Left out until they are filled in. */
     startsAt: Schema.optional(Schema.String),
-    /** Left out until it's filled in. */
     endsAt: Schema.optional(Schema.String),
     /** Of one that started. */
     standing: Schema.optional(
@@ -74,17 +64,11 @@ export const CompetitionPreview = Html.component({
     const { title, metrics, startsAt, endsAt, standing } = h.props;
     const { now } = h.reads;
     const { members, others } = h.queries;
-    const start =
-      startsAt ??
-      (now === null ? undefined : DateTime.formatIso(DateTime.makeUnsafe(now)));
-    const status: CompetitionStatus =
-      now !== null && start !== undefined && millisOf(start) > now
-        ? "planned"
-        : "running";
+    const status: CompetitionStatus = standing ? "running" : "planned";
     const isRight =
-      start !== undefined &&
+      startsAt !== undefined &&
       endsAt !== undefined &&
-      millisOf(endsAt) > millisOf(start);
+      millisOf(endsAt) > millisOf(startsAt);
     const clan = Option.getOrUndefined(
       AsyncResult.value(AsyncResult.all({ members, others })),
     );
@@ -127,15 +111,11 @@ export const CompetitionPreview = Html.component({
               .key("times")
               .class("flex flex-col gap-y-2")
               .children(
-                CompetitionTimes(
-                  h,
-                  { startsAt: start, endsAt, status },
-                  startsAt === undefined ? fromStart(now, endsAt) : now,
-                ),
+                CompetitionTimes(h, { startsAt, endsAt, status }, now),
                 h.p
                   .class("text-xs text-muted-foreground")
                   .children(
-                    `${momentText(start, now !== null)} – ${momentText(endsAt, now !== null)}`,
+                    `${momentText(startsAt, now !== null)} – ${momentText(endsAt, now !== null)}`,
                   ),
               )
           : Faint.key("no-times").children("No dates yet"),

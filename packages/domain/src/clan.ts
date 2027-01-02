@@ -43,6 +43,7 @@ export const ClanLinks = Schema.Struct({
   website: Schema.optionalKey(Schema.String),
   youtube: Schema.optionalKey(Schema.String),
   twitch: Schema.optionalKey(Schema.String),
+  x: Schema.optionalKey(Schema.String),
 });
 export interface ClanLinks extends Schema.Schema.Type<typeof ClanLinks> {}
 
@@ -80,6 +81,7 @@ export const TypedClanLinks = Schema.Struct({
   website: typed("website"),
   youtube: typed("youtube"),
   twitch: typed("twitch"),
+  x: typed("x"),
 });
 
 export const ClanPageStatus = Schema.Literals([

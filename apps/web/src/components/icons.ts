@@ -124,6 +124,14 @@ export const TwitchIcon = <M>(h: Html.H<M>) =>
     h.path.attrs({ d: "M21 2H3v16h5v4l4-4h5l4-4V2zm-10 9V7m5 4V7" }),
   );
 
+/** Of the site that was Twitter. */
+export const TwitterIcon = <M>(h: Html.H<M>) =>
+  outline(h).children(
+    h.path.attrs({ d: "m4 4 11.7 16H20L8.3 4z" }),
+    h.path.attrs({ d: "m4 20 6.8-6.8" }),
+    h.path.attrs({ d: "M13.2 10.8 20 4" }),
+  );
+
 export const YoutubeIcon = <M>(h: Html.H<M>) =>
   outline(h).children(
     h.path.attrs({

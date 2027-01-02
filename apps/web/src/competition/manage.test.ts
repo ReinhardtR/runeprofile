@@ -144,7 +144,6 @@ layer(
         username: "Example",
         title: "Example race",
         metrics: ["Strength"],
-        startsAt: null,
       });
       const router = yield* Router.Router;
       assert.strictEqual(router.location().url, `${LIST}/7`);
