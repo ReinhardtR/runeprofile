@@ -17,8 +17,8 @@ type Answer =
     }
   | "broken"
   | "slow";
-/** The same each time, or by what was sent along. */
-type Answers = Answer | ((body: unknown) => Answer);
+/** The same each time, or by what was sent along. Nothing is an empty one. */
+type Answers = Answer | ((body: unknown) => Answer | undefined);
 
 const open = HtmlPlay.make(App, Router.props(AppRoute));
 

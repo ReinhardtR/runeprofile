@@ -42,12 +42,21 @@ describe("the claim on a clan", () => {
     ),
   );
 
-  it.effect("is turned down by when it was made", () =>
+  it.effect("is turned down by when it was made, once confirmed", () =>
     withApp(claims, ({ asked, done, play }) =>
       Effect.gen(function* () {
         yield* play.click(
           button("Turn down the claim of Ex Claimer on The Pax"),
         );
+        yield* play
+          .expect(
+            Locator.text(
+              "Ex Claimer can't claim The Pax again. You can still make them the owner yourself, on the page of the clan.",
+            ),
+          )
+          .toExist();
+        assert.deepStrictEqual(done(), []);
+        yield* play.click(button("Yes, turn down"));
         yield* soon;
         assert.deepStrictEqual(done(), ["/clan-owners/deny"]);
         assert.deepStrictEqual(

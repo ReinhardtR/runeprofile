@@ -99,6 +99,14 @@ export const DenyClaimButton = actionButton({
   label: () => "Turn down",
   fullLabel: (props) =>
     `Turn down the claim of ${nameOf(props)} on ${props.candidate.clanName}`,
+  ask: (props) => {
+    const { clanName } = props.candidate;
+    return {
+      title: `Turn down the claim of ${nameOf(props)} on ${clanName}?`,
+      description: `${nameOf(props)} can't claim ${clanName} again. You can still make them the owner yourself, on the page of the clan.`,
+      isDangerous: true,
+    };
+  },
   run: ({ candidate: { accountId, clanName }, createdAt }) =>
     DenyClanClaim.make({ payload: { accountId, clanName, createdAt } }),
   done: (props) =>

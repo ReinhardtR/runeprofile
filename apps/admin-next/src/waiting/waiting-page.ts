@@ -30,6 +30,7 @@ import {
 } from "./entries.ts";
 import { EntryList } from "./entry-list.ts";
 import { EntryView } from "./entry-view.ts";
+import { GoOnInList, OPEN_ROW } from "./go-on-in-list.ts";
 import { QUEUES } from "./queues.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -235,8 +236,7 @@ export const WaitingPage = Html.component({
           ),
         }),
       ),
-    LeftOpen: ($) =>
-      $.run(FocusOn.make({ selectors: ["[data-row] [aria-current=true]"] })),
+    LeftOpen: ($) => $.run(FocusOn.make({ selectors: [OPEN_ROW] })),
     HandledItems: ($, message) => $.emit(Events.HandledItems(message)),
   },
   head: () => [Head.title("Waiting")],
@@ -344,6 +344,7 @@ export const WaitingPage = Html.component({
         ),
         h.section
           .ref(OpenEntry)
+          .onMount(GoOnInList())
           .attrs({ id: OPEN, "aria-label": "What is open" })
           .class(
             "min-w-0 scroll-mt-13 p-6 max-lg:min-h-[calc(100dvh-3.25rem)] lg:sticky lg:top-13 lg:max-h-[calc(100dvh-3.25rem)] lg:self-start lg:overflow-y-auto",

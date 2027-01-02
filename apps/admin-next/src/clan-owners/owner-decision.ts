@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type { View } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Command, UiSchema, type View } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 
 import type { ClanOwnerCheck } from "@runeprofile/contract/admin-rpc";
 import { ENOUGH_MEMBERS } from "@runeprofile/domain/clan-claims";
@@ -101,12 +101,16 @@ const namedBy = (check: ClanOwnerCheck, username: string): number =>
   check.named.find(({ name }) => nameKey(name) === nameKey(username))
     ?.members ?? 0;
 
+const Message = UiSchema.TaggedEnum({ TurnedDown: {} });
+
+const Decision = Html.ref("Decision", "div");
+
 /** Who has a clan and who claims it, side by side, and the choice. */
 export const OwnerDecision = Html.component({
   name: "OwnerDecision",
   props: Candidate,
   model: Schema.Null,
-  message: Schema.Never,
+  message: Message,
   queries: {
     check: {
       query: CheckClanOwner,
@@ -116,7 +120,15 @@ export const OwnerDecision = Html.component({
   },
 }).make({
   init: () => null,
-  update: ($) => $.model,
+  onPropsChange: (props, previous) =>
+    props.claim?.status === "denied" && previous.claim?.status === "pending"
+      ? Message.TurnedDown()
+      : undefined,
+  update: {
+    // The button that did it is gone.
+    TurnedDown: ($) =>
+      $.run(HtmlCommand.Focus.make({ ref: Decision }).pipe(Command.asNoop)),
+  },
   view: (h) => {
     const candidate = h.props;
     const { claim, clanName, isClanBlocked, isGameOwner, owner } = candidate;
@@ -128,79 +140,83 @@ export const OwnerDecision = Html.component({
       found !== null && (!isClanBlocked || found.renamedFrom !== null);
     const unknown = isGameOwner && problem === null ? "…" : "Unknown";
     const notes = doubtsOf(candidate, found);
-    return h.div.class("@container flex flex-col gap-4").children(
-      h.p
-        .class("text-muted-foreground")
-        .children(
-          ClanLink(h, clanName).class("text-link"),
-          ` has ${plural(candidate.memberCount, "member")} with a profile.`,
-        ),
-      h.div.class("grid grid-cols-1 gap-4 @lg:grid-cols-2").children(
-        owner === null
-          ? Nobody(h).key("nobody")
-          : SideView(
-              h,
-              {
-                label: "Owner now",
-                player: owner,
-                since: owner.claimedAt && ["since", owner.claimedAt],
-                canCopy: false,
-              },
-              found === null
-                ? unknown
-                : h.b.children(`${namedBy(found, owner.username)}`),
-            ).key("owner"),
-        SideView(
-          h,
-          {
-            label: claim === null ? "Has the rank too" : "Claims it",
-            player: candidate,
-            since: claim && ["asked", claim.createdAt],
-            canCopy: true,
-          },
-          found === null
-            ? unknown
-            : h.span.children(
-                h.b.children(`${found.agree}`),
-                found.agree < ENOUGH_MEMBERS &&
-                  h.span
-                    .class("text-muted-foreground")
-                    .children(` of ${ENOUGH_MEMBERS} needed`),
-              ),
-        )
-          .class("border-mark")
-          .key("claimant"),
-      ),
-      notes.length > 0 &&
-        Note(h, {
-          variant: found === null ? "info" : "warning",
-          children: notes.map((note) => h.p.key(note).children(note)),
-        }).key("notes"),
-      problem !== null &&
+    return h.div
+      .ref(Decision)
+      .attr("tabindex", "-1")
+      .class("@container flex flex-col gap-4")
+      .children(
         h.p
-          .key("problem")
-          .class("text-danger")
-          .attr("role", "alert")
-          .children(`Could not check who members name. ${problem}`),
-      h.div
-        .class("flex flex-wrap items-center gap-2")
-        .attr(DECISIONS, "")
-        .children(
-          canHaveIt &&
-            MakeOwnerButton(h, {
-              key: "give",
-              props: { candidate, evidence: found },
-            }),
-          claim?.status === "pending" &&
-            DenyClaimButton(h, {
-              key: "deny",
-              props: { candidate, createdAt: claim.createdAt },
-            }),
-          claim?.status === "denied" &&
-            Tag(h, `You turned ${knownAs(candidate)} down`, "plain").key(
-              "denied",
-            ),
+          .class("text-muted-foreground")
+          .children(
+            ClanLink(h, clanName).class("text-link"),
+            ` has ${plural(candidate.memberCount, "member")} with a profile.`,
+          ),
+        h.div.class("grid grid-cols-1 gap-4 @lg:grid-cols-2").children(
+          owner === null
+            ? Nobody(h).key("nobody")
+            : SideView(
+                h,
+                {
+                  label: "Owner now",
+                  player: owner,
+                  since: owner.claimedAt && ["since", owner.claimedAt],
+                  canCopy: false,
+                },
+                found === null
+                  ? unknown
+                  : h.b.children(`${namedBy(found, owner.username)}`),
+              ).key("owner"),
+          SideView(
+            h,
+            {
+              label: claim === null ? "Has the rank too" : "Claims it",
+              player: candidate,
+              since: claim && ["asked", claim.createdAt],
+              canCopy: true,
+            },
+            found === null
+              ? unknown
+              : h.span.children(
+                  h.b.children(`${found.agree}`),
+                  found.agree < ENOUGH_MEMBERS &&
+                    h.span
+                      .class("text-muted-foreground")
+                      .children(` of ${ENOUGH_MEMBERS} needed`),
+                ),
+          )
+            .class("border-mark")
+            .key("claimant"),
         ),
-    );
+        notes.length > 0 &&
+          Note(h, {
+            variant: found === null ? "info" : "warning",
+            children: notes.map((note) => h.p.key(note).children(note)),
+          }).key("notes"),
+        problem !== null &&
+          h.p
+            .key("problem")
+            .class("text-danger")
+            .attr("role", "alert")
+            .children(`Could not check who members name. ${problem}`),
+        h.div
+          .class("flex flex-wrap items-center gap-2")
+          .attr(DECISIONS, "")
+          .children(
+            canHaveIt &&
+              MakeOwnerButton(h, {
+                key: "give",
+                props: { candidate, evidence: found },
+              }),
+            claim?.status === "pending" &&
+              DenyClaimButton(h, {
+                key: "deny",
+                props: { candidate, createdAt: claim.createdAt },
+              }),
+            claim?.status === "denied" &&
+              Tag(h, `You turned ${knownAs(candidate)} down`, "plain").key(
+                "denied",
+              ),
+          ),
+      );
   },
 });
