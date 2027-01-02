@@ -3,7 +3,7 @@ import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 import { ClanCustomization } from "@runeprofile/contract/site/customize";
-import { CLAN_LINKS } from "@runeprofile/runescape/clan-page";
+import { CLAN_LINKS, CLAN_LINK_KINDS } from "@runeprofile/runescape/clan-page";
 import { boxClass } from "@runeprofile/ui/box";
 import { ChoiceRow } from "@runeprofile/ui/choice-row";
 import { inputClass, labelClass } from "@runeprofile/ui/input";
@@ -32,7 +32,7 @@ import {
 
 const JOIN_LABEL = "Become a clan supporter";
 
-const LinkKind = Schema.Literals(["discord", "website", "youtube", "twitch"]);
+const LinkKind = Schema.Literals(CLAN_LINK_KINDS);
 
 const Message = UiSchema.TaggedEnum({
   ChangedPicture: { kind: PictureKind, url: Schema.NullOr(Schema.String) },

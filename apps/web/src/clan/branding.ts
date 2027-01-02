@@ -5,7 +5,12 @@ import type { ClanLinks, ClanPage } from "@runeprofile/domain/clan";
 import { CLAN_LINKS } from "@runeprofile/runescape/clan-page";
 import { GlobeIcon } from "@runeprofile/ui/icons";
 
-import { DiscordIcon, TwitchIcon, YoutubeIcon } from "../components/icons.ts";
+import {
+  DiscordIcon,
+  TwitchIcon,
+  TwitterIcon,
+  YoutubeIcon,
+} from "../components/icons.ts";
 
 /** What the owner added to the page, with pictures that can be shown. */
 export interface Branding {
@@ -28,6 +33,7 @@ const ICONS = {
   website: GlobeIcon,
   youtube: YoutubeIcon,
   twitch: TwitchIcon,
+  x: TwitterIcon,
 };
 
 export const BrandingLinks = <M>(h: Html.H<M>, links: ClanLinks) => {

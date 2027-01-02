@@ -23,13 +23,20 @@ describe("links that someone typed", () => {
         decode({
           discord: "https://discord.com/invite/pax",
           youtube: "https://www.youtube.com/@pax",
+          x: "https://x.com/pax",
         }),
       ),
       {
         discord: "https://discord.com/invite/pax",
         youtube: "https://www.youtube.com/@pax",
+        x: "https://x.com/pax",
       },
     );
+  });
+
+  it("can have the old name of the site", () => {
+    const x = "https://twitter.com/pax";
+    assert.deepStrictEqual(Option.getOrNull(decode({ x })), { x });
   });
 
   it("are accepted again the way they were saved", () => {
@@ -48,6 +55,8 @@ describe("links that someone typed", () => {
       { discord: "https://discord.com/channels/1" },
       { twitch: "twitch.tv" },
       { twitch: "https://nottwitch.tv/pax" },
+      { x: "x.com" },
+      { x: "https://netflix.com/pax" },
       { website: "javascript:alert(1)" },
       { website: "javascript://example.com/%0aalert(1)" },
       { website: "data:text/html,hi" },

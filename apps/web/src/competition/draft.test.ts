@@ -15,14 +15,17 @@ const read = (draft: Draft, startedAt?: DateTime.Utc) =>
 const inHours = (hours: number) => toField(DateTime.add(now, { hours }));
 
 describe("a new competition", () => {
-  it("starts right away and takes a week, unless it says otherwise", () => {
+  it("starts tomorrow and takes a week, unless it says otherwise", () => {
     const { plan } = read(fresh);
     assert.strictEqual(plan?.title, "Example race");
     assert.deepStrictEqual(plan?.metrics, ["Attack"]);
-    assert.isNull(plan?.startsAt);
+    assert.strictEqual(
+      plan?.startsAt && DateTime.formatIso(plan.startsAt),
+      "2027-01-06T12:00:00.000Z",
+    );
     assert.strictEqual(
       plan && DateTime.formatIso(plan.endsAt),
-      "2027-01-12T12:00:00.000Z",
+      "2027-01-13T12:00:00.000Z",
     );
   });
 
@@ -47,10 +50,10 @@ describe("a new competition", () => {
       long.errors.title,
       "A title can have up to 40 characters.",
     );
-    const past = { ...fresh, startsNow: false, startsAt: inHours(-1) };
+    const past = { ...fresh, startsAt: inHours(-1) };
     assert.strictEqual(read(past).errors.start, "The start is in the past.");
     assert.isUndefined(read(past).errors.end);
-    const short = read({ ...fresh, endsAt: inHours(0.5) });
+    const short = read({ ...fresh, endsAt: inHours(24.5) });
     assert.isUndefined(short.errors.start);
     assert.strictEqual(short.errors.end, "It has to take at least 1 hour.");
   });

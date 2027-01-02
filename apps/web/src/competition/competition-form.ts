@@ -9,7 +9,6 @@ import { buttonClass } from "@runeprofile/ui/button";
 import { ChoiceRow } from "@runeprofile/ui/choice-row";
 import { labelClass } from "@runeprofile/ui/input";
 import { Note } from "@runeprofile/ui/note";
-import { SelectField } from "@runeprofile/ui/select-field";
 import { TextField } from "@runeprofile/ui/text-field";
 
 import { messageOf } from "../customize/api.ts";
@@ -101,7 +100,7 @@ const Times = (
   },
 ) => {
   const { errors, hasStarted } = options;
-  const { startsNow, startsAt, endsAt } = draft;
+  const { startsAt, endsAt } = draft;
   const change = (change: Partial<Draft>) =>
     Message.Changed({ draft: { ...draft, ...change } });
   return h.div
@@ -109,31 +108,14 @@ const Times = (
     .class("grid items-start gap-x-4 gap-y-5 sm:grid-cols-2")
     .children(
       !hasStarted &&
-        h.div
-          .key("start")
-          .class("flex flex-col gap-5")
-          .children(
-            SelectField(h, {
-              props: {
-                label: "Starts",
-                value: startsNow ? "now" : "later",
-                items: [
-                  { value: "now", label: "Right away" },
-                  { value: "later", label: "On another day or time" },
-                ],
-              },
-              onEmit: ({ value }) => change({ startsNow: value === "now" }),
-            }),
-            !startsNow &&
-              TextField(h, {
-                key: "startsAt",
-                label: "Starts at",
-                type: "datetime-local",
-                value: startsAt,
-                error: errors?.start,
-                onUpdate: (startsAt) => change({ startsAt }),
-              }),
-          ),
+        TextField(h, {
+          key: "startsAt",
+          label: "Starts",
+          type: "datetime-local",
+          value: startsAt,
+          error: errors?.start,
+          onUpdate: (startsAt) => change({ startsAt }),
+        }),
       TextField(h, {
         key: "endsAt",
         label: "Ends",
@@ -290,11 +272,7 @@ export const CompetitionForm = Html.component({
             clanName,
             title: draft.title.trim(),
             metrics: draft[draft.kind],
-            startsAt: startedAt
-              ? competition?.startsAt
-              : draft.startsNow
-                ? undefined
-                : isoIn(draft.startsAt),
+            startsAt: startedAt ? competition?.startsAt : isoIn(draft.startsAt),
             endsAt: isoIn(draft.endsAt),
             standing: startedAt &&
               competition && {

@@ -30,6 +30,11 @@ export const CLAN_LINKS = {
     example: "twitch.tv/yourclan",
     allowed: /^twitch\.tv\/./,
   },
+  x: {
+    label: "Twitter/X",
+    example: "x.com/yourclan",
+    allowed: /^(x|(mobile\.)?twitter)\.com\/./,
+  },
 } as const;
 export type ClanLinkKind = keyof typeof CLAN_LINKS;
 export const CLAN_LINK_KINDS = Object.keys(CLAN_LINKS) as ClanLinkKind[];

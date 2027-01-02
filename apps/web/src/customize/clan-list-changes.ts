@@ -45,32 +45,36 @@ const Players = <M>(
         h.h3
           .class("mb-1 font-semibold", isBad ? "text-danger" : "text-mark")
           .children(title),
-        h.ul.class("max-h-96 divide-y divide-line overflow-y-auto").children(
-          players.map(({ username, before, after }) =>
-            h.li
-              .key(username)
-              .class(
-                "flex min-h-row flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5",
-              )
-              .children(
-                h.div
-                  .class("flex max-w-full min-w-0")
-                  .children(MemberName(h, { username, members, in: `${id}` })),
-                h.span
-                  .class(
-                    "flex min-w-0 items-center gap-1.5 text-muted-foreground",
-                  )
-                  .children(
-                    RankName(h, before),
-                    after && [
-                      ChevronRightIcon(h).class("size-3.5 shrink-0"),
-                      h.span.class("sr-only").children("becomes"),
-                      RankName(h, after),
-                    ],
-                  ),
-              ),
+        h.ul
+          .class("max-h-144 divide-y divide-line overflow-y-auto pr-4")
+          .children(
+            players.map(({ username, before, after }) =>
+              h.li
+                .key(username)
+                .class(
+                  "flex min-h-row flex-wrap items-center justify-between gap-x-6 gap-y-1.5 py-3",
+                )
+                .children(
+                  h.div
+                    .class("flex max-w-full min-w-0")
+                    .children(
+                      MemberName(h, { username, members, in: `${id}` }),
+                    ),
+                  h.span
+                    .class(
+                      "flex min-w-0 items-center gap-2 text-muted-foreground",
+                    )
+                    .children(
+                      RankName(h, before),
+                      after && [
+                        ChevronRightIcon(h).class("size-3.5 shrink-0"),
+                        h.span.class("sr-only").children("becomes"),
+                        RankName(h, after),
+                      ],
+                    ),
+                ),
+            ),
           ),
-        ),
       )
   );
 };

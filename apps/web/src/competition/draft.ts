@@ -22,26 +22,25 @@ export const Draft = Schema.Struct({
   /** Both are kept, for who looks at the other kind and comes back. */
   skills: Schema.Array(Schema.String),
   bosses: Schema.Array(Schema.String),
-  startsNow: Schema.Boolean,
   startsAt: Schema.String,
   endsAt: Schema.String,
 });
 export type Draft = typeof Draft.Type;
 
-/** A new one takes a week. */
+/** A new one starts tomorrow and takes a week. */
 export const draftOf = (
   competition: Competition | undefined,
   now: DateTime.Utc,
 ): Draft => {
   if (!competition) {
+    const start = DateTime.startOf(DateTime.add(now, { days: 1 }), "hour");
     return {
       title: "",
       kind: "skills",
       skills: [],
       bosses: [],
-      startsNow: true,
-      startsAt: toField(DateTime.add(now, { days: 1 })),
-      endsAt: toField(DateTime.add(now, { days: 7 })),
+      startsAt: toField(start),
+      endsAt: toField(DateTime.add(start, { days: 7 })),
     };
   }
   const { title, metrics, startsAt, endsAt } = competition;
@@ -51,7 +50,6 @@ export const draftOf = (
     kind: isSkills ? "skills" : "bosses",
     skills: isSkills ? metrics : [],
     bosses: isSkills ? [] : metrics,
-    startsNow: false,
     startsAt: toField(DateTime.makeUnsafe(startsAt)),
     endsAt: toField(DateTime.makeUnsafe(endsAt)),
   };
@@ -88,8 +86,7 @@ export const readDraft = (
   const title = draft.title.trim();
   const metrics = draft[draft.kind];
   const end = Option.getOrUndefined(fromField(draft.endsAt));
-  const later = Option.getOrUndefined(fromField(draft.startsAt));
-  const start = startedAt ?? (draft.startsNow ? now : later);
+  const start = startedAt ?? Option.getOrUndefined(fromField(draft.startsAt));
   const problem =
     start &&
     end &&
@@ -129,13 +126,7 @@ export const readDraft = (
   return {
     errors,
     ...(isRight &&
-      end && {
-        plan: {
-          title,
-          metrics,
-          startsAt: startedAt ?? (draft.startsNow || !later ? null : later),
-          endsAt: end,
-        },
-      }),
+      start &&
+      end && { plan: { title, metrics, startsAt: start, endsAt: end } }),
   };
 };
