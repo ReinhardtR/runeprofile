@@ -100,6 +100,7 @@ it.effect("a page saved while a claim is on its way isn't of who claims", () =>
     const sql = yield* SqlClient.SqlClient;
     const pages = yield* ClanPages;
     yield* insertKnown("Zed");
+    yield* says("Zed", "Alice");
     yield* insertStaff("Zed", yield* insertLook("Zed"));
     yield* insert("supporters", {
       accountId: accountIdOf("Zed"),

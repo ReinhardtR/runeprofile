@@ -120,6 +120,10 @@ export const make = Effect.gen(function* () {
             is_member,
             clan_rank = ${CLAN_OWNER_RANK} as is_owner,
             accounts.created_at < ${monthAgo} as is_known,
+            exists (
+              select from clan_staff join clans on clans.id = clan_id
+              where account_id = accounts.id and ${isCalled(sql, sql`clan`)}
+            ) as is_staff,
             owner_name,
             ${nameKey(sql, sql`owner_name`)} as owner
           from people
@@ -146,6 +150,10 @@ export const make = Effect.gen(function* () {
           (
             select count(*) from members where owner is null and is_member
           )::int as silent,
+          (
+            select count(*) from members
+            where owner is null and is_member and is_staff
+          )::int as silent_staff,
           array(
             select username from members where is_owner order by lower(username)
           ) as other_owners,

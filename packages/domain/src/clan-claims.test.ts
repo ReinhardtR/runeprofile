@@ -14,6 +14,7 @@ const PROVEN = {
   agree: ENOUGH_MEMBERS,
   disagree: 0,
   silent: 0,
+  silentStaff: 0,
   otherOwners: [],
 };
 
@@ -23,11 +24,14 @@ describe("a claim", () => {
     assert.isFalse(isProven({ ...PROVEN, agree: ENOUGH_MEMBERS - 1 }));
     assert.isFalse(isProven({ ...PROVEN, agree: 100, disagree: 1 }));
     assert.isFalse(isProven({ ...PROVEN, isKnownPlayer: false }));
+    assert.isFalse(isProven({ ...PROVEN, silentStaff: 1 }));
     assert.isFalse(isProven({ ...PROVEN, otherOwners: ["Example"] }));
   });
 
   it("is undisputed for as long as nobody disagrees", () => {
-    assert.isTrue(isUndisputed({ ...PROVEN, agree: 0, silent: 9 }));
+    assert.isTrue(
+      isUndisputed({ ...PROVEN, agree: 0, silent: 9, silentStaff: 1 }),
+    );
     for (const disputed of [
       { isKnownPlayer: false },
       { disagree: 1 },
@@ -51,6 +55,7 @@ describe("a claim", () => {
       { isKnownPlayer: false },
       { agree: ENOUGH_MEMBERS - 1 },
       { disagree: 1 },
+      { silentStaff: 1 },
       { otherOwners: ["Example"] },
     ]) {
       const now = { ...PROVEN, ...worse };
@@ -69,6 +74,9 @@ describe("a claim", () => {
           Schema.isBetween({ minimum: 0, maximum: 2 }),
         ),
         silent: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2 })),
+        silentStaff: Schema.Int.check(
+          Schema.isBetween({ minimum: 0, maximum: 1 }),
+        ),
         otherOwners: Schema.Array(Schema.String).check(Schema.isMaxLength(1)),
       }),
     ],

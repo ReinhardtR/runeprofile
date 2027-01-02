@@ -103,6 +103,7 @@ describe("deciding on a claim", () => {
         agree: 5,
         disagree: 0,
         silent: 1,
+        silentStaff: 0,
         otherOwners: ["Mallory"],
         named: [],
         clanId: null,

@@ -49,6 +49,12 @@ const saysNothing = (name: string) =>
     `,
   );
 
+/** Gus runs the clan too, with a game that says nothing of its owner. */
+const withStaff = Effect.gen(function* () {
+  yield* insertKnown("Gus");
+  yield* insertStaff("Gus", yield* insertClan());
+});
+
 describe("claiming a clan", () => {
   it.effect("works right away when members agree", () =>
     Effect.gen(function* () {
@@ -112,6 +118,7 @@ describe("claiming a clan", () => {
     ],
     ["one who agrees is banned", ban("Bob")],
     ["another says to be the owner", change("Bob", { clanRank: 126 })],
+    ["staff who are there don't say who owns it", withStaff],
     ["the owner's profile is new", change("Alice", { days: 3 })],
     [
       "the owner just took this name",
@@ -138,6 +145,19 @@ describe("claiming a clan", () => {
         news.map(({ fields }) => fields.map(({ value }) => value)),
         [["The Pax", "Alice"]],
       );
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect.each<readonly [string, ReturnType<typeof change>]>([
+    ["say so too", says("Gus", "Alice")],
+    ["didn't sync lately", change("Gus", { days: 31 })],
+    ["left", change("Gus", { clanName: "Other" })],
+  ])("works right away when staff %s", ([, happens]) =>
+    Effect.gen(function* () {
+      yield* withStaff;
+      assert.strictEqual((yield* claim("Alice"))?.claim, "pending");
+      yield* happens;
+      assert.strictEqual((yield* claim("Alice"))?.role, "owner");
     }).pipe(onOwnDatabase),
   );
 
