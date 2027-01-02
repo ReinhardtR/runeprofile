@@ -62,7 +62,7 @@ const PointsBar = <M>(h: Html.H<M>, profile: Profile) => {
     class: "h-7 min-w-0 shrink-0 rounded-tag bg-black/60 @xl:flex-1",
     children: [
       h.span
-        .class("truncate px-2 text-game leading-none text-osrs-white")
+        .class("truncate px-2 text-game text-osrs-white")
         .children(
           `Total Points: ${points}`,
           h.span

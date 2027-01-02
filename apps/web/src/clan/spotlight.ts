@@ -244,7 +244,7 @@ const HighlightCell = (
                   text &&
                     h.p
                       .class(
-                        "truncate font-runescape text-game leading-5 text-osrs-yellow solid-text-shadow",
+                        "-my-px truncate py-px font-runescape text-game leading-5 text-osrs-yellow solid-text-shadow",
                       )
                       .children(text),
                 ),
