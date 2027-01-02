@@ -7,6 +7,7 @@ import {
   COMBAT_ACHIEVEMENT_TASKS,
   getCombatAchievementTierThresholds,
 } from "@runeprofile/runescape";
+import { CheckIcon } from "@runeprofile/ui/icons";
 
 import { ProgressBar } from "../../components/progress-bar.ts";
 import { BossList } from "./boss-list.ts";
@@ -77,6 +78,25 @@ const PointsBar = <M>(h: Html.H<M>, profile: Profile) => {
   });
 };
 
+const HideCompleted = (h: Html.H<typeof Message.Type>, isOn: boolean) =>
+  h.button
+    .attrs({ type: "button", role: "checkbox", "aria-checked": `${isOn}` })
+    .on(
+      "click",
+      Message.Picked({ changes: { bosses: isOn ? "all" : "incomplete" } }),
+    )
+    .class(
+      "flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-tag border-2 border-black bg-black/60 px-2 text-[17px] leading-none outline-none hover:text-osrs-white focus-visible:text-osrs-white",
+    )
+    .children(
+      h.span
+        .class(
+          "flex size-4 items-center justify-center border border-osrs-gray/60 bg-black/60 text-osrs-green",
+        )
+        .children(isOn && CheckIcon(h).class("size-3")),
+      "Hide completed",
+    );
+
 /** A player's combat achievements, as a list of tasks or a grid of bosses. */
 export const CombatAchievements = Html.component({
   name: "CombatAchievements",
@@ -113,17 +133,20 @@ export const CombatAchievements = Html.component({
           .children(isTaskView ? "Boss List" : "Task List"),
         isTaskView
           ? PointsBar(h, profile)
-          : h.input
-              .attrs({
-                type: "search",
-                placeholder: "Search...",
-                "aria-label": "Search bosses",
-              })
-              .value(bossQuery)
-              .on("input", ({ value }) => Message.TypedBoss({ query: value }))
-              .class(
-                "h-7 min-w-0 shrink-0 rounded-tag border-2 border-black bg-black/60 px-2 text-[17px] leading-none text-osrs-white outline-none placeholder:text-osrs-gray focus:border-osrs-orange/50 @xl:flex-1",
-              ),
+          : h.div.class("flex min-w-0 gap-1.5 @xl:flex-1").children(
+              h.input
+                .attrs({
+                  type: "search",
+                  placeholder: "Search...",
+                  "aria-label": "Search bosses",
+                })
+                .value(bossQuery)
+                .on("input", ({ value }) => Message.TypedBoss({ query: value }))
+                .class(
+                  "h-7 min-w-0 flex-1 rounded-tag border-2 border-black bg-black/60 px-2 text-[17px] leading-none text-osrs-white outline-none placeholder:text-osrs-gray focus:border-osrs-orange/50",
+                ),
+              HideCompleted(h, filters.bosses === "incomplete"),
+            ),
       ),
       isTaskView
         ? h.div
@@ -144,6 +167,7 @@ export const CombatAchievements = Html.component({
         : BossList(h, {
             progress: caProgress(profile),
             query: bossQuery,
+            hidesCompleted: filters.bosses === "incomplete",
             onPick: (monster) =>
               Message.Picked({ changes: { monster, view: "tasks" } }),
           }),

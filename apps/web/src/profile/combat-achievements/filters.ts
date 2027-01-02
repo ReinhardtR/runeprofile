@@ -3,6 +3,7 @@ import { Schema, Struct } from "effect";
 import type { CombatAchievementTask } from "@runeprofile/runescape";
 
 import {
+  CaBosses,
   CaCompletion,
   CaTaskType,
   CaView,
@@ -17,6 +18,8 @@ export const CaFilters = Schema.Struct({
   type: CaTaskType,
   monster: Schema.String,
   completion: CaCompletion,
+  /** What the list of bosses shows. */
+  bosses: CaBosses,
 });
 export type CaFilters = typeof CaFilters.Type;
 
@@ -33,9 +36,13 @@ const DEFAULTS: CaFilters = {
   type: "all",
   monster: "all",
   completion: "all",
+  bosses: "all",
 };
 
-export const NO_TASK_FILTERS: CaFilterChanges = Struct.omit(DEFAULTS, ["view"]);
+export const NO_TASK_FILTERS: CaFilterChanges = Struct.omit(DEFAULTS, [
+  "view",
+  "bosses",
+]);
 
 export const activeTaskFilters = (filters: CaFilters) =>
   [
@@ -51,6 +58,7 @@ export const filtersOf = (search: ProfileSearch): CaFilters => ({
   type: search["ca-type"] ?? DEFAULTS.type,
   monster: search["ca-monster"] ?? DEFAULTS.monster,
   completion: search["ca-completed"] ?? DEFAULTS.completion,
+  bosses: search["ca-bosses"] ?? DEFAULTS.bosses,
 });
 
 /** The whole URL part of the filters, without the ones at their default. */
@@ -63,6 +71,7 @@ export const searchOf = (filters: CaFilters) => {
     "ca-type": unlessDefault("type"),
     "ca-monster": unlessDefault("monster"),
     "ca-completed": unlessDefault("completion"),
+    "ca-bosses": unlessDefault("bosses"),
   };
 };
 

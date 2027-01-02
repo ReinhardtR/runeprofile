@@ -14,4 +14,10 @@ export const CombatAchievementsCases = Case.make(CombatAchievements, {
   bosses: {
     props: { ...tasks, filters: { ...tasks.filters, view: "bosses" } },
   },
+  unfinishedBosses: {
+    props: {
+      ...tasks,
+      filters: { ...tasks.filters, view: "bosses", bosses: "incomplete" },
+    },
+  },
 });

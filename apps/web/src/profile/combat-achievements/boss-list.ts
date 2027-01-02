@@ -37,13 +37,16 @@ export const BossList = <M>(
   options: {
     readonly progress: CaProgress;
     readonly query: string;
+    readonly hidesCompleted: boolean;
     readonly onPick: (bossName: string) => M;
   },
 ) => {
-  const { progress, query, onPick } = options;
+  const { progress, query, hidesCompleted, onPick } = options;
   const isAllDone = progress.completedCount >= progress.tasks.length;
-  const bosses = bossProgress(progress).filter(({ name }) =>
-    name.toLowerCase().includes(query.trim().toLowerCase()),
+  const bosses = bossProgress(progress).filter(
+    ({ name, completed, total }) =>
+      name.toLowerCase().includes(query.trim().toLowerCase()) &&
+      !(hidesCompleted && completed === total),
   );
 
   return Tips(h, {
@@ -65,7 +68,11 @@ export const BossList = <M>(
                     .class(
                       "col-span-full py-8 text-center text-game text-osrs-gray",
                     )
-                    .children("No bosses found"),
+                    .children(
+                      hidesCompleted && query.trim() === ""
+                        ? "All bosses completed"
+                        : "No bosses found",
+                    ),
                 ]
               : bosses.map(({ name, completed, total }) =>
                   tips

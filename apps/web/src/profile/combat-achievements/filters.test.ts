@@ -13,6 +13,7 @@ describe("filters", () => {
       "ca-type": undefined,
       "ca-monster": undefined,
       "ca-completed": undefined,
+      "ca-bosses": undefined,
     });
   });
 
@@ -23,6 +24,7 @@ describe("filters", () => {
       type: "Speed",
       monster: "Zulrah",
       completion: "incomplete",
+      bosses: "incomplete",
     } as const;
     assert.deepStrictEqual(filtersOf(searchOf(filters)), filters);
   });
