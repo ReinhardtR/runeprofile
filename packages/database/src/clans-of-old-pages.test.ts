@@ -7,8 +7,6 @@ import * as Migrator from "effect/sql/Migrator";
 import * as Database from "./database.ts";
 import * as Migrations from "./migrations.ts";
 import baseline from "./migrations/0001_baseline.ts";
-import hiscoreChecks from "./migrations/0002_hiscore_checks.ts";
-import groupSearch from "./migrations/0003_group_search.ts";
 import { insert } from "./testing/insert.ts";
 import * as Postgres from "./testing/postgres.ts";
 
@@ -21,14 +19,9 @@ interface Supporter {
   readonly support?: object;
 }
 
-/** What production had before there were tables for clans. */
-const runBeforeClans = Migrator.make({})({
+const runBaseline = Migrator.make({})({
   table: Migrations.TABLE,
-  loader: Migrator.fromRecord({
-    "0001_baseline": baseline,
-    "0002_hiscore_checks": hiscoreChecks,
-    "0003_group_search": groupSearch,
-  }),
+  loader: Migrator.fromRecord({ "0001_baseline": baseline }),
 });
 
 const FREE = { hasFreeClanPerks: true };
@@ -40,7 +33,7 @@ const migrated = (supporters: ReadonlyArray<Supporter>) =>
     const url = yield* Postgres.emptyUrl;
     return yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runBeforeClans;
+      yield* runBaseline;
       for (const supporter of supporters) {
         const { id, clan = "The Pax", rank = 1, page, support } = supporter;
         yield* insert("accounts", {

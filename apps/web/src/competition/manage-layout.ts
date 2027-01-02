@@ -5,6 +5,7 @@ import { linkClass } from "@runeprofile/ui/button";
 import { KeepPlace } from "@runeprofile/ui/keep-place";
 
 import { AppRoute } from "../routes.ts";
+import { BetaTag } from "./beta-tag.ts";
 import { CompetitionLayout } from "./competition-layout.ts";
 
 /** A page about one competition, with the way back to the others. */
@@ -34,10 +35,15 @@ export const ManageLayout = <
             h.div
               .class("min-w-0")
               .children(
-                h.a
-                  .attr("href", AppRoute.ManageCompetitions.href())
-                  .class(linkClass, "font-semibold")
-                  .children(`${clanName} competitions`),
+                h.div
+                  .class("flex items-center gap-2")
+                  .children(
+                    h.a
+                      .attr("href", AppRoute.ManageCompetitions.href())
+                      .class(linkClass, "font-semibold")
+                      .children(`${clanName} competitions`),
+                    BetaTag(h),
+                  ),
                 h.h1
                   .class("mt-1 text-page text-mark [overflow-wrap:anywhere]")
                   .children(title),

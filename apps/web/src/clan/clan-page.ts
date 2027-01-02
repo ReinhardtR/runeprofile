@@ -7,6 +7,7 @@ import { ChoiceRow } from "@runeprofile/ui/choice-row";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { tabClass, tabCountClass, tabsClass } from "@runeprofile/ui/tabs";
 
+import { BetaTag } from "../competition/beta-tag.ts";
 import { ClanCompetitions } from "../competition/clan-competitions.ts";
 import { CompetitionStrip } from "../competition/competition-strip.ts";
 import { ListCompetitions } from "../competition/queries.ts";
@@ -82,7 +83,7 @@ const Choices = (
             ),
           Tab(h, tab === "competitions")
             .on("click", Message.Picked({ tab: "competitions" }))
-            .children("Competitions"),
+            .children("Competitions ", BetaTag(h)),
         ),
       !tab &&
         ChoiceRow(h, {

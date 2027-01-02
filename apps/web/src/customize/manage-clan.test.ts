@@ -450,6 +450,20 @@ layer(TestHost.layer(), { buildPerTest: true })("the tabs of a clan", (it) => {
     }),
   );
 
+  it.effect("keep it when the page can't be loaded again", () =>
+    Effect.gen(function* () {
+      const { play, all, click, shows, openTab } = yield* openPage({}, page);
+      yield* play.type(discord, "https://discord.gg/example");
+      yield* openTab(AppRoute.CustomizeClan());
+      all["/customize/clan/syncs/confirm"] = { waiting: null, history };
+      all["/customize/clan"] = undefined;
+      yield* click("Use this list");
+      yield* shows(QUESTION, 0);
+      yield* openTab(page);
+      yield* play.expect(discord).toHaveValue("https://discord.gg/example");
+    }),
+  );
+
   it.effect("don't make up how many members there are", () =>
     Effect.gen(function* () {
       const { shows } = yield* openPage({
@@ -498,7 +512,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the tabs of a clan", (it) => {
         },
       });
       yield* shows("Another clan here has your new name");
-      yield* tab("Competitions");
+      yield* tab("Competitions Beta");
     }),
   );
 

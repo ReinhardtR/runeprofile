@@ -13,6 +13,7 @@ import { Hint, NotFound } from "../layout/not-found.ts";
 import { pageFailureFor } from "../layout/page-failure.ts";
 import { AppRoute, CompetitionRoute } from "../routes.ts";
 import { playerModels } from "../scene/preload-player.ts";
+import { BetaTag } from "./beta-tag.ts";
 import { CompetitionHero } from "./competition-hero.ts";
 import { CompetitionLayout, LoadingCompetition } from "./competition-layout.ts";
 import { Countdown } from "./countdown.ts";
@@ -90,16 +91,19 @@ export const CompetitionPage = Html.component({
           return CompetitionLayout(h, [
             h.div.class("flex flex-col gap-y-5").children(
               h.header.class("flex flex-col gap-y-1").children(
-                h.a
-                  .attr(
-                    "href",
-                    AppRoute.Clan.href({
-                      params: { name: clanName },
-                      search: { tab: "competitions" },
-                    }),
-                  )
-                  .class(linkClass, "w-fit font-semibold")
-                  .children(`${clanName} competitions`),
+                h.div.class("flex items-center gap-2").children(
+                  h.a
+                    .attr(
+                      "href",
+                      AppRoute.Clan.href({
+                        params: { name: clanName },
+                        search: { tab: "competitions" },
+                      }),
+                    )
+                    .class(linkClass, "font-semibold")
+                    .children(`${clanName} competitions`),
+                  BetaTag(h),
+                ),
                 isPlanned &&
                   h.h1
                     .class("text-page text-mark [overflow-wrap:anywhere]")
