@@ -3,6 +3,7 @@ import type { SqlClient } from "effect/sql";
 
 import { ClanClaims } from "./clans/clan-claims.ts";
 import { ClanList } from "./clans/clan-list.ts";
+import { ClanMemberChecks } from "./clans/clan-member-checks.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
 import { CompetitionClock } from "./competitions/competition-clock.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
@@ -40,6 +41,7 @@ export const JOBS: Jobs<
   | ClanClaims
   | ClanPages
   | ClanList
+  | ClanMemberChecks
   | CompetitionClock
 > = {
   "15 4 * * *": [
@@ -64,6 +66,10 @@ export const JOBS: Jobs<
     {
       what: "Removing expired tokens",
       run: Sessions.use((sessions) => sessions.removeExpired),
+    },
+    {
+      what: "Forgetting old lists of clan members",
+      run: ClanMemberChecks.use((checks) => checks.forgetOld),
     },
   ],
   "0 * * * *": [

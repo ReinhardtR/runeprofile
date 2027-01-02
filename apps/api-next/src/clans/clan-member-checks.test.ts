@@ -405,17 +405,31 @@ describe("a list of a member", () => {
     }).pipe(withClan),
   );
 
-  it.effect("is forgotten after a week", () =>
-    Effect.gen(function* () {
-      yield* send("Alice", without("Fay"));
-      yield* wait(8 * 24);
-      yield* send("Bob", without("Fay"));
-      const sql = yield* SqlClient.SqlClient;
-      assert.deepStrictEqual(
-        yield* sql`select account_id from clan_member_checks`,
-        [{ accountId: accountIdOf("Bob") }],
-      );
-    }).pipe(withClan),
+  it.effect(
+    "is forgotten after a week, and what it removed after a month",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const forgetOld = ClanMemberChecks.use((checks) => checks.forgetOld);
+        const left = Effect.map(
+          sql<{ readonly accountId: string }>`
+          select account_id from clan_member_checks
+        `,
+          (rows) => rows.map(({ accountId }) => accountId),
+        );
+        for (const name of ["Alice", "Bob", "Cat"]) {
+          yield* wait(13);
+          yield* send(name, without("Fay"));
+        }
+        yield* forgetOld;
+        assert.lengthOf(yield* left, 3);
+        yield* wait(8 * 24);
+        yield* forgetOld;
+        assert.deepStrictEqual(yield* left, [accountIdOf("Cat")]);
+        yield* wait(23 * 24);
+        yield* forgetOld;
+        assert.isEmpty(yield* left);
+      }).pipe(withClan),
   );
 });
 
