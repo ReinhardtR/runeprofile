@@ -131,7 +131,7 @@ export default Effect.gen(function* () {
       taken_at timestamp NOT NULL
     )
   `;
-  yield* sql`CREATE INDEX clan_member_checks_account_id_index ON clan_member_checks USING btree (account_id, taken_at)`;
+  yield* sql`CREATE UNIQUE INDEX clan_member_checks_account_id_day_unique_index ON clan_member_checks USING btree (account_id, (taken_at::date))`;
   yield* sql`CREATE INDEX clan_member_checks_lower_clan_name_index ON clan_member_checks USING btree (lower(clan_name))`;
   // Who is asked. Without it, anyone could make profiles with ids that are asked
   // on the days that they want.

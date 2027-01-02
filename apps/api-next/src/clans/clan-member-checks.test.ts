@@ -14,7 +14,7 @@ import {
   insertStaff,
 } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
-import { TestLayer, sync } from "../testing/world.ts";
+import { TestLayer, makeSlow, sync } from "../testing/world.ts";
 import { ClanMemberChecks } from "./clan-member-checks.ts";
 import { ClanSyncs } from "./clan-syncs.ts";
 
@@ -188,6 +188,22 @@ describe("who is asked for the list", () => {
       assert.isNull(yield* send("Alice", without("Fay")));
       yield* wait(25);
       assert.isTrue(yield* isAsked("Alice"));
+    }).pipe(withClan),
+  );
+
+  it.effect("counts once when they send many at the same time", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* makeSlow("clan_member_checks");
+      const used = yield* Effect.all(
+        Array.from({ length: 5 }, () => send("Alice", EVERYONE)),
+        { concurrency: "unbounded" },
+      );
+      assert.lengthOf(
+        used.filter((one) => one !== null),
+        1,
+      );
+      assert.lengthOf(yield* sql`select from clan_member_checks`, 1);
     }).pipe(withClan),
   );
 
