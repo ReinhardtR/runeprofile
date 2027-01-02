@@ -73,7 +73,9 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
           .pipe(
             Effect.catchTag("CompetitionNotFound", () => Effect.succeed(null)),
           );
-        if (competition?.clanName !== clanName) return null;
+        if (competition?.clanName.toLowerCase() !== clanName.toLowerCase()) {
+          return null;
+        }
         const removed = yield* competitionEditor.removed(id);
         const formerNames = yield* competitionEditor.formerNames(id);
         const players = competition.players.map((player) => ({

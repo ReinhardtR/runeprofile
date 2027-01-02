@@ -508,8 +508,14 @@ describe("taking a clan back", () => {
         const { clan_claims, clan_staff, clans, ...others } = changes;
         assert.deepStrictEqual(others, {});
         assert.deepStrictEqual(clans?.came, [
-          { ...clans?.went[0], owner_id: null, claimed_at: null },
+          {
+            ...clans?.went[0],
+            owner_id: null,
+            owner_left_at: clans?.came[0]?.["owner_left_at"],
+            claimed_at: null,
+          },
         ]);
+        assert.isNotNull(clans?.came[0]?.["owner_left_at"]);
         assert.deepStrictEqual(
           clan_staff?.went.map((row) => row["account_id"]),
           [accountIdOf("Carol")],

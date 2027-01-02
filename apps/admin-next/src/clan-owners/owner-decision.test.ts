@@ -22,6 +22,13 @@ describe("the claim on a clan", () => {
       Effect.gen(function* () {
         yield* play.expect(Locator.text("2 of 5 needed")).toExist();
         yield* play.expect(Locator.text("1")).toExist();
+        yield* play
+          .expect(
+            Locator.text(
+              "1 staff member synced lately without naming an owner.",
+            ),
+          )
+          .toExist();
         yield* play.click(button("Make Ex Claimer the owner"));
         yield* play
           .expect(role("dialog", { name: /^Make Ex Claimer the owner of/ }))

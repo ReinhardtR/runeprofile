@@ -188,6 +188,7 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
     agree: 2,
     disagree: 1,
     silent: 1,
+    silentStaff: 1,
     otherOwners: ["Ex Owner"],
     named: [{ name: "ex owner", members: 1 }],
     clanId: 1,

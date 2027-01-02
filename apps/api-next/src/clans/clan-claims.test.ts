@@ -49,6 +49,12 @@ const saysNothing = (name: string) =>
     `,
   );
 
+/** Gus runs the clan too, with a game that says nothing of its owner. */
+const withStaff = Effect.gen(function* () {
+  yield* insertKnown("Gus");
+  yield* insertStaff("Gus", yield* insertClan());
+});
+
 describe("claiming a clan", () => {
   it.effect("works right away when members agree", () =>
     Effect.gen(function* () {
@@ -112,6 +118,7 @@ describe("claiming a clan", () => {
     ],
     ["one who agrees is banned", ban("Bob")],
     ["another says to be the owner", change("Bob", { clanRank: 126 })],
+    ["staff who are there don't say who owns it", withStaff],
     ["the owner's profile is new", change("Alice", { days: 3 })],
     [
       "the owner just took this name",
@@ -138,6 +145,19 @@ describe("claiming a clan", () => {
         news.map(({ fields }) => fields.map(({ value }) => value)),
         [["The Pax", "Alice"]],
       );
+    }).pipe(onOwnDatabase),
+  );
+
+  it.effect.each<readonly [string, ReturnType<typeof change>]>([
+    ["say so too", says("Gus", "Alice")],
+    ["didn't sync lately", change("Gus", { days: 31 })],
+    ["left", change("Gus", { clanName: "Other" })],
+  ])("works right away when staff %s", ([, happens]) =>
+    Effect.gen(function* () {
+      yield* withStaff;
+      assert.strictEqual((yield* claim("Alice"))?.claim, "pending");
+      yield* happens;
+      assert.strictEqual((yield* claim("Alice"))?.role, "owner");
     }).pipe(onOwnDatabase),
   );
 
@@ -260,6 +280,38 @@ describe("someone who makes up their own profile", () => {
       assert.strictEqual((yield* claim("Mallory"))?.claim, "pending");
       assert.isNull(yield* ownerOf());
     }).pipe(onOwnDatabase),
+  );
+
+  it.effect.each(["stays", "is undone"])(
+    "can't win by taking off other staff with a list that %s",
+    (fate) =>
+      Effect.gen(function* () {
+        const syncs = yield* ClanSyncs;
+        const mallory = accountIdOf("Mallory");
+        const fakes = [1, 2, 3, 4, 5].map((n) => `Fake ${n}`);
+        for (const name of ["Alice", ...MEMBERS]) {
+          yield* change(name, { clanName: "Other" });
+        }
+        for (const name of ["Mallory", ...fakes]) {
+          yield* insertKnown(name);
+          yield* says(name, "Mallory");
+        }
+        yield* withStaff;
+        yield* insertStaff("Mallory", yield* insertClan());
+
+        yield* syncs.send(mallory, listOf(["Mallory", ...fakes]));
+        const { waiting } = yield* syncs.overview(mallory);
+        yield* syncs.confirm(mallory, waiting?.id ?? 0);
+        if (fate === "is undone") {
+          const { history } = yield* syncs.overview(mallory);
+          yield* syncs.undo(mallory, history[0]?.id ?? 0);
+        }
+        yield* change("Mallory", { clanRank: 126 });
+        assert.strictEqual((yield* claim("Mallory"))?.claim, "pending");
+
+        yield* change("Gus", { clanName: "Other" });
+        assert.strictEqual((yield* claim("Mallory"))?.role, "owner");
+      }).pipe(onOwnDatabase),
   );
 
   it.effect("can't win by taking off who disagrees, as staff", () =>

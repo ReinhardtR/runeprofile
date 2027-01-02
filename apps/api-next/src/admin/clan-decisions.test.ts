@@ -103,6 +103,7 @@ describe("deciding on a claim", () => {
         agree: 5,
         disagree: 0,
         silent: 1,
+        silentStaff: 0,
         otherOwners: ["Mallory"],
         named: [],
         clanId: null,
@@ -404,6 +405,7 @@ describe("a name that two clans have", () => {
           { clanId: pax },
           { renamedFrom: null },
           { isNameInUse: false },
+          { silent: 0 },
         ]) {
           assert.strictEqual(yield* why(giveName(seen)), changed);
         }

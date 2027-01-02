@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 
 import { insert } from "@runeprofile/database/testing";
 
@@ -60,6 +61,9 @@ describe("managing competitions", () => {
           player: "Carol",
           isRemoved: true,
         });
+        // The clan changed only these since it was claimed.
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`update accounts set clan_name = 'THE PAX'`;
         const { headers, body } = yield* bob.get(own);
         assert.strictEqual(headers.get("cache-control"), "no-store");
         assert.deepInclude(body, { username, removed: ["Carol"] });

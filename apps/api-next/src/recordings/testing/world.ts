@@ -67,6 +67,9 @@ export const keepInEdgeCache = (name: string, path: string) =>
     Response.json("from another version"),
   );
 
+/** As if all of it is too old. */
+export const emptyEdgeCache = () => world.edge.clear();
+
 /** As if they opened the link of the plugin before. */
 export const logIn = (player: Exclude<keyof typeof ID, "erin">) => () =>
   void world.cookies.set("__Host-session", token(ID[player]));

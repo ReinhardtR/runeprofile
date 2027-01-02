@@ -99,6 +99,23 @@ it.effect(
     }).pipe(withOwners),
 );
 
+it.effect("who gives up while a page is being saved keeps its images", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`drop trigger slow on clan_looks`;
+    // Once all else is done.
+    yield* sql`
+      create constraint trigger slow after insert on clan_looks
+      deferrable initially deferred for each row execute function slow()
+    `;
+    const saving = yield* Effect.forkChild(savePage("First"));
+    yield* sleep(300);
+    yield* Fiber.interrupt(saving);
+    assert.lengthOf(yield* images, 2);
+    yield* assertNothingLeft;
+  }).pipe(withOwners),
+);
+
 it.effect("someone who loses the clan during a save doesn't change it", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

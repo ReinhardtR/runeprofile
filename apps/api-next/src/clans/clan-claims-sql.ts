@@ -8,7 +8,6 @@ import { ClaimEvidence } from "@runeprofile/domain/clan-claims";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
 import { isCalled } from "./clan-access-sql.ts";
-import { hasLeavers } from "./clan-syncs-sql.ts";
 
 const Clan = Schema.Struct({
   id: Schema.Int,
@@ -99,6 +98,15 @@ export const make = Effect.gen(function* () {
           -- not when another clan has that name now.
           select lower(renamed.name), false from (${renamedClan(id)}) as renamed
           where has_name
+        ), this_clan as (
+          select id from claimant join clans on ${isCalled(sql, sql`clan`)}
+        ), staff as (
+          select account_id as id from clan_staff
+          join this_clan on id = clan_id
+          union
+          select unnest(removed_staff)
+          from clan_syncs join this_clan on this_clan.id = clan_id
+          where applied_at > ${monthAgo}
         ), people as (
           select accounts.id, clan, is_new as is_member
           from names join accounts on lower(accounts.clan_name) = clan
@@ -114,12 +122,18 @@ export const make = Effect.gen(function* () {
             where later.account_id = accounts.id
               and later.reported_at > clan_reports.reported_at
           )
+          union
+          select accounts.id, clan, false
+          from claimant cross join staff join accounts using (id)
+          where clan_name is null
         ), members as (
           select
             accounts.username,
             is_member,
             clan_rank = ${CLAN_OWNER_RANK} as is_owner,
             accounts.created_at < ${monthAgo} as is_known,
+            clan = (select clan from claimant)
+              and accounts.id in (select id from staff) as is_staff,
             owner_name,
             ${nameKey(sql, sql`owner_name`)} as owner
           from people
@@ -146,6 +160,9 @@ export const make = Effect.gen(function* () {
           (
             select count(*) from members where owner is null and is_member
           )::int as silent,
+          (
+            select count(*) from members where owner is null and is_staff
+          )::int as silent_staff,
           array(
             select username from members where is_owner order by lower(username)
           ) as other_owners,
@@ -293,15 +310,16 @@ export const make = Effect.gen(function* () {
       execute: ({ accountId, clanId, givenBy }) =>
         // Separately, as the database allows one clan for an owner at any moment.
         sql.batch([
+          // Since when it was theirs stays: what we approved before isn't of them.
           sql`
             update clans
-            set owner_id = null, claimed_at = null, given_by = null
+            set owner_id = null, owner_left_at = now(), given_by = null
             where owner_id = ${accountId} and id <> ${clanId}
           `,
           sql`
             update clans set
               owner_id = ${accountId},
-              claimed_at = now(),
+              claimed_at = clock_timestamp(),
               given_by = ${givenBy}
             where id = ${clanId}
           `,
@@ -398,8 +416,8 @@ export const make = Effect.gen(function* () {
   );
 
   /**
-   * Claims that wait for a month, on a clan that nobody else has a hand in. All
-   * of them, or the one of this player.
+   * Claims that wait for a month, on a clan that nobody else has a hand in, or
+   * owned in that month. All of them, or the one of this player.
    */
   const findOld = flow(
     SqlSchema.findAll({
@@ -411,7 +429,7 @@ export const make = Effect.gen(function* () {
         join clans on clans.id = claim.clan_id
         join accounts on accounts.id = claim.account_id
         where claim.status = 'pending'
-          and claim.created_at < ${monthAgo}
+          and greatest(claim.created_at, owner_left_at) < ${monthAgo}
           and (${accountId}::text is null or accounts.id = ${accountId})
           and owner_id is null
           and blocked_at is null
@@ -432,13 +450,11 @@ export const make = Effect.gen(function* () {
               and ${isCalled(sql, sql`staff.clan_name`)}
               and staff.updated_at > ${monthAgo}
           )
-          -- Who it took off isn't staff anymore, and could have been.
           and not exists (
             select from clan_syncs
             where clan_id = clans.id
-              and status = 'applied'
               and applied_at > ${monthAgo}
-              and ${hasLeavers(sql)}
+              and removed_staff <> '{}'
           )
         order by claim.created_at, claim.account_id
       `,

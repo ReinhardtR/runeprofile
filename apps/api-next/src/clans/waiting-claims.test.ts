@@ -5,7 +5,9 @@ import { SqlClient, type SqlError } from "effect/sql";
 import { insert } from "@runeprofile/database/testing";
 
 import { ClanDecisions } from "../admin/clan-decisions.ts";
+import { Players } from "../players/players.ts";
 import {
+  MEMBERS,
   ban,
   change,
   insertKnown,
@@ -91,6 +93,41 @@ describe("a claim that waits for a month", () => {
     }).pipe(withClaim),
   );
 
+  it.effect("doesn't get it with a second profile after our no", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const players = yield* Players;
+      const decisions = yield* ClanDecisions;
+      const claims = sql<{ readonly status: string; readonly at: string }>`
+        select status, created_at::text as at from clan_claims
+      `;
+      const [first] = yield* claims;
+      yield* decisions.deny({
+        accountId: ALICE,
+        clanName: "The Pax",
+        createdAt: first?.at ?? "",
+      });
+      yield* asRequest(players.remove(ALICE));
+      yield* sql`delete from clan_reports`;
+      yield* insertKnown("Mallory", { clanRank: 126 });
+      yield* claim("Mallory");
+      yield* wait(31);
+      yield* giveUndisputed;
+      assert.isNull(yield* ownerOf());
+
+      // Nor with the same one, whoever says that it's theirs.
+      yield* asRequest(players.remove(accountIdOf("Mallory")));
+      yield* insertKnown("Alice", { clanRank: 126 });
+      for (const name of MEMBERS) yield* says(name, "Alice");
+      yield* claim("Alice");
+      assert.isNull(yield* ownerOf());
+      assert.deepStrictEqual(
+        (yield* claims).map(({ status }) => status),
+        ["denied"],
+      );
+    }).pipe(withClaim),
+  );
+
   it.effect("doesn't get it again after we took it back", () =>
     Effect.gen(function* () {
       const decisions = yield* ClanDecisions;
@@ -113,6 +150,18 @@ describe("a claim that waits for a month", () => {
         status,
       });
     });
+
+  const staffTakenOff = (status: string) =>
+    Effect.flatMap(insertClan(), (clanId) =>
+      insert("clan_syncs", {
+        clanId,
+        status,
+        changes: [{ after: null }],
+        removedStaff: [accountIdOf("Cat")],
+        takenAt: "now",
+        appliedAt: "now",
+      }),
+    );
 
   it.effect.each<
     readonly [
@@ -161,19 +210,8 @@ describe("a claim that waits for a month", () => {
       () =>
         Effect.flatMap(insertClan(), (clanId) => insertStaff("Cat", clanId)),
     ],
-    [
-      "a list took someone off, who could have been staff",
-      () =>
-        Effect.flatMap(insertClan(), (clanId) =>
-          insert("clan_syncs", {
-            clanId,
-            status: "applied",
-            changes: [{ after: null }],
-            takenAt: "now",
-            appliedAt: "now",
-          }),
-        ),
-    ],
+    ["a list took staff off", () => staffTakenOff("applied")],
+    ["a list took staff off, and was undone", () => staffTakenOff("undone")],
     ["someone else owns it", () => insertClan("Bob")],
     ["they have another clan", () => insertClan("Alice", "Other")],
   ])("waits longer when %s", ([, happens]) =>
@@ -189,6 +227,62 @@ describe("a claim that waits for a month", () => {
         before,
       );
       assert.lengthOf(news, 1);
+    }).pipe(withClaim),
+  );
+
+  const ZED = accountIdOf("Zed");
+  it.effect.each<
+    readonly [
+      string,
+      Effect.Effect<
+        void,
+        never,
+        ClanClaims | ClanDecisions | Players | SqlClient.SqlClient
+      >,
+    ]
+  >([
+    [
+      "deleted their profile",
+      Players.use((players) => asRequest(players.remove(ZED))).pipe(
+        Effect.orDie,
+      ),
+    ],
+    [
+      "got another clan",
+      ClanClaims.use((claims) =>
+        Effect.flatMap(claims.lock("Other", { ownerId: ZED }), ({ clan }) =>
+          claims.give(clan, ZED, "admin"),
+        ),
+      ),
+    ],
+    [
+      "lost it to us",
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const decisions = yield* ClanDecisions;
+        yield* decisions.takeBack({ clanName: "The Pax", ownerId: ZED });
+        yield* sql`delete from clan_claims where account_id = ${ZED}`;
+      }).pipe(Effect.orDie),
+    ],
+  ])("waits for a month after the owner %s", ([, happens]) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const leftFor = (days: number) => sql`
+        update clans
+        set owner_left_at = owner_left_at - ${`${days} days`}::interval
+      `;
+      yield* insertKnown("Zed", { clanName: "Other", clanRank: 126 });
+      yield* insertClan("Zed");
+      yield* wait(31);
+      yield* happens;
+      yield* giveUndisputed;
+      assert.isNull(yield* ownerOf());
+      yield* leftFor(29);
+      yield* giveUndisputed;
+      assert.isNull(yield* ownerOf());
+      yield* leftFor(2);
+      yield* giveUndisputed;
+      assert.strictEqual(yield* ownerOf(), "Alice");
     }).pipe(withClaim),
   );
 

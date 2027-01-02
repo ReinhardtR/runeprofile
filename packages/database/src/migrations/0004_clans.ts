@@ -10,7 +10,8 @@ export default Effect.gen(function* () {
   yield* sql`LOCK TABLE accounts IN SHARE ROW EXCLUSIVE MODE`;
   yield* sql`LOCK TABLE clan_pages, supporters, clan_reports IN SHARE MODE`;
 
-  // One that lost its name to another clan keeps the last one it had.
+  // One that lost its name to another clan keeps the last one it had. Without an
+  // owner, `owner_left_at` is since when, unless it never had one.
   yield* sql`
     CREATE TABLE clans (
       id integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
@@ -18,6 +19,7 @@ export default Effect.gen(function* () {
       name_lost_at timestamp,
       owner_id text REFERENCES accounts(id) ON DELETE set null,
       claimed_at timestamp,
+      owner_left_at timestamp,
       given_by text,
       blocked_at timestamp,
       created_at timestamp DEFAULT now() NOT NULL
@@ -35,9 +37,10 @@ export default Effect.gen(function* () {
   `;
   yield* sql`CREATE INDEX clan_staff_clan_id_index ON clan_staff USING btree (clan_id)`;
 
+  // One that we turned down stays when the profile goes, which can come back.
   yield* sql`
     CREATE TABLE clan_claims (
-      account_id text NOT NULL REFERENCES accounts(id) ON DELETE cascade,
+      account_id text NOT NULL,
       clan_id integer NOT NULL REFERENCES clans(id) ON DELETE cascade,
       status text DEFAULT 'pending' NOT NULL,
       created_at timestamp DEFAULT now() NOT NULL,
@@ -103,6 +106,7 @@ export default Effect.gen(function* () {
       changes jsonb NOT NULL,
       members jsonb,
       titles jsonb,
+      removed_staff text[] DEFAULT '{}' NOT NULL,
       started_by text REFERENCES accounts(id) ON DELETE set null,
       taken_at timestamp NOT NULL,
       applied_at timestamp,

@@ -185,6 +185,14 @@ export const make = Effect.gen(function* () {
             update clan_sponsors set patreon_user_id = null
             where sponsor_id = ${id} and patreon_user_id is not null
           `,
+          sql`
+            delete from clan_claims
+            where account_id = ${id} and status = 'pending'
+          `,
+          sql`
+            update clans set owner_id = null, owner_left_at = now()
+            where owner_id = ${id}
+          `,
           sql`delete from accounts where id = ${id}`,
         ]),
     }),

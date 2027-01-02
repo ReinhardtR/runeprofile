@@ -42,8 +42,11 @@ export const make = Effect.gen(function* () {
       execute: ({ clanId, ownerId }) =>
         sql.batch([
           sql`
-            update clans
-            set owner_id = null, claimed_at = null, given_by = null
+            update clans set
+              owner_id = null,
+              owner_left_at = now(),
+              claimed_at = null,
+              given_by = null
             where id = ${clanId}
           `,
           sql`delete from clan_staff where clan_id = ${clanId}`,

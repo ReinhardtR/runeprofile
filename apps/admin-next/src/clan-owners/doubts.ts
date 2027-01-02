@@ -65,6 +65,9 @@ export const doubtsOf = (
     check.isNameInUse && check.silent > 0
       ? `${plural(check.silent, "member")} synced lately without naming an owner.`
       : null,
+    check.silentStaff === 0
+      ? null
+      : `${plural(check.silentStaff, "staff member")} synced lately without naming an owner.`,
     candidate.isClanBlocked
       ? "You blocked the clan that has this name now."
       : null,

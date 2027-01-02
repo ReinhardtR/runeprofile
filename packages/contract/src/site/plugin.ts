@@ -68,9 +68,17 @@ const isDay = Schema.makeFilter((text: string) =>
 
 const JoinDay = Schema.String.check(isDay);
 
+/** With another space that looks the same, one clan could pass for two. */
+const SentClanName = Schema.String.pipe(
+  Schema.decodeTo(Schema.Trim.check(isStorable), {
+    decode: SchemaGetter.transform((name) => name.replaceAll("\u00a0", " ")),
+    encode: SchemaGetter.passthrough(),
+  }),
+);
+
 const ReportedClan = Schema.Struct({
   /** Empty for who has no clan, or doesn't share it. */
-  name: Text,
+  name: SentClanName,
   rank: Rank,
   icon: Int32,
   title: Text,
@@ -87,7 +95,7 @@ export interface ReportedClan extends Schema.Schema.Type<typeof ReportedClan> {}
 
 /** Everyone in a clan, as the game shows it to its staff. */
 export const ClanList = Schema.Struct({
-  clanName: Text,
+  clanName: SentClanName,
   members: Schema.Array(
     Schema.Struct({
       name: Text,

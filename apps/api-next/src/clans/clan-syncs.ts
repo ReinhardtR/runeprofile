@@ -163,11 +163,13 @@ export class ClanSyncs extends Context.Service<
         yield* queries.saveClans(
           changes.map(({ accountId, after }) => ({ accountId, clan: after })),
         );
-        yield* queries.removeStaff({
+        yield* queries.addApplied({
           clanId,
-          ids: leaversIn(changes).map(({ accountId }) => accountId),
+          changes,
+          leavers: leaversIn(changes).map(({ accountId }) => accountId),
+          startedBy,
+          takenAt,
         });
-        yield* queries.addApplied({ clanId, changes, startedBy, takenAt });
         yield* queries.keepLatest({ clanId, count: KEPT_SYNCS });
       });
 

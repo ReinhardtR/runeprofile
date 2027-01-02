@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
 
-import { Sync } from "@runeprofile/contract/site/plugin";
+import { ClanList, Sync } from "@runeprofile/contract/site/plugin";
 
 const decode = (body: object) =>
   Schema.decodeSync(Sync)({
@@ -64,5 +64,35 @@ describe("a sync", () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe("the name of a clan", () => {
+  const ofSync = (name: string) =>
+    decode({ clan: { name, rank: 1, icon: 1, title: "" } }).clan?.name;
+  const ofList = (clanName: string) =>
+    Schema.decodeSync(ClanList)({
+      clanName,
+      members: [],
+      titles: {},
+      isAutomatic: false,
+    }).clanName;
+
+  it.each([
+    ["The\u00a0Pax", "The Pax"],
+    ["\u00a0 The Pax \u00a0", "The Pax"],
+    ["The Pax", "The Pax"],
+    ["the  _-Pax", "the  _-Pax"],
+    ["longer than twelve", "longer than twelve"],
+    ["", ""],
+    [" \u00a0", ""],
+  ])("has spaces that we know: %j", (sent, name) => {
+    assert.deepStrictEqual([ofSync(sent), ofList(sent)], [name, name]);
+  });
+
+  it("can't be one that the database refuses", () => {
+    for (const ofEither of [ofSync, ofList]) {
+      assert.throws(() => ofEither("The\0Pax"));
+    }
   });
 });

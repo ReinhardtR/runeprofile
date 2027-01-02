@@ -21,6 +21,8 @@ export const ClaimEvidence = Schema.Struct({
   disagree: Schema.Int,
   /** Members who synced lately, while their game named nobody. */
   silent: Schema.Int,
+  /** The same for staff, who know who owns it. Also who a list took off. */
+  silentStaff: Schema.Int,
   /** Others in either clan who have the rank of the owner. */
   otherOwners: Schema.Array(Schema.String),
 });
@@ -33,6 +35,7 @@ export const isNoWorse = (now: ClaimEvidence, seen: ClaimEvidence): boolean =>
   (now.isKnownPlayer || !seen.isKnownPlayer) &&
   now.agree >= seen.agree &&
   now.disagree <= seen.disagree &&
+  now.silentStaff <= seen.silentStaff &&
   now.otherOwners.every((name) => seen.otherOwners.includes(name));
 
 /** Whether nobody says that it's someone else's. */
@@ -44,7 +47,9 @@ export const isUndisputed = ({
   isKnownPlayer && disagree === 0 && otherOwners.length === 0;
 
 export const isProven = (evidence: ClaimEvidence): boolean =>
-  isUndisputed(evidence) && evidence.agree >= ENOUGH_MEMBERS;
+  isUndisputed(evidence) &&
+  evidence.agree >= ENOUGH_MEMBERS &&
+  evidence.silentStaff === 0;
 
 /**
  * Whether the clan that we knew by this name is gone from the game, so another
