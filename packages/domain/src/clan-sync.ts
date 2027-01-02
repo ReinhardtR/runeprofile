@@ -65,7 +65,8 @@ export interface RosterProfile extends Player {
   readonly isNameTaken: boolean;
 }
 
-const keysOf = ({
+/** Every name that a list can have them by. */
+export const keysOf = ({
   username,
   pendingUsername,
 }: Omit<Player, "accountId" | "syncedAt">) =>

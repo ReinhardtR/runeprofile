@@ -8,14 +8,9 @@ import {
 import type { ClanList } from "@runeprofile/contract/site/plugin";
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
-import { hasLeft } from "@runeprofile/domain/clan-member-checks";
+import { hasLeft, missingOn } from "@runeprofile/domain/clan-member-checks";
 import { nameKey } from "@runeprofile/domain/clan-roster";
-import {
-  isOnRoster,
-  isValidRoster,
-  leaversIn,
-  planSync,
-} from "@runeprofile/domain/clan-sync";
+import { isOnRoster, isValidRoster } from "@runeprofile/domain/clan-sync";
 
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
@@ -74,8 +69,7 @@ export class ClanMemberChecks extends Context.Service<
         if (!sender || !isOnRoster(roster, sender)) {
           return yield* new InvalidRoster();
         }
-        const { changes } = planSync(roster, profiles, asked.ownerId);
-        const missing = leaversIn(changes);
+        const missing = missingOn(roster, profiles, asked.ownerId);
         yield* queries.save({
           ...clan,
           accountId: id,

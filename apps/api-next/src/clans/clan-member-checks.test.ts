@@ -148,6 +148,25 @@ describe("a clan that nobody manages", () => {
     }).pipe(withClan),
   );
 
+  it.effect("keeps who can have another name, or that of someone else", () =>
+    Effect.gen(function* () {
+      for (const name of ["Dan", "Eve"]) {
+        yield* says(name, "Alice", { joinedOn: "2024-03-09" });
+      }
+      yield* says("Fay", "Alice", { joinedOn: "2024-05-20" });
+      const list = ["Alice", "Bob", "Cat", "New Dan", "New Eve", "Dan"];
+      const joinedOn = {
+        "New Dan": "2024-03-09",
+        "New Eve": "2024-03-09",
+        Dan: "2024-05-20",
+      };
+      assert.deepStrictEqual(yield* send("Alice", list, { joinedOn }), {
+        missing: 0,
+        removed: 0,
+      });
+    }).pipe(withClan),
+  );
+
   it.effect("doesn't count members who left or were banned since", () =>
     Effect.gen(function* () {
       yield* send("Alice", without("Fay"));

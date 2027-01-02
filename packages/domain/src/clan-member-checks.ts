@@ -1,4 +1,12 @@
 import type { AccountId } from "./account.ts";
+import { nameKey } from "./clan-roster.ts";
+import {
+  type Roster,
+  type RosterProfile,
+  keysOf,
+  leaversIn,
+  planSync,
+} from "./clan-sync.ts";
 
 /** What the game of one member said about who is in the clan. */
 export interface MemberCheck {
@@ -12,6 +20,34 @@ export interface MemberCheck {
 export const NEEDED_MEMBERS = 3;
 /** So that the others have a day to say that someone is still there. */
 const NEEDED_TIME = 24 * 60 * 60 * 1000;
+
+/**
+ * Who isn't on a list, and can't be there with another name either. Several can
+ * have a new name, also one that was someone else's. So whoever joined on the
+ * day of a name that we don't know is left alone.
+ */
+export const missingOn = (
+  roster: Roster,
+  profiles: ReadonlyArray<RosterProfile>,
+  ownerId: AccountId | null,
+) => {
+  const known = new Set(
+    profiles.flatMap((profile) =>
+      keysOf(profile).map((key) => `${profile.joinedOn} ${key}`),
+    ),
+  );
+  const unknownDays = new Set(
+    roster.members
+      .filter(
+        ({ name, joinedOn }) => !known.has(`${joinedOn} ${nameKey(name)}`),
+      )
+      .map(({ joinedOn }) => joinedOn),
+  );
+  const others = profiles.filter(
+    ({ joinedOn }) => joinedOn === null || !unknownDays.has(joinedOn),
+  );
+  return leaversIn(planSync(roster, others, ownerId).changes);
+};
 
 /**
  * Whether members agree that someone left: different ones, for a day, and nobody

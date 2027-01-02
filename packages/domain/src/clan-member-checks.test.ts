@@ -2,7 +2,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
 
 import { AccountId } from "./account.ts";
-import { type MemberCheck, hasLeft } from "./clan-member-checks.ts";
+import { type MemberCheck, hasLeft, missingOn } from "./clan-member-checks.ts";
+import type { RosterProfile } from "./clan-sync.ts";
 
 const HOUR = 60 * 60 * 1000;
 const idOf = (name: string) => AccountId.make(name.padEnd(28, "0"));
@@ -75,4 +76,99 @@ describe("whether someone left the clan", () => {
       hasLeft(DAVE, [...checks].reverse()),
     );
   });
+});
+
+const profile = (
+  name: string,
+  username: string,
+  joinedOn: string | null,
+): RosterProfile => ({
+  accountId: idOf(name),
+  username,
+  pendingUsername: null,
+  syncedAt: "1",
+  clan: { clanName: "The Pax", rank: 1, icon: 1, title: "Member" },
+  joinedOn,
+  hasSyncedSince: false,
+  isNameTaken: false,
+});
+const missing = (
+  members: ReadonlyArray<readonly [name: string, joinedOn: string | null]>,
+  profiles: ReadonlyArray<RosterProfile>,
+) =>
+  missingOn(
+    {
+      members: members.map(([name, joinedOn]) => ({ name, rank: 1, joinedOn })),
+      titles: {},
+    },
+    profiles,
+    null,
+  ).map(({ accountId }) => accountId.replace(/0+$/, ""));
+
+describe("who is missing on a list", () => {
+  const [MARCH, MAY] = ["2024-03-09", "2024-05-20"];
+  const anna = profile("anna", "anna", MARCH);
+  const ben = profile("ben", "ben", MAY);
+
+  it("isn't there by name, and not by the day that they joined", () => {
+    assert.deepStrictEqual(missing([["anna", MARCH]], [anna, ben]), ["ben"]);
+    assert.deepStrictEqual(missing([["new", MARCH]], [anna, ben]), ["ben"]);
+  });
+
+  it("isn't one of two with a new name and the same day", () => {
+    const cleo = profile("cleo", "cleo", MARCH);
+    const names = [
+      ["new", MARCH],
+      ["newer", MARCH],
+    ] as const;
+    assert.isEmpty(missing(names, [anna]));
+    assert.isEmpty(missing(names, [anna, cleo]));
+    assert.isEmpty(missing([["new", MARCH]], [anna, cleo]));
+    assert.deepStrictEqual(missing([["anna", MARCH]], [anna, cleo]), ["cleo"]);
+  });
+
+  it("isn't who has the old name of another member", () => {
+    const names = [
+      ["old anna", MARCH],
+      ["anna", MAY],
+    ] as const;
+    assert.isEmpty(missing(names, [anna, ben]));
+    assert.isEmpty(
+      missing(names, [profile("anna", "anna", null), ben]),
+      "also when we don't know the day of the other one",
+    );
+  });
+
+  const Players = Schema.Array(
+    Schema.Struct({
+      day: Schema.Literals([MARCH, MAY, "2024-07-01"]),
+      hasProfile: Schema.Boolean,
+      isDayKnown: Schema.Boolean,
+      /** Their name now is the first one that is free from here. */
+      newName: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 11 })),
+    }),
+  ).check(Schema.isMaxLength(6));
+
+  it.prop(
+    "is never someone who is still in the clan, whoever has a new name",
+    [Players],
+    ([players]) => {
+      const names = Array.from({ length: 12 }, (_, index) => `name ${index}`);
+      const members = players.map(({ day, newName }) => {
+        const [name = ""] = names.splice(newName % names.length, 1);
+        return [name, day] as const;
+      });
+      const profiles = players.flatMap(
+        ({ day, hasProfile, isDayKnown }, index) =>
+          hasProfile
+            ? [profile(`p${index}`, `name ${index}`, isDayKnown ? day : null)]
+            : [],
+      );
+      const gone = profile("gone", "gone", "2023-01-01");
+      const surely = missing(members, [...profiles, gone]).filter(
+        (name) => name === "gone" || players[Number(name[1])]?.isDayKnown,
+      );
+      assert.deepStrictEqual(surely, ["gone"]);
+    },
+  );
 });
