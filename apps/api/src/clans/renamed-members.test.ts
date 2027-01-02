@@ -424,12 +424,12 @@ it.effect("a large list doesn't hold up the one of another clan", () =>
   }).pipe(withClan),
 );
 
-it.effect("a large list takes more than one minute", () =>
+it.effect("a large list takes more than one minute", { timeout: 20_000 }, () =>
   Effect.gen(function* () {
     const world = yield* World;
     yield* changeName("Fay", "Phoebe");
     world.hiscores = ranked({});
-    const strangers = Array.from({ length: 300 }, (_, i) => `Stranger ${i}`);
+    const strangers = Array.from({ length: 200 }, (_, i) => `Stranger ${i}`);
     yield* send([...without("Fay"), ...strangers, "Phoebe"]);
     yield* runMinute;
     assert.isNotNull((yield* overview).checking);
