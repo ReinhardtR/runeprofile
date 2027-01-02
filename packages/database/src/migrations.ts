@@ -5,6 +5,7 @@ import hiscoreChecks from "./migrations/0002_hiscore_checks.ts";
 import groupSearch from "./migrations/0003_group_search.ts";
 import clans from "./migrations/0004_clans.ts";
 import competitions from "./migrations/0005_competitions.ts";
+import undoneRosters from "./migrations/0006_undone_rosters.ts";
 
 export const TABLE = "migrations";
 
@@ -19,6 +20,7 @@ export const run = Migrator.make({})({
     "0003_group_search": groupSearch,
     "0004_clans": clans,
     "0005_competitions": competitions,
+    "0006_undone_rosters": undoneRosters,
   }),
 });
 

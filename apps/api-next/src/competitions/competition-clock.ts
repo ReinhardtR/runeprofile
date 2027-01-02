@@ -210,7 +210,9 @@ export class CompetitionClock extends Context.Service<
           yield* queries.saveStage({ id, stage: "running", rosterAt });
           return;
         }
-        if (rosterAt !== competition.rosterAt && now < endsAt && hasName) {
+        const isNewRoster =
+          roster !== null && rosterAt !== competition.rosterAt;
+        if (isNewRoster && now < endsAt && hasName) {
           yield* addPlayers(competition, now);
         }
         if (stage !== before && stage !== "running") {

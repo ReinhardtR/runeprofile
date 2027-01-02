@@ -96,7 +96,9 @@ export const make = Effect.gen(function* () {
             ) > now() - interval '1 hour',
             false
           ) as had_one_this_hour
-        from clans left join clan_rosters on clan_rosters.clan_id = clans.id
+        from clans
+        left join clan_rosters
+          on clan_rosters.clan_id = clans.id and undone_at is null
         where clans.id = ${clanId}
       `,
     }),

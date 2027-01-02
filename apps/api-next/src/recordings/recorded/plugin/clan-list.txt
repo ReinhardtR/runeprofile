@@ -77,7 +77,7 @@ vary: Origin
 ~ accounts <id of bob> clan_icon: 1 -> 50
 ~ accounts <id of bob> clan_rank: 10 -> 5
 ~ accounts <id of bob> clan_title: "Member" -> "Captain"
-+ clan_rosters 1 {"members": [{"joinedOn": null, "name": "Alice", "rank": 126}, {"joinedOn": null, "name": "Bob", "rank": 5}, {"joinedOn": null, "name": "Newcomer", "rank": 1}], "sent_by": "<id of alice>", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}}
++ clan_rosters 1 {"members": [{"joinedOn": null, "name": "Alice", "rank": 126}, {"joinedOn": null, "name": "Bob", "rank": 5}, {"joinedOn": null, "name": "Newcomer", "rank": 1}], "sent_by": "<id of alice>", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}, "undone_at": null}
 - clan_syncs 1
 + clan_syncs 2 {"applied_at": "2026-01-15T12:00:00", "changes": [{"accountId": "<id of bob>", "after": {"clanName": "The Pax", "icon": 50, "rank": 5, "title": "Captain"}, "before": {"clanName": "The Pax", "icon": 1, "rank": 10, "title": "Member"}, "syncedAt": "2026-01-14 12:00:00"}], "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": null, "started_by": "<id of alice>", "status": "applied", "taken_at": "2026-01-15T12:00:00", "titles": null, "undone_at": null}
 
@@ -148,7 +148,7 @@ vary: Origin
 ~ accounts <id of bob> clan_name: null -> "The Pax"
 ~ accounts <id of bob> clan_rank: null -> 5
 ~ accounts <id of bob> clan_title: null -> "Captain"
-- clan_rosters 1
+~ clan_rosters 1 undone_at: null -> "2026-01-15T12:00:00"
 ~ clan_syncs 3 status: "applied" -> "undone"
 ~ clan_syncs 3 undone_at: null -> "2026-01-15T12:00:00"
 

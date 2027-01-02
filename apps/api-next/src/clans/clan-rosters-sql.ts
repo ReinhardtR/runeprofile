@@ -27,13 +27,14 @@ export const make = Effect.gen(function* () {
           members = excluded.members,
           titles = excluded.titles,
           sent_by = excluded.sent_by,
-          taken_at = excluded.taken_at
+          taken_at = excluded.taken_at,
+          undone_at = null
       `,
     }),
     Effect.orDie,
   );
 
-  /** Of the clan with this name now. */
+  /** Of the clan with this name now. None when it was undone. */
   const find = flow(
     SqlSchema.findOneOption({
       Request: Schema.String,
@@ -45,17 +46,20 @@ export const make = Effect.gen(function* () {
       execute: (clanName) => sql`
         select members, titles, taken_at
         from clan_rosters join clans on clans.id = clan_id
-        where ${isCalled(sql, sql`${clanName}`)} and blocked_at is null
+        where ${isCalled(sql, sql`${clanName}`)}
+          and blocked_at is null
+          and undone_at is null
       `,
     }),
     Effect.orDie,
   );
 
-  const remove = flow(
+  const undo = flow(
     SqlSchema.void({
       Request: Schema.Int,
-      execute: (clanId) =>
-        sql`delete from clan_rosters where clan_id = ${clanId}`,
+      execute: (clanId) => sql`
+        update clan_rosters set undone_at = now() where clan_id = ${clanId}
+      `,
     }),
     Effect.orDie,
   );
@@ -82,5 +86,5 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { save, find, remove, findTakenNames };
+  return { save, find, undo, findTakenNames };
 });

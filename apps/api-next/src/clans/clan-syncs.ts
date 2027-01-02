@@ -337,7 +337,7 @@ export class ClanSyncs extends Context.Service<
           const now = yield* queries.findNow(ids);
           yield* queries.saveClans(planUndo(clanName, changes, now));
           // Or the next one would do the same again.
-          yield* rosters.remove(clanId);
+          yield* rosters.undo(clanId);
         }),
       );
 
