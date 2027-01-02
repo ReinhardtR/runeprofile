@@ -140,6 +140,7 @@ it.effect("an owner with an approved page has their clan already", () =>
 
 const shows: Supporter = {
   id: "shows",
+  rank: 126,
   page: { status: "approved" },
   support: FREE,
 };
@@ -186,6 +187,33 @@ it.effect.each<readonly [string, ReadonlyArray<Supporter>]>([
     ],
   ],
   [
+    "one that hides as its maker isn't the owner anymore",
+    [
+      { ...shows, page: { status: "pending" } },
+      {
+        id: "b",
+        page: { status: "approved", updatedAt: at(5) },
+        support: FREE,
+      },
+    ],
+  ],
+  [
+    "one that hides, but one of who we let change it",
+    [
+      {
+        ...shows,
+        rank: 1,
+        page: { status: "pending" },
+        support: { ...FREE, isClanEditor: true },
+      },
+      {
+        id: "b",
+        page: { status: "approved", updatedAt: at(5) },
+        support: FREE,
+      },
+    ],
+  ],
+  [
     "one of someone who left",
     [
       {
@@ -218,6 +246,36 @@ it.effect("a page that was replaced doesn't come back", () =>
       { id: "a", page: { status: "replaced" }, support: FREE },
     ]);
     assert.deepStrictEqual(looks, []);
+  }),
+);
+
+it.effect("a page that was turned down only counts for who can change it", () =>
+  Effect.gen(function* () {
+    const blocked = { status: "blocked" };
+    const { looks } = yield* migrated([
+      {
+        id: "owner",
+        clan: "A",
+        rank: 126,
+        page: { ...blocked, clanName: "A" },
+      },
+      {
+        id: "editor",
+        clan: "B",
+        page: { ...blocked, clanName: "B" },
+        support: { isClanEditor: true },
+      },
+      // These clans have another owner, or will.
+      { id: "member", clan: "C", page: { ...blocked, clanName: "C" } },
+      { id: "left", clan: "E", rank: 126, page: { ...blocked, clanName: "D" } },
+    ]);
+    assert.deepStrictEqual(
+      looks.map(({ clan, status }) => [clan, status]),
+      [
+        ["a", "blocked"],
+        ["b", "blocked"],
+      ],
+    );
   }),
 );
 

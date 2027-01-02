@@ -10,7 +10,7 @@
     "look": "pnpm --filter @runeprofile/web look",
     "trace": "pnpm --filter @runeprofile/web trace",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test && pnpm --filter @runeprofile/web test && pnpm --filter @runeprofile/web test:built && pnpm --filter @runeprofile/admin test && pnpm --filter @runeprofile/admin test:built && pnpm --filter \"./scripts/*\" test",
+    "test": "pnpm --fail-if-no-match --filter \"./packages/*\" test && pnpm --fail-if-no-match --filter @runeprofile/api test && pnpm --fail-if-no-match --filter @runeprofile/web test && pnpm --fail-if-no-match --filter @runeprofile/web test:built && pnpm --fail-if-no-match --filter @runeprofile/admin test && pnpm --fail-if-no-match --filter @runeprofile/admin test:built && pnpm --fail-if-no-match --filter \"./scripts/*\" test",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "clean:modules": "rm -rf node_modules && pnpm -r exec rm -rf node_modules",
     "clean:wrangler": "pnpm -r exec rm -rf .wrangler",
