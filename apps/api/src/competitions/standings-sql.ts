@@ -52,7 +52,7 @@ export interface OpenStanding extends Schema.Schema.Type<typeof OpenStanding> {}
 /** Someone by their account, or by their name when they have no profile. */
 const Player = Schema.Struct({
   accountId: Schema.NullOr(AccountId),
-  nameKey: Schema.String,
+  nameKey: Schema.NullOr(Schema.String),
 });
 export interface Player extends Schema.Schema.Type<typeof Player> {}
 
@@ -263,7 +263,8 @@ export const make = Effect.gen(function* () {
         )
         select
           account_id,
-          name_key,
+          -- Someone else can have the name that they came in with.
+          case when account_id is null then name_key end as name_key,
           coalesce(accounts.username, due.username) as username,
           account_type,
           account_id is not null and (
