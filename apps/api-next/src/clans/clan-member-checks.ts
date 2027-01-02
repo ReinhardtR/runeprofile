@@ -38,6 +38,8 @@ export class ClanMemberChecks extends Context.Service<
       { readonly missing: number; readonly removed: number } | null,
       AccountNotFound | Banned | InvalidRoster
     >;
+    /** Each day. */
+    readonly forgetOld: Effect.Effect<void>;
   }
 >()("runeprofile/ClanMemberChecks") {
   static readonly layer = Layer.effect(
@@ -75,7 +77,6 @@ export class ClanMemberChecks extends Context.Service<
           accountId: id,
           missing: missing.map(({ accountId }) => accountId),
         });
-        yield* queries.forgetOld(clan.clanName);
         if (missing.length === 0) return { missing: 0, removed: 0 };
 
         const checks = (yield* queries.findChecks(clan.clanName)).map(
@@ -107,7 +108,11 @@ export class ClanMemberChecks extends Context.Service<
         return yield* transaction(check(id, list));
       });
 
-      return ClanMemberChecks.of({ isAsked, send });
+      return ClanMemberChecks.of({
+        isAsked,
+        send,
+        forgetOld: queries.forgetOld(),
+      });
     }),
   );
 }

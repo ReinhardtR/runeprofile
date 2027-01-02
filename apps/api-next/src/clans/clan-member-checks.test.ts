@@ -283,16 +283,33 @@ describe("a list of a member", () => {
     }).pipe(withClan),
   );
 
-  it.effect("is forgotten after a week", () =>
-    Effect.gen(function* () {
-      yield* send("Alice", without("Fay"));
-      yield* wait(8 * 24);
-      yield* send("Bob", without("Fay"));
-      const sql = yield* SqlClient.SqlClient;
-      assert.deepStrictEqual(
-        yield* sql`select account_id from clan_member_checks`,
-        [{ accountId: accountIdOf("Bob") }],
-      );
-    }).pipe(withClan),
+  it.effect(
+    "is forgotten after a week, or a month when it removed someone",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const senders = Effect.gen(function* () {
+          yield* ClanMemberChecks.use((checks) => checks.forgetOld);
+          const rows = yield* sql<{ readonly username: string }>`
+          select username
+          from clan_member_checks join accounts on accounts.id = account_id
+          order by username
+        `;
+          return rows.map(({ username }) => username);
+        });
+        yield* send("Alice", without("Fay"));
+        yield* wait(13);
+        yield* send("Bob", without("Fay"));
+        yield* wait(13);
+        yield* send("Cat", without("Fay"));
+        // Nobody is asked for a list from now on.
+        yield* insertStaff("Dan", yield* insertClan());
+        yield* wait(5 * 24);
+        assert.deepStrictEqual(yield* senders, ["Alice", "Bob", "Cat"]);
+        yield* wait(2 * 24);
+        assert.deepStrictEqual(yield* senders, ["Cat"]);
+        yield* wait(23 * 24);
+        assert.deepStrictEqual(yield* senders, []);
+      }).pipe(withClan),
   );
 });

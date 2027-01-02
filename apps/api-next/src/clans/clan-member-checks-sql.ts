@@ -171,14 +171,13 @@ export const make = Effect.gen(function* () {
 
   const forgetOld = flow(
     SqlSchema.void({
-      Request: Schema.String,
-      execute: (clanName) => sql`
+      Request: Schema.Void,
+      execute: () => sql`
         delete from clan_member_checks
-        where lower(clan_name) = ${clanName.toLowerCase()}
-          and taken_at < now() - case
-            when removed is null then interval '7 days'
-            else interval '30 days'
-          end
+        where taken_at < now() - case
+          when removed is null then interval '7 days'
+          else interval '30 days'
+        end
       `,
     }),
     Effect.orDie,
