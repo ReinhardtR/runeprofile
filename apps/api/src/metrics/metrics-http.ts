@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import { HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import {
@@ -73,4 +73,11 @@ export const MetricsHttp = HttpApiBuilder.group(
       }),
     });
   }),
+);
+
+/** For tabs that were open when the leaderboards moved. */
+export const MovedLeaderboards = HttpRouter.add(
+  "GET",
+  "/metrics/event-leaderboards",
+  HttpServerResponse.redirect("../frontpage/leaderboards", { status: 308 }),
 );

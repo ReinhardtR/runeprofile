@@ -257,8 +257,9 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "site/manifest": [get("/manifest")],
   "site/metrics": [get("/metrics")],
   "site/example clan": [get("/metrics/example-clan")],
-  "site/event before the first count": [get("/metrics/event-leaderboards")],
-  "site/event": [{ cron: "0 * * * *" }, get("/metrics/event-leaderboards")],
+  "site/event before the first count": [get("/frontpage/leaderboards")],
+  "site/event": [{ cron: "0 * * * *" }, get("/frontpage/leaderboards")],
+  "site/event at its old address": [get("/metrics/event-leaderboards")],
 
   "sync/new player": [
     post("/profiles", {

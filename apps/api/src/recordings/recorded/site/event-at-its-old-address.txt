@@ -1,0 +1,4 @@
+GET /metrics/event-leaderboards
+308
+location: ../frontpage/leaderboards
+vary: Origin

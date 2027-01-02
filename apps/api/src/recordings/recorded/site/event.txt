@@ -35,7 +35,7 @@ kv put event-leaderboards:Test Event for 14400s {
 
 --------------------------------------------------------------------------------
 
-GET /metrics/event-leaderboards
+GET /frontpage/leaderboards
 200
 cache-control: public, max-age=60
 content-type: application/json

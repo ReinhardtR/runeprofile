@@ -7,17 +7,28 @@ const Message = UiSchema.TaggedEnum({ Started: {}, Played: {}, GaveUp: {} });
 /** How long it stays black before the still picture takes over. */
 const PATIENCE = "5 seconds";
 
+/**
+ * A browser keeps downloading for a video that is gone, and the next one with
+ * the same file waits for that, up to half a minute.
+ */
+const stopDownload = (video: HTMLVideoElement) =>
+  Effect.sync(() => {
+    video.replaceChildren();
+    video.load();
+  });
+
 /** Fails where it may not play by itself, as on an iPhone saving power. */
-const PlayVideo = Mount.makeStream("PlayVideo", {}, (video: HTMLVideoElement) =>
-  Stream.fromEffect(
-    Effect.suspend(() => {
-      video.muted = true;
-      return Effect.tryPromise(() => video.play());
-    }).pipe(
+const PlayVideo = Mount.make(
+  "PlayVideo",
+  {},
+  Effect.fnUntraced(function* (video: HTMLVideoElement) {
+    yield* Effect.addFinalizer(() => stopDownload(video));
+    video.muted = true;
+    return yield* Effect.tryPromise(() => video.play()).pipe(
       Effect.as(Message.Played()),
       Effect.orElseSucceed(() => Message.GaveUp()),
-    ),
-  ),
+    );
+  }),
 );
 
 const COVER = "absolute inset-0 size-full object-cover";

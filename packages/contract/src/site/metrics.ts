@@ -57,7 +57,8 @@ export class MetricsGroup extends HttpApiGroup.make("metrics").add(
     cache: "example-clan-v3",
     control: "public, max-age=3600, s-maxage=21600",
   }),
-  HttpApiEndpoint.get("eventLeaderboards", "/metrics/event-leaderboards", {
+  // Ad blockers stop everything that starts with "/api/metrics/event".
+  HttpApiEndpoint.get("eventLeaderboards", "/frontpage/leaderboards", {
     success: EventLeaderboards,
   }),
 ) {}
