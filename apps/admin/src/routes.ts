@@ -4,6 +4,7 @@ import { Route } from "effect/ui";
 /** What can wait on the front page, in the order that it is there. */
 export const Queue = Schema.Literals([
   "names",
+  "clan-claims",
   "clan-pages",
   "refused",
   "items",
@@ -47,7 +48,9 @@ export const AppRoute = Route.union({
   Clan: Route.make("/clan/:name", { params: { name } }),
   Players: Route.make("/players", {
     search: {
-      tab: Schema.optional(Schema.Literals(["let-in", "clan-pages"])),
+      tab: Schema.optional(
+        Schema.Literals(["let-in", "clans", "clans-given", "clan-pages"]),
+      ),
       q: text,
     },
   }),

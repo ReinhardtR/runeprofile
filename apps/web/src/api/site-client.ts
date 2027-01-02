@@ -3,6 +3,7 @@ import { HttpClient } from "effect/http";
 import { HttpApi, HttpApiClient } from "effect/http-api";
 
 import { ClansGroup } from "@runeprofile/contract/site/clans";
+import { CompetitionsGroup } from "@runeprofile/contract/site/competitions";
 import { GroupsGroup } from "@runeprofile/contract/site/groups";
 import { HiscoresGroup } from "@runeprofile/contract/site/hiscores";
 import { MetricsGroup } from "@runeprofile/contract/site/metrics";
@@ -16,6 +17,7 @@ import { Retries, retryReads } from "./retry-reads.ts";
 export class SiteApi extends HttpApi.make("site").add(
   ProfilesGroup,
   ClansGroup,
+  CompetitionsGroup,
   GroupsGroup,
   HiscoresGroup,
   MetricsGroup,

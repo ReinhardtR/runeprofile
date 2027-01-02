@@ -5,7 +5,7 @@ import type { Html } from "effect/ui/html";
 import { Tag } from "./tag.ts";
 
 /** Shared with tabs that are buttons. */
-export const tabsClass = "-mb-px flex flex-wrap gap-x-6 border-b";
+export const tabsClass = "-mb-px flex flex-wrap gap-x-4 border-b sm:gap-x-6";
 export const tabClass =
   "flex h-control items-center gap-2 border-b-2 border-transparent font-semibold whitespace-nowrap text-muted-foreground -outline-offset-2 hover:text-foreground aria-selected:border-mark aria-selected:text-foreground aria-[current=page]:border-mark aria-[current=page]:text-foreground";
 export const tabCountClass = "font-medium text-faint-foreground tabular-nums";
@@ -44,6 +44,8 @@ export const TabLinks = <M>(
       readonly count?: string | undefined;
       /** What there is to do in it. */
       readonly todo?: string | undefined;
+      /** What to know about it, such as that it is new. */
+      readonly tag?: string | undefined;
       readonly href: string;
       readonly isOpen: boolean;
     }>;
@@ -54,7 +56,7 @@ export const TabLinks = <M>(
     .attr("aria-label", options.label)
     .onMount(KeepFocus())
     .children(
-      options.tabs.map(({ count, href, isOpen, label, todo }) =>
+      options.tabs.map(({ count, href, isOpen, label, tag, todo }) =>
         h.a
           .key(label)
           .class(tabClass)
@@ -64,6 +66,7 @@ export const TabLinks = <M>(
             // The space is for who hears it.
             `${label} `,
             count !== undefined && h.span.class(tabCountClass).children(count),
+            tag !== undefined && Tag(h, tag, "mark"),
             todo !== undefined && Tag(h, todo, "warning"),
           ),
       ),

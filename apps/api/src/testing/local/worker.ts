@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { Effect } from "effect";
 
 import * as App from "../../app.ts";
+import { PER_MINUTE_KEY } from "../../hiscores/checks-per-minute.ts";
 import { hiscoresOf, idOf, makeUpPlayers } from "./players.ts";
 
 /** Who plays with the name that they wait for in the admin. */
@@ -64,6 +65,8 @@ export default {
   fetch: async (request, _env, work) => {
     const { pathname, search, searchParams } = new URL(request.url);
     if (pathname === "/local/players") {
+      // No competition can start without it.
+      await env.KV.put(PER_MINUTE_KEY, "60");
       await local.scheduled({ cron: "players" });
       await app.scheduled({ cron: "0 * * * *" });
       return new Response();

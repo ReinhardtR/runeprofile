@@ -6,11 +6,21 @@ import { Activities } from "./activities/activities.ts";
 import { Bans } from "./bans/bans.ts";
 import { FakeProfiles } from "./bans/fake-profiles.ts";
 import { BossRecords } from "./boss-records/boss-records.ts";
+import { ClanAccess } from "./clans/clan-access.ts";
+import { ClanClaims } from "./clans/clan-claims.ts";
 import { ClanList } from "./clans/clan-list.ts";
+import { ClanMemberChecks } from "./clans/clan-member-checks.ts";
 import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
 import { ClanReports } from "./clans/clan-reports.ts";
+import { ClanRosters } from "./clans/clan-rosters.ts";
+import { ClanStaff } from "./clans/clan-staff.ts";
+import { ClanSyncs } from "./clans/clan-syncs.ts";
 import { Clans } from "./clans/clans.ts";
+import { CompetitionClock } from "./competitions/competition-clock.ts";
+import { CompetitionEditor } from "./competitions/competition-editor.ts";
+import { Competitions } from "./competitions/competitions.ts";
+import { Standings } from "./competitions/standings.ts";
 import { Groups } from "./groups/groups.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
 import { HiscoreGains } from "./hiscores/hiscore-gains.ts";
@@ -37,10 +47,11 @@ import { Syncs } from "./syncs/syncs.ts";
 const Sync = Layer.mergeAll(Syncs.layer, HiscoreChecks.layer).pipe(
   Layer.provideMerge(Layer.mergeAll(FakeProfiles.layer, BossRecords.layer)),
   Layer.provideMerge(Layer.mergeAll(Bans.layer, ClanReports.layer)),
+  Layer.provideMerge(ClanClaims.layer),
   Layer.provideMerge(Names.layer),
   Layer.provideMerge(NameProof.layer),
   Layer.provideMerge(HiscoreGains.layer),
-  Layer.provideMerge(Activities.layer),
+  Layer.provideMerge(Layer.mergeAll(Activities.layer, Standings.layer)),
   Layer.provideMerge(
     Layer.mergeAll(Players.layer, Hiscores.layer, History.layer),
   ),
@@ -61,10 +72,26 @@ export const Services = Layer.mergeAll(
   Clans.layer,
   ClanMoments.layer,
   ClanList.layer,
+  Competitions.layer,
   ApiKeys.layer,
-  ClanPages.layer,
   ReplaceTokens.layer,
-  Sessions.layer.pipe(Layer.provideMerge(Sync)),
+  Layer.mergeAll(
+    Sessions.layer,
+    ClanStaff.layer,
+    ClanPages.layer,
+    ClanSyncs.layer,
+    ClanMemberChecks.layer,
+    CompetitionEditor.layer,
+  ).pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        ClanAccess.layer,
+        ClanRosters.layer,
+        CompetitionClock.layer,
+      ),
+    ),
+    Layer.provideMerge(Sync),
+  ),
   Supporters.layer.pipe(
     Layer.provideMerge(Layer.mergeAll(Patreon.layer, ShareImages.layer)),
   ),

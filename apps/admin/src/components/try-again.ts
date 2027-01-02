@@ -5,7 +5,9 @@ import { ActivitiesTag } from "../activities/activities-api.ts";
 import { ListResendChannels } from "../activities/queries.ts";
 import { ApiKeysTag } from "../api-keys/api-keys-api.ts";
 import { BansTag } from "../bans/bans-api.ts";
+import { ClanOwnersTag } from "../clan-owners/clan-owners-api.ts";
 import { ClanPagesTag } from "../clan-pages/clan-pages-api.ts";
+import { CompetitionsTag } from "../competitions/competitions-api.ts";
 import { DiscrepanciesTag } from "../discrepancies/discrepancies-api.ts";
 import { ItemsTag } from "../items/items-api.ts";
 import { FindModel } from "../models/queries.ts";
@@ -18,7 +20,9 @@ export const TryAgain = tryAgainFor(
   ActivitiesTag,
   ApiKeysTag,
   BansTag,
+  ClanOwnersTag,
   ClanPagesTag,
+  CompetitionsTag,
   DiscrepanciesTag,
   FindModel,
   ItemsTag,

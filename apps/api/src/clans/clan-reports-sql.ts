@@ -6,15 +6,16 @@ import { AccountId } from "@runeprofile/domain/account";
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  /** A detail that is missing doesn't undo what we knew. */
+  /** A detail that is missing doesn't undo what we knew. None without news. */
   const save = flow(
-    SqlSchema.void({
+    SqlSchema.findOneOption({
       Request: Schema.Struct({
         accountId: AccountId,
         clanName: Schema.String,
         joinedOn: Schema.NullOr(Schema.String),
         ownerName: Schema.NullOr(Schema.String),
       }),
+      Result: Schema.Struct({ clanName: Schema.String }),
       execute: (report) => sql`
         insert into clan_reports as known ${sql.insert(report)}
         on conflict (account_id, clan_name) do update set
@@ -26,6 +27,7 @@ export const make = Effect.gen(function* () {
             coalesce(excluded.owner_name, known.owner_name)
           ) is distinct from (known.joined_on, known.owner_name)
           or known.reported_at < now() - interval '1 day'
+        returning clan_name
       `,
     }),
     Effect.orDie,

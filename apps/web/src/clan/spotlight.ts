@@ -16,6 +16,14 @@ import { ClockIcon } from "../components/icons.ts";
 import { ItemIcon } from "../components/item-icon.ts";
 import { PlayerScene, PlayerSceneLoader } from "../scene/player-scene.ts";
 import { PreloadPlayer } from "../scene/preload-player.ts";
+import {
+  StageLight,
+  stageCellClass,
+  stageCellContentClass,
+  stageClass,
+  stagePickClass,
+  stageTextClass,
+} from "../scene/stage-box.ts";
 import { savedFlag } from "../settings/flags.ts";
 import { type Branding, BrandingLinks } from "./branding.ts";
 import {
@@ -46,10 +54,7 @@ const Background = <M>(h: Html.H<M>, bannerUrl: string | undefined) =>
           "absolute inset-x-0 top-0 bg-[radial-gradient(ellipse_420px_260px_at_bottom_left,--alpha(var(--color-background)/85%),--alpha(var(--color-background)/60%)_45%,transparent)]",
         ),
       )
-    : h.div.class(
-        HEIGHT,
-        "absolute inset-x-0 top-0 bg-[radial-gradient(ellipse_at_50%_60%,var(--color-muted),transparent_60%)]",
-      );
+    : h.div.class(HEIGHT, "absolute inset-x-0 top-0").children(StageLight(h));
 
 const PixelIcon = <M>(h: Html.H<M>, itemId: number) =>
   h.img
@@ -189,8 +194,7 @@ const Story = <M>(
     );
 };
 
-const CELL =
-  "relative flex min-w-0 grow basis-1/2 px-2.5 py-3.5 @lg:basis-1/3 @4xl:basis-0";
+const CELL = `${stageCellClass} basis-1/2 @lg:basis-1/3 @4xl:basis-0`;
 
 const Message = UiSchema.TaggedEnum({
   Picked: { index: Schema.Finite },
@@ -223,13 +227,9 @@ const HighlightCell = (
         .attrs({ type: "button", "aria-label": `Show ${username}, ${title}` })
         .attr("aria-pressed", `${isPicked}`)
         .on("click", Message.Picked({ index }))
-        .class(
-          "absolute inset-0 cursor-pointer border-t-2 border-transparent -outline-offset-2 hover:bg-muted/50 aria-pressed:border-mark aria-pressed:bg-muted",
-        ),
+        .class(stagePickClass),
       h.div
-        .class(
-          "pointer-events-none relative flex min-w-0 flex-1 flex-col justify-center gap-y-2.5 [&_a]:pointer-events-auto",
-        )
+        .class(stageCellContentClass)
         .children(
           h.div
             .class("flex items-center gap-x-2.5")
@@ -243,9 +243,7 @@ const HighlightCell = (
                     .children(title),
                   text &&
                     h.p
-                      .class(
-                        "-my-px truncate py-px font-runescape text-game leading-5 text-osrs-yellow solid-text-shadow",
-                      )
+                      .class(stageTextClass, "-my-px truncate py-px")
                       .children(text),
                 ),
             ),
@@ -364,71 +362,67 @@ export const Spotlight = Html.component({
       isPicked: highlight === current,
     }));
 
-    return h.section
-      .class(
-        "@container relative isolate overflow-hidden rounded-box border bg-card",
-      )
-      .children(
-        Background(h, bannerUrl),
-        h.div.class(HEIGHT, "relative").children(
-          isPending &&
-            LoaderIcon(h)
-              .attr("aria-label", "Loading player")
-              .class(
-                "absolute inset-0 m-auto size-6 animate-spin text-muted-foreground",
-              ),
-          h.div.class("absolute inset-0").children(
-            current && [
-              PlayerScene(h, {
-                username: current.member.username,
-                backdrop: current.member.perks?.backdrop,
-                isAnimating,
-                framing: "wide",
-              }),
-              PlayerSceneLoader(h),
-            ],
-          ),
-          Title(h, {
-            heading,
-            name: clan?.name ?? name,
-            total: clan?.total,
-            branding,
-          }),
-          current && Story(h, { highlight: current, atlas }),
-          current &&
-            !isQuiet &&
-            h.p
-              // The list below has it as its name.
-              .attr("aria-hidden", "true")
-              .class(
-                "absolute bottom-2.5 right-2.5 flex items-center gap-x-1.5 rounded-control px-2 py-1 text-xs text-muted-foreground",
-                bannerUrl && "bg-background/80",
-              )
-              .children(ClockIcon(h).class("size-3.5"), "Last 7 days"),
-        ),
-        Tips(h, {
-          key: "cells",
-          props: {},
-          view: (tips) =>
-            h.div.children(
-              h.ul
-                .attr("aria-label", isQuiet ? "Clan leadership" : "Last 7 days")
-                .class(
-                  "relative flex flex-wrap",
-                  bannerUrl ? "bg-background/85" : "border-t",
-                )
-                .children(
-                  isPending &&
-                    PLACEHOLDERS.map((index) => PlaceholderCell(h, index)),
-                  cells.map((cell) => HighlightCell(h, tips, cell)),
-                ),
-              ItemsTip(h, tips, {
-                items: cells.find(({ id }) => id === tips.shownId)?.highlight
-                  .items,
-                atlas,
-              }),
+    return h.section.class(stageClass).children(
+      Background(h, bannerUrl),
+      h.div.class(HEIGHT, "relative").children(
+        isPending &&
+          LoaderIcon(h)
+            .attr("aria-label", "Loading player")
+            .class(
+              "absolute inset-0 m-auto size-6 animate-spin text-muted-foreground",
             ),
+        h.div.class("absolute inset-0").children(
+          current && [
+            PlayerScene(h, {
+              username: current.member.username,
+              backdrop: current.member.perks?.backdrop,
+              isAnimating,
+              framing: "wide",
+            }),
+            PlayerSceneLoader(h),
+          ],
+        ),
+        Title(h, {
+          heading,
+          name: clan?.name ?? name,
+          total: clan?.total,
+          branding,
         }),
-      );
+        current && Story(h, { highlight: current, atlas }),
+        current &&
+          !isQuiet &&
+          h.p
+            // The list below has it as its name.
+            .attr("aria-hidden", "true")
+            .class(
+              "absolute bottom-2.5 right-2.5 flex items-center gap-x-1.5 rounded-control px-2 py-1 text-xs text-muted-foreground",
+              bannerUrl && "bg-background/80",
+            )
+            .children(ClockIcon(h).class("size-3.5"), "Last 7 days"),
+      ),
+      Tips(h, {
+        key: "cells",
+        props: {},
+        view: (tips) =>
+          h.div.children(
+            h.ul
+              .attr("aria-label", isQuiet ? "Clan leadership" : "Last 7 days")
+              .class(
+                "relative flex flex-wrap",
+                bannerUrl ? "bg-background/85" : "border-t",
+              )
+              .children(
+                isPending &&
+                  PLACEHOLDERS.map((index) => PlaceholderCell(h, index)),
+                cells.map((cell) => HighlightCell(h, tips, cell)),
+              ),
+            ItemsTip(h, tips, {
+              items: cells.find(({ id }) => id === tips.shownId)?.highlight
+                .items,
+              atlas,
+            }),
+          ),
+      }),
+    );
   },
 });

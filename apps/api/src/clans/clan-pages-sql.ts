@@ -4,47 +4,62 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { PatreonConnection } from "@runeprofile/contract/site/customize";
 import { AccountId } from "@runeprofile/domain/account";
 import {
-  CLAN_OWNER_RANK,
   ClanLinks,
   ClanPage,
   ClanPageStatus,
+  ClanRole,
 } from "@runeprofile/domain/clan";
 
 import { patreonConnection } from "../supporters/supporters-sql.ts";
+import { standingOf } from "./clan-access-sql.ts";
+import { looks } from "./clan-looks-sql.ts";
+
+const Look = Schema.Struct({ id: Schema.Int, ...ClanPage.fields });
 
 const Editor = Schema.Struct({
   username: Schema.String,
   clanName: Schema.NullOr(Schema.String),
-  /** Whether they may change the page of that clan. */
-  canEdit: Schema.Boolean,
-  /** The Patreon that pays for the page. Null when they get it for free. */
+  /** Without one they can't change the page, or see what waits for us. */
+  role: Schema.NullOr(ClanRole),
+  /** Who else pays for it already. */
+  sharedBy: Schema.NullOr(Schema.String),
+  /** Their Patreon, when that is what has to pay for the page. */
   paidBy: Schema.NullOr(Schema.String),
   hasFreePerks: Schema.Boolean,
-  /** Whether it is this page that the Patreon covers. */
-  isCovered: Schema.Boolean,
-  /** The other profile that it covers the page of. */
+  /** The other profile that this Patreon covers the page of. */
   elsewhere: Schema.NullOr(Schema.String),
   patreon: Schema.NullOr(PatreonConnection),
   page: Schema.NullOr(
     Schema.Struct({
-      ...ClanPage.fields,
-      clanName: Schema.String,
+      ...Look.fields,
       status: ClanPageStatus,
+      isCovered: Schema.Boolean,
+      /** We approved something of whoever owns the clan now. */
+      isOfThisOwner: Schema.Boolean,
     }),
   ),
+  /** A change to a page that shows, which we have to approve first. */
+  waiting: Schema.NullOr(Look),
 });
 export type Editor = typeof Editor.Type;
 
+const Payer = Schema.Struct({
+  clanId: Schema.Int,
+  sponsorId: AccountId,
+  /** Null when they get it for free. */
+  patreonUserId: Schema.NullOr(Schema.String),
+});
+
 /** Without the images that stay as they are. */
 const Change = Schema.Struct({
-  clanName: Schema.String,
   links: Schema.fromJsonString(ClanLinks),
   logo: Schema.optionalKey(Schema.NullOr(Schema.String)),
   banner: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 
 const WaitingPage = Schema.Struct({
-  accountId: AccountId,
+  id: Schema.Int,
+  clanId: Schema.Int,
   clanName: Schema.String,
   username: Schema.String,
 });
@@ -59,64 +74,128 @@ export const make = Effect.gen(function* () {
       Result: Editor,
       execute: (id) => sql`
         select
-          username,
-          nullif(clan_name, '') as clan_name,
-          coalesce(clan_name, '') <> ''
-            and (clan_rank is not distinct from ${CLAN_OWNER_RANK}
-              or is_clan_editor is true) as can_edit,
+          standing.username,
+          standing.clan_name,
+          role,
+          shared_by,
           paid_by,
           has_free_clan_perks is true as has_free_perks,
-          paid_by is null or has_patreon_clan_page as is_covered,
           (
-            select others.username
-            from supporters other join accounts others on others.id = other.account_id
+            select other.sponsor
+            from ${looks(sql)} other
+            left join supporters payer on payer.account_id = other.sponsor_id
             where other.patreon_user_id = paid_by
-              and other.account_id <> accounts.id
-              and other.has_patreon_clan_page
-              and not other.has_free_clan_perks
+              and not other.is_change
+              and other.sponsor_id <> accounts.id
+              and other.clan_id is distinct from standing.clan_id
+              and payer.has_free_clan_perks is not true
           ) as elsewhere,
           ${patreonConnection(sql)} as patreon,
-          (
-            select json_build_object(
-              'clanName', clan_name,
-              'status', status,
-              'logo', logo,
-              'banner', banner,
-              'links', links
-            )
-            from clan_pages where account_id = accounts.id
-          ) as page
-        from accounts
+          case when look.id is not null then json_build_object(
+            'id', look.id,
+            'status', look.status,
+            'logo', look.logo,
+            'banner', look.banner,
+            'links', look.links,
+            'isCovered', is_covered,
+            'isOfThisOwner',
+              look.claimed_at is null
+              or coalesce(look.approved_at >= look.claimed_at, false)
+          ) end as page,
+          case when waiting.id is not null then json_build_object(
+            'id', waiting.id,
+            'logo', waiting.logo,
+            'banner', waiting.banner,
+            'links', waiting.links
+          ) end as waiting
+        from (${standingOf(sql, id)}) standing
+        join accounts on accounts.id = ${id}
         left join supporters on supporters.account_id = accounts.id
-        left join lateral (
-          select patreon_user_id as paid_by
-          where patreon_tier = 'clan' and not has_free_clan_perks
-        ) payment on true
-        where accounts.id = ${id}
+        left join ${looks(sql)} look
+          on look.clan_id = standing.clan_id
+          and role is not null
+          and not look.is_change
+        left join clan_looks waiting
+          on waiting.clan_id = look.clan_id
+          and waiting.id <> look.id
+        cross join lateral (
+          select case
+            when is_covered and sponsor_id <> accounts.id then sponsor
+          end as shared_by
+        ) sharing
+        cross join lateral (
+          select case
+            when shared_by is null and patreon_tier = 'clan'
+              and not has_free_clan_perks
+            then supporters.patreon_user_id
+          end as paid_by
+        ) payment
       `,
     }),
     Effect.orDie,
   );
 
-  /** None when we blocked the page. */
-  const save = flow(
-    SqlSchema.findOneOption({
-      Request: Schema.Struct({ accountId: AccountId, change: Change }),
-      Result: Schema.Struct({ accountId: AccountId }),
-      execute: ({ accountId, change }) => sql`
-        insert into clan_pages ${sql.insert({ accountId, ...change })}
-        on conflict (account_id) do update set
-          ${sql.update(change)},
-          -- We approve a page for one clan.
-          status = case
-            when lower(clan_pages.clan_name) = lower(excluded.clan_name)
-              and clan_pages.status <> 'replaced'
-            then clan_pages.status
-            else 'pending'
-          end,
-          updated_at = now()
-        where clan_pages.status <> 'blocked'
-        returning account_id
+  /** Takes a Patreon off the page of any other clan, which stops showing. */
+  const releaseOthers = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({
+        clanId: Schema.Int,
+        patreonUserId: Schema.String,
+      }),
+      execute: ({ clanId, patreonUserId }) => sql`
+        update clan_sponsors set patreon_user_id = null
+        where patreon_user_id = ${patreonUserId} and clan_id <> ${clanId}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const savePayer = flow(
+    SqlSchema.void({
+      Request: Payer,
+      execute: (payer) => sql`
+        insert into clan_sponsors ${sql.insert(payer)}
+        on conflict (clan_id) do update set
+          sponsor_id = excluded.sponsor_id,
+          patreon_user_id = excluded.patreon_user_id
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** One that waits for us. */
+  const add = flow(
+    SqlSchema.findOne({
+      Request: Schema.Struct({ clanId: Schema.Int, ...Change.fields }),
+      Result: Schema.Struct({ id: Schema.Int }),
+      execute: (look) => sql`
+        insert into clan_looks ${sql.insert(look)} returning id
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const change = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({ id: Schema.Int, change: Change }),
+      execute: ({ id, change }) => sql`
+        update clan_looks set ${sql.update(change)}, updated_at = now()
+        where id = ${id}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** The images among these that no page has. */
+  const findUnused = flow(
+    SqlSchema.findAll({
+      Request: Schema.Array(Schema.String),
+      Result: Schema.Struct({ image: Schema.String }),
+      execute: (images) => sql`
+        select image from unnest(${images}::text[]) as image
+        where not exists (
+          select from clan_looks where logo = image or banner = image
+        )
       `,
     }),
     Effect.orDie,
@@ -128,16 +207,27 @@ export const make = Effect.gen(function* () {
       Request: Schema.Void,
       Result: WaitingPage,
       execute: () => sql`
-        select account_id, clan_pages.clan_name, username
-        from clan_pages join accounts on accounts.id = account_id
+        select id, clan_id, clan_name, sponsor as username
+        from ${looks(sql)} look
         where status = 'pending'
+          and not is_clan_blocked
+          and not is_nameless
+          and sponsor is not null
           -- We are told right after it is saved.
-          and clan_pages.updated_at < now() - interval '5 minutes'
-        order by clan_pages.updated_at
+          and updated_at < now() - interval '5 minutes'
+        order by updated_at
       `,
     }),
     Effect.orDie,
   );
 
-  return { findEditor, save, findWaiting };
+  return {
+    findEditor,
+    releaseOthers,
+    savePayer,
+    add,
+    change,
+    findUnused,
+    findWaiting,
+  };
 });

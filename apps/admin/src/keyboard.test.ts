@@ -7,6 +7,8 @@ import { vi } from "vitest";
 
 import { App } from "./app.ts";
 import { AppRoute } from "./routes.ts";
+import { candidate, exampleAnswers } from "./testing/example-answers.ts";
+import { accountIdOf } from "./testing/rows.ts";
 import { exampleApi, json } from "./testing/with-app.ts";
 
 const soon = Effect.sleep("60 millis");
@@ -103,6 +105,70 @@ describe("without a mouse", () => {
       }
     }),
   );
+
+  const turnDown = Effect.gen(function* () {
+    const click = (label: string) => {
+      const control = document.querySelector<HTMLElement>(label);
+      assert.isNotNull(control);
+      control.focus();
+      control.click();
+      return soon;
+    };
+    yield* click("[aria-label^='Turn down the claim of Ex Claimer']");
+    yield* click("[role=dialog] [type=submit]");
+    yield* soon;
+  });
+
+  it.live("goes on with the next claim once one is turned down", () => {
+    const next = {
+      ...candidate,
+      accountId: accountIdOf("Ex Next"),
+      username: "Ex Next",
+    };
+    let claims = [candidate, next];
+    return inBrowser(
+      "/?show=clan-claims",
+      Effect.gen(function* () {
+        yield* turnDown;
+        assert.match(focused(), /^EEx Next claims The Pax/);
+        yield* press("Enter");
+        yield* release("Enter");
+        assert.strictEqual(focused(), "Make Ex Next the owner");
+      }),
+      {
+        "/clan-owners": () => json(claims),
+        "/clan-owners/deny": () => {
+          claims = [next];
+          return undefined;
+        },
+      },
+    );
+  });
+
+  it.live("stays at a claim that is turned down on the page of a clan", () => {
+    const found = exampleAnswers["/clan-owners/find"] as object;
+    let status = "pending";
+    return inBrowser(
+      "/clan/The%20Pax",
+      Effect.gen(function* () {
+        yield* turnDown;
+        assert.match(focused(), /^The Pax has.*You turned Ex Claimer down$/);
+      }),
+      {
+        "/clan-owners/find": () =>
+          json({
+            ...found,
+            candidates: [
+              { ...candidate, claim: { ...candidate.claim, status } },
+            ],
+          }),
+        "/clan-owners/deny": () => {
+          status = "denied";
+          return undefined;
+        },
+      },
+    );
+  });
 
   it.live("goes over the rows of a player, in the same column", () =>
     inBrowser(

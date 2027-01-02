@@ -105,9 +105,11 @@ export const Player = Html.component({
     const ban = AsyncResult.isSuccess(bans)
       ? bans.value.find(isTheirs)
       : undefined;
-    const page = AsyncResult.isSuccess(pages)
-      ? pages.value.find(isTheirs)
-      : undefined;
+    const clanPages = AsyncResult.isSuccess(pages)
+      ? pages.value.filter(
+          (page) => page.clanName.toLowerCase() === clanName?.toLowerCase(),
+        )
+      : [];
     const extra = AsyncResult.isSuccess(double)
       ? markDuplicates(double.value).length
       : 0;
@@ -156,7 +158,7 @@ export const Player = Html.component({
       {
         tab: "clan",
         label: "Clan",
-        todo: page !== undefined && isPageWaiting(page) ? "1" : undefined,
+        todo: clanPages.some(isPageWaiting) ? "1" : undefined,
       },
       { tab: "model", label: "Model" },
     ] as const;
@@ -274,7 +276,8 @@ export const Player = Html.component({
             ItemsList(h, { key: "items", props: { accountId: id, route } }),
           search.tab === "double" &&
             DuplicatesPanel(h, { key: "double", props: { accountId: id } }),
-          search.tab === "clan" && PlayerClan(h, { account, page }).key("clan"),
+          search.tab === "clan" &&
+            PlayerClan(h, { account, pages: clanPages }).key("clan"),
           search.tab === "model" && ModelOfPlayer(h, username),
         ),
       );

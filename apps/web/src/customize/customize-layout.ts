@@ -37,12 +37,12 @@ export const CustomizeLayout = <
 ) => {
   const { problem, sidebar, main } = options;
   return h.div
-    .class("flex min-h-svh max-lg:flex-col")
+    .class("flex min-h-svh flex-col lg:grid lg:grid-cols-[20rem_minmax(0,1fr)]")
     .children(
       TopRow(h).class("bg-card px-5 py-3 lg:hidden"),
       h.aside
         .class(
-          "flex shrink-0 flex-col gap-y-6 bg-card p-5 max-lg:order-2 max-lg:has-[[data-save-bar]]:pb-24 lg:sticky lg:top-0 lg:h-svh lg:w-80 lg:overflow-y-auto lg:border-r",
+          "flex shrink-0 flex-col gap-y-6 bg-card p-5 max-lg:order-2 max-lg:has-[[data-save-bar]]:pb-24 lg:sticky lg:top-0 lg:h-svh lg:overflow-y-auto lg:border-r",
         )
         .children(
           TopRow(h).class("max-lg:hidden"),
@@ -51,7 +51,7 @@ export const CustomizeLayout = <
           sidebar,
         ),
       h.main
-        .class("min-w-0 flex-1 overflow-x-clip lg:flex lg:items-center")
+        .class("flex min-w-0 flex-col justify-center overflow-x-clip")
         .children(main),
     );
 };

@@ -4,11 +4,16 @@ import { AsyncResult } from "effect/reactivity";
 
 import { Timestamp } from "../api/timestamp.ts";
 import { RefusedProfile } from "../bans/bans-api.ts";
+import { Candidate } from "../clan-owners/clan-owners-api.ts";
 import { SentPage } from "../clan-pages/clan-pages-api.ts";
 import { ListedDiscrepancy } from "../discrepancies/discrepancies-api.ts";
 import type { DuplicatesAccount } from "../duplicates/duplicates-api.ts";
 import { NameClaim } from "../names/names-api.ts";
-import { exampleAnswers, nameClaim } from "../testing/example-answers.ts";
+import {
+  candidate,
+  exampleAnswers,
+  nameClaim,
+} from "../testing/example-answers.ts";
 import { accountIdOf } from "../testing/rows.ts";
 import { doubleEntriesOf, entriesOf } from "./entries.ts";
 
@@ -36,6 +41,7 @@ it("lists the newest first, each with an id of its own and none with an account 
   const entries = entriesOf(
     {
       names: AsyncResult.initial(),
+      claims: nothing,
       pages: nothing,
       items: nothing,
       refused: AsyncResult.success([older, newer, letIn]),
@@ -74,9 +80,18 @@ it("says of each what decides it", () => {
           },
         }),
       ]),
+      claims: read(Candidate, [
+        candidate,
+        { ...candidate, clanName: "Other", owner: null, memberCount: 1 },
+        { ...candidate, clanName: "Blocked", isClanBlocked: true },
+        { ...candidate, clanName: "Left", isGameOwner: false },
+        { ...candidate, clanName: "Only has the rank", claim: null },
+      ]),
       pages: read(SentPage, [
         page,
-        { ...page, clanName: "Other", replaces: "Example" },
+        { ...page, clanName: "Other", sponsor: null },
+        { ...page, clanName: "Blocked", isClanBlocked: true },
+        { ...page, clanName: "Empty", links: {} },
       ]),
       refused: read(RefusedProfile, exampleAnswers["/bans/refused"]),
       items: read(ListedDiscrepancy, [
@@ -93,8 +108,10 @@ it("says of each what decides it", () => {
       "Ex Free wants the name Free": "Nobody has it",
       "Ex Late wants the name Ex Old":
         "Ex Old has it, last here 1 January 1969",
-      "The Pax has a new page": "From Ex Owner",
-      "Other has a new page": "From Ex Owner. Replaces the page of Example",
+      "Ex Claimer claims The Pax": "Ex Owner owns it now, 5 members",
+      "Ex Claimer claims Other": "Nobody owns it now, 1 member",
+      "The Pax has a new page": "Clan supporter on Patreon.",
+      "Other has a new page": "Nobody pays for it, so the page is hidden.",
       "Ex Refused was refused":
         "Many skills at exactly the XP of level 99, tried on 2 days",
       "Example has 2 wrong items": "Not our old bug: Abyssal whip",

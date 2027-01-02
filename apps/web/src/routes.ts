@@ -9,6 +9,7 @@ import { textSearch } from "./search/search.ts";
 
 const username = Schema.String;
 const name = Schema.String;
+const id = Schema.String;
 
 export const AppRoute = Route.union({
   Home: Route.make("/"),
@@ -19,6 +20,14 @@ export const AppRoute = Route.union({
   Privacy: Route.make("/legal/privacy"),
   Customize: Route.make("/customize"),
   CustomizeClan: Route.make("/customize/clan"),
+  ManageStaff: Route.make("/customize/clan/staff"),
+  ManageClanPage: Route.make("/customize/clan/page"),
+  ManageCompetitions: Route.make("/customize/competitions"),
+  NewCompetition: Route.make("/customize/competitions/new"),
+  ManageCompetition: Route.make("/customize/competitions/:id", {
+    params: { id },
+  }),
+  Competition: Route.make("/competition/:id", { params: { id } }),
   SearchPlayers: Route.make("/search/players", { search: textSearch }),
   SearchClans: Route.make("/search/clans", { search: textSearch }),
   SearchGroups: Route.make("/search/groups", { search: textSearch }),
@@ -44,4 +53,13 @@ export const SearchRoute = AppRoute.subset([
 export const ProfileRoute = AppRoute.subset(["Profile"]);
 export const ProgressRoute = AppRoute.subset(["Progress"]);
 export const ClanRoute = AppRoute.subset(["Clan"]);
+export const CompetitionRoute = AppRoute.subset(["Competition"]);
+/** The tabs of who runs a clan. */
+export const ManageClanRoute = AppRoute.subset([
+  "CustomizeClan",
+  "ManageStaff",
+  "ManageCompetitions",
+  "ManageClanPage",
+]);
+export const ManageCompetitionRoute = AppRoute.subset(["ManageCompetition"]);
 export const GroupRoute = AppRoute.subset(["Group"]);

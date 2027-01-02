@@ -1,0 +1,19 @@
+POST /clans/check
+200
+content-type: application/json
+vary: Origin
+
+{"message": "Clan list received"}
+
+rate limit plugin for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+POST /clans/check
+404
+content-type: application/json
+vary: Origin
+
+{"code": "AccountNotFound", "message": "Account not found."}
+
+rate limit plugin for 192.0.2.1

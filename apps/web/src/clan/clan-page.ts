@@ -7,6 +7,10 @@ import { ChoiceRow } from "@runeprofile/ui/choice-row";
 import { Skeleton } from "@runeprofile/ui/skeleton";
 import { tabClass, tabCountClass, tabsClass } from "@runeprofile/ui/tabs";
 
+import { BetaTag } from "../competition/beta-tag.ts";
+import { ClanCompetitions } from "../competition/clan-competitions.ts";
+import { CompetitionStrip } from "../competition/competition-strip.ts";
+import { ListCompetitions } from "../competition/queries.ts";
 import { containerClass } from "../layout/container.ts";
 import { Footer } from "../layout/footer.ts";
 import { sharedHead } from "../layout/head.ts";
@@ -19,7 +23,13 @@ import { brandingOf } from "./branding.ts";
 import { FEED_FILTERS } from "./feed-filters.ts";
 import { Feed } from "./feed.ts";
 import { Members } from "./members.ts";
-import { GetClan, GetClanMembers, GetClanMoments, clanIn } from "./queries.ts";
+import {
+  GetClan,
+  GetClanMembers,
+  GetClanMoments,
+  GetMembersWithoutProfile,
+  clanIn,
+} from "./queries.ts";
 import { clanSearch } from "./search.ts";
 import { Spotlight } from "./spotlight.ts";
 
@@ -71,6 +81,9 @@ const Choices = (
               "Members ",
               h.span.class(tabCountClass).children(`${options.total}`),
             ),
+          Tab(h, tab === "competitions")
+            .on("click", Message.Picked({ tab: "competitions" }))
+            .children("Competitions ", BetaTag(h)),
         ),
       !tab &&
         ChoiceRow(h, {
@@ -109,6 +122,13 @@ export const ClanPage = Html.component({
           Option.map(clanIn(props.route.params), (params) => ({ params })),
         ),
     },
+    competitions: {
+      query: ListCompetitions,
+      args: ({ props }) =>
+        Option.getOrUndefined(
+          Option.map(clanIn(props.route.params), ({ name }) => ({ name })),
+        ),
+    },
   },
 })
   .make({
@@ -140,13 +160,17 @@ export const ClanPage = Html.component({
       const asked = clanIn(params);
       if (Option.isNone(asked)) return ClanNotFound(h, params.name);
       const { name } = asked.value;
-      const { clan, moments } = h.queries;
+      const { clan, moments, competitions } = h.queries;
       const failure = AsyncResult.builder(clan)
         .onErrorTag("ClanNotFound", () => ClanNotFound(h, name))
         .onFailure((_, failure) => ClanFailure(h, failure))
         .orNull();
       if (failure) return failure;
       const loaded = Option.getOrUndefined(AsyncResult.value(clan));
+      const open = Option.match(AsyncResult.value(competitions), {
+        onNone: () => [],
+        onSome: ({ pages }) => pages[0]?.open ?? [],
+      });
       return h.div.children(
         Header(h, {}),
         h.main.class(containerClass, "min-h-svh pt-6 pb-16").children(
@@ -161,18 +185,35 @@ export const ClanPage = Html.component({
               heading: "h1",
             },
           }),
-          loaded
-            ? Choices(h, { search, total: loaded.total })
-            : Skeleton(h).class("mt-8 mb-5 h-control w-48"),
-          // The feed doesn't wait for the clan, so a link to it loads both.
-          search.tab === "members"
-            ? loaded
-              ? Members(h, { props: { name } })
-              : Skeleton(h).class("h-64 w-full")
-            : Feed(h, { props: { name, filter: search.activity } }),
+          // That tab has them larger.
+          search.tab !== "competitions" &&
+            CompetitionStrip(h, { key: "strip", props: { open } }),
+          h.div
+            .key("tabs")
+            // Or all of it moves down when there is a strip after all.
+            .class(AsyncResult.isInitial(competitions) && "invisible")
+            .children(
+              loaded
+                ? Choices(h, { search, total: loaded.total })
+                : Skeleton(h).class("mt-8 mb-5 h-control w-48"),
+              // The feed doesn't wait for the clan, so a link to it loads both.
+              search.tab === "competitions"
+                ? ClanCompetitions(h, { props: { name } })
+                : search.tab === "members"
+                  ? loaded
+                    ? Members(h, { props: { name } })
+                    : Skeleton(h).class("h-64 w-full")
+                  : Feed(h, { props: { name, filter: search.activity } }),
+            ),
         ),
         Footer(h),
       );
     },
   })
-  .pipe(Component.provide([GetClanMembers.layer, playerModels]));
+  .pipe(
+    Component.provide([
+      GetClanMembers.layer,
+      GetMembersWithoutProfile.layer,
+      playerModels,
+    ]),
+  );

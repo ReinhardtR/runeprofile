@@ -9,22 +9,31 @@ vary: Origin
   "elsewhere": null
   "hasClanPerks": true
   "isCovered": true
+  "management": {
+    "canClaim": false
+    "claim": null
+    "isBlocked": false
+    "isNameInUse": false
+    "renamedFrom": null
+    "role": "owner"
+    "staff": []
+  }
   "page": {
     "banner": null
     "links": {"website": "https://example.org/"}
     "logo": "00000901-0000-4000-8000-000000000000.png"
   }
   "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
+  "sharedBy": null
   "status": "approved"
   "username": "Alice"
+  "waiting": null
 }
 
-~ clan_pages <id of alice> logo: "10000000-0000-4000-8000-000000000001.png" -> "00000901-0000-4000-8000-000000000000.png"
-~ clan_pages <id of alice> links: {"discord": "https://discord.gg/pax"} -> {"website": "https://example.org/"}
-~ clan_pages <id of alice> banner: "10000000-0000-4000-8000-000000000002.jpg" -> null
-~ clan_pages <id of alice> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
-~ supporters <id of alice> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
-~ supporters <id of bob> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
+~ clan_looks 1 logo: "10000000-0000-4000-8000-000000000001.png" -> "00000901-0000-4000-8000-000000000000.png"
+~ clan_looks 1 links: {"discord": "https://discord.gg/pax"} -> {"website": "https://example.org/"}
+~ clan_looks 1 banner: "10000000-0000-4000-8000-000000000002.jpg" -> null
+~ clan_looks 1 updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
 
 bucket delete clan-images/10000000-0000-4000-8000-000000000001.png
 bucket delete clan-images/10000000-0000-4000-8000-000000000002.jpg

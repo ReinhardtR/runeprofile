@@ -15,8 +15,8 @@ const uuid = (n: number) =>
 
 const EXAMPLE = idOf("Example");
 const IRON = idOf("Ex Iron");
-const OLD = idOf("Ex Old");
 const ULTIMATE = idOf("Ex Ultimate");
+const MAXED = idOf("Ex Maxed");
 
 const LOGO = `${uuid(1)}.png`;
 
@@ -78,27 +78,106 @@ const rows = Effect.gen(function* () {
   `;
   yield* sql`
     update accounts set pending_username = 'Ex New'
-    where id = ${idOf("Ex Maxed")}
+    where id = ${MAXED}
   `;
 
-  yield* insert("supporters", {
-    accountId: idOf("Ex Ultimate"),
-    isClanEditor: true,
-  });
-  yield* insert("clan_pages", [
-    {
-      accountId: idOf("Ex Ultimate"),
-      clanName: "The Pax",
-      logo: LOGO,
-      links: { discord: "https://discord.gg/example2" },
-    },
-    {
-      accountId: OLD,
-      clanName: "Example Clan",
-      status: "blocked",
-      links: { website: "https://example.com" },
-    },
-  ]);
+  // Two who say that they own a clan: one has a page that waits for us.
+  yield* sql`
+    update accounts set
+      clan_name = 'Example Clan', clan_rank = 126, clan_title = 'Owner',
+      created_at = now() - interval '90 days', updated_at = now()
+    where id in (${ULTIMATE}, ${idOf("Ex Old")})
+  `;
+  yield* sql`
+    insert into clans (name, owner_id, claimed_at, blocked_at) values
+      ('Example Clan', ${idOf("Ex Old")}, now() - interval '20 days', null),
+      ('Ex Blocked', null, null, now() - interval '3 days')
+  `;
+  yield* sql`
+    update accounts set
+      clan_name = 'Example Clan', clan_rank = 1, clan_title = 'Member',
+      created_at = now() - interval '90 days', updated_at = now()
+    where username like 'Ex Group %'
+  `;
+  yield* sql`
+    insert into clan_reports (account_id, clan_name, owner_name, reported_at)
+    select
+      id, clan_name,
+      case username when 'Ex Group Six' then 'Ex Old' else 'Ex Ultimate' end,
+      now()
+    from accounts where username like 'Ex Group %'
+  `;
+  yield* sql`
+    insert into clan_staff (account_id, clan_id)
+    select ${idOf("Ex Group One")}, id from clans where name = 'Example Clan'
+  `;
+  yield* sql`
+    insert into clan_claims (account_id, clan_id, status, created_at)
+    select ${ULTIMATE}, id, 'pending', now() - interval '1 hour'
+    from clans where name = 'Example Clan'
+    union all
+    select ${IRON}, id, 'denied', now() - interval '9 days'
+    from clans where name = 'The Pax'
+  `;
+  yield* sql`
+    insert into supporters (account_id, has_free_clan_perks)
+    values (${idOf("Ex Old")}, true)
+    on conflict (account_id) do update set has_free_clan_perks = true
+  `;
+  const links = JSON.stringify({ discord: "https://discord.gg/example2" });
+  yield* sql`
+    insert into clan_sponsors (clan_id, sponsor_id)
+    select id, ${idOf("Ex Old")} from clans where name = 'Example Clan'
+  `;
+  // The first one of a clan, and a change next to a page that shows.
+  yield* sql`
+    insert into clan_looks (clan_id, logo, links)
+    select id, ${LOGO}, ${links}::jsonb
+    from clans where name in ('Example Clan', 'The Pax')
+  `;
+
+  // A clan with another name in the game, that another clan here has.
+  yield* sql`
+    update accounts set
+      clan_name = 'Ex Ash Anvil', clan_rank = 126, clan_title = 'Owner',
+      created_at = now() - interval '90 days', updated_at = now()
+    where id = ${MAXED}
+  `;
+  yield* sql`
+    insert into clan_reports
+      (account_id, clan_name, owner_name, joined_on, reported_at)
+    select ${MAXED}, name, 'Ex Maxed', current_date - 300, now() - ago
+    from (
+      values
+        ('Ex Ash Mine', interval '20 days'),
+        ('Ex Ash Anvil', interval '2 hours')
+    ) as clan (name, ago)
+    on conflict (account_id, clan_name) do nothing
+  `;
+  yield* sql`
+    insert into clans (name, owner_id, claimed_at)
+    values ('Ex Ash Mine', ${MAXED}, now() - interval '60 days')
+  `;
+  yield* sql`
+    insert into clan_claims (account_id, clan_id, created_at)
+    select ${MAXED}, id, now() - interval '2 hours'
+    from clans where name = 'Ex Ash Anvil'
+  `;
+
+  // One that went by itself, and two that lost their name.
+  yield* sql`
+    insert into clans (name, owner_id, claimed_at, given_by)
+    select clan_name, id, now() - interval '2 days', 'time'
+    from accounts where clan_name = 'Ex Ash Boat' and clan_rank = 126
+  `;
+  yield* sql`
+    insert into clans (name, owner_id, claimed_at, name_lost_at) values
+      (
+        'Ex Lost', ${idOf("Ex Five One")},
+        now() - interval '90 days', now() - interval '5 days'
+      ),
+      ('Ex Ash Anvil', null, null, now() - interval '30 days')
+  `;
 
   yield* insert("api_keys", [
     { id: uuid(1), keyHash: "a", name: "Example app" },

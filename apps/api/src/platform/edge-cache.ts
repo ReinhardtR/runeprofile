@@ -27,6 +27,15 @@ const withControl =
       ? response
       : HttpServerResponse.setHeader(response, "cache-control", control);
 
+/** What an answer is kept under. */
+const keyOf = (address: string, query?: ReadonlyArray<string>) => {
+  if (query === undefined) return address;
+  const url = new URL(address);
+  const params = [...url.searchParams].filter(([name]) => query.includes(name));
+  url.search = new URLSearchParams(params).toString();
+  return url.href;
+};
+
 /**
  * Answers from Cloudflare's cache when an endpoint has a `CachePolicy`. A cache
  * that doesn't work never fails a request.
@@ -43,17 +52,18 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
         if (policy === null) return answer;
 
         return Effect.gen(function* () {
-          const { method, originalUrl: url } =
+          const { method, originalUrl } =
             yield* HttpServerRequest.HttpServerRequest;
           const { cache: name } = policy;
           if (name === null || method !== "GET") {
             return yield* Effect.map(answer, withControl(policy.control));
           }
+          const key = keyOf(originalUrl, policy.query);
           const open = Effect.tryPromise(() => caches.open(name));
 
           const cached = yield* open.pipe(
             Effect.flatMap((cache) =>
-              Effect.tryPromise(() => cache.match(url)),
+              Effect.tryPromise(() => cache.match(key)),
             ),
             Effect.timeout(READ_LIMIT),
             Effect.catch((error) =>
@@ -87,7 +97,7 @@ export class EdgeCache extends HttpApiMiddleware.Service<EdgeCache>()(
           yield* runInBackground(
             "Writing to the edge cache",
             Effect.flatMap(open, (cache) =>
-              Effect.tryPromise(() => cache.put(url, copy)),
+              Effect.tryPromise(() => cache.put(key, copy)),
             ),
           );
           return HttpServerResponse.fromWeb(web, { raw: true });

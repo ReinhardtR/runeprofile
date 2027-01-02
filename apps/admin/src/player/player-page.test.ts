@@ -71,15 +71,15 @@ describe("the page of a player", () => {
   it.effect("switches a perk at once", () =>
     withApp(page, ({ asked, done, play }) =>
       Effect.gen(function* () {
-        yield* play.click(role("switch", { name: /^Clan editor/ }));
+        yield* play.click(role("switch", { name: /^Free clan perks/ }));
         yield* soon;
         assert.deepStrictEqual(done(), ["/accounts/set-perk"]);
         assert.deepStrictEqual(
           asked.find(({ path }) => path === "/accounts/set-perk")?.body,
-          { accountId, perk: "isClanEditor", isGranted: true },
+          { accountId, perk: "hasFreeClanPerks", isGranted: true },
         );
         yield* play
-          .expect(Locator.text("Example has Clan editor now"))
+          .expect(Locator.text("Example has Free clan perks now"))
           .toExist();
       }),
     ),

@@ -6,7 +6,7 @@ import { MaybeDone } from "../api/maybe-done.ts";
 import { NotDone, notDone } from "../api/not-done.ts";
 import { Env } from "./env.ts";
 
-type Reads = "listResendChannels" | "checkName" | "drawFace";
+type Reads = "listResendChannels" | "checkName" | "checkClanOwner" | "drawFace";
 
 type Calls = {
   readonly [Name in keyof AdminRpc]: (
@@ -87,6 +87,35 @@ export class ApiRpc extends Context.Service<ApiRpc, Calls>()(
           (grant: Parameters<AdminRpc["giveName"]>[0]) => api.giveName(grant),
         ),
         checkName: read("checkName", (id: string) => api.checkName(id)),
+        checkClanOwner: read(
+          "checkClanOwner",
+          (candidate: Parameters<AdminRpc["checkClanOwner"]>[0]) =>
+            api.checkClanOwner(candidate),
+        ),
+        giveClan: change(
+          "giveClan",
+          (grant: Parameters<AdminRpc["giveClan"]>[0]) => api.giveClan(grant),
+        ),
+        denyClanClaim: change(
+          "denyClanClaim",
+          (denial: Parameters<AdminRpc["denyClanClaim"]>[0]) =>
+            api.denyClanClaim(denial),
+        ),
+        takeClanBack: change(
+          "takeClanBack",
+          (takeover: Parameters<AdminRpc["takeClanBack"]>[0]) =>
+            api.takeClanBack(takeover),
+        ),
+        giveClanNameBack: change(
+          "giveClanNameBack",
+          (request: Parameters<AdminRpc["giveClanNameBack"]>[0]) =>
+            api.giveClanNameBack(request),
+        ),
+        setClanBlocked: change(
+          "setClanBlocked",
+          (block: Parameters<AdminRpc["setClanBlocked"]>[0]) =>
+            api.setClanBlocked(block),
+        ),
         drawFace: read("drawFace", (name: string) => api.drawFace(name)),
       });
     }),
