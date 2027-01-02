@@ -97,7 +97,7 @@ layer(siteWith({ "/competitions/1": exampleCompetition }), {
       const play = yield* HtmlPlay.make(CompetitionPage, props);
       yield* play.expect(Locator.text("2 minutes left")).toExist();
       yield* TestClock.adjust("3 minutes");
-      yield* play.expect(Locator.text("Provisional")).toExist();
+      yield* play.expect(Locator.text("Not final yet")).toExist();
       yield* play.expect(Locator.text("Running")).toBeAbsent();
     }),
   );

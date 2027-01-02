@@ -11,7 +11,7 @@ import { statusNow, timeText } from "./times.ts";
 const TAGS: Record<CompetitionStatus, readonly [string, TagColor]> = {
   planned: ["Planned", "plain"],
   running: ["Running", "success"],
-  provisional: ["Provisional", "warning"],
+  provisional: ["Not final yet", "warning"],
   final: ["Final", "mark"],
 };
 
