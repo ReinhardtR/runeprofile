@@ -5,6 +5,8 @@ vary: Origin
 
 {"message": "Received"}
 
+kv put patreon:told-joined:patron-9 for 864000s {"since": null}
+
 POST https://discord.com/api/webhooks/owner {
   "allowed_mentions": {"parse": []}
   "embeds": [

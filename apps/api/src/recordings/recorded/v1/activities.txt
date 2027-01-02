@@ -21,7 +21,7 @@ content-type: application/json
   ]
   "hasMore": true
   "hasPrev": false
-  "nextCursor": "t-hes4opm2o0_i-000003K4w5zDJw8ckBKoMK"
+  "nextCursor": "eyJhdCI6MTc2ODIxOTIwMDAwMDAwMCwiaWQiOiIwMDAwMDAwMi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ"
   "prevCursor": null
 }
 
@@ -30,7 +30,7 @@ rate limit v1 for 192.0.2.1
 
 --------------------------------------------------------------------------------
 
-GET /v1/accounts/alice/activities?limit=2&cursor=t-hes4opm2o0_i-000003K4w5zDJw8ckBKoMK
+GET /v1/accounts/alice/activities?limit=2&cursor=eyJhdCI6MTc2ODIxOTIwMDAwMDAwMCwiaWQiOiIwMDAwMDAwMi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ
 200
 access-control-allow-origin: *
 access-control-expose-headers: ETag
@@ -49,7 +49,7 @@ content-type: application/json
   "hasMore": false
   "hasPrev": true
   "nextCursor": null
-  "prevCursor": "t-hes4opm2o0_i-000001f2Tnpj0Wah93PB3I"
+  "prevCursor": "eyJhdCI6MTc2ODIxOTIwMDAwMDAwMCwiaWQiOiIwMDAwMDAwMS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ"
 }
 
 edge cache put v1-api

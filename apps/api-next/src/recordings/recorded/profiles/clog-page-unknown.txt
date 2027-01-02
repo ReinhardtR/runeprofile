@@ -1,6 +1,0 @@
-GET /profiles/alice/collection-log/x
-404
-content-type: application/json
-vary: Origin
-
-{"code": "CollectionLogPageNotFound", "message": "The given page does not exist."}

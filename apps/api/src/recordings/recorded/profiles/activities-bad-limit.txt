@@ -4,14 +4,6 @@ content-type: application/json
 vary: Origin
 
 {
-  "issues": [
-    {
-      "code": "invalid_type"
-      "expected": "number"
-      "message": "Expected number, received nan"
-      "path": ["limit"]
-      "received": "nan"
-    }
-  ]
+  "issues": [{"code": "custom", "message": "Expected an integer", "path": ["limit"]}]
   "name": "ZodError"
 }

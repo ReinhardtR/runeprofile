@@ -1,6 +1,0 @@
-GET /clans/the%20pax?cursor=u-%25E0
-400
-content-type: application/json
-vary: Origin
-
-{"code": "InvalidCursor", "message": "Invalid cursor."}

@@ -1,6 +1,0 @@
-GET /clans/nobody
-404
-content-type: application/json
-vary: Origin
-
-{"code": "ClanNotFound", "message": "Nobody in this clan has a profile yet."}

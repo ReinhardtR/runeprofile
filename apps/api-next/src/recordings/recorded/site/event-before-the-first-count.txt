@@ -1,7 +1,0 @@
-GET /metrics/event-leaderboards
-200
-cache-control: no-store
-content-type: application/json
-vary: Origin
-
-{"clog": [], "purples": [], "updatedAt": null}

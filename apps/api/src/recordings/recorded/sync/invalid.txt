@@ -4,51 +4,8 @@ content-type: application/json
 vary: Origin
 
 {
-  "issues": [
-    {
-      "code": "too_small"
-      "exact": true
-      "inclusive": true
-      "message": "String must contain exactly 28 character(s)"
-      "minimum": 28
-      "path": ["id"]
-      "type": "string"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "string"
-      "message": "Required"
-      "path": ["username"]
-      "received": "undefined"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "number"
-      "message": "Required"
-      "path": ["accountType"]
-      "received": "undefined"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "object"
-      "message": "Expected object, received array"
-      "path": ["items"]
-      "received": "array"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "object"
-      "message": "Required"
-      "path": ["quests"]
-      "received": "undefined"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "object"
-      "message": "Required"
-      "path": ["skills"]
-      "received": "undefined"
-    }
-  ]
+  "issues": [{"code": "custom", "message": "Expected a value with a length of 28", "path": ["id"]}]
   "name": "ZodError"
 }
+
+rate limit plugin for 192.0.2.1

@@ -1,6 +1,0 @@
-DELETE /profiles/accounts/<id of bob>/activities/00000001-0000-4000-8000-000000000000
-404
-content-type: application/json
-vary: Origin
-
-{"code": "ActivityNotFound", "message": "Activity not found."}

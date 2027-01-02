@@ -1,6 +1,0 @@
-POST /simulate/discord
-400
-content-type: application/json
-vary: Origin
-
-{"issues": [{"code": "custom", "message": "Missing key", "path": ["rsn"]}], "name": "ZodError"}

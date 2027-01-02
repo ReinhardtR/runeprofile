@@ -1,6 +1,0 @@
-POST /discord
-200
-content-type: application/json
-vary: Origin
-
-{"type": 1}

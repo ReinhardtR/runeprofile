@@ -13,7 +13,10 @@ vary: Origin
 - clan_activities 00000001-0000-4000-8000-000000000000
 - clan_activities 00000002-0000-4000-8000-000000000000
 - clan_activities 00000005-0000-4000-8000-000000000000
-- clan_pages <id of alice>
+~ clan_sponsors 1 sponsor_id: "<id of alice>" -> null
+~ clan_sponsors 1 patreon_user_id: "patron-1" -> null
+~ clans 1 owner_id: "<id of alice>" -> null
+~ clans 1 owner_left_at: null -> "2026-01-15T12:00:00"
 - combat_achievement_tiers <id of alice> 1
 - combat_achievement_varps <id of alice>
 - player_diaries <id of alice>
@@ -27,6 +30,8 @@ vary: Origin
 
 bucket delete alice
 bucket delete alice-pet
-bucket delete clan-images/10000000-0000-4000-8000-000000000001.png
-bucket delete clan-images/10000000-0000-4000-8000-000000000002.jpg
-kv delete diff:<id of alice>
+bucket delete player-pictures/4/face/<token 3>
+bucket delete player-pictures/4/portrait/<token 3>
+kv delete item-discrepancy:<id of alice>
+
+POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Alice.png", "https://runeprofile.com/og/Alice"]}

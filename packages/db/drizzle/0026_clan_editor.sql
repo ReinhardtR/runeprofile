@@ -1,1 +1,0 @@
-ALTER TABLE "supporters" ADD COLUMN "is_clan_editor" boolean DEFAULT false NOT NULL;

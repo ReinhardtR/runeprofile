@@ -8,7 +8,7 @@ vary: Origin
   "url": "https://runeprofile.com/customize/clan#<token 1>"
 }
 
-+ profile_tokens <token 2> {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "expires_at": "2026-01-15T12:05:00", "kind": "link"}
++ profile_tokens <token 2> {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "expires_at": "2026-01-15T12:00:00", "kind": "link"}
 - profile_tokens <token 3>
 
 rate limit customize for 192.0.2.1

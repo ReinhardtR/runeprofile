@@ -1,8 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node"]
-  },
-  "include": ["src", "vitest.config.ts"],
-  "exclude": ["src/worker", "src/testing/app"]
-}

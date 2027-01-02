@@ -1,9 +1,0 @@
-GET /profiles/alice/activities?limit=abc
-400
-content-type: application/json
-vary: Origin
-
-{
-  "issues": [{"code": "custom", "message": "Expected an integer", "path": ["limit"]}]
-  "name": "ZodError"
-}

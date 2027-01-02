@@ -1,6 +1,0 @@
-POST /simulate/discord/card-preview
-200
-content-type: image/png
-vary: Origin
-
-<8872 bytes, dae5d7bc6727>

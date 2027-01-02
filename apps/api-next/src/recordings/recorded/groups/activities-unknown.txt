@@ -1,9 +1,0 @@
-GET /groups/nobody/activities
-200
-cache-control: public, max-age=0, s-maxage=600
-content-type: application/json
-vary: Origin
-
-{"activities": [], "page": 1, "pageSize": 10, "total": 0}
-
-edge cache put group-activities

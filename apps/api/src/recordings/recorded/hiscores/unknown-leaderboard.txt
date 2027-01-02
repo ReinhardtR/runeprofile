@@ -6,12 +6,12 @@ vary: Origin
 {
   "issues": [
     {
-      "code": "invalid_enum_value"
-      "message": "Invalid enum value. Expected 'normal' | 'ironman' | 'hardcore_ironman' | 'ultimate' | 'skiller_defence' | 'skiller' | 'hardcore_main', received 'fastest'"
-      "options": ["normal", "ironman", … 5 more <94 characters, f0589a9118d0>]
+      "code": "custom"
+      "message": "Expected \"normal\" | \"ironman\" | \"hardcore_ironman\" | \"ultimate\" | \"skiller_defence\" | \"skiller\" | \"hardcore_main\""
       "path": ["leaderboard"]
-      "received": "fastest"
     }
   ]
   "name": "ZodError"
 }
+
+rate limit hiscores for 192.0.2.1

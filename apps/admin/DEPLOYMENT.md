@@ -1,63 +1,67 @@
-# Deploying the admin app — admin.runeprofile.com
+# Deploying the admin app
 
-## Security model (defense in depth)
+Cloudflare builds and deploys it after a push to `main`, from `/apps/admin`:
+`pnpm build`, then `pnpm exec wrangler deploy`. By hand, after
+`pnpm exec wrangler login`, it is the same two commands.
 
-1. **Cloudflare Access (Zero Trust)** sits in front of `admin.runeprofile.com` at Cloudflare's edge. Only a one-time PIN emailed to the allowlisted address gets through; every other request is blocked before it ever reaches the Worker.
-2. **Middleware JWT verification** (`middleware.ts` + `lib/access.ts`): every request reaching the app must carry a valid `Cf-Access-Jwt-Assertion` token, cryptographically verified against the team's public keys (issuer, audience/AUD, and email claim all checked). Anything else gets a 403.
-3. **Per-action guard**: every exported server action calls `requireAdmin()` (`lib/require-admin.ts`) as its first statement, re-verifying the same JWT independently of the middleware.
-4. **No side doors**: `workers_dev: false` and `preview_urls: false` in `wrangler.jsonc` — the Access-protected custom domain is the only route to the Worker. The app **fails closed**: while `ACCESS_TEAM_DOMAIN` / `ACCESS_APP_AUD` still hold `REPLACE_ME` placeholders, every request 403s.
+It has no secrets. The database comes from the `HYPERDRIVE` binding, and the
+`ACCESS_*` settings in `wrangler.jsonc` only say what to check.
 
-Database access in production goes through the `HYPERDRIVE` binding (same config as the API), so no database password is stored on the Worker at all.
+## The day it takes the place of the old one
 
-> **Status (2026-07-20): steps 1–5 below are DONE** — provisioned via the
-> Cloudflare API: Zero Trust org `runeprofile.cloudflareaccess.com`, One-time
-> PIN login method, Access app `RuneProfile Admin` (id
-> `cee28525-ddbb-4f6f-8f3d-00c63adb7110`) on `admin.runeprofile.com` with a
-> single `admin-only` Allow policy for the admin email, and the real
-> `ACCESS_TEAM_DOMAIN`/`ACCESS_APP_AUD` values are committed in
-> `wrangler.jsonc`. Only step 6 (login + deploy) remains. The instructions are
-> kept for disaster recovery / re-provisioning.
+It takes the folder, the worker (`runeprofile-admin`) and the domain of the old
+one. The last commit before that day deletes `apps/admin` and renames
+`apps/admin-next` to `apps/admin`, together with every line of
+`git grep admin-next`, and runs `pnpm install` for the lockfile. In
+`oxlint.config.ts` `apps/admin/**` also goes from `ignorePatterns`, or nothing of
+the admin is checked anymore. No code changes.
 
-## One-time setup (Cloudflare dashboard, ~10 min)
+Right before that push, in the dashboard under Workers & Pages →
+`runeprofile-admin` → Settings → Build:
 
-1. **Zero Trust team**: go to <https://one.dash.cloudflare.com>. If you've never used Zero Trust, you'll be asked to pick a team name (free plan is fine). Note your team domain: `<team>.cloudflareaccess.com`.
-2. **Login method**: Zero Trust → Settings → Authentication → Login methods → make sure **One-time PIN** is enabled (it is by default) and remove any other methods you don't want.
-3. **Access application**: Zero Trust → Access → Applications → **Add an application** → **Self-hosted**:
-   - Application name: `RuneProfile Admin`
-   - Session duration: `24 hours` (or shorter if you prefer re-logging in)
-   - Public hostname: `admin.runeprofile.com` (domain `runeprofile.com`, subdomain `admin`)
-   - Identity providers: One-time PIN only
-   - Policy: name `admin-only`, action **Allow**, Include → **Emails** → `reinhardtrijna@gmail.com` — and nothing else.
-4. **Copy the AUD tag**: open the application you just created → Overview / Basic information → copy the **Application Audience (AUD) Tag**.
-5. **Fill in the vars** in `apps/admin/wrangler.jsonc`:
-   ```jsonc
-   "ACCESS_TEAM_DOMAIN": "<team>.cloudflareaccess.com",
-   "ACCESS_APP_AUD": "<the AUD tag>",
-   ```
-6. **Deploy**: push to `main` — Workers Builds deploys the admin worker
-   automatically (`npx opennextjs-cloudflare build` then `npx wrangler deploy`,
-   rooted at `/apps/admin`). The deploy registers the `admin.runeprofile.com`
-   custom domain and creates its DNS record automatically.
+- **Build command**: `pnpm build`. It was `npx opennextjs-cloudflare build`.
+  Change it before the push and not after it: `npx` downloads what isn't
+  installed anymore, and runs it.
+- **Deploy command**: `pnpm exec wrangler deploy`, for the same reason. It was
+  `npx wrangler deploy`.
+- **Root directory**: stays `/apps/admin`.
+- **Build watch paths**, if there are any: the admin is also made of
+  `apps/site/src/assets`, `packages` and `pnpm-lock.yaml`.
+- **Variables**: `NODE_VERSION` is 24 or higher, as in the `package.json` at the
+  root. The ones of the old app can go.
 
-   To deploy by hand instead — recovering from a broken build, say:
+Don't connect a second build: every push would deploy the admin twice. Builds of
+other branches are off, or have these commands too. Don't use the admin until
+the API is deployed as well: some buttons need methods that only its new
+`AdminRpc` has.
 
-   ```sh
-   npx wrangler login          # if not already logged in
-   cd apps/admin
-   npx opennextjs-cloudflare build && npx opennextjs-cloudflare deploy
-   ```
+Git leaves files that it doesn't know: delete `apps/admin/.env`, `.next` and
+`.open-next` from every computer.
 
-## Verify after deploying
+## After deploying
 
-- [ ] Incognito window → <https://admin.runeprofile.com> → you get the Cloudflare Access login page, **not** the app.
-- [ ] Request a PIN for some other email address → denied ("That account does not have access").
-- [ ] `reinhardtrijna@gmail.com` + PIN → app loads and works.
-- [ ] `curl -sI https://admin.runeprofile.com | head -5` → a `302` redirect to `<team>.cloudflareaccess.com`, never app content.
-- [ ] `https://runeprofile-admin.<account>.workers.dev` → does not resolve / no app (workers.dev disabled).
+- In a private window <https://admin.runeprofile.com> shows the login of
+  Cloudflare Access, not the app.
+- Another email address gets no code.
+- With the right one the app opens and shows what waits.
+- `curl -sI https://admin.runeprofile.com` redirects to
+  `runeprofile.cloudflareaccess.com`.
+- `runeprofile-admin.<account>.workers.dev` doesn't exist.
 
-## Notes
+## Cutting off access
 
-- **Revoking access**: Zero Trust → Access → Applications → RuneProfile Admin → revoke existing sessions; or disable the app entirely.
-- **Local dev is unchanged**: `pnpm dev:admin` from the repo root. The Access check is bypassed only when `NODE_ENV=development` (i.e. `next dev`); production builds always verify. Local dev needs a valid `wrangler login` because the KV/R2 bindings are `remote: true`.
-- **Discord simulator**: the API's `/simulate/discord` endpoint refuses to run against the production Discord bot, so this tool remains effectively dev-only even though the page is deployed.
-- `apps/admin/.env` (gitignored, local only) holds `DATABASE_URL` for dev plus `WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` so the dev bindings proxy can emulate the Hyperdrive binding.
+Zero Trust → Access → Applications → RuneProfile Admin → revoke the sessions.
+Don't remove or turn off the application: it is the outer door. To close the admin
+completely, remove the domain from the Worker, or deploy with another
+`ACCESS_APP_AUD`.
+
+## Making the login again
+
+Everything below exists. It is for when it's gone.
+
+1. Zero Trust, team `runeprofile`: only **One-time PIN** as a login method.
+2. Access → Applications → Add → Self-hosted, for `admin.runeprofile.com`, with
+   sessions of 24 hours and one policy: **Allow**, with only the email in
+   `ADMIN_EMAIL`.
+3. Copy its audience tag to `ACCESS_APP_AUD`, and the team's domain to
+   `ACCESS_TEAM_DOMAIN`.

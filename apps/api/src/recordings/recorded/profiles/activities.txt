@@ -19,12 +19,12 @@ vary: Origin
     }
   ]
   "hasMore": true
-  "nextCursor": "t-hes4opm2o0_i-000003K4w5zDJw8ckBKoMK"
+  "nextCursor": "eyJhdCI6MTc2ODIxOTIwMDAwMDAwMCwiaWQiOiIwMDAwMDAwMi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ"
 }
 
 --------------------------------------------------------------------------------
 
-GET /profiles/alice/activities?limit=2&cursor=t-hes4opm2o0_i-000003K4w5zDJw8ckBKoMK
+GET /profiles/alice/activities?limit=2&cursor=eyJhdCI6MTc2ODIxOTIwMDAwMDAwMCwiaWQiOiIwMDAwMDAwMi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDAifQ
 200
 content-type: application/json
 vary: Origin

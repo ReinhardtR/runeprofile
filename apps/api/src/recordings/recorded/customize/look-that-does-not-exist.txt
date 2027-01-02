@@ -7,12 +7,12 @@ vary: Origin
 {
   "issues": [
     {
-      "code": "invalid_enum_value"
-      "message": "Invalid enum value. Expected 'arcane-circle' | 'blood-circle' | 'nature-circle' | 'holy-circle' | 'void-circle' | 'ember-fire' | 'frost-fire' | 'cursed-fire' | 'shadow-fire', received 'x'"
-      "options": ["arcane-circle", "blood-circle", … 7 more <130 characters, 8797b658ecee>]
+      "code": "custom"
+      "message": "Expected \"arcane-circle\" | \"blood-circle\" | \"nature-circle\" | \"holy-circle\" | \"void-circle\" | \"ember-fire\" | \"frost-fire\" | \"cursed-fire\" | \"shadow-fire\""
       "path": ["look", "backdrop"]
-      "received": "x"
     }
   ]
   "name": "ZodError"
 }
+
+rate limit customize for 192.0.2.1
