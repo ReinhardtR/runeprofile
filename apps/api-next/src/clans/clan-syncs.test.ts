@@ -402,6 +402,22 @@ describe("undoing a list", () => {
       assert.deepStrictEqual(yield* membersNow, ["Alice", "Bob", "Fay"]);
     }).pipe(withClan),
   );
+
+  it.effect("gives back the clan, whatever it's called by now", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* applyFirst();
+      yield* send("Alice", without("Fay"));
+      yield* sql`update clans set name = 'Example'`;
+      yield* change("Alice", { clanName: "Example" });
+      yield* insertClan(null, "The Pax");
+      yield* undo("Alice", yield* latestId);
+      assert.deepStrictEqual(
+        yield* sql`select clan_name from accounts where username = 'Fay'`,
+        [{ clanName: "Example" }],
+      );
+    }).pipe(withClan),
+  );
 });
 
 it.effect("a clan keeps its last 10 lists, and the one that waits", () =>

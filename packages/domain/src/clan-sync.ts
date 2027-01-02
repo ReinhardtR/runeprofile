@@ -189,8 +189,12 @@ export const isDrastic = (
   return length > MANY_LEAVERS && length > profiles * LARGE_SHARE;
 };
 
-/** What to give back: nothing to who synced since, or has a clan again. */
+/**
+ * What to give back: nothing to who synced since, or has a clan again. The clan
+ * can have a new name since, and another one its old name.
+ */
 export const planUndo = (
+  clanName: string,
   changes: ReadonlyArray<ClanChange>,
   now: ReadonlyArray<{
     readonly accountId: AccountId;
@@ -202,7 +206,7 @@ export const planUndo = (
   return changes.flatMap(({ accountId, syncedAt, before, after }) => {
     const player = byId.get(accountId);
     return player?.syncedAt === syncedAt && isSameOrNone(player.clan, after)
-      ? [{ accountId, clan: before }]
+      ? [{ accountId, clan: { ...before, clanName } }]
       : [];
   });
 };
