@@ -312,7 +312,8 @@ export const make = Effect.gen(function* () {
         sql.batch([
           // Since when it was theirs stays: what we approved before isn't of them.
           sql`
-            update clans set owner_id = null, given_by = null
+            update clans
+            set owner_id = null, owner_left_at = now(), given_by = null
             where owner_id = ${accountId} and id <> ${clanId}
           `,
           sql`
@@ -415,8 +416,8 @@ export const make = Effect.gen(function* () {
   );
 
   /**
-   * Claims that wait for a month, on a clan that nobody else has a hand in. All
-   * of them, or the one of this player.
+   * Claims that wait for a month, on a clan that nobody else has a hand in, or
+   * owned in that month. All of them, or the one of this player.
    */
   const findOld = flow(
     SqlSchema.findAll({
@@ -428,7 +429,7 @@ export const make = Effect.gen(function* () {
         join clans on clans.id = claim.clan_id
         join accounts on accounts.id = claim.account_id
         where claim.status = 'pending'
-          and claim.created_at < ${monthAgo}
+          and greatest(claim.created_at, owner_left_at) < ${monthAgo}
           and (${accountId}::text is null or accounts.id = ${accountId})
           and owner_id is null
           and blocked_at is null

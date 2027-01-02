@@ -189,6 +189,10 @@ export const make = Effect.gen(function* () {
             delete from clan_claims
             where account_id = ${id} and status = 'pending'
           `,
+          sql`
+            update clans set owner_id = null, owner_left_at = now()
+            where owner_id = ${id}
+          `,
           sql`delete from accounts where id = ${id}`,
         ]),
     }),
