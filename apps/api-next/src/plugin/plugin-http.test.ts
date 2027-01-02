@@ -19,6 +19,7 @@ class Api extends Context.Service<
       body: BodyInit,
       headers?: Record<string, string>,
     ) => Effect.Effect<{ readonly status: number; readonly text: string }>;
+    readonly get: (path: string) => Effect.Effect<string>;
   }
 >()("runeprofile/testing/Api") {
   static readonly layer = Layer.effect(
@@ -30,6 +31,11 @@ class Api extends Context.Service<
           Effect.promise(() =>
             send(path, { method: "POST", body, headers, duplex: "half" }),
           ),
+        get: (path) =>
+          Effect.promise(async () => {
+            const { text } = await send(path);
+            return text;
+          }),
       });
     }),
   );
@@ -115,6 +121,25 @@ layer(Api.layer, { excludeTestServices: true })("the plugin", (it) => {
       );
       assert.strictEqual(status, 400);
       assert.isBelow(text.length, KB);
+    }),
+  );
+
+  it.effect("can't make a second clan with a space that looks the same", () =>
+    Effect.gen(function* () {
+      const api = yield* Api;
+      const clan = {
+        name: "The\u00a0Pax ",
+        rank: 126,
+        icon: 1,
+        title: "Owner",
+      };
+      const body = JSON.stringify({ ...sync, clan });
+      assert.strictEqual((yield* api.post("/profiles", body)).status, 200);
+      const { members } = JSON.parse(
+        yield* api.get("/clans/The%20Pax/members"),
+      ) as { members: ReadonlyArray<object> };
+      assert.lengthOf(members, 1);
+      assert.include(yield* api.get("/profiles/Me"), '"The Pax"');
     }),
   );
 
