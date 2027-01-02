@@ -148,6 +148,25 @@ describe("a clan that nobody manages", () => {
     }).pipe(withClan),
   );
 
+  it.effect("keeps who can have another name, or that of someone else", () =>
+    Effect.gen(function* () {
+      for (const name of ["Dan", "Eve"]) {
+        yield* says(name, "Alice", { joinedOn: "2024-03-09" });
+      }
+      yield* says("Fay", "Alice", { joinedOn: "2024-05-20" });
+      const list = ["Alice", "Bob", "Cat", "New Dan", "New Eve", "Dan"];
+      const joinedOn = {
+        "New Dan": "2024-03-09",
+        "New Eve": "2024-03-09",
+        Dan: "2024-05-20",
+      };
+      assert.deepStrictEqual(yield* send("Alice", list, { joinedOn }), {
+        missing: 0,
+        removed: 0,
+      });
+    }).pipe(withClan),
+  );
+
   it.effect("doesn't count members who left or were banned since", () =>
     Effect.gen(function* () {
       yield* send("Alice", without("Fay"));
@@ -264,16 +283,33 @@ describe("a list of a member", () => {
     }).pipe(withClan),
   );
 
-  it.effect("is forgotten after a week", () =>
-    Effect.gen(function* () {
-      yield* send("Alice", without("Fay"));
-      yield* wait(8 * 24);
-      yield* send("Bob", without("Fay"));
-      const sql = yield* SqlClient.SqlClient;
-      assert.deepStrictEqual(
-        yield* sql`select account_id from clan_member_checks`,
-        [{ accountId: accountIdOf("Bob") }],
-      );
-    }).pipe(withClan),
+  it.effect(
+    "is forgotten after a week, or a month when it removed someone",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const senders = Effect.gen(function* () {
+          yield* ClanMemberChecks.use((checks) => checks.forgetOld);
+          const rows = yield* sql<{ readonly username: string }>`
+          select username
+          from clan_member_checks join accounts on accounts.id = account_id
+          order by username
+        `;
+          return rows.map(({ username }) => username);
+        });
+        yield* send("Alice", without("Fay"));
+        yield* wait(13);
+        yield* send("Bob", without("Fay"));
+        yield* wait(13);
+        yield* send("Cat", without("Fay"));
+        // Nobody is asked for a list from now on.
+        yield* insertStaff("Dan", yield* insertClan());
+        yield* wait(5 * 24);
+        assert.deepStrictEqual(yield* senders, ["Alice", "Bob", "Cat"]);
+        yield* wait(2 * 24);
+        assert.deepStrictEqual(yield* senders, ["Cat"]);
+        yield* wait(23 * 24);
+        assert.deepStrictEqual(yield* senders, []);
+      }).pipe(withClan),
   );
 });

@@ -8,14 +8,9 @@ import {
 import type { ClanList } from "@runeprofile/contract/site/plugin";
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
-import { hasLeft } from "@runeprofile/domain/clan-member-checks";
+import { hasLeft, missingOn } from "@runeprofile/domain/clan-member-checks";
 import { nameKey } from "@runeprofile/domain/clan-roster";
-import {
-  isOnRoster,
-  isValidRoster,
-  leaversIn,
-  planSync,
-} from "@runeprofile/domain/clan-sync";
+import { isOnRoster, isValidRoster } from "@runeprofile/domain/clan-sync";
 
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
@@ -43,6 +38,8 @@ export class ClanMemberChecks extends Context.Service<
       { readonly missing: number; readonly removed: number } | null,
       AccountNotFound | Banned | InvalidRoster
     >;
+    /** Each day. */
+    readonly forgetOld: Effect.Effect<void>;
   }
 >()("runeprofile/ClanMemberChecks") {
   static readonly layer = Layer.effect(
@@ -74,14 +71,12 @@ export class ClanMemberChecks extends Context.Service<
         if (!sender || !isOnRoster(roster, sender)) {
           return yield* new InvalidRoster();
         }
-        const { changes } = planSync(roster, profiles, asked.ownerId);
-        const missing = leaversIn(changes);
+        const missing = missingOn(roster, profiles, asked.ownerId);
         yield* queries.save({
           ...clan,
           accountId: id,
           missing: missing.map(({ accountId }) => accountId),
         });
-        yield* queries.forgetOld(clan.clanName);
         if (missing.length === 0) return { missing: 0, removed: 0 };
 
         const checks = (yield* queries.findChecks(clan.clanName)).map(
@@ -113,7 +108,11 @@ export class ClanMemberChecks extends Context.Service<
         return yield* transaction(check(id, list));
       });
 
-      return ClanMemberChecks.of({ isAsked, send });
+      return ClanMemberChecks.of({
+        isAsked,
+        send,
+        forgetOld: queries.forgetOld(),
+      });
     }),
   );
 }
