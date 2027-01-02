@@ -124,6 +124,38 @@ it.effect("a page saved while a claim is on its way isn't of who claims", () =>
   }).pipe(withPax),
 );
 
+it.effect("a claim isn't turned down while it gets the clan", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const decisions = yield* ClanDecisions;
+    yield* sql`delete from clan_reports where account_id = ${accountIdOf("Bob")}`;
+    yield* claim("Alice");
+    assert.isNull(yield* ownerOf());
+    const [claimed] = yield* sql<{ readonly createdAt: string }>`
+      select created_at::text from clan_claims
+    `;
+    yield* says("Bob", "Alice");
+    // Becoming the owner waits for this.
+    const holding = yield* sql`
+      select from accounts where id = ${accountIdOf("Alice")} for update
+    `.pipe(Effect.andThen(sleep(600)), sql.withTransaction, Effect.forkChild);
+    yield* sleep(100);
+    const claiming = yield* Effect.forkChild(claim("Alice"));
+    yield* sleep(200);
+    const denied = yield* Effect.exit(
+      decisions.deny({
+        accountId: accountIdOf("Alice"),
+        clanName: "The Pax",
+        createdAt: claimed?.createdAt ?? "",
+      }),
+    );
+    yield* Fiber.join(holding);
+    yield* Fiber.join(claiming);
+    assert.isTrue(Exit.isFailure(denied));
+    assert.strictEqual(yield* ownerOf(), "Alice");
+  }).pipe(Effect.provide(ClanDecisions.layer), withPax),
+);
+
 it.effect("clans that want each other's name don't wait for each other", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

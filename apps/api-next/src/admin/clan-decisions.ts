@@ -112,16 +112,20 @@ export class ClanDecisions extends Context.Service<
           ),
       );
 
-      const deny = Effect.fn("ClanDecisions.deny")(function* (
-        denial: ClanClaimDenial,
-      ) {
-        const denied = yield* queries.denyClaim(denial);
-        if (Option.isNone(denied)) {
-          return yield* notDone(
-            "This claim changed since you looked. Nothing was done.",
-          );
-        }
-      });
+      const deny = Effect.fn("ClanDecisions.deny")((denial: ClanClaimDenial) =>
+        transaction(
+          Effect.gen(function* () {
+            // Or it could be granted at the same time.
+            yield* claims.lock(denial.clanName, { ownerId: null });
+            const denied = yield* queries.denyClaim(denial);
+            if (Option.isNone(denied)) {
+              return yield* notDone(
+                "This claim changed since you looked. Nothing was done.",
+              );
+            }
+          }),
+        ),
+      );
 
       const takeBack = Effect.fn("ClanDecisions.takeBack")(
         ({ clanName, ownerId }: ClanTakeover) =>
