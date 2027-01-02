@@ -2,6 +2,7 @@ import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
 import { linkClass } from "@runeprofile/ui/button";
+import { KeepPlace } from "@runeprofile/ui/keep-place";
 
 import { AppRoute } from "../routes.ts";
 import { CompetitionLayout } from "./competition-layout.ts";
@@ -25,6 +26,7 @@ export const ManageLayout = <
   return CompetitionLayout(h, [
     h.div
       .class("flex flex-col gap-y-6")
+      .onMount(KeepPlace())
       .children(
         h.header
           .class("flex flex-wrap items-end justify-between gap-x-6 gap-y-3")

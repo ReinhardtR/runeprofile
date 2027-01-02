@@ -90,8 +90,6 @@ export const BossFields = <M>(
   const { picked, error, onPick } = options;
   return h.div.class("flex flex-col gap-3").children(
     BossField(h, {
-      // Empty again for the next one.
-      key: picked.join(),
       props: { label: "Add a boss", value: "", error },
       onEmit: ({ value }) =>
         value === "" || picked.includes(value)

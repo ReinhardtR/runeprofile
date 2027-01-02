@@ -5,6 +5,7 @@ import { Html } from "effect/ui/html";
 import { ClanCustomization } from "@runeprofile/contract/site/customize";
 import { ClanRole } from "@runeprofile/domain/clan";
 import { linkClass } from "@runeprofile/ui/button";
+import { KeepPlace } from "@runeprofile/ui/keep-place";
 import { Note } from "@runeprofile/ui/note";
 import { formatNumber, plural } from "@runeprofile/ui/numbers";
 import { TabLinks } from "@runeprofile/ui/tabs";
@@ -74,6 +75,7 @@ export const ManageClan = Html.component({
       .class(
         "mx-auto flex min-h-svh w-full max-w-[62.5rem] flex-col px-4 pt-5 pb-16 has-[[data-save-bar]]:max-lg:pb-32 md:px-6",
       )
+      .onMount(KeepPlace())
       .children(
         h.header
           .class("flex items-center justify-between gap-x-4")
