@@ -293,9 +293,9 @@ export const make = Effect.gen(function* () {
       execute: ({ accountId, clanId, givenBy }) =>
         // Separately, as the database allows one clan for an owner at any moment.
         sql.batch([
+          // Since when it was theirs stays: what we approved before isn't of them.
           sql`
-            update clans
-            set owner_id = null, claimed_at = null, given_by = null
+            update clans set owner_id = null, given_by = null
             where owner_id = ${accountId} and id <> ${clanId}
           `,
           sql`

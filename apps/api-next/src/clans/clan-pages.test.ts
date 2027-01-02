@@ -19,6 +19,7 @@ import {
 } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
 import { TestLayer, World, whileNewsIsDown } from "../testing/world.ts";
+import { ClanClaims } from "./clan-claims.ts";
 import { type ClanPageChanges, ClanPages } from "./clan-pages.ts";
 import { Clans } from "./clans.ts";
 
@@ -237,6 +238,24 @@ describe("a page after the clan got another owner", () => {
       yield* insertStaff("Owner", clan?.id ?? 0);
       const { waiting } = yield* savePage("Owner", change);
       assert.deepStrictEqual(waiting?.links, TWITCH);
+      assert.deepStrictEqual(yield* shownLinks, DISCORD);
+    }).pipe(withNewOwner),
+  );
+
+  it.effect("still waits for us once they have another clan", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const [clan] = yield* sql<{ readonly id: number }>`select id from clans`;
+      yield* insertMember("Helper");
+      yield* insertStaff("Helper", clan?.id ?? 0);
+      yield* changeRows("accounts", { clanName: "Other" }, "Deputy");
+      const claims = yield* ClanClaims;
+      const { clan: other } = yield* claims.lock("Other", { ownerId: null });
+      yield* claims.give(other, accountIdOf("Deputy"), "members");
+      const pages = yield* ClanPages;
+      yield* asRequest(
+        pages.save(accountIdOf("Helper"), { links: TWITCH, moves: false }),
+      );
       assert.deepStrictEqual(yield* shownLinks, DISCORD);
     }).pipe(withNewOwner),
   );
