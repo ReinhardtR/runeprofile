@@ -1,25 +1,46 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { createHash } from "node:crypto";
 
+import { insert } from "@runeprofile/database/testing";
+
+import { Players } from "../players/players.ts";
 import { listOf } from "../testing/clan-lists.ts";
-import { ban, change, insertKnown, insertPax, says } from "../testing/clans.ts";
+import {
+  ban,
+  change,
+  insertKnown,
+  insertPax,
+  ownerOf,
+  says,
+} from "../testing/clans.ts";
+import {
+  applyRoster,
+  insertCompetition,
+  insertCompetitor,
+  rankingOf,
+} from "../testing/competitions.ts";
 import {
   checkNow,
   ranked,
   turnChecksOn,
   whoHasATurn,
 } from "../testing/hiscore-checks.ts";
+import { asRequest } from "../testing/request.ts";
 import {
   accountIdOf,
   insertClan,
+  insertLook,
   insertMember,
   insertStaff,
 } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
-import { TestLayer, World, sync } from "../testing/world.ts";
+import { TestLayer, World, makeSlow, sync } from "../testing/world.ts";
+import { ClanClaims } from "./clan-claims.ts";
 import { ClanMemberChecks } from "./clan-member-checks.ts";
 import { ClanSyncs } from "./clan-syncs.ts";
+import { Clans } from "./clans.ts";
 
 const EVERYONE = ["Alice", "Bob", "Cat", "Dan", "Eve", "Fay"];
 const without = (...names: ReadonlyArray<string>) =>
@@ -30,6 +51,7 @@ const withClan = <A, E, R>(test: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     yield* insertPax;
     for (const name of EVERYONE) yield* syncedHoursAgo(name, 80);
+    yield* sayForLong;
     return yield* test;
   }).pipe(Effect.provide(TestLayer));
 
@@ -42,6 +64,23 @@ const syncedHoursAgo = Effect.fnUntraced(function* (
     update accounts set updated_at = now() - make_interval(hours => ${hours})
     where id = ${accountIdOf(name)}
   `;
+});
+
+/** Who says to be in a clan does so for two months already. */
+const sayForLong = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`
+    update clan_reports set first_reported_at = now() - interval '60 days'
+  `;
+});
+const insertMembers = Effect.fnUntraced(function* (
+  names: ReadonlyArray<string>,
+) {
+  for (const name of names) {
+    yield* insertKnown(name);
+    yield* says(name, "Alice");
+  }
+  yield* sayForLong;
 });
 
 const isAsked = (name: string) =>
@@ -118,6 +157,28 @@ describe("a clan that nobody manages", () => {
     }).pipe(withClan),
   );
 
+  it.effect("tells us when it loses more than half", () =>
+    Effect.gen(function* () {
+      const { news } = yield* World;
+      const quiet = Array.from({ length: 12 }, (_, n) => `Quiet ${n}x`);
+      yield* insertMembers(quiet);
+      for (const name of quiet) yield* syncedHoursAgo(name, 20 * 24);
+      for (const name of ["Alice", "Bob", "Cat"]) {
+        yield* wait(13);
+        yield* send(name, EVERYONE);
+      }
+      assert.isFalse(yield* isInClan("Quiet 0x"));
+      assert.lengthOf(news, 1);
+      assert.deepInclude(news[0], {
+        title: "Members say that most of their clan left",
+        fields: [
+          { name: "Clan", value: "The Pax" },
+          { name: "Removed", value: "12" },
+        ],
+      });
+    }).pipe(withClan),
+  );
+
   it.effect("keeps who another member still sees", () =>
     Effect.gen(function* () {
       yield* send("Alice", without("Fay"));
@@ -140,6 +201,37 @@ describe("a clan that nobody manages", () => {
       yield* wait(13);
       yield* send("Cat", without("Fay"));
       assert.isTrue(yield* isInClan("Fay"));
+    }).pipe(withClan),
+  );
+
+  it.effect("keeps who still sends lists themselves", () =>
+    Effect.gen(function* () {
+      yield* send("Alice", without("Fay"));
+      yield* send("Bob", without("Fay"));
+      yield* wait(24);
+      yield* send("Fay", EVERYONE);
+      yield* wait(1);
+      yield* send("Cat", without("Fay"));
+      assert.isTrue(yield* isInClan("Fay"));
+    }).pipe(withClan),
+  );
+
+  it.effect("keeps its page, as who pays for it isn't taken off", () =>
+    Effect.gen(function* () {
+      const links = { website: "https://example.com/" };
+      yield* insertLook("Fay", { links });
+      yield* insert("supporters", {
+        accountId: accountIdOf("Fay"),
+        hasFreeClanPerks: true,
+      });
+      for (const name of ["Alice", "Bob", "Cat"]) {
+        yield* send(name, without("Eve", "Fay"));
+        yield* wait(13);
+      }
+      assert.isFalse(yield* isInClan("Eve"));
+      assert.isTrue(yield* isInClan("Fay"));
+      const page = yield* Clans.use((clans) => clans.page("The Pax"));
+      assert.deepStrictEqual(page?.links, links);
     }).pipe(withClan),
   );
 
@@ -265,6 +357,22 @@ describe("who is asked for the list", () => {
     }).pipe(withClan),
   );
 
+  it.effect("counts once when they send many at the same time", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* makeSlow("clan_member_checks");
+      const used = yield* Effect.all(
+        Array.from({ length: 5 }, () => send("Alice", EVERYONE)),
+        { concurrency: "unbounded" },
+      );
+      assert.lengthOf(
+        used.filter((one) => one !== null),
+        1,
+      );
+      assert.lengthOf(yield* sql`select from clan_member_checks`, 1);
+    }).pipe(withClan),
+  );
+
   it.effect("is nobody that we can't know yet", () =>
     Effect.gen(function* () {
       yield* insertMember("Newbie");
@@ -282,12 +390,84 @@ describe("who is asked for the list", () => {
     }).pipe(withClan),
   );
 
+  it.effect("is nobody who is new in the clan", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const fakes = ["Mal 1", "Mal 2", "Mal 3"];
+      for (const name of fakes) yield* insertKnown(name);
+      for (const name of EVERYONE) yield* syncedHoursAgo(name, 8 * 24);
+      assert.isEmpty(yield* Effect.filter(fakes, isAsked), "never said it");
+      for (const name of fakes) yield* says(name, "Mal 1");
+      yield* sql`
+        update clan_reports set first_reported_at = greatest(
+          now() - interval '29 days', timestamp '2027-01-02 01:00'
+        )
+      `;
+      assert.isEmpty(yield* Effect.filter(fakes, isAsked), "since a while");
+      yield* sayForLong;
+      assert.deepStrictEqual(yield* Effect.filter(fakes, isAsked), fakes);
+    }).pipe(withClan),
+  );
+
   it.effect("is a few of a large clan", () =>
     Effect.gen(function* () {
       const names = Array.from({ length: 30 }, (_, index) => `${index} Extra`);
-      for (const name of names) yield* insertKnown(name);
+      yield* insertMembers(names);
       const asked = yield* Effect.filter([...EVERYONE, ...names], isAsked);
       assert.lengthOf(asked, 8);
+    }).pipe(withClan),
+  );
+
+  it.effect("isn't up to who makes up their own id", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const [day] = yield* sql<{ readonly today: string }>`
+        select current_date::text as today
+      `;
+      const firstIn = (id: string) =>
+        createHash("md5").update(`${id}${day?.today}`).digest("hex");
+      const picked = Array.from({ length: 20_000 }, (_, n) =>
+        `${n}`.padStart(28, "x"),
+      )
+        .toSorted((a, b) => (firstIn(a) < firstIn(b) ? -1 : 1))
+        .slice(0, 8);
+      for (const [n, id] of picked.entries()) {
+        yield* insertKnown(`Picked ${n}`, { id });
+        yield* insert("clan_reports", { accountId: id, clanName: "The Pax" });
+      }
+      const names = Array.from({ length: 30 }, (_, n) => `Extra ${n}x`);
+      yield* insertMembers(names);
+      assert.isNotEmpty(yield* Effect.filter([...EVERYONE, ...names], isAsked));
+    }).pipe(withClan),
+  );
+
+  it.effect("is nobody when the clan has a competition", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan();
+      yield* applyRoster(clanId, EVERYONE);
+      assert.isTrue(yield* isAsked("Alice"));
+      const id = yield* insertCompetition(clanId, { starts: -99, ends: -9 });
+      yield* insertCompetitor(id, "Fay", [[0], [500]]);
+      for (const name of ["Alice", "Bob", "Cat"]) {
+        assert.isNull(yield* send(name, without("Fay")));
+        yield* wait(13);
+      }
+      assert.deepStrictEqual(yield* rankingOf(id), ["1 Fay 500"]);
+    }).pipe(withClan),
+  );
+
+  it.effect("is nobody in a clan that has another name now", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan("Alice", "New Pax");
+      yield* change("Alice", { clanName: "New Pax" });
+      yield* insert("clan_name_changes", {
+        clanId,
+        oldName: "The Pax",
+        newName: "New Pax",
+      });
+      assert.isFalse(yield* isAsked("Bob"));
+      yield* insertClan();
+      assert.isTrue(yield* isAsked("Bob"));
     }).pipe(withClan),
   );
 
@@ -341,33 +521,129 @@ describe("a list of a member", () => {
     }).pipe(withClan),
   );
 
+  it.effect("leaves who it removed, also when its sender is gone", () =>
+    Effect.gen(function* () {
+      for (const name of ["Alice", "Bob", "Cat"]) {
+        yield* send(name, without("Fay"));
+        yield* wait(13);
+      }
+      assert.isFalse(yield* isInClan("Fay"));
+      yield* Players.use((players) =>
+        asRequest(players.remove(accountIdOf("Cat"))),
+      );
+      const sql = yield* SqlClient.SqlClient;
+      assert.deepStrictEqual(
+        yield* sql`
+          select account_id, removed->0->>'accountId' as removed
+          from clan_member_checks where removed is not null
+        `,
+        [{ accountId: null, removed: accountIdOf("Fay") }],
+      );
+    }).pipe(withClan),
+  );
+
   it.effect(
-    "is forgotten after a week, or a month when it removed someone",
+    "is forgotten after a week, and what it removed after a month",
     () =>
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
-        const senders = Effect.gen(function* () {
-          yield* ClanMemberChecks.use((checks) => checks.forgetOld);
-          const rows = yield* sql<{ readonly username: string }>`
-          select username
-          from clan_member_checks join accounts on accounts.id = account_id
-          order by username
-        `;
-          return rows.map(({ username }) => username);
-        });
-        yield* send("Alice", without("Fay"));
-        yield* wait(13);
-        yield* send("Bob", without("Fay"));
-        yield* wait(13);
-        yield* send("Cat", without("Fay"));
-        // Nobody is asked for a list from now on.
-        yield* insertStaff("Dan", yield* insertClan());
-        yield* wait(5 * 24);
-        assert.deepStrictEqual(yield* senders, ["Alice", "Bob", "Cat"]);
-        yield* wait(2 * 24);
-        assert.deepStrictEqual(yield* senders, ["Cat"]);
+        const forgetOld = ClanMemberChecks.use((checks) => checks.forgetOld);
+        const left = Effect.map(
+          sql<{ readonly accountId: string }>`
+          select account_id from clan_member_checks
+        `,
+          (rows) => rows.map(({ accountId }) => accountId),
+        );
+        for (const name of ["Alice", "Bob", "Cat"]) {
+          yield* wait(13);
+          yield* send(name, without("Fay"));
+        }
+        yield* forgetOld;
+        assert.lengthOf(yield* left, 3);
+        yield* wait(8 * 24);
+        yield* forgetOld;
+        assert.deepStrictEqual(yield* left, [accountIdOf("Cat")]);
         yield* wait(23 * 24);
-        assert.deepStrictEqual(yield* senders, []);
+        yield* forgetOld;
+        assert.isEmpty(yield* left);
       }).pipe(withClan),
+  );
+});
+
+describe("who made-up lists take off a clan", () => {
+  const FAKES = ["Mal 1", "Mal 2", "Mal 3", "Mal 4", "Mal 5", "Mal 6"];
+  const claim = (name: string) =>
+    ClanClaims.use((claims) => asRequest(claims.claim(accountIdOf(name))));
+  const voteOff = Effect.fnUntraced(function* (
+    name: string,
+    clanName = "The Pax",
+  ) {
+    yield* sayForLong;
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      insert into hiscore_checks (account_id, xp_known_at)
+      values (${accountIdOf(name)}, now())
+    `;
+    for (const by of FAKES.slice(0, 3)) {
+      yield* send(by, [...FAKES, ...without(name)], { clanName });
+      yield* wait(13);
+    }
+    assert.deepStrictEqual(yield* clanOf(name), NO_CLAN);
+  });
+
+  it.effect("still is in the way of who claims it", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`delete from clan_reports`;
+      // So that only the others are asked.
+      for (const name of EVERYONE) yield* syncedHoursAgo(name, 8 * 24);
+      for (const name of FAKES) {
+        yield* insertKnown(name);
+        yield* says(name, "Mal 1");
+      }
+      yield* change("Mal 1", { clanRank: 126 });
+      yield* claim("Mal 1");
+      yield* voteOff("Alice");
+      yield* claim("Mal 1");
+      assert.isNull(yield* ownerOf());
+      yield* sql`update clan_claims set created_at = now() - interval '31 days'`;
+      const giveUndisputed = ClanClaims.use((claims) => claims.giveUndisputed);
+      yield* giveUndisputed;
+      assert.isNull(yield* ownerOf());
+
+      // Until her own game says that she left.
+      yield* syncedHoursAgo("Alice", 0);
+      yield* giveUndisputed;
+      assert.strictEqual(yield* ownerOf(), "Mal 1");
+    }).pipe(withClan),
+  );
+
+  it.effect("still is in the way of another clan that wants the name", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const joinedOn = "2024-03-09";
+      for (const clanName of ["Mals", "The Pax"]) {
+        for (const name of FAKES) {
+          if (clanName === "Mals") yield* insertKnown(name, { clanName });
+          yield* says(name, "Mal 1", { clanName, joinedOn });
+        }
+      }
+      yield* insertClan("Mal 1", "Mals");
+      yield* insertLook("Zed", { sponsorId: null });
+      yield* sql`delete from clan_reports where owner_name <> 'Mal 1'`;
+      for (const name of without("Fay"))
+        yield* change(name, { clanName: null });
+      for (const name of FAKES) yield* change(name, { clanName: "The Pax" });
+      yield* change("Mal 1", { clanRank: 126 });
+      yield* claim("Mal 1");
+      assert.isNull(yield* ownerOf());
+
+      yield* voteOff("Fay");
+      yield* claim("Mal 1");
+      assert.isNull(yield* ownerOf());
+      yield* syncedHoursAgo("Fay", 0);
+      yield* claim("Mal 1");
+      assert.strictEqual(yield* ownerOf(), "Mal 1");
+    }).pipe(withClan),
   );
 });

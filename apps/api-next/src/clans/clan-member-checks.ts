@@ -17,10 +17,14 @@ import { nameKey } from "@runeprofile/domain/clan-roster";
 import { isOnRoster, isValidRoster } from "@runeprofile/domain/clan-sync";
 
 import { HiscoreChecks } from "../hiscores/hiscore-checks.ts";
+import { OwnerNews } from "../owner-news/owner-news.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import * as ClanMemberChecksSql from "./clan-member-checks-sql.ts";
 import * as ClanSyncsSql from "./clan-syncs-sql.ts";
+
+/** Of a clan that loses more than half, we want to hear. */
+const MANY = 10;
 
 const millisOf = (timestamp: string) =>
   Timestamp.toEpochMicros(Timestamp.Timestamp.make(timestamp)) / 1000;
@@ -56,6 +60,7 @@ export class ClanMemberChecks extends Context.Service<
       const clanSyncs = yield* ClanSyncsSql.make;
       const players = yield* Players;
       const hiscoreChecks = yield* HiscoreChecks;
+      const ownerNews = yield* OwnerNews;
 
       const isAsked = Effect.fn("ClanMemberChecks.isAsked")((id: AccountId) =>
         Effect.map(queries.findAsked(id), Option.isSome),
@@ -92,14 +97,18 @@ export class ClanMemberChecks extends Context.Service<
           missing: missing.map(({ accountId }) => accountId),
         });
         if (missing.length === 0) {
-          return { missing: 0, removed: 0, unproven: [] };
+          return { missing: 0, removed: 0, unproven: [], emptied: null };
         }
         const unproven = missing.flatMap(({ accountId, needsProofOfName }) =>
           needsProofOfName ? [accountId] : [],
         );
 
         const checks = (yield* queries.findChecks(clan.clanName)).map(
-          (one) => ({ ...one, takenAt: millisOf(one.takenAt) }),
+          ({ accountId, takenAt, missing }) => ({
+            accountId,
+            takenAt: millisOf(takenAt),
+            missing: new Set(missing),
+          }),
         );
         const seenAt = new Map(
           (yield* queries.findNames(unproven)).map(
@@ -119,7 +128,12 @@ export class ClanMemberChecks extends Context.Service<
           },
         );
         if (leavers.length === 0) {
-          return { missing: missing.length, removed: 0, unproven };
+          return {
+            missing: missing.length,
+            removed: 0,
+            unproven,
+            emptied: null,
+          };
         }
         yield* clanSyncs.lockPlayers(leavers.map(({ accountId }) => accountId));
         const gone = new Set(
@@ -130,7 +144,15 @@ export class ClanMemberChecks extends Context.Service<
           takenAt: clan.takenAt,
           removed: leavers.filter(({ accountId }) => gone.has(accountId)),
         });
-        return { missing: missing.length, removed: gone.size, unproven };
+        return {
+          missing: missing.length,
+          removed: gone.size,
+          unproven,
+          emptied:
+            gone.size >= MANY && gone.size > profiles.length / 2
+              ? clan.clanName
+              : null,
+        };
       });
 
       const send = Effect.fn("ClanMemberChecks.send")(function* (
@@ -140,7 +162,10 @@ export class ClanMemberChecks extends Context.Service<
         yield* players.get(id);
         const checked = yield* transaction(check(id, list));
         if (!checked) return null;
-        const { unproven, ...counts } = checked;
+        const { unproven, emptied, ...counts } = checked;
+        if (emptied !== null) {
+          yield* ownerNews.clanEmptied(emptied, counts.removed);
+        }
         yield* hiscoreChecks.requestNames(unproven);
         return counts;
       });

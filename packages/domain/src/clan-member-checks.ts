@@ -14,7 +14,7 @@ export interface MemberCheck {
   /** In milliseconds, like every time here. */
   readonly takenAt: number;
   /** Who says to be in the clan, and wasn't on the list. */
-  readonly missing: ReadonlyArray<AccountId>;
+  readonly missing: ReadonlySet<AccountId>;
 }
 
 export const NEEDED_MEMBERS = 3;
@@ -96,8 +96,7 @@ export const agreeSince = (
   player: { readonly accountId: AccountId; readonly syncedAt: number },
   checks: ReadonlyArray<MemberCheck>,
 ) => {
-  const isMissing = ({ missing }: MemberCheck) =>
-    missing.includes(player.accountId);
+  const isMissing = ({ missing }: MemberCheck) => missing.has(player.accountId);
   const lastSeen = Math.max(
     player.syncedAt,
     ...checks

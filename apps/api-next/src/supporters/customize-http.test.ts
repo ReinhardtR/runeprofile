@@ -15,7 +15,7 @@ import {
   newBrowser,
 } from "../testing/browser.ts";
 import { listOf } from "../testing/clan-lists.ts";
-import { insertKnown } from "../testing/clans.ts";
+import { insertKnown, says } from "../testing/clans.ts";
 import { png } from "../testing/images.ts";
 import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 
@@ -610,9 +610,16 @@ describe("running a clan", () => {
 
     it.live("asks members for one when nobody runs the clan", () =>
       Effect.gen(function* () {
-        for (const name of ["Cat", "Dan", "Eve"]) yield* insertKnown(name);
         const sql = yield* SqlClient.SqlClient;
-        yield* sql`update accounts set updated_at = now()`;
+        yield* sql`update accounts set updated_at = now() - interval '9 days'`;
+        for (const name of ["Cat", "Dan", "Eve"]) {
+          yield* insertKnown(name);
+          yield* says(name, "Alice");
+        }
+        yield* sql`
+          update clan_reports set first_reported_at = timestamp '2026-12-28'
+        `;
+
         const plugin = yield* newBrowser;
         const id = accountIdOf("Cat");
         const isAsked = Effect.map(

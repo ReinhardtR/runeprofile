@@ -123,15 +123,24 @@ export default Effect.gen(function* () {
   // game. What it removed is kept, to put it back by hand.
   yield* sql`
     CREATE TABLE clan_member_checks (
-      account_id text NOT NULL REFERENCES accounts(id) ON DELETE cascade,
+      id integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+      account_id text REFERENCES accounts(id) ON DELETE set null,
       clan_name text NOT NULL,
       missing text[] NOT NULL,
       removed jsonb,
-      taken_at timestamp NOT NULL,
-      PRIMARY KEY (account_id, taken_at)
+      taken_at timestamp NOT NULL
     )
   `;
+  yield* sql`CREATE UNIQUE INDEX clan_member_checks_account_id_day_unique_index ON clan_member_checks USING btree (account_id, (taken_at::date))`;
   yield* sql`CREATE INDEX clan_member_checks_lower_clan_name_index ON clan_member_checks USING btree (lower(clan_name))`;
+  // Who is asked. Without it, anyone could make profiles with ids that are asked
+  // on the days that they want.
+  yield* sql`
+    CREATE TABLE clan_member_check_seed (
+      seed uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL
+    )
+  `;
+  yield* sql`INSERT INTO clan_member_check_seed DEFAULT VALUES`;
 
   // For who owns a clan: what everyone in it says.
   yield* sql`CREATE INDEX clan_reports_lower_clan_name_index ON clan_reports USING btree (lower(clan_name))`;

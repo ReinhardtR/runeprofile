@@ -17,7 +17,7 @@ const DAVE = { accountId: idOf("dave"), syncedAt: 0 };
 const check = (by: string, hour: number, isThere = false): MemberCheck => ({
   accountId: idOf(by),
   takenAt: hour * HOUR,
-  missing: isThere ? [] : [DAVE.accountId],
+  missing: new Set(isThere ? [] : [DAVE.accountId]),
 });
 const hasLeft = (...args: Parameters<typeof agreeSince>) =>
   agreeSince(...args) !== null;
@@ -31,6 +31,7 @@ const Checks = Schema.Array(
   }),
 );
 /** Nobody can send a list without themselves. */
+const isOther = (by: string) => by !== "dave";
 const checksOf = (all: typeof Checks.Type) =>
   all.map(({ by, hour, isThere }) => check(by, hour, isThere || by === "dave"));
 
@@ -65,16 +66,24 @@ describe("whether someone left the clan", () => {
     assert.isFalse(hasLeft({ ...DAVE, syncedAt: 2 * HOUR }, agree));
   });
 
+  it("starts over when their own game still has a list", () => {
+    assert.isFalse(hasLeft(DAVE, [...agree, check("dave", 2, true)]));
+    assert.isTrue(hasLeft(DAVE, [...agree, check("dave", 0.5, true)]));
+  });
+
   it.prop(
     "takes three others, and nobody who saw them last",
     [Checks],
     ([all]) => {
       if (!hasLeft(DAVE, checksOf(all))) return;
-      const valid = all.filter(({ by, hour }) => by !== "dave" && hour > 0);
+      const valid = all.filter(({ hour }) => hour > 0);
       const last = Math.max(...valid.map(({ hour }) => hour));
-      assert.isAtLeast(new Set(valid.map(({ by }) => by)).size, 3);
+      const others = new Set(valid.map(({ by }) => by).filter(isOther));
+      assert.isAtLeast(others.size, 3);
       assert.isTrue(
-        valid.every(({ hour, isThere }) => hour !== last || !isThere),
+        valid.every(
+          ({ by, hour, isThere }) => hour !== last || (isOther(by) && !isThere),
+        ),
       );
     },
   );

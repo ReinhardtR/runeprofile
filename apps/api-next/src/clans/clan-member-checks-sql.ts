@@ -22,15 +22,29 @@ const Asked = Schema.Struct({
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  /** Too new to believe: anyone can make profiles that say they are members. */
+  /**
+   * Others are too new to believe: anyone can make a profile that says to be in
+   * a clan. We know this since December 2026, and nobody knew of these checks
+   * before the second day of 2027.
+   */
   const isKnown = sql`(
-    accounts.created_at < now() - interval '30 days' and ${isNotBanned(sql)}
+    accounts.created_at < now() - interval '30 days'
+    and ${isNotBanned(sql)}
+    and exists (
+      select from clan_reports
+      where clan_reports.account_id = accounts.id
+        and lower(clan_reports.clan_name) = lower(accounts.clan_name)
+        and first_reported_at < greatest(
+          now() - interval '30 days', timestamp '2027-01-02'
+        )
+    )
   )`;
 
   /**
    * The clan of a player whose turn it is today. None when it has an owner or
-   * staff who play, too few members to agree, or when we blocked it. Others get
-   * a turn each day, so that someone with a few profiles can't be all of them.
+   * staff who play, too few members to agree, or when we blocked it. Nor when it
+   * had a competition, where who isn't in the clan can be hidden. Others get a
+   * turn each day, so that someone with a few profiles can't be all of them.
    */
   const findAsked = flow(
     SqlSchema.findOneOption({
@@ -48,7 +62,10 @@ export const make = Effect.gen(function* () {
             where lower(accounts.clan_name) = lower(me.clan_name)
               and accounts.updated_at > now() - interval '7 days'
               and ${isKnown}
-            order by md5(accounts.id || current_date)
+            order by md5(
+              accounts.id || current_date
+                || (select seed from clan_member_check_seed)
+            )
             limit ${ASKED_A_DAY}
           ) as ids
         ) as asked
@@ -62,6 +79,7 @@ export const make = Effect.gen(function* () {
             select from clans
             where ${isCalled(sql, sql`me.clan_name`)} and (
               blocked_at is not null
+              or exists (select from competitions where clan_id = clans.id)
               or exists (
                 select from accounts
                 left join clan_staff
@@ -74,6 +92,16 @@ export const make = Effect.gen(function* () {
                   )
                   and ${isNotBanned(sql)}
               )
+            )
+          )
+          -- Those who still have the old name of a clan only didn't sync yet.
+          and (
+            exists (
+              select from clans where ${isCalled(sql, sql`me.clan_name`)}
+            )
+            or not exists (
+              select from clan_name_changes
+              where lower(old_name) = lower(me.clan_name)
             )
           )
           and me.id = any(ids) and cardinality(ids) >= ${NEEDED_MEMBERS}
@@ -148,7 +176,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Not who synced meanwhile. This is no sync either, so `updated_at` stays. */
+  /**
+   * Not who synced meanwhile, nor who pays for the page of the clan, which would
+   * be gone too. This is no sync, so `updated_at` stays.
+   */
   const removeMembers = flow(
     SqlSchema.findAll({
       Request: Schema.fromJsonString(Schema.Array(ClanChange)),
@@ -160,6 +191,11 @@ export const make = Effect.gen(function* () {
           as change ("accountId" text, "syncedAt" timestamp)
         where accounts.id = change."accountId"
           and updated_at = change."syncedAt"
+          and not exists (
+            select from clan_sponsors join clans on clans.id = clan_id
+            where sponsor_id = accounts.id
+              and ${isCalled(sql, sql`accounts.clan_name`)}
+          )
         returning accounts.id
       `,
     }),
