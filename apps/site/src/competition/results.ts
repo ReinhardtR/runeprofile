@@ -24,6 +24,7 @@ export const Results = <M, const C extends View.Children<M>>(
   ranking: C,
 ) => {
   const { status, unknown, total, clanName } = competition;
+  const isOver = status === "provisional" || status === "final";
   return h.div
     .key("results")
     .class("flex flex-col gap-y-5")
@@ -44,7 +45,7 @@ export const Results = <M, const C extends View.Children<M>>(
             .key("nobody")
             .class(boxClass)
             .children(
-              Nothing(h, "Nobody takes part", {
+              Nothing(h, isOver ? "Nobody took part" : "Nobody takes part", {
                 icon: UsersIcon,
                 hint: `We know of nobody who was in ${clanName} then.`,
               }),

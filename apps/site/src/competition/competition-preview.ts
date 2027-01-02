@@ -159,7 +159,9 @@ export const CompetitionPreview = Html.component({
                           .class(
                             "w-3 shrink-0 font-semibold text-mark tabular-nums",
                           )
-                          .children(`${player.rank}`),
+                          .children(
+                            player.rank === null ? "–" : `${player.rank}`,
+                          ),
                       h.div.class("flex min-w-0 flex-1").children(
                         CompetitorName(h, player, {
                           in: "preview",

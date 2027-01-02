@@ -1,34 +1,57 @@
 import type { Html } from "effect/ui/html";
 
 import { GameIcon } from "@runeprofile/ui/game-icon";
+import { Tips } from "@runeprofile/ui/tips";
 
 import { metricIcon, shownMetrics } from "./metrics.ts";
 
-const MOST_NAMES = 3;
+const MOST_NAMES = 5;
 
-/** Everything that counts. Only icons when it's a lot. */
+const Icon = <M>(h: Html.H<M>, name: string) =>
+  GameIcon(h, { src: metricIcon(name), alt: "", size: 20, class: "shrink-0" });
+
+const Names = <M>(h: Html.H<M>, names: ReadonlyArray<string>) =>
+  names.map((name) =>
+    h.li
+      .key(name)
+      .class("flex items-center gap-x-1.5")
+      .children(Icon(h, name), name),
+  );
+
+/** Everything that counts. When it's a lot only icons, with the names in a tip. */
 export const MetricList = <M>(h: Html.H<M>, metrics: ReadonlyArray<string>) => {
   const shown = shownMetrics(metrics);
-  const hasNames = shown.length <= MOST_NAMES;
-  return h.ul
-    .attr("aria-label", "What counts")
-    .class("flex flex-wrap gap-y-1.5", hasNames ? "gap-x-4" : "gap-x-2")
-    .children(
-      shown.map((name) =>
-        h.li
-          .key(name)
-          .attr("title", hasNames ? undefined : name)
-          .class("flex items-center gap-x-1.5")
+  if (shown.length <= MOST_NAMES) {
+    return h.ul
+      .attr("aria-label", "What counts")
+      .class("flex flex-wrap gap-x-4 gap-y-1.5")
+      .children(Names(h, shown));
+  }
+  return Tips(h, {
+    props: { delay: 150, closeOnClick: false },
+    view: (tips) =>
+      h.div.class("flex").children(
+        tips
+          .trigger(h.button.id(h.id("metrics", "names")))
+          .attrs({
+            type: "button",
+            "aria-label": `What counts: ${shown.join(", ")}`,
+          })
+          .class("flex cursor-default! flex-wrap gap-x-2 gap-y-1.5")
+          .children(shown.map((name) => Icon(h, name))),
+        tips
+          .positioner(h.div)
           .children(
-            GameIcon(h, {
-              src: metricIcon(name),
-              alt: hasNames ? "" : name,
-              size: 20,
-            }),
-            hasNames && name,
+            tips
+              .popup(h.div.class("max-w-[calc(100vw-2rem)]"))
+              .children(
+                h.ul
+                  .class("grid grid-cols-2 gap-x-5 gap-y-1")
+                  .children(Names(h, shown)),
+              ),
           ),
       ),
-    );
+  });
 };
 
 /** In a row of a list: the first few, and how many more. */

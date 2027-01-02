@@ -68,11 +68,12 @@ const Info = (h: H, competition: CompetitionPage, now: number | null) => {
     );
 };
 
-const FIRST: Record<CompetitionStatus, string> = {
-  planned: "In the lead",
-  running: "In the lead",
-  provisional: "First so far",
-  final: "Winner",
+/** Alone, and with who has the same. */
+const FIRST: Record<CompetitionStatus, readonly [string, string]> = {
+  planned: ["In the lead", "Shares the lead"],
+  running: ["In the lead", "Shares the lead"],
+  provisional: ["First so far", "Shares first place so far"],
+  final: ["Winner", "One of the winners"],
 };
 
 const Cell = (
@@ -171,15 +172,22 @@ export const CompetitionHero = Html.component({
     if (!current) {
       return h.section.class("rounded-box border bg-card p-6").children(
         Info(h, competition, now),
-        h.p
-          .key("nobody")
-          .class("mt-4 text-muted-foreground")
-          .children(
-            isOver ? "Nobody gained anything." : "Nobody gained anything yet.",
-          ),
+        // Below it says so when nobody takes part.
+        competition.total > 0 &&
+          h.p
+            .key("nobody")
+            .class("mt-4 text-muted-foreground")
+            .children(
+              isOver
+                ? "Nobody gained anything."
+                : "Nobody gained anything yet.",
+            ),
       );
     }
     const { username, profile, rank, gained } = current;
+    const isShared = leaders.some(
+      (other) => other !== current && other.rank === 1,
+    );
     return h.section.class(stageClass).children(
       StageLight(h),
       h.div
@@ -217,7 +225,11 @@ export const CompetitionHero = Html.component({
           .children(
             h.p
               .class("text-xs font-semibold text-muted-foreground")
-              .children(rank === 1 ? FIRST[status] : ordinal(rank ?? 1)),
+              .children(
+                rank === 1
+                  ? FIRST[status][isShared ? 1 : 0]
+                  : ordinal(rank ?? 1),
+              ),
             h.div.class("mt-1 flex").children(
               CompetitorName(h, current, {
                 in: "stage",
