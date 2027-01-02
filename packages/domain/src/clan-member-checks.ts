@@ -51,7 +51,8 @@ export const missingOn = (
 
 /**
  * Whether members agree that someone left: different ones, for a day, and nobody
- * saw them in the clan since. Anyone can make up a list, so one is never enough.
+ * saw them in the clan since, nor did they send a list themselves. Anyone can
+ * make up a list, so one is never enough.
  */
 export const hasLeft = (
   player: { readonly accountId: AccountId; readonly syncedAt: number },
@@ -59,16 +60,13 @@ export const hasLeft = (
 ) => {
   const isMissing = ({ missing }: MemberCheck) =>
     missing.includes(player.accountId);
-  const others = checks.filter(
-    ({ accountId, takenAt }) =>
-      accountId !== player.accountId && takenAt > player.syncedAt,
-  );
   const lastSeen = Math.max(
-    ...others
+    player.syncedAt,
+    ...checks
       .filter((check) => !isMissing(check))
       .map(({ takenAt }) => takenAt),
   );
-  const since = others.filter(({ takenAt }) => takenAt > lastSeen);
+  const since = checks.filter(({ takenAt }) => takenAt > lastSeen);
   const times = since.map(({ takenAt }) => takenAt);
   return (
     new Set(since.map(({ accountId }) => accountId)).size >= NEEDED_MEMBERS &&

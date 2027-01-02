@@ -23,8 +23,9 @@ const Checks = Schema.Array(
     isThere: Schema.Boolean,
   }),
 );
+/** Nobody can send a list without themselves. */
 const checksOf = (all: typeof Checks.Type) =>
-  all.map(({ by, hour, isThere }) => check(by, hour, isThere));
+  all.map(({ by, hour, isThere }) => check(by, hour, isThere || by === "dave"));
 
 describe("whether someone left the clan", () => {
   it("is so when three members agree for a day", () => {
@@ -49,6 +50,7 @@ describe("whether someone left the clan", () => {
     assert.isFalse(hasLeft(DAVE, [...agree, check("eve", 26, true)]));
     assert.isFalse(hasLeft(DAVE, [...agree, check("eve", 2, true)]));
     assert.isTrue(hasLeft(DAVE, [...agree, check("eve", 0.5, true)]));
+    assert.isFalse(hasLeft(DAVE, [...agree, check("dave", 2, true)]));
   });
 
   it("starts over when they synced", () => {
