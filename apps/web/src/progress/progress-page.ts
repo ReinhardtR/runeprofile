@@ -188,7 +188,7 @@ const PlayerHeader = (h: H, data: ProgressData, progress: Progress) => {
             username,
             perks,
             badgeSize: 18,
-            class: "truncate",
+            class: "-my-0.5 truncate py-0.5",
           }),
         ),
       h.p

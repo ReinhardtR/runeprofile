@@ -194,14 +194,17 @@ html:has(.holds-page[data-open]) {
     U+FE10-FEFE, U+FF00-FFFC, U+FFFE-10FFFF;
 }
 
+/* Its capitals sit above the middle of a line. The ascent puts them on it. */
 @font-face {
   font-family: "RuneScape";
   src: url("./fonts/runescape.woff2") format("woff2");
   font-weight: normal;
+  ascent-override: 102.5%;
 }
 
 @font-face {
   font-family: "RuneScape";
   src: url("./fonts/runescape-bold.woff2") format("woff2");
   font-weight: bold;
+  ascent-override: 102.5%;
 }
