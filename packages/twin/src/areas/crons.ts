@@ -269,8 +269,14 @@ const opened = Effect.gen(function* () {
  */
 const planOnly = Effect.gen(function* () {
   const twin = yield* Twin;
+  // Each side has its own way to know which clans someone pays for.
   yield* twin.arrange(
-    (sql) => sql`update supporters set patreon_user_id = null`,
+    (sql) => sql`
+      update supporters set
+        patreon_user_id = null,
+        has_free_clan_perks = has_free_clan_perks
+          or (patreon_tier = 'clan' and has_patreon_clan_page)
+    `,
   );
   yield* twin.arrange(
     (sql) => sql`update accounts set pending_username = null`,
