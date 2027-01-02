@@ -147,6 +147,7 @@ it.effect("an owner with an approved page has their clan already", () =>
 
 const shows: Supporter = {
   id: "shows",
+  rank: 126,
   page: { status: "approved" },
   support: FREE,
 };
@@ -188,6 +189,33 @@ it.effect.each<readonly [string, ReadonlyArray<Supporter>]>([
       {
         id: "b",
         page: { status: "replaced", updatedAt: at(5) },
+        support: FREE,
+      },
+    ],
+  ],
+  [
+    "one that hides as its maker isn't the owner anymore",
+    [
+      { ...shows, page: { status: "pending" } },
+      {
+        id: "b",
+        page: { status: "approved", updatedAt: at(5) },
+        support: FREE,
+      },
+    ],
+  ],
+  [
+    "one that hides, but one of who we let change it",
+    [
+      {
+        ...shows,
+        rank: 1,
+        page: { status: "pending" },
+        support: { ...FREE, isClanEditor: true },
+      },
+      {
+        id: "b",
+        page: { status: "approved", updatedAt: at(5) },
         support: FREE,
       },
     ],

@@ -195,6 +195,7 @@ export default Effect.gen(function* () {
         clan_pages.status <> 'blocked' desc,
         coalesce(
           lower(accounts.clan_name) = lower(clans.name)
+            and (clan_rank = 126 or is_clan_editor)
             and not exists (
               select from bans where bans.account_id = accounts.id
             )
