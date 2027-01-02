@@ -12,8 +12,8 @@ import { type Figure, createStage } from "./stage.ts";
 export type Framing = "card" | "wide";
 
 const VIEWS = {
-  card: { fov: 75, distance: 5 },
-  // Far away and zoomed in, so what is off to the side doesn't look stretched.
+  // Far away and zoomed in, so nothing looks stretched.
+  card: { fov: 31, distance: 13.83 },
   wide: { fov: 31, distance: 14.4 },
 };
 const GROUND = -3;
@@ -29,7 +29,7 @@ const placePet = (
   width: number,
   playerX: number,
 ): Vector3Tuple => {
-  if (framing === "card") return [2.5, -3.3, -3];
+  if (framing === "card") return [2, -3.3, -3];
   // Clear of the circle, or else as far as it fits and a step forward, so the
   // player doesn't hide it.
   const x = Math.min(3.5, width / 2 - playerX - 1);

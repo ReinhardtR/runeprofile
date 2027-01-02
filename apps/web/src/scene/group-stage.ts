@@ -8,7 +8,8 @@ const ONE = 3.8;
 
 export const groupView = (members: number) => ({
   fov: 75,
-  distance: 5,
+  // Far enough for what they hold up, which is closer to a camera from above.
+  distance: 5.35,
   minWidth: (members - 1) * SPACE + ONE,
 });
 

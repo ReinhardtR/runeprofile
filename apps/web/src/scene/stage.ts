@@ -2,6 +2,7 @@ import {
   CircleGeometry,
   Euler,
   Group,
+  MathUtils,
   NoToneMapping,
   type Object3D,
   PerspectiveCamera,
@@ -17,6 +18,8 @@ import { drawShadow } from "./drawings.ts";
 
 const MODEL_ROTATION = new Euler(-1.55, 0, 0.1);
 const MODEL_SCALE = 0.028;
+/** From above, as in the pictures of players. */
+const CAMERA_POLAR_ANGLE = MathUtils.degToRad(90 - 8);
 
 /** Phones report 3, for nine times the pixels and no visible difference. */
 const MAX_PIXEL_RATIO = 2;
@@ -71,7 +74,11 @@ export const createStage = (
   const renderer = createRenderer(canvas);
   const scene = new Scene();
   const camera = new PerspectiveCamera(view.fov, 1, 0.1, 1000);
-  camera.position.z = view.distance;
+  const moveTo = (distance: number) => {
+    camera.position.setFromSphericalCoords(distance, CAMERA_POLAR_ANGLE, 0);
+    camera.lookAt(0, 0, 0);
+  };
+  moveTo(view.distance);
 
   const animator = new ModelAnimator();
   const shadow = createDecal(new CircleGeometry(1, 32), drawShadow());
@@ -133,12 +140,12 @@ export const createStage = (
     },
     /** How much of the ground fits, in the units of the scene. */
     get width() {
-      return spread(view, camera.aspect) * camera.position.z;
+      return spread(view, camera.aspect) * camera.position.length();
     },
     resize(width: number, height: number) {
       if (!width || !height) return;
       camera.aspect = width / height;
-      camera.position.z = distanceFor(view, camera.aspect);
+      moveTo(distanceFor(view, camera.aspect));
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
       draw();
