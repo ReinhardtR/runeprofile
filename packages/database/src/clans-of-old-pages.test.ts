@@ -256,6 +256,36 @@ it.effect("a page that was replaced doesn't come back", () =>
   }),
 );
 
+it.effect("a page that was turned down only counts for who can change it", () =>
+  Effect.gen(function* () {
+    const blocked = { status: "blocked" };
+    const { looks } = yield* migrated([
+      {
+        id: "owner",
+        clan: "A",
+        rank: 126,
+        page: { ...blocked, clanName: "A" },
+      },
+      {
+        id: "editor",
+        clan: "B",
+        page: { ...blocked, clanName: "B" },
+        support: { isClanEditor: true },
+      },
+      // These clans have another owner, or will.
+      { id: "member", clan: "C", page: { ...blocked, clanName: "C" } },
+      { id: "left", clan: "E", rank: 126, page: { ...blocked, clanName: "D" } },
+    ]);
+    assert.deepStrictEqual(
+      looks.map(({ clan, status }) => [clan, status]),
+      [
+        ["a", "blocked"],
+        ["b", "blocked"],
+      ],
+    );
+  }),
+);
+
 it.effect("an editor without a clan doesn't make one without a name", () =>
   Effect.gen(function* () {
     const { clans, staff } = yield* migrated([

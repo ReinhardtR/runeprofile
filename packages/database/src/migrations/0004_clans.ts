@@ -176,7 +176,8 @@ export default Effect.gen(function* () {
     where is_clan_editor and owner_id is distinct from accounts.id
   `;
   // One page for each clan: first one that shows or would once approved. One that
-  // was turned down only when there is no other, as that was about who made it.
+  // was turned down only when there is no other, and its maker can change the page
+  // of the clan, as that was about them.
   yield* sql`
     with best_pages as (
       select distinct on (clans.id)
@@ -189,7 +190,10 @@ export default Effect.gen(function* () {
       join clans on lower(clans.name) = lower(clan_pages.clan_name)
       join accounts on accounts.id = clan_pages.account_id
       left join supporters on supporters.account_id = clan_pages.account_id
-      where clan_pages.status <> 'replaced'
+      where clan_pages.status not in ('replaced', 'blocked')
+        or clan_pages.status = 'blocked'
+          and lower(accounts.clan_name) = lower(clans.name)
+          and (clan_rank = 126 or is_clan_editor)
       order by
         clans.id,
         clan_pages.status <> 'blocked' desc,
