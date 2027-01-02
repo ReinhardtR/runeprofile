@@ -163,6 +163,13 @@ layer(siteWith({ [`GET ${LIST}`]: own }, unsent))(
         yield* play.click(button("Create"));
         yield* play.expect(Locator.text("Give it a title.")).toExist();
         yield* play.expect(Locator.text("Pick at least one skill.")).toExist();
+        yield* play
+          .expect(
+            Locator.text(
+              "Not saved yet. Pick at least one skill. Give it a title.",
+            ),
+          )
+          .toExist();
         assert.lengthOf(unsent, 0);
       }),
     );
@@ -287,7 +294,33 @@ layer(
       const [[path, body] = []] = renamed;
       assert.strictEqual(path, `POST ${ONE}`);
       assert.deepInclude(body, { title: "Another race" });
-      yield* play.expect(button("Saved")).toBeDisabled();
+      yield* play
+        .expect(button("Saved"))
+        .toHaveAttribute("aria-disabled", "true");
+      yield* play.click(button("Saved"));
+      assert.lengthOf(renamed, 1);
+    }),
+  );
+});
+
+const started = ownOne.competition.players.map((player) => ({
+  ...player,
+  rank: null,
+  gained: 0,
+}));
+layer(
+  siteWith({
+    [`GET ${ONE}`]: {
+      ...ownOne,
+      competition: { ...ownOne.competition, players: started },
+    },
+  }),
+)("a competition that just started", (it) => {
+  it.effect("has no places yet", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ManageCompetitionPage, props);
+      yield* play.expect(Locator.text("What your clan will see")).toExist();
+      yield* play.expect(Locator.text("null")).toBeAbsent();
     }),
   );
 });

@@ -50,7 +50,7 @@ describe("a new competition", () => {
     const past = { ...fresh, startsNow: false, startsAt: inHours(-1) };
     assert.strictEqual(read(past).errors.start, "The start is in the past.");
     assert.isUndefined(read(past).errors.end);
-    const short = read({ ...fresh, endsAt: inHours(0) });
+    const short = read({ ...fresh, endsAt: inHours(0.5) });
     assert.isUndefined(short.errors.start);
     assert.strictEqual(short.errors.end, "It has to take at least 1 hour.");
   });

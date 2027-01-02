@@ -55,7 +55,7 @@ const Actions = (h: H, { id, title }: CompetitionPage) =>
     h.a
       .attr("href", AppRoute.Competition.href({ params: { id: `${id}` } }))
       .class(buttonClass())
-      .children("Page to share"),
+      .children("See the page"),
     h.button
       .attrs({ type: "button", "aria-label": `Delete ${title}` })
       .class(buttonClass({ variant: "quietDanger" }))

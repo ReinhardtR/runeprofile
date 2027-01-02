@@ -107,7 +107,7 @@ const Times = (
       !hasStarted &&
         h.div
           .key("start")
-          .class("flex flex-col gap-2")
+          .class("flex flex-col gap-5")
           .children(
             SelectField(h, {
               props: {
@@ -180,7 +180,7 @@ export const CompetitionForm = Html.component({
         now: DateTime.nowUnsafe(),
         startedAt: startOf(competition),
       });
-      if ($.model.isBusy || isDisabled) return $.model;
+      if ($.model.isBusy || $.model.isSaved || isDisabled) return $.model;
       if (!plan) return $.evolve({ isTried: true, problem: null });
       const { title, metrics, startsAt, endsAt } = plan;
       const payload = { username, title, metrics, startsAt, endsAt };
@@ -262,10 +262,17 @@ export const CompetitionForm = Html.component({
                   .key("buttons")
                   .class("flex flex-wrap gap-2")
                   .children(
+                    // Not `disabled` for what passes: that loses the focus.
                     h.button
-                      .attr("type", "submit")
-                      .disabled(isBusy || isDisabled || isSaved)
-                      .class(buttonClass({ variant: "primary" }))
+                      .attrs({
+                        type: "submit",
+                        "aria-disabled": isBusy || isSaved ? "true" : undefined,
+                      })
+                      .disabled(isDisabled)
+                      .class(
+                        buttonClass({ variant: "primary" }),
+                        "aria-disabled:opacity-50",
+                      )
                       .children(isBusy ? "Saving" : label),
                     h.a
                       .attr("href", AppRoute.ManageCompetitions.href())

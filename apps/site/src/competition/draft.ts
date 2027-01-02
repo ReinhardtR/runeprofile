@@ -58,10 +58,10 @@ export const draftOf = (
 };
 
 export interface DraftErrors {
-  readonly title: string | undefined;
   readonly metrics: string | undefined;
   readonly start: string | undefined;
   readonly end: string | undefined;
+  readonly title: string | undefined;
 }
 
 const PICK_A_TIME = "Pick a date and a time.";
@@ -105,8 +105,8 @@ export const readDraft = (
     );
   const isAboutStart =
     problem === "starts_in_the_past" || problem === "starts_too_late";
+  // From top to bottom, as they are told in one line too.
   const errors = {
-    title: titleError(title),
     metrics:
       metrics.length > 0
         ? undefined
@@ -123,6 +123,7 @@ export const readDraft = (
         ? TIME_PROBLEMS[problem]
         : undefined
       : PICK_A_TIME,
+    title: titleError(title),
   };
   const isRight = Object.values(errors).every((error) => error === undefined);
   return {

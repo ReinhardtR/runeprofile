@@ -508,7 +508,7 @@ export const problemWithTimes = (
   if (!hasStarted && startsAt > now + MAX_DAYS_AHEAD * DAY) {
     return "starts_too_late";
   }
+  if (endsAt <= now) return "ends_in_the_past";
   if (endsAt - startsAt < MIN_HOURS_LONG * HOUR) return "too_short";
-  if (endsAt - startsAt > MAX_DAYS_LONG * DAY) return "too_long";
-  return endsAt <= now ? "ends_in_the_past" : null;
+  return endsAt - startsAt > MAX_DAYS_LONG * DAY ? "too_long" : null;
 };
