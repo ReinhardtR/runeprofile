@@ -19,7 +19,7 @@ import {
   metricIcon,
   metricsText,
   shownMetrics,
-  unitOf,
+  unitFor,
 } from "./metrics.ts";
 import { millisOf, statusNow, timeText } from "./times.ts";
 
@@ -75,7 +75,7 @@ const Place = <M>(
           formatAmount(gained ?? 0),
           h.span
             .class("font-medium text-muted-foreground")
-            .children(` ${unitOf(metrics)}`),
+            .children(` ${unitFor(gained ?? 0, metrics)}`),
         ),
     );
 };
@@ -97,7 +97,7 @@ export const RunningCompetition = <M>(
     .children(
       h.div.class("flex flex-col items-start gap-y-2.5").children(
         CompetitionTimes(h, competition, now),
-        h.h3.class("text-big [overflow-wrap:anywhere]").children(title),
+        h.h2.class("text-big [overflow-wrap:anywhere]").children(title),
         h.p.class("flex items-center gap-x-2 text-muted-foreground").children(
           GameIcon(h, {
             src: metricIcon(shownMetrics(metrics)[0] ?? ""),

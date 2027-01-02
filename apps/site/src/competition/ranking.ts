@@ -16,7 +16,7 @@ import { type TipParts, Tips } from "@runeprofile/ui/tips";
 
 import { NoProfileTip, noProfileClass } from "../clan/without-profile.ts";
 import { PlayerName } from "../supporter/player-name.ts";
-import { metricIcon, unitOf } from "./metrics.ts";
+import { metricIcon, unitFor } from "./metrics.ts";
 
 const MOST = 4;
 
@@ -85,13 +85,21 @@ const Gains = (
     shown.length > 0 &&
     h.ul
       .attr("aria-label", `Gained by ${username}`)
-      .class("flex flex-wrap items-center gap-x-4 gap-y-1 max-sm:gap-x-3")
+      // In columns, so that the same place is below each other in every row.
+      .class(
+        "flex flex-wrap items-center gap-x-1 gap-y-1 tabular-nums sm:gap-x-2 lg:min-w-(--gains)",
+      )
+      .style({
+        "--gains": `${Math.min(metrics.length, MOST) * 4.5 + (metrics.length > MOST ? 2 : 0)}rem`,
+      })
       .children(
         shown.map(({ name, gained }) =>
           h.li
             .key(name)
             .attr("title", `${name}: ${formatNumber(gained)}`)
-            .class("flex items-center gap-x-1.5")
+            .class(
+              "flex min-w-15 items-center gap-x-1 sm:min-w-16 sm:gap-x-1.5",
+            )
             .children(
               GameIcon(h, { src: metricIcon(name), alt: name, size: 18 }),
               formatAmount(gained),
@@ -107,7 +115,9 @@ const Gains = (
                   : `Show ${hidden} more of ${username}`,
               })
               .on("click", Message.Toggled({ username }))
-              .class("-my-1.5 py-1.5 font-semibold text-link hover:underline")
+              .class(
+                "-my-1.5 min-w-6 py-1.5 text-left font-semibold text-link hover:underline",
+              )
               .children(isExpanded ? "Less" : `+${hidden}`),
           ),
       )
@@ -120,7 +130,7 @@ const Remark = (h: H, competitor: Ranked, isProvisional: boolean) => {
   return (
     (countedFrom !== null || formerName !== null || isUnsure) &&
     h.div
-      .class("flex flex-wrap items-center gap-x-3 gap-y-1")
+      .class("flex flex-wrap items-center gap-x-3 gap-y-1 max-lg:basis-full")
       .children(
         countedFrom !== null &&
           h.span
@@ -158,7 +168,7 @@ const Gained = (
   if (gained === null) {
     return h.span.class("text-xs text-faint-foreground").children("No numbers");
   }
-  const unit = unitOf(metrics);
+  const unit = unitFor(gained, metrics);
   return h.div.class("whitespace-nowrap").children(
     h.p
       .attr("title", `${formatNumber(gained)} ${unit}`)
@@ -176,17 +186,25 @@ const Gained = (
   );
 };
 
-/** As long as what they gained, next to whoever gained most. */
+/**
+ * As long as what they gained, next to whoever gained most. It ends below the
+ * name and the numbers, and fades behind them, as it can end anywhere.
+ */
 const Bar = (h: H, gained: number | null, most: number) =>
   gained !== null &&
   gained > 0 &&
   h.div
     .attr("aria-hidden", "true")
     .class(
-      "absolute inset-y-0 left-0 bg-linear-to-r from-picked/0 to-picked/80",
-      gained < most && "border-r-2 border-primary",
+      "absolute inset-y-0 left-0 min-w-1 bg-linear-to-r from-picked/0 via-picked/80 via-[max(50%,calc(100%-4rem))]",
+      gained < most ? "to-picked/0" : "to-picked/80",
     )
-    .style({ width: `${(gained / most) * 100}%` });
+    .style({ width: `${(gained / most) * 100}%` })
+    .children(
+      h.div.class(
+        "absolute inset-x-0 bottom-0 h-0.5 bg-linear-to-r from-primary/0 to-primary",
+      ),
+    );
 
 /** Most gained first, and at the end who we have no numbers of. */
 export const Ranking = Html.component({
@@ -218,6 +236,9 @@ export const Ranking = Html.component({
       props: { closeOnClick: false },
       view: (tips) =>
         h.div.children(
+          h.h2
+            .class(takingOut ? "mb-2 text-title" : "sr-only")
+            .children("Ranking"),
           h.ol
             .attr("aria-label", "Ranking")
             .class(listClass, "overflow-hidden")
@@ -257,7 +278,7 @@ export const Ranking = Html.component({
                         ),
                       h.div
                         .class(
-                          "relative flex flex-wrap items-center gap-x-6 gap-y-1 max-md:col-start-2 md:col-start-3 md:row-start-1",
+                          "relative flex flex-wrap items-center gap-x-4 gap-y-1 max-md:col-start-2 md:col-start-3 md:row-start-1",
                           !takingOut && "max-md:col-span-2",
                         )
                         .children(

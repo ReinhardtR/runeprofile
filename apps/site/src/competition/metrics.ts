@@ -28,11 +28,15 @@ export const metricsText = (metrics: ReadonlyArray<string>, most = 3) => {
   return `${named.join(", ")} and ${last}`;
 };
 
-/** "6.4M XP" or "1 kill" */
-export const gainedText = (gained: number, metrics: ReadonlyArray<string>) => {
+/** Behind a number: "XP", "kills", or "kill" for a single one. */
+export const unitFor = (gained: number, metrics: ReadonlyArray<string>) => {
   const unit = unitOf(metrics);
-  return `${formatAmount(gained)} ${unit === "kills" && gained === 1 ? "kill" : unit}`;
+  return unit === "kills" && gained === 1 ? "kill" : unit;
 };
+
+/** "6.4M XP" or "1 kill" */
+export const gainedText = (gained: number, metrics: ReadonlyArray<string>) =>
+  `${formatAmount(gained)} ${unitFor(gained, metrics)}`;
 
 /** "1st", "22nd" or "113th" */
 export const ordinal = (rank: number) => {
