@@ -14,8 +14,9 @@ import {
   readRanking,
   syncAs,
 } from "../testing/competitions.ts";
+import { ranked, runMinute, turnChecksOn } from "../testing/hiscore-checks.ts";
 import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
-import { TestLayer } from "../testing/world.ts";
+import { TestLayer, World } from "../testing/world.ts";
 
 describe("a sync", () => {
   it.effect("counts in every competition that someone is in", () =>
@@ -187,6 +188,37 @@ describe("a sync", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`alter table competition_players rename to gone`;
       assert.deepInclude(yield* syncAs("Alice", 1_000), { created: true });
+    }).pipe(Effect.provide(TestLayer)),
+  );
+});
+
+describe("an answer of the hiscores", () => {
+  it.effect("isn't for who has the name that someone had before", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const world = yield* World;
+      yield* turnChecksOn();
+      const clanId = yield* insertClan();
+      yield* applyRoster(clanId, ["Alice"]);
+      yield* insertMember("Malice");
+      const before = yield* insertCompetition(clanId);
+      yield* insertCompetitor(before, "Alice", [[1_000], [1_000]], {
+        accountId: accountIdOf("Malice"),
+        nextCheckAt: "2026-01-01",
+      });
+      const after = yield* insertCompetition(clanId);
+      yield* insertCompetitor(after, "Alice", [[1_000], [1_200]], {
+        hasProfile: false,
+      });
+      world.hiscoresOf.set("Malice", ranked({ Attack: 50_000 }));
+      yield* runMinute;
+      assert.deepStrictEqual(yield* rankingOf(before), ["1 Malice 49000"]);
+      assert.deepStrictEqual(yield* rankingOf(after), ["1 Alice 200"]);
+      const [left] = yield* sql`
+        select count(*)::int as due from competition_players
+        where next_check_at is not null
+      `;
+      assert.deepStrictEqual(left, { due: 0 });
     }).pipe(Effect.provide(TestLayer)),
   );
 });

@@ -409,6 +409,8 @@ describe("running a clan", () => {
         (yield* setStaff(bob, { username: "Bob", member: "Carol" })).status,
         403,
       );
+      const nameless = yield* setStaff(alice, { member: "Bob\0" });
+      assert.strictEqual(nameless.status, 400);
       const removed = yield* setStaff(alice, { isStaff: false });
       assert.deepStrictEqual(removed.body.management.staff, []);
 

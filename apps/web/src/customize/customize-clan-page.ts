@@ -67,7 +67,8 @@ const LoadClan = Html.component({
         : CompetitionLayout(h, [NotStaff(h, TITLES[route._tag])]);
     }
     const customization = Option.getOrUndefined(AsyncResult.value(clan));
-    if (AsyncResult.isFailure(clan)) {
+    // What was there stays, with everything that is filled in.
+    if (!customization && AsyncResult.isFailure(clan)) {
       return BrokenPreview(
         h,
         Option.match(Cause.findErrorOption(clan.cause), {
