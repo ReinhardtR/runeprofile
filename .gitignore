@@ -6,15 +6,16 @@ node_modules
 .env.local
 .env.development.local
 .env.test.local
+.env.production
 .env.production.local
-
-# Turbo
-.turbo
+.dev.vars*
+!.dev.vars.example
 
 # Build Outputs
 out/
 build
 dist
+coverage
 
 # Debug
 npm-debug.log*

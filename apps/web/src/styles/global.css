@@ -1,0 +1,8 @@
+/*
+ * The look of the site is the theme of packages/ui. The rest is the game's: its
+ * panels, and the names and frames of supporters.
+ */
+@import "@runeprofile/ui/theme.css";
+@import "./osrs.css";
+@import "./panel-themes.css";
+@import "./supporter.css";

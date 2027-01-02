@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
-import { getMetricTotals } from "./history-metrics";
-import { KC_MILESTONE_BOSSES } from "./kc-milestones";
-import { SKILLS } from "./skills";
+import { getMetricTotals } from "./history-metrics.ts";
+import { KC_MILESTONE_BOSSES } from "./kc-milestones.ts";
+import { SKILLS } from "./skills.ts";
 
 test("every skill and boss has its own number", () => {
   const skills = SKILLS.map((name) => ({ name, xp: 1 }));

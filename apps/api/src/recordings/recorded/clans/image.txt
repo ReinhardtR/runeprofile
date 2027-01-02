@@ -1,6 +1,7 @@
 GET /clan-images/10000000-0000-4000-8000-000000000001.png
 200
 access-control-allow-origin: *
+access-control-expose-headers: ETag
 cache-control: public, max-age=3600, s-maxage=3600
 content-security-policy: default-src 'none'; sandbox
 content-type: image/png

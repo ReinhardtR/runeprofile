@@ -1,0 +1,5 @@
+OPTIONS /clans/the%20pax
+204
+access-control-allow-headers: 
+access-control-allow-methods: GET, POST, DELETE, OPTIONS
+vary: Origin

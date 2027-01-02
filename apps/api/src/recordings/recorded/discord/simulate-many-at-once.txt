@@ -1,0 +1,29 @@
+POST /simulate/discord
+200
+content-type: application/json
+vary: Origin
+
+{"sent": 11}
+
+POST https://discord.com/api/v10/channels/test-channel/messages (Bot discord-token) {
+  "allowed_mentions": {"parse": []}
+  "embeds": [
+    {
+      "color": 65280
+      "description": "Reached **11** new levels"
+      "footer": {"text": "Level Up"}
+      "thumbnail": {"url": "https://oldschool.runescape.wiki/images/Stats_icon.png"}
+      "title": "<:group_ironman:1426652372054315161> Alice"
+      "url": "https://runeprofile.com/Alice?tab=skills"
+    }
+  ]
+}
+
+--------------------------------------------------------------------------------
+
+POST /simulate/discord/card-preview
+200
+content-type: image/png
+vary: Origin
+
+<11856 bytes, 65ae9f30912c>

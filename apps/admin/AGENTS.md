@@ -1,118 +1,67 @@
-# apps/admin — Agent operating rules (SECURITY-CRITICAL)
+# The admin app: security-critical
 
-This app is the production admin panel at `admin.runeprofile.com`. It has
-**full write access to the production database, R2 bucket, and KV namespace**
-(delete accounts, mint API keys, mutate items/activities). Treat every change
-here as a change to a security boundary.
+`admin.runeprofile.com`. It can write to everything in the production database,
+the files (R2) and the KV. One person uses it. Every change here is a change to
+a security boundary.
 
-Deploy steps and the Cloudflare Access dashboard setup live in
-[DEPLOYMENT.md](./DEPLOYMENT.md).
+## Four layers, each on its own
 
-## Security architecture — four layers, all must stay intact
+1. **Cloudflare Access** lets one email address through. It is set in the
+   dashboard: [DEPLOYMENT.md](./DEPLOYMENT.md).
+2. **The gate** (`src/access/gate.ts`) checks the token of Access before every
+   path: pages, files, the API and paths that don't exist.
+3. **`AdminOnly`** (`src/access/admin-only.ts`) checks it again on every
+   endpoint. It is on the whole contract, so an endpoint without it doesn't
+   compile.
+4. **No other way in**: one route, no `workers.dev`, no previews. Without the
+   right settings, or without the keys of Access, it refuses everyone.
 
-| # | Layer | Where | What it does |
-|---|-------|-------|--------------|
-| 1 | Cloudflare Access | Zero Trust dashboard (not in repo) | Edge login (one-time PIN) — only the allowlisted admin email gets any request through to the worker |
-| 2 | Middleware JWT check | `middleware.ts` → `lib/access.ts` | Cryptographically verifies the `Cf-Access-Jwt-Assertion` JWT (JWKS, issuer, audience, email claim) on every request; 403 otherwise |
-| 3 | Per-entry-point guard | `lib/require-admin.ts` | `await requireAdmin()` is the first statement of **every exported server action** and of the root layout (`app/layout.tsx`), re-verifying the JWT independently of the middleware |
-| 4 | No side doors | `wrangler.jsonc` | `workers_dev: false`, `preview_urls: false`, single custom-domain route; app **fails closed** (403 everything) if `ACCESS_TEAM_DOMAIN`/`ACCESS_APP_AUD` are missing or placeholders |
+They repeat each other on purpose. Never leave one out because another one is
+there.
 
-The layers are deliberately redundant: layer 3 exists so a middleware bypass
-(e.g. a future Next.js CVE like CVE-2025-29927) still hits auth; layer 2 exists
-so an Access misconfiguration still hits auth.
+## Keep it so
 
-## Invariants — never violate, never "simplify" away
+- **The only way in without a login is `src/local/main.ts`**, which only
+  `vite dev` starts. No flags, headers, addresses or "temporary" switches.
+- **Everything goes through `Api`** (`src/api/api.ts`). Don't add routes next to
+  it, and nothing that writes with GET.
+- **Pages hold no data.** They ask the API once they are open. Never prerender.
+- **No account ids in addresses.** They end up in logs. Ids go in the body of a
+  POST, and names in the address of a page.
+- **Never log** tokens, API keys, connection strings or account ids. A new API
+  key is shown once, and only its hash is saved.
+- **Never ask for an address that comes from input.** It asks only
+  `ACCESS_TEAM_DOMAIN` and `API_URL`. The browser only loads from here, and item
+  icons from our CDN: don't loosen the content policy, get it through the API.
+- **`API_ADMIN` can post as the bot, ban and delete.** Call it only from an
+  endpoint, with ids. What is posted and where comes from the database. After a
+  merge a new method can be missing for a minute: `ApiRpc` makes that an error to
+  read, not a crash.
+- **The API offers the methods of `AdminRpc` only through that binding.** Never
+  give one of them a normal address in `apps/api`: nothing there checks who
+  asks.
+- **No `DATABASE_URL`, and no real secrets in `vars`** of `wrangler.jsonc`. The
+  database comes from the `HYPERDRIVE` binding.
+- **A decision sends along what was on the screen**, and nothing happens when
+  that changed since.
+- **Production is never used while developing**: no `remote` bindings, and only
+  a database on this computer. `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`
+  and the older name with `WRANGLER_` would replace that one, so `vite.config.ts`
+  overrules them. Don't use them, also not in a `.env`.
+- **Access** has one Allow policy with one email. Never add `Bypass`,
+  `Service Auth` or `Everyone`, or another way to log in. Another email changes
+  in the policy and in `ADMIN_EMAIL` together.
 
-1. **Every new exported function in a `"use server"` file MUST start with
-   `await requireAdmin();`.** No statements before it. This includes read-only
-   actions — reads leak production data too.
-2. **Never add a route handler (`route.ts`), API route, or metadata route that
-   serves data without calling `requireAdmin()` first.** There are currently
-   zero route handlers in this app; keep it that way unless one is genuinely
-   needed, and guard it if so.
-3. **Never remove or reorder the `requireAdmin()` call in `app/layout.tsx`.**
-4. **Never widen the middleware matcher exclusions** in `middleware.ts` beyond
-   `_next/static`. `/_next/image` and everything else that executes code must
-   pass verification.
-5. **The only auth bypass is `process.env.NODE_ENV === "development"`**
-   (`lib/access.ts`). Never add another bypass condition — no env flags, no
-   header checks, no IP allowlists, no "temporary" debug switches.
-6. **No secrets in client code or bundles.** Nothing prefixed `NEXT_PUBLIC_`,
-   no credentials in components. `DATABASE_URL` exists only in the gitignored
-   `.env` for local dev; production DB access goes through the `HYPERDRIVE`
-   binding — never add `DATABASE_URL` as a worker var or secret.
-7. **`wrangler.jsonc`:** never set `workers_dev` or `preview_urls` to true,
-   never add routes besides `admin.runeprofile.com`, never commit real secrets
-   into `vars` (the `ACCESS_*` values are identifiers, not secrets — that's why
-   they may live there).
-8. **Static output is unauthenticated by design.** Files in `public/` and
-   `.open-next/assets` are served by the ASSETS binding *before* middleware
-   runs (Access still fronts them, but layers 2–3 don't). Never put sensitive
-   data in `public/`, and keep pages dynamic — never prerender pages containing
-   production data (the `requireAdmin()` in the root layout forces dynamic
-   rendering; that is load-bearing). The only thing in `public/` today is
-   `public/game-assets/` — non-sensitive game icon JSONs copied from
-   `apps/web` by `scripts/copy-game-assets.mjs` (runs automatically before
-   `dev`/`build`; gitignored along with its `lib/generated/` manifest). The
-   Worker has no runtime filesystem — never add code that reads local files
-   with `fs` at request time; bundle data at build time instead.
-9. **Don't log sensitive values** — connection strings, JWTs, or raw API keys.
-   `createApiKey` returns the raw key exactly once to the authed admin; it must
-   never be logged or persisted anywhere but as its SHA-256 hash.
-10. **No open proxies/SSRF.** Outbound fetches only to `API_URL` and known
-    hosts; `images.remotePatterns` stays pinned to `static.runelite.net`.
-    Never fetch a URL derived from request input.
-11. **The `API_ADMIN` service binding is privileged.** It calls the API
-    worker's `AdminRpc` entrypoint (`apps/api/src/internal/admin/rpc.ts`),
-    which can post to Discord as the production bot. Only call it from
-    guarded server actions. On the API side, never expose `AdminRpc`'s
-    methods through a fetch route, and keep its inputs to IDs (and why someone
-    is banned, which only the admin sees): content and
-    target channels must come from the database (a channel must watch the
-    player or their clan). Workers Builds deploys both workers on push to
-    `main` in no set order, so a new `AdminRpc` method can be missing for
-    a minute after a merge; admin actions must return that error, not
-    throw it.
-12. Root `AGENTS.md` rules apply on top (e.g. never expose `account.id`;
-    PlanetScale write-safety rules).
+## What checks it
 
-## Verification checklist — run after ANY change to this app
+| Command           | Fails when                                                                                                                                                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`       | an endpoint, page, file or other path answers without the right token; another site can make the browser do or load something; `wrangler.jsonc` opens another way in; a token or key is logged; an action touches rows of someone else |
+| `pnpm test:built` | the same login doesn't hold for what `vite build` made, with the settings it is deployed with; the way in for local development is in it; local development uses another database                                                      |
+| `pnpm build`      | code for the server or for local development would end up where it shouldn't                                                                                                                                                           |
 
-```sh
-cd apps/admin
+Run all three after any change here, and `pnpm exec wrangler deploy --dry-run`
+after one in `wrangler.jsonc`. A new action gets a test of what it changes in the
+whole database (`changesOf`), of a double click and of failing halfway.
 
-# 1. Guard parity: for every "use server" file, guards must equal exports
-#    (root layout adds one extra requireAdmin, checked separately).
-grep -rl '"use server"' app lib | while read -r f; do
-  printf "%s exports=%s guards=%s\n" "$f" \
-    "$(grep -c 'export async function' "$f")" \
-    "$(grep -c 'await requireAdmin();' "$f")"
-done
-
-# 2. No secrets leaking toward the client bundle.
-grep -rn "NEXT_PUBLIC\|DATABASE_URL\|pscale_pw" app components lib --include='*.ts' --include='*.tsx' | grep -v "lib/db.ts"
-
-# 3. Types + production build must pass.
-npx tsc --noEmit && pnpm build
-
-# 4. After any wrangler.jsonc change:
-npx wrangler deploy --dry-run && pnpm cf-typegen
-```
-
-## Cloudflare Access (dashboard-side) rules
-
-- The Access application for `admin.runeprofile.com` must keep a **single
-  Allow policy** matching one email. Never add `Bypass`, `Service Auth`, or
-  `Everyone` policies, and never add a second identity provider.
-- Changing the admin identity requires updating **both** the Access policy and
-  the `ADMIN_EMAIL` var in `wrangler.jsonc` (layer 2/3 pins the email too).
-- To cut off access immediately: Zero Trust → Access → Applications →
-  RuneProfile Admin → revoke sessions (and/or disable the application).
-
-## Local development
-
-- `pnpm dev:admin` from the repo root. The Access check is bypassed only under
-  `next dev`; production builds always verify.
-- KV/R2 bindings are `remote: true` — local dev talks to **production** R2/KV
-  and (via `DATABASE_URL`) the production database. There is no staging. Be as
-  careful locally as you would be in prod.
+The rules of the repository (`AGENTS.md` at the root) hold too.

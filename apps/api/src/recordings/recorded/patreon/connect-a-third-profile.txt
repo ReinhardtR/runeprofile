@@ -62,6 +62,7 @@ vary: Origin
 ~ supporters <id of bob> patreon_user_id: "patron-1" -> null
 + supporters <id of carol> {"cosmetics": {}, "created_at": "2026-01-15T12:00:00", "has_free_clan_perks": false, "has_patreon_clan_page": false, "is_clan_editor": false, "is_early_supporter": false, "patreon_tier": "clan", "patreon_user_id": "patron-1", "updated_at": "2026-01-15T12:00:00"}
 
+kv put patreon:told-connected:<id of carol>:patron-1 for 31536000s "told"
 rate limit customize for 192.0.2.1
 
 POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Bob.png", "https://runeprofile.com/og/Bob"]}

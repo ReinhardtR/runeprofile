@@ -1,0 +1,9 @@
+GET /v1/clans/the%20pax
+401
+access-control-allow-origin: *
+access-control-expose-headers: ETag
+content-type: application/json
+
+{"code": "UNAUTHORIZED", "error": "Invalid or inactive API key"}
+
+rate limit v1 partner for 192.0.2.1

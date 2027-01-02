@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 // What a clan supporter can put on their clan's page.
 
 /** In-game rank of the owner. Deputy owners are 125. */
@@ -36,10 +34,10 @@ export const CLAN_LINKS = {
 export type ClanLinkKind = keyof typeof CLAN_LINKS;
 export const CLAN_LINK_KINDS = Object.keys(CLAN_LINKS) as ClanLinkKind[];
 
-const MAX_LINK_LENGTH = 200;
+export const MAX_LINK_LENGTH = 200;
 
 /** A full https address for what someone typed, or null when it isn't one. */
-function toUrl(value: string, allowed: RegExp) {
+export function toUrl(value: string, allowed: RegExp) {
   const withoutScheme = value.replace(/^https?:\/\//i, "");
   let url: URL;
   try {
@@ -53,31 +51,3 @@ function toUrl(value: string, allowed: RegExp) {
   const address = url.hostname.replace(/^www\./, "") + url.pathname;
   return isPlain && isSite && allowed.test(address) ? url.href : null;
 }
-
-const link = (kind: ClanLinkKind) =>
-  z
-    .string()
-    .trim()
-    .optional()
-    .transform((value, ctx) => {
-      if (!value) return undefined;
-      const { label, example, allowed } = CLAN_LINKS[kind];
-      const url = toUrl(value, allowed);
-      // Checked last, because special characters get longer in an address.
-      if (url && url.length <= MAX_LINK_LENGTH) return url;
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: url
-          ? "This link is too long."
-          : `Not a ${label} link, like ${example}.`,
-      });
-      return z.NEVER;
-    });
-
-export const ClanLinksSchema = z.object({
-  discord: link("discord"),
-  website: link("website"),
-  youtube: link("youtube"),
-  twitch: link("twitch"),
-});
-export type ClanLinks = z.output<typeof ClanLinksSchema>;

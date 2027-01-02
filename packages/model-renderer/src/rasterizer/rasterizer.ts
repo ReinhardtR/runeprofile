@@ -1,16 +1,20 @@
+import { tilt, viewOfBodies, viewOfBounds } from "./camera";
+import { findPlayer } from "./head";
+import { Budget, MAX_OVERDRAW } from "./limits";
 import type { ParsedModel } from "./ply";
+import type { Image } from "./png";
 
 export type ModelInstance = {
   model: ParsedModel;
   /**
-   * Rotation about the model's vertical axis in radians.
-   * ~3.49 (200 deg) matches the front three-quarter view used on the site.
+   * Rotation about the model's vertical axis in radians: a player with PI looks
+   * at the camera, with less to the right and with more to the left.
    */
-  yaw?: number;
+  yaw?: number | undefined;
   /** Horizontal offset in model units, for placing several models in one scene. */
-  offsetX?: number;
+  offsetX?: number | undefined;
   /** Depth offset in model units (positive = closer to the camera). */
-  offsetZ?: number;
+  offsetZ?: number | undefined;
 };
 
 export type RenderOptions = {
@@ -27,7 +31,8 @@ export type RenderOptions = {
    * player wielding a tall scythe frames mostly scythe. "body" estimates
    * the top of the head itself (hat tips and held items excluded) and
    * frames relative to that; everything above still renders into the
-   * canvas and is clipped only by its edge.
+   * canvas and is clipped only by its edge. What isn't a player is shown
+   * whole.
    */
   cropRef?: "bounds" | "body";
   /**
@@ -84,14 +89,23 @@ export type RenderOptions = {
   fadeFloor?: number;
 };
 
+/** The yaw of our pictures: the other way, what is in a right hand hides the face. */
+export const LOOKS_LEFT = 2 * Math.PI - 2.49;
+
+type Instance = { pts: Float32Array; model: ParsedModel };
+
 const DEFAULT_YAW = 3.49;
+
+/** Of two faces that lie on each other, the later one is on top. */
+const SAME_DEPTH = 0.01;
 
 /**
  * Renders one or more models into an RGBA buffer (transparent background)
- * using an orthographic projection and a z-buffer - the same unlit
- * vertex-color look as the site's three.js viewer, with no GPU.
+ * using an orthographic projection and a z-buffer - the same unlit look as
+ * the site's three.js viewer, with no GPU.
  *
- * Model space is Z-up; the camera looks along +Y after yaw is applied.
+ * Model space is Z-up; the camera looks along +Y after yaw is applied, a
+ * little from above.
  */
 export function renderScene(
   instances: ModelInstance[],
@@ -100,8 +114,7 @@ export function renderScene(
   const ss = Math.max(1, Math.floor(options.supersample ?? 2));
   const width = options.width * ss;
   const height = options.height * ss;
-  const padding = options.padding ?? 0.02;
-  const cropTop = options.cropTop ?? 1;
+  const onBodies = options.cropRef === "body";
 
   // Transform every instance into scene space: rotate about the vertical
   // axis, then map to screen coordinates (x right, y up, z toward camera).
@@ -123,147 +136,117 @@ export function renderScene(
       const mx = model.positions[i * 3]!;
       const my = model.positions[i * 3 + 1]!;
       const mz = model.positions[i * 3 + 2]!;
-      pts[i * 3] = mx * cos - my * sin + (offsetX ?? 0);
+      pts[i * 3] = -mx * cos - my * sin + (offsetX ?? 0);
       pts[i * 3 + 1] = mz - baseZ;
-      pts[i * 3 + 2] = mx * sin + my * cos + (offsetZ ?? 0);
+      pts[i * 3 + 2] = my * cos - mx * sin + (offsetZ ?? 0);
     }
-    return { pts, model };
+    const body = onBodies ? findPlayer(model, pts, offsetX ?? 0) : undefined;
+    tilt(pts);
+    model.lifts?.forEach((lift, i) => {
+      pts[i * 3 + 2]! += lift;
+    });
+    return { pts, model, body };
   });
 
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (const { pts } of transformed) {
-    for (let i = 0; i < pts.length; i += 3) {
-      const y = pts[i + 1]!;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
-  }
-
-  // The framing anchor: the bounding box top, or the estimated body top
-  // (+ a little headroom) when framing relative to the body. Geometry
-  // above the anchor still renders — it only stops influencing the scale
-  // and placement, and is clipped by the canvas alone.
-  const bodyFramed = options.cropRef === "body";
-  let topY = maxY;
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let headCenterX: number | null = null;
-  if (bodyFramed) {
-    // Frame on the bodies alone: held items don't affect scale, position,
-    // or centering — they overflow and get clipped by the canvas, so every
-    // player's head lands at the same spot at the same size.
-    let bodyTop = -Infinity;
-    let headCenterSum = 0;
-    for (const { pts, model } of transformed) {
-      const body = estimateBody(pts, model.indices);
-      if (body.top > bodyTop) bodyTop = body.top;
-      if (body.left < minX) minX = body.left;
-      if (body.right > maxX) maxX = body.right;
-      headCenterSum += body.headCenterX;
-    }
-    if (bodyTop > minY) {
-      // Taken as-is: the estimate is already the shoulder line plus a
-      // nominal head, so it carries its own headroom. Clamping it to the
-      // bounding box or padding it by a fraction of the model's height
-      // would put the framing back under the influence of whatever the
-      // player is wearing or holding.
-      topY = bodyTop;
-    }
-    if (options.centerOn === "head" && transformed.length > 0) {
-      headCenterX = headCenterSum / transformed.length;
-    }
-  } else {
-    for (const { pts } of transformed) {
-      for (let i = 0; i < pts.length; i += 3) {
-        const x = pts[i]!;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-      }
-    }
-  }
-
-  const cropMinY = topY - (topY - minY) * cropTop;
-
-  const padTop = bodyFramed
-    ? Math.max(padding, options.headroomTop ?? 0)
-    : padding;
-  const spanX = maxX - minX || 1;
-  const spanY = topY - cropMinY || 1;
-  const heightScale = (height * (1 - padTop - padding)) / spanY;
-  const scale =
-    options.fit === "height"
-      ? heightScale
-      : Math.min((width * (1 - padding * 2)) / spanX, heightScale);
-  const centerX = headCenterX ?? (minX + maxX) / 2;
-  const anchorPx = width * (options.anchorX ?? 0.5);
-
-  // Body-framed renders pin the head below the reserved headroom so heads
-  // stay prominent even when the fit is width-constrained; otherwise the
-  // scene rests on the bottom.
-  const yBase = bodyFramed
-    ? height * padTop + topY * scale
-    : height * (1 - padding) + cropMinY * scale;
+  const bodies = transformed.flatMap(({ body }) => body ?? []);
+  const canvas = { width, height };
+  const { scale, originX, originY } =
+    bodies.length > 0
+      ? viewOfBodies(bodies, options, canvas)
+      : viewOfBounds(
+          transformed.map(({ pts }) => pts),
+          onBodies ? { ...options, cropTop: 1, fit: "contain" } : options,
+          canvas,
+        );
 
   const rgba = new Uint8ClampedArray(width * height * 4);
   const zbuf = new Float32Array(width * height).fill(-Infinity);
+  const pixels = new Budget("large faces", width * height * MAX_OVERDRAW);
 
-  for (const { pts, model } of transformed) {
-    const { colors, indices } = model;
-    for (let f = 0; f < indices.length; f += 3) {
-      const ia = indices[f]!;
-      const ib = indices[f + 1]!;
-      const ic = indices[f + 2]!;
+  const drawFace = ({ pts, model }: Instance, f: number, alpha: number) => {
+    const { colors, indices, textures } = model;
+    const ia = indices[f]!;
+    const ib = indices[f + 1]!;
+    const ic = indices[f + 2]!;
 
-      const ax = anchorPx + (pts[ia * 3]! - centerX) * scale;
-      const ay = yBase - pts[ia * 3 + 1]! * scale;
-      const az = pts[ia * 3 + 2]!;
-      const bx = anchorPx + (pts[ib * 3]! - centerX) * scale;
-      const by = yBase - pts[ib * 3 + 1]! * scale;
-      const bz = pts[ib * 3 + 2]!;
-      const cx = anchorPx + (pts[ic * 3]! - centerX) * scale;
-      const cy = yBase - pts[ic * 3 + 1]! * scale;
-      const cz = pts[ic * 3 + 2]!;
+    const ax = originX + pts[ia * 3]! * scale;
+    const ay = originY - pts[ia * 3 + 1]! * scale;
+    const az = pts[ia * 3 + 2]!;
+    const bx = originX + pts[ib * 3]! * scale;
+    const by = originY - pts[ib * 3 + 1]! * scale;
+    const bz = pts[ib * 3 + 2]!;
+    const cx = originX + pts[ic * 3]! * scale;
+    const cy = originY - pts[ic * 3 + 1]! * scale;
+    const cz = pts[ic * 3 + 2]!;
 
-      const denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-      if (Math.abs(denom) < 1e-9) continue;
+    const denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+    if (!((model.showsBacks ? Math.abs(denom) : -denom) > 1e-9)) return;
 
-      const minPx = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
-      const maxPx = Math.min(width - 1, Math.ceil(Math.max(ax, bx, cx)));
-      const minPy = Math.max(0, Math.floor(Math.min(ay, by, cy)));
-      const maxPy = Math.min(height - 1, Math.ceil(Math.max(ay, by, cy)));
+    const minPx = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+    const maxPx = Math.min(width - 1, Math.ceil(Math.max(ax, bx, cx)));
+    const minPy = Math.max(0, Math.floor(Math.min(ay, by, cy)));
+    const maxPy = Math.min(height - 1, Math.ceil(Math.max(ay, by, cy)));
+    if (minPx > maxPx || minPy > maxPy) return;
+    pixels.spend((maxPx - minPx + 1) * (maxPy - minPy + 1));
+    const texture = textures?.ofFaces[f / 3];
 
-      for (let py = minPy; py <= maxPy; py++) {
-        for (let px = minPx; px <= maxPx; px++) {
-          const x = px + 0.5;
-          const y = py + 0.5;
-          const l0 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / denom;
-          if (l0 < 0) continue;
-          const l1 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / denom;
-          if (l1 < 0) continue;
-          const l2 = 1 - l0 - l1;
-          if (l2 < 0) continue;
+    for (let py = minPy; py <= maxPy; py++) {
+      for (let px = minPx; px <= maxPx; px++) {
+        const x = px + 0.5;
+        const y = py + 0.5;
+        const l0 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / denom;
+        if (l0 < 0) continue;
+        const l1 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / denom;
+        if (l1 < 0) continue;
+        const l2 = 1 - l0 - l1;
+        if (l2 < 0) continue;
 
-          const z = l0 * az + l1 * bz + l2 * cz;
-          const idx = py * width + px;
-          if (z <= zbuf[idx]!) continue;
-          zbuf[idx] = z;
-
-          rgba[idx * 4] =
-            l0 * colors[ia * 3]! +
-            l1 * colors[ib * 3]! +
-            l2 * colors[ic * 3]!;
-          rgba[idx * 4 + 1] =
-            l0 * colors[ia * 3 + 1]! +
-            l1 * colors[ib * 3 + 1]! +
-            l2 * colors[ic * 3 + 1]!;
-          rgba[idx * 4 + 2] =
-            l0 * colors[ia * 3 + 2]! +
-            l1 * colors[ib * 3 + 2]! +
-            l2 * colors[ic * 3 + 2]!;
-          rgba[idx * 4 + 3] = 255;
+        const z = l0 * az + l1 * bz + l2 * cz;
+        const idx = py * width + px;
+        if (z < zbuf[idx]! - SAME_DEPTH) continue;
+        let red = l0 * colors[ia * 3]!;
+        red += l1 * colors[ib * 3]! + l2 * colors[ic * 3]!;
+        let green = l0 * colors[ia * 3 + 1]!;
+        green += l1 * colors[ib * 3 + 1]! + l2 * colors[ic * 3 + 1]!;
+        let blue = l0 * colors[ia * 3 + 2]!;
+        blue += l1 * colors[ib * 3 + 2]! + l2 * colors[ic * 3 + 2]!;
+        if (texture) {
+          const { uvs } = textures!;
+          const texel = texelAt(
+            texture,
+            l0 * uvs[ia * 2]! + l1 * uvs[ib * 2]! + l2 * uvs[ic * 2]!,
+            l0 * uvs[ia * 2 + 1]! +
+              l1 * uvs[ib * 2 + 1]! +
+              l2 * uvs[ic * 2 + 1]!,
+          );
+          if (texture.rgba[texel + 3] === 0) continue;
+          red *= texture.rgba[texel]! / 255;
+          green *= texture.rgba[texel + 1]! / 255;
+          blue *= texture.rgba[texel + 2]! / 255;
         }
+        if (alpha === 1) zbuf[idx] = z;
+        const behind = (rgba[idx * 4 + 3]! / 255) * (1 - alpha);
+        const sum = alpha + behind;
+        rgba[idx * 4] = (red * alpha + rgba[idx * 4]! * behind) / sum;
+        rgba[idx * 4 + 1] = (green * alpha + rgba[idx * 4 + 1]! * behind) / sum;
+        rgba[idx * 4 + 2] = (blue * alpha + rgba[idx * 4 + 2]! * behind) / sum;
+        rgba[idx * 4 + 3] = sum * 255;
       }
+    }
+  };
+
+  const alphaOf = ({ model }: Instance, f: number) =>
+    model.alphas?.[f / 3] ?? 1;
+  for (const instance of transformed) {
+    for (let f = 0; f < instance.model.indices.length; f += 3) {
+      const alpha = alphaOf(instance, f);
+      if (alpha === 1) drawFace(instance, f, alpha);
+    }
+  }
+  // Over what is behind them, so after all of that.
+  for (const instance of transformed) {
+    for (const f of seeThroughFacesOf(instance)) {
+      drawFace(instance, f, alphaOf(instance, f));
     }
   }
 
@@ -292,285 +275,28 @@ export function renderScene(
   return out;
 }
 
-export type BodyEstimate = {
-  /**
-   * Framing top: the player's own head, with hat tips and held gear
-   * excluded, placed at a fixed height above the feet so it lands in the
-   * same spot for everyone. Tall headgear reaches past it and overflows —
-   * see {@link RenderOptions.headroomTop}.
-   */
-  top: number;
-  /** Horizontal extent of the trunk, held items excluded. */
-  left: number;
-  right: number;
-  /** Horizontal center of the head. */
-  headCenterX: number;
-  /** Height of the detected body above the ground plane. */
-  bodyHeight: number;
-  /** The ground plane the framing is measured from. */
-  feetY: number;
-  /** Whether the anatomy was recognised, or the bounding box was used. */
-  recognised: boolean;
-};
-
-/** Silhouette resolution. Finer than a limb, coarser than modelling noise. */
-const CELL = 4;
-/**
- * Anything whose horizontal run is thinner than this is not part of a
- * player: sword blades, scythe shafts, banner poles, bow limbs, the tip of
- * a wizard hat. A neck is about 16 units and an arm about 20, so this
- * keeps every real body part.
- */
-const MIN_LIMB = 12;
-/**
- * Framing height above the feet — where the top of a plain head sits.
- * Every player model is exported from the same skeleton in the same idle
- * stance, so this is a fixed distance rather than a proportion of a
- * particular model: gear changes a silhouette enormously (a scythe
- * doubles the height, a banner doubles it again) but it cannot move the
- * shoulders. Measured across real profiles: bare heads top out at
- * 192-208 and hooded ones reach 230, so framing here puts every head in
- * the same place and lets tall headgear overflow.
- */
-const HEAD_TOP = 202;
-/** Band the head is looked for in, above the feet. */
-const HEAD_BAND_LOW = 150;
-const HEAD_BAND_HIGH = 215;
-/** Band used for trunk width, above the feet. */
-const TRUNK_LOW = 80;
-const TRUNK_HIGH = 140;
-/**
- * A recognised body must be at least this tall, and its height must be in
- * this ratio of the whole model, or the anatomy above does not apply and
- * the bounding box is used instead.
- */
-const MIN_BODY_HEIGHT = 150;
-
-/**
- * Estimates how to frame a model's body, ignoring anything held that
- * sticks out: weapon blades, banner poles, hat tips.
- *
- * Two ideas do the work.
- *
- * The first is to measure silhouette *area* rather than vertex counts.
- * Density is a decoy — tessellation follows how a garment was modelled,
- * so a detailed hood or a texture-split cape outvotes the big flat quads
- * of a torso, and a model's own bounding box is no better because a held
- * scythe or banner owns most of it.
- *
- * The second is that a player is the thick, connected part of that
- * silhouette. Gear attaches through something thin — a shaft, a pole, a
- * string — so thinning the silhouette by {@link MIN_LIMB} severs held
- * items from the body, and the largest surviving component is the player.
- * Width alone cannot tell them apart: a hood or a hat brim is as wide as
- * the trunk it sits on, which is why "the neck is the narrow part" fails
- * on exactly the models it needs to handle.
- *
- * With the body isolated, its feet give a ground plane that gear dangling
- * below cannot shift, and the framing height above that plane is fixed —
- * so every player is framed identically instead of being zoomed by
- * whatever they happen to be wearing.
- */
-export function estimateBody(
-  pts: Float32Array,
-  indices: Uint32Array,
-): BodyEstimate {
-  const count = pts.length / 3;
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (let i = 0; i < count; i++) {
-    const x = pts[i * 3]!;
-    const y = pts[i * 3 + 1]!;
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  }
-
-  const bounds = (): BodyEstimate => ({
-    top: maxY,
-    left: minX,
-    right: maxX,
-    headCenterX: (minX + maxX) / 2,
-    bodyHeight: maxY - minY,
-    feetY: minY,
-    recognised: false,
+/** From back to front, by their first corner in `indices`. */
+function seeThroughFacesOf({ pts, model }: Instance): Uint32Array {
+  const { indices, alphas } = model;
+  const faces: number[] = [];
+  alphas?.forEach((alpha, face) => {
+    if (alpha < 1) faces.push(face * 3);
   });
-
-  if (!(maxY - minY >= MIN_BODY_HEIGHT) || !(maxX > minX)) return bounds();
-
-  const cols = Math.ceil((maxX - minX) / CELL) + 1;
-  const rows = Math.ceil((maxY - minY) / CELL) + 1;
-  const grid = new Uint8Array(cols * rows);
-  for (let t = 0; t < indices.length; t += 3) {
-    const ia = indices[t]!;
-    const ib = indices[t + 1]!;
-    const ic = indices[t + 2]!;
-    const ax = (pts[ia * 3]! - minX) / CELL;
-    const ay = (pts[ia * 3 + 1]! - minY) / CELL;
-    const bx = (pts[ib * 3]! - minX) / CELL;
-    const by = (pts[ib * 3 + 1]! - minY) / CELL;
-    const cx = (pts[ic * 3]! - minX) / CELL;
-    const cy = (pts[ic * 3 + 1]! - minY) / CELL;
-    const denom = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-    if (Math.abs(denom) < 1e-9) continue;
-    const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
-    const x1 = Math.min(cols - 1, Math.ceil(Math.max(ax, bx, cx)));
-    const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy)));
-    const y1 = Math.min(rows - 1, Math.ceil(Math.max(ay, by, cy)));
-    for (let py = y0; py <= y1; py++) {
-      for (let px = x0; px <= x1; px++) {
-        const x = px + 0.5;
-        const y = py + 0.5;
-        const l0 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / denom;
-        if (l0 < 0) continue;
-        const l1 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / denom;
-        if (l1 < 0) continue;
-        if (1 - l0 - l1 < 0) continue;
-        grid[py * cols + px] = 1;
-      }
-    }
-  }
-
-  // Thin the silhouette: clear every horizontal run narrower than a limb,
-  // which severs held gear from the body it is attached to.
-  const minRun = Math.max(1, Math.round(MIN_LIMB / CELL));
-  const thick = new Uint8Array(cols * rows);
-  for (let r = 0; r < rows; r++) {
-    let run = 0;
-    for (let c = 0; c <= cols; c++) {
-      const filled = c < cols && grid[r * cols + c] === 1;
-      if (filled) {
-        run++;
-        continue;
-      }
-      if (run >= minRun) {
-        for (let k = c - run; k < c; k++) thick[r * cols + k] = 1;
-      }
-      run = 0;
-    }
-  }
-
-  // Largest connected component of what survived: the player.
-  const label = new Int32Array(cols * rows).fill(-1);
-  const stack: number[] = [];
-  let bestLabel = -1;
-  let bestArea = 0;
-  let nextLabel = 0;
-  for (let start = 0; start < cols * rows; start++) {
-    if (thick[start] !== 1 || label[start] !== -1) continue;
-    const id = nextLabel++;
-    let area = 0;
-    stack.push(start);
-    label[start] = id;
-    while (stack.length > 0) {
-      const cell = stack.pop()!;
-      area++;
-      const cr = (cell / cols) | 0;
-      const cc = cell % cols;
-      const push = (nr: number, nc: number) => {
-        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) return;
-        const n = nr * cols + nc;
-        if (thick[n] !== 1 || label[n] !== -1) return;
-        label[n] = id;
-        stack.push(n);
-      };
-      push(cr - 1, cc);
-      push(cr + 1, cc);
-      push(cr, cc - 1);
-      push(cr, cc + 1);
-    }
-    if (area > bestArea) {
-      bestArea = area;
-      bestLabel = id;
-    }
-  }
-  if (bestLabel < 0) return bounds();
-
-  /** Widest contiguous run of the body in a row: width and center. */
-  const bodyRun = (row: number): { width: number; midX: number } => {
-    let run = 0;
-    let best = 0;
-    let start = -1;
-    let bestStart = -1;
-    for (let c = 0; c < cols; c++) {
-      if (label[row * cols + c] === bestLabel) {
-        if (run === 0) start = c;
-        run++;
-        if (run > best) {
-          best = run;
-          bestStart = start;
-        }
-      } else {
-        run = 0;
-      }
-    }
-    return {
-      width: best * CELL,
-      midX: bestStart < 0 ? 0 : minX + (bestStart + best / 2) * CELL,
-    };
-  };
-
-  // The ground plane is the bottom of the model, not the bottom of the
-  // body component: thinning removes the legs, which are the narrowest
-  // part of a standing player. The plugin exports a character standing on
-  // the ground, and gear hangs from the body rather than below the feet —
-  // checked against real profiles including a planted banner pole and a
-  // grounded bow, whose lowest points sit level with the boots.
-  let bodyTopRow = -1;
-  for (let r = rows - 1; r >= 0; r--) {
-    if (bodyRun(r).width > 0) {
-      bodyTopRow = r;
-      break;
-    }
-  }
-  const bodyHeight = bodyTopRow < 0 ? 0 : bodyTopRow * CELL;
-  if (bodyHeight < MIN_BODY_HEIGHT) return bounds();
-  const feetY = minY;
-
-  const rowAt = (heightAboveFeet: number) =>
-    Math.min(rows - 1, Math.max(0, Math.round(heightAboveFeet / CELL)));
-
-  // Head center: the median run center across the head band. Median rather
-  // than mean so a brim, or a row where a weapon merges into the head's
-  // run, cannot drag the camera sideways.
-  const headMids: number[] = [];
-  for (let r = rowAt(HEAD_BAND_LOW); r <= rowAt(HEAD_BAND_HIGH); r++) {
-    const { width, midX } = bodyRun(r);
-    if (width > 0) headMids.push(midX);
-  }
-  headMids.sort((a, b) => a - b);
-  const headCenterX =
-    headMids.length > 0
-      ? headMids[Math.floor(headMids.length / 2)]!
-      : (minX + maxX) / 2;
-
-  // Trunk extent, for callers that center on the body instead of the head.
-  let left = Infinity;
-  let right = -Infinity;
-  for (let r = rowAt(TRUNK_LOW); r <= rowAt(TRUNK_HIGH); r++) {
-    const { width, midX } = bodyRun(r);
-    if (width <= 0) continue;
-    if (midX - width / 2 < left) left = midX - width / 2;
-    if (midX + width / 2 > right) right = midX + width / 2;
-  }
-  if (left > right) {
-    left = minX;
-    right = maxX;
-  }
-
-  return {
-    top: feetY + HEAD_TOP,
-    left,
-    right,
-    headCenterX,
-    bodyHeight,
-    feetY,
-    recognised: true,
-  };
+  const depthAt = (corner: number) => pts[indices[corner]! * 3 + 2]!;
+  const depthOf = (f: number) => depthAt(f) + depthAt(f + 1) + depthAt(f + 2);
+  return Uint32Array.from(faces).sort((a, b) => depthOf(a) - depthOf(b));
 }
+
+/**
+ * Where in the bytes of a texture, which repeats, this place is. The game leaves
+ * out a texel without any alpha, and texture packs use the rest for other things.
+ */
+function texelAt({ width, height }: Image, u: number, v: number): number {
+  const x = Math.floor((u - Math.floor(u)) * width);
+  const y = Math.floor((v - Math.floor(v)) * height);
+  return (Math.min(y, height - 1) * width + Math.min(x, width - 1)) * 4;
+}
+
 /**
  * Box-averages an RGBA buffer down by an integer factor, weighting colour
  * by alpha so transparent samples do not darken edges.

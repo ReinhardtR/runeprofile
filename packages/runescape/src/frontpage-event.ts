@@ -26,6 +26,16 @@ export const FRONTPAGE_EVENT: FrontpageEvent | null = {
   launchesAt: "2026-10-20T11:00:00Z",
 };
 
+// Their names, so the front page doesn't load the list of every item for them.
+export const FRONTPAGE_EVENT_ITEM_NAMES: Record<number, string> = {
+  34646: "Orion",
+  34679: "Horn of Bran",
+  34681: "Ascension crossbows",
+  34717: "Obligator (uncharged)",
+  34719: "Rondache",
+  34727: "Zorya's tome (uncharged)",
+};
+
 export function isFrontpageEventLive(event: FrontpageEvent): boolean {
   return event.purpleItemIds.length > 0;
 }

@@ -5,7 +5,7 @@ import {
   TRACKED_VARBITS,
   TRACKED_VARPS,
   readClientVariables,
-} from "./client-variables";
+} from "./client-variables.ts";
 
 test("tracks every variable once", () => {
   expect(new Set(TRACKED_VARPS).size).toBe(TRACKED_VARPS.length);

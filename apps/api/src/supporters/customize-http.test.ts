@@ -1,0 +1,442 @@
+import { assert, describe, it } from "@effect/vitest";
+import { Context, Effect, Layer, Redacted } from "effect";
+import { SqlClient } from "effect/sql";
+
+import { Database } from "@runeprofile/database";
+import { Postgres, insert } from "@runeprofile/database/testing";
+
+import { type Init, startApi } from "../recordings/testing/whole-api.ts";
+import { patreonNews } from "../recordings/testing/world.ts";
+import { png } from "../testing/images.ts";
+import { accountIdOf, insertMember } from "../testing/rows.ts";
+
+interface Answer {
+  readonly status: number;
+  readonly headers: Headers;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly body: any;
+}
+
+class Api extends Context.Service<
+  Api,
+  {
+    readonly send: (
+      path: string,
+      init?: RequestInit<IncomingRequestCfProperties>,
+    ) => Effect.Effect<Answer>;
+  }
+>()("runeprofile/testing/Api") {
+  static readonly layer = Layer.unwrap(
+    Effect.map(Postgres.url, (url) => {
+      const ask = startApi(url);
+      const send = Effect.fnUntraced(function* (path: string, init?: Init) {
+        const { text, ...answer } = yield* Effect.promise(() =>
+          ask(path, init),
+        );
+        return { ...answer, body: text === "" ? null : JSON.parse(text) };
+      });
+      return Layer.merge(
+        Layer.succeed(Api, { send }),
+        Database.layer(Redacted.make(url)),
+      );
+    }),
+  );
+}
+
+/** Keeps the cookies that it gets. */
+const newBrowser = Api.useSync((api) => {
+  const cookies = new Map<string, string>();
+  const ask = Effect.fnUntraced(function* (
+    path: string,
+    { headers, ...init }: RequestInit<IncomingRequestCfProperties> = {},
+  ) {
+    const answer = yield* api.send(path, {
+      ...init,
+      headers: {
+        ...Object.fromEntries(new Headers(headers)),
+        cookie: [...cookies].map((pair) => pair.join("=")).join("; "),
+      },
+    });
+    for (const line of answer.headers.getSetCookie()) {
+      const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(line) ?? [];
+      if (value) cookies.set(name, value);
+      else cookies.delete(name);
+    }
+    return answer;
+  });
+  return {
+    cookies,
+    get: (path: string) => ask(path),
+    post: (path: string, body: unknown = {}, headers = {}) =>
+      ask(path, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      }),
+    postForm: (path: string, fields: Record<string, string | File>) => {
+      const body = new FormData();
+      for (const [name, value] of Object.entries(fields)) body.set(name, value);
+      return ask(path, { method: "POST", body });
+    },
+  };
+});
+type Browser = Effect.Success<typeof newBrowser>;
+
+const linkOf = Effect.fnUntraced(function* (name: string) {
+  const browser = yield* newBrowser;
+  const { body } = yield* browser.post("/customize/link", {
+    id: accountIdOf(name),
+  });
+  return new URL(body.url).hash.slice(1);
+});
+
+const logIn = Effect.fnUntraced(function* (name: string, into?: Browser) {
+  const browser = into ?? (yield* newBrowser);
+  const token = yield* linkOf(name);
+  const { status } = yield* browser.post("/customize/session", { token });
+  assert.strictEqual(status, 200);
+  return browser;
+});
+
+const startPatreonLogin = Effect.fnUntraced(function* (
+  browser: Browser,
+  username: string,
+) {
+  const { body } = yield* browser.post("/customize/patreon/start", {
+    username,
+  });
+  return new URL(body.url).searchParams.get("state");
+});
+const finishPatreonLogin = (browser: Browser, state: string | null) =>
+  browser.post("/customize/patreon/finish", { code: "code", state });
+
+/** Everyone is the same person on Patreon, with the clan tier. */
+const connect = Effect.fnUntraced(function* (browser: Browser, name: string) {
+  return yield* finishPatreonLogin(
+    browser,
+    yield* startPatreonLogin(browser, name),
+  );
+});
+
+const patreons = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly username: string }>`
+    select username from supporters join accounts on id = account_id
+    where patreon_user_id is not null order by username
+  `;
+  return rows.map(({ username }) => username);
+});
+
+const codeOf = ({ status, body }: Answer) => [status, body.code];
+
+const assertLoggedOut = Effect.fnUntraced(function* (browser: Browser) {
+  const { status, body } = yield* browser.get("/customize/session");
+  assert.deepStrictEqual([status, body], [200, null]);
+});
+
+const withPlayers = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+  Effect.forEach(["Alice", "Bob", "Carol"], (name) =>
+    insertMember(name, { clanRank: 126, clanName: `Clan of ${name}` }),
+  ).pipe(Effect.andThen(test), Effect.provide(Api.layer));
+
+describe("the login", () => {
+  it.live("is in a cookie that scripts and other sites can't use", () =>
+    Effect.gen(function* () {
+      const browser = yield* newBrowser;
+      const token = yield* linkOf("Alice");
+      const { headers } = yield* browser.post("/customize/session", { token });
+      const [cookie, ...others] = headers.getSetCookie();
+      assert.lengthOf(others, 0);
+      assert.match(
+        cookie ?? "",
+        /^__Host-session=[\da-f]{64}; Max-Age=604800; Path=\/; HttpOnly; Secure; SameSite=Strict$/,
+      );
+      assert.notInclude(cookie, token);
+      assert.strictEqual(headers.get("cache-control"), "no-store");
+    }).pipe(withPlayers),
+  );
+
+  it.live("is over everywhere after logging out", () =>
+    Effect.gen(function* () {
+      const browser = yield* logIn("Alice");
+      const copy = yield* newBrowser;
+      for (const [name, value] of browser.cookies)
+        copy.cookies.set(name, value);
+      yield* browser.post("/customize/logout");
+      assert.strictEqual(browser.cookies.size, 0);
+      yield* assertLoggedOut(copy);
+    }).pipe(withPlayers),
+  );
+
+  it.live("is for one profile, also in a tab that shows another one", () =>
+    Effect.gen(function* () {
+      const browser = yield* logIn("Alice");
+      yield* logIn("Bob", browser);
+      yield* connect(browser, "Bob");
+      const username = "Alice";
+      const answers = [
+        yield* browser.post("/customize/patreon/start", { username }),
+        yield* browser.post("/customize/patreon/disconnect", { username }),
+        yield* browser.post("/customize/patreon/replace", {
+          username,
+          replace: "Bob",
+        }),
+        yield* browser.post("/customize/look", { username, look: {} }),
+        yield* browser.postForm("/customize/clan", { username, links: "{}" }),
+      ];
+      for (const answer of answers) {
+        assert.deepStrictEqual(codeOf(answer), [409, "OtherProfile"]);
+      }
+      assert.deepStrictEqual(yield* patreons, ["Bob"]);
+    }).pipe(withPlayers),
+  );
+
+  it.live("is needed for everything", () =>
+    Effect.gen(function* () {
+      const browser = yield* newBrowser;
+      const username = "Alice";
+      for (const session of ["", "a".repeat(64), "'"]) {
+        browser.cookies.set("__Host-session", session);
+        yield* assertLoggedOut(browser);
+        const answers = [
+          yield* browser.get("/customize/clan"),
+          yield* browser.post("/customize/look", { username, look: {} }),
+          yield* browser.post("/customize/patreon/start", { username }),
+          yield* browser.post("/customize/patreon/finish", {
+            code: "c",
+            state: "s",
+          }),
+          yield* browser.post("/customize/patreon/replace", {
+            username,
+            replace: "B",
+          }),
+          yield* browser.post("/customize/patreon/disconnect", { username }),
+          yield* browser.postForm("/customize/clan", { username, links: "{}" }),
+        ];
+        for (const answer of answers) {
+          assert.deepStrictEqual(codeOf(answer), [401, "NotLoggedIn"]);
+        }
+      }
+    }).pipe(withPlayers),
+  );
+});
+
+describe("connecting Patreon", () => {
+  it.live("needs an answer that this browser asked for, and once", () =>
+    Effect.gen(function* () {
+      const attacker = yield* logIn("Bob");
+      const state = yield* startPatreonLogin(attacker, "Bob");
+      const victim = yield* logIn("Alice");
+      const refused = [400, "PatreonStateMismatch"];
+      assert.deepStrictEqual(
+        codeOf(yield* finishPatreonLogin(victim, state)),
+        refused,
+      );
+      yield* startPatreonLogin(victim, "Alice");
+      assert.deepStrictEqual(
+        codeOf(yield* finishPatreonLogin(victim, state)),
+        refused,
+      );
+      assert.deepStrictEqual(
+        codeOf(yield* finishPatreonLogin(victim, "")),
+        refused,
+      );
+      assert.deepStrictEqual(yield* patreons, []);
+
+      assert.strictEqual(
+        (yield* finishPatreonLogin(attacker, state)).status,
+        200,
+      );
+      assert.deepStrictEqual(
+        codeOf(yield* finishPatreonLogin(attacker, state)),
+        refused,
+      );
+      assert.deepStrictEqual(yield* patreons, ["Bob"]);
+    }).pipe(withPlayers),
+  );
+
+  it.live("stops when they log in to another profile halfway", () =>
+    Effect.gen(function* () {
+      const browser = yield* logIn("Alice");
+      const state = yield* startPatreonLogin(browser, "Alice");
+      yield* logIn("Bob", browser);
+      const answer = yield* finishPatreonLogin(browser, state);
+      assert.deepStrictEqual(codeOf(answer), [400, "PatreonStateMismatch"]);
+    }).pipe(withPlayers),
+  );
+
+  it.live("lets only this login choose which profile it leaves", () =>
+    Effect.gen(function* () {
+      const replace = (browser: Browser, username: string) =>
+        browser.post("/customize/patreon/replace", {
+          username,
+          replace: "Alice",
+        });
+      const refused = [400, "PatreonStateMismatch"];
+      yield* connect(yield* logIn("Alice"), "Alice");
+      yield* connect(yield* logIn("Bob"), "Bob");
+      const carol = yield* logIn("Carol");
+      const { body } = yield* connect(carol, "Carol");
+      assert.deepStrictEqual(body.replaceOneOf, ["Alice", "Bob"]);
+      assert.notInclude(JSON.stringify(body), accountIdOf("Carol"));
+
+      // The same player, who logged in once more somewhere else.
+      const other = yield* logIn("Carol");
+      assert.deepStrictEqual(codeOf(yield* replace(other, "Carol")), refused);
+      const replaceToken = "__Host-patreon-choice";
+      other.cookies.set(replaceToken, carol.cookies.get(replaceToken) ?? "");
+      assert.deepStrictEqual(codeOf(yield* replace(other, "Carol")), refused);
+      assert.deepStrictEqual(yield* patreons, ["Alice", "Bob"]);
+
+      const { body: done } = yield* replace(carol, "Carol");
+      assert.isNull(done.replaceOneOf);
+      assert.deepStrictEqual(yield* patreons, ["Bob", "Carol"]);
+      // The token is spent.
+      assert.deepStrictEqual(codeOf(yield* replace(carol, "Carol")), refused);
+    }).pipe(withPlayers),
+  );
+
+  it.live("only comes back to our own sites", () =>
+    Effect.gen(function* () {
+      const browser = yield* logIn("Alice");
+      for (const [origin, site] of [
+        ["https://runeprofile.com", "https://runeprofile.com"],
+        ["http://localhost:3002", "http://localhost:3002"],
+        ["https://evil.example", "https://runeprofile.com"],
+      ] as const) {
+        const { body } = yield* browser.post(
+          "/customize/patreon/start",
+          { username: "Alice" },
+          { origin },
+        );
+        assert.strictEqual(
+          new URL(body.url).searchParams.get("redirect_uri"),
+          `${site}/customize`,
+        );
+      }
+    }).pipe(withPlayers),
+  );
+});
+
+describe("events from Patreon", () => {
+  const { path, ...pledge } = patreonNews("members:pledge:create", "patron-1", [
+    "clan-tier",
+  ]);
+
+  it.live("may come twice, but only from Patreon", () =>
+    Effect.gen(function* () {
+      const api = yield* Api;
+      yield* insert("supporters", {
+        accountId: accountIdOf("Alice"),
+        patreonUserId: "patron-1",
+      });
+      for (const headers of [
+        { "x-patreon-event": "members:pledge:create" },
+        { ...pledge.headers, "x-patreon-signature": "0".repeat(32) },
+      ]) {
+        const answer = yield* api.send(path, { ...pledge, headers });
+        assert.deepStrictEqual(codeOf(answer), [401, "InvalidSignature"]);
+      }
+      const sql = yield* SqlClient.SqlClient;
+      const tiers = sql`select patreon_tier as tier from supporters`;
+      assert.deepStrictEqual(yield* tiers, [{ tier: null }]);
+
+      const twice = [
+        yield* api.send(path, pledge),
+        yield* api.send(path, pledge),
+      ];
+      for (const { status, body } of twice) {
+        assert.deepStrictEqual([status, body], [200, { message: "Received" }]);
+      }
+      assert.deepStrictEqual(yield* tiers, [{ tier: "clan" }]);
+    }).pipe(withPlayers),
+  );
+
+  it.live("is never more than 128 KB", () =>
+    Effect.gen(function* () {
+      const api = yield* Api;
+      const statusOf = (size: number) =>
+        Effect.map(
+          api.send(path, { ...pledge, body: "a".repeat(size) }),
+          ({ status }) => status,
+        );
+      assert.strictEqual(yield* statusOf(128 * 1024), 401);
+      assert.strictEqual(yield* statusOf(128 * 1024 + 1), 413);
+    }).pipe(withPlayers),
+  );
+});
+
+describe("the page of a clan", () => {
+  const withSupport = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+    insert("supporters", {
+      accountId: accountIdOf("Alice"),
+      patreonUserId: "u1",
+      patreonTier: "clan",
+    }).pipe(Effect.andThen(test), withPlayers);
+
+  const save = (browser: Browser, fields: Record<string, string | File>) =>
+    browser.postForm("/customize/clan", {
+      username: "Alice",
+      links: "{}",
+      ...fields,
+    });
+
+  it.live("is saved from a form, and never says whose it is", () =>
+    Effect.gen(function* () {
+      const browser = yield* logIn("Alice");
+      const { status, body } = yield* save(browser, {
+        logo: new File([png().bytes], "logo.png"),
+        banner: "",
+        links: '{"discord":"discord.gg/pax","website":" "}',
+      });
+      assert.strictEqual(status, 200);
+      assert.deepStrictEqual(body.page.links, {
+        discord: "https://discord.gg/pax",
+      });
+      assert.match(body.page.logo, /\.png$/);
+      assert.notInclude(JSON.stringify(body), accountIdOf("Alice"));
+    }).pipe(withSupport),
+  );
+
+  it.live("doesn't take links to other places, or a broken form", () =>
+    Effect.gen(function* () {
+      const browser = yield* logIn("Alice");
+      for (const fields of [
+        { links: '{"discord":"evil.example"}' },
+        { links: "not json" },
+        { logo: "logo.png" },
+        { move: "yes" },
+      ]) {
+        assert.strictEqual((yield* save(browser, fields)).status, 400);
+      }
+      const sql = yield* SqlClient.SqlClient;
+      assert.deepStrictEqual(yield* sql`select from clan_pages`, []);
+    }).pipe(withSupport),
+  );
+
+  it.live("doesn't take images of more than 1 MB, or endless forms", () =>
+    Effect.gen(function* () {
+      const browser = yield* logIn("Alice");
+      const MB = 1024 * 1024;
+      const file = (size: number) => new File([new Uint8Array(size)], "a.png");
+      const tooBig = yield* save(browser, { logo: file(MB + 1) });
+      assert.strictEqual(tooBig.status, 400);
+      const both = yield* save(browser, { logo: file(MB), banner: file(MB) });
+      assert.deepStrictEqual(codeOf(both), [400, "InvalidImage"]);
+
+      const api = yield* Api;
+      const statusOf = (size: number) =>
+        Effect.map(
+          api.send("/customize/clan", {
+            method: "POST",
+            headers: { "content-type": "multipart/form-data; boundary=x" },
+            body: "a".repeat(size),
+          }),
+          ({ status }) => status,
+        );
+      const max = 2 * MB + 16 * 1024;
+      assert.strictEqual(yield* statusOf(max), 400);
+      assert.strictEqual(yield* statusOf(max + 1), 413);
+    }).pipe(withSupport),
+  );
+});

@@ -14,10 +14,8 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts",
       "require": "./src/index.ts"
-    }
-  },
-  "dependencies": {
-    "zod": "^3.24.2"
+    },
+    "./*": "./src/*.ts"
   },
   "devDependencies": {
     "vitest": "^3.2.7"

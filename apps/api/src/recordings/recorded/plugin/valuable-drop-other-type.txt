@@ -4,28 +4,8 @@ content-type: application/json
 vary: Origin
 
 {
-  "issues": [
-    {
-      "code": "invalid_literal"
-      "expected": "valuable_drop"
-      "message": "Invalid literal value, expected \"valuable_drop\""
-      "path": ["activities", 0, "type"]
-      "received": "maxed"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "number"
-      "message": "Required"
-      "path": ["activities", 0, "data", "itemId"]
-      "received": "undefined"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "number"
-      "message": "Required"
-      "path": ["activities", 0, "data", "value"]
-      "received": "undefined"
-    }
-  ]
+  "issues": [{"code": "custom", "message": "Expected \"valuable_drop\"", "path": ["activities", 0, "type"]}]
   "name": "ZodError"
 }
+
+rate limit plugin for 192.0.2.1

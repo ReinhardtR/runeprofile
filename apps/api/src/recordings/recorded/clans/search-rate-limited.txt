@@ -1,0 +1,8 @@
+GET /search/clans-and-groups?q=The%20Pax
+429
+content-type: application/json
+vary: Origin
+
+{"code": "RateLimitExceeded", "message": "Too many requests"}
+
+rate limit clanSearch for 192.0.2.1

@@ -9,8 +9,8 @@ name: Update Game Data
 #   over HTTP, so this job is almost always a same-day win.
 #
 #   update-icons (item + sprite icon rendering): gated on OpenRS2, whose
-#   crawl of a fresh cache into a full binary disk store - which the Java
-#   icon renderer requires - can take hours to finish, sometimes past this
+#   crawl of a fresh cache into a full binary disk store - which drawing
+#   icons requires - can take hours to finish, sometimes past this
 #   workflow's last run of the day. Data updates matter more than icons and
 #   shouldn't wait on that crawl, hence the split.
 #
@@ -57,7 +57,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
@@ -65,7 +65,7 @@ jobs:
 
       - name: Check for a new data cache
         id: cache
-        run: pnpm script:check-data-cache ${{ inputs.force && '--force' || '' }}
+        run: pnpm --filter @runeprofile/game-data check-data-cache ${{ inputs.force && '--force' || '' }}
 
       # A game update can add cache fields an older @abextm/cache2 can't
       # decode ("unknown opcode"), so always decode with the latest release.
@@ -73,10 +73,10 @@ jobs:
       # the lockfile change to cache2 alone; it rides along in the PR below.
       - name: Update cache decoder
         if: steps.cache.outputs.new == 'true'
-        working-directory: scripts/ts-scripts
+        working-directory: scripts/game-data
         run: |
           latest="$(npm view @abextm/cache2 version)"
-          npm pkg set "devDependencies.@abextm/cache2=^$latest"
+          npm pkg set "dependencies.@abextm/cache2=^$latest"
           pnpm install --no-frozen-lockfile
 
       # Each step regenerates one data file from the same pinned
@@ -88,25 +88,25 @@ jobs:
         if: steps.cache.outputs.new == 'true'
         env:
           OSRS_CACHE_COMMIT: ${{ steps.cache.outputs.commit_sha }}
-        run: pnpm script:update-clog
+        run: pnpm --filter @runeprofile/game-data update-clog
 
       - name: Update combat achievements
         if: steps.cache.outputs.new == 'true'
         env:
           OSRS_CACHE_COMMIT: ${{ steps.cache.outputs.commit_sha }}
-        run: pnpm script:update-ca
+        run: pnpm --filter @runeprofile/game-data update-ca
 
       - name: Update quests
         if: steps.cache.outputs.new == 'true'
         env:
           OSRS_CACHE_COMMIT: ${{ steps.cache.outputs.commit_sha }}
-        run: pnpm script:update-quests
+        run: pnpm --filter @runeprofile/game-data update-quests
 
       - name: Update loot source and item name registries
         if: steps.cache.outputs.new == 'true'
         env:
           OSRS_CACHE_COMMIT: ${{ steps.cache.outputs.commit_sha }}
-        run: pnpm script:update-loot-sources
+        run: pnpm --filter @runeprofile/game-data update-loot-sources
 
       - name: Build PR body
         id: summary
@@ -123,7 +123,8 @@ jobs:
           for f in \
             /tmp/clog-changes-summary.txt \
             /tmp/ca-changes-summary.txt \
-            /tmp/quests-changes-summary.txt; do
+            /tmp/quests-changes-summary.txt \
+            /tmp/loot-sources-changes-summary.txt; do
             if [ -f "$f" ]; then
               cat "$f" >> "$body_file"
               echo "" >> "$body_file"
@@ -164,7 +165,7 @@ jobs:
 
       - name: Record commit as processed
         if: steps.cache.outputs.new == 'true'
-        run: pnpm script:check-data-cache --commit ${{ steps.cache.outputs.commit_sha }}
+        run: pnpm --filter @runeprofile/game-data check-data-cache --commit ${{ steps.cache.outputs.commit_sha }}
 
   update-icons:
     runs-on: ubuntu-latest
@@ -182,30 +183,21 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
-
-      # The icon renderer (scripts/item-icons) is a Java project on Gradle
-      # 6.6.1, which supports at most Java 15.
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 11
-          cache: gradle
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Check for a new cache
         id: cache
-        run: pnpm script:check-cache --download "$RUNNER_TEMP/osrs-cache" ${{ inputs.force && '--force' || '' }}
+        run: pnpm --filter @runeprofile/game-data check-cache --download "$RUNNER_TEMP/osrs-cache" ${{ inputs.force && '--force' || '' }}
 
       - name: Update sprite icons (hiscore, clan rank)
         if: steps.cache.outputs.new == 'true'
         env:
           OSRS_CACHE_DIR: ${{ steps.cache.outputs.cache_dir }}
-        run: pnpm script:update-sprite-icons
+        run: pnpm --filter @runeprofile/game-data update-sprite-icons
 
       # New item icons land in the bucket here; if this run's cache also
       # contains collection log items too new for the last-merged
@@ -213,7 +205,7 @@ jobs:
       # them once that PR lands.
       - name: Sync item icons to R2
         if: steps.cache.outputs.new == 'true'
-        run: pnpm script:sync-item-icons --cache-dir "${{ steps.cache.outputs.cache_dir }}"
+        run: pnpm --filter @runeprofile/game-data sync-item-icons --cache-dir "${{ steps.cache.outputs.cache_dir }}"
 
       - name: Build PR body
         id: summary
@@ -256,7 +248,7 @@ jobs:
 
       - name: Record cache as processed
         if: steps.cache.outputs.new == 'true'
-        run: pnpm script:check-cache --commit ${{ steps.cache.outputs.cache_id }}
+        run: pnpm --filter @runeprofile/game-data check-cache --commit ${{ steps.cache.outputs.cache_id }}
 
   update-drop-rates:
     # Once a day is enough, so skip the first of the two schedules.
@@ -272,14 +264,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Update drop rates
-        run: pnpm script:update-drop-rates
+        run: pnpm --filter @runeprofile/game-data update-drop-rates
 
       - name: Check for changes
         id: summary

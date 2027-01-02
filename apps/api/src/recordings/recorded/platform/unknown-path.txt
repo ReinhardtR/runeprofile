@@ -1,0 +1,7 @@
+GET /nope
+404
+access-control-allow-origin: https://runeprofile.com
+content-type: text/plain
+vary: Origin
+
+404 Not Found

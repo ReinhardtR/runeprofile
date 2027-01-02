@@ -5,12 +5,16 @@
 // the profile's write credential and must not be exposed in a public username.
 // At 16 characters the placeholder is longer than any real display name
 // (max 12 chars), so it can never collide with or be claimed by one.
+export const PLACEHOLDER_PREFIX = "archive_";
+
 export function placeholderUsername(): string {
-  return "archive_" + crypto.randomUUID().replaceAll("-", "").slice(0, 8);
+  return (
+    PLACEHOLDER_PREFIX + crypto.randomUUID().replaceAll("-", "").slice(0, 8)
+  );
 }
 
 export function isPlaceholderUsername(username: string): boolean {
-  return username.startsWith("archive_");
+  return username.startsWith(PLACEHOLDER_PREFIX);
 }
 
 // A row that has not synced for this long is treated as no longer owning its

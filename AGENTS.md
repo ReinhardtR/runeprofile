@@ -56,3 +56,12 @@ The admin app deploys to `admin.runeprofile.com` behind layered auth
 (Cloudflare Access + JWT middleware + per-action guards). Before touching
 anything under `apps/admin/`, read [apps/admin/AGENTS.md](apps/admin/AGENTS.md)
 and follow its invariants and verification checklist.
+
+## Effect
+
+This repository is moving to Effect 4. Before writing any Effect code, read
+`node_modules/effect/AGENTS.md` completely and follow its links when needed. For
+anything it doesn't cover, search `node_modules/effect/src`. Our own choices are in
+the `effect` skill (`.claude/skills/effect`).
+
+Before writing a helper or adding a library, check whether Effect already has it.

@@ -1,23 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "runeprofile-api",
-  "main": "src/index.ts",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
+  "main": "src/main.ts",
+  // Otherwise every function made during a request is given its name, which is a fifth of the work.
+  "keep_names": false,
+  "minify": true,
+  // So that errors in the logs still point at our own code.
+  "upload_source_maps": true,
+  "compatibility_flags": ["nodejs_compat"],
   "compatibility_date": "2025-03-01",
   "placement": {
-    "region": "aws:us-east-1"
+    "region": "aws:us-east-1",
   },
-  // Daily sweep of pending usernames whose holder has gone stale
-  // (src/lib/profiles/sweep-stale-names.ts), and the frontpage event
-  // leaderboards refresh into KV (src/lib/metrics/get-event-leaderboards.ts).
-  // The daily one also compares supporters to Patreon (src/lib/supporters).
-  // Each minute it looks players up on the hiscores (src/lib/hiscores/job.ts),
-  // which is off until KV says how many.
-  // All dispatched by cron string in the scheduled handler in src/index.ts.
+  // What each of them starts is in src/jobs.ts.
   "triggers": {
-    "crons": ["15 4 * * *", "0 * * * *", "* * * * *"]
+    "crons": ["15 4 * * *", "0 * * * *", "* * * * *"],
   },
   "routes": [
     {
@@ -29,7 +26,7 @@
     "logs": {
       "enabled": true,
       // One stored event per invocation is ~6M events/day of plugin polls.
-      // The wide event (src/lib/logging.ts) is the canonical per-request
+      // The line per request (src/platform/request-log.ts) is the canonical per-request
       // record: errors/slow/writes always, fast reads tail-sampled.
       "invocation_logs": false,
     },
@@ -48,11 +45,19 @@
     "PATREON_SUPPORTER_TIER_ID": "30399865",
     "PATREON_CLAN_TIER_ID": "30399869",
   },
+  "secrets": {
+    "required": [
+      // Which bot of ours it is, and not a secret.
+      "DISCORD_APPLICATION_ID",
+      "DISCORD_PUBLIC_KEY",
+      "DISCORD_TOKEN",
+    ],
+  },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
       "id": "411e7ad012ac4dc99be2e779457e87fb",
-    }
+    },
   ],
   "r2_buckets": [
     {
@@ -65,8 +70,8 @@
     {
       "binding": "KV",
       "id": "c6de4480edb14f219ff7457341829941",
-      "preview_id": "c6de4480edb14f219ff7457341829941"
-    }
+      "preview_id": "c6de4480edb14f219ff7457341829941",
+    },
   ],
   "ratelimits": [
     {
@@ -74,24 +79,24 @@
       "namespace_id": "1001",
       "simple": {
         "limit": 30,
-        "period": 60
-      }
+        "period": 60,
+      },
     },
     {
       "name": "V1_RATE_LIMIT_KEYED",
       "namespace_id": "1002",
       "simple": {
         "limit": 120,
-        "period": 60
-      }
+        "period": 60,
+      },
     },
     {
       "name": "V1_RATE_LIMIT_PARTNER",
       "namespace_id": "1003",
       "simple": {
         "limit": 600,
-        "period": 60
-      }
+        "period": 60,
+      },
     },
     {
       // Per-IP limit for the internal profile search endpoint. Generous
@@ -101,8 +106,18 @@
       "namespace_id": "1004",
       "simple": {
         "limit": 60,
-        "period": 60
-      }
+        "period": 60,
+      },
+    },
+    {
+      // The same for clans and groups. Apart, so they don't take from what
+      // someone has for players.
+      "name": "CLAN_SEARCH_RATE_LIMIT",
+      "namespace_id": "1009",
+      "simple": {
+        "limit": 60,
+        "period": 60,
+      },
     },
     {
       // Per-IP limit on logging in to customize a profile and on connecting
@@ -111,8 +126,38 @@
       "namespace_id": "1005",
       "simple": {
         "limit": 20,
-        "period": 60
-      }
-    }
-  ]
+        "period": 60,
+      },
+    },
+    {
+      // Per-IP limit on what the plugin sends. A player sends a few a minute at
+      // most, but many can share an address.
+      "name": "PLUGIN_RATE_LIMIT",
+      "namespace_id": "1006",
+      "simple": {
+        "limit": 120,
+        "period": 60,
+      },
+    },
+    {
+      // Per-IP limit on asking the hiscores through us. They have a limit of
+      // their own, for all of us together. A page of the website asks once.
+      "name": "HISCORES_RATE_LIMIT",
+      "namespace_id": "1007",
+      "simple": {
+        "limit": 30,
+        "period": 60,
+      },
+    },
+    {
+      // Anyone can make profiles that look fake. Our own Discord takes 30
+      // messages a minute, and there has to be room for the other news.
+      "name": "FAKE_PROFILE_NEWS_RATE_LIMIT",
+      "namespace_id": "1008",
+      "simple": {
+        "limit": 10,
+        "period": 60,
+      },
+    },
+  ],
 }

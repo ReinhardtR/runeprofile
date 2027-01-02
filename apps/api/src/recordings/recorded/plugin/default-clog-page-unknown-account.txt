@@ -1,6 +1,6 @@
 POST /profiles/set-default-clog-page
-200
+404
 content-type: application/json
 vary: Origin
 
-{"message": "Default collection log page set successfully"}
+{"code": "AccountNotFound", "message": "Account not found."}

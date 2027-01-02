@@ -33,15 +33,14 @@ You can read more about how to use RuneProfile here: [runeprofile.com/info/guide
 
 ## Project Structure
 
-This project is a monorepo managed using Turborepo.
+This project is a monorepo of pnpm workspaces.
 
-- `apps/api`: Backend application serving the API.
-- `apps/web`: Frontend application for the website.
-- `apps/admin`: Internal admin app (`admin.runeprofile.com`).
+- `apps/web`: The website, in Effect UI.
+- `apps/api`: The API, in Effect.
+- `apps/admin`: The admin app (`admin.runeprofile.com`), in Effect UI. `pnpm dev:admin` starts it with made-up players.
 - `packages/runescape`: Shared package for RuneScape related data and utilities.
-- `packages/db`: Database schema and client.
-- `scripts/ts-scripts`: Data-sync scripts that read the OSRS cache (collection log, combat achievements, quests, icons).
-- `scripts/item-icons`: Java CLI that renders item and sprite icons from the OSRS cache.
+- `packages/database`: Database migrations and client.
+- `scripts/game-data`: Reads the OSRS cache and updates our game data and icons (collection log, combat achievements, quests, drop rates).
 
 ## Development
 
@@ -50,23 +49,16 @@ This project is a monorepo managed using Turborepo.
 - [Node.js](https://nodejs.org/) (version specified in root package.json)
 - [pnpm](https://pnpm.io/) (version specified in root package.json)
 
-### Installation
-
-Run the setup script
+### Run it
 
 ```bash
-pnpm dev:setup
-```
-
-Run the apps.
-
-```bash
+pnpm install
 pnpm dev
 ```
 
-Since the project is hosted with Cloudflare, this command utilizes `wrangler` and `miniflare` to simulate the Cloudflare environment locally.
+The site starts at `localhost:3002` with its own API and database, and with made-up players, a clan and a group. It prints where to find them. It doesn't touch production: only the item icons come from our CDN. When you stop it, the database is gone too.
 
-The frontend will start at `localhost:3001` and the backend at `localhost:8787`.
+`pnpm look /Example` takes pictures of a page as on a phone and on a desktop, and `pnpm trace /Example "click:button=Raids"` prints what a click caused.
 
 ### Game data and icons
 

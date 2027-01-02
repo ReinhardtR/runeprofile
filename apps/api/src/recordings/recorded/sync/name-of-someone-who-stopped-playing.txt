@@ -13,33 +13,17 @@ vary: Origin
 ~ accounts <id of dan> updated_at: "2026-01-12T12:00:00" -> "2026-01-15T12:00:00"
 ~ boss_records <id of carol> updated_at: "2026-01-14T12:00:00" -> "2026-01-15T12:00:00"
 ~ boss_records <id of carol> kill_counts: {} -> {"zulrah": 5}
++ hiscore_checks <id of carol> {"activity_ids": [], "checked_at": null, "confirmed_at": null, "gained_at": null, "kill_reports": null, "misses": 0, "next_check_at": null, "raised_from": null, "xp_known_at": "2026-01-15T12:00:00"}
++ hiscore_checks <id of dan> {"activity_ids": [], "checked_at": null, "confirmed_at": null, "gained_at": null, "kill_reports": null, "misses": 0, "next_check_at": null, "raised_from": null, "xp_known_at": "2026-01-12T12:00:00"}
 + name_changes <id of carol> 2026-01-15 12:00:00 {"new_name": "Dan", "old_name": "Carol"}
 + player_history <id of carol> 2026-01-01 {"days": [13, 13], "metrics": [1, 173], "totals": [1000000, 490]}
 
 bucket delete dan
 bucket put archive_00000901 model/gltf-binary <3 bytes, ec4f2dbb3b14>
-kv delete diff:<id of carol>
-kv delete diff:<id of dan>
-kv put diff:<id of carol> for 86400s {
-  "achievementDiaryTiers": []
-  "combatAchievementTiers": []
-  "combatAchievementVarps": null
-  "items": []
-  "quests": []
-  "skills": [{"name": "Attack", "xp": 1000000}]
-  "updatedAt": "2026-01-13 12:00:00"
-  "username": "Carol"
-}
-kv put diff:<id of carol> for 86400s {
-  "achievementDiaryTiers": []
-  "combatAchievementTiers": []
-  "combatAchievementVarps": null
-  "items": []
-  "quests": []
-  "skills": [{"name": "Attack", "xp": 1000000}]
-  "updatedAt": "2026-01-15 12:00:00"
-  "username": "Carol"
-}
+rate limit plugin for 192.0.2.1
 
 GET https://api.wiseoldman.net/v2/players/Dan/names
 GET https://services.runescape.com/m=hiscore_oldschool/index_lite.json?player=Dan
+POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Dan.png", "https://runeprofile.com/og/Dan"]}
+POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Carol.png", "https://runeprofile.com/og/Carol"]}
+POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Dan.png", "https://runeprofile.com/og/Dan"]}

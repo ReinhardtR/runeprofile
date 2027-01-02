@@ -1,3 +1,40 @@
+CRON 0 * * * *
+
+kv put clan-list:v1 []
+kv put event-leaderboards:Test Event for 14400s {
+  "clog": [
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "items": [{"id": 12921, "quantity": 1}]
+      "obtained": 1
+      "perks": {"badge": "supporter", "nameEffect": "ember"}
+      "quantity": 0
+      "username": "Alice"
+    }
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "items": [{"id": 20997, "quantity": 1}]
+      "obtained": 1
+      "perks": {"badge": "early-supporter"}
+      "quantity": 1
+      "username": "Bob"
+    }
+  ]
+  "purples": [
+    {
+      "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+      "items": [{"id": 20997, "quantity": 1}]
+      "obtained": 1
+      "perks": {"badge": "early-supporter"}
+      "quantity": 1
+      "username": "Bob"
+    }
+  ]
+  "updatedAt": "2026-01-15T12:00:00.000Z"
+}
+
+--------------------------------------------------------------------------------
+
 GET /metrics/event-leaderboards
 200
 cache-control: public, max-age=60

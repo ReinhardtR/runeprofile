@@ -2,8 +2,6 @@ GET /v1/accounts/alice/nope
 404
 access-control-allow-origin: *
 access-control-expose-headers: ETag
-content-type: text/plain; charset=UTF-8
+content-type: text/plain
 
 404 Not Found
-
-rate limit v1 for 192.0.2.1

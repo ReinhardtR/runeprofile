@@ -1,0 +1,10 @@
+GET /search/clan-list
+200
+cache-control: public, max-age=0, s-maxage=600
+content-type: application/json
+vary: Origin
+
+{"clans": [], "nextPage": null}
+
+edge cache put clan-list
+kv put clan-list:v1 []

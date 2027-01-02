@@ -1,19 +1,32 @@
+const RGBA = 6;
+
 /**
  * Minimal PNG encoder (8-bit RGBA, no filtering). The IDAT zlib stream is
  * produced by the standard CompressionStream API, available in Workers,
  * Node >= 18, and modern browsers.
  */
-export async function encodePng(
+export function encodePng(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
 ): Promise<Uint8Array> {
+  return encode({ width, height, colorType: RGBA, pixels: rgba });
+}
+
+export async function encode(image: {
+  width: number;
+  height: number;
+  colorType: number;
+  pixels: Uint8Array | Uint8ClampedArray;
+  chunks?: Uint8Array[];
+}): Promise<Uint8Array> {
+  const { width, height, colorType, pixels, chunks = [] } = image;
   // Prefix every scanline with filter byte 0 (none).
-  const stride = width * 4;
+  const stride = pixels.length / height;
   const raw = new Uint8Array((stride + 1) * height);
   for (let y = 0; y < height; y++) {
     raw.set(
-      rgba.subarray(y * stride, (y + 1) * stride),
+      pixels.subarray(y * stride, (y + 1) * stride),
       y * (stride + 1) + 1,
     );
   }
@@ -25,26 +38,31 @@ export async function encodePng(
   ihdrView.setUint32(0, width);
   ihdrView.setUint32(4, height);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // color type: RGBA
+  ihdr[9] = colorType;
 
   return concat([
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", ihdr),
+    ...chunks,
     chunk("IDAT", compressed),
     chunk("IEND", new Uint8Array(0)),
   ]);
 }
 
+export type Image = {
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray;
+};
+
 /**
- * Minimal PNG decoder, enough to read back what a renderer just produced:
- * 8-bit, non-interlaced, RGB or RGBA. Exists so an image can be rendered
- * larger than it will be shown and then area-averaged down — small text
- * rasterised directly at its final size loses its thin strokes, where the
- * same text drawn big and averaged down keeps them as soft grey.
+ * Minimal PNG decoder, enough for what the plugin and our own renderers make:
+ * 8-bit, non-interlaced, RGB or RGBA.
  */
 export async function decodePng(
   data: Uint8Array,
-): Promise<{ width: number; height: number; rgba: Uint8ClampedArray }> {
+  maxPixels = Infinity,
+): Promise<Image> {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let width = 0;
   let height = 0;
@@ -67,7 +85,11 @@ export async function decodePng(
       const depth = body[8]!;
       const colorType = body[9]!;
       const interlace = body[12]!;
-      if (depth !== 8 || interlace !== 0 || (colorType !== 6 && colorType !== 2)) {
+      if (
+        depth !== 8 ||
+        interlace !== 0 ||
+        (colorType !== 6 && colorType !== 2)
+      ) {
         throw new Error(
           `Unsupported PNG: depth ${depth}, color type ${colorType}, interlace ${interlace}`,
         );
@@ -81,9 +103,10 @@ export async function decodePng(
     offset += 12 + length;
   }
   if (width === 0 || height === 0) throw new Error("PNG has no IHDR");
+  if (width * height > maxPixels) throw new Error("PNG is too large");
 
-  const raw = await inflate(concat(idat));
   const stride = width * channels;
+  const raw = await inflate(concat(idat), (stride + 1) * height);
   const rgba = new Uint8ClampedArray(width * height * 4);
   let prior = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {
@@ -134,22 +157,48 @@ export async function decodePng(
   return { width, height, rgba };
 }
 
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart])
-    .stream()
-    .pipeThrough(new DecompressionStream("deflate"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+const INFLATED_AT_ONCE = 1024;
+
+/**
+ * Stops as soon as there is more than there should be. It goes in bit by bit,
+ * as one large part can come out a thousand times larger before we see any.
+ */
+async function inflate(data: Uint8Array, size: number): Promise<Uint8Array> {
+  let start = 0;
+  const parts = new ReadableStream<BufferSource>({
+    pull(controller) {
+      if (start >= data.length) return controller.close();
+      controller.enqueue(data.slice(start, (start += INFLATED_AT_ONCE)));
+    },
+  });
+  const reader = parts
+    .pipeThrough(new DecompressionStream("deflate"))
+    .getReader();
+  const inflated = new Uint8Array(size);
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (length + value.length > size) {
+      await reader.cancel();
+      throw new Error("PNG has more in it than its size");
+    }
+    inflated.set(value, length);
+    length += value.length;
+  }
+  if (length < size) throw new Error("PNG has less in it than its size");
+  return inflated;
 }
 
 async function deflate(data: Uint8Array): Promise<Uint8Array> {
   // "deflate" = zlib-wrapped stream, which is what PNG's IDAT expects.
-  const stream = new Blob([data as BlobPart])
+  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
     .stream()
     .pipeThrough(new CompressionStream("deflate"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-function chunk(type: string, data: Uint8Array): Uint8Array {
+export function chunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length);
   const view = new DataView(out.buffer);
   view.setUint32(0, data.length);

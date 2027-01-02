@@ -3,29 +3,4 @@ POST /simulate/discord
 content-type: application/json
 vary: Origin
 
-{
-  "issues": [
-    {
-      "code": "invalid_type"
-      "expected": "string"
-      "message": "Required"
-      "path": ["channelId"]
-      "received": "undefined"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "array"
-      "message": "Required"
-      "path": ["activities"]
-      "received": "undefined"
-    }
-    {
-      "code": "invalid_type"
-      "expected": "string"
-      "message": "Required"
-      "path": ["rsn"]
-      "received": "undefined"
-    }
-  ]
-  "name": "ZodError"
-}
+{"issues": [{"code": "custom", "message": "Missing key", "path": ["rsn"]}], "name": "ZodError"}

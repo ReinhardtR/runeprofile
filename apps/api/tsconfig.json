@@ -1,23 +1,10 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
+    "lib": ["ES2024"],
+    "module": "Preserve",
     "moduleResolution": "Bundler",
-    "strict": true,
-    "skipLibCheck": true,
-    "noUncheckedIndexedAccess": true,
-    "lib": [
-      "ESNext",
-      "DOM"
-    ],
-    "paths": {
-      "~/*": [
-        "./src/*"
-      ]
-    }
+    "types": ["@cloudflare/workers-types", "node"]
   },
-  "include": [
-    "./src/**/*",
-    "worker-configuration.d.ts"
-  ]
+  "include": ["src", "scripts", "worker-configuration.d.ts", "vitest.config.ts"]
 }

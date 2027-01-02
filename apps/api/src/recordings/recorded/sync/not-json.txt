@@ -1,6 +1,11 @@
 POST /profiles
-500
+400
 content-type: application/json
 vary: Origin
 
-{"code": "UnexpectedError", "message": "Something unexpected went wrong."}
+{
+  "issues": [{"code": "custom", "message": "Expected a valid JSON body", "path": []}]
+  "name": "ZodError"
+}
+
+rate limit plugin for 192.0.2.1

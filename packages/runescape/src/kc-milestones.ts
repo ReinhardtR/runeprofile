@@ -1,5 +1,5 @@
-import { COLLECTION_LOG_TABS } from "./collection-log";
-import type { HiscoreData } from "./hiscores";
+import { COLLECTION_LOG_TABS } from "./collection-log.ts";
+import type { HiscoreActivity } from "./hiscores.ts";
 
 type KcMilestoneLadder = {
   steps: readonly number[];
@@ -107,9 +107,9 @@ export function getBossKillCounts(
 }
 
 /** Hiscore kill counts by hiscore name. Unranked bosses (-1) are left out. */
-export function getHiscoreBossKillCounts(
-  hiscores: Pick<HiscoreData, "activities">,
-): BossKillCounts {
+export function getHiscoreBossKillCounts(hiscores: {
+  readonly activities: ReadonlyArray<Pick<HiscoreActivity, "name" | "score">>;
+}): BossKillCounts {
   const result: BossKillCounts = {};
   for (const { name, score } of hiscores.activities) {
     if (score > 0 && KC_MILESTONE_BOSSES.has(name)) result[name] = score;

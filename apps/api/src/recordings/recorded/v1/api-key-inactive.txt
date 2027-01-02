@@ -1,7 +1,0 @@
-GET /v1/drop-rates/12921
-401
-access-control-allow-origin: *
-access-control-expose-headers: ETag
-content-type: application/json
-
-{"code": "UNAUTHORIZED", "error": "Invalid or inactive API key"}

@@ -1,0 +1,183 @@
+import { Effect, Schema, pipe } from "effect";
+
+const message = (text: string) =>
+  Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(text)));
+
+export class InvalidCursor extends Schema.TaggedError<InvalidCursor>()(
+  "InvalidCursor",
+  { message: message("Invalid cursor.") },
+  { httpApiStatus: 400 },
+) {}
+
+export class FileNotFound extends Schema.TaggedError<FileNotFound>()(
+  "FileNotFound",
+  { message: message("File not found.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class AccountNotFound extends Schema.TaggedError<AccountNotFound>()(
+  "AccountNotFound",
+  { message: message("Account not found.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class ClanNotFound extends Schema.TaggedError<ClanNotFound>()(
+  "ClanNotFound",
+  { message: message("Nobody in this clan has a profile yet.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class ActivityNotFound extends Schema.TaggedError<ActivityNotFound>()(
+  "ActivityNotFound",
+  { message: message("Activity not found.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class CollectionLogPageNotFound extends Schema.TaggedError<CollectionLogPageNotFound>()(
+  "CollectionLogPageNotFound",
+  { message: message("The given page does not exist.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class Banned extends Schema.TaggedError<Banned>()(
+  "Banned",
+  {
+    message: message(
+      "This account is banned from RuneProfile. Think it's a mistake? Ask in our Discord.",
+    ),
+  },
+  { httpApiStatus: 403 },
+) {}
+
+export class NotRealGame extends Schema.TaggedError<NotRealGame>()(
+  "NotRealGame",
+  {
+    message: message(
+      "This looks like an account from a private server or a special world, which RuneProfile doesn't support. Think it's a mistake? Ask in our Discord.",
+    ),
+  },
+  { httpApiStatus: 403 },
+) {}
+
+export class Unverified extends Schema.TaggedError<Unverified>()(
+  "Unverified",
+  {
+    message: message(
+      "We couldn't check this account with the hiscores. Please try again later.",
+    ),
+  },
+  { httpApiStatus: 500 },
+) {}
+
+export class FailedToUploadFile extends Schema.TaggedError<FailedToUploadFile>()(
+  "FailedToUploadFile",
+  { message: message("Failed to upload file.") },
+  { httpApiStatus: 500 },
+) {}
+
+export class RequestTooLarge extends Schema.TaggedError<RequestTooLarge>()(
+  "RequestTooLarge",
+  { message: message("This request is too large.") },
+  { httpApiStatus: 413 },
+) {}
+
+export class HiscoresError extends Schema.TaggedError<HiscoresError>()(
+  "HiscoresError",
+  { message: message("Failed to fetch hiscores.") },
+  { httpApiStatus: 500 },
+) {}
+
+export class RateLimitExceeded extends Schema.TaggedError<RateLimitExceeded>()(
+  "RateLimitExceeded",
+  { message: message("Too many requests") },
+  { httpApiStatus: 429 },
+) {}
+
+export class LoginLinkExpired extends Schema.TaggedError<LoginLinkExpired>()(
+  "LoginLinkExpired",
+  { message: message("This link has expired or was already used.") },
+  { httpApiStatus: 401 },
+) {}
+
+export class NotLoggedIn extends Schema.TaggedError<NotLoggedIn>()(
+  "NotLoggedIn",
+  {
+    message: message("Open this page from the RuneProfile plugin to log in."),
+  },
+  { httpApiStatus: 401 },
+) {}
+
+export class OtherProfile extends Schema.TaggedError<OtherProfile>()(
+  "OtherProfile",
+  {
+    message: message(
+      "You logged in to another profile in the meantime. Reload the page first.",
+    ),
+  },
+  { httpApiStatus: 409 },
+) {}
+
+export class SupportRequired extends Schema.TaggedError<SupportRequired>()(
+  "SupportRequired",
+  { message: message("Only supporters can save a look.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class PatreonError extends Schema.TaggedError<PatreonError>()(
+  "PatreonError",
+  { message: message("Could not reach Patreon. Please try again.") },
+  { httpApiStatus: 500 },
+) {}
+
+export class PatreonStateMismatch extends Schema.TaggedError<PatreonStateMismatch>()(
+  "PatreonStateMismatch",
+  {
+    message: message(
+      "Connecting to Patreon was interrupted. Please try again.",
+    ),
+  },
+  { httpApiStatus: 400 },
+) {}
+
+export class ClanSupportRequired extends Schema.TaggedError<ClanSupportRequired>()(
+  "ClanSupportRequired",
+  { message: message("Only clan supporters can change their clan's page.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class NotClanEditor extends Schema.TaggedError<NotClanEditor>()(
+  "NotClanEditor",
+  {
+    message: message(
+      "Only the owner of a clan can change its page, or someone we gave permission.",
+    ),
+  },
+  { httpApiStatus: 403 },
+) {}
+
+export class ClanPageBlocked extends Schema.TaggedError<ClanPageBlocked>()(
+  "ClanPageBlocked",
+  { message: message("This clan's page can't be changed right now.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class ClanPageElsewhere extends Schema.TaggedError<ClanPageElsewhere>()(
+  "ClanPageElsewhere",
+  { message: message("Your Patreon already covers another clan's page.") },
+  { httpApiStatus: 409 },
+) {}
+
+export class InvalidImage extends Schema.TaggedError<InvalidImage>()(
+  "InvalidImage",
+  { message: message("This picture can't be used. Please try another one.") },
+  { httpApiStatus: 400 },
+) {}
+
+/** The website and the plugin read the kind of an error from `code`. */
+export const withCode = <
+  Failure extends Schema.Constraint & {
+    readonly fields: { readonly _tag: Schema.Constraint };
+  },
+>(
+  failure: Failure,
+) => pipe(failure, Schema.encodeKeys({ _tag: "code" }));

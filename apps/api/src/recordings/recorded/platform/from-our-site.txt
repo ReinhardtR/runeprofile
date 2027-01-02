@@ -1,0 +1,7 @@
+GET /clans/nobody
+404
+access-control-allow-origin: https://runeprofile.com
+content-type: application/json
+vary: Origin
+
+{"code": "ClanNotFound", "message": "Nobody in this clan has a profile yet."}

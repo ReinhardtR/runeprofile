@@ -2,3 +2,23 @@ packages:
   - "apps/*"
   - "packages/*"
   - "scripts/*"
+
+catalog:
+  effect: 4.2.3
+  "@effect/sql-pg": 4.2.3
+  "@effect/platform-node": 4.2.3
+  "@effect/vitest": 4.2.3
+  vitest: 5.1.2
+
+# Effect's packages must all have the same version, so they can't wait a day.
+minimumReleaseAgeExclude:
+  - effect
+  - "@effect/*"
+
+allowBuilds:
+  "@embedded-postgres/darwin-arm64": true
+  "@embedded-postgres/linux-x64": true
+  esbuild: true
+  node: true
+  sharp: true
+  workerd: true

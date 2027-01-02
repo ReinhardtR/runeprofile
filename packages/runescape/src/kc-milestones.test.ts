@@ -5,7 +5,7 @@ import {
   getBossKillCounts,
   getHiscoreBossKillCounts,
   getKcMilestonePassed,
-} from "./kc-milestones";
+} from "./kc-milestones.ts";
 
 describe("getKcMilestonePassed", () => {
   test.each([

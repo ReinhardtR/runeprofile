@@ -1,6 +1,6 @@
-import { ACHIEVEMENT_DIARIES } from "./achievement-diaries";
-import { COLLECTION_LOG_TABS } from "./collection-log";
-import { COMBAT_ACHIEVEMENT_VARPS } from "./combat-achievements";
+import { ACHIEVEMENT_DIARIES } from "./achievement-diaries.ts";
+import { COLLECTION_LOG_TABS } from "./collection-log.ts";
+import { COMBAT_ACHIEVEMENT_VARPS } from "./combat-achievements.ts";
 
 /**
  * Client variables (varps and varbits) by id. The plugin sends the raw value of

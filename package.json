@@ -1,43 +1,35 @@
 {
   "name": "runeprofile",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev dev:api-client --filter=!admin",
-    "dev:admin": "turbo run dev --filter=admin",
-    "dev:setup": "turbo run dev:setup --ui=stream",
-    "typecheck": "turbo run typecheck",
-    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test:run",
+    "build": "pnpm -r build",
+    "dev": "pnpm --filter @runeprofile/web dev",
+    "dev:admin": "pnpm --filter @runeprofile/admin dev",
+    "dev:setup": "pnpm -r dev:setup",
+    "look": "pnpm --filter @runeprofile/web look",
+    "trace": "pnpm --filter @runeprofile/web trace",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter \"./packages/*\" test && pnpm --filter @runeprofile/api test && pnpm --filter @runeprofile/web test && pnpm --filter @runeprofile/web test:built && pnpm --filter @runeprofile/admin test && pnpm --filter @runeprofile/admin test:built && pnpm --filter \"./scripts/*\" test",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "clean:modules": "rm -rf node_modules && pnpm -r exec rm -rf node_modules",
     "clean:wrangler": "pnpm -r exec rm -rf .wrangler",
-    "script:check-clog": "pnpm --filter ts-scripts run check-clog",
-    "script:update-clog": "pnpm --filter ts-scripts run update-clog",
-    "script:check-clog-caps": "pnpm --filter ts-scripts run check-clog-caps",
-    "script:update-clog-caps": "pnpm --filter ts-scripts run update-clog-caps",
-    "script:check-ca": "pnpm --filter ts-scripts run check-ca",
-    "script:update-ca": "pnpm --filter ts-scripts run update-ca",
-    "script:check-drop-rates": "pnpm --filter ts-scripts run check-drop-rates",
-    "script:update-drop-rates": "pnpm --filter ts-scripts run update-drop-rates",
-    "script:check-quests": "pnpm --filter ts-scripts run check-quests",
-    "script:check-loot-sources": "pnpm --filter ts-scripts run check-loot-sources",
-    "script:update-loot-sources": "pnpm --filter ts-scripts run update-loot-sources",
-    "script:update-quests": "pnpm --filter ts-scripts run update-quests",
-    "script:sync-item-icons": "pnpm --filter ts-scripts run sync-item-icons",
-    "script:check-cache": "pnpm --filter ts-scripts run check-cache",
-    "script:check-data-cache": "pnpm --filter ts-scripts run check-data-cache",
-    "script:update-sprite-icons": "pnpm --filter ts-scripts run update-sprite-icons",
-    "script:draw-panel-themes": "pnpm --filter ts-scripts run draw-panel-themes"
+    "lint": "effect-tsgo oxlint --deny-warnings"
   },
-  "packageManager": "pnpm@9.0.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
-    "node": ">=18"
+    "node": ">=24"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.81.1",
     "@trivago/prettier-plugin-sort-imports": "^5.2.2",
+    "@types/node": "^24.19.5",
+    "effect": "catalog:",
+    "happy-dom": "^21.0.4",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
     "prettier": "^3.5.2",
-    "turbo": "^2.10.6",
-    "typescript": "^5.8.2"
+    "typescript": "7.1.2"
   },
   "prettier": {
     "tabWidth": 2,
