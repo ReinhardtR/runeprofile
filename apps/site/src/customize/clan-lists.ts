@@ -6,6 +6,7 @@ import { Html } from "effect/ui/html";
 import type { ClanSyncs } from "@runeprofile/contract/site/customize";
 import { boxClass, listClass } from "@runeprofile/ui/box";
 import { buttonClass } from "@runeprofile/ui/button";
+import { ModalForm } from "@runeprofile/ui/modal-form";
 import { Loading, NotLoaded, Nothing } from "@runeprofile/ui/nothing";
 import { formatNumber } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
@@ -28,6 +29,8 @@ import {
 const Message = UiSchema.TaggedEnum({
   /** With the list that is on the screen. */
   Decided: { id: Schema.Int, decision: Decision },
+  ClickedUndo: { id: Schema.Int },
+  ClosedDialog: {},
   Saved: {},
   Failed: { decision: Decision, message: Schema.String },
 });
@@ -123,15 +126,26 @@ const Waiting = (
 
 const TAGS = { applied: null, dismissed: "Not used", undone: "Undone" };
 
-const undoText = ({ leavers }: ClanSyncs["history"][number]) =>
+const undoText = ({ leavers, rankChanges }: ClanSyncs["history"][number]) =>
   [
-    "Undo gives back what they had, except to who synced since.",
-    leavers.length > 0 && "Who was staff has to be picked again.",
-    "The next list then waits for a yes.",
+    leavers.length > 0 && "Who left comes back.",
+    rankChanges.length > 0 && "Ranks go back to what they were.",
+    "Nothing changes for who synced since.",
+    leavers.length > 0 &&
+      "Staff who left lost that role, and have to be picked again.",
+    "The next list from the game then waits for a yes.",
   ]
     .filter((text) => text !== false)
     .join(" ");
-const undoClass = "font-semibold text-link hover:underline disabled:opacity-50";
+
+const UndoButton = (h: H, id: number, isBusy: boolean) =>
+  h.button
+    .key("undo")
+    .attr("type", "button")
+    .class("font-semibold text-link hover:underline disabled:opacity-50")
+    .disabled(isBusy)
+    .on("click", Message.ClickedUndo({ id }))
+    .children("Undo");
 
 const Earlier = (
   h: H,
@@ -190,31 +204,19 @@ const Earlier = (
                       h.span.class("hidden group-open:inline").children("Hide"),
                     ),
                 ),
-              h.div.class("flex flex-col gap-4 px-4 pt-1 pb-4").children(
-                Changes(h, { id, changes: sync, isDone: true, members }),
-                isUsed &&
-                  h.div
-                    .key("undo")
-                    .class("flex flex-wrap items-center gap-x-3 gap-y-1")
-                    .children(
-                      !isLast &&
-                        Decide(h, id, "undo", isBusy)
-                          .class(undoClass)
-                          .children("Undo"),
-                      h.p
-                        .class("text-xs text-muted-foreground")
-                        .children(undoText(sync)),
-                    ),
-              ),
+              h.div
+                .class("flex flex-col gap-4 px-4 pt-1 pb-4")
+                .children(
+                  Changes(h, { id, changes: sync, isDone: true, members }),
+                  isUsed &&
+                    !isLast &&
+                    UndoButton(h, id, isBusy).class("self-start"),
+                ),
             )
         : h.div.key("line").class(lineClass).children(line),
       isUsed &&
         isLast &&
-        Decide(h, id, "undo", isBusy)
-          .key("undo")
-          .attr("title", undoText(sync))
-          .class(undoClass, "absolute top-0 right-20 h-13 px-1")
-          .children("Undo"),
+        UndoButton(h, id, isBusy).class("absolute top-0 right-20 h-13 px-1"),
     );
 };
 
@@ -227,7 +229,7 @@ export const ClanLists = Html.component({
     /** It stays when it isn't, or it wouldn't hear that it went well. */
     isOpen: Schema.Boolean,
   }),
-  model: Schema.Null,
+  model: Schema.Struct({ undoing: Schema.NullOr(Schema.Int) }),
   message: Message,
   reads: { session: CustomizeSession },
   queries: {
@@ -242,7 +244,7 @@ export const ClanLists = Html.component({
   },
   restore: false,
 }).make({
-  init: () => null,
+  init: () => ({ undoing: null }),
   update: {
     Decided: ($, { id, decision }) =>
       $.send(
@@ -256,14 +258,25 @@ export const ClanLists = Html.component({
           }),
         ),
       ),
-    Saved: ($) => $.send(CustomizeSession, SessionMessage.FinishedAction()),
+    ClickedUndo: ($, { id }) =>
+      $.evolve({ undoing: id }).send(
+        CustomizeSession,
+        // So it doesn't open with what went wrong before.
+        SessionMessage.FinishedAction(),
+      ),
+    ClosedDialog: ($) => $.evolve({ undoing: null }),
+    Saved: ($) =>
+      $.evolve({ undoing: null }).send(
+        CustomizeSession,
+        SessionMessage.FinishedAction(),
+      ),
     Failed: ($, { decision, message }) =>
       $.send(
         CustomizeSession,
         SessionMessage.FailedAction({ name: actionOf(decision), message }),
       ).run(LookAgain.make().pipe(Command.asNoop)),
   },
-  view: (h) => {
+  view: (h, { undoing }) => {
     const { clanName, isOpen } = h.props;
     const { session } = h.reads;
     const isBusy = runningIn(session) !== undefined;
@@ -278,6 +291,10 @@ export const ClanLists = Html.component({
               history,
               ({ status }) => status === "applied",
             );
+            const asked = history.find(
+              ({ id, status }) => id === undoing && status === "applied",
+            );
+            const problem = Failure(h, failureOf(session, "UndoSync"));
             return h.div.class("flex flex-col gap-7").children(
               waiting
                 ? Waiting(h, waiting, { clanName, members, isBusy, failure })
@@ -289,7 +306,7 @@ export const ClanLists = Html.component({
                   .children(
                     'Press "Sync Clan" in the RuneProfile plugin to send a new one. Who left the clan goes, and everyone gets the rank they have in the game.',
                   ),
-                Failure(h, failureOf(session, "UndoSync")),
+                asked === undefined && problem,
                 history.length === 0
                   ? h.div
                       .key("nothing")
@@ -309,6 +326,17 @@ export const ClanLists = Html.component({
                         ),
                       ),
               ),
+              asked !== undefined &&
+                ModalForm(h, {
+                  title: "Undo this member list?",
+                  description: undoText(asked),
+                  submit: isBusy ? "Undoing" : "Undo it",
+                  isBusy,
+                  onSubmit: () =>
+                    Message.Decided({ id: asked.id, decision: "undo" }),
+                  onClose: () => Message.ClosedDialog(),
+                  children: [problem],
+                }),
             );
           })
           .onFailure((_, { waiting }) =>

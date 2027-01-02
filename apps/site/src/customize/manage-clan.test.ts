@@ -210,6 +210,56 @@ layer(TestHost.layer(), { buildPerTest: true })(
 );
 
 layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
+  const UNDO = "Undo this member list?";
+
+  it.effect("say what undoing them does before it happens", () =>
+    Effect.gen(function* () {
+      const list = {
+        ...history[0],
+        leavers: [],
+        rankChanges: waiting.rankChanges,
+      };
+      const { all, sent, click, shows } = yield* openPage();
+      yield* click("Undo");
+      yield* shows(UNDO);
+      yield* shows(
+        "Who left comes back. Nothing changes for who synced since. Staff who left lost that role, and have to be picked again. The next list from the game then waits for a yes.",
+      );
+      yield* click("Cancel");
+      yield* shows(UNDO, 0);
+      assert.deepStrictEqual(sent, []);
+
+      all["/customize/clan/syncs/confirm"] = { waiting: null, history: [list] };
+      yield* click("Use this list");
+      yield* click("Undo");
+      yield* shows(
+        "Ranks go back to what they were. Nothing changes for who synced since. The next list from the game then waits for a yes.",
+      );
+    }),
+  );
+
+  it.effect("say in the question that they weren't undone", () =>
+    Effect.gen(function* () {
+      const gone = new ClanSyncGone();
+      const { all, click, shows } = yield* openPage({
+        "/customize/clan/syncs/undo": undefined,
+      });
+      yield* click("Undo");
+      yield* click("Undo it");
+      yield* shows(UNDO);
+      yield* shows("Something unexpected went wrong");
+      yield* click("Cancel");
+      yield* click("Undo");
+      yield* shows("Something unexpected went wrong", 0);
+
+      all["/customize/clan/syncs/undo"] = gone;
+      all["/customize/clan/syncs"] = { waiting: null, history: [] };
+      yield* click("Undo it");
+      yield* shows(UNDO, 0);
+      yield* shows(gone.message);
+    }),
+  );
+
   it.effect("can be undone when they were used", () =>
     Effect.gen(function* () {
       const { all, sent, click, hasButton, shows, isFree } = yield* openPage();
@@ -219,10 +269,12 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
         history: [{ ...history[0], status: "undone", undoneAt: takenAt }],
       };
       yield* click("Undo");
+      yield* click("Undo it");
       assert.deepStrictEqual(sent, [
         ["/customize/clan/syncs/undo", { username: "Example", id: 2 }],
       ]);
       yield* hasButton("Undo", 0);
+      yield* shows(UNDO, 0);
       yield* shows("Undone");
       yield* isFree;
     }),
