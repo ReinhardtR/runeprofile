@@ -15,6 +15,12 @@ import {
   ownerOf,
   says,
 } from "../testing/clans.ts";
+import {
+  applyRoster,
+  insertCompetition,
+  insertCompetitor,
+  rankingOf,
+} from "../testing/competitions.ts";
 import { asRequest } from "../testing/request.ts";
 import {
   accountIdOf,
@@ -295,6 +301,36 @@ describe("who is asked for the list", () => {
       const names = Array.from({ length: 30 }, (_, n) => `Extra ${n}x`);
       for (const name of names) yield* insertKnown(name);
       assert.isNotEmpty(yield* Effect.filter([...EVERYONE, ...names], isAsked));
+    }).pipe(withClan),
+  );
+
+  it.effect("is nobody when the clan has a competition", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan();
+      yield* applyRoster(clanId, EVERYONE);
+      assert.isTrue(yield* isAsked("Alice"));
+      const id = yield* insertCompetition(clanId, { starts: -99, ends: -9 });
+      yield* insertCompetitor(id, "Fay", [[0], [500]]);
+      for (const name of ["Alice", "Bob", "Cat"]) {
+        assert.isNull(yield* send(name, without("Fay")));
+        yield* wait(13);
+      }
+      assert.deepStrictEqual(yield* rankingOf(id), ["1 Fay 500"]);
+    }).pipe(withClan),
+  );
+
+  it.effect("is nobody in a clan that has another name now", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan("Alice", "New Pax");
+      yield* change("Alice", { clanName: "New Pax" });
+      yield* insert("clan_name_changes", {
+        clanId,
+        oldName: "The Pax",
+        newName: "New Pax",
+      });
+      assert.isFalse(yield* isAsked("Bob"));
+      yield* insertClan();
+      assert.isTrue(yield* isAsked("Bob"));
     }).pipe(withClan),
   );
 

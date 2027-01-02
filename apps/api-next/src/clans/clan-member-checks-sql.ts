@@ -29,8 +29,9 @@ export const make = Effect.gen(function* () {
 
   /**
    * The clan of a player whose turn it is today. None when it has an owner or
-   * staff who play, too few members to agree, or when we blocked it. Others get
-   * a turn each day, so that someone with a few profiles can't be all of them.
+   * staff who play, too few members to agree, or when we blocked it. Nor when it
+   * had a competition, where who isn't in the clan can be hidden. Others get a
+   * turn each day, so that someone with a few profiles can't be all of them.
    */
   const findAsked = flow(
     SqlSchema.findOneOption({
@@ -65,6 +66,7 @@ export const make = Effect.gen(function* () {
             select from clans
             where ${isCalled(sql, sql`me.clan_name`)} and (
               blocked_at is not null
+              or exists (select from competitions where clan_id = clans.id)
               or exists (
                 select from accounts
                 left join clan_staff
@@ -77,6 +79,16 @@ export const make = Effect.gen(function* () {
                   )
                   and ${isNotBanned(sql)}
               )
+            )
+          )
+          -- Those who still have the old name of a clan only didn't sync yet.
+          and (
+            exists (
+              select from clans where ${isCalled(sql, sql`me.clan_name`)}
+            )
+            or not exists (
+              select from clan_name_changes
+              where lower(old_name) = lower(me.clan_name)
             )
           )
           and me.id = any(ids) and cardinality(ids) >= ${NEEDED_MEMBERS}
