@@ -107,6 +107,11 @@
 }
 
 @layer base {
+  /* Browsers paint it, which shows between a button and what opens from it. */
+  [popover] {
+    background: transparent;
+  }
+
   :root {
     color-scheme: dark;
   }
