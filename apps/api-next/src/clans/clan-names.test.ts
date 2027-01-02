@@ -6,6 +6,8 @@ import { insert } from "@runeprofile/database/testing";
 
 import { CompetitionEditor } from "../competitions/competition-editor.ts";
 import { Competitions } from "../competitions/competitions.ts";
+import * as DiscordSql from "../discord/discord-sql.ts";
+import * as Watch from "../discord/watch.ts";
 import {
   MEMBERS,
   change,
@@ -142,6 +144,48 @@ describe("a clan with the name of another one here", () => {
           (yield* rosters.newcomers("The Pox")).members.map(({ name }) => name),
           [`Friend ${pax.clanId}`],
         );
+      }),
+    ),
+  );
+
+  it.effect("is the one that Discord channels hear of by that name", () =>
+    withBoth(
+      Effect.fnUntraced(function* () {
+        const watch = yield* Watch.make;
+        const discord = yield* DiscordSql.make;
+        const say = (channel: string, name: string, clan = "") =>
+          watch.replyTo({ group: "clan", name, channel, options: { clan } });
+        const channelsOf = (name: string, clan: string) =>
+          Effect.map(
+            discord.findWatchers({ accountId: accountIdOf(name), clan }),
+            (found) => found.map(({ channel }) => channel).toSorted(),
+          );
+        const watching = (clan: string) =>
+          `You're watching the following clans:\n${clan}`;
+        yield* say("of-pax", "add", "The Pax");
+        yield* say("of-pox", "add", "The Pox");
+        yield* change("Zed", { clanName: "Other" });
+        yield* syncAll(ALICES, "The Pox");
+        assert.deepStrictEqual(yield* clanNames, ["The Pox", "The Pox (lost)"]);
+
+        for (const channel of ["of-pax", "of-pox"]) {
+          assert.strictEqual(yield* say(channel, "list"), watching("the pox"));
+        }
+        assert.deepStrictEqual(yield* watch.suggest("clan", "the", {}), [
+          { name: "The Pox", value: "The Pox" },
+        ]);
+        assert.deepStrictEqual(yield* channelsOf("Alice", "The Pox"), [
+          "of-pax",
+          "of-pox",
+        ]);
+        assert.isEmpty(yield* channelsOf("Zed", "Other"));
+
+        yield* say("of-pox", "remove", "The Pox");
+        yield* say("of-pox", "add", "Other");
+        assert.deepStrictEqual(yield* channelsOf("Alice", "The Pox"), [
+          "of-pax",
+        ]);
+        assert.deepStrictEqual(yield* channelsOf("Zed", "Other"), ["of-pox"]);
       }),
     ),
   );
