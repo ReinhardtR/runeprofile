@@ -11,6 +11,7 @@ import {
 } from "@runeprofile/domain/clan";
 import { Badge, Cosmetics, SupportTier } from "@runeprofile/domain/perks";
 
+import { isStorable } from "../paging.ts";
 import { RateLimitPolicy } from "../rate-limit-policy.ts";
 import { TimeLimit, UPLOAD_TIME_LIMIT } from "../time-limit.ts";
 import {
@@ -338,7 +339,7 @@ export class CustomizeGroup extends HttpApiGroup.make("customize").add(
     payload: Schema.Struct({
       ...shownProfile,
       /** The name of who becomes staff, or stops being it. */
-      member: Schema.String.check(Schema.isBetweenLength(1, 20)),
+      member: Schema.String.check(Schema.isBetweenLength(1, 20), isStorable),
       isStaff: Schema.Boolean,
     }),
     success: ClanCustomization,
