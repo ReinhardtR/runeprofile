@@ -17,7 +17,7 @@ import { GetOwnMembers } from "../competition/manage-api.ts";
 import { GetClanSyncs } from "./api.ts";
 import { DecideOnSync, Decision } from "./change-clan.ts";
 import { Changes } from "./clan-list-changes.ts";
-import { renamedText, summaryOf } from "./clan-list-words.ts";
+import { newNamesText, renamedText, summaryOf } from "./clan-list-words.ts";
 import { type MembersByName, byName } from "./member-name.ts";
 import {
   CustomizeSession,
@@ -72,6 +72,23 @@ interface Shown {
   readonly failure: string | undefined;
 }
 
+/** A new list, while we look up who has another name. */
+const Checking = (h: H, { by, takenAt }: NonNullable<ClanSyncs["checking"]>) =>
+  h.section
+    .key("checking")
+    .attr("role", "status")
+    .class("rounded-box border border-border bg-card p-box")
+    .children(
+      h.h2.class("text-title").children("New member list"),
+      h.p
+        .class("text-muted-foreground")
+        .children(
+          `${by ?? "Someone without a RuneProfile"} sent it from the game `,
+          TimeAgo(h, takenAt),
+          ". We're looking up if the members who aren't on it have a new name. That takes a few minutes.",
+        ),
+    );
+
 /** The list of the game that only counts once someone says yes to it. */
 const Waiting = (
   h: H,
@@ -79,7 +96,7 @@ const Waiting = (
   options: Shown & { readonly clanName: string },
 ) => {
   const { clanName, members, isBusy, failure } = options;
-  const { id, by, leavers, rankChanges, renamed } = waiting;
+  const { id, by, leavers, rankChanges, renamed, newNames } = waiting;
   return h.section
     .key("waiting")
     .class("flex flex-col gap-5 rounded-box border border-mark bg-card p-box")
@@ -108,6 +125,11 @@ const Waiting = (
           .key("renamed")
           .class("text-muted-foreground")
           .children(renamedText(renamed)),
+      newNames.length > 0 &&
+        h.p
+          .key("new-names")
+          .class("text-muted-foreground")
+          .children(newNamesText(newNames)),
       Failure(h, failure),
       h.div
         .key("decide")
@@ -286,7 +308,7 @@ export const ClanLists = Html.component({
     return h.div.children(
       isOpen &&
         AsyncResult.builder(h.queries.syncs)
-          .onSuccess(({ waiting, history }) => {
+          .onSuccess(({ checking, waiting, history }) => {
             const last = Array.findFirst(
               history,
               ({ status }) => status === "applied",
@@ -296,6 +318,7 @@ export const ClanLists = Html.component({
             );
             const problem = Failure(h, failureOf(session, "UndoSync"));
             return h.div.class("flex flex-col gap-7").children(
+              checking && Checking(h, checking),
               waiting
                 ? Waiting(h, waiting, { clanName, members, isBusy, failure })
                 : Failure(h, failure),

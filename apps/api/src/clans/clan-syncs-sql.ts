@@ -1,10 +1,11 @@
-import { Effect, Schema, flow } from "effect";
+import { Effect, Option, Schema, flow } from "effect";
 import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
 import { AccountId } from "@runeprofile/domain/account";
 import { RosterTitles } from "@runeprofile/domain/clan-roster";
 import { ClanChange, ClanFields } from "@runeprofile/domain/clan-sync";
+import { NO_SEARCH, NameSearch } from "@runeprofile/domain/name-search";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
 import { isCalled } from "./clan-access-sql.ts";
@@ -43,6 +44,18 @@ const Waiting = Schema.Struct({
   takenAt: Timestamp.Timestamp,
 });
 export interface Waiting extends Schema.Schema.Type<typeof Waiting> {}
+
+/** One whose missing members we look for on the hiscores first. */
+const Checking = Schema.Struct({
+  ...Waiting.fields,
+  clanId: Schema.Int,
+  search: NameSearch,
+});
+export interface Checking extends Schema.Schema.Type<typeof Checking> {}
+
+/** The ones that nothing was decided on. */
+export const isOpen = (sql: SqlClient.SqlClient) =>
+  sql`status in ('checking', 'waiting')`;
 
 const Done = Schema.Struct({
   id: Schema.Int,
@@ -237,28 +250,120 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  const removeWaiting = flow(
-    SqlSchema.void({
+  const checkingColumns = sql`
+    id, clan_id, members, titles, started_by, ${startedBy} as by, taken_at,
+    changes as search
+  `;
+
+  const findChecking = flow(
+    SqlSchema.findOneOption({
       Request: Schema.Int,
-      execute: (clanId) => sql`
-        delete from clan_syncs where clan_id = ${clanId} and status = 'waiting'
+      Result: Checking,
+      execute: (id) => sql`
+        select ${checkingColumns} from clan_syncs
+        where id = ${id} and status = 'checking'
       `,
     }),
     Effect.orDie,
   );
 
-  const addWaiting = flow(
+  /** Oldest first. */
+  const findAllChecking = flow(
+    SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: Schema.Struct({ id: Schema.Int, clanId: Schema.Int }),
+      execute: () => sql`
+        select id, clan_id from clan_syncs
+        where status = 'checking'
+        order by id
+        limit ${MAX_SHOWN}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const findCheckingOf = flow(
+    SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Checking,
+      execute: (clanId) => sql`
+        select ${checkingColumns} from clan_syncs
+        where clan_id = ${clanId} and status = 'checking'
+        order by id desc
+        limit 1
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** What we know by the last list that nobody decided on. */
+  const findSearch = flow(
+    SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ search: NameSearch }),
+      execute: (clanId) => sql`
+        select changes as search from clan_syncs
+        where clan_id = ${clanId}
+          and ${isOpen(sql)}
+          and jsonb_typeof(changes) = 'object'
+        order by id desc
+        limit 1
+      `,
+    }),
+    Effect.orDie,
+    Effect.map(
+      Option.match({ onNone: () => NO_SEARCH, onSome: ({ search }) => search }),
+    ),
+  );
+
+  const saveSearch = flow(
     SqlSchema.void({
       Request: Schema.Struct({
+        id: Schema.Int,
+        search: Schema.fromJsonString(NameSearch),
+      }),
+      execute: ({ id, search }) => sql`
+        update clan_syncs set changes = ${search}
+        where id = ${id} and status = 'checking'
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const startWaiting = flow(
+    SqlSchema.void({
+      Request: Schema.Int,
+      execute: (id) => sql`
+        update clan_syncs set status = 'waiting'
+        where id = ${id} and status = 'checking'
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const removeOpen = flow(
+    SqlSchema.void({
+      Request: Schema.Int,
+      execute: (clanId) => sql`
+        delete from clan_syncs where clan_id = ${clanId} and ${isOpen(sql)}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const addOpen = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({
+        status: Schema.Literals(["checking", "waiting"]),
         clanId: Schema.Int,
+        search: Schema.fromJsonString(NameSearch),
         members: Schema.fromJsonString(Members),
         titles: Schema.fromJsonString(RosterTitles),
         startedBy: AccountId,
         takenAt: Timestamp.Timestamp,
       }),
-      execute: (waiting) => sql`
-        insert into clan_syncs
-        ${sql.insert({ ...waiting, status: "waiting", changes: "[]" })}
+      execute: ({ search, ...list }) => sql`
+        insert into clan_syncs ${sql.insert({ ...list, changes: search })}
       `,
     }),
     Effect.orDie,
@@ -300,7 +405,8 @@ export const make = Effect.gen(function* () {
       Request: One,
       Result: Schema.Struct({ id: Schema.Int }),
       execute: ({ id, clanId }) => sql`
-        update clan_syncs set status = 'dismissed', members = null, titles = null
+        update clan_syncs set
+          status = 'dismissed', changes = '[]', members = null, titles = null
         where id = ${id} and clan_id = ${clanId} and status = 'waiting'
         returning id
       `,
@@ -334,7 +440,7 @@ export const make = Effect.gen(function* () {
         select
           id, status, changes, ${startedBy} as by, taken_at, undone_at
         from clan_syncs
-        where clan_id = ${clanId} and status <> 'waiting'
+        where clan_id = ${clanId} and not ${isOpen(sql)}
         order by id desc
         limit ${MAX_SHOWN}
       `,
@@ -352,7 +458,7 @@ export const make = Effect.gen(function* () {
       execute: ({ clanId, count }) => sql`
         delete from clan_syncs where id in (
           select id from clan_syncs
-          where clan_id = ${clanId} and status <> 'waiting'
+          where clan_id = ${clanId} and not ${isOpen(sql)}
           order by id desc
           offset ${count}
         ) and not (
@@ -379,6 +485,27 @@ export const make = Effect.gen(function* () {
           coalesce(${isCalled(sql, sql`clan_name`)}, false) as is_in_clan
         from accounts join clans on clans.id = ${clanId}
         where accounts.id = any(${ids}::text[]) and ${isNotBanned(sql)}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** Who of the clan has another name since a few days, by their names here. */
+  const findNewNames = flow(
+    SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: Schema.Struct({ before: Schema.String, now: Schema.String }),
+      execute: (clanId) => sql`
+        select distinct on (lower(username)) old_name as before, username as now
+        from accounts
+        join clans on ${isCalled(sql, sql`clan_name`)}
+        join name_changes on name_changes.account_id = accounts.id
+        where clans.id = ${clanId}
+          and changed_at > now() - interval '7 days'
+          and lower(new_name) = lower(username)
+          and lower(old_name) <> lower(username)
+          and ${isNotBanned(sql)}
+        order by lower(username), changed_at desc
       `,
     }),
     Effect.orDie,
@@ -446,14 +573,21 @@ export const make = Effect.gen(function* () {
     findNow,
     saveClans,
     findWaiting,
-    removeWaiting,
-    addWaiting,
+    findChecking,
+    findAllChecking,
+    findCheckingOf,
+    findSearch,
+    saveSearch,
+    startWaiting,
+    removeOpen,
+    addOpen,
     addApplied,
     dismiss,
     undo,
     findDone,
     keepLatest,
     findPlayers,
+    findNewNames,
     findLastSync,
     findSyncTimes,
   };

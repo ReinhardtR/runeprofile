@@ -1,0 +1,109 @@
+import { Array, Order, Schema } from "effect";
+
+import { AccountId } from "./account.ts";
+import { type RosterMember, nameKey } from "./clan-roster.ts";
+import type { RosterProfile } from "./clan-sync.ts";
+import { judgeEntry } from "./hiscore-checks.ts";
+import type { HiscoreEntry } from "./hiscores.ts";
+import type { Progress } from "./progress.ts";
+
+/** What the hiscores said so far about who isn't on a list. */
+export const NameSearch = Schema.Struct({
+  /** They still have their name, so they left. */
+  kept: Schema.Array(AccountId),
+  /** They lost it, and can be on the list with another one. */
+  lost: Schema.Array(AccountId),
+  /** The keys of names on the list that are none of them. */
+  others: Schema.Array(Schema.String),
+});
+export type NameSearch = typeof NameSearch.Type;
+
+export const NO_SEARCH: NameSearch = { kept: [], lost: [], others: [] };
+
+/** Less is often the same for two players, as quests give it. */
+const MIN_XP = 10_000;
+const MAX_XP = 200_000_000;
+const MIN_SAME_SKILLS = 5;
+
+/**
+ * Whether these can only be numbers of the same player. Nobody has exactly the
+ * XP of someone else in many skills, and who plays on only trains a few.
+ */
+export const isSamePlayer = (
+  hiscores: HiscoreEntry,
+  saved: Progress["skills"],
+) => {
+  if (judgeEntry(hiscores, saved, Infinity).result !== "theirs") return false;
+  const now = new Map(hiscores.skills.map(({ name, xp }) => [name, xp]));
+  const telling = saved.filter(({ xp }) => xp >= MIN_XP && xp < MAX_XP);
+  const same = telling.filter(({ name, xp }) => now.get(name) === xp).length;
+  return same >= MIN_SAME_SKILLS && same >= telling.length / 2;
+};
+
+/** Without an entry, or with less XP than they had, someone lost their name. */
+export const hasLostName = (
+  hiscores: HiscoreEntry | null,
+  saved: Progress["skills"],
+) =>
+  hiscores === null ||
+  judgeEntry(hiscores, saved, Infinity).result === "less_xp";
+
+/** Who waits for a name themselves is up to their next sync. */
+const canSearch = ({ pendingUsername }: RosterProfile) =>
+  pendingUsername === null;
+
+const canBe = (profile: RosterProfile, { joinedOn }: RosterMember) =>
+  joinedOn === null ||
+  (profile.joinedOn === null
+    ? joinedOn <= profile.syncedAt.slice(0, 10)
+    : joinedOn === profile.joinedOn);
+
+/** Like their own plugin sends it. */
+const spelled = (name: string) => name.replaceAll("\u00a0", " ");
+
+const lettersOf = (name: string) => name.toLowerCase().replace(/[^a-z]/g, "");
+
+type Question =
+  /** Whether they still have their name. */
+  | { readonly about: "profile"; readonly profile: RosterProfile }
+  /** Whether it is the new name of one of these. */
+  | {
+      readonly about: "name";
+      readonly name: string;
+      readonly profiles: Array.NonEmptyReadonlyArray<RosterProfile>;
+    };
+
+/** What to ask the hiscores next, or null when there is nothing left. */
+export const nextQuestion = (
+  search: NameSearch,
+  missing: ReadonlyArray<RosterProfile>,
+  /** Who is on the list, and has no profile. */
+  unknown: ReadonlyArray<RosterMember>,
+): Question | null => {
+  const kept = new Set(search.kept);
+  const lost = new Set(search.lost);
+  const searched = missing.filter(canSearch);
+  const profile = searched.find(
+    ({ accountId }) => !kept.has(accountId) && !lost.has(accountId),
+  );
+  if (profile) return { about: "profile", profile };
+
+  const others = new Set(search.others);
+  const lostOnes = searched.filter(({ accountId }) => lost.has(accountId));
+  const letters = new Set(lostOnes.map(({ username }) => lettersOf(username)));
+  const names = unknown.flatMap((member) => {
+    const profiles = lostOnes.filter((profile) => canBe(profile, member));
+    return !others.has(nameKey(member.name)) &&
+      Array.isReadonlyArrayNonEmpty(profiles)
+      ? [{ about: "name" as const, name: spelled(member.name), profiles }]
+      : [];
+  });
+  // Many only change a space or a number.
+  const [first] = Array.sortBy(
+    Order.mapInput(
+      Order.Boolean,
+      ({ name }: (typeof names)[number]) => !letters.has(lettersOf(name)),
+    ),
+  )(names);
+  return first ?? null;
+};

@@ -1,10 +1,11 @@
-import { Context, Effect, Layer, Schema, flow } from "effect";
+import { Context, Effect, Layer, Option, Schema, flow } from "effect";
 import { HttpClient } from "effect/http";
 import {
   HttpApi,
   HttpApiClient,
   type HttpApiClientError,
 } from "effect/http-api";
+import { AsyncResult } from "effect/reactivity";
 import { UiHttpApi } from "effect/ui";
 
 import { CustomizeGroup } from "@runeprofile/contract/site/customize";
@@ -63,6 +64,11 @@ export class GetClanSyncs extends UiHttpApi.QueryService<GetClanSyncs>()(
     /** Who is logged in. */
     args: { username: Schema.String },
     request: () => ({}),
+    /** Until we know who has another name. */
+    refetchInterval: (result) =>
+      Option.getOrNull(AsyncResult.value(result))?.checking
+        ? "20 seconds"
+        : undefined,
   },
 ) {}
 

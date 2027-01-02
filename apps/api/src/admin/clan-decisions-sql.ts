@@ -4,6 +4,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { AccountId } from "@runeprofile/domain/account";
 
 import { isCalled } from "../clans/clan-access-sql.ts";
+import { isOpen } from "../clans/clan-syncs-sql.ts";
 
 const Changed = Schema.Struct({ clanId: Schema.Int });
 
@@ -55,7 +56,7 @@ export const make = Effect.gen(function* () {
           `,
           sql`
             delete from clan_syncs
-            where clan_id = ${clanId} and status = 'waiting'
+            where clan_id = ${clanId} and ${isOpen(sql)}
           `,
           sql`
             insert into clan_claims (account_id, clan_id, status)

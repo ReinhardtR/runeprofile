@@ -172,6 +172,8 @@ export const planSync = (
   return {
     changes: [...leavers, ...newRanks],
     renamed: missing.filter(isRenamed).map(({ accountId }) => accountId),
+    /** Who can have another name on the list, of those that it can change. */
+    missing: missing.filter(canChange),
   };
 };
 

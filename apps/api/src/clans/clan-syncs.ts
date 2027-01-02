@@ -17,10 +17,11 @@ import type {
 } from "@runeprofile/contract/site/plugin";
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
-import { nameKey } from "@runeprofile/domain/clan-roster";
+import { type RosterMember, nameKey } from "@runeprofile/domain/clan-roster";
 import {
   type ClanChange,
   type Roster,
+  type RosterProfile,
   isDrastic,
   isOnRoster,
   isValidRoster,
@@ -29,7 +30,10 @@ import {
   planSync,
   planUndo,
 } from "@runeprofile/domain/clan-sync";
+import { type NameSearch, nextQuestion } from "@runeprofile/domain/name-search";
 
+import * as ChecksPerMinute from "../hiscores/checks-per-minute.ts";
+import { orMiss } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import { ClanAccess, type ClanMandate } from "./clan-access.ts";
@@ -79,6 +83,20 @@ interface MyClan {
   readonly syncTimes: ReadonlyArray<string>;
 }
 
+/** A list that waits until we know who has another name. */
+interface Checking {
+  readonly id: number;
+  readonly clanId: number;
+}
+
+/** What there is to find out for one. */
+interface Unexplained {
+  readonly search: NameSearch;
+  readonly missing: ReadonlyArray<RosterProfile>;
+  /** Who is on it, and has no profile. */
+  readonly unknown: ReadonlyArray<RosterMember>;
+}
+
 type Decision = (
   id: AccountId,
   syncId: number,
@@ -90,7 +108,8 @@ export class ClanSyncs extends Context.Service<
   {
     /**
      * Applies a list. It waits for a yes when it is the first one, or when it
-     * would remove many.
+     * would remove many. Before that, when someone isn't on it, we look up if
+     * they have another name now: the answer is what would happen without one.
      */
     readonly send: (
       id: AccountId,
@@ -109,6 +128,17 @@ export class ClanSyncs extends Context.Service<
     readonly undo: Decision;
     /** What the plugin of any player asks now and then. */
     readonly mine: (id: AccountId) => Effect.Effect<MyClan>;
+    readonly checking: Effect.Effect<ReadonlyArray<Checking>>;
+    /** None when a newer list came. */
+    readonly unexplained: (
+      id: number,
+    ) => Effect.Effect<Option.Option<Unexplained>>;
+    readonly saveSearch: (
+      id: number,
+      search: NameSearch,
+    ) => Effect.Effect<void>;
+    /** Goes on with a list: who isn't on it now has left. */
+    readonly finishChecking: (list: Checking) => Effect.Effect<void>;
   }
 >()("runeprofile/ClanSyncs") {
   static readonly layer = Layer.effect(
@@ -119,6 +149,10 @@ export class ClanSyncs extends Context.Service<
       const access = yield* ClanAccess;
       const rosters = yield* ClanRosters;
       const players = yield* Players;
+      const areChecksOn = (yield* ChecksPerMinute.make).pipe(
+        orMiss,
+        Effect.map(Option.isSome),
+      );
 
       /** Runs a change by staff, who can't lose the clan meanwhile. */
       const asStaff = <A, E, R>(
@@ -178,6 +212,7 @@ export class ClanSyncs extends Context.Service<
         { clanName, members, titles, isAutomatic }: ClanList,
       ) {
         yield* players.get(id);
+        const canLookUp = yield* areChecksOn;
         const sent = yield* asStaff(
           id,
           Effect.fnUntraced(function* (clan) {
@@ -198,12 +233,32 @@ export class ClanSyncs extends Context.Service<
             if (!sender || !isOnRoster(roster, sender)) {
               return yield* new InvalidRoster();
             }
-            const { changes } = planSync(roster, profiles, state.ownerId);
+            const { changes, missing } = planSync(
+              roster,
+              profiles,
+              state.ownerId,
+            );
             const sync = { ...roster, clanId, startedBy: id, takenAt };
+            const needsYes =
+              !state.hasRoster || isDrastic(changes, profiles.length);
 
-            yield* queries.removeWaiting(clanId);
-            if (!state.hasRoster || isDrastic(changes, profiles.length)) {
-              yield* queries.addWaiting(sync);
+            const search = yield* queries.findSearch(clanId);
+            yield* queries.removeOpen(clanId);
+            const isUnexplained =
+              canLookUp &&
+              leaversIn(changes).length > 0 &&
+              nextQuestion(
+                search,
+                missing,
+                yield* rosters.withoutProfile(namedMembers(members)),
+              ) !== null;
+            if (isUnexplained) {
+              yield* queries.addOpen({ ...sync, status: "checking", search });
+              const result = needsYes ? "waiting" : "applied";
+              return { result, changes } as const;
+            }
+            if (needsYes) {
+              yield* queries.addOpen({ ...sync, status: "waiting", search });
               return { result: "waiting", changes } as const;
             }
             yield* apply(sync, changes);
@@ -227,7 +282,7 @@ export class ClanSyncs extends Context.Service<
       /** What a list that waits would change now. */
       const planOf = Effect.fnUntraced(function* (
         clanId: number,
-        waiting: ClanSyncsSql.Waiting,
+        waiting: Pick<ClanSyncsSql.Waiting, "members" | "titles" | "takenAt">,
       ) {
         const { ownerId } = yield* queries.findState(clanId);
         const profiles = yield* queries.findProfiles({
@@ -235,10 +290,15 @@ export class ClanSyncs extends Context.Service<
           takenAt: waiting.takenAt,
           ids: null,
         });
-        const { changes, renamed } = planSync(waiting, profiles, ownerId);
+        const { changes, renamed, missing } = planSync(
+          waiting,
+          profiles,
+          ownerId,
+        );
         const isRenamed = new Set(renamed);
         return {
           changes,
+          missing,
           renamed: profiles
             .filter(({ accountId }) => isRenamed.has(accountId))
             .map(({ username }) => username),
@@ -248,6 +308,9 @@ export class ClanSyncs extends Context.Service<
       const overviewOf = Effect.fnUntraced(function* (clanId: number) {
         const found = Option.getOrNull(yield* queries.findWaiting(clanId));
         const plan = found && (yield* planOf(clanId, found));
+        const checking = Option.getOrNull(
+          yield* queries.findCheckingOf(clanId),
+        );
         const done = yield* queries.findDone(clanId);
 
         const all = [plan ?? { changes: [] }, ...done];
@@ -262,6 +325,10 @@ export class ClanSyncs extends Context.Service<
           ),
         );
         return {
+          checking: checking && {
+            by: checking.by,
+            takenAt: Timestamp.toIso(checking.takenAt),
+          },
           waiting: found &&
             plan && {
               id: found.id,
@@ -269,6 +336,7 @@ export class ClanSyncs extends Context.Service<
               takenAt: Timestamp.toIso(found.takenAt),
               ...showChanges(plan.changes, players),
               renamed: plan.renamed,
+              newNames: yield* queries.findNewNames(clanId),
               listed: namedMembers(found.members).length,
               notOnRuneProfile: (yield* rosters.withoutProfile(
                 namedMembers(found.members),
@@ -316,7 +384,7 @@ export class ClanSyncs extends Context.Service<
           const sync = { ...waiting.value, clanId };
           const { ownerId } = yield* queries.findState(clanId);
           const profiles = yield* lockProfiles(clanId, sync.takenAt);
-          yield* queries.removeWaiting(clanId);
+          yield* queries.removeOpen(clanId);
           yield* apply(sync, planSync(sync, profiles, ownerId).changes);
         }),
       );
@@ -354,7 +422,50 @@ export class ClanSyncs extends Context.Service<
         };
       });
 
-      return ClanSyncs.of({ send, overview, confirm, dismiss, undo, mine });
+      const unexplained = Effect.fn("ClanSyncs.unexplained")(function* (
+        id: number,
+      ) {
+        const found = yield* queries.findChecking(id);
+        if (Option.isNone(found)) return Option.none();
+        const list = found.value;
+        const { missing } = yield* planOf(list.clanId, list);
+        return Option.some({
+          search: list.search,
+          missing,
+          unknown: yield* rosters.withoutProfile(namedMembers(list.members)),
+        });
+      });
+
+      const finishChecking = Effect.fn("ClanSyncs.finishChecking")(function* ({
+        id,
+        clanId,
+      }: Checking) {
+        yield* access.lockClan(clanId);
+        const found = yield* queries.findChecking(id);
+        if (Option.isNone(found)) return;
+        const list = found.value;
+        const { ownerId, hasRoster } = yield* queries.findState(clanId);
+        const profiles = yield* lockProfiles(clanId, list.takenAt);
+        const { changes } = planSync(list, profiles, ownerId);
+        if (!hasRoster || isDrastic(changes, profiles.length)) {
+          return yield* queries.startWaiting(id);
+        }
+        yield* queries.removeOpen(clanId);
+        yield* apply(list, changes);
+      }, transaction);
+
+      return ClanSyncs.of({
+        send,
+        overview,
+        confirm,
+        dismiss,
+        undo,
+        mine,
+        checking: queries.findAllChecking(),
+        unexplained,
+        saveSearch: (id, search) => queries.saveSearch({ id, search }),
+        finishChecking,
+      });
     }),
   );
 }

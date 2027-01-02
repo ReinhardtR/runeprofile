@@ -162,12 +162,23 @@ const clanSync = {
 
 /** The lists of the game that staff sent of their clan. */
 export const ClanSyncs = Schema.Struct({
+  /** One where we still look up if who is missing has another name now. */
+  checking: Schema.NullOr(
+    Schema.Struct({
+      by: Schema.NullOr(Schema.String),
+      takenAt: Schema.String,
+    }),
+  ),
   /** What one would change when someone says yes to it. */
   waiting: Schema.NullOr(
     Schema.Struct({
       ...clanSync,
       /** Who stays, as they probably have another name now. */
       renamed: Schema.Array(Schema.String),
+      /** Who got another name in the last days, and stays too. */
+      newNames: Schema.Array(
+        Schema.Struct({ before: Schema.String, now: Schema.String }),
+      ),
       /** How many are on it, and how many of those have no profile. */
       listed: Schema.Int,
       notOnRuneProfile: Schema.Int,

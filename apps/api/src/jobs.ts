@@ -5,6 +5,7 @@ import { ClanClaims } from "./clans/clan-claims.ts";
 import { ClanList } from "./clans/clan-list.ts";
 import { ClanMemberChecks } from "./clans/clan-member-checks.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
+import { RenamedMembers } from "./clans/renamed-members.ts";
 import { CompetitionClock } from "./competitions/competition-clock.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
 import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
@@ -42,6 +43,7 @@ export const JOBS: Jobs<
   | ClanPages
   | ClanList
   | ClanMemberChecks
+  | RenamedMembers
   | CompetitionClock
 > = {
   "15 4 * * *": [
@@ -96,6 +98,10 @@ export const JOBS: Jobs<
     {
       what: "Checking players on the hiscores",
       run: HiscoreChecks.use((hiscoreChecks) => hiscoreChecks.run),
+    },
+    {
+      what: "Looking for clan members with another name",
+      run: RenamedMembers.use((renamedMembers) => renamedMembers.run),
     },
   ],
 };
