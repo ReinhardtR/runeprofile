@@ -30,6 +30,9 @@ const withTwoLists = <A, E, R>(test: Effect.Effect<A, E, R>) =>
     yield* insertPax;
     yield* syncFay();
     yield* sql`update accounts set updated_at = now() - interval '2 days'`;
+    yield* sql`
+      update clan_reports set first_reported_at = now() - interval '60 days'
+    `;
     yield* send("Alice");
     yield* send("Bob");
     yield* sql`
