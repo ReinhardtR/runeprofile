@@ -3,6 +3,8 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { createHash } from "node:crypto";
 
+import { insert } from "@runeprofile/database/testing";
+
 import { Players } from "../players/players.ts";
 import { listOf } from "../testing/clan-lists.ts";
 import {
@@ -26,6 +28,7 @@ import { TestLayer, makeSlow, sync } from "../testing/world.ts";
 import { ClanClaims } from "./clan-claims.ts";
 import { ClanMemberChecks } from "./clan-member-checks.ts";
 import { ClanSyncs } from "./clan-syncs.ts";
+import { Clans } from "./clans.ts";
 
 const EVERYONE = ["Alice", "Bob", "Cat", "Dan", "Eve", "Fay"];
 const without = (...names: ReadonlyArray<string>) =>
@@ -157,6 +160,25 @@ describe("a clan that nobody manages", () => {
       yield* wait(1);
       yield* send("Cat", without("Fay"));
       assert.isTrue(yield* isInClan("Fay"));
+    }).pipe(withClan),
+  );
+
+  it.effect("keeps its page, as who pays for it isn't taken off", () =>
+    Effect.gen(function* () {
+      const links = { website: "https://example.com/" };
+      yield* insertLook("Fay", { links });
+      yield* insert("supporters", {
+        accountId: accountIdOf("Fay"),
+        hasFreeClanPerks: true,
+      });
+      for (const name of ["Alice", "Bob", "Cat"]) {
+        yield* send(name, without("Eve", "Fay"));
+        yield* wait(13);
+      }
+      assert.isFalse(yield* isInClan("Eve"));
+      assert.isTrue(yield* isInClan("Fay"));
+      const page = yield* Clans.use((clans) => clans.page("The Pax"));
+      assert.deepStrictEqual(page?.links, links);
     }).pipe(withClan),
   );
 

@@ -138,7 +138,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Not who synced meanwhile. This is no sync either, so `updated_at` stays. */
+  /**
+   * Not who synced meanwhile, nor who pays for the page of the clan, which would
+   * be gone too. This is no sync, so `updated_at` stays.
+   */
   const removeMembers = flow(
     SqlSchema.findAll({
       Request: Schema.fromJsonString(Schema.Array(ClanChange)),
@@ -150,6 +153,11 @@ export const make = Effect.gen(function* () {
           as change ("accountId" text, "syncedAt" timestamp)
         where accounts.id = change."accountId"
           and updated_at = change."syncedAt"
+          and not exists (
+            select from clan_sponsors join clans on clans.id = clan_id
+            where sponsor_id = accounts.id
+              and ${isCalled(sql, sql`accounts.clan_name`)}
+          )
         returning accounts.id
       `,
     }),
