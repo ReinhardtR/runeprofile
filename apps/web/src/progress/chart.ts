@@ -2,7 +2,7 @@ import { Option, Schema, type Scope } from "effect";
 import { Mount, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand, HtmlMount } from "effect/ui/html";
 
-import { popupClass } from "@runeprofile/ui/layers";
+import { tipClass } from "@runeprofile/ui/layers";
 import { formatAmount, formatNumber } from "@runeprofile/ui/numbers";
 
 import {
@@ -281,10 +281,7 @@ export const Chart = (
           pointedBar &&
           h.div
             .key("tip")
-            .class(
-              popupClass,
-              "pointer-events-none absolute z-10 w-max max-w-60 px-3 py-2 text-xs",
-            )
+            .class(tipClass, "pointer-events-none absolute z-10 w-max max-w-60")
             .style({
               top: `${top + 8}px`,
               ...(pointed.x > width / 2

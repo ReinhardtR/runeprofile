@@ -15,7 +15,7 @@
   --color-muted-foreground: oklch(0.77 0.011 284);
   --color-faint-foreground: oklch(0.665 0.015 284);
   --color-card: oklch(0.21 0.012 284);
-  --color-popover: oklch(0.21 0.012 284);
+  --color-popover: oklch(0.16 0.009 284);
   --color-scrollbar: oklch(0.42 0.02 284);
   --color-scrollbar-held: oklch(0.6 0.025 284);
   --color-muted: oklch(0.265 0.017 284);
@@ -24,6 +24,7 @@
   --color-border: oklch(0.295 0.016 284);
   --color-border-strong: oklch(0.51 0.025 284);
   --color-line: oklch(0.24 0.013 284);
+  --color-popover-border: rgb(255 255 255 / 0.13);
 
   --color-primary: oklch(0.555 0.215 281);
   --color-primary-hover: oklch(0.58 0.205 282);
@@ -95,6 +96,7 @@
   --text-letter--line-height: 1;
 
   --shadow-popup: 0 12px 32px rgb(0 0 0 / 0.45);
+  --shadow-tip: 0 0 14px rgb(0 0 0 / 0.35);
   --drop-shadow-solid: 1px 1px 0 black;
 
   --font-runescape: "RuneScape";

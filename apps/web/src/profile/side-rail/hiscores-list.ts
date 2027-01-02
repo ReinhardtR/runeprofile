@@ -16,16 +16,12 @@ import { formatAmount, withCommas } from "@runeprofile/ui/numbers";
 import { hiscoreIcon, miscIcon } from "@runeprofile/ui/sprites";
 import { Tips } from "@runeprofile/ui/tips";
 
+import { type Detail, DetailList } from "../../components/detail-list.ts";
 import { clueScrollIcon } from "../../components/sprites.ts";
 import type { Hiscores } from "../queries.ts";
 
 /** The hiscores list every boss after this one, and everything else before. */
 const FIRST_BOSS = "Abyssal Sire";
-
-interface Row {
-  readonly label: string;
-  readonly value?: string;
-}
 
 interface Tile {
   readonly name: string;
@@ -34,8 +30,7 @@ interface Tile {
   readonly class: string;
   readonly value: string;
   readonly valueClass: string;
-  /** In the tooltip, with a line under the first one. */
-  readonly rows: ReadonlyArray<Row>;
+  readonly rows: ReadonlyArray<Detail>;
 }
 
 const orNone = (value: number, isKnown: boolean) =>
@@ -154,22 +149,6 @@ const Section = <M, C extends View.Children<M>>(
       children,
     );
 
-const TileDetails = <M>(h: Html.H<M>, rows: ReadonlyArray<Row>) =>
-  h.div.children(
-    rows.map(({ label, value }, index) =>
-      h.div
-        .key(label)
-        .class(
-          "flex items-center justify-between text-sm font-semibold",
-          index === 0 && rows.length > 1 && "mb-1 border-b pb-1",
-        )
-        .children(
-          h.span.class("text-foreground").children(label),
-          h.span.class("text-mark").children(value),
-        ),
-    ),
-  );
-
 /** A player's ranks, laid out like the hiscores panel of RuneLite. */
 export const HiscoresList = <M>(h: Html.H<M>, hiscores: Hiscores) => {
   const { skills, summary, activities, bosses } = sectionsOf(hiscores);
@@ -223,7 +202,7 @@ export const HiscoresList = <M>(h: Html.H<M>, hiscores: Hiscores) => {
                 tips
                   .popup(h.div)
                   .class("w-55")
-                  .children(TileDetails(h, shown.rows)),
+                  .children(DetailList(h, shown.rows)),
             ),
         );
     },

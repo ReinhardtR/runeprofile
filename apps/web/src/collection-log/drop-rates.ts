@@ -62,7 +62,7 @@ const Obtained = <M>(
   return h.div.class("space-y-0.5").children(
     h.div.class("flex flex-row justify-between gap-x-6").children(
       h.span.class("text-muted-foreground").children("Expected by now"),
-      h.span(
+      h.span.class("font-semibold").children(
         expected.toLocaleString("en-US", {
           maximumSignificantDigits: expected < 100 ? 2 : 3,
         }),
@@ -111,7 +111,9 @@ export const DropRates = Html.component({
           .class("flex flex-row items-baseline justify-between gap-x-6")
           .children(
             h.span.class("text-muted-foreground").children(source.name),
-            h.span.class("text-right").children(formatRate(source)),
+            h.span
+              .class("text-right font-semibold")
+              .children(formatRate(source)),
           ),
       ),
       rates.more !== undefined &&

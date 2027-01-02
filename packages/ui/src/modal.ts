@@ -38,7 +38,7 @@ export const Modal = <M, C extends View.Children<M>>(
               dialog
                 .popup(
                   h.div.class(
-                    "holds-page relative flex w-full animate-appear flex-col gap-4 rounded-box border border-border-strong bg-popover p-box shadow-popup",
+                    "holds-page relative flex w-full animate-appear flex-col gap-4 rounded-box border border-popover-border bg-popover p-box shadow-popup",
                     options.isWide === true ? "max-w-4xl" : "max-w-lg",
                   ),
                 )
