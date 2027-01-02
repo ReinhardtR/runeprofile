@@ -46,27 +46,55 @@ export const nameClaim = (username: string, name: string, more = {}) => ({
   ...more,
 });
 
-const sentPage = {
-  accountId: accountIdOf("Ex Owner"),
-  username: "Ex Owner",
+export const clanPlayer = (username: string) => ({
+  accountId: accountIdOf(username),
+  username,
   bannedName: null,
   accountType: 0,
+});
+
+export const candidate = {
+  ...clanPlayer("Ex Claimer"),
   clanName: "The Pax",
+  createdAt: "1969-10-01 12:00:00",
+  updatedAt: "1969-12-31 21:30:00",
+  isGameOwner: true,
+  isClanBlocked: false,
+  memberCount: 5,
+  owner: {
+    ...clanPlayer("Ex Owner"),
+    isGameOwner: true,
+    claimedAt: "1969-12-01 12:00:00",
+    createdAt: "1969-02-01 12:00:00",
+    updatedAt: "1969-12-30 12:00:00",
+  },
+  owns: null,
+  claim: { status: "pending", createdAt: "1969-12-31 21:30:00" },
+};
+
+const sentPage = {
+  id: 1,
+  clanId: 1,
+  clanName: "The Pax",
+  isClanBlocked: false,
   status: "pending",
+  isChange: false,
   logo: null,
   banner: null,
   links: { discord: "https://discord.gg/example" },
   updatedAt: "1969-12-31 22:00:00",
-  lastSyncedAt: "1969-12-31 22:00:00",
-  isInClan: true,
-  isOwner: true,
-  isClanEditor: false,
-  patreonTier: "clan",
-  hasPatreonClanPage: true,
-  hasFreeClanPerks: false,
   memberCount: 5,
-  replaces: null,
-  otherOwners: [],
+  owner: { username: "Ex Owner", bannedName: null, accountType: 0 },
+  staffCount: 1,
+  sponsor: {
+    username: "Ex Owner",
+    bannedName: null,
+    accountType: 0,
+    isInClan: true,
+    hasFreeClanPerks: false,
+    patreonTier: "clan",
+    isPatreonForThis: true,
+  },
 };
 
 export const refusedProfile = {
@@ -108,6 +136,64 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
     hiscores: "known",
     claimant: { totalLevel: 2000, fit: "match" },
     holder: { totalLevel: 1000, fit: "mismatch" },
+  },
+  "/clan-owners": [candidate],
+  "/clan-owners/list-blocked": [
+    {
+      clanId: 2,
+      name: "Ex Clan",
+      blockedAt: "1969-12-30 12:00:00",
+      memberCount: 2,
+    },
+  ],
+  "/clan-owners/list-given": [
+    {
+      clanId: 3,
+      name: "Ex Given",
+      givenAt: "1969-12-30 12:00:00",
+      owner: clanPlayer("Ex Patient"),
+      memberCount: 1,
+    },
+  ],
+  "/clan-owners/list-nameless": [
+    {
+      clanId: 4,
+      name: "Ex Free",
+      lostAt: "1969-12-30 12:00:00",
+      isBlocked: false,
+      owner: clanPlayer("Ex Nameless"),
+      isNameFree: true,
+    },
+    {
+      clanId: 5,
+      name: "Ex Taken",
+      lostAt: "1969-12-29 12:00:00",
+      isBlocked: false,
+      owner: null,
+      isNameFree: false,
+    },
+  ],
+  "/clan-owners/find": {
+    clanId: 1,
+    name: "The Pax",
+    owner: candidate.owner,
+    isGivenByTime: false,
+    staff: [clanPlayer("Ex Staff")],
+    blockedAt: null,
+    listedAt: "1969-12-30 12:00:00",
+    candidates: [candidate],
+  },
+  "/clan-owners/check": {
+    isKnownPlayer: true,
+    agree: 2,
+    disagree: 1,
+    silent: 1,
+    silentStaff: 1,
+    otherOwners: ["Ex Owner"],
+    named: [{ name: "ex owner", members: 1 }],
+    clanId: 1,
+    renamedFrom: null,
+    isNameInUse: false,
   },
   "/clan-pages": [sentPage],
   "/bans": [ban],
@@ -176,6 +262,17 @@ export const exampleAnswers: Readonly<Record<string, unknown>> = {
       clanIcon: 1,
       clanTitle: "Owner",
       updatedAt: "1969-12-31 12:00:00",
+    },
+  ],
+  "/competitions/list": [
+    {
+      id: 1,
+      title: "Ex Race",
+      status: "running",
+      startsAt: "1969-12-30 12:00:00",
+      endsAt: "1970-01-05 12:00:00",
+      playerCount: 5,
+      maker: { username: "Ex Staff", bannedName: null, accountType: 0 },
     },
   ],
   "/api-keys": [

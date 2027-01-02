@@ -6,7 +6,7 @@ import { insert } from "@runeprofile/database/testing";
 
 import { Activities } from "../activities/activities.ts";
 import { asRequest } from "../testing/request.ts";
-import { accountIdOf, uuid } from "../testing/rows.ts";
+import { accountIdOf, insertLook, uuid } from "../testing/rows.ts";
 import { ME, TestLayer, World, sync } from "../testing/world.ts";
 import { Players } from "./players.ts";
 
@@ -39,11 +39,7 @@ describe("a player", () => {
         };
         yield* sync(progress);
         yield* sync({ ...progress, skills: { Attack: 13_034_431 } });
-        yield* insert("clan_pages", {
-          accountId: id,
-          clanName: username,
-          logo,
-        });
+        yield* insertLook(username, { clanName: username, logo });
         yield* insert("discord_watches", {
           id: username,
           channelId: "1",
@@ -71,7 +67,11 @@ describe("a player", () => {
       assert.deepStrictEqual(yield* sql`select username from accounts`, [
         { username: "Other" },
       ]);
-      assert.deepStrictEqual([...files.keys()], filesOf("other", "b.png"));
+      // The page is of the clan, which can have someone else pay for it.
+      assert.deepStrictEqual(
+        [...files.keys()],
+        ["clan-images/a.png", ...filesOf("other", "b.png")],
+      );
       // They can come back, and are followed again then.
       assert.lengthOf(yield* sql`select from discord_watches`, 2);
       assert.deepStrictEqual([...kv.keys()].sort(), [

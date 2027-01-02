@@ -1,4 +1,10 @@
+import { Struct } from "effect";
+
 import type { Clan } from "@runeprofile/contract/site/clans";
+import type {
+  CompetitionPage,
+  ListedCompetition,
+} from "@runeprofile/contract/site/competitions";
 import type { Group } from "@runeprofile/contract/site/groups";
 import type { Progress } from "@runeprofile/contract/site/profiles";
 
@@ -9,7 +15,7 @@ import {
 } from "./example-activities.ts";
 import { exampleProfile } from "./example-profile.ts";
 
-const LAST_PAGE = {
+export const LAST_PAGE = {
   nextCursor: null,
   prevCursor: null,
   hasMore: false,
@@ -58,6 +64,62 @@ const group: Group = {
   ],
 };
 
+export const exampleCompetition = {
+  ...LAST_PAGE,
+  id: 1,
+  title: "Example race",
+  clanName: "The Pax",
+  metrics: ["Attack", "Strength"],
+  startsAt: "2026-12-28T18:00:00.000Z",
+  endsAt: "2027-01-04T18:00:00.000Z",
+  status: "running",
+  total: 3,
+  totalGained: 60_000,
+  unknown: 1,
+  players: [
+    {
+      username: "Example",
+      profile: { accountType: examplePlayer.accountType, perks: null },
+      rank: 1,
+      gained: 50_000,
+      gains: [20_000, 30_000],
+      countedFrom: null,
+      isConfirmed: false,
+    },
+    {
+      username: "Ex Hiscores",
+      profile: null,
+      rank: 2,
+      gained: 10_000,
+      gains: [10_000, null],
+      countedFrom: "2026-12-30T18:00:00.000Z",
+      isConfirmed: false,
+    },
+    {
+      username: "Ex Unknown",
+      profile: null,
+      rank: null,
+      gained: null,
+      gains: [null, null],
+      countedFrom: null,
+      isConfirmed: false,
+    },
+  ],
+} satisfies CompetitionPage;
+const { id, title, metrics, startsAt, endsAt, status } = exampleCompetition;
+export const listedCompetition = {
+  id,
+  title,
+  metrics,
+  startsAt,
+  endsAt,
+  status,
+  total: 3,
+  leaders: exampleCompetition.players
+    .slice(0, 2)
+    .map(Struct.pick(["username", "profile", "rank", "gained"])),
+} satisfies ListedCompetition;
+
 const activities = repeatedActivities({ days: 2, perDay: 3 });
 
 /** What the API answers for one player, their clan and their group. */
@@ -83,7 +145,17 @@ export const exampleSite = {
   "/clans/The%20Pax": clan,
   "/clans/The%20Pax/moments": { moments: [] },
   "/clans/The%20Pax/members": { members: clan.members },
+  "/clans/The%20Pax/without-profile": {
+    takenAt: "2026-12-30T10:00:00.000Z",
+    members: [{ name: "Ex Newcomer", icon: 10, title: "Recruit" }],
+  },
   "/clans/The%20Pax/activities": { ...LAST_PAGE, activities },
+  "/clans/The%20Pax/competitions": {
+    ...LAST_PAGE,
+    open: [listedCompetition],
+    ended: [],
+  },
+  "/competitions/1": exampleCompetition,
   "/groups/Example": group,
   "/groups/Example/activities": {
     activities,

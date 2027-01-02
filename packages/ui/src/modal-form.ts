@@ -31,7 +31,7 @@ export const ModalForm = <M, C extends View.Children<M> = readonly []>(
         view: (form) =>
           form.root(h.form.class("flex flex-col gap-4")).children(
             options.children,
-            h.div.class("flex justify-end gap-2").children(
+            h.div.class("flex flex-wrap justify-end gap-2").children(
               h.button
                 .class(buttonClass())
                 .attr("type", "button")

@@ -1,7 +1,8 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 
 import type { AccountId } from "@runeprofile/domain/account";
 
+import { ClanClaims } from "./clan-claims.ts";
 import * as ClanReportsSql from "./clan-reports-sql.ts";
 
 interface ClanReport {
@@ -22,6 +23,7 @@ export class ClanReports extends Context.Service<
     ClanReports,
     Effect.gen(function* () {
       const queries = yield* ClanReportsSql.make;
+      const clanClaims = yield* ClanClaims;
 
       const save = Effect.fn("ClanReports.save")(function* (
         accountId: AccountId,
@@ -30,12 +32,13 @@ export class ClanReports extends Context.Service<
         if (name === null) return yield* queries.forget(accountId);
         // Older plugins send neither.
         if (joinedOn === null && owner === null) return;
-        yield* queries.save({
+        const saved = yield* queries.save({
           accountId,
           clanName: name,
           joinedOn,
           ownerName: owner,
         });
+        if (Option.isSome(saved)) yield* clanClaims.followRename(name);
       });
 
       return ClanReports.of({ save });

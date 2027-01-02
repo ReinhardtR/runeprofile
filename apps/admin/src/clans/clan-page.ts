@@ -9,8 +9,12 @@ import { Nothing } from "@runeprofile/ui/nothing";
 import { Table } from "@runeprofile/ui/table";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
+import { ClanRunView } from "../clan-owners/clan-run-view.ts";
+import { FindClanRun } from "../clan-owners/queries.ts";
 import { ListClanPages } from "../clan-pages/queries.ts";
 import { SentPageBox } from "../clan-pages/sent-page-view.ts";
+import { CompetitionsBox } from "../competitions/competitions-box.ts";
+import { ListCompetitions } from "../competitions/queries.ts";
 import { Loaded } from "../components/loaded.ts";
 import { outside } from "../components/outside.ts";
 import { Person } from "../components/person.ts";
@@ -18,7 +22,9 @@ import { Section } from "../components/section.ts";
 import { AppRoute } from "../routes.ts";
 import { ListMembers } from "./queries.ts";
 
-/** Who is in a clan, and what they put on its page. */
+const column = "flex min-w-0 flex-col gap-4";
+
+/** Who runs a clan and is in it, and what they made. */
 export const ClanPage = Html.component({
   name: "ClanPage",
   props: Schema.Struct({ route: AppRoute.subset(["Clan"]) }),
@@ -29,7 +35,15 @@ export const ClanPage = Html.component({
       query: ListMembers,
       args: ({ props }) => ({ payload: props.route.params }),
     },
+    run: {
+      query: FindClanRun,
+      args: ({ props }) => ({ payload: props.route.params }),
+    },
     pages: { query: ListClanPages, args: () => ({}) },
+    competitions: {
+      query: ListCompetitions,
+      args: ({ props }) => ({ payload: props.route.params }),
+    },
   },
 }).make({
   init: () => null,
@@ -37,9 +51,8 @@ export const ClanPage = Html.component({
   head: ({ props }) => [Head.title(props.route.params.name)],
   view: (h) => {
     const { name } = h.props.route.params;
-    const { members, pages } = h.queries;
-    const isThis = (page: { readonly clanName: string }) =>
-      page.clanName.toLowerCase() === name.toLowerCase();
+    const { competitions, members, pages, run } = h.queries;
+    const everything = AsyncResult.all({ competitions, members, pages, run });
     return Section(h, {
       title: name,
       count: AsyncResult.isSuccess(members) ? members.value.length : null,
@@ -54,17 +67,22 @@ export const ClanPage = Html.component({
           .children(ExternalIcon(h).class("size-4"), "On the site"),
       ],
       children: [
-        Loaded(h, AsyncResult.all({ members, pages }), ({ members, pages }) => {
-          const sent = pages.filter(isThis);
+        Loaded(h, everything, ({ competitions, members, pages, run }) => {
+          const sent = pages.filter(({ clanId }) => clanId === run.clanId);
           return h.div
             .key("clan")
             .class("flex flex-col gap-6")
             .children(
-              sent.length > 0 &&
-                h.div
-                  .key("pages")
-                  .class("grid grid-cols-1 items-start gap-4 lg:grid-cols-2")
-                  .children(sent.map((page) => SentPageBox(h, page))),
+              h.div
+                .key("run")
+                .class("grid grid-cols-1 gap-4 lg:grid-cols-2")
+                .children(
+                  h.div.class(column).children(ClanRunView(h, run)),
+                  h.div.class(column).children(
+                    sent.map((page) => SentPageBox(h, page)),
+                    CompetitionsBox(h, run.name, competitions),
+                  ),
+                ),
               members.length === 0
                 ? Nothing(h, "Nobody here has a profile").key("nobody")
                 : Table(h, {

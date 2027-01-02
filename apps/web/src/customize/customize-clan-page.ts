@@ -6,20 +6,40 @@ import { Html, HtmlHead } from "effect/ui/html";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
 import { TabStore } from "../browser/storage.ts";
+import { GetMembersWithoutProfile } from "../clan/queries.ts";
+import { CompetitionLayout } from "../competition/competition-layout.ts";
+import { manageLayer } from "../competition/manage-api.ts";
+import { NotStaff } from "../competition/not-staff.ts";
 import { GetExampleClan } from "../home/queries.ts";
+import { ManageClanRoute } from "../routes.ts";
 import { playerModels } from "../scene/preload-player.ts";
-import { CustomizeClient, GetClanCustomization, messageOf } from "./api.ts";
+import {
+  CustomizeClient,
+  GetClanCustomization,
+  GetClanSyncs,
+  messageOf,
+} from "./api.ts";
+import { ClaimClan, DecideOnSync, SetClanStaff } from "./change-clan.ts";
 import { ClanEditor } from "./clan-editor.ts";
 import { BrokenPreview, LoadingPreview } from "./customize-layout.ts";
+import { ManageClan } from "./manage-clan.ts";
 import { SaveClanPage } from "./save-clan-page.ts";
 import { CustomizeSession, sessionLayer } from "./session.ts";
 
 const TryAgain = tryAgainFor(GetClanCustomization);
 
+const TITLES: Record<(typeof ManageClanRoute.Type)["_tag"], string> = {
+  CustomizeClan: "Customize your clan page",
+  ManageStaff: "Staff of your clan",
+  ManageCompetitions: "Run clan competitions",
+  ManageClanPage: "Customize your clan page",
+};
+
 /** Asks for the clan of who is logged in, if anyone is. */
 const LoadClan = Html.component({
   name: "LoadClan",
   props: Schema.Struct({
+    route: ManageClanRoute,
     username: Schema.optional(Schema.String),
     problem: Schema.optional(Schema.String),
   }),
@@ -37,10 +57,18 @@ const LoadClan = Html.component({
   init: () => null,
   update: ($) => $.model,
   view: (h) => {
-    const { username, problem } = h.props;
+    const { route, username, problem } = h.props;
     const { clan } = h.queries;
+    if (username === undefined) {
+      const canTry =
+        route._tag === "CustomizeClan" || route._tag === "ManageClanPage";
+      return canTry
+        ? h.div.children(ClanEditor(h, { props: { problem } }))
+        : CompetitionLayout(h, [NotStaff(h, TITLES[route._tag])]);
+    }
     const customization = Option.getOrUndefined(AsyncResult.value(clan));
-    if (AsyncResult.isFailure(clan)) {
+    // What was there stays, with everything that is filled in.
+    if (!customization && AsyncResult.isFailure(clan)) {
       return BrokenPreview(
         h,
         Option.match(Cause.findErrorOption(clan.cause), {
@@ -50,17 +78,31 @@ const LoadClan = Html.component({
         TryAgain(h, { props: { isAsking: clan.waiting } }),
       );
     }
+    if (!customization) return h.div.children(LoadingPreview(h));
+    const role = customization.management?.role;
     return h.div.children(
-      username === undefined || customization
-        ? ClanEditor(h, { props: { customization, problem } })
-        : LoadingPreview(h),
+      customization.clan && role
+        ? ManageClan(h, {
+            props: {
+              route,
+              clanName: customization.clan.name,
+              role,
+              customization,
+              problem,
+            },
+          })
+        : ClanEditor(h, { props: { customization, problem } }),
     );
   },
 });
 
-/** Try a logo, banner and links on a clan's page, and save them as its owner. */
+/**
+ * Runs the clan of who is logged in. Everyone else can try out what its page
+ * can look like.
+ */
 export const CustomizeClanPage = Html.component({
   name: "CustomizeClanPage",
+  props: Schema.Struct({ route: ManageClanRoute }),
   model: Schema.Null,
   message: Schema.Never,
   reads: { session: CustomizeSession },
@@ -68,8 +110,8 @@ export const CustomizeClanPage = Html.component({
   .make({
     init: () => null,
     update: ($) => $.model,
-    head: () => [
-      Head.title("Customize your clan page | RuneProfile"),
+    head: ({ props }) => [
+      Head.title(`${TITLES[props.route._tag]} | RuneProfile`),
       HtmlHead.meta({ name: "robots", content: "noindex, nofollow" }),
     ],
     view: (h) => {
@@ -79,7 +121,11 @@ export const CustomizeClanPage = Html.component({
         session
           ? LoadClan(h, {
               key: username ?? "",
-              props: { username, problem: session.problem },
+              props: {
+                route: h.props.route,
+                username,
+                problem: session.problem,
+              },
             })
           : LoadingPreview(h),
       );
@@ -90,8 +136,14 @@ export const CustomizeClanPage = Html.component({
       CustomizeSession,
       sessionLayer,
       SaveClanPage.layer,
+      ClaimClan.layer,
+      SetClanStaff.layer,
+      DecideOnSync.layer,
       GetClanCustomization.layer,
+      GetClanSyncs.layer,
+      GetMembersWithoutProfile.layer,
       GetExampleClan.layer,
+      manageLayer,
       playerModels,
     ]),
     Component.provide([CustomizeClient.layer, TabStore.layer]),

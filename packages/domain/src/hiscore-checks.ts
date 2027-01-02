@@ -19,6 +19,9 @@ export const hasAllSkills = ({ skills }: HiscoreEntry) => {
 const MAX_XP_AT_ONCE = 40_000_000;
 const MAX_XP_PER_HOUR = 150_000;
 
+export const isMoreXpThanPossible = (gained: number, hours: number) =>
+  gained > MAX_XP_AT_ONCE + MAX_XP_PER_HOUR * hours;
+
 /**
  * Of 700 players in December 2026, none had more than 802 in a skill they had
  * no rank in.
@@ -63,7 +66,7 @@ export const judgeEntry = (
   }
   const gained = skills.filter(({ id }) => known.has(id));
   const gainedXp = Number.sumAll(gained.map(({ from, to }) => to - from));
-  return gainedXp > MAX_XP_AT_ONCE + MAX_XP_PER_HOUR * hours
+  return isMoreXpThanPossible(gainedXp, hours)
     ? { result: "too_much_xp" }
     : {
         result: "theirs",

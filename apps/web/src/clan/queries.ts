@@ -22,6 +22,11 @@ export class GetClanMembers extends UiHttpApi.QueryService<GetClanMembers>()(
   { ...fromSite, ...inBrowser, group: "clans", endpoint: "members" },
 ) {}
 
+export class GetMembersWithoutProfile extends UiHttpApi.QueryService<GetMembersWithoutProfile>()(
+  "GetMembersWithoutProfile",
+  { ...fromSite, ...inBrowser, group: "clans", endpoint: "withoutProfile" },
+) {}
+
 export class GetClanMoments extends UiHttpApi.QueryService<GetClanMoments>()(
   "GetClanMoments",
   { ...fromSite, ...inBrowser, group: "clans", endpoint: "moments" },

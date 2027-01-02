@@ -1,0 +1,107 @@
+POST /customize/clan/staff
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "clan": {"canEdit": true, "name": "The Pax"}
+  "elsewhere": null
+  "hasClanPerks": true
+  "isCovered": true
+  "management": {
+    "canClaim": false
+    "claim": null
+    "isBlocked": false
+    "isNameInUse": false
+    "renamedFrom": null
+    "role": "owner"
+    "staff": [{"isInClan": true, "username": "Bob"}]
+  }
+  "page": {
+    "banner": "10000000-0000-4000-8000-000000000002.jpg"
+    "links": {"discord": "https://discord.gg/pax"}
+    "logo": "10000000-0000-4000-8000-000000000001.png"
+  }
+  "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
+  "sharedBy": null
+  "status": "approved"
+  "username": "Alice"
+  "waiting": null
+}
+
++ clan_staff <id of bob> {"clan_id": 1, "created_at": "2026-01-15T12:00:00"}
+
+rate limit customize for 192.0.2.1
+
+--------------------------------------------------------------------------------
+
+GET /customize/clan
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "clan": {"canEdit": true, "name": "The Pax"}
+  "elsewhere": null
+  "hasClanPerks": true
+  "isCovered": true
+  "management": {
+    "canClaim": false
+    "claim": null
+    "isBlocked": false
+    "isNameInUse": false
+    "renamedFrom": null
+    "role": "staff"
+    "staff": [{"isInClan": true, "username": "Bob"}]
+  }
+  "page": {
+    "banner": "10000000-0000-4000-8000-000000000002.jpg"
+    "links": {"discord": "https://discord.gg/pax"}
+    "logo": "10000000-0000-4000-8000-000000000001.png"
+  }
+  "patreon": {"otherProfiles": ["Alice"], "tier": "clan"}
+  "sharedBy": "Alice"
+  "status": "approved"
+  "username": "Bob"
+  "waiting": null
+}
+
+--------------------------------------------------------------------------------
+
+POST /customize/clan/staff
+200
+cache-control: no-store
+content-type: application/json
+vary: Origin
+
+{
+  "clan": {"canEdit": true, "name": "The Pax"}
+  "elsewhere": null
+  "hasClanPerks": true
+  "isCovered": true
+  "management": {
+    "canClaim": false
+    "claim": null
+    "isBlocked": false
+    "isNameInUse": false
+    "renamedFrom": null
+    "role": "owner"
+    "staff": []
+  }
+  "page": {
+    "banner": "10000000-0000-4000-8000-000000000002.jpg"
+    "links": {"discord": "https://discord.gg/pax"}
+    "logo": "10000000-0000-4000-8000-000000000001.png"
+  }
+  "patreon": {"otherProfiles": ["Bob"], "tier": "clan"}
+  "sharedBy": null
+  "status": "approved"
+  "username": "Alice"
+  "waiting": null
+}
+
+- clan_staff <id of bob>
+
+rate limit customize for 192.0.2.1

@@ -1,5 +1,8 @@
 import { Effect, Schema, pipe } from "effect";
 
+import { MAX_CLAN_STAFF } from "@runeprofile/domain/clan";
+import { MAX_OPEN } from "@runeprofile/domain/competitions";
+
 const message = (text: string) =>
   Schema.String.pipe(Schema.withConstructorDefault(Effect.succeed(text)));
 
@@ -149,10 +152,56 @@ export class NotClanEditor extends Schema.TaggedError<NotClanEditor>()(
   "NotClanEditor",
   {
     message: message(
-      "Only the owner of a clan can change its page, or someone we gave permission.",
+      "Only the owner who claimed a clan and their staff can change its page.",
     ),
   },
   { httpApiStatus: 403 },
+) {}
+
+export class NotClanOwner extends Schema.TaggedError<NotClanOwner>()(
+  "NotClanOwner",
+  { message: message("Only the owner of a clan can do this.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class ClanBlocked extends Schema.TaggedError<ClanBlocked>()(
+  "ClanBlocked",
+  { message: message("This clan can't be managed right now.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class NotClanMember extends Schema.TaggedError<NotClanMember>()(
+  "NotClanMember",
+  { message: message("This player isn't in your clan on RuneProfile.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class ClanStaffFull extends Schema.TaggedError<ClanStaffFull>()(
+  "ClanStaffFull",
+  { message: message(`A clan can have up to ${MAX_CLAN_STAFF} staff.`) },
+  { httpApiStatus: 409 },
+) {}
+
+export class NotClanStaff extends Schema.TaggedError<NotClanStaff>()(
+  "NotClanStaff",
+  { message: message("Only the owner of a clan and their staff can do this.") },
+  { httpApiStatus: 403 },
+) {}
+
+export class InvalidRoster extends Schema.TaggedError<InvalidRoster>()(
+  "InvalidRoster",
+  { message: message("This list of members can't be used.") },
+  { httpApiStatus: 400 },
+) {}
+
+export class ClanSyncGone extends Schema.TaggedError<ClanSyncGone>()(
+  "ClanSyncGone",
+  {
+    message: message(
+      "This changed since you looked. Nothing was done. Look at it again first.",
+    ),
+  },
+  { httpApiStatus: 409 },
 ) {}
 
 export class ClanPageBlocked extends Schema.TaggedError<ClanPageBlocked>()(
@@ -171,6 +220,60 @@ export class InvalidImage extends Schema.TaggedError<InvalidImage>()(
   "InvalidImage",
   { message: message("This picture can't be used. Please try another one.") },
   { httpApiStatus: 400 },
+) {}
+
+export class CompetitionNotFound extends Schema.TaggedError<CompetitionNotFound>()(
+  "CompetitionNotFound",
+  { message: message("This competition doesn't exist.") },
+  { httpApiStatus: 404 },
+) {}
+
+export class InvalidCompetition extends Schema.TaggedError<InvalidCompetition>()(
+  "InvalidCompetition",
+  { message: Schema.String },
+  { httpApiStatus: 400 },
+) {}
+
+export class CompetitionStarted extends Schema.TaggedError<CompetitionStarted>()(
+  "CompetitionStarted",
+  {
+    message: message(
+      "This competition has started, so only its title and end can change.",
+    ),
+  },
+  { httpApiStatus: 409 },
+) {}
+
+export class CompetitionOver extends Schema.TaggedError<CompetitionOver>()(
+  "CompetitionOver",
+  { message: message("This competition is over, so it can't change.") },
+  { httpApiStatus: 409 },
+) {}
+
+export class CompetitionsPaused extends Schema.TaggedError<CompetitionsPaused>()(
+  "CompetitionsPaused",
+  {
+    message: message(
+      "We can't check the hiscores right now, so no competition can start. Please try again later.",
+    ),
+  },
+  { httpApiStatus: 409 },
+) {}
+
+export class TooManyCompetitions extends Schema.TaggedError<TooManyCompetitions>()(
+  "TooManyCompetitions",
+  {
+    message: message(
+      `A clan can have ${MAX_OPEN} competitions at once, with the planned ones.`,
+    ),
+  },
+  { httpApiStatus: 409 },
+) {}
+
+export class NotInCompetition extends Schema.TaggedError<NotInCompetition>()(
+  "NotInCompetition",
+  { message: message("This player isn't in the competition.") },
+  { httpApiStatus: 404 },
 ) {}
 
 /** The website and the plugin read the kind of an error from `code`. */

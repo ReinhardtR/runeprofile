@@ -8,7 +8,6 @@ import { tryAgainFor } from "@runeprofile/ui/try-again";
 import { GetClan, GetClanMoments } from "../clan/queries.ts";
 import { Spotlight } from "../clan/spotlight.ts";
 import { GetExampleClan } from "../home/queries.ts";
-import { containerClass } from "../layout/container.ts";
 import { BrokenPreview } from "./customize-layout.ts";
 
 const TryClanAgain = tryAgainFor(GetClan);
@@ -63,7 +62,7 @@ export const ClanPreview = Html.component({
               ? TryClanAgain(h, { props: { isAsking: clan.waiting } })
               : TryExampleAgain(h, { props: { isAsking: example.waiting } }),
           )
-        : h.div.class(containerClass, "py-6").children(
+        : h.div.children(
             Spotlight(h, {
               props: {
                 name: clanName ?? "The Pax",

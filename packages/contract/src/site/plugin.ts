@@ -10,6 +10,7 @@ import { HttpIncomingMessage } from "effect/http";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 import { Activity } from "@runeprofile/domain/activity";
+import { ClanRole } from "@runeprofile/domain/clan";
 import { MAX_SKILL_XP } from "@runeprofile/runescape/skills";
 
 import { isStorable } from "../paging.ts";
@@ -18,6 +19,8 @@ import {
   AccountNotFound,
   ActivityNotFound,
   Banned,
+  InvalidRoster,
+  NotClanStaff,
   NotRealGame,
   Unverified,
   withCode,
@@ -28,7 +31,7 @@ const Text = Schema.String.check(isStorable);
 const Int32 = Schema.Int.check(Schema.isInt32());
 
 /** By id. */
-const numbers = <S extends Schema.Codec<number, number>>(value: S) =>
+const numbers = <S extends Schema.Top>(value: S) =>
   Schema.Record(Schema.String, value).check(
     Schema.isPropertyNames(Schema.String.check(Schema.isPattern(/^-?\d+$/))),
   );
@@ -53,6 +56,9 @@ const ValuableDrop = Activity.cases.valuable_drop.mapFields((fields) => ({
   })),
 }));
 
+/** It ends up on every member. */
+const ClanTitle = Text.check(Schema.isMaxLength(50));
+
 const isDay = Schema.makeFilter((text: string) =>
   Option.exists(
     DateTime.make(`${text}T00:00:00Z`),
@@ -60,13 +66,23 @@ const isDay = Schema.makeFilter((text: string) =>
   ),
 );
 
+const JoinDay = Schema.String.check(isDay);
+
+/** With another space that looks the same, one clan could pass for two. */
+const SentClanName = Schema.String.pipe(
+  Schema.decodeTo(Schema.Trim.check(isStorable), {
+    decode: SchemaGetter.transform((name) => name.replaceAll("\u00a0", " ")),
+    encode: SchemaGetter.passthrough(),
+  }),
+);
+
 const ReportedClan = Schema.Struct({
   /** Empty for who has no clan, or doesn't share it. */
-  name: Text,
+  name: SentClanName,
   rank: Rank,
   icon: Int32,
   title: Text,
-  joinedOn: detail(Schema.String.check(isDay)),
+  joinedOn: detail(JoinDay),
   owner: detail(
     Schema.Trim.check(
       Schema.isMinLength(1),
@@ -76,6 +92,35 @@ const ReportedClan = Schema.Struct({
   ),
 });
 export interface ReportedClan extends Schema.Schema.Type<typeof ReportedClan> {}
+
+/** Everyone in a clan, as the game shows it to its staff. */
+export const ClanList = Schema.Struct({
+  clanName: SentClanName,
+  members: Schema.Array(
+    Schema.Struct({
+      name: Text,
+      rank: Rank,
+      joinedOn: Schema.NullOr(JoinDay).pipe(
+        Schema.catchDecoding(() => Effect.succeedSome(null)),
+        Schema.withDecodingDefaultTypeKey(Effect.succeed(null)),
+      ),
+    }),
+  ),
+  /** How the clan calls each rank. */
+  titles: numbers(Schema.Struct({ icon: Int32, title: ClanTitle })),
+  /** Sent by itself, and not because someone asked for it. */
+  isAutomatic: Schema.Boolean,
+});
+export type ClanList = typeof ClanList.Type;
+
+export const ClanSyncResult = Schema.Struct({
+  result: Schema.Literals(["applied", "waiting", "unchanged", "too_soon"]),
+  leavers: Schema.Int,
+  rankChanges: Schema.Int,
+  /** How many on the list have no profile. */
+  notOnRuneProfile: Schema.Int,
+});
+export type ClanSyncResult = typeof ClanSyncResult.Type;
 
 const MAX_RECORDS = 1000;
 const MAX_BOSS_LENGTH = 100;
@@ -166,6 +211,9 @@ export interface Sync extends Schema.Schema.Type<typeof Sync> {}
 const answer = <const Text extends string>(text: Text) =>
   Schema.Struct({ message: Schema.tag(text) });
 
+/** A list of 1000 has 60 KB. */
+const MAX_CLAN_LIST_SIZE = ByteSize.kibibytes(128);
+
 /** A sync has 27 KB at most, and everything in the game at once 68 KB. */
 const MAX_SYNC_SIZE = ByteSize.kibibytes(128);
 
@@ -236,4 +284,54 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
     success: answer("Profile deleted successfully"),
     error: withCode(AccountNotFound),
   }),
+
+  HttpApiEndpoint.post("syncClan", "/clans/sync", {
+    payload: Schema.Struct({ id: AccountIdParam, ...ClanList.fields }),
+    success: Schema.Struct({
+      ...ClanSyncResult.fields,
+      /** Logs them in to say yes to a list that waits. Works once. */
+      url: Schema.optionalKey(Schema.String),
+    }),
+    error: [
+      withCode(AccountNotFound),
+      withCode(Banned),
+      withCode(NotClanStaff),
+      withCode(InvalidRoster),
+    ],
+  })
+    .annotate(HttpIncomingMessage.MaxBodySize, MAX_CLAN_LIST_SIZE)
+    .annotate(RateLimitPolicy, "plugin"),
+
+  /** What a member sees, for a clan that nobody manages here. */
+  HttpApiEndpoint.post("checkClan", "/clans/check", {
+    payload: Schema.Struct({
+      id: AccountIdParam,
+      clanName: ClanList.fields.clanName,
+      members: ClanList.fields.members,
+    }),
+    success: answer("Clan list received"),
+    error: [
+      withCode(AccountNotFound),
+      withCode(Banned),
+      withCode(InvalidRoster),
+    ],
+  })
+    .annotate(HttpIncomingMessage.MaxBodySize, MAX_CLAN_LIST_SIZE)
+    .annotate(RateLimitPolicy, "plugin"),
+
+  /** Asked at login and then every hour, by every player. */
+  HttpApiEndpoint.post("myClan", "/clans/mine", {
+    payload: Schema.Struct({ id: AccountIdParam }),
+    success: Schema.Struct({
+      /** Null for who may not run it. */
+      clan: Schema.NullOr(
+        Schema.Struct({ name: Schema.String, role: ClanRole }),
+      ),
+      lastSyncAt: Schema.NullOr(Schema.String),
+      /** Whether to send their list once with `checkClan`. */
+      isListAsked: Schema.Boolean,
+      /** When their competitions start or end, in the next day. */
+      syncTimes: Schema.Array(Schema.String),
+    }),
+  }).annotate(RateLimitPolicy, "plugin"),
 ) {}

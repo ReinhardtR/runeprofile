@@ -1,6 +1,7 @@
 import { HttpApi } from "effect/http-api";
 
 import { ClansGroup } from "./clans.ts";
+import { CompetitionsGroup, ManageCompetitionsGroup } from "./competitions.ts";
 import { CustomizeGroup } from "./customize.ts";
 import { GroupsGroup } from "./groups.ts";
 import { HiscoresGroup } from "./hiscores.ts";
@@ -20,5 +21,7 @@ export class SiteApi extends HttpApi.make("site").add(
   MetricsGroup,
   PluginGroup,
   CustomizeGroup,
+  CompetitionsGroup,
+  ManageCompetitionsGroup,
   SearchGroup,
 ) {}

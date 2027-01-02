@@ -31,3 +31,24 @@ export const ActivityCursor = cursor(
   Schema.Struct({ at: Micros, id: Schema.String.check(Schema.isUUID()) }),
 );
 export type ActivityCursor = typeof ActivityCursor.Type;
+
+/** The place of an ended competition of a clan. */
+export const CompetitionCursor = cursor(
+  Schema.Struct({
+    /** In milliseconds, like the rest of a competition. */
+    endsAt: Schema.Int.check(
+      Schema.isBetween({ minimum: 0, maximum: 8.64e15 }),
+    ),
+    id: Schema.Int.check(Schema.isInt32()),
+  }),
+);
+export type CompetitionCursor = typeof CompetitionCursor.Type;
+
+/** The place of a player in a competition. */
+export const RankingCursor = cursor(
+  Schema.Struct({
+    gained: Schema.NullOr(Schema.Int),
+    username: Schema.NonEmptyString,
+  }),
+);
+export type RankingCursor = typeof RankingCursor.Type;

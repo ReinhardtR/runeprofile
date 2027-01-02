@@ -19,7 +19,7 @@ import {
 
 import { NO_MENTIONS } from "../discord/no-mentions.ts";
 import { RateLimiters } from "../platform/rate-limiters.ts";
-import { profileUrl } from "../platform/site.ts";
+import { clanUrl, profileUrl } from "../platform/site.ts";
 
 const TIER_NAMES: Record<SupportTier, string> = {
   supporter: "Supporter",
@@ -67,6 +67,21 @@ export class OwnerNews extends Context.Service<
       clanName: string,
       username: string,
     ) => Effect.Effect<boolean>;
+    /** When we have to look at who owns a clan. */
+    readonly clanClaim: (
+      clanName: string,
+      username: string,
+    ) => Effect.Effect<void>;
+    /** When someone got a clan that they waited for, without one of us. */
+    readonly clanGiven: (
+      clanName: string,
+      username: string,
+    ) => Effect.Effect<void>;
+    /** When members say that most of their clan left. */
+    readonly clanEmptied: (
+      clanName: string,
+      removed: number,
+    ) => Effect.Effect<void>;
     readonly newMember: (member: {
       readonly name: string | null;
       readonly tier: SupportTier | null;
@@ -164,6 +179,30 @@ export class OwnerNews extends Context.Service<
             url: `${ADMIN}/?show=clan-pages`,
             fields: { Clan: clanName, "Sent in by": username },
           }),
+        clanClaim: (clanName, username) =>
+          Effect.asVoid(
+            tellOwner({
+              title: "A clan waits for its owner",
+              url: `${ADMIN}/?show=clan-claims`,
+              fields: { Clan: clanName, "Claimed by": username },
+            }),
+          ),
+        clanGiven: (clanName, username) =>
+          Effect.asVoid(
+            tellOwner({
+              title: "A clan went to who claimed it a month ago",
+              url: `${ADMIN}/players?tab=clans-given`,
+              fields: { Clan: clanName, Owner: username },
+            }),
+          ),
+        clanEmptied: (clanName, removed) =>
+          Effect.asVoid(
+            tellOwner({
+              title: "Members say that most of their clan left",
+              url: clanUrl(clanName),
+              fields: { Clan: clanName, Removed: String(removed) },
+            }),
+          ),
         newMember: ({ name, tier }) =>
           Effect.asVoid(
             tellOwner({

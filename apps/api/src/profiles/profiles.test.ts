@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
+import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
 import {
@@ -16,7 +17,9 @@ import { SKILLS } from "@runeprofile/runescape/skills";
 import {
   accountIdOf,
   insertActivity,
+  insertClan,
   insertMember,
+  insertStaff,
   uuid,
 } from "../testing/rows.ts";
 import { Profiles } from "./profiles.ts";
@@ -362,11 +365,11 @@ describe("what the plugin knows of an account", () => {
     Effect.gen(function* () {
       yield* insertMember("Owner", { clanRank: 126 });
       yield* insertMember("Member");
-      yield* insertMember("Editor");
-      yield* insert("supporters", {
-        accountId: accountIdOf("Editor"),
-        isClanEditor: true,
-      });
+      yield* insertMember("Staff");
+      yield* insertMember("Former staff", { clanName: "Other" });
+      const clanId = yield* insertClan();
+      yield* insertStaff("Staff", clanId);
+      yield* insertStaff("Former staff", clanId);
       yield* insertMember("Alone", { clanName: null, clanRank: 126 });
       const profiles = yield* Profiles;
 
@@ -376,9 +379,13 @@ describe("what the plugin knows of an account", () => {
           (account) => account.canCustomizeClan,
         );
       assert.isTrue(yield* canCustomize("Owner"));
-      assert.isTrue(yield* canCustomize("Editor"));
+      assert.isTrue(yield* canCustomize("Staff"));
+      assert.isFalse(yield* canCustomize("Former staff"));
       assert.isFalse(yield* canCustomize("Member"));
       assert.isFalse(yield* canCustomize("Alone"));
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`update clans set blocked_at = now()`;
+      assert.isFalse(yield* canCustomize("Staff"));
     }).pipe(onOwnDatabase),
   );
 

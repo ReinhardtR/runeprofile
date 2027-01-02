@@ -3,7 +3,11 @@ import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { HtmlLocator } from "effect/ui/html/testing";
 
-import { exampleAnswers, refusedProfile } from "../testing/example-answers.ts";
+import {
+  candidate,
+  exampleAnswers,
+  refusedProfile,
+} from "../testing/example-answers.ts";
 import { accountIdOf } from "../testing/rows.ts";
 import { json, withApp } from "../testing/with-app.ts";
 
@@ -21,10 +25,13 @@ const refused = (username: string, more: object) => ({
 });
 const sent = (clanName: string, status: string) => ({
   ...examplePage,
-  accountId: accountIdOf(clanName),
+  id: clanName.length,
+  clanId: clanName.length,
   clanName,
   status,
 });
+
+const DENIED = { status: "denied", createdAt: "1969-12-31 12:00:00" };
 
 const answers = {
   "/bans/refused": json([
@@ -32,10 +39,15 @@ const answers = {
     refused("Ex Allowed", { isAllowed: true }),
     refused("Ex Unbanned", { isAllowed: true, days: 0, sign: null }),
   ]),
+  "/clan-owners": json([
+    candidate,
+    { ...candidate, clanName: "Denied", claim: DENIED },
+    { ...candidate, clanName: "Left", isGameOwner: false },
+    { ...candidate, clanName: "Ex Clan", isClanBlocked: true },
+  ]),
   "/clan-pages": json([
     sent("Pending", "pending"),
     sent("Approved", "approved"),
-    sent("Replaced", "replaced"),
     sent("Blocked", "blocked"),
   ]),
 };
@@ -49,12 +61,19 @@ describe("what was decided", () => {
   const clans = {
     Pending: "waits",
     Approved: "decided",
-    Replaced: "decided",
     Blocked: "decided",
   };
+  const claims = { "The Pax": "waits", Denied: "decided", Left: "decided" };
   for (const [url, page, names, shownAs] of [
     ["/", "waits", people, (name: string) => button(RegExp(`^${name} was`))],
     ["/", "waits", clans, (name: string) => button(RegExp(`^${name} has a`))],
+    ["/", "waits", claims, (name: string) => button(RegExp(`claims ${name}`))],
+    [
+      "/players?tab=clans",
+      "decided",
+      claims,
+      (name: string) => role("link", { name }),
+    ],
     [
       "/players?tab=let-in",
       "decided",
@@ -81,6 +100,41 @@ describe("what was decided", () => {
       ),
     );
   }
+
+  it.effect("takes a clan back that went by itself", () =>
+    withApp({ url: "/players?tab=clans-given" }, ({ asked, done, play }) =>
+      Effect.gen(function* () {
+        yield* play.click(button("Take Ex Given back from Ex Patient"));
+        assert.deepStrictEqual(done(), []);
+        yield* play.click(button("Yes, take it back"));
+        yield* soon;
+        assert.deepStrictEqual(done(), ["/clan-owners/take-back"]);
+        assert.deepStrictEqual(
+          asked.find(({ path }) => path === "/clan-owners/take-back")?.body,
+          { clanName: "Ex Given", ownerId: accountIdOf("Ex Patient") },
+        );
+      }),
+    ),
+  );
+
+  it.effect("gives a clan its name back, unless another one has it", () =>
+    withApp({ url: "/players?tab=clans" }, ({ asked, done, play }) =>
+      Effect.gen(function* () {
+        yield* play.expect(role("link", { name: "Ex Taken" })).toExist();
+        yield* play.expect(button(/the name Ex Taken back$/)).toBeAbsent();
+        yield* play.click(
+          button("Give the clan of Ex Nameless the name Ex Free back"),
+        );
+        yield* soon;
+        assert.deepStrictEqual(done(), ["/clan-owners/give-name-back"]);
+        assert.deepStrictEqual(
+          asked.find(({ path }) => path === "/clan-owners/give-name-back")
+            ?.body,
+          { clanId: 4, clanName: "Ex Free" },
+        );
+      }),
+    ),
+  );
 
   it.effect("loses who is refused again", () =>
     withApp({ url: "/players?tab=let-in", answers }, (admin) =>

@@ -2,7 +2,7 @@ import { Schema, Struct } from "effect";
 
 import { FEED_FILTERS } from "./feed-filters.ts";
 
-export const ClanTab = Schema.Literals(["members"]);
+export const ClanTab = Schema.Literals(["members", "competitions"]);
 
 /** What is left out is the default: all of the clan's activity. */
 export const clanSearch = {

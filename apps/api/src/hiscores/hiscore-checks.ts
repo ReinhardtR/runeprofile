@@ -18,6 +18,7 @@ import {
 import { SqlError } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
+import type { AccountId } from "@runeprofile/domain/account";
 import {
   DAYS_BETWEEN_CHECKS,
   hasAllSkills,
@@ -27,24 +28,17 @@ import type { HiscoreEntry } from "@runeprofile/domain/hiscores";
 import { getHiscoreLeaderboardForAccountType } from "@runeprofile/runescape/hiscores";
 import { isPlaceholderUsername } from "@runeprofile/runescape/usernames";
 
+import { type Answered, Standings } from "../competitions/standings.ts";
 import { ActivityMessages } from "../discord/activity-messages.ts";
 import { currentDay } from "../history/history.ts";
 import { Kv, orMiss } from "../platform/kv.ts";
+import * as ChecksPerMinute from "./checks-per-minute.ts";
 import * as CircuitBreaker from "./circuit-breaker.ts";
 import * as HiscoreChecksSql from "./hiscore-checks-sql.ts";
 import { type ClaimedCheck, SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
 import { HiscoreGains, type StoreOutcome } from "./hiscore-gains.ts";
 import { Hiscores } from "./hiscores.ts";
 import * as NextCheck from "./next-check.ts";
-
-/**
- * How many players to look up each minute. The job is off without it. In KV, so
- * it can be changed or stopped without a deploy:
- * `wrangler kv key put --binding KV hiscore-checks-per-minute 60`
- */
-export const PER_MINUTE_KEY = "hiscore-checks-per-minute";
-const MAX_PER_MINUTE = 240;
-const PerMinute = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 
 export const PAUSE_KEY = "hiscore-checks-paused";
 /** How the hiscores are doing, for the next run. Nothing when that is fine. */
@@ -69,13 +63,19 @@ const SPREAD_OVER = Duration.toMillis("45 seconds");
  */
 const LAST_REQUEST_AT = Duration.toMillis("50 seconds");
 
+/** Of these, one is for who isn't in a competition. */
+const TURNS_PER_OTHER = 4;
+
 /** After no answer. That says nothing about the player. */
 const DOWN_RETRY_MINUTES = 30;
 
 type StoredGains = Extract<StoreOutcome, { activities: unknown }>;
 
+type Answer = HiscoreEntry | "not_found" | "down";
+
 type Result =
   | StoreOutcome["result"]
+  | Answered
   /** Not asked: we made up their name, as they are banned. */
   | "no_name"
   | "name_contested"
@@ -87,6 +87,16 @@ type Result =
   | "down"
   /** Something is wrong on our side. */
   | "failed";
+
+/** Someone whose turn it is. */
+interface Turn {
+  /** Why there is no use to ask about them, if there isn't. */
+  readonly findReasonToSkip: Effect.Effect<Result | null>;
+  readonly username: string;
+  /** Null for who has no profile. */
+  readonly accountTypeId: number | null;
+  readonly applyAnswer: (answer: Answer) => Effect.Effect<Result>;
+}
 
 /** Only the kind of error, as the rest of it can have the name of a player. */
 const kindOf = (cause: Cause.Cause<unknown>) => {
@@ -107,6 +117,10 @@ export class HiscoreChecks extends Context.Service<
     readonly plan: Effect.Effect<void>;
     /** For someone whose page is opened. */
     readonly request: (username: string) => Effect.Effect<void>;
+    /** For who can have another name by now. */
+    readonly requestNames: (
+      ids: ReadonlyArray<AccountId>,
+    ) => Effect.Effect<void>;
     /** Each minute: checks whose turn it is. Takes most of that minute. */
     readonly run: Effect.Effect<void>;
   }
@@ -118,17 +132,15 @@ export class HiscoreChecks extends Context.Service<
       const nextCheck = NextCheck.make(queries);
       const hiscores = yield* Hiscores;
       const hiscoreGains = yield* HiscoreGains;
+      const standings = yield* Standings;
       const activityMessages = yield* ActivityMessages;
       const kv = yield* Kv;
 
-      /** 0 when it's off. */
-      const checksPerMinute = Effect.gen(function* () {
-        const saved = yield* kv.get(PER_MINUTE_KEY, PerMinute).pipe(orMiss);
-        return Math.min(
-          Option.getOrElse(saved, () => 0),
-          MAX_PER_MINUTE,
-        );
-      });
+      /** 0 when they are off. */
+      const checksPerMinute = (yield* ChecksPerMinute.make).pipe(
+        orMiss,
+        Effect.map(Option.getOrElse(() => 0)),
+      );
 
       const plan = Effect.gen(function* () {
         if ((yield* checksPerMinute) === 0) return;
@@ -140,6 +152,13 @@ export class HiscoreChecks extends Context.Service<
         username: string,
       ) {
         if ((yield* checksPerMinute) > 0) yield* queries.request(username);
+      });
+
+      const requestNames = Effect.fn("HiscoreChecks.requestNames")(function* (
+        ids: ReadonlyArray<AccountId>,
+      ) {
+        if (ids.length === 0 || (yield* checksPerMinute) === 0) return;
+        yield* queries.requestNames(ids);
       });
 
       /** Why there is no use to ask about someone, if there isn't. */
@@ -174,9 +193,14 @@ export class HiscoreChecks extends Context.Service<
         return null;
       });
 
-      const askHiscores = ({ username, accountType }: ClaimedCheck) =>
+      const askHiscores = ({ username, accountTypeId }: Turn) =>
         hiscores
-          .find(username, getHiscoreLeaderboardForAccountType(accountType.id))
+          .find(
+            username,
+            accountTypeId === null
+              ? "normal"
+              : getHiscoreLeaderboardForAccountType(accountTypeId),
+          )
           .pipe(
             Effect.map(
               Option.match({
@@ -192,7 +216,7 @@ export class HiscoreChecks extends Context.Service<
 
       const applyAnswer = Effect.fnUntraced(function* (
         claimed: ClaimedCheck,
-        answer: HiscoreEntry | "not_found" | "down",
+        answer: Answer,
         {
           startPosting,
         }: {
@@ -290,18 +314,49 @@ export class HiscoreChecks extends Context.Service<
               (posting) => oneAtATime.withPermit(posting),
             );
 
-        const checkPlayer = Effect.fnUntraced(function* (
-          claimed: ClaimedCheck,
-        ) {
-          const answer = yield* askHiscores(claimed).pipe(
+        const findCompetitor = Effect.map(
+          standings.claim,
+          Option.map((claimed): Turn => ({
+            findReasonToSkip: standings.findReasonToSkip(claimed),
+            username: claimed.username,
+            accountTypeId: claimed.accountType?.id ?? null,
+            applyAnswer: (answer) => standings.addAnswer(claimed, answer),
+          })),
+        );
+        const findOther = Effect.suspend(queries.claim).pipe(
+          Effect.map(
+            Option.map((claimed): Turn => ({
+              findReasonToSkip: findReasonToSkip(claimed),
+              username: claimed.username,
+              accountTypeId: claimed.accountType.id,
+              applyAnswer: (answer) =>
+                applyAnswer(claimed, answer, {
+                  startPosting: (stored) =>
+                    FiberSet.run(posts, postActivities(claimed, stored)),
+                }),
+            })),
+          ),
+        );
+
+        /**
+         * Those in a competition go first: theirs start and end on time. Large
+         * ones would keep everyone else waiting, so one in four is for those.
+         */
+        const findTurn = Effect.fnUntraced(function* (count: number) {
+          const [first, second] =
+            count % TURNS_PER_OTHER === TURNS_PER_OTHER - 1
+              ? [findOther, findCompetitor]
+              : [findCompetitor, findOther];
+          const found = yield* first;
+          return Option.isSome(found) ? found : yield* second;
+        });
+
+        const checkPlayer = Effect.fnUntraced(function* (turn: Turn) {
+          const answer = yield* askHiscores(turn).pipe(
             Effect.onError(() => breaker.skipped),
           );
           yield* answer === "down" ? breaker.failed : breaker.answered;
-          const result = yield* applyAnswer(claimed, answer, {
-            startPosting: (stored) =>
-              FiberSet.run(posts, postActivities(claimed, stored)),
-          });
-          yield* countResult(result);
+          yield* countResult(yield* turn.applyAnswer(answer));
         });
 
         /** The others go on. The claim runs out, so they get another turn. */
@@ -315,24 +370,22 @@ export class HiscoreChecks extends Context.Service<
         const startChecks = Effect.gen(function* () {
           const begunAt = yield* Clock.currentTimeMillis;
           // The cron can be a bit early or late.
-          const endsAt =
-            Math.round(begunAt / MINUTE) * MINUTE + LAST_REQUEST_AT;
+          const minute = Math.round(begunAt / MINUTE);
+          const endsAt = minute * MINUTE + LAST_REQUEST_AT;
           const spreadOver = Math.min(endsAt - begunAt, SPREAD_OVER);
           for (let turn = 0; turn < perMinute; turn++) {
             const at = begunAt + (turn * spreadOver) / perMinute;
             yield* Effect.sleep(at - (yield* Clock.currentTimeMillis));
             if (!(yield* breaker.begin)) break;
             if ((yield* Clock.currentTimeMillis) > endsAt) break;
-            const claimed = yield* queries.claim();
-            if (Option.isNone(claimed)) break;
-            yield* findReasonToSkip(claimed.value).pipe(
+            const found = yield* findTurn(minute * perMinute + turn);
+            if (Option.isNone(found)) break;
+            const player = found.value;
+            yield* player.findReasonToSkip.pipe(
               Effect.onError(() => breaker.skipped),
               Effect.flatMap((reason) =>
                 reason === null
-                  ? FiberSet.run(
-                      checks,
-                      countFailure(checkPlayer(claimed.value)),
-                    )
+                  ? FiberSet.run(checks, countFailure(checkPlayer(player)))
                   : Effect.andThen(breaker.skipped, countResult(reason)),
               ),
               countFailure,
@@ -374,7 +427,7 @@ export class HiscoreChecks extends Context.Service<
         yield* checkPlayers(perMinute, trouble);
       }).pipe(Effect.orDie, Effect.withSpan("HiscoreChecks.run"));
 
-      return HiscoreChecks.of({ plan, request, run });
+      return HiscoreChecks.of({ plan, request, requestNames, run });
     }),
   );
 }

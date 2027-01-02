@@ -175,23 +175,26 @@ export const make = Effect.gen(function* () {
       ])
       .pipe(Effect.orDie);
 
-  const findClanImages = flow(
-    SqlSchema.findOneOption({
-      Request: AccountId,
-      Result: Schema.Struct({
-        logo: Schema.NullOr(Schema.String),
-        banner: Schema.NullOr(Schema.String),
-      }),
-      execute: (id) =>
-        sql`select logo, banner from clan_pages where account_id = ${id}`,
-    }),
-    Effect.orDie,
-  );
-
   const remove = flow(
     SqlSchema.void({
       Request: AccountId,
-      execute: (id) => sql`delete from accounts where id = ${id}`,
+      execute: (id) =>
+        sql.batch([
+          // The page stays with the clan, without who paid for it.
+          sql`
+            update clan_sponsors set patreon_user_id = null
+            where sponsor_id = ${id} and patreon_user_id is not null
+          `,
+          sql`
+            delete from clan_claims
+            where account_id = ${id} and status = 'pending'
+          `,
+          sql`
+            update clans set owner_id = null, owner_left_at = now()
+            where owner_id = ${id}
+          `,
+          sql`delete from accounts where id = ${id}`,
+        ]),
     }),
     Effect.orDie,
   );
@@ -204,7 +207,6 @@ export const make = Effect.gen(function* () {
     findStanding,
     findXp,
     setDefaultClogPage,
-    findClanImages,
     removeProgress,
     remove,
   };

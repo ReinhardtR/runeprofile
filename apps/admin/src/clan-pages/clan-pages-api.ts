@@ -7,7 +7,7 @@ import {
 } from "effect/http-api";
 import { Query } from "effect/ui";
 
-import { AccountId, StoredAccountType } from "@runeprofile/domain/account";
+import { StoredAccountType } from "@runeprofile/domain/account";
 import { ClanPage, ClanPageStatus } from "@runeprofile/domain/clan";
 import { SupportTier } from "@runeprofile/domain/perks";
 
@@ -16,38 +16,48 @@ import { Timestamp } from "../api/timestamp.ts";
 
 export const ClanPagesTag = Query.Tag("clan-pages");
 
-/** What someone wants on the page of a clan, and whether they may. */
-export const SentPage = Schema.Struct({
-  ...ClanPage.fields,
-  accountId: AccountId,
+/** Whoever pays for the page of a clan. It only shows while they do. */
+const Sponsor = Schema.Struct({
   username: Schema.String,
   bannedName: Schema.NullOr(Schema.String),
   accountType: StoredAccountType,
-  clanName: Schema.String,
-  status: ClanPageStatus,
-  updatedAt: Timestamp,
-  lastSyncedAt: Timestamp,
   isInClan: Schema.Boolean,
-  isOwner: Schema.Boolean,
-  isClanEditor: Schema.Boolean,
-  patreonTier: Schema.NullOr(SupportTier),
-  hasPatreonClanPage: Schema.Boolean,
   hasFreeClanPerks: Schema.Boolean,
+  patreonTier: Schema.NullOr(SupportTier),
+  /** Theirs pays for this page, and not for the one of another clan. */
+  isPatreonForThis: Schema.Boolean,
+});
+
+/** What the owner or staff of a clan put on its page. */
+export const SentPage = Schema.Struct({
+  ...ClanPage.fields,
+  id: Schema.Int,
+  clanId: Schema.Int,
+  clanName: Schema.String,
+  isClanBlocked: Schema.Boolean,
+  status: ClanPageStatus,
+  /** An approved one shows for as long as this waits. */
+  isChange: Schema.Boolean,
+  updatedAt: Timestamp,
   memberCount: Schema.Finite,
-  /** Whose version is approved now, if it isn't this one. */
-  replaces: Schema.NullOr(Schema.String),
-  /**
-   * Their plugins say so. An owner who stopped playing still counts, and
-   * someone can make it up.
-   */
-  otherOwners: Schema.Array(Schema.String),
+  owner: Schema.NullOr(
+    Schema.Struct({
+      username: Schema.String,
+      bannedName: Schema.NullOr(Schema.String),
+      accountType: StoredAccountType,
+    }),
+  ),
+  staffCount: Schema.Finite,
+  sponsor: Schema.NullOr(Sponsor),
 });
 export interface SentPage extends Schema.Schema.Type<typeof SentPage> {}
 
 /** The version that the admin saw. */
 export const SeenPage = Schema.Struct({
-  accountId: AccountId,
+  id: Schema.Int,
+  clanId: Schema.Int,
   clanName: Schema.String,
+  status: ClanPageStatus,
   updatedAt: Timestamp,
 });
 export interface SeenPage extends Schema.Schema.Type<typeof SeenPage> {}
@@ -60,7 +70,7 @@ const success = HttpApiSchema.NoContent;
 
 export class ClanPagesApi extends HttpApiGroup.make("clanPages")
   .add(
-    /** The ones that wait first. */
+    /** The ones that wait first. None of clans that lost their name. */
     HttpApiEndpoint.get("list", "/", { success: Schema.Array(SentPage) }),
     /** A logo or a banner, as `SentPage` names it. */
     HttpApiEndpoint.get("image", "/images/:file", {
@@ -68,21 +78,24 @@ export class ClanPagesApi extends HttpApiGroup.make("clanPages")
       success: HttpApiSchema.StreamUint8Array(),
       error: HttpApiError.NotFound,
     }),
-    /** A clan has one page, so this replaces another one, which is kept. */
+    /** Once for each owner of a clan: later changes show right away. */
     HttpApiEndpoint.post("approve", "/approve", {
       payload: SeenPage,
       success,
       error: NotDone,
     }),
-    /** Takes everything off it, and stops them from changing it. */
+    /**
+     * A change just goes, and what shows stays. Otherwise this takes everything
+     * off the page, and stops the clan from changing it.
+     */
     HttpApiEndpoint.post("block", "/block", {
       payload: SeenPage,
       success,
       error: NotDone,
     }),
-    /** They can change it again. It still has to be approved. */
+    /** They can make a new one. It has to be approved again. */
     HttpApiEndpoint.post("unblock", "/unblock", {
-      payload: Schema.Struct({ accountId: AccountId }),
+      payload: SeenPage,
       success,
       error: NotDone,
     }),

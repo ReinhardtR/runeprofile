@@ -9,11 +9,10 @@ import { plural } from "@runeprofile/ui/numbers";
 import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 
-import { knownAs } from "../accounts/known-as.ts";
+import { ClanLink } from "../components/clan-link.ts";
 import { DECISIONS } from "../components/decisions.ts";
 import { outside } from "../components/outside.ts";
 import { Person } from "../components/person.ts";
-import { AppRoute } from "../routes.ts";
 import { ApproveButton, BlockButton, UnblockButton } from "./actions.ts";
 import type { SentPage } from "./clan-pages-api.ts";
 import {
@@ -26,12 +25,11 @@ import {
 const STATUS = {
   pending: ["Waits for you", "warning"],
   approved: ["Approved", "success"],
-  replaced: ["Replaced", "plain"],
   blocked: ["Taken down", "danger"],
 } as const;
 
-/** Once we took it down, and allowed it again. */
-const NOT_SENT_AGAIN = ["Not sent in again yet", "plain"] as const;
+const NOTHING_ON_IT = ["Nothing on it", "plain"] as const;
+const CHANGE = ["A change that waits for you", "warning"] as const;
 
 export const clanImage = (file: string): string =>
   `/api/clan-pages/images/${encodeURIComponent(file)}`;
@@ -78,12 +76,11 @@ const linksOf = <M>(h: Html.H<M>, { links }: SentPage) =>
         ];
   });
 
-/** What someone sent in, and what speaks for and against it. */
+/** What the clan sent in, and what to know about it. */
 export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
-  const { accountId, clanName, memberCount, replaces, status, updatedAt } =
-    page;
-  const from = knownAs(page);
-  const seen = { accountId, clanName, updatedAt, status, from };
+  const { clanId, clanName, id, isChange, status, updatedAt } = page;
+  const { memberCount, owner, sponsor, staffCount } = page;
+  const seen = { id, clanId, clanName, status, updatedAt, isChange };
   const notices = noticesOf(page);
   return h.div.class("flex flex-col gap-4").children(
     h.div.class("flex gap-3").children(
@@ -95,14 +92,23 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
       }),
     ),
     Facts(h, [
+      ["Changed", TimeAgo(h, updatedAt)],
+      ["Clan", plural(memberCount, "member")],
       [
-        "From",
+        "Run by",
         h.span
           .class("flex flex-wrap items-center gap-x-2")
-          .children(Person(h, page), TimeAgo(h, updatedAt)),
+          .children(
+            owner === null ? "Nobody" : Person(h, owner),
+            staffCount > 0 && ` and ${staffCount} staff`,
+          ),
       ],
-      ["Clan", plural(memberCount, "member")],
-      ["Support", supportText(page)],
+      [
+        "Paid by",
+        h.span
+          .class("flex flex-wrap items-center gap-x-2")
+          .children(sponsor !== null && Person(h, sponsor), supportText(page)),
+      ],
       ...linksOf(h, page),
     ]),
     notices.length > 0 &&
@@ -115,32 +121,28 @@ export const SentPageView = <M>(h: Html.H<M>, page: SentPage) => {
       .attr(DECISIONS, "")
       .children(
         canBeApproved(page) &&
-          ApproveButton(h, {
-            key: `approve ${accountId}`,
-            props: { ...seen, replaces },
-          }),
+          ApproveButton(h, { key: `approve ${id}`, props: seen }),
         status === "blocked"
-          ? UnblockButton(h, { key: `unblock ${accountId}`, props: seen })
-          : BlockButton(h, { key: `block ${accountId}`, props: seen }),
+          ? UnblockButton(h, { key: `unblock ${id}`, props: seen })
+          : BlockButton(h, { key: `block ${id}`, props: seen }),
       ),
   );
 };
 
 export const SentPageBox = <M>(h: Html.H<M>, page: SentPage) => {
-  const { accountId, clanName, status } = page;
-  const [text, color] =
-    status === "replaced" && isEmpty(page) ? NOT_SENT_AGAIN : STATUS[status];
+  const { clanName, id, isChange, status } = page;
+  const [text, color] = isChange
+    ? CHANGE
+    : status !== "blocked" && isEmpty(page)
+      ? NOTHING_ON_IT
+      : STATUS[status];
   return h.section
-    .key(accountId)
+    .key(`page ${id}`)
     .class(boxClass, "flex flex-col gap-4")
     .children(
-      h.h2.class("flex items-center gap-2 text-title").children(
-        h.a
-          .class("underline-offset-4 hover:underline")
-          .attr("href", AppRoute.Clan.href({ params: { name: clanName } }))
-          .children(clanName),
-        Tag(h, text, color),
-      ),
+      h.h2
+        .class("flex items-center gap-2 text-title")
+        .children(ClanLink(h, clanName), Tag(h, text, color)),
       SentPageView(h, page),
     );
 };

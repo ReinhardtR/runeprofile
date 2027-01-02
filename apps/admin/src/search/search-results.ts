@@ -32,6 +32,10 @@ const PAGES: ReadonlyArray<readonly [text: string, route: AppRoute]> = [
   ["Names that wait", AppRoute.Waiting({ search: { show: "names" } })],
   ["Refused profiles", AppRoute.Waiting({ search: { show: "refused" } })],
   [
+    "Clan claims that wait",
+    AppRoute.Waiting({ search: { show: "clan-claims" } }),
+  ],
+  [
     "Clan pages that wait",
     AppRoute.Waiting({ search: { show: "clan-pages" } }),
   ],
@@ -39,6 +43,15 @@ const PAGES: ReadonlyArray<readonly [text: string, route: AppRoute]> = [
   ["Double activities", AppRoute.Waiting({ search: { show: "activities" } })],
   ["Banned players", AppRoute.Players()],
   ["Players you let in", AppRoute.Players({ search: { tab: "let-in" } })],
+  [
+    "Clans you blocked or turned down",
+    AppRoute.Players({ search: { tab: "clans" } }),
+  ],
+  [
+    "Clans that went by themselves",
+    AppRoute.Players({ search: { tab: "clans-given" } }),
+  ],
+  ["Clans without a name", AppRoute.Players({ search: { tab: "clans" } })],
   [
     "Clan pages you decided on",
     AppRoute.Players({ search: { tab: "clan-pages" } }),

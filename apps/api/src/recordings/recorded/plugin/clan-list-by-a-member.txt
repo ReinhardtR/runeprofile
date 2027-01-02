@@ -1,0 +1,8 @@
+POST /clans/sync
+403
+content-type: application/json
+vary: Origin
+
+{"code": "NotClanStaff", "message": "Only the owner of a clan and their staff can do this."}
+
+rate limit plugin for 192.0.2.1

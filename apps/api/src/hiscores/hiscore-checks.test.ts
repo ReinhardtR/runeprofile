@@ -10,6 +10,10 @@ import { BossRecords } from "../boss-records/boss-records.ts";
 import { Names } from "../names/names.ts";
 import { Players } from "../players/players.ts";
 import {
+  insertCompetition,
+  insertCompetitor,
+} from "../testing/competitions.ts";
+import {
   ago,
   checkNow,
   checkRowOf,
@@ -29,7 +33,7 @@ import {
   whoIsOnHold,
 } from "../testing/hiscore-checks.ts";
 import { asRequest } from "../testing/request.ts";
-import { accountIdOf } from "../testing/rows.ts";
+import { accountIdOf, insertClan, insertLook } from "../testing/rows.ts";
 import { TestLayer, World, sleep, sync, whenAsked } from "../testing/world.ts";
 import { SOMEONE_ELSE } from "./hiscore-checks-sql.ts";
 import { PAUSE_KEY } from "./hiscore-checks.ts";
@@ -849,6 +853,34 @@ describe("the queue", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("keeps one turn in four from who is in a competition", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      world.hiscores = ranked({});
+      const id = yield* insertCompetition(yield* insertClan());
+      const competitors = Array.makeBy(20, (i) => `C${i + 100}`);
+      yield* Effect.forEach(competitors, (name) =>
+        insertCompetitor(id, name, [[1], [1]], {
+          hasProfile: false,
+          nextCheckAt: "2026-01-01",
+        }),
+      );
+      const others = ["P1", "P2", "P3", "P4"];
+      yield* Effect.forEach(others, (name) => insertIdle(name, 9));
+      yield* makeDue(...others);
+      yield* turnChecksOn("12");
+      const kindsAsked = Effect.gen(function* () {
+        world.lookedUp.length = 0;
+        yield* runMinute;
+        return world.lookedUp.map(({ name }) => name.charAt(0)).join("");
+      });
+      assert.strictEqual(yield* kindsAsked, "CCCPCCCPCCCP");
+      // The one who is left has the only turn that isn't for the competition.
+      assert.strictEqual(yield* kindsAsked, "CCCPCCCCCCCC");
+      assert.strictEqual(yield* kindsAsked, "");
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("is off without a speed", () =>
     Effect.gen(function* () {
       const world = yield* World;
@@ -889,11 +921,31 @@ describe("the queue", () => {
         accountId: accountIdOf("Clan supporter"),
         hasFreeClanPerks: true,
       });
+      // With a Patreon that is for the page of their clan, or for another one.
+      for (const [name, patreonUserId] of [
+        ["Payer", "u1"],
+        ["Not payer", "u2"],
+      ] as const) {
+        yield* insertIdle(name, 2, {}, inClan(`Clan of ${name}`));
+        yield* insertIdle(`Of ${name}`, 2, {}, inClan(`Clan of ${name}`));
+        yield* insert("supporters", {
+          accountId: accountIdOf(name),
+          patreonUserId,
+          patreonTier: "clan",
+        });
+      }
+      yield* insertLook("Payer", {
+        clanName: "Clan of Payer",
+        patreonUserId: "u1",
+      });
       yield* planChecks;
       assert.deepStrictEqual(yield* whoHasATurn, [
         "Clan supporter",
         "Early",
         "Member",
+        "Not payer",
+        "Of Payer",
+        "Payer",
         "Stopped",
         "Supporter",
       ]);

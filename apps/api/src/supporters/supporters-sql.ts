@@ -5,6 +5,8 @@ import { Customization } from "@runeprofile/contract/site/customize";
 import { AccountId } from "@runeprofile/domain/account";
 import { Cosmetics, Support, SupportTier } from "@runeprofile/domain/perks";
 
+import { isCalled } from "../clans/clan-access-sql.ts";
+
 /** A player's `Support`, in a query on `accounts`. */
 export const support = (sql: SqlClient.SqlClient) => sql`(
   select json_build_object(
@@ -98,6 +100,25 @@ export const make = Effect.gen(function* () {
   );
 
   /**
+   * For a transaction that changes a player's Patreon: nobody can save the page
+   * of their clan until it is over. That locks the clan before the Patreon too,
+   * or they could wait for each other.
+   */
+  const lockClanOf = flow(
+    SqlSchema.void({
+      Request: AccountId,
+      execute: (id) => sql`
+        select from clans
+        where lower(name) = (
+          select lower(clan_name) from accounts where id = ${id}
+        )
+        for no key update
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /**
    * For a transaction that changes what a Patreon is for: until it is over, no
    * other one can. So the limits always hold.
    */
@@ -121,7 +142,11 @@ export const make = Effect.gen(function* () {
           account_id,
           username,
           patreon_tier as tier,
-          has_patreon_clan_page and not has_free_clan_perks as has_clan_page
+          not has_free_clan_perks and exists (
+            select from clan_sponsors
+            where sponsor_id = account_id
+              and clan_sponsors.patreon_user_id = supporters.patreon_user_id
+          ) as has_clan_page
         from supporters join accounts on accounts.id = account_id
         where patreon_user_id = ${userId} and account_id <> ${accountId}
         order by username
@@ -135,14 +160,18 @@ export const make = Effect.gen(function* () {
       Request: AccountId,
       Result: Schema.Struct({
         userId: Schema.NullOr(Schema.String),
-        /** One that only shows while a Patreon covers it. */
-        needsCover: Schema.Boolean,
+        /** The clan whose page only shows while their Patreon covers it. */
+        clanToCover: Schema.NullOr(Schema.Int),
       }),
       execute: (id) => sql`
         select
           patreon_user_id as user_id,
-          exists (select from clan_pages where account_id = accounts.id)
-            and has_free_clan_perks is not true as needs_cover
+          (
+            select clan_id from clan_sponsors join clans on clans.id = clan_id
+            where sponsor_id = accounts.id
+              and ${isCalled(sql, sql`clan_name`)}
+              and has_free_clan_perks is not true
+          ) as clan_to_cover
         from accounts left join supporters on account_id = accounts.id
         where accounts.id = ${id}
       `,
@@ -159,7 +188,6 @@ export const make = Effect.gen(function* () {
         on conflict (account_id) do update set
           patreon_user_id = excluded.patreon_user_id,
           patreon_tier = excluded.patreon_tier,
-          has_patreon_clan_page = false,
           updated_at = now()
       `,
     }),
@@ -169,34 +197,40 @@ export const make = Effect.gen(function* () {
   const disconnect = flow(
     SqlSchema.void({
       Request: AccountId,
-      execute: (id) => sql`
-        update supporters set
-          patreon_user_id = null,
-          patreon_tier = null,
-          has_patreon_clan_page = false,
-          updated_at = now()
-        where account_id = ${id}
-      `,
+      execute: (id) =>
+        sql.batch([
+          sql`
+            update supporters set
+              patreon_user_id = null,
+              patreon_tier = null,
+              -- Not used anymore, but only one of a Patreon can have it.
+              has_patreon_clan_page = false,
+              updated_at = now()
+            where account_id = ${id}
+          `,
+          sql`
+            update clan_sponsors set patreon_user_id = null
+            where sponsor_id = ${id} and patreon_user_id is not null
+          `,
+        ]),
     }),
     Effect.orDie,
   );
 
-  /** Makes a Patreon cover the clan page of this profile, and of no other. */
+  /** Makes a Patreon cover the page of this clan, and of no other. */
   const coverClanPage = flow(
     SqlSchema.void({
-      Request: Schema.Struct({ accountId: AccountId, userId: Schema.String }),
-      execute: ({ accountId, userId }) =>
+      Request: Schema.Struct({ clanId: Schema.Int, userId: Schema.String }),
+      execute: ({ clanId, userId }) =>
         // Separately, as the database allows only one at any moment.
         sql.batch([
           sql`
-            update supporters
-            set has_patreon_clan_page = false, updated_at = now()
+            update clan_sponsors set patreon_user_id = null
             where patreon_user_id = ${userId}
           `,
           sql`
-            update supporters
-            set has_patreon_clan_page = true, updated_at = now()
-            where patreon_user_id = ${userId} and account_id = ${accountId}
+            update clan_sponsors set patreon_user_id = ${userId}
+            where clan_id = ${clanId}
           `,
         ]),
     }),
@@ -258,6 +292,7 @@ export const make = Effect.gen(function* () {
   return {
     find,
     saveLook,
+    lockClanOf,
     lockPatreon,
     findOtherProfiles,
     findOwn,

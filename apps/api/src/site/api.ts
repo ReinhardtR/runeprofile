@@ -87,12 +87,14 @@ export class RateLimits extends HttpApiMiddleware.Service<RateLimits>()(
   );
 }
 
+const FOR_WHO_IS_LOGGED_IN = ["customize", "manageCompetitions"];
+
 /** What is only for who is logged in, and the errors on the way there. */
 export class NoStore extends HttpApiMiddleware.Service<NoStore>()(
   "runeprofile/site/NoStore",
 ) {
   static readonly layer = Layer.succeed(NoStore, (answer, { group }) =>
-    group.identifier === "customize"
+    FOR_WHO_IS_LOGGED_IN.includes(group.identifier)
       ? HttpEffect.withPreResponseHandler(answer, (_, response) =>
           Effect.succeed(
             HttpServerResponse.setHeader(response, "cache-control", "no-store"),

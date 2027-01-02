@@ -1,102 +1,23 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Context, Effect, Layer, Redacted } from "effect";
+import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 
-import { Database } from "@runeprofile/database";
-import { Postgres, insert } from "@runeprofile/database/testing";
+import type { Member } from "@runeprofile/contract/site/clans";
+import { insert } from "@runeprofile/database/testing";
 
-import { type Init, startApi } from "../recordings/testing/whole-api.ts";
 import { patreonNews } from "../recordings/testing/world.ts";
-import { png } from "../testing/images.ts";
-import { accountIdOf, insertMember } from "../testing/rows.ts";
-
-interface Answer {
-  readonly status: number;
-  readonly headers: Headers;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  readonly body: any;
-}
-
-class Api extends Context.Service<
+import {
   Api,
-  {
-    readonly send: (
-      path: string,
-      init?: RequestInit<IncomingRequestCfProperties>,
-    ) => Effect.Effect<Answer>;
-  }
->()("runeprofile/testing/Api") {
-  static readonly layer = Layer.unwrap(
-    Effect.map(Postgres.url, (url) => {
-      const ask = startApi(url);
-      const send = Effect.fnUntraced(function* (path: string, init?: Init) {
-        const { text, ...answer } = yield* Effect.promise(() =>
-          ask(path, init),
-        );
-        return { ...answer, body: text === "" ? null : JSON.parse(text) };
-      });
-      return Layer.merge(
-        Layer.succeed(Api, { send }),
-        Database.layer(Redacted.make(url)),
-      );
-    }),
-  );
-}
-
-/** Keeps the cookies that it gets. */
-const newBrowser = Api.useSync((api) => {
-  const cookies = new Map<string, string>();
-  const ask = Effect.fnUntraced(function* (
-    path: string,
-    { headers, ...init }: RequestInit<IncomingRequestCfProperties> = {},
-  ) {
-    const answer = yield* api.send(path, {
-      ...init,
-      headers: {
-        ...Object.fromEntries(new Headers(headers)),
-        cookie: [...cookies].map((pair) => pair.join("=")).join("; "),
-      },
-    });
-    for (const line of answer.headers.getSetCookie()) {
-      const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(line) ?? [];
-      if (value) cookies.set(name, value);
-      else cookies.delete(name);
-    }
-    return answer;
-  });
-  return {
-    cookies,
-    get: (path: string) => ask(path),
-    post: (path: string, body: unknown = {}, headers = {}) =>
-      ask(path, {
-        method: "POST",
-        headers: { "content-type": "application/json", ...headers },
-        body: JSON.stringify(body),
-      }),
-    postForm: (path: string, fields: Record<string, string | File>) => {
-      const body = new FormData();
-      for (const [name, value] of Object.entries(fields)) body.set(name, value);
-      return ask(path, { method: "POST", body });
-    },
-  };
-});
-type Browser = Effect.Success<typeof newBrowser>;
-
-const linkOf = Effect.fnUntraced(function* (name: string) {
-  const browser = yield* newBrowser;
-  const { body } = yield* browser.post("/customize/link", {
-    id: accountIdOf(name),
-  });
-  return new URL(body.url).hash.slice(1);
-});
-
-const logIn = Effect.fnUntraced(function* (name: string, into?: Browser) {
-  const browser = into ?? (yield* newBrowser);
-  const token = yield* linkOf(name);
-  const { status } = yield* browser.post("/customize/session", { token });
-  assert.strictEqual(status, 200);
-  return browser;
-});
+  type Browser,
+  codeOf,
+  linkOf,
+  logIn,
+  newBrowser,
+} from "../testing/browser.ts";
+import { listOf } from "../testing/clan-lists.ts";
+import { insertKnown, says } from "../testing/clans.ts";
+import { png } from "../testing/images.ts";
+import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 
 const startPatreonLogin = Effect.fnUntraced(function* (
   browser: Browser,
@@ -126,8 +47,6 @@ const patreons = Effect.gen(function* () {
   `;
   return rows.map(({ username }) => username);
 });
-
-const codeOf = ({ status, body }: Answer) => [status, body.code];
 
 const assertLoggedOut = Effect.fnUntraced(function* (browser: Browser) {
   const { status, body } = yield* browser.get("/customize/session");
@@ -372,7 +291,11 @@ describe("the page of a clan", () => {
       accountId: accountIdOf("Alice"),
       patreonUserId: "u1",
       patreonTier: "clan",
-    }).pipe(Effect.andThen(test), withPlayers);
+    }).pipe(
+      Effect.andThen(insertClan("Alice", "Clan of Alice")),
+      Effect.andThen(test),
+      withPlayers,
+    );
 
   const save = (browser: Browser, fields: Record<string, string | File>) =>
     browser.postForm("/customize/clan", {
@@ -410,7 +333,7 @@ describe("the page of a clan", () => {
         assert.strictEqual((yield* save(browser, fields)).status, 400);
       }
       const sql = yield* SqlClient.SqlClient;
-      assert.deepStrictEqual(yield* sql`select from clan_pages`, []);
+      assert.deepStrictEqual(yield* sql`select from clan_looks`, []);
     }).pipe(withSupport),
   );
 
@@ -439,4 +362,285 @@ describe("the page of a clan", () => {
       assert.strictEqual(yield* statusOf(max + 1), 413);
     }).pipe(withSupport),
   );
+});
+
+describe("running a clan", () => {
+  /** Alice owns it in the game, and Bob is a member. */
+  const withOwner = <A, E, R>(test: Effect.Effect<A, E, R>) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`update accounts set clan_name = 'The Pax', clan_rank = 1`;
+      yield* sql`
+        update accounts set clan_rank = 126 where username = 'Alice'
+      `;
+      return yield* test;
+    }).pipe(withPlayers);
+
+  const IDS = ["Alice", "Bob", "Carol"].map(accountIdOf);
+  const claim = (browser: Browser, username: string) =>
+    browser.post("/customize/clan/claim", { username });
+  const setStaff = (browser: Browser, fields: object) =>
+    browser.post("/customize/clan/staff", {
+      username: "Alice",
+      member: "Bob",
+      isStaff: true,
+      ...fields,
+    });
+
+  it.live("is for who claimed it, with staff that they pick", () =>
+    Effect.gen(function* () {
+      const alice = yield* logIn("Alice");
+      const bob = yield* logIn("Bob");
+      const claimed = yield* claim(alice, "Alice");
+      assert.strictEqual(claimed.status, 200);
+      assert.strictEqual(claimed.body.management.claim, "pending");
+      assert.strictEqual((yield* setStaff(alice, {})).status, 403);
+      assert.strictEqual((yield* claim(bob, "Bob")).body.code, "NotClanOwner");
+
+      yield* insertClan("Alice");
+      const picked = yield* setStaff(alice, {});
+      assert.deepStrictEqual(picked.body.management.staff, [
+        { username: "Bob", isInClan: true },
+      ]);
+      const seen = yield* bob.get("/customize/clan");
+      assert.strictEqual(seen.body.management.role, "staff");
+      assert.isTrue(seen.body.clan.canEdit);
+      assert.strictEqual(
+        (yield* setStaff(bob, { username: "Bob", member: "Carol" })).status,
+        403,
+      );
+      const nameless = yield* setStaff(alice, { member: "Bob\0" });
+      assert.strictEqual(nameless.status, 400);
+      const removed = yield* setStaff(alice, { isStaff: false });
+      assert.deepStrictEqual(removed.body.management.staff, []);
+
+      for (const answer of [claimed, picked, seen, removed]) {
+        for (const id of IDS) assert.notInclude(JSON.stringify(answer), id);
+      }
+    }).pipe(withOwner),
+  );
+
+  it.live("needs a login for the profile that the page shows", () =>
+    Effect.gen(function* () {
+      yield* insertClan("Alice");
+      const bob = yield* logIn("Bob");
+      const nobody = yield* newBrowser;
+      for (const [browser, status] of [
+        [bob, 409],
+        [nobody, 401],
+      ] as const) {
+        assert.strictEqual((yield* claim(browser, "Alice")).status, status);
+        assert.strictEqual((yield* setStaff(browser, {})).status, status);
+      }
+      const sql = yield* SqlClient.SqlClient;
+      assert.isEmpty(yield* sql`select from clan_staff`);
+    }).pipe(withOwner),
+  );
+
+  describe("with lists of the game", () => {
+    const sendList = Effect.fnUntraced(function* (
+      name: string,
+      names: ReadonlyArray<string>,
+      fields: object = {},
+    ) {
+      const plugin = yield* newBrowser;
+      return yield* plugin.post("/clans/sync", {
+        id: accountIdOf(name),
+        ...listOf(names),
+        ...fields,
+      });
+    });
+    const decide = (
+      browser: Browser,
+      decision: "confirm" | "dismiss" | "undo",
+      id: number,
+      username = "Alice",
+    ) => browser.post(`/customize/clan/syncs/${decision}`, { username, id });
+    const syncsOf = (browser: Browser) => browser.get("/customize/clan/syncs");
+    const membersOf = Effect.fnUntraced(function* (browser: Browser) {
+      const { body } = yield* browser.get("/customize/clan/members");
+      return body.members.map((member: Member) => member.username);
+    });
+
+    it.live("goes from the plugin to the website and back", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        const sent = yield* sendList("Alice", ["Alice", "Bob"]);
+        const { url, ...counts } = sent.body;
+        assert.deepStrictEqual(counts, {
+          result: "waiting",
+          leavers: 1,
+          rankChanges: 0,
+          notOnRuneProfile: 0,
+        });
+        const { origin, pathname, hash } = new URL(url);
+        assert.strictEqual(
+          origin + pathname,
+          "https://runeprofile.com/customize/clan",
+        );
+
+        const alice = yield* newBrowser;
+        const token = hash.slice(1);
+        yield* alice.post("/customize/session", { token });
+        const seen = yield* syncsOf(alice);
+        const { id, leavers } = seen.body.waiting;
+        assert.deepStrictEqual(leavers, [
+          {
+            username: "Carol",
+            before: { rank: 1, icon: 1, title: "Member" },
+          },
+        ]);
+        assert.deepStrictEqual(yield* membersOf(alice), [
+          "Alice",
+          "Bob",
+          "Carol",
+        ]);
+        const confirmed = yield* decide(alice, "confirm", id);
+        assert.isNull(confirmed.body.waiting);
+        assert.deepStrictEqual(yield* membersOf(alice), ["Alice", "Bob"]);
+        const [applied] = confirmed.body.history;
+        assert.strictEqual(applied.status, "applied");
+        const undone = yield* decide(alice, "undo", applied.id);
+        assert.strictEqual(undone.body.history[0].status, "undone");
+        assert.include(yield* membersOf(alice), "Carol");
+        assert.deepStrictEqual(codeOf(yield* decide(alice, "undo", id)), [
+          409,
+          "ClanSyncGone",
+        ]);
+
+        for (const answer of [sent, seen, confirmed, undone]) {
+          for (const id of IDS) assert.notInclude(JSON.stringify(answer), id);
+        }
+      }).pipe(withOwner),
+    );
+
+    it.live("gives no login for one that came by itself", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        const sent = yield* sendList("Alice", ["Alice"], { isAutomatic: true });
+        assert.strictEqual(sent.body.result, "waiting");
+        assert.notProperty(sent.body, "url");
+      }).pipe(withOwner),
+    );
+
+    it.live("takes what the plugin leaves out, but no nonsense", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        const members = [
+          { name: "Alice", rank: 126 },
+          { name: "Bob", rank: 1, joinedOn: "yesterday" },
+        ];
+        const fine = yield* sendList("Alice", [], { members });
+        assert.strictEqual(fine.status, 200);
+        for (const fields of [
+          { members: [{ name: "Alice", rank: 1000 }] },
+          { members, titles: { x: { icon: 1, title: "" } } },
+          { members, titles: { 1: { icon: 1, title: "a".repeat(51) } } },
+          { members, isAutomatic: "no" },
+        ]) {
+          const { status } = yield* sendList("Alice", [], fields);
+          assert.strictEqual(status, 400);
+        }
+        assert.deepStrictEqual(codeOf(yield* sendList("Alice", ["Bob"])), [
+          400,
+          "InvalidRoster",
+        ]);
+      }).pipe(withOwner),
+    );
+
+    it.live("needs the login of staff", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        yield* sendList("Alice", ["Alice"]);
+        const bob = yield* logIn("Bob");
+        const nobody = yield* newBrowser;
+        assert.deepStrictEqual(codeOf(yield* sendList("Bob", ["Bob"])), [
+          403,
+          "NotClanStaff",
+        ]);
+        assert.strictEqual((yield* syncsOf(nobody)).status, 401);
+        assert.deepStrictEqual(codeOf(yield* syncsOf(bob)), [
+          403,
+          "NotClanStaff",
+        ]);
+        for (const decision of ["confirm", "dismiss", "undo"] as const) {
+          for (const [browser, username, status] of [
+            [nobody, "Alice", 401],
+            [bob, "Alice", 409],
+            [bob, "Bob", 403],
+          ] as const) {
+            const answer = yield* decide(browser, decision, 1, username);
+            assert.strictEqual(answer.status, status);
+          }
+        }
+        const sql = yield* SqlClient.SqlClient;
+        assert.deepStrictEqual(yield* sql`select status from clan_syncs`, [
+          { status: "waiting" },
+        ]);
+      }).pipe(withOwner),
+    );
+
+    it.live("tells the plugin who may send one", () =>
+      Effect.gen(function* () {
+        yield* insertClan("Alice");
+        const plugin = yield* newBrowser;
+        const mine = (name: string) =>
+          plugin.post("/clans/mine", { id: accountIdOf(name) });
+        assert.deepStrictEqual((yield* mine("Alice")).body, {
+          clan: { name: "The Pax", role: "owner" },
+          isListAsked: false,
+          lastSyncAt: null,
+          syncTimes: [],
+        });
+        for (const name of ["Bob", "Stranger"]) {
+          const { status, body } = yield* mine(name);
+          assert.deepStrictEqual(
+            [status, body],
+            [
+              200,
+              {
+                clan: null,
+                isListAsked: false,
+                lastSyncAt: null,
+                syncTimes: [],
+              },
+            ],
+          );
+        }
+      }).pipe(withOwner),
+    );
+
+    it.live("asks members for one when nobody runs the clan", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`update accounts set updated_at = now() - interval '9 days'`;
+        for (const name of ["Cat", "Dan", "Eve"]) {
+          yield* insertKnown(name);
+          yield* says(name, "Alice");
+        }
+        yield* sql`
+          update clan_reports set first_reported_at = timestamp '2026-12-28'
+        `;
+
+        const plugin = yield* newBrowser;
+        const id = accountIdOf("Cat");
+        const isAsked = Effect.map(
+          plugin.post("/clans/mine", { id }),
+          ({ body }) => Object(body).isListAsked,
+        );
+        assert.isTrue(yield* isAsked);
+        const { clanName, members } = listOf(["Cat", "Dan", "Eve"]);
+        const { status, body } = yield* plugin.post("/clans/check", {
+          id,
+          clanName,
+          members,
+        });
+        assert.deepStrictEqual(
+          [status, body],
+          [200, { message: "Clan list received" }],
+        );
+        assert.isFalse(yield* isAsked);
+      }).pipe(withOwner),
+    );
+  });
 });

@@ -110,8 +110,8 @@
       },
     },
     {
-      // The same for clans and groups. Apart, so they don't take from what
-      // someone has for players.
+      // The same for clans and groups, and for the competitions of clans.
+      // Apart, so they don't take from what someone has for players.
       "name": "CLAN_SEARCH_RATE_LIMIT",
       "namespace_id": "1009",
       "simple": {

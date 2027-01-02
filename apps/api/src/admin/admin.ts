@@ -43,13 +43,8 @@ import { Names, isSameName } from "../names/names.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import * as AdminSql from "./admin-sql.ts";
-
-/** Why nothing was done, to show to the admin. */
-export class NotDone extends Schema.TaggedError<NotDone>()("NotDone", {
-  message: Schema.String,
-}) {}
-
-const notDone = (message: string) => new NotDone({ message });
+import { ClanDecisions } from "./clan-decisions.ts";
+import { type NotDone, notDone } from "./not-done.ts";
 
 /** Each name is a request with our bot, which has to post too. */
 const MAX_NAMED_CHANNELS = 25;
@@ -85,6 +80,7 @@ export class Admin extends Context.Service<
     readonly checkName: (
       id: AccountId,
     ) => Effect.Effect<NameCheck, AccountNotFound | NotDone>;
+    readonly clans: ClanDecisions["Service"];
     /** A small PNG, of the default player for who has no model. */
     readonly drawFace: (
       username: string,
@@ -366,8 +362,9 @@ export class Admin extends Context.Service<
         deleteAccount,
         giveName,
         checkName,
+        clans: yield* ClanDecisions,
         drawFace,
       });
     }),
-  );
+  ).pipe(Layer.provide(ClanDecisions.layer));
 }

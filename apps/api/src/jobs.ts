@@ -1,8 +1,11 @@
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 
+import { ClanClaims } from "./clans/clan-claims.ts";
 import { ClanList } from "./clans/clan-list.ts";
+import { ClanMemberChecks } from "./clans/clan-member-checks.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
+import { CompetitionClock } from "./competitions/competition-clock.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
 import { EventLeaderboards } from "./metrics/event-leaderboards.ts";
 import { Names } from "./names/names.ts";
@@ -35,13 +38,20 @@ export const JOBS: Jobs<
   | Supporters
   | Sessions
   | HiscoreChecks
+  | ClanClaims
   | ClanPages
   | ClanList
+  | ClanMemberChecks
+  | CompetitionClock
 > = {
   "15 4 * * *": [
     {
       what: "Settling names that people wait for",
       run: Names.use((names) => names.sweepStaleClaims),
+    },
+    {
+      what: "Giving clans to who waited a month",
+      run: ClanClaims.use((clanClaims) => clanClaims.giveUndisputed),
     },
     {
       what: "Checking who supports us",
@@ -56,6 +66,10 @@ export const JOBS: Jobs<
     {
       what: "Removing expired tokens",
       run: Sessions.use((sessions) => sessions.removeExpired),
+    },
+    {
+      what: "Forgetting old lists of clan members",
+      run: ClanMemberChecks.use((checks) => checks.forgetOld),
     },
   ],
   "0 * * * *": [
@@ -75,6 +89,10 @@ export const JOBS: Jobs<
     },
   ],
   "* * * * *": [
+    {
+      what: "Moving competitions on",
+      run: CompetitionClock.use((clock) => clock.advance),
+    },
     {
       what: "Checking players on the hiscores",
       run: HiscoreChecks.use((hiscoreChecks) => hiscoreChecks.run),

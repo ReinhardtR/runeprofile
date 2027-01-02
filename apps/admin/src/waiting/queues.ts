@@ -15,10 +15,15 @@ export const QUEUES: Record<
     kind: "Name",
     hint: "They go to who wants them by themselves, once the other one hasn't synced for 30 days and they sync again.",
   },
+  "clan-claims": {
+    title: "Clan claims",
+    kind: "Clan claim",
+    hint: "Someone says they own a clan, and its members don't settle it. Five who agree and nobody who doesn't is enough without you. So is a month in which nobody says it's someone else's.",
+  },
   "clan-pages": {
     title: "Clan pages",
     kind: "Clan page",
-    hint: "The first page of a clan shows once you approve it. Later changes show right away.",
+    hint: "The first page of a clan shows once you approve it, and so does the first change under another owner. Later changes show right away.",
   },
   refused: {
     title: "Refused",

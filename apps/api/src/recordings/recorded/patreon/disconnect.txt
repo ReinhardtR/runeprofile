@@ -11,10 +11,10 @@ vary: Origin
   "username": "Alice"
 }
 
+~ clan_sponsors 1 patreon_user_id: "patron-1" -> null
 ~ supporters <id of alice> updated_at: "2026-01-10T12:00:00" -> "2026-01-15T12:00:00"
 ~ supporters <id of alice> patreon_tier: "clan" -> null
 ~ supporters <id of alice> patreon_user_id: "patron-1" -> null
-~ supporters <id of alice> has_patreon_clan_page: true -> false
 
 rate limit customize for 192.0.2.1
 

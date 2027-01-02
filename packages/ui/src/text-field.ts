@@ -9,7 +9,7 @@ export const TextField = <M>(
     readonly key: string;
     readonly label: string;
     readonly value: string;
-    readonly type?: "date" | "number" | "text" | "time";
+    readonly type?: "date" | "datetime-local" | "number" | "text" | "time";
     readonly error?: string | undefined;
     readonly onUpdate: (value: string) => M;
   },
