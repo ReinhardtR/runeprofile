@@ -34,6 +34,8 @@ export class ClanAccess extends Context.Service<
      * other one can.
      */
     readonly lock: (id: AccountId) => Effect.Effect<Option.Option<ClanMandate>>;
+    /** For what we do ourselves, without anyone who has to be allowed to. */
+    readonly lockClan: (clanId: number) => Effect.Effect<void>;
   }
 >()("runeprofile/ClanAccess") {
   static readonly layer = Layer.effect(
@@ -54,7 +56,7 @@ export class ClanAccess extends Context.Service<
         return Option.filter(yield* find(id), (now) => now.clanId === clanId);
       });
 
-      return ClanAccess.of({ find, lock });
+      return ClanAccess.of({ find, lock, lockClan: queries.lockClan });
     }),
   );
 }

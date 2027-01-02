@@ -52,12 +52,14 @@ const sync = {
 
 /** One list that waits for a yes, and one of each kind before it. */
 export const clanLists = {
+  checking: null,
   waiting: {
     ...sync,
     id: 3,
     leavers: [{ username: "Ex Ultimate", before: CAPTAIN }],
     rankChanges: [{ username: "Ex Casual", before: RECRUIT, after: CAPTAIN }],
     renamed: ["Ex Maxed"],
+    newNames: [{ before: "Ex Pure", now: "Ex Casual" }],
     listed: 44,
     notOnRuneProfile: 40,
   },

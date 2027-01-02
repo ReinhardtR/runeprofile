@@ -10,18 +10,20 @@ import {
 
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
+import { spellingsOf } from "@runeprofile/domain/clan-roster";
 import {
   STALE_HOLDER_DAYS,
   isPlaceholderUsername,
   placeholderUsername,
 } from "@runeprofile/runescape/usernames";
 
+import * as ClanRostersSql from "../clans/clan-rosters-sql.ts";
 import { Models } from "../models/models.ts";
 import { ShareImages } from "../models/share-images.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { type Claimant, NameProof } from "./name-proof.ts";
 import * as NamesSql from "./names-sql.ts";
-import type { Holder, Move, NameClaim } from "./names-sql.ts";
+import type { Holder, Move, NameClaim, Seen as SeenName } from "./names-sql.ts";
 
 /** Someone as they were when we decided about their name. */
 type Seen = Pick<Holder, "id" | "updatedAt">;
@@ -90,6 +92,12 @@ export class Names extends Context.Service<
       claim: NameClaim,
       holder: Seen | null,
     ) => Effect.Effect<boolean>;
+    /**
+     * For who changed their name in the game and didn't sync since. Says if it
+     * is theirs now: not when they synced meanwhile, or when someone has it,
+     * waits for it or was banned with it, however it's written.
+     */
+    readonly rename: (player: SeenName, name: string) => Effect.Effect<boolean>;
     readonly sweepStaleClaims: Effect.Effect<void>;
   }
 >()("runeprofile/Names") {
@@ -98,6 +106,7 @@ export class Names extends Context.Service<
     Effect.gen(function* () {
       const transaction = yield* Transactions.make;
       const queries = yield* NamesSql.make;
+      const rosters = yield* ClanRostersSql.make;
       const models = yield* Models;
       const shareImages = yield* ShareImages;
       const nameProof = yield* NameProof;
@@ -285,6 +294,28 @@ export class Names extends Context.Service<
         }
       });
 
+      const rename = Effect.fn("Names.rename")(function* (
+        player: SeenName,
+        name: string,
+      ) {
+        const { id, username } = player;
+        const move = { id, from: username, to: name };
+        const isTheirs = yield* transaction(
+          Effect.gen(function* () {
+            const locked = yield* queries.lockUnchanged([player]);
+            if (locked.length === 0) return false;
+            const taken = yield* rosters.findTakenNames(spellingsOf(name));
+            if (taken.length > 0) return false;
+            yield* queries.renameForGood(move);
+            return true;
+          }),
+        );
+        if (!isTheirs) return false;
+        yield* moveFiles([move]);
+        yield* grantFreed(username);
+        return true;
+      });
+
       const sweepStaleClaims = Effect.gen(function* () {
         const claims = yield* queries.findStaleClaims({ limit: SWEEP_SIZE });
         const results = yield* Effect.forEach(claims, (claim) =>
@@ -303,6 +334,7 @@ export class Names extends Context.Service<
         moveFiles,
         grantFreed,
         takeWithProof,
+        rename,
         give: (claim, holder) => settleClaim(claim, holder ?? undefined),
         sweepStaleClaims,
       });

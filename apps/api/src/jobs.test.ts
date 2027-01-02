@@ -6,6 +6,7 @@ import { ClanClaims } from "./clans/clan-claims.ts";
 import { ClanList } from "./clans/clan-list.ts";
 import { ClanMemberChecks } from "./clans/clan-member-checks.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
+import { RenamedMembers } from "./clans/renamed-members.ts";
 import { CompetitionClock } from "./competitions/competition-clock.ts";
 import { HiscoreChecks } from "./hiscores/hiscore-checks.ts";
 import { JOBS } from "./jobs.ts";
@@ -29,6 +30,7 @@ it.effect("plans the checks of the day when Patreon never answers", () =>
       Layer.mock(ClanPages, {}),
       Layer.mock(ClanList, {}),
       Layer.mock(ClanMemberChecks, {}),
+      Layer.mock(RenamedMembers, {}),
       Layer.mock(CompetitionClock, {}),
       Layer.mock(Supporters, { compareWithPatreon: Effect.never }),
       Layer.mock(HiscoreChecks, {

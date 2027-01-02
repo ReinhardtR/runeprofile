@@ -158,6 +158,7 @@ layer(TestHost.layer(), { buildPerTest: true })(
         );
 
         all["/customize/clan/syncs/confirm"] = {
+          checking: null,
           waiting: null,
           history: [
             { ...applied, status: "applied", undoneAt: null },
@@ -180,7 +181,11 @@ layer(TestHost.layer(), { buildPerTest: true })(
     it.effect("can be left out", () =>
       Effect.gen(function* () {
         const { all, sent, click, shows, isFree } = yield* openPage();
-        all["/customize/clan/syncs/dismiss"] = { waiting: null, history };
+        all["/customize/clan/syncs/dismiss"] = {
+          checking: null,
+          waiting: null,
+          history,
+        };
         yield* click("Don't use it");
         assert.deepStrictEqual(sent, [
           ["/customize/clan/syncs/dismiss", { username: "Example", id: 3 }],
@@ -197,6 +202,7 @@ layer(TestHost.layer(), { buildPerTest: true })(
           "/customize/clan/syncs/confirm": gone,
         });
         all["/customize/clan/syncs"] = {
+          checking: null,
           history,
           waiting: { ...waiting, id: 4, leavers: [], renamed: [] },
         };
@@ -204,6 +210,35 @@ layer(TestHost.layer(), { buildPerTest: true })(
         yield* shows(gone.message);
         yield* shows(QUESTION);
         yield* shows("Ex Ultimate", 0);
+      }),
+    );
+  },
+);
+
+layer(TestHost.layer(), { buildPerTest: true })(
+  "a list that just came",
+  (it) => {
+    it.effect("waits until we know who has another name", () =>
+      Effect.gen(function* () {
+        const SEARCHING = "New member list";
+        const { all, shows, hasButton } = yield* openPage({
+          "/customize/clan/syncs": {
+            checking: { by, takenAt },
+            waiting: null,
+            history,
+          },
+        });
+        yield* shows(SEARCHING);
+        yield* hasButton("Use this list", 0);
+
+        all["/customize/clan/syncs"] = clanLists;
+        all["/customize/clan/members"] = { members: [member("Example")] };
+        yield* TestClock.adjust("20 seconds");
+        yield* TestHost.settle;
+        yield* shows(SEARCHING, 0);
+        yield* shows(QUESTION);
+        yield* shows("Ex Pure is called Ex Casual now.");
+        yield* shows("2 members in the game, 1 with a RuneProfile");
       }),
     );
   },
@@ -229,7 +264,11 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
       yield* shows(UNDO, 0);
       assert.deepStrictEqual(sent, []);
 
-      all["/customize/clan/syncs/confirm"] = { waiting: null, history: [list] };
+      all["/customize/clan/syncs/confirm"] = {
+        checking: null,
+        waiting: null,
+        history: [list],
+      };
       yield* click("Use this list");
       yield* click("Undo");
       yield* shows(
@@ -253,7 +292,11 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
       yield* shows("Something unexpected went wrong", 0);
 
       all["/customize/clan/syncs/undo"] = gone;
-      all["/customize/clan/syncs"] = { waiting: null, history: [] };
+      all["/customize/clan/syncs"] = {
+        checking: null,
+        waiting: null,
+        history: [],
+      };
       yield* click("Undo it");
       yield* shows(UNDO, 0);
       yield* shows(gone.message);
@@ -265,6 +308,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
       const { all, sent, click, hasButton, shows, isFree } = yield* openPage();
       yield* hasButton("Undo");
       all["/customize/clan/syncs/undo"] = {
+        checking: null,
         waiting: null,
         history: [{ ...history[0], status: "undone", undoneAt: takenAt }],
       };
@@ -283,7 +327,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the lists before it", (it) => {
   it.effect("don't have to be there", () =>
     Effect.gen(function* () {
       const { play, shows } = yield* openPage({
-        "/customize/clan/syncs": { waiting: null, history: [] },
+        "/customize/clan/syncs": { checking: null, waiting: null, history: [] },
       });
       yield* shows(QUESTION, 0);
       yield* shows("No lists yet");
@@ -455,7 +499,11 @@ layer(TestHost.layer(), { buildPerTest: true })("the tabs of a clan", (it) => {
       const { play, all, click, shows, openTab } = yield* openPage({}, page);
       yield* play.type(discord, "https://discord.gg/example");
       yield* openTab(AppRoute.CustomizeClan());
-      all["/customize/clan/syncs/confirm"] = { waiting: null, history };
+      all["/customize/clan/syncs/confirm"] = {
+        checking: null,
+        waiting: null,
+        history,
+      };
       all["/customize/clan"] = undefined;
       yield* click("Use this list");
       yield* shows(QUESTION, 0);

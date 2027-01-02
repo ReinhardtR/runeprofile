@@ -13,11 +13,13 @@ import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
+import { clock } from "../browser/clock.ts";
+import { GetMembersWithoutProfile } from "../clan/queries.ts";
 import { GetOwnMembers } from "../competition/manage-api.ts";
 import { GetClanSyncs } from "./api.ts";
 import { DecideOnSync, Decision } from "./change-clan.ts";
 import { Changes } from "./clan-list-changes.ts";
-import { renamedText, summaryOf } from "./clan-list-words.ts";
+import { newNamesText, renamedText, summaryOf } from "./clan-list-words.ts";
 import { type MembersByName, byName } from "./member-name.ts";
 import {
   CustomizeSession,
@@ -27,6 +29,8 @@ import {
 } from "./session.ts";
 
 const Message = UiSchema.TaggedEnum({
+  /** While we look up who has another name. */
+  Ticked: {},
   /** With the list that is on the screen. */
   Decided: { id: Schema.Int, decision: Decision },
   ClickedUndo: { id: Schema.Int },
@@ -41,6 +45,11 @@ const TryAgain = tryAgainFor(GetClanSyncs);
 /** Someone can have decided in another tab, or a newer list came. */
 const LookAgain = Command.make("LookAgain", {}, () =>
   Query.invalidate(GetClanSyncs),
+);
+
+/** With the members, as a list can be used by itself now. */
+const LookWhileChecking = Command.make("LookWhileChecking", {}, () =>
+  Query.invalidate(GetClanSyncs, GetOwnMembers, GetMembersWithoutProfile),
 );
 
 const actionOf = (decision: Decision) =>
@@ -72,6 +81,23 @@ interface Shown {
   readonly failure: string | undefined;
 }
 
+/** A new list, while we look up who has another name. */
+const Checking = (h: H, { by, takenAt }: NonNullable<ClanSyncs["checking"]>) =>
+  h.section
+    .key("checking")
+    .attr("role", "status")
+    .class("rounded-box border border-border bg-card p-box")
+    .children(
+      h.h2.class("text-title").children("New member list"),
+      h.p
+        .class("text-muted-foreground")
+        .children(
+          `${by ?? "Someone without a RuneProfile"} sent it from the game `,
+          TimeAgo(h, takenAt),
+          ". We're looking up if the members who aren't on it have a new name. That takes a few minutes.",
+        ),
+    );
+
 /** The list of the game that only counts once someone says yes to it. */
 const Waiting = (
   h: H,
@@ -79,7 +105,7 @@ const Waiting = (
   options: Shown & { readonly clanName: string },
 ) => {
   const { clanName, members, isBusy, failure } = options;
-  const { id, by, leavers, rankChanges, renamed } = waiting;
+  const { id, by, leavers, rankChanges, renamed, newNames } = waiting;
   return h.section
     .key("waiting")
     .class("flex flex-col gap-5 rounded-box border border-mark bg-card p-box")
@@ -108,6 +134,11 @@ const Waiting = (
           .key("renamed")
           .class("text-muted-foreground")
           .children(renamedText(renamed)),
+      newNames.length > 0 &&
+        h.p
+          .key("new-names")
+          .class("text-muted-foreground")
+          .children(newNamesText(newNames)),
       Failure(h, failure),
       h.div
         .key("decide")
@@ -246,6 +277,7 @@ export const ClanLists = Html.component({
 }).make({
   init: () => ({ undoing: null }),
   update: {
+    Ticked: ($) => $.run(LookWhileChecking.make().pipe(Command.asNoop)),
     Decided: ($, { id, decision }) =>
       $.send(
         CustomizeSession,
@@ -276,6 +308,10 @@ export const ClanLists = Html.component({
         SessionMessage.FailedAction({ name: actionOf(decision), message }),
       ).run(LookAgain.make().pipe(Command.asNoop)),
   },
+  subscriptions: ({ queries }) =>
+    Option.getOrUndefined(AsyncResult.value(queries.syncs))?.checking
+      ? [clock("20 seconds", () => Message.Ticked())]
+      : [],
   view: (h, { undoing }) => {
     const { clanName, isOpen } = h.props;
     const { session } = h.reads;
@@ -286,7 +322,7 @@ export const ClanLists = Html.component({
     return h.div.children(
       isOpen &&
         AsyncResult.builder(h.queries.syncs)
-          .onSuccess(({ waiting, history }) => {
+          .onSuccess(({ checking, waiting, history }) => {
             const last = Array.findFirst(
               history,
               ({ status }) => status === "applied",
@@ -296,6 +332,7 @@ export const ClanLists = Html.component({
             );
             const problem = Failure(h, failureOf(session, "UndoSync"));
             return h.div.class("flex flex-col gap-7").children(
+              checking && Checking(h, checking),
               waiting
                 ? Waiting(h, waiting, { clanName, members, isBusy, failure })
                 : Failure(h, failure),

@@ -1,10 +1,11 @@
-import { Effect, Schema, flow } from "effect";
+import { Effect, Option, Schema, flow } from "effect";
 import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
 import { AccountId } from "@runeprofile/domain/account";
 import { RosterTitles } from "@runeprofile/domain/clan-roster";
 import { ClanChange, ClanFields } from "@runeprofile/domain/clan-sync";
+import { NameSearch } from "@runeprofile/domain/name-search";
 
 import { isNotBanned } from "../bans/bans-sql.ts";
 import { isCalled } from "./clan-access-sql.ts";
@@ -13,6 +14,8 @@ import { Members } from "./clan-rosters-sql.ts";
 const Ids = Schema.Array(AccountId);
 
 const MAX_SHOWN = 200;
+/** In one run. */
+const MAX_CHECKED = 100;
 
 const State = Schema.Struct({
   now: Timestamp.Timestamp,
@@ -20,6 +23,7 @@ const State = Schema.Struct({
   /** False until a list was applied, and after that was undone. */
   hasRoster: Schema.Boolean,
   hadOneThisHour: Schema.Boolean,
+  isBlocked: Schema.Boolean,
 });
 
 export const Profile = Schema.Struct({
@@ -41,8 +45,22 @@ const Waiting = Schema.Struct({
   /** Null for who has no profile anymore. */
   by: Schema.NullOr(Schema.String),
   takenAt: Timestamp.Timestamp,
+  /** Null for one from before we looked for other names. */
+  search: Schema.NullOr(NameSearch),
 });
 export interface Waiting extends Schema.Schema.Type<typeof Waiting> {}
+
+/** One whose missing members we look for on the hiscores first. */
+const Checking = Schema.Struct({
+  ...Waiting.fields,
+  clanId: Schema.Int,
+  search: NameSearch,
+});
+export interface Checking extends Schema.Schema.Type<typeof Checking> {}
+
+/** The ones that nothing was decided on. */
+export const isOpen = (sql: SqlClient.SqlClient) =>
+  sql`status in ('checking', 'waiting')`;
 
 const Done = Schema.Struct({
   id: Schema.Int,
@@ -121,7 +139,8 @@ export const make = Effect.gen(function* () {
               (select max(created_at) from clan_syncs where clan_id = clans.id)
             ) > now() - interval '1 hour',
             false
-          ) as had_one_this_hour
+          ) as had_one_this_hour,
+          blocked_at is not null as is_blocked
         from clans
         left join clan_rosters
           on clan_rosters.clan_id = clans.id and undone_at is null
@@ -229,7 +248,9 @@ export const make = Effect.gen(function* () {
       Request: Schema.Int,
       Result: Waiting,
       execute: (clanId) => sql`
-        select id, members, titles, started_by, ${startedBy} as by, taken_at
+        select
+          id, members, titles, started_by, ${startedBy} as by, taken_at,
+          case when jsonb_typeof(changes) = 'object' then changes end as search
         from clan_syncs
         where clan_id = ${clanId} and status = 'waiting'
       `,
@@ -237,28 +258,108 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  const removeWaiting = flow(
-    SqlSchema.void({
+  const findChecking = flow(
+    SqlSchema.findOneOption({
       Request: Schema.Int,
-      execute: (clanId) => sql`
-        delete from clan_syncs where clan_id = ${clanId} and status = 'waiting'
+      Result: Checking,
+      execute: (id) => sql`
+        select
+          id, clan_id, members, titles, started_by, ${startedBy} as by,
+          taken_at, changes as search
+        from clan_syncs
+        where id = ${id} and status = 'checking'
       `,
     }),
     Effect.orDie,
   );
 
-  const addWaiting = flow(
-    SqlSchema.void({
-      Request: Schema.Struct({
-        clanId: Schema.Int,
-        members: Schema.fromJsonString(Members),
-        titles: Schema.fromJsonString(RosterTitles),
-        startedBy: AccountId,
+  /** Oldest first. */
+  const findAllChecking = flow(
+    SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: Schema.Struct({ id: Schema.Int, clanId: Schema.Int }),
+      execute: () => sql`
+        select id, clan_id from clan_syncs
+        where status = 'checking'
+        order by id
+        limit ${MAX_CHECKED}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const findCheckingOf = flow(
+    SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({
+        by: Schema.NullOr(Schema.String),
         takenAt: Timestamp.Timestamp,
       }),
-      execute: (waiting) => sql`
-        insert into clan_syncs
-        ${sql.insert({ ...waiting, status: "waiting", changes: "[]" })}
+      execute: (clanId) => sql`
+        select ${startedBy} as by, taken_at from clan_syncs
+        where clan_id = ${clanId} and status = 'checking'
+        order by id desc
+        limit 1
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /** What we know by the last list that nobody decided on. */
+  const findSearch = flow(
+    SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Schema.Struct({ search: NameSearch }),
+      execute: (clanId) => sql`
+        select changes as search from clan_syncs
+        where clan_id = ${clanId}
+          and ${isOpen(sql)}
+          and jsonb_typeof(changes) = 'object'
+        order by id desc
+        limit 1
+      `,
+    }),
+    Effect.orDie,
+    Effect.map(Option.map(({ search }) => search)),
+  );
+
+  const saveSearch = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({
+        id: Schema.Int,
+        search: Schema.fromJsonString(NameSearch),
+      }),
+      execute: ({ id, search }) => sql`
+        update clan_syncs set changes = ${search}
+        where id = ${id} and status = 'checking'
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const removeOpen = flow(
+    SqlSchema.void({
+      Request: Schema.Int,
+      execute: (clanId) => sql`
+        delete from clan_syncs where clan_id = ${clanId} and ${isOpen(sql)}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  const addOpen = flow(
+    SqlSchema.void({
+      Request: Schema.Struct({
+        status: Schema.Literals(["checking", "waiting"]),
+        clanId: Schema.Int,
+        search: Schema.fromJsonString(NameSearch),
+        members: Schema.fromJsonString(Members),
+        titles: Schema.fromJsonString(RosterTitles),
+        startedBy: Schema.NullOr(AccountId),
+        takenAt: Timestamp.Timestamp,
+      }),
+      execute: ({ search, ...list }) => sql`
+        insert into clan_syncs ${sql.insert({ ...list, changes: search })}
       `,
     }),
     Effect.orDie,
@@ -300,7 +401,8 @@ export const make = Effect.gen(function* () {
       Request: One,
       Result: Schema.Struct({ id: Schema.Int }),
       execute: ({ id, clanId }) => sql`
-        update clan_syncs set status = 'dismissed', members = null, titles = null
+        update clan_syncs set
+          status = 'dismissed', changes = '[]', members = null, titles = null
         where id = ${id} and clan_id = ${clanId} and status = 'waiting'
         returning id
       `,
@@ -334,7 +436,7 @@ export const make = Effect.gen(function* () {
         select
           id, status, changes, ${startedBy} as by, taken_at, undone_at
         from clan_syncs
-        where clan_id = ${clanId} and status <> 'waiting'
+        where clan_id = ${clanId} and not ${isOpen(sql)}
         order by id desc
         limit ${MAX_SHOWN}
       `,
@@ -352,7 +454,7 @@ export const make = Effect.gen(function* () {
       execute: ({ clanId, count }) => sql`
         delete from clan_syncs where id in (
           select id from clan_syncs
-          where clan_id = ${clanId} and status <> 'waiting'
+          where clan_id = ${clanId} and not ${isOpen(sql)}
           order by id desc
           offset ${count}
         ) and not (
@@ -446,8 +548,13 @@ export const make = Effect.gen(function* () {
     findNow,
     saveClans,
     findWaiting,
-    removeWaiting,
-    addWaiting,
+    findChecking,
+    findAllChecking,
+    findCheckingOf,
+    findSearch,
+    saveSearch,
+    removeOpen,
+    addOpen,
     addApplied,
     dismiss,
     undo,

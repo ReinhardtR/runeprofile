@@ -24,6 +24,13 @@ const Holder = Schema.Struct({
 });
 export interface Holder extends Schema.Schema.Type<typeof Holder> {}
 
+const Seen = Schema.Struct({
+  id: AccountId,
+  username: Schema.String,
+  updatedAt: Timestamp.Timestamp,
+});
+export interface Seen extends Schema.Schema.Type<typeof Seen> {}
+
 /** Someone who got another name. */
 const Move = Schema.Struct({
   id: AccountId,
@@ -51,7 +58,7 @@ export const make = Effect.gen(function* () {
   /** Those that synced or moved since we looked are left out. */
   const lockUnchanged = flow(
     SqlSchema.findAll({
-      Request: Schema.Array(Holder),
+      Request: Schema.Array(Seen),
       Result: Schema.Struct({ id: AccountId }),
       execute: (holders) => sql`
         select id from accounts
@@ -73,6 +80,35 @@ export const make = Effect.gen(function* () {
       Request: Schema.Struct({ id: AccountId, username: Schema.String }),
       execute: ({ id, username }) => sql`
         update accounts set username = ${username} where id = ${id}
+      `,
+    }),
+    Effect.orDie,
+  );
+
+  /**
+   * As if their plugin said so, but this is no sync, so `updated_at` stays. They
+   * weren't on the hiscores with the old name, so they get another turn.
+   */
+  const renameForGood = flow(
+    SqlSchema.void({
+      Request: Move,
+      execute: ({ id, from, to }) => sql`
+        with changed as (
+          insert into name_changes (account_id, old_name, new_name)
+          values (${id}, ${from}, ${to})
+        ), check_again as (
+          update hiscore_checks set next_check_at = now(), misses = 0
+          where account_id = ${id} and misses <> 0
+        ), compete_again as (
+          update competition_players set next_check_at = now(), misses = 0
+          from competitions
+          where competitions.id = competition_id
+            and account_id = ${id}
+            and misses <> 0
+            and settled_at is null
+        )
+        update accounts set username = ${to}, reported_name = ${to}
+        where id = ${id}
       `,
     }),
     Effect.orDie,
@@ -181,6 +217,7 @@ export const make = Effect.gen(function* () {
     findHolder,
     lockUnchanged,
     rename,
+    renameForGood,
     archive,
     givePending,
     lockClaim,

@@ -17,6 +17,7 @@ import { ClanRosters } from "./clans/clan-rosters.ts";
 import { ClanStaff } from "./clans/clan-staff.ts";
 import { ClanSyncs } from "./clans/clan-syncs.ts";
 import { Clans } from "./clans/clans.ts";
+import { RenamedMembers } from "./clans/renamed-members.ts";
 import { CompetitionClock } from "./competitions/competition-clock.ts";
 import { CompetitionEditor } from "./competitions/competition-editor.ts";
 import { Competitions } from "./competitions/competitions.ts";
@@ -75,14 +76,17 @@ export const Services = Layer.mergeAll(
   Competitions.layer,
   ApiKeys.layer,
   ReplaceTokens.layer,
-  Layer.mergeAll(
-    Sessions.layer,
-    ClanStaff.layer,
-    ClanPages.layer,
-    ClanSyncs.layer,
-    ClanMemberChecks.layer,
-    CompetitionEditor.layer,
-  ).pipe(
+  RenamedMembers.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Sessions.layer,
+        ClanStaff.layer,
+        ClanPages.layer,
+        ClanSyncs.layer,
+        ClanMemberChecks.layer,
+        CompetitionEditor.layer,
+      ),
+    ),
     Layer.provideMerge(
       Layer.mergeAll(
         ClanAccess.layer,
