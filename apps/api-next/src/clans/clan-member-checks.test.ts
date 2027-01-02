@@ -3,8 +3,10 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { createHash } from "node:crypto";
 
+import { Players } from "../players/players.ts";
 import { listOf } from "../testing/clan-lists.ts";
 import { ban, change, insertKnown, insertPax, says } from "../testing/clans.ts";
+import { asRequest } from "../testing/request.ts";
 import {
   accountIdOf,
   insertClan,
@@ -283,6 +285,27 @@ describe("a list of a member", () => {
           ),
         ),
         "NotClanStaff",
+      );
+    }).pipe(withClan),
+  );
+
+  it.effect("leaves who it removed, also when its sender is gone", () =>
+    Effect.gen(function* () {
+      for (const name of ["Alice", "Bob", "Cat"]) {
+        yield* send(name, without("Fay"));
+        yield* wait(13);
+      }
+      assert.isFalse(yield* isInClan("Fay"));
+      yield* Players.use((players) =>
+        asRequest(players.remove(accountIdOf("Cat"))),
+      );
+      const sql = yield* SqlClient.SqlClient;
+      assert.deepStrictEqual(
+        yield* sql`
+          select account_id, removed->0->>'accountId' as removed
+          from clan_member_checks where removed is not null
+        `,
+        [{ accountId: null, removed: accountIdOf("Fay") }],
       );
     }).pipe(withClan),
   );
