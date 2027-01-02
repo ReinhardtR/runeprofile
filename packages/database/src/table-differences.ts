@@ -1,14 +1,6 @@
-import { Array, Effect, Schema } from "effect";
-import { SqlClient } from "effect/sql";
-import * as Migrator from "effect/sql/Migrator";
+import { Array, Effect } from "effect";
 
-import * as Migrations from "./migrations.ts";
 import * as TablesSql from "./tables-sql.ts";
-
-/**
- * For a database that the old code made, like production: it has the tables of
- * the first migration, but nothing says so.
- */
 
 const lineOf = ({ table, definition }: TablesSql.Part) =>
   `${table}: ${definition}`;
@@ -16,10 +8,7 @@ const lineOf = ({ table, definition }: TablesSql.Part) =>
 const foreignKey = (table: string) =>
   `${table}: constraint ${table}_account_id_accounts_id_fk FOREIGN KEY (account_id) REFERENCES accounts(id)`;
 
-/**
- * The first migration of the old code made these. Production lost them, so ours
- * doesn't make them. Our code works with them too.
- */
+/** Some older databases have these, production doesn't. Our code works with both. */
 const MAY_BE_THERE = new Set(
   ["activities", "combat_achievement_tiers", "discord_users"].map(foreignKey),
 );
@@ -64,41 +53,9 @@ export const differencesWith = (
   };
 };
 
-export class OtherTables extends Schema.TaggedError<OtherTables>()(
-  "OtherTables",
-  { missing: Schema.Array(Schema.String), extra: Schema.Array(Schema.String) },
-) {}
-
 /** The migrations that this database had. Empty when nobody kept track. */
 export const recorded = Effect.gen(function* () {
   const queries = yield* TablesSql.make;
   const { exists } = yield* queries.hasBookkeeping();
   return exists ? yield* queries.findRecorded() : [];
-});
-
-/** Writes the row of the first migration in the way of Effect, without running it. */
-const recordBaseline = Migrator.make({})({
-  table: Migrations.TABLE,
-  loader: Migrator.fromRecord({ [Migrations.BASELINE]: Effect.void }),
-});
-
-/**
- * Remembers that this database had the first migration, when its tables are the
- * same as those of a database that ran it. Does nothing the second time.
- */
-export const takeOver = Effect.fn("takeOver")(function* (
-  expected: ReadonlyArray<TablesSql.Part>,
-) {
-  const sql = yield* SqlClient.SqlClient;
-  return yield* sql.withTransaction(
-    Effect.gen(function* () {
-      if ((yield* recorded).length > 0) return false;
-      const { missing, extra } = differencesWith(expected, yield* tables);
-      if (missing.length + extra.length > 0) {
-        return yield* new OtherTables({ missing, extra });
-      }
-      yield* recordBaseline;
-      return true;
-    }),
-  );
 });
