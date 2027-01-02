@@ -301,7 +301,7 @@ export const make = Effect.gen(function* () {
           sql`
             update clans set
               owner_id = ${accountId},
-              claimed_at = now(),
+              claimed_at = clock_timestamp(),
               given_by = ${givenBy}
             where id = ${clanId}
           `,

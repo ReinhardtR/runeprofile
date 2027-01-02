@@ -2,8 +2,11 @@ import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
 
+import { insert } from "@runeprofile/database/testing";
+
 import { ClanDecisions } from "../admin/clan-decisions.ts";
 import { ClanClaims } from "../clans/clan-claims.ts";
+import { ClanPages } from "../clans/clan-pages.ts";
 import { ClanStaff } from "../clans/clan-staff.ts";
 import {
   MEMBERS,
@@ -15,7 +18,12 @@ import {
 } from "../testing/clans.ts";
 import { contentOf, fillClan } from "../testing/filled-clan.ts";
 import { asRequest } from "../testing/request.ts";
-import { accountIdOf, insertClan } from "../testing/rows.ts";
+import {
+  accountIdOf,
+  insertClan,
+  insertLook,
+  insertStaff,
+} from "../testing/rows.ts";
 import { TestLayer, makeSlow, sleep } from "../testing/world.ts";
 
 const claim = (name: string) =>
@@ -84,6 +92,35 @@ it.effect("who just lost a clan can't pick staff for it", () =>
     yield* Fiber.join(losing);
     assert.strictEqual(_tag, "NotClanOwner");
     assert.isEmpty(yield* sql`select from clan_staff`);
+  }).pipe(withPax),
+);
+
+it.effect("a page saved while a claim is on its way isn't of who claims", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const pages = yield* ClanPages;
+    yield* insertKnown("Zed");
+    yield* insertStaff("Zed", yield* insertLook("Zed"));
+    yield* insert("supporters", {
+      accountId: accountIdOf("Zed"),
+      hasFreeClanPerks: true,
+    });
+    yield* sql`update clan_looks set status = 'pending', approved_at = null`;
+    yield* makeSlow("clans");
+    const claiming = yield* Effect.forkChild(claim("Alice"));
+    yield* sleep(200);
+    yield* asRequest(
+      pages.save(accountIdOf("Zed"), { links: {}, moves: false }),
+    );
+    yield* Fiber.join(claiming);
+    assert.strictEqual(yield* ownerOf(), "Alice");
+    assert.deepStrictEqual(
+      yield* sql`
+        select updated_at >= claimed_at as is_theirs
+        from clan_looks join clans on clans.id = clan_id
+      `,
+      [{ isTheirs: false }],
+    );
   }).pipe(withPax),
 );
 
