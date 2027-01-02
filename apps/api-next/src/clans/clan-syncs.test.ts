@@ -517,6 +517,22 @@ it.effect("a list that took someone off can be undone for a month", () =>
   }).pipe(withClan),
 );
 
+it.effect("shows the last 200 lists, however many there are", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* applyFirst();
+    yield* sql`
+      insert into clan_syncs (clan_id, status, changes, taken_at, applied_at)
+      select clans.id, 'applied', '[]', now(), now()
+      from clans, generate_series(1, 250)
+    `;
+    const { history } = yield* overviewOf("Alice");
+    assert.lengthOf(history, 200);
+    const [last] = yield* sql`select max(id) as id from clan_syncs`;
+    assert.deepStrictEqual(last, { id: history[0]?.id });
+  }).pipe(withClan),
+);
+
 it.effect("staff who take themselves off still read how it went", () =>
   Effect.gen(function* () {
     yield* send("Alice", without("Bob", "Fay"));

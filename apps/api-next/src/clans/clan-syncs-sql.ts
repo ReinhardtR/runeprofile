@@ -12,6 +12,8 @@ import { Members } from "./clan-rosters-sql.ts";
 
 const Ids = Schema.Array(AccountId);
 
+const MAX_SHOWN = 200;
+
 /** Whether a row of `clan_syncs` took anyone off. */
 export const hasLeavers = (sql: SqlClient.SqlClient) =>
   sql`jsonb_path_exists(changes, '$[*] ? (@.after == null)')`;
@@ -302,7 +304,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Latest first. */
+  /**
+   * Latest first. Someone could fill a month with lists that change everyone,
+   * and all of those are more than a worker can hold.
+   */
   const findDone = flow(
     SqlSchema.findAll({
       Request: Schema.Int,
@@ -313,6 +318,7 @@ export const make = Effect.gen(function* () {
         from clan_syncs
         where clan_id = ${clanId} and status <> 'waiting'
         order by id desc
+        limit ${MAX_SHOWN}
       `,
     }),
     Effect.orDie,
