@@ -33,7 +33,7 @@ import { PublicGroupsHttp } from "./groups/public-groups-http.ts";
 import { HiscoresHttp } from "./hiscores/hiscores-http.ts";
 import { JOBS, type Jobs } from "./jobs.ts";
 import { ManifestHttp } from "./manifest/manifest-http.ts";
-import { MetricsHttp } from "./metrics/metrics-http.ts";
+import { MetricsHttp, MovedLeaderboards } from "./metrics/metrics-http.ts";
 import { ModelUploadHttp } from "./models/model-upload-http.ts";
 import { ModelsHttp } from "./models/models-http.ts";
 import * as Background from "./platform/background.ts";
@@ -164,6 +164,7 @@ export const make = (env: Env, jobs: Jobs<AppServices> = JOBS) => {
     PublicRoutes,
     DocsPage,
     Cors,
+    MovedLeaderboards,
     UnknownRoutes,
   ).pipe(Layer.provide(HttpServer.layerServices), Layer.provideMerge(services));
 

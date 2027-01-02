@@ -63,7 +63,7 @@ const activities = repeatedActivities({ days: 2, perDay: 3 });
 /** What the API answers for one player, their clan and their group. */
 export const exampleSite = {
   "/metrics": { totalAccounts: 100, totalActivities: 1000 },
-  "/metrics/event-leaderboards": { clog: [], purples: [], updatedAt: null },
+  "/frontpage/leaderboards": { clog: [], purples: [], updatedAt: null },
   "/metrics/example-clan": { clan, moments: [] },
   "/profiles/Example": exampleProfile,
   "/profiles/Example/progress": progress,

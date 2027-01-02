@@ -17,7 +17,7 @@ const event = {
 };
 const answering = (answer: EventLeaderboards | typeof BROKEN) =>
   queriesOn(Layer.mergeAll(GetEventLeaderboards.layer, GetItemAtlas.layer), {
-    "/metrics/event-leaderboards": answer,
+    "/frontpage/leaderboards": answer,
   });
 
 const entry = {
