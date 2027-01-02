@@ -28,7 +28,9 @@ import { ClanSyncs } from "./clan-syncs.ts";
 
 /** Before the next run starts, with the 4 seconds a request can take. */
 const STOP_AFTER = Duration.toMillis("45 seconds");
-const BETWEEN_REQUESTS = "1 second";
+const BETWEEN_REQUESTS = "250 millis";
+/** A name that isn't there can be there a bit later. */
+const BEFORE_ASKING_AGAIN = Duration.toMillis("15 seconds");
 /** In a row. Then the hiscores are down, and the next run tries again. */
 const MAX_FAILURES = 3;
 
@@ -132,8 +134,7 @@ export class RenamedMembers extends Context.Service<
 
         /** Says if everyone is looked up. */
         return Effect.fnUntraced(function* (id: number) {
-          // A name that isn't there can be a minute later.
-          const asked = new Set<string>();
+          const askedAt = new Map<string, number>();
           while (true) {
             const list = yield* clanSyncs.unexplained(id);
             if (Option.isNone(list)) return true;
@@ -144,17 +145,18 @@ export class RenamedMembers extends Context.Service<
               question.about === "profile"
                 ? question.profile.username
                 : question.name;
-            const isTooLate = (yield* Clock.currentTimeMillis) > stopAt;
-            if (isTooLate || failures >= MAX_FAILURES || asked.has(name)) {
-              return false;
-            }
-            asked.add(name);
+            const now = yield* Clock.currentTimeMillis;
+            const lastTime = askedAt.get(name) ?? -Infinity;
+            const at = Math.max(now, lastTime + BEFORE_ASKING_AGAIN);
+            if (at > stopAt || failures >= MAX_FAILURES) return false;
+            yield* Effect.sleep(at - now);
+            askedAt.set(name, at);
             const answer = yield* ask(name);
             yield* Effect.sleep(BETWEEN_REQUESTS);
             if (answer === "down") {
               failures++;
               // Others do get an answer, so this one can't hold up the list.
-              if (!hasAnswered) continue;
+              if (!hasAnswered) return false;
             } else {
               failures = 0;
               hasAnswered = true;

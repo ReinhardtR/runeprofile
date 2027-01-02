@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit, Fiber } from "effect";
+import { Clock, Effect, Exit, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -233,19 +233,22 @@ describe("who isn't on the list", () => {
 });
 
 describe("a name that isn't there", () => {
-  it.effect("gets another try in the next minutes", () =>
+  it.effect("gets another try a bit later", () =>
     Effect.gen(function* () {
       const world = yield* World;
       yield* changeName("Fay", "Phoebe");
       const entry = world.hiscoresOf.get("Phoebe") ?? null;
       world.hiscoresOf.delete("Phoebe");
+      const begunAt = yield* Clock.currentTimeMillis;
+      yield* whenAsked(
+        Effect.map(Clock.currentTimeMillis, (now) => {
+          if (now > begunAt + 20_000) world.hiscoresOf.set("Phoebe", entry);
+        }),
+      );
       yield* send([...without("Fay"), "Phoebe"]);
       yield* runMinute;
-      yield* runMinute;
-      assert.deepStrictEqual(yield* membersNow, EVERYONE);
-      world.hiscoresOf.set("Phoebe", entry);
-      yield* runMinute;
       assert.deepStrictEqual(yield* membersNow, [...without("Fay"), "Phoebe"]);
+      assert.lengthOf(yield* lookedUp, 4);
     }).pipe(withClan),
   );
 
@@ -255,10 +258,7 @@ describe("a name that isn't there", () => {
       world.hiscoresOf.delete("Fay");
       yield* send([...without("Fay"), "Unranked"]);
       yield* runMinute;
-      yield* runMinute;
-      yield* runMinute;
       assert.deepStrictEqual(yield* membersNow, without("Fay"));
-      yield* runMinute;
       assert.lengthOf(yield* lookedUp, 4);
     }).pipe(withClan),
   );
@@ -346,8 +346,10 @@ describe("without the hiscores", () => {
 
 it.effect("a large list takes more than one minute", () =>
   Effect.gen(function* () {
+    const world = yield* World;
     yield* changeName("Fay", "Phoebe");
-    const strangers = Array.from({ length: 60 }, (_, i) => `Stranger ${i}`);
+    world.hiscores = ranked({});
+    const strangers = Array.from({ length: 300 }, (_, i) => `Stranger ${i}`);
     yield* send([...without("Fay"), ...strangers, "Phoebe"]);
     yield* runMinute;
     assert.isNotNull((yield* overview).checking);
