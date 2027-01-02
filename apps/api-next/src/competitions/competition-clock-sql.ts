@@ -59,9 +59,13 @@ export const make = Effect.gen(function* () {
   const findDue = flow(
     SqlSchema.findAll({
       Request: Millis,
-      Result: Schema.Struct({ id: Id }),
+      Result: Schema.Struct({ id: Id, isLongOver: Schema.Boolean }),
       execute: (now) => sql`
-        select competitions.id from competitions
+        select
+          competitions.id,
+          stage = 'ended'
+            and ends_at < ${now}::timestamp - interval '1 hour' as is_long_over
+        from competitions
         left join clan_rosters
           on clan_rosters.clan_id = competitions.clan_id and undone_at is null
         where settled_at is null and starts_at <= ${now} and (

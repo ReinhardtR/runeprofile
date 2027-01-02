@@ -232,11 +232,19 @@ export class CompetitionClock extends Context.Service<
       );
 
       const advance = Effect.gen(function* () {
-        const due = yield* queries.findDue(yield* Clock.currentTimeMillis);
+        const now = yield* Clock.currentTimeMillis;
+        const due = yield* queries.findDue(now);
         if (due.length === 0) return;
         const checks = yield* findChecks;
+        // Without the checks, hardly anything makes old results final. So those
+        // have one turn an hour, each in a minute of its own.
+        const hasTurn = (id: number) =>
+          (Math.floor(now / MINUTE) + id) % 60 === 0;
         yield* Effect.forEach(
-          due,
+          due.filter(
+            ({ id, isLongOver }) =>
+              checks !== "off" || !isLongOver || hasTurn(id),
+          ),
           ({ id }) =>
             // The others go on, and this one has another turn in a minute.
             Effect.ignoreCause(transaction(advanceLocked(id, checks)), {
