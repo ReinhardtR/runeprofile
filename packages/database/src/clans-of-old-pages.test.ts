@@ -2,9 +2,11 @@ import { NodeServices } from "@effect/platform-node";
 import { assert, it } from "@effect/vitest";
 import { Effect, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
+import * as Migrator from "effect/sql/Migrator";
 
 import * as Database from "./database.ts";
 import * as Migrations from "./migrations.ts";
+import baseline from "./migrations/0001_baseline.ts";
 import { insert } from "./testing/insert.ts";
 import * as Postgres from "./testing/postgres.ts";
 
@@ -17,6 +19,11 @@ interface Supporter {
   readonly support?: object;
 }
 
+const runBaseline = Migrator.make({})({
+  table: Migrations.TABLE,
+  loader: Migrator.fromRecord({ "0001_baseline": baseline }),
+});
+
 const FREE = { hasFreeClanPerks: true };
 const at = (day: number) => `2026-12-0${day} 12:00:00`;
 
@@ -26,7 +33,7 @@ const migrated = (supporters: ReadonlyArray<Supporter>) =>
     const url = yield* Postgres.emptyUrl;
     return yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* Migrations.runBaseline;
+      yield* runBaseline;
       for (const supporter of supporters) {
         const { id, clan = "The Pax", rank = 1, page, support } = supporter;
         yield* insert("accounts", {

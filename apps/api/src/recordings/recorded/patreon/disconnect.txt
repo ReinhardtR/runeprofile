@@ -18,6 +18,4 @@ vary: Origin
 
 rate limit customize for 192.0.2.1
 
-rate limit customize for 192.0.2.1
-
 POST https://api.cloudflare.com/client/v4/zones/zone/purge_cache (Bearer cloudflare-token) {"files": ["https://runeprofile.com/og/Alice.png", "https://runeprofile.com/og/Alice"]}
