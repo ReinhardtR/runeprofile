@@ -165,25 +165,30 @@ export const OwnCompetition = Html.component({
   },
   view: (h, { isDeleting, isBusy, problem }) => {
     const title = "Clan competition";
+    const hint = "It can also be that this competition was deleted.";
     if (Option.isNone(competitionIn(h.props.route.params))) {
-      return CompetitionLayout(h, [NotStaff(h, title)]);
+      return CompetitionLayout(h, [NotStaff(h, title, hint)]);
     }
     return AsyncResult.builder(h.queries.own)
       .onSuccess(({ items, more, pages }) => {
         const own = pages[0];
-        if (!own) return CompetitionLayout(h, [NotStaff(h, title)]);
+        if (!own) return CompetitionLayout(h, [NotStaff(h, title, hint)]);
         const { username, competition, removed } = own;
         const { clanName, metrics, status } = competition;
         const isOver = status === "provisional" || status === "final";
         const Problem = () =>
           problem !== null &&
-          h.div.key("problem").children(
-            Note(h, {
-              variant: "danger",
-              isAlert: true,
-              children: problem,
-            }),
-          );
+          // Also for who took out someone far down.
+          h.div
+            .key("problem")
+            .class("sticky top-18 z-20 rounded-control bg-background")
+            .children(
+              Note(h, {
+                variant: "danger",
+                isAlert: true,
+                children: problem,
+              }),
+            );
         return ManageLayout(h, {
           clanName,
           title: competition.title,

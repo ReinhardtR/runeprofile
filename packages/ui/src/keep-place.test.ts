@@ -9,6 +9,7 @@ import { KeepPlace } from "./keep-place.ts";
 const Message = UiSchema.TaggedEnum({
   TookOut: { name: Schema.String },
   Waited: {},
+  Asked: {},
   Finished: {},
 });
 
@@ -22,26 +23,33 @@ const Players = Html.component({
   model: Schema.Struct({
     names: Schema.Array(Schema.String),
     isBusy: Schema.Boolean,
+    isAsking: Schema.Boolean,
   }),
   message: Message,
 }).make({
-  init: () => ({ names: ["Example", "Ex Iron", "Ex Maxed"], isBusy: false }),
+  init: () => ({
+    names: ["Example", "Ex Iron", "Ex Maxed"],
+    isBusy: false,
+    isAsking: false,
+  }),
   update: {
     TookOut: ($, { name }) =>
-      $.set({
+      $.evolve({
         names: $.model.names.filter((other) => other !== name),
         isBusy: true,
       }).run(Answer.make()),
     Waited: ($) => $.evolve({ isBusy: true }).run(Answer.make()),
+    Asked: ($) => $.evolve({ isAsking: !$.model.isAsking }),
     Finished: ($) => $.evolve({ isBusy: false }),
   },
-  view: (h, { names, isBusy }) =>
+  view: (h, { names, isBusy, isAsking }) =>
     h.main.onMount(KeepPlace()).children(
       h.button
         .key("wait")
         .disabled(isBusy)
         .on("click", Message.Waited())
         .children("Wait"),
+      h.button.key("ask").on("click", Message.Asked()).children("Ask"),
       names.map((name) =>
         h.button
           .key(name)
@@ -49,6 +57,17 @@ const Players = Html.component({
           .on("click", Message.TookOut({ name }))
           .children(name),
       ),
+      isAsking &&
+        h.div
+          .key("dialog")
+          .attr("role", "dialog")
+          .children(
+            h.button
+              .disabled(isBusy)
+              .on("click", Message.Waited())
+              .children("Yes"),
+            h.button.on("click", Message.Asked()).children("No"),
+          ),
     ),
 });
 
@@ -96,6 +115,19 @@ describe("KeepPlace", () => {
       yield* press("Wait");
       yield* settle;
       assert.strictEqual(focused(), "Wait");
+    }),
+  );
+
+  it.live("stays in a dialog while that is open, and then goes back", () =>
+    Effect.gen(function* () {
+      const press = yield* openPage;
+      yield* press("Ask");
+      yield* press("Yes");
+      yield* settle;
+      assert.strictEqual(focused(), "Yes");
+      yield* press("No");
+      yield* settle;
+      assert.strictEqual(focused(), "Ask");
     }),
   );
 
