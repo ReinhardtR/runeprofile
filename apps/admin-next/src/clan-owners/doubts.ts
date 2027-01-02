@@ -27,7 +27,7 @@ const aboutNames = (
   }
   return isLost
     ? `There are two clans with this name. The one of ${username} had it first, until this one got it.`
-    : `There are two clans with this name. ${username} owns ${renamedFrom}, which seems to be called ${clanName} now, and another clan here has that name.`;
+    : `${username} owns ${renamedFrom}, which seems to be called ${clanName} now. Another clan here has that name.`;
 };
 
 /** What to know before a decision that the two next to each other don't say. */

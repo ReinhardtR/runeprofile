@@ -99,7 +99,7 @@ describe("the claim on a clan", () => {
       ({ play }) =>
         Effect.gen(function* () {
           yield* play
-            .expect(Locator.text(/^There are two clans with this name/))
+            .expect(Locator.text(/now\. Another clan here has that name\.$/))
             .toExist();
           yield* play
             .expect(Locator.text(/^You blocked the clan that has this/))
