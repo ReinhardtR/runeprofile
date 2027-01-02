@@ -455,6 +455,27 @@ it.effect("a list that took someone off can be undone for a month", () =>
   }).pipe(withClan),
 );
 
+it.effect("a list that took staff off stays for a month, undone too", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* applyFirst();
+    yield* send("Alice", without("Bob"));
+    const id = yield* latestId;
+    yield* undo("Alice", id);
+    yield* send("Alice", EVERYONE);
+    yield* confirm("Alice", yield* waitingId);
+    for (const rank of [5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1]) {
+      yield* send("Alice", EVERYONE, { ranks: { Cat: rank } });
+    }
+    assert.deepStrictEqual(
+      yield* sql`
+        select removed_staff, status from clan_syncs where id = ${id}
+      `,
+      [{ removedStaff: [accountIdOf("Bob")], status: "undone" }],
+    );
+  }).pipe(withClan),
+);
+
 it.effect("staff who take themselves off still read how it went", () =>
   Effect.gen(function* () {
     yield* send("Alice", without("Bob", "Fay"));

@@ -12,10 +12,6 @@ import { Members } from "./clan-rosters-sql.ts";
 
 const Ids = Schema.Array(AccountId);
 
-/** Whether a row of `clan_syncs` took anyone off. */
-export const hasLeavers = (sql: SqlClient.SqlClient) =>
-  sql`jsonb_path_exists(changes, '$[*] ? (@.after == null)')`;
-
 const State = Schema.Struct({
   now: Timestamp.Timestamp,
   ownerId: Schema.NullOr(AccountId),
@@ -255,19 +251,32 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /**
+   * Who left isn't staff anymore. For good, also when they come back or the list
+   * is undone.
+   */
   const addApplied = flow(
     SqlSchema.void({
       Request: Schema.Struct({
         clanId: Schema.Int,
         changes: Schema.fromJsonString(Schema.Array(ClanChange)),
+        leavers: Ids,
         startedBy: Schema.NullOr(AccountId),
         takenAt: Timestamp.Timestamp,
       }),
-      execute: ({ clanId, changes, startedBy, takenAt }) => sql`
-        insert into clan_syncs
-          (clan_id, status, changes, started_by, taken_at, applied_at)
-        values
-          (${clanId}, 'applied', ${changes}, ${startedBy}, ${takenAt}, now())
+      execute: ({ clanId, changes, leavers, startedBy, takenAt }) => sql`
+        with removed as (
+          delete from clan_staff
+          where clan_id = ${clanId} and account_id = any(${leavers}::text[])
+          returning account_id
+        )
+        insert into clan_syncs (
+          clan_id, status, changes, removed_staff, started_by, taken_at,
+          applied_at
+        ) values (
+          ${clanId}, 'applied', ${changes},
+          array(select account_id from removed), ${startedBy}, ${takenAt}, now()
+        )
       `,
     }),
     Effect.orDie,
@@ -316,19 +325,10 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** For good, also when they come back or the list is undone. */
-  const removeStaff = flow(
-    SqlSchema.void({
-      Request: Schema.Struct({ clanId: Schema.Int, ids: Ids }),
-      execute: ({ clanId, ids }) => sql`
-        delete from clan_staff
-        where clan_id = ${clanId} and account_id = any(${ids}::text[])
-      `,
-    }),
-    Effect.orDie,
-  );
-
-  /** And for a month what removed someone, so that it can be undone. */
+  /**
+   * And for a month what removed someone, so that it can be undone, or staff, so
+   * that a claim on the clan waits for them.
+   */
   const keepLatest = flow(
     SqlSchema.void({
       Request: Schema.Struct({ clanId: Schema.Int, count: Schema.Int }),
@@ -339,9 +339,12 @@ export const make = Effect.gen(function* () {
           order by id desc
           offset ${count}
         ) and not (
-          status = 'applied'
-          and applied_at > now() - interval '30 days'
-          and ${hasLeavers(sql)}
+          coalesce(applied_at > now() - interval '30 days', false)
+          and (
+            removed_staff <> '{}'
+            or status = 'applied'
+              and jsonb_path_exists(changes, '$[*] ? (@.after == null)')
+          )
         )
       `,
     }),
@@ -432,7 +435,6 @@ export const make = Effect.gen(function* () {
     dismiss,
     undo,
     findDone,
-    removeStaff,
     keepLatest,
     findPlayers,
     findLastSync,

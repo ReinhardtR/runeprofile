@@ -151,6 +151,18 @@ describe("a claim that waits for a month", () => {
       });
     });
 
+  const staffTakenOff = (status: string) =>
+    Effect.flatMap(insertClan(), (clanId) =>
+      insert("clan_syncs", {
+        clanId,
+        status,
+        changes: [{ after: null }],
+        removedStaff: [accountIdOf("Cat")],
+        takenAt: "now",
+        appliedAt: "now",
+      }),
+    );
+
   it.effect.each<
     readonly [
       string,
@@ -198,19 +210,8 @@ describe("a claim that waits for a month", () => {
       () =>
         Effect.flatMap(insertClan(), (clanId) => insertStaff("Cat", clanId)),
     ],
-    [
-      "a list took someone off, who could have been staff",
-      () =>
-        Effect.flatMap(insertClan(), (clanId) =>
-          insert("clan_syncs", {
-            clanId,
-            status: "applied",
-            changes: [{ after: null }],
-            takenAt: "now",
-            appliedAt: "now",
-          }),
-        ),
-    ],
+    ["a list took staff off", () => staffTakenOff("applied")],
+    ["a list took staff off, and was undone", () => staffTakenOff("undone")],
     ["someone else owns it", () => insertClan("Bob")],
     ["they have another clan", () => insertClan("Alice", "Other")],
   ])("waits longer when %s", ([, happens]) =>

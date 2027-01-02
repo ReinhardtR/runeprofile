@@ -21,7 +21,7 @@ export const ClaimEvidence = Schema.Struct({
   disagree: Schema.Int,
   /** Members who synced lately, while their game named nobody. */
   silent: Schema.Int,
-  /** How many of those are staff here, who know who owns it. */
+  /** The same for staff, who know who owns it. Also who a list took off. */
   silentStaff: Schema.Int,
   /** Others in either clan who have the rank of the owner. */
   otherOwners: Schema.Array(Schema.String),

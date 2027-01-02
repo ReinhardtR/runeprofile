@@ -282,6 +282,38 @@ describe("someone who makes up their own profile", () => {
     }).pipe(onOwnDatabase),
   );
 
+  it.effect.each(["stays", "is undone"])(
+    "can't win by taking off other staff with a list that %s",
+    (fate) =>
+      Effect.gen(function* () {
+        const syncs = yield* ClanSyncs;
+        const mallory = accountIdOf("Mallory");
+        const fakes = [1, 2, 3, 4, 5].map((n) => `Fake ${n}`);
+        for (const name of ["Alice", ...MEMBERS]) {
+          yield* change(name, { clanName: "Other" });
+        }
+        for (const name of ["Mallory", ...fakes]) {
+          yield* insertKnown(name);
+          yield* says(name, "Mallory");
+        }
+        yield* withStaff;
+        yield* insertStaff("Mallory", yield* insertClan());
+
+        yield* syncs.send(mallory, listOf(["Mallory", ...fakes]));
+        const { waiting } = yield* syncs.overview(mallory);
+        yield* syncs.confirm(mallory, waiting?.id ?? 0);
+        if (fate === "is undone") {
+          const { history } = yield* syncs.overview(mallory);
+          yield* syncs.undo(mallory, history[0]?.id ?? 0);
+        }
+        yield* change("Mallory", { clanRank: 126 });
+        assert.strictEqual((yield* claim("Mallory"))?.claim, "pending");
+
+        yield* change("Gus", { clanName: "Other" });
+        assert.strictEqual((yield* claim("Mallory"))?.role, "owner");
+      }).pipe(onOwnDatabase),
+  );
+
   it.effect("can't win by taking off who disagrees, as staff", () =>
     Effect.gen(function* () {
       const syncs = yield* ClanSyncs;

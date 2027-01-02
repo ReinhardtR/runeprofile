@@ -104,6 +104,7 @@ export default Effect.gen(function* () {
       changes jsonb NOT NULL,
       members jsonb,
       titles jsonb,
+      removed_staff text[] DEFAULT '{}' NOT NULL,
       started_by text REFERENCES accounts(id) ON DELETE set null,
       taken_at timestamp NOT NULL,
       applied_at timestamp,
