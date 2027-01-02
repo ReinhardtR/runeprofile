@@ -21,7 +21,7 @@
     "API_URL": "https://api.runeprofile.com",
     "DISCORD_CHANNEL_ID": "1265359294921052173",
   },
-  // AdminRpc in apps/api-next/src/main.ts. It has no URL.
+  // AdminRpc in apps/api/src/main.ts. It has no URL.
   "services": [
     {
       "binding": "API_ADMIN",

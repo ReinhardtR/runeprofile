@@ -1,9 +1,9 @@
-import accountTypes from "../../../apps/site/src/assets/account-type-icons.json" with { type: "json" };
-import clanRanks from "../../../apps/site/src/assets/clan-rank-icons.json" with { type: "json" };
-import caTiers from "../../../apps/site/src/assets/combat-achievement-tier-icons.json" with { type: "json" };
-import hiscores from "../../../apps/site/src/assets/hiscore-icons.json" with { type: "json" };
-import misc from "../../../apps/site/src/assets/misc-icons.json" with { type: "json" };
-import skills from "../../../apps/site/src/assets/skill-icons-large.json" with { type: "json" };
+import accountTypes from "../../../apps/web/src/assets/account-type-icons.json" with { type: "json" };
+import clanRanks from "../../../apps/web/src/assets/clan-rank-icons.json" with { type: "json" };
+import caTiers from "../../../apps/web/src/assets/combat-achievement-tier-icons.json" with { type: "json" };
+import hiscores from "../../../apps/web/src/assets/hiscore-icons.json" with { type: "json" };
+import misc from "../../../apps/web/src/assets/misc-icons.json" with { type: "json" };
+import skills from "../../../apps/web/src/assets/skill-icons-large.json" with { type: "json" };
 
 /**
  * Looks sprites up by name. Not every name the API knows has one. The build of

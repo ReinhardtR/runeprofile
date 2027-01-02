@@ -15,7 +15,7 @@ const IconFile = Schema.Struct({
 export interface IconFile extends Schema.Schema.Type<typeof IconFile> {}
 
 const files = import.meta.glob<unknown>(
-  "../../../site/src/assets/*-icons*.json",
+  "../../../web/src/assets/*-icons*.json",
   { import: "default" },
 );
 

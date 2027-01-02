@@ -38,7 +38,7 @@ there.
   merge a new method can be missing for a minute: `ApiRpc` makes that an error to
   read, not a crash.
 - **The API offers the methods of `AdminRpc` only through that binding.** Never
-  give one of them a normal address in `apps/api-next`: nothing there checks who
+  give one of them a normal address in `apps/api`: nothing there checks who
   asks.
 - **No `DATABASE_URL`, and no real secrets in `vars`** of `wrangler.jsonc`. The
   database comes from the `HYPERDRIVE` binding.

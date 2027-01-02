@@ -1,4 +1,4 @@
-import { adminRpc } from "@runeprofile/api-next/testing";
+import { adminRpc } from "@runeprofile/api/testing";
 import type { AdminRpc } from "@runeprofile/contract/admin-rpc";
 
 import type { Bindings } from "../platform/env.ts";

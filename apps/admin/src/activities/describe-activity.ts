@@ -17,8 +17,8 @@ import {
   skillIcon,
 } from "@runeprofile/ui/sprites";
 
-import diaryIcon from "../../../site/src/assets/icons/achievement-diaries.png";
-import questIcon from "../../../site/src/assets/icons/quest.png";
+import diaryIcon from "../../../web/src/assets/icons/achievement-diaries.png";
+import questIcon from "../../../web/src/assets/icons/quest.png";
 import { itemName } from "../items/item-name.ts";
 import type { SavedActivity } from "./activities-api.ts";
 

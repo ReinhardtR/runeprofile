@@ -152,7 +152,7 @@ export default defineConfig({
       treeshake: {
         // Its index exports every table and schema. Only bundle what is used.
         moduleSideEffects: [
-          { test: /\/(packages\/runescape|zod)\//, sideEffects: false },
+          { test: /\/packages\/runescape\//, sideEffects: false },
         ],
         manualPureFunctions: ["COLLECTION_LOG_TABS"],
       },

@@ -29,9 +29,9 @@ const local = (localConnectionString: string): PluginConfig => {
     },
     auxiliaryWorkers: [
       {
-        configPath: "../api-next/wrangler.jsonc",
+        configPath: "../api/wrangler.jsonc",
         config: (config) => {
-          config.main = "../api-next/src/testing/local/worker.ts";
+          config.main = "../api/src/testing/local/worker.ts";
           config.hyperdrive = hyperdrive;
           Object.assign(config.vars, {
             DISCORD_APPLICATION_ID: "1",
@@ -105,7 +105,7 @@ export default defineConfig(({ command }) => ({
     noLocalLogin,
     serverOnly,
   ],
-  // As in apps/site: the browser would wait forever for scripts made too early.
+  // As in apps/web: the browser would wait forever for scripts made too early.
   server: { preTransformRequests: false },
   build: {
     // Its files are only for the admin, and don't have to be split further.
@@ -113,11 +113,11 @@ export default defineConfig(({ command }) => ({
     rolldownOptions: {
       treeshake: {
         moduleSideEffects: [
-          { test: /\/(packages\/runescape|zod)\//, sideEffects: false },
+          { test: /\/packages\/runescape\//, sideEffects: false },
         ],
       },
     },
   },
-  // As in apps/site: both plugins define buildApp, and only Effect's is right.
+  // As in apps/web: both plugins define buildApp, and only Effect's is right.
   builder: { buildApp: () => Promise.resolve() },
 }));

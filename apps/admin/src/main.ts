@@ -23,7 +23,7 @@ interface Work {
   readonly waitUntil: (work: Promise<unknown>) => void;
 }
 
-/** As in apps/api-next: timers belong to one request on Workers. */
+/** As in apps/api: timers belong to one request on Workers. */
 const scheduler = new Scheduler.MixedScheduler("sync");
 
 /** The layers are made once. Only the database connection is new each time. */

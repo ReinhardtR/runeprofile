@@ -17,8 +17,8 @@ import {
 import { pickField } from "@runeprofile/ui/pick-field";
 import { caTierIcon, hiscoreIcon, skillIcon } from "@runeprofile/ui/sprites";
 
-import diaryIcon from "../../../site/src/assets/icons/achievement-diaries.png";
-import questIcon from "../../../site/src/assets/icons/quest.png";
+import diaryIcon from "../../../web/src/assets/icons/achievement-diaries.png";
+import questIcon from "../../../web/src/assets/icons/quest.png";
 import { itemPicture } from "../components/item-icon.ts";
 
 const numbered = (label: string, value: number | string) => ({

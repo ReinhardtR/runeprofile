@@ -9,11 +9,8 @@ import {
   renderSheet,
 } from "./sprite-sheets.ts";
 
-const SITE = "apps/site/src/assets";
-const DISCORD_CARDS = [
-  "apps/api/src/internal/discord/cards",
-  "apps/api-next/src/discord/cards",
-];
+const SITE = "apps/web/src/assets";
+const DISCORD_CARDS = ["apps/api/src/discord/cards"];
 
 const readSheet = Schema.decodeEffect(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),

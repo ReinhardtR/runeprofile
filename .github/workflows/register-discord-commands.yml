@@ -8,11 +8,7 @@ name: Register Discord Commands
 on:
   push:
     branches: [main]
-    # apps/api is always the app that is live. The first path is of the old one,
-    # the second of apps/api-next once it has taken over that folder. Until then
-    # its commands aren't registered, as both have the same bot.
     paths:
-      - apps/api/src/internal/discord/**
       - apps/api/src/discord/**
       - packages/runescape/src/activity-filters.ts
   workflow_dispatch:

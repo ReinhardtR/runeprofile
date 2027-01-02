@@ -29,7 +29,6 @@ const codeOf = (html: string) => {
 /** Something that is in it whatever the build calls it. */
 const LARGE = {
   "the drop rates": { text: "oneInMax:", needs: ["Progress"] },
-  zod: { text: "ZodError", needs: [] },
 };
 
 for (const [what, { text, needs }] of Object.entries(LARGE)) {

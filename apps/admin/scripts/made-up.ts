@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { insert } from "@runeprofile/database/testing";
 
-/** As in apps/api-next/src/testing/local/players.ts. */
+/** As in apps/api/src/testing/local/players.ts. */
 const idOf = (username: string) =>
   username.toLowerCase().replaceAll(" ", "-").padEnd(28, "0");
 
@@ -219,7 +219,7 @@ const rows = Effect.gen(function* () {
 
 const readAsset = (path: string) =>
   Effect.promise(() =>
-    readFile(join(import.meta.dirname, "../../site/src/assets", path)),
+    readFile(join(import.meta.dirname, "../../web/src/assets", path)),
   );
 
 /** What the admin needs besides the players that the API makes up. */

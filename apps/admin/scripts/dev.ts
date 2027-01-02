@@ -14,7 +14,7 @@ import { makeUp } from "./made-up.ts";
 const PORT = 3004;
 const ADMIN = `http://localhost:${PORT}`;
 
-/** As in apps/site: the made-up players need a clock that moves. */
+/** As in apps/web: the made-up players need a clock that moves. */
 const addClock = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`create table local_clock (now timestamptz)`;

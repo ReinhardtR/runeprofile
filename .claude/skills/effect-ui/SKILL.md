@@ -1,10 +1,10 @@
 ---
 name: effect-ui
 description: |
-  How we build, test and look at the website (apps/site) in Effect UI. Use when changing, reviewing or debugging anything there: a page, a component, a query, a form, a dialog, a test.
+  How we build, test and look at the website (apps/web) in Effect UI. Use when changing, reviewing or debugging anything there: a page, a component, a query, a form, a dialog, a test.
 ---
 
-# Effect UI in apps/site
+# Effect UI in apps/web
 
 Effect UI is newer than what you remember, and it isn't React: look an API up, don't guess it. The
 `effect` skill is for everything that isn't about the page. What types, lint and tests already check
@@ -56,7 +56,7 @@ to ours (server, API, dialogs), `routing` has pages, `auth` signing in. Their fi
   nothing for any other name. Only the game's panels on profiles have a look of their own.
 - Look in `packages/ui/src` before you make a part: buttons, fields, tabs, tooltips, notes, tables, pages,
   and `Loading`, `Nothing` and `NotLoaded` for what isn't there. All of them together: `testing/gallery.ts`.
-- What only the site needs stays in `apps/site/src/components`. What the admin needs too moves over.
+- What only the site needs stays in `apps/web/src/components`. What the admin needs too moves over.
 - A page is `containerClass` wide, its name is `text-page text-mark`, a list is one box with lines
   (`listClass`). A page that can't be shown is a `MessagePage`.
 - A field has 16 px text on a phone, or an iPhone zooms in on it: `text-base md:text-sm`.
@@ -65,24 +65,24 @@ to ours (server, API, dialogs), `routing` has pages, `auth` signing in. Their fi
 
 `pnpm dev` starts the site with a local API, a new Postgres and made-up players who have played for
 weeks, and prints their addresses. `/api/local/login` logs in as "Example". Nothing leaves your
-computer. `pnpm --filter @runeprofile/site dev:live` is the site on the **live API**: only to look.
+computer. `pnpm --filter @runeprofile/web dev:live` is the site on the **live API**: only to look.
 
 - One component: its case at `/__workbench/<Component>/<case>`, with made-up answers.
 - `pnpm look /Example "click:button=Raids"` takes a picture at 390 and at 1440 wide, and prints what the
   browser complained about. `FULL=1` for the whole page. The steps are at the top of
-  `apps/site/scripts/steps.ts`.
+  `apps/web/scripts/steps.ts`.
 - A finger can't hover: `tap:` instead of `click:` shows what it gets.
 - `slow:/activities=3000` and `fail:/activities=500` are steps too: that API call is slow or broken from
   there on. Put `reload` after it to see it on a first visit.
 - A second one next to it: give all three commands the same `PORT` and `DEVTOOLS_PORT`.
-- The players are in `apps/api-next/src/testing/local/players.ts`. Something to show that nobody has? Add
+- The players are in `apps/api/src/testing/local/players.ts`. Something to show that nobody has? Add
   it there.
 
 Look at a picture of what you changed. Tests missed a profile 150 px too tall, and names in black on black.
 
 ## Which test
 
-| To know                                         | Write                                               | Example in `apps/site/src`    |
+| To know                                         | Write                                               | Example in `apps/web/src`     |
 | ----------------------------------------------- | --------------------------------------------------- | ----------------------------- |
 | what a rule gives                               | a test of the function                              | `clan/day-entries.test.ts`    |
 | what messages do to the state                   | `Story`, and `Story.explore` when the order matters | `progress/orders.test.ts`     |
@@ -101,7 +101,7 @@ Look at a picture of what you changed. Tests missed a profile 150 px too tall, a
   and "The Pax", never real ones.
 - Put the bug back once to see your test fail. A bug that stays for now is `it.effect.fails`.
 - `play.fire` doesn't find who hears `pointerleave`: `leaving(element)` from `testing/leaving.ts` does.
-- After changes to subscriptions, mounts or shared state: `pnpm --filter @runeprofile/site test:timings`.
+- After changes to subscriptions, mounts or shared state: `pnpm --filter @runeprofile/web test:timings`.
   To what is loaded when, or to `main.ts`: `test:built`, which builds first.
 
 ## Read a timeline

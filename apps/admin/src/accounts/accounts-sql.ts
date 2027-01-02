@@ -25,7 +25,7 @@ export interface Row extends Schema.Schema.Type<typeof Row> {}
 /** Two of its characters mean something in a pattern. */
 export const literally = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
-/** As in apps/api-next. */
+/** As in apps/api. */
 export const support = (sql: SqlClient.SqlClient) => sql`(
   select json_build_object(
     'cosmetics', cosmetics,

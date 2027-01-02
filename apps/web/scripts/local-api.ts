@@ -11,9 +11,9 @@ export const localApi = (localConnectionString: string) => {
   process.env["CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE"] =
     localConnectionString;
   return {
-    configPath: "../api-next/wrangler.jsonc",
+    configPath: "../api/wrangler.jsonc",
     config: (config) => {
-      config.main = "../api-next/src/testing/local/worker.ts";
+      config.main = "../api/src/testing/local/worker.ts";
       config.hyperdrive = [
         { binding: "HYPERDRIVE", id: "local", localConnectionString },
       ];

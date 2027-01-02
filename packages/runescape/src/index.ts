@@ -26,4 +26,3 @@ export * from "./valuable-drops.ts";
 export * from "./xp.ts";
 export * from "./badge-art.ts";
 export * from "./name-effects.ts";
-export * from "./zod-schemas.ts";

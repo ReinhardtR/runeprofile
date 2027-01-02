@@ -25,7 +25,7 @@
     "@cloudflare/vite-plugin": "^1.46.0",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@runeprofile/api-next": "workspace:*",
+    "@runeprofile/api": "workspace:*",
     "@tailwindcss/vite": "^4.0.9",
     "@types/three": "^0.174.0",
     "@vitest/coverage-v8": "5.1.2",

@@ -17,7 +17,7 @@ beforeAll(async () => {
   });
   const data = await readFile(
     new URL(
-      "../../../apps/site/src/assets/fonts/runescape.ttf",
+      "../../../apps/web/src/assets/fonts/runescape.ttf",
       import.meta.url,
     ),
   );

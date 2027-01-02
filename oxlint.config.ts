@@ -6,10 +6,9 @@ const EDGES = [
   "apps/*/src/main.ts",
   "apps/*/src/app.ts",
   "apps/*/src/client.ts",
-  "packages/twin/src/worker/**",
   "**/*.test.ts",
   "**/testing/**",
-  "apps/site/built/**",
+  "apps/web/built/**",
   "{apps,packages}/*/scripts/**",
 ];
 
@@ -27,9 +26,9 @@ const SHARED_WORK =
 
 /** They look like the game, or like Discord. */
 const OWN_LOOK = [
-  "apps/site/src/{profile,collection-log}/**",
-  "apps/site/src/components/{game-select,progress-bar}.ts",
-  "apps/site/src/info/discord-bot-page.ts",
+  "apps/web/src/{profile,collection-log}/**",
+  "apps/web/src/components/{game-select,progress-bar}.ts",
+  "apps/web/src/info/discord-bot-page.ts",
 ];
 
 /** All of these let several fibers wait for the same work. */
@@ -45,12 +44,7 @@ const SHARES_WORK = [
 
 export default defineConfig({
   extends: [recommended],
-  // The old code, until it is deleted.
   ignorePatterns: [
-    "apps/api/**",
-    "apps/web/**",
-    "apps/admin/**",
-    "packages/db/**",
     "packages/runescape/**",
     "packages/image-renderer/**",
     "packages/model-renderer/**",
@@ -107,11 +101,7 @@ export default defineConfig({
       },
     },
     {
-      files: [
-        "apps/site/src/**",
-        "apps/admin-next/src/**",
-        "packages/ui/src/**",
-      ],
+      files: ["apps/web/src/**", "apps/admin/src/**", "packages/ui/src/**"],
       rules: {
         "runeprofile/definitions-at-module-level": "error",
         "runeprofile/keyed-child-in-list": "error",
@@ -142,7 +132,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/site/src/**"],
+      files: ["apps/web/src/**"],
       rules: {
         "eslint/no-restricted-properties": [
           "error",
@@ -158,12 +148,12 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/site/src/**", "apps/admin-next/src/**"],
+      files: ["apps/web/src/**", "apps/admin/src/**"],
       excludeFiles: OWN_LOOK,
       rules: { "runeprofile/only-theme-look": "error" },
     },
     {
-      files: ["apps/site/src/browser/{storage,lazy-part}.ts"],
+      files: ["apps/web/src/browser/{storage,lazy-part}.ts"],
       rules: {
         "eslint/no-restricted-globals": "off",
         "eslint/no-restricted-properties": "off",

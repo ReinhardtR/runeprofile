@@ -1,5 +1,5 @@
 {
-  "name": "@runeprofile/api-next",
+  "name": "@runeprofile/api",
   "version": "0.0.0",
   "private": true,
   "type": "module",

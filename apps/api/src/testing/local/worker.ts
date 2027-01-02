@@ -31,7 +31,7 @@ const local = App.make(env, {
   players: [{ what: "Making up players", run: Effect.orDie(makeUpPlayers) }],
 });
 
-/** See `slow` and `fail` in apps/site/scripts/steps.ts. */
+/** See `slow` and `fail` in apps/web/scripts/steps.ts. */
 interface Rule {
   readonly path: string;
   readonly wait?: number;

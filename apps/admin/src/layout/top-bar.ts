@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html";
 
 import { MenuButton } from "@runeprofile/ui/menu-button";
 
-import logo from "../../../site/src/assets/misc/logo.webp";
+import logo from "../../../web/src/assets/misc/logo.webp";
 import { AppRoute } from "../routes.ts";
 import { Search } from "../search/search.ts";
 import { WaitingCount } from "./waiting-count.ts";
