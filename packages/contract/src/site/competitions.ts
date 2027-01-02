@@ -10,7 +10,7 @@ import {
 import { ModelPerks } from "@runeprofile/domain/perks";
 
 import { CachePolicy } from "../cache-policy.ts";
-import { Time, WholeNumberParam, pageFields, pageQuery } from "../paging.ts";
+import { Time, WholeNumberParam, cursorQuery, pageFields } from "../paging.ts";
 import { RateLimitPolicy } from "../rate-limit-policy.ts";
 import { ClanName, Member } from "./clans.ts";
 import {
@@ -138,28 +138,33 @@ const params = {
     Schema.isBetween({ minimum: 1, maximum: 2 ** 31 - 1 }),
   ),
 };
-const listQuery = pageQuery({ max: 50, default: 10 });
-const playersQuery = pageQuery({ max: 100, default: 25 });
 
+/** Anyone can ask, so how long a page is isn't up to them. */
 export class CompetitionsGroup extends HttpApiGroup.make("competitions").add(
   HttpApiEndpoint.get("list", "/clans/:name/competitions", {
     params: { name: ClanName },
-    query: listQuery,
+    query: cursorQuery,
     success: ClanCompetitions,
     error: withCode(InvalidCursor),
-  }).annotate(CachePolicy, {
-    cache: "clan-competitions-v2",
-    control: "public, max-age=0, s-maxage=60",
-  }),
+  })
+    .annotate(RateLimitPolicy, "clanSearch")
+    .annotate(CachePolicy, {
+      cache: "clan-competitions-v2",
+      query: Object.keys(cursorQuery),
+      control: "public, max-age=0, s-maxage=60",
+    }),
   HttpApiEndpoint.get("get", "/competitions/:id", {
     params,
-    query: playersQuery,
+    query: cursorQuery,
     success: CompetitionPage,
     error: [withCode(CompetitionNotFound), withCode(InvalidCursor)],
-  }).annotate(CachePolicy, {
-    cache: "competitions-v2",
-    control: "public, max-age=0, s-maxage=60",
-  }),
+  })
+    .annotate(RateLimitPolicy, "clanSearch")
+    .annotate(CachePolicy, {
+      cache: "competitions-v2",
+      query: Object.keys(cursorQuery),
+      control: "public, max-age=0, s-maxage=60",
+    }),
 ) {}
 
 const Title = Schema.Trim.check(
@@ -213,7 +218,7 @@ export class ManageCompetitionsGroup extends HttpApiGroup.make(
   }),
   /** Null for who can't change the competitions of a clan. */
   HttpApiEndpoint.get("list", "/customize/competitions", {
-    query: listQuery,
+    query: cursorQuery,
     success: Schema.NullOr(
       Schema.Struct({
         ...shownProfile,
@@ -231,7 +236,7 @@ export class ManageCompetitionsGroup extends HttpApiGroup.make(
   /** Null for who can't change this one. */
   HttpApiEndpoint.get("get", "/customize/competitions/:id", {
     params,
-    query: playersQuery,
+    query: cursorQuery,
     success: Schema.NullOr(
       Schema.Struct({
         ...shownProfile,

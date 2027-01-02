@@ -8,5 +8,10 @@ export const CachePolicy = Context.Reference<{
    * keep the answer.
    */
   readonly cache: string | null;
+  /**
+   * The parameters that change the answer. With these, others in an address
+   * don't make an answer of their own.
+   */
+  readonly query?: ReadonlyArray<string>;
   readonly control: string;
 } | null>("runeprofile/contract/CachePolicy", { defaultValue: () => null });

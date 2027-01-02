@@ -3,13 +3,10 @@ import { UiHttpApi } from "effect/ui";
 
 import { fromSite } from "../api/site-client.ts";
 
-const pageQuery = (limit: number) => (cursor: Option.Option<string>) => ({
-  limit,
+export const pageAfter = (cursor: Option.Option<string>) => ({
   direction: "next" as const,
   ...(Option.isSome(cursor) && { cursor: cursor.value }),
 });
-export const listQuery = pageQuery(10);
-export const rankingQuery = pageQuery(50);
 
 /** The competition in an address, if there could be one. */
 export const competitionIn = ({ id }: { readonly id: string }) =>
@@ -28,7 +25,7 @@ export class ListCompetitions extends UiHttpApi.InfiniteService<ListCompetitions
     next: (lastPage) => Option.fromNullOr(lastPage.nextCursor),
     request: ({ name }, cursor) => ({
       params: { name },
-      query: listQuery(cursor),
+      query: pageAfter(cursor),
     }),
   },
 ) {}
@@ -46,7 +43,7 @@ export class GetCompetition extends UiHttpApi.InfiniteService<GetCompetition>()(
     next: (lastPage) => Option.fromNullOr(lastPage.nextCursor),
     request: ({ id }, cursor) => ({
       params: { id },
-      query: rankingQuery(cursor),
+      query: pageAfter(cursor),
     }),
   },
 ) {}

@@ -1,10 +1,16 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { beforeEach } from "vitest";
 
 import { insert } from "@runeprofile/database/testing";
 
 import { PER_MINUTE_KEY } from "../hiscores/checks-per-minute.ts";
-import { setInKv } from "../recordings/testing/world.ts";
+import {
+  hitRateLimit,
+  setInKv,
+  startOver,
+  takeNotes,
+} from "../recordings/testing/world.ts";
 import { Api, codeOf, logIn, newBrowser } from "../testing/browser.ts";
 import {
   inHours,
@@ -37,6 +43,76 @@ const withClan = <A, E, R>(test: (clanId: number) => Effect.Effect<A, E, R>) =>
     setInKv(PER_MINUTE_KEY, "60");
     return yield* test(clanId);
   }).pipe(Effect.provide(Api.layer));
+
+beforeEach(startOver);
+
+describe("reading competitions", () => {
+  const withPages = <A, E, R>(
+    test: (paths: ReadonlyArray<string>) => Effect.Effect<A, E, R>,
+  ) =>
+    withClan(
+      Effect.fnUntraced(function* (clanId) {
+        const id = yield* insertCompetition(clanId);
+        for (const player of ["Alice", "Bob", "Carol"]) {
+          yield* insertCompetitor(id, player, [[0], [100]]);
+        }
+        return yield* test([
+          `/competitions/${id}`,
+          "/clans/The%20Pax/competitions",
+        ]);
+      }),
+    );
+
+  it.live("keeps one answer, whatever else is in the address", () =>
+    withPages(
+      Effect.fnUntraced(function* (paths) {
+        const api = yield* Api;
+        for (const path of paths) {
+          takeNotes();
+          const { body } = yield* api.send(path);
+          assert.include(takeNotes(), "edge cache put");
+          for (const more of ["?limit=1", "?limit=7", "?a=b", "?limit=x"]) {
+            const answer = yield* api.send(`${path}${more}`);
+            assert.strictEqual(answer.status, 200, more);
+            assert.deepStrictEqual(answer.body, body, more);
+            assert.notInclude(takeNotes(), "edge cache put", more);
+          }
+        }
+      }),
+    ),
+  );
+
+  it.live("keeps the pages apart", () =>
+    withPages(
+      Effect.fnUntraced(function* (paths) {
+        const api = yield* Api;
+        for (const path of paths) {
+          yield* api.send(path);
+          takeNotes();
+          yield* api.send(`${path}?direction=prev`);
+          assert.include(takeNotes(), "edge cache put");
+          const { status } = yield* api.send(`${path}?cursor=made-up`);
+          assert.strictEqual(status, 400);
+        }
+      }),
+    ),
+  );
+
+  it.live("is refused to who asks too much, and never to our website", () =>
+    withPages(
+      Effect.fnUntraced(function* (paths) {
+        const api = yield* Api;
+        hitRateLimit();
+        for (const path of paths) {
+          const headers = { "cf-connecting-ip": "192.0.2.1" };
+          const { status } = yield* api.send(path, { headers });
+          assert.strictEqual(status, 429, path);
+          assert.strictEqual((yield* api.send(path)).status, 200, path);
+        }
+      }),
+    ),
+  );
+});
 
 describe("managing competitions", () => {
   it.live("goes from making one to cancelling it", () =>
@@ -191,7 +267,7 @@ describe("managing competitions", () => {
           ],
         );
         const api = yield* Api;
-        const { body } = yield* api.send(`/competitions/${id}?limit=50`);
+        const { body } = yield* api.send(`/competitions/${id}`);
         assert.lengthOf(body.players, 3);
         assert.notInclude(JSON.stringify(body), "former");
         assert.notInclude(JSON.stringify(body), "Dora");

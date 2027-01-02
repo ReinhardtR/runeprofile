@@ -12,6 +12,9 @@ import { CompetitionClock } from "./competition-clock.ts";
 import { CompetitionEditor } from "./competition-editor.ts";
 import { Competitions } from "./competitions.ts";
 
+const ENDED_PER_PAGE = 10;
+const PLAYERS_PER_PAGE = 50;
+
 export const CompetitionsHttp = HttpApiBuilder.group(
   Api,
   "competitions",
@@ -20,10 +23,14 @@ export const CompetitionsHttp = HttpApiBuilder.group(
     return handlers.handleAll({
       list: Effect.fnUntraced(function* ({ params: { name }, query }) {
         yield* addToLog({ clan_name: name });
-        return yield* competitions.list(name, query);
+        return yield* competitions.list(name, {
+          ...query,
+          limit: ENDED_PER_PAGE,
+        });
       }),
 
-      get: ({ params: { id }, query }) => competitions.get(id, query),
+      get: ({ params: { id }, query }) =>
+        competitions.get(id, { ...query, limit: PLAYERS_PER_PAGE }),
     });
   }),
 );
@@ -57,7 +64,10 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
       list: Effect.fnUntraced(function* ({ query }) {
         const editor = yield* findEditor;
         if (Option.isNone(editor)) return null;
-        const list = yield* competitions.list(editor.value.clanName, query);
+        const list = yield* competitions.list(editor.value.clanName, {
+          ...query,
+          limit: ENDED_PER_PAGE,
+        });
         return Struct.assign(list, {
           ...editor.value,
           isPaused: yield* competitionClock.isPaused,
@@ -69,7 +79,7 @@ export const ManageCompetitionsHttp = HttpApiBuilder.group(
         if (Option.isNone(editor)) return null;
         const { username, clanName } = editor.value;
         const competition = yield* competitions
-          .get(id, query)
+          .get(id, { ...query, limit: PLAYERS_PER_PAGE })
           .pipe(
             Effect.catchTag("CompetitionNotFound", () => Effect.succeed(null)),
           );
