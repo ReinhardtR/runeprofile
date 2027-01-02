@@ -275,7 +275,10 @@ export const make = Effect.gen(function* () {
           or blocked_at is not null
           or exists (select from clan_looks where clan_id = clans.id)
           or exists (select from clan_staff where clan_id = clans.id)
-          or exists (select from clan_rosters where clan_id = clans.id)
+          or exists (
+            select from clan_rosters
+            where clan_id = clans.id and undone_at is null
+          )
           or exists (select from clan_syncs where clan_id = clans.id)
           or exists (select from clan_name_changes where clan_id = clans.id)
           or exists (select from competitions where clan_id = clans.id)

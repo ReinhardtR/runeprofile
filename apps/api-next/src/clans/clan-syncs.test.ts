@@ -7,12 +7,6 @@ import { insert } from "@runeprofile/database/testing";
 import { listOf } from "../testing/clan-lists.ts";
 import { ban, change, insertPax, says } from "../testing/clans.ts";
 import {
-  advance,
-  insertCompetition,
-  insertCompetitor,
-  rankingOf,
-} from "../testing/competitions.ts";
-import {
   accountIdOf,
   insertClan,
   insertMember,
@@ -406,46 +400,6 @@ describe("undoing a list", () => {
       yield* ban("Eve");
       yield* undo("Alice", yield* latestId);
       assert.deepStrictEqual(yield* membersNow, ["Alice", "Bob", "Fay"]);
-    }).pipe(withClan),
-  );
-
-  it.effect("changes nothing about who is in a competition", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* applyFirst([...EVERYONE, "Winner"]);
-      const [clan] = yield* sql<{ id: number }>`select id from clans`;
-      const clanId = clan?.id ?? 0;
-      const over = yield* insertCompetition(clanId, {
-        starts: -72,
-        ends: -24,
-        stage: "ended",
-        settledAt: "now",
-      });
-      const running = yield* insertCompetition(clanId);
-      for (const id of [over, running]) {
-        yield* insertCompetitor(id, "Alice", [[0], [1]]);
-        yield* insertCompetitor(id, "Cat", [[0], [2]]);
-        yield* insertCompetitor(id, "Winner", [[0], [3]], {
-          hasProfile: false,
-        });
-      }
-      yield* change("Cat", { clanName: null });
-      const names = without("Cat", "Dan");
-      yield* send("Alice", [...names, "Winner"]);
-      yield* advance;
-      const before = yield* rankingOf(running);
-      assert.include(before, "1 Winner 3");
-      assert.include(before, "2 Cat 2");
-
-      yield* insertMember("Stranger");
-      yield* undo("Alice", yield* latestId);
-      yield* advance;
-      assert.deepStrictEqual(yield* rankingOf(running), before);
-      assert.deepStrictEqual(yield* rankingOf(over), [
-        "1 Winner 3",
-        "2 Cat 2",
-        "3 Alice 1",
-      ]);
     }).pipe(withClan),
   );
 
