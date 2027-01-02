@@ -5,13 +5,19 @@ import { SqlClient } from "effect/sql";
 import { listOf } from "../testing/clan-lists.ts";
 import { ban, change, insertKnown, insertPax, says } from "../testing/clans.ts";
 import {
+  checkNow,
+  ranked,
+  turnChecksOn,
+  whoHasATurn,
+} from "../testing/hiscore-checks.ts";
+import {
   accountIdOf,
   insertClan,
   insertMember,
   insertStaff,
 } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
-import { TestLayer, sync } from "../testing/world.ts";
+import { TestLayer, World, sync } from "../testing/world.ts";
 import { ClanMemberChecks } from "./clan-member-checks.ts";
 import { ClanSyncs } from "./clan-syncs.ts";
 
@@ -77,6 +83,7 @@ const NO_CLAN = {
 describe("a clan that nobody manages", () => {
   it.effect("loses who three members miss for a day", () =>
     Effect.gen(function* () {
+      yield* says("Fay", "Alice", { joinedOn: "2024-03-09" });
       const list = [...without("Fay"), "Newcomer"];
       const ranks = { Bob: 5 };
       assert.deepStrictEqual(yield* send("Alice", list, { ranks }), {
@@ -164,6 +171,57 @@ describe("a clan that nobody manages", () => {
         missing: 0,
         removed: 0,
       });
+    }).pipe(withClan),
+  );
+
+  it.effect(
+    "loses who can have a new name once the hiscores have the old",
+    () =>
+      Effect.gen(function* () {
+        const world = yield* World;
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`update accounts set totals_day = current_date - 3`;
+        const list = [...without("Fay"), "Newcomer"];
+        const agree = Effect.gen(function* () {
+          for (const by of ["Alice", "Bob", "Cat"]) {
+            yield* wait(13);
+            yield* send(by, list);
+          }
+        });
+        yield* agree;
+        assert.isTrue(yield* isInClan("Fay"));
+        assert.isEmpty(yield* whoHasATurn, "the checks are off");
+
+        yield* turnChecksOn();
+        yield* send("Dan", list);
+        assert.deepStrictEqual(yield* whoHasATurn, ["Fay"]);
+        yield* checkNow("Fay");
+        yield* send("Eve", list);
+        assert.isTrue(yield* isInClan("Fay"), "not found");
+
+        world.hiscores = ranked({ Attack: 1_500 });
+        yield* checkNow("Fay");
+        yield* sql`delete from clan_member_checks`;
+        yield* sql`update hiscore_checks set xp_known_at = now() - interval '2 days'`;
+        yield* agree;
+        assert.isTrue(yield* isInClan("Fay"), "found before they were missing");
+
+        yield* sql`update accounts set totals_day = current_date - 3`;
+        yield* checkNow("Fay");
+        yield* send("Dan", list);
+        assert.isFalse(yield* isInClan("Fay"));
+      }).pipe(withClan),
+  );
+
+  it.effect("keeps everyone when lists are cut off", () =>
+    Effect.gen(function* () {
+      for (const name of EVERYONE) yield* syncedHoursAgo(name, 40);
+      assert.strictEqual(
+        yield* tagOf(send("Alice", ["Alice", "Bob", "Cat"])),
+        "InvalidRoster",
+      );
+      assert.isTrue(yield* isAsked("Alice"));
+      yield* send("Alice", ["Alice", "Bob", "Cat", "Dan"]);
     }).pipe(withClan),
   );
 

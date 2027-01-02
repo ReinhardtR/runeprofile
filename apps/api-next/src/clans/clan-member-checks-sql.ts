@@ -135,6 +135,19 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /** When the hiscores last had these by our name for them, and not as less. */
+  const findNames = flow(
+    SqlSchema.findAll({
+      Request: Schema.Array(AccountId),
+      Result: Schema.Struct({ id: AccountId, seenAt: Timestamp.Timestamp }),
+      execute: (ids) => sql`
+        select account_id as id, xp_known_at as seen_at from hiscore_checks
+        where account_id = any(${ids}::text[]) and xp_known_at is not null
+      `,
+    }),
+    Effect.orDie,
+  );
+
   /** Not who synced meanwhile. This is no sync either, so `updated_at` stays. */
   const removeMembers = flow(
     SqlSchema.findAll({
@@ -188,6 +201,7 @@ export const make = Effect.gen(function* () {
     findProfiles,
     save,
     findChecks,
+    findNames,
     removeMembers,
     keepRemoved,
     forgetOld,

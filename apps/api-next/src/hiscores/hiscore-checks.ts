@@ -18,6 +18,7 @@ import {
 import { SqlError } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
+import type { AccountId } from "@runeprofile/domain/account";
 import {
   DAYS_BETWEEN_CHECKS,
   hasAllSkills,
@@ -116,6 +117,10 @@ export class HiscoreChecks extends Context.Service<
     readonly plan: Effect.Effect<void>;
     /** For someone whose page is opened. */
     readonly request: (username: string) => Effect.Effect<void>;
+    /** For who can have another name by now. */
+    readonly requestNames: (
+      ids: ReadonlyArray<AccountId>,
+    ) => Effect.Effect<void>;
     /** Each minute: checks whose turn it is. Takes most of that minute. */
     readonly run: Effect.Effect<void>;
   }
@@ -147,6 +152,13 @@ export class HiscoreChecks extends Context.Service<
         username: string,
       ) {
         if ((yield* checksPerMinute) > 0) yield* queries.request(username);
+      });
+
+      const requestNames = Effect.fn("HiscoreChecks.requestNames")(function* (
+        ids: ReadonlyArray<AccountId>,
+      ) {
+        if (ids.length === 0 || (yield* checksPerMinute) === 0) return;
+        yield* queries.requestNames(ids);
       });
 
       /** Why there is no use to ask about someone, if there isn't. */
@@ -415,7 +427,7 @@ export class HiscoreChecks extends Context.Service<
         yield* checkPlayers(perMinute, trouble);
       }).pipe(Effect.orDie, Effect.withSpan("HiscoreChecks.run"));
 
-      return HiscoreChecks.of({ plan, request, run });
+      return HiscoreChecks.of({ plan, request, requestNames, run });
     }),
   );
 }

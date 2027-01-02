@@ -46,15 +46,53 @@ export const missingOn = (
   const others = profiles.filter(
     ({ joinedOn }) => joinedOn === null || !unknownDays.has(joinedOn),
   );
-  return leaversIn(planSync(roster, others, ownerId).changes);
+  const isDayUnknown = new Set(
+    unknownDays.size === 0
+      ? []
+      : others
+          .filter(({ joinedOn }) => joinedOn === null)
+          .map(({ accountId }) => accountId),
+  );
+  return leaversIn(planSync(roster, others, ownerId).changes).map(
+    ({ accountId, syncedAt, before, after }) => ({
+      accountId,
+      syncedAt,
+      before,
+      after,
+      /** Without the day, they can be any name that we don't know. */
+      needsProofOfName: isDayUnknown.has(accountId),
+    }),
+  );
+};
+
+const RECENTLY = 2 * 24 * 60 * 60 * 1000;
+const MANY = 3;
+const LARGE_SHARE = 0.2;
+
+/**
+ * Whether a list misses so many who said to be in the clan just now, that a part
+ * of it must be gone.
+ */
+export const isCutOff = (
+  missing: ReadonlyArray<{ readonly accountId: AccountId }>,
+  profiles: ReadonlyArray<{
+    readonly accountId: AccountId;
+    readonly syncedAt: number;
+  }>,
+  now: number,
+) => {
+  const recent = profiles.filter(({ syncedAt }) => now - syncedAt < RECENTLY);
+  const ids = new Set(missing.map(({ accountId }) => accountId));
+  const count = recent.filter(({ accountId }) => ids.has(accountId)).length;
+  return count >= MANY && count > recent.length * LARGE_SHARE;
 };
 
 /**
- * Whether members agree that someone left: different ones, for a day, and nobody
- * saw them in the clan since, nor did they send a list themselves. Anyone can
- * make up a list, so one is never enough.
+ * Since when members agree that someone left, or null when they don't: different
+ * ones, for a day, and nobody saw them in the clan since, nor did they send a
+ * list themselves. Anyone can make up a list, so one is never enough.
  */
-export const hasLeft = (
+export const agreeSince = (
   player: { readonly accountId: AccountId; readonly syncedAt: number },
   checks: ReadonlyArray<MemberCheck>,
 ) => {
@@ -68,8 +106,10 @@ export const hasLeft = (
   );
   const since = checks.filter(({ takenAt }) => takenAt > lastSeen);
   const times = since.map(({ takenAt }) => takenAt);
-  return (
-    new Set(since.map(({ accountId }) => accountId)).size >= NEEDED_MEMBERS &&
-    Math.max(...times) - Math.min(...times) >= NEEDED_TIME
-  );
+  const first = Math.min(...times);
+  const members = new Set(since.map(({ accountId }) => accountId));
+  return members.size >= NEEDED_MEMBERS &&
+    Math.max(...times) - first >= NEEDED_TIME
+    ? first
+    : null;
 };

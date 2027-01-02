@@ -159,6 +159,29 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
+  /**
+   * Within a day, to see whether these still have their name. Once a week for
+   * who doesn't.
+   */
+  const requestNames = flow(
+    SqlSchema.void({
+      Request: Schema.Array(AccountId),
+      execute: (ids) => sql`
+        insert into hiscore_checks (account_id, next_check_at)
+        select id, now() + random() * interval '20 hours' from accounts
+        where id = any(${ids}::text[]) and updated_at < now() - ${minAge}
+        on conflict (account_id) do update set
+          next_check_at = least(hiscore_checks.next_check_at, excluded.next_check_at)
+        where hiscore_checks.misses <> ${SOMEONE_ELSE}
+          and (
+            hiscore_checks.checked_at is null
+            or hiscore_checks.checked_at < now() - interval '7 days'
+          )
+      `,
+    }),
+    Effect.orDie,
+  );
+
   /** After their first check, that decides when the next one is. */
   const planStopped = flow(
     SqlSchema.void({
@@ -217,5 +240,13 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  return { claim, save, keepOnHold, request, planStopped, planSupporters };
+  return {
+    claim,
+    save,
+    keepOnHold,
+    request,
+    requestNames,
+    planStopped,
+    planSupporters,
+  };
 });

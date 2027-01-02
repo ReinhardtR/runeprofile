@@ -8,10 +8,15 @@ import {
 import type { ClanList } from "@runeprofile/contract/site/plugin";
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
-import { hasLeft, missingOn } from "@runeprofile/domain/clan-member-checks";
+import {
+  agreeSince,
+  isCutOff,
+  missingOn,
+} from "@runeprofile/domain/clan-member-checks";
 import { nameKey } from "@runeprofile/domain/clan-roster";
 import { isOnRoster, isValidRoster } from "@runeprofile/domain/clan-sync";
 
+import { HiscoreChecks } from "../hiscores/hiscore-checks.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import * as ClanMemberChecksSql from "./clan-member-checks-sql.ts";
@@ -24,6 +29,7 @@ const millisOf = (timestamp: string) =>
  * Keeps a clan without an owner or staff here like it is in the game: a few
  * members send their list each day, and who is missing for all of them left.
  * Nobody is added and no rank changes, as nobody vouches for these lists.
+ * Someone who can have another name by now has to be on the hiscores with theirs.
  */
 export class ClanMemberChecks extends Context.Service<
   ClanMemberChecks,
@@ -49,6 +55,7 @@ export class ClanMemberChecks extends Context.Service<
       const queries = yield* ClanMemberChecksSql.make;
       const clanSyncs = yield* ClanSyncsSql.make;
       const players = yield* Players;
+      const hiscoreChecks = yield* HiscoreChecks;
 
       const isAsked = Effect.fn("ClanMemberChecks.isAsked")((id: AccountId) =>
         Effect.map(queries.findAsked(id), Option.isSome),
@@ -72,21 +79,47 @@ export class ClanMemberChecks extends Context.Service<
           return yield* new InvalidRoster();
         }
         const missing = missingOn(roster, profiles, asked.ownerId);
+        const times = profiles.map(({ accountId, syncedAt }) => ({
+          accountId,
+          syncedAt: millisOf(syncedAt),
+        }));
+        if (isCutOff(missing, times, millisOf(asked.now))) {
+          return yield* new InvalidRoster();
+        }
         yield* queries.save({
           ...clan,
           accountId: id,
           missing: missing.map(({ accountId }) => accountId),
         });
-        if (missing.length === 0) return { missing: 0, removed: 0 };
+        if (missing.length === 0) {
+          return { missing: 0, removed: 0, unproven: [] };
+        }
+        const unproven = missing.flatMap(({ accountId, needsProofOfName }) =>
+          needsProofOfName ? [accountId] : [],
+        );
 
         const checks = (yield* queries.findChecks(clan.clanName)).map(
           (one) => ({ ...one, takenAt: millisOf(one.takenAt) }),
         );
-        const leavers = missing.filter(({ accountId, syncedAt }) =>
-          hasLeft({ accountId, syncedAt: millisOf(syncedAt) }, checks),
+        const seenAt = new Map(
+          (yield* queries.findNames(unproven)).map(
+            ({ id, seenAt }) => [id, millisOf(seenAt)] as const,
+          ),
+        );
+        const leavers = missing.filter(
+          ({ accountId, syncedAt, needsProofOfName }) => {
+            const since = agreeSince(
+              { accountId, syncedAt: millisOf(syncedAt) },
+              checks,
+            );
+            return (
+              since !== null &&
+              (!needsProofOfName || (seenAt.get(accountId) ?? 0) > since)
+            );
+          },
         );
         if (leavers.length === 0) {
-          return { missing: missing.length, removed: 0 };
+          return { missing: missing.length, removed: 0, unproven };
         }
         yield* clanSyncs.lockPlayers(leavers.map(({ accountId }) => accountId));
         const gone = new Set(
@@ -97,7 +130,7 @@ export class ClanMemberChecks extends Context.Service<
           takenAt: clan.takenAt,
           removed: leavers.filter(({ accountId }) => gone.has(accountId)),
         });
-        return { missing: missing.length, removed: gone.size };
+        return { missing: missing.length, removed: gone.size, unproven };
       });
 
       const send = Effect.fn("ClanMemberChecks.send")(function* (
@@ -105,7 +138,11 @@ export class ClanMemberChecks extends Context.Service<
         list: Pick<ClanList, "clanName" | "members">,
       ) {
         yield* players.get(id);
-        return yield* transaction(check(id, list));
+        const checked = yield* transaction(check(id, list));
+        if (!checked) return null;
+        const { unproven, ...counts } = checked;
+        yield* hiscoreChecks.requestNames(unproven);
+        return counts;
       });
 
       return ClanMemberChecks.of({
