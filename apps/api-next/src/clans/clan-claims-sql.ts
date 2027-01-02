@@ -108,11 +108,22 @@ export const make = Effect.gen(function* () {
           from clan_syncs join this_clan on this_clan.id = clan_id
           where applied_at > ${monthAgo}
         ), people as (
-          select accounts.id, clan, is_new as is_member
+          select accounts.id, clan, is_new as is_member, clan_rank
           from names join accounts on lower(accounts.clan_name) = clan
-          union
+          union all
+          -- Taken off by what members see. Anyone can make that up, so it
+          -- changes nothing here until their own game says that they left.
+          select accounts.id, clan, is_new, (change->'before'->>'rank')::int
+          from names
+          join clan_member_checks as checks on lower(checks.clan_name) = clan
+          cross join lateral jsonb_array_elements(removed) as change
+          join accounts
+            on accounts.id = change->>'accountId'
+            and accounts.clan_name is null
+            and accounts.updated_at = (change->>'syncedAt')::timestamp
+          union all
           -- Taken off by a list, maybe of the one who wants the clan.
-          select accounts.id, clan, false
+          select accounts.id, clan, false, null
           from names
           join clan_reports on lower(clan_reports.clan_name) = clan
           join accounts
@@ -122,21 +133,30 @@ export const make = Effect.gen(function* () {
             where later.account_id = accounts.id
               and later.reported_at > clan_reports.reported_at
           )
-          union
-          select accounts.id, clan, false
+          union all
+          select accounts.id, clan, false, null
           from claimant cross join staff join accounts using (id)
           where clan_name is null
         ), members as (
           select
             accounts.username,
             is_member,
-            clan_rank = ${CLAN_OWNER_RANK} as is_owner,
+            is_owner,
             accounts.created_at < ${monthAgo} as is_known,
             clan = (select clan from claimant)
               and accounts.id in (select id from staff) as is_staff,
             owner_name,
             ${nameKey(sql, sql`owner_name`)} as owner
-          from people
+          from (
+            select
+              id,
+              clan,
+              bool_or(is_member) as is_member,
+              coalesce(bool_or(clan_rank = ${CLAN_OWNER_RANK}), false)
+                as is_owner
+            from people
+            group by id, clan
+          ) as person
           join accounts using (id)
           left join lateral (
             select owner_name from clan_reports

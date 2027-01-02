@@ -5,16 +5,25 @@ import { createHash } from "node:crypto";
 
 import { Players } from "../players/players.ts";
 import { listOf } from "../testing/clan-lists.ts";
-import { ban, change, insertKnown, insertPax, says } from "../testing/clans.ts";
+import {
+  ban,
+  change,
+  insertKnown,
+  insertPax,
+  ownerOf,
+  says,
+} from "../testing/clans.ts";
 import { asRequest } from "../testing/request.ts";
 import {
   accountIdOf,
   insertClan,
+  insertLook,
   insertMember,
   insertStaff,
 } from "../testing/rows.ts";
 import { tagOf } from "../testing/tag-of.ts";
 import { TestLayer, makeSlow, sync } from "../testing/world.ts";
+import { ClanClaims } from "./clan-claims.ts";
 import { ClanMemberChecks } from "./clan-member-checks.ts";
 import { ClanSyncs } from "./clan-syncs.ts";
 
@@ -336,6 +345,78 @@ describe("a list of a member", () => {
         yield* sql`select account_id from clan_member_checks`,
         [{ accountId: accountIdOf("Bob") }],
       );
+    }).pipe(withClan),
+  );
+});
+
+describe("who made-up lists take off a clan", () => {
+  const FAKES = ["Mal 1", "Mal 2", "Mal 3", "Mal 4", "Mal 5", "Mal 6"];
+  const claim = (name: string) =>
+    ClanClaims.use((claims) => asRequest(claims.claim(accountIdOf(name))));
+  const voteOff = Effect.fnUntraced(function* (
+    name: string,
+    clanName = "The Pax",
+  ) {
+    for (const by of FAKES.slice(0, 3)) {
+      yield* send(by, [...FAKES, ...without(name)], { clanName });
+      yield* wait(13);
+    }
+    assert.deepStrictEqual(yield* clanOf(name), NO_CLAN);
+  });
+
+  it.effect("still is in the way of who claims it", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`delete from clan_reports`;
+      // So that only the others are asked.
+      for (const name of EVERYONE) yield* syncedHoursAgo(name, 8 * 24);
+      for (const name of FAKES) {
+        yield* insertKnown(name);
+        yield* says(name, "Mal 1");
+      }
+      yield* change("Mal 1", { clanRank: 126 });
+      yield* claim("Mal 1");
+      yield* voteOff("Alice");
+      yield* claim("Mal 1");
+      assert.isNull(yield* ownerOf());
+      yield* sql`update clan_claims set created_at = now() - interval '31 days'`;
+      const giveUndisputed = ClanClaims.use((claims) => claims.giveUndisputed);
+      yield* giveUndisputed;
+      assert.isNull(yield* ownerOf());
+
+      // Until her own game says that she left.
+      yield* syncedHoursAgo("Alice", 0);
+      yield* giveUndisputed;
+      assert.strictEqual(yield* ownerOf(), "Mal 1");
+    }).pipe(withClan),
+  );
+
+  it.effect("still is in the way of another clan that wants the name", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const joinedOn = "2024-03-09";
+      for (const clanName of ["Mals", "The Pax"]) {
+        for (const name of FAKES) {
+          if (clanName === "Mals") yield* insertKnown(name, { clanName });
+          yield* says(name, "Mal 1", { clanName, joinedOn });
+        }
+      }
+      yield* insertClan("Mal 1", "Mals");
+      yield* insertLook("Zed", { sponsorId: null });
+      yield* sql`delete from clan_reports where owner_name <> 'Mal 1'`;
+      for (const name of without("Fay"))
+        yield* change(name, { clanName: null });
+      for (const name of FAKES) yield* change(name, { clanName: "The Pax" });
+      yield* change("Mal 1", { clanRank: 126 });
+      yield* claim("Mal 1");
+      assert.isNull(yield* ownerOf());
+
+      yield* voteOff("Fay");
+      yield* claim("Mal 1");
+      assert.isNull(yield* ownerOf());
+      yield* syncedHoursAgo("Fay", 0);
+      yield* claim("Mal 1");
+      assert.strictEqual(yield* ownerOf(), "Mal 1");
     }).pipe(withClan),
   );
 });
