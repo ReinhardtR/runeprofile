@@ -38,7 +38,7 @@ export const SideSheet = Html.component({
         portal,
         popup: p.part(popup, (b) =>
           b.class(
-            "pointer-events-auto sticky top-0 h-dvh max-h-full w-[75vw] max-w-sm overflow-y-auto overscroll-contain border-l bg-background/80 shadow-popup outline-none backdrop-blur-md transition-transform duration-300 [scrollbar-width:thin] data-closed:translate-x-full starting:translate-x-full",
+            "pointer-events-auto sticky top-0 h-dvh max-h-full w-[75vw] max-w-sm overflow-y-auto overscroll-contain border-l bg-background/80 shadow-popup outline-none backdrop-blur-md transition-transform duration-300 data-closed:translate-x-full starting:translate-x-full",
           ),
         ),
         title: p.part(title, (b) => b.class("sr-only")),

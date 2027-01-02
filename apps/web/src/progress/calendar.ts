@@ -189,7 +189,7 @@ export const Calendar = (
             .class("relative")
             .children(
               scroller(h.div)
-                .class("overflow-x-auto pb-1 [scrollbar-width:thin]")
+                .class("overflow-x-auto pb-1")
                 .children(
                   h.div
                     .class(

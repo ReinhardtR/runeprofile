@@ -16,6 +16,8 @@
   --color-faint-foreground: oklch(0.665 0.015 284);
   --color-card: oklch(0.21 0.012 284);
   --color-popover: oklch(0.21 0.012 284);
+  --color-scrollbar: oklch(0.42 0.02 284);
+  --color-scrollbar-held: oklch(0.6 0.025 284);
   --color-muted: oklch(0.265 0.017 284);
   --color-sunken: oklch(0.148 0.008 284);
 
@@ -126,6 +128,32 @@
   }
   button:not(:disabled) {
     cursor: pointer;
+  }
+
+  /* Phones draw their own over the content, which takes no room. */
+  @media (pointer: fine) {
+    ::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+    ::-webkit-scrollbar-thumb {
+      border: 3px solid transparent;
+      border-radius: 6px;
+      background: var(--color-scrollbar) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:is(:hover, :active) {
+      background-color: var(--color-scrollbar-held);
+    }
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    /* Firefox. Where both work, these would win. */
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-scrollbar) transparent;
+      }
+    }
   }
 }
 
