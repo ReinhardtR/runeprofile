@@ -185,6 +185,18 @@ export class ClanPages extends Context.Service<
         return { name: `${id}.${EXTENSIONS[kind]}`, bytes, contentType: type };
       });
 
+      const removeUnused = Effect.fnUntraced(function* (
+        names: ReadonlyArray<string | null | undefined>,
+      ) {
+        const unused = yield* queries.findUnused(
+          names.filter(Predicate.isNotNullish),
+        );
+        yield* removeClanImages(
+          bucket,
+          unused.map(({ image }) => image),
+        );
+      });
+
       const save = Effect.fn("ClanPages.save")(function* (
         accountId: AccountId,
         changes: ClanPageChanges,
@@ -251,23 +263,16 @@ export class ClanPages extends Context.Service<
               }),
             ),
           ),
-          Effect.onError(() =>
-            removeClanImages(bucket, [logo?.name, banner?.name]),
-          ),
+          // It can be saved after all, when it took too long.
+          Effect.onError(() => removeUnused([logo?.name, banner?.name])),
         );
 
-        const replaced = [
-          logo === undefined ? null : saved.before?.logo,
-          banner === undefined ? null : saved.before?.banner,
-        ].filter(Predicate.isNotNullish);
         yield* runInBackground(
           "Removing clan images",
-          Effect.flatMap(queries.findUnused(replaced), (unused) =>
-            removeClanImages(
-              bucket,
-              unused.map(({ image }) => image),
-            ),
-          ),
+          removeUnused([
+            logo === undefined ? null : saved.before?.logo,
+            banner === undefined ? null : saved.before?.banner,
+          ]),
         );
         // Not for each change that they make while it waits.
         if (saved.added !== null) {
