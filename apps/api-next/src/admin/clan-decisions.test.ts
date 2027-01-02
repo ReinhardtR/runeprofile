@@ -404,6 +404,7 @@ describe("a name that two clans have", () => {
           { clanId: pax },
           { renamedFrom: null },
           { isNameInUse: false },
+          { silent: 0 },
         ]) {
           assert.strictEqual(yield* why(giveName(seen)), changed);
         }

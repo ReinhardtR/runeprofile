@@ -101,7 +101,9 @@ export class ClanDecisions extends Context.Service<
                 isOtherClan ||
                 !isNoWorse(now, seen) ||
                 now.renamedFrom !== seen.renamedFrom ||
-                now.isNameInUse !== seen.isNameInUse
+                now.isNameInUse !== seen.isNameInUse ||
+                // They can be in the clan that would lose its name.
+                (now.isNameInUse && now.silent > seen.silent)
               ) {
                 return yield* notDone(
                   "What speaks for and against them changed since you looked. Nothing was done.",
