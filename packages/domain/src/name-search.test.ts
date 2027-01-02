@@ -6,10 +6,11 @@ import { AccountId } from "./account.ts";
 import type { RosterMember } from "./clan-roster.ts";
 import type { RosterProfile } from "./clan-sync.ts";
 import {
-  NO_SEARCH,
+  canBeKnown,
   hasLostName,
   isSamePlayer,
   nextQuestion,
+  searchFrom,
 } from "./name-search.ts";
 import type { Numbers } from "./progress.ts";
 
@@ -20,6 +21,7 @@ const XP = Object.fromEntries(
 const skillsOf = (xp: Numbers) =>
   Object.entries(xp).map(([name, xp]) => ({ name, xp }));
 const entryOf = (xp: Numbers) => ({ skills: skillsOf(xp), activities: [] });
+const NO_SEARCH = searchFrom(undefined, 0);
 const [FIRST = "", SECOND = ""] = SKILLS;
 
 /** Someone who trained this many skills since. */
@@ -51,6 +53,8 @@ describe("whose XP it is", () => {
       SKILLS.map((name, i) => [name, i < 4 ? 60_000 + i : 20_000]),
     );
     assert.isFalse(isSame(few, few));
+    assert.isFalse(canBeKnown(skillsOf(few)));
+    assert.isTrue(canBeKnown(skillsOf(XP)));
     const maxed = Object.fromEntries(SKILLS.map((name) => [name, 200_000_000]));
     assert.isFalse(isSame(maxed, maxed));
     assert.isFalse(isSame({}, {}));
@@ -113,8 +117,8 @@ describe("what to ask next", () => {
   });
 
   it("is nothing for who still has it, or waits for one", () => {
-    const kept = { ...NO_SEARCH, kept: [old.accountId] };
-    assert.isNull(nextQuestion(kept, [old], [member("New")]));
+    const left = { ...NO_SEARCH, left: [old.accountId] };
+    assert.isNull(nextQuestion(left, [old], [member("New")]));
     const waits = profile("waits", { pendingUsername: "Other" });
     assert.isNull(nextQuestion(NO_SEARCH, [waits], [member("New")]));
   });
@@ -161,5 +165,19 @@ describe("what to ask next", () => {
     assert.isNull(ask("2026-12-21", null));
     assert.strictEqual(ask("2026-01-01", "2026-01-01"), "New");
     assert.isNull(ask("2026-01-02", "2026-01-01"));
+  });
+});
+
+it("a search is kept for some hours, and who was found for longer", () => {
+  const last = {
+    ...NO_SEARCH,
+    others: ["new"],
+    renamed: [{ before: "Example", now: "Example 2" }],
+  };
+  const hour = 60 * 60_000;
+  assert.strictEqual(searchFrom(last, 5 * hour), last);
+  assert.deepStrictEqual(searchFrom(last, 7 * hour), {
+    ...searchFrom(undefined, 7 * hour),
+    renamed: last.renamed,
   });
 });

@@ -11,7 +11,7 @@ vary: Origin
   "url": "https://runeprofile.com/customize/clan#<token 1>"
 }
 
-+ clan_syncs 1 {"applied_at": null, "changes": {"kept": [], "lost": [], "others": []}, "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": [{"joinedOn": null, "name": "Alice", "rank": 126}, {"joinedOn": null, "name": "Bob", "rank": 5}, {"joinedOn": null, "name": "Newcomer", "rank": 1}], "removed_staff": [], "started_by": "<id of alice>", "status": "waiting", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}, "undone_at": null}
++ clan_syncs 1 {"applied_at": null, "changes": {"left": [], "lost": [], "misses": [], "others": [], "renamed": [], "startedAt": 1768478400000}, "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": [{"joinedOn": null, "name": "Alice", "rank": 126}, {"joinedOn": null, "name": "Bob", "rank": 5}, {"joinedOn": null, "name": "Newcomer", "rank": 1}], "removed_staff": [], "started_by": "<id of alice>", "status": "waiting", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}, "undone_at": null}
 + profile_tokens <token 2> {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "expires_at": "2026-01-15T12:00:00", "kind": "link"}
 - profile_tokens <token 3>
 
@@ -212,7 +212,7 @@ vary: Origin
   "url": "https://runeprofile.com/customize/clan#<token 4>"
 }
 
-+ clan_syncs 4 {"applied_at": null, "changes": {"kept": [], "lost": [], "others": []}, "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": [{"joinedOn": null, "name": "Alice", "rank": 126}], "removed_staff": [], "started_by": "<id of alice>", "status": "waiting", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}, "undone_at": null}
++ clan_syncs 4 {"applied_at": null, "changes": {"left": [], "lost": [], "misses": [], "others": [], "renamed": [], "startedAt": 1768478400000}, "clan_id": 1, "created_at": "2026-01-15T12:00:00", "members": [{"joinedOn": null, "name": "Alice", "rank": 126}], "removed_staff": [], "started_by": "<id of alice>", "status": "waiting", "taken_at": "2026-01-15T12:00:00", "titles": {"1": {"icon": 1, "title": "Member"}, "5": {"icon": 50, "title": "Captain"}, "126": {"icon": 126, "title": "Owner"}}, "undone_at": null}
 - profile_tokens <token 2>
 + profile_tokens <token 5> {"account_id": "<id of alice>", "created_at": "2026-01-15T12:00:00", "expires_at": "2026-01-15T12:00:00", "kind": "link"}
 
@@ -272,7 +272,7 @@ vary: Origin
   "5": {"icon": 50, "title": "Captain"}
   "126": {"icon": 126, "title": "Owner"}
 } -> null
-~ clan_syncs 4 changes: {"kept": [], "lost": [], "others": []} -> []
+~ clan_syncs 4 changes: {"left": [], "lost": [], "misses": [], "others": [], "renamed": [], "startedAt": 1768478400000} -> []
 ~ clan_syncs 4 members: [{"joinedOn": null, "name": "Alice", "rank": 126}] -> null
 
 rate limit customize for 192.0.2.1

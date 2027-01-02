@@ -232,11 +232,13 @@ layer(TestHost.layer(), { buildPerTest: true })(
         yield* hasButton("Use this list", 0);
 
         all["/customize/clan/syncs"] = clanLists;
+        all["/customize/clan/members"] = { members: [member("Example")] };
         yield* TestClock.adjust("20 seconds");
         yield* TestHost.settle;
         yield* shows(SEARCHING, 0);
         yield* shows(QUESTION);
         yield* shows("Ex Pure is called Ex Casual now.");
+        yield* shows("2 members in the game, 1 with a RuneProfile");
       }),
     );
   },

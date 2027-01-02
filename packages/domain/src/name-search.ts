@@ -9,8 +9,10 @@ import type { Progress } from "./progress.ts";
 
 /** What the hiscores said so far about who isn't on a list. */
 export const NameSearch = Schema.Struct({
-  /** They still have their name, so they left. */
-  kept: Schema.Array(AccountId),
+  /** In milliseconds. */
+  startedAt: Schema.Finite,
+  /** They still have their name, or there is no way to tell who they are now. */
+  left: Schema.Array(AccountId),
   /** They lost it, and can be on the list with another one. */
   lost: Schema.Array(AccountId),
   /** The keys of names on the list that are none of them. */
@@ -24,13 +26,26 @@ export const NameSearch = Schema.Struct({
 });
 export type NameSearch = typeof NameSearch.Type;
 
-export const NO_SEARCH: NameSearch = {
-  kept: [],
-  lost: [],
-  others: [],
-  misses: [],
-  renamed: [],
-};
+const MAX_AGE = 6 * 60 * 60_000;
+
+/**
+ * What a new list doesn't have to look up again. Not for long, as the hiscores
+ * can be behind on who changed their name.
+ */
+export const searchFrom = (
+  last: NameSearch | undefined,
+  now: number,
+): NameSearch =>
+  last && now - last.startedAt < MAX_AGE
+    ? last
+    : {
+        startedAt: now,
+        left: [],
+        lost: [],
+        others: [],
+        misses: [],
+        renamed: last?.renamed ?? [],
+      };
 
 /** The hiscores are wrong about that at times. */
 const MAX_MISSES = 3;
@@ -39,6 +54,13 @@ const MAX_MISSES = 3;
 const MIN_XP = 50_000;
 const MAX_XP = 200_000_000;
 const MIN_SAME_SKILLS = 5;
+
+const tellingSkills = (saved: Progress["skills"]) =>
+  saved.filter(({ xp }) => xp >= MIN_XP && xp < MAX_XP);
+
+/** Whether someone has enough XP to know them by. */
+export const canBeKnown = (saved: Progress["skills"]) =>
+  tellingSkills(saved).length >= MIN_SAME_SKILLS;
 
 /**
  * Whether these can only be numbers of the same player. Nobody has exactly the
@@ -50,7 +72,7 @@ export const isSamePlayer = (
 ) => {
   if (judgeEntry(hiscores, saved, Infinity).result !== "theirs") return false;
   const now = new Map(hiscores.skills.map(({ name, xp }) => [name, xp]));
-  const telling = saved.filter(({ xp }) => xp >= MIN_XP && xp < MAX_XP);
+  const telling = tellingSkills(saved);
   const same = telling.filter(({ name, xp }) => now.get(name) === xp).length;
   return same >= MIN_SAME_SKILLS && same >= telling.length / 2;
 };
@@ -100,11 +122,11 @@ export const nextQuestion = (
   /** Who is on the list, and has no profile. */
   unknown: ReadonlyArray<RosterMember>,
 ): Question | null => {
-  const kept = new Set(search.kept);
+  const left = new Set(search.left);
   const lost = new Set(search.lost);
   const searched = missing.filter(canSearch);
   const profile = searched.find(
-    ({ accountId }) => !kept.has(accountId) && !lost.has(accountId),
+    ({ accountId }) => !left.has(accountId) && !lost.has(accountId),
   );
   if (profile) return { about: "profile", profile };
 

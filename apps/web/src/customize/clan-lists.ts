@@ -13,6 +13,8 @@ import { Tag } from "@runeprofile/ui/tag";
 import { TimeAgo } from "@runeprofile/ui/time-ago";
 import { tryAgainFor } from "@runeprofile/ui/try-again";
 
+import { clock } from "../browser/clock.ts";
+import { GetMembersWithoutProfile } from "../clan/queries.ts";
 import { GetOwnMembers } from "../competition/manage-api.ts";
 import { GetClanSyncs } from "./api.ts";
 import { DecideOnSync, Decision } from "./change-clan.ts";
@@ -27,6 +29,8 @@ import {
 } from "./session.ts";
 
 const Message = UiSchema.TaggedEnum({
+  /** While we look up who has another name. */
+  Ticked: {},
   /** With the list that is on the screen. */
   Decided: { id: Schema.Int, decision: Decision },
   ClickedUndo: { id: Schema.Int },
@@ -41,6 +45,11 @@ const TryAgain = tryAgainFor(GetClanSyncs);
 /** Someone can have decided in another tab, or a newer list came. */
 const LookAgain = Command.make("LookAgain", {}, () =>
   Query.invalidate(GetClanSyncs),
+);
+
+/** With the members, as a list can be used by itself now. */
+const LookWhileChecking = Command.make("LookWhileChecking", {}, () =>
+  Query.invalidate(GetClanSyncs, GetOwnMembers, GetMembersWithoutProfile),
 );
 
 const actionOf = (decision: Decision) =>
@@ -268,6 +277,7 @@ export const ClanLists = Html.component({
 }).make({
   init: () => ({ undoing: null }),
   update: {
+    Ticked: ($) => $.run(LookWhileChecking.make().pipe(Command.asNoop)),
     Decided: ($, { id, decision }) =>
       $.send(
         CustomizeSession,
@@ -298,6 +308,10 @@ export const ClanLists = Html.component({
         SessionMessage.FailedAction({ name: actionOf(decision), message }),
       ).run(LookAgain.make().pipe(Command.asNoop)),
   },
+  subscriptions: ({ queries }) =>
+    Option.getOrUndefined(AsyncResult.value(queries.syncs))?.checking
+      ? [clock("20 seconds", () => Message.Ticked())]
+      : [],
   view: (h, { undoing }) => {
     const { clanName, isOpen } = h.props;
     const { session } = h.reads;

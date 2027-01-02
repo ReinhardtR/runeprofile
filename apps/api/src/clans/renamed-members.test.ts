@@ -10,7 +10,12 @@ import { SKILLS } from "@runeprofile/runescape/skills";
 import { listOf } from "../testing/clan-lists.ts";
 import { insertPax } from "../testing/clans.ts";
 import { ranked, turnChecksOn } from "../testing/hiscore-checks.ts";
-import { accountIdOf, insertClan, insertStaff } from "../testing/rows.ts";
+import {
+  accountIdOf,
+  insertClan,
+  insertMember,
+  insertStaff,
+} from "../testing/rows.ts";
 import { TestLayer, World, sleep, sync, whenAsked } from "../testing/world.ts";
 import { ClanSyncs } from "./clan-syncs.ts";
 import { RenamedMembers } from "./renamed-members.ts";
@@ -308,7 +313,7 @@ describe("without the hiscores", () => {
       world.hiscores = "down";
       yield* send([...without("Fay"), "Phoebe"]);
       yield* runMinute;
-      assert.deepStrictEqual(yield* lookedUp, ["Fay"]);
+      assert.deepStrictEqual(yield* lookedUp, ["Fay", "Fay", "Fay"]);
       assert.isNotNull((yield* overview).checking);
       assert.deepStrictEqual(yield* membersNow, EVERYONE);
 
@@ -343,6 +348,81 @@ describe("without the hiscores", () => {
     }).pipe(withClan),
   );
 });
+
+describe("who sent it", () => {
+  it.effect("has to be staff by then, or the list waits for a yes", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* ClanSyncs.use((syncs) =>
+        syncs.send(accountIdOf("Bob"), listOf(without("Fay"))),
+      );
+      yield* sql`delete from clan_staff`;
+      yield* runMinute;
+      assert.deepStrictEqual(yield* membersNow, EVERYONE);
+      const { checking, waiting } = yield* overview;
+      assert.isNull(checking);
+      assert.deepStrictEqual(
+        waiting?.leavers.map(({ username }) => username),
+        ["Fay"],
+      );
+    }).pipe(withClan),
+  );
+
+  it.effect("sent it for nothing when we blocked the clan", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* send(without("Fay"));
+      yield* sql`update clans set blocked_at = now()`;
+      yield* runMinute;
+      assert.deepStrictEqual(yield* membersNow, EVERYONE);
+      assert.lengthOf(
+        yield* sql`select from clan_syncs where status in ('checking', 'waiting')`,
+        0,
+      );
+    }).pipe(withClan),
+  );
+});
+
+it.effect("who has too little XP to know them by isn't looked for", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      update player_skills set xp = xp[1:4] where account_id = ${accountIdOf("Fay")}
+    `;
+    yield* changeName("Fay", "Phoebe");
+    yield* send([...without("Fay"), "Phoebe"]);
+    yield* runMinute;
+    assert.deepStrictEqual(yield* membersNow, without("Fay"));
+    assert.deepStrictEqual(yield* lookedUp, ["Fay"]);
+  }).pipe(withClan),
+);
+
+it.effect("a large list doesn't hold up the one of another clan", () =>
+  Effect.gen(function* () {
+    const world = yield* World;
+    const sql = yield* SqlClient.SqlClient;
+    world.hiscoresOf.delete("Fay");
+    world.hiscores = ranked({});
+    const strangers = Array.from({ length: 300 }, (_, i) => `Stranger ${i}`);
+    yield* send([...without("Fay"), ...strangers]);
+
+    yield* insertMember("Zed", { clanName: "Other", clanRank: 126 });
+    yield* insertMember("Yan", { clanName: "Other" });
+    const clanId = yield* insertClan("Zed", "Other");
+    yield* sql`
+      insert into clan_rosters (clan_id, members, titles, taken_at)
+      values (${clanId}, '[]', '{}', now() - interval '1 day')
+    `;
+    yield* ClanSyncs.use((syncs) =>
+      syncs.send(accountIdOf("Zed"), listOf(["Zed"], { clanName: "Other" })),
+    );
+    yield* runMinute;
+    assert.isEmpty(
+      yield* sql`select from accounts where username = 'Yan' and clan_name = 'Other'`,
+    );
+    assert.isNotNull((yield* overview).checking);
+  }).pipe(withClan),
+);
 
 it.effect("a large list takes more than one minute", () =>
   Effect.gen(function* () {

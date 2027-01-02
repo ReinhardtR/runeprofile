@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option } from "effect";
+import { Clock, Context, Effect, Layer, Option } from "effect";
 
 import type {
   ClanSyncChanges,
@@ -30,7 +30,11 @@ import {
   planSync,
   planUndo,
 } from "@runeprofile/domain/clan-sync";
-import { type NameSearch, nextQuestion } from "@runeprofile/domain/name-search";
+import {
+  type NameSearch,
+  nextQuestion,
+  searchFrom,
+} from "@runeprofile/domain/name-search";
 
 import * as ChecksPerMinute from "../hiscores/checks-per-minute.ts";
 import * as Transactions from "../platform/transactions.ts";
@@ -83,7 +87,7 @@ interface MyClan {
 }
 
 /** A list that waits until we know who has another name. */
-interface Checking {
+export interface ListToCheck {
   readonly id: number;
   readonly clanId: number;
 }
@@ -127,7 +131,7 @@ export class ClanSyncs extends Context.Service<
     readonly undo: Decision;
     /** What the plugin of any player asks now and then. */
     readonly mine: (id: AccountId) => Effect.Effect<MyClan>;
-    readonly checking: Effect.Effect<ReadonlyArray<Checking>>;
+    readonly checking: Effect.Effect<ReadonlyArray<ListToCheck>>;
     /** None when a newer list came. */
     readonly unexplained: (
       id: number,
@@ -137,7 +141,7 @@ export class ClanSyncs extends Context.Service<
       search: NameSearch,
     ) => Effect.Effect<void>;
     /** Goes on with a list: who isn't on it now has left. */
-    readonly finishChecking: (list: Checking) => Effect.Effect<void>;
+    readonly finishChecking: (list: ListToCheck) => Effect.Effect<void>;
   }
 >()("runeprofile/ClanSyncs") {
   static readonly layer = Layer.effect(
@@ -242,7 +246,10 @@ export class ClanSyncs extends Context.Service<
             const needsYes =
               !state.hasRoster || isDrastic(changes, profiles.length);
 
-            const search = yield* queries.findSearch(clanId);
+            const search = searchFrom(
+              Option.getOrUndefined(yield* queries.findSearch(clanId)),
+              yield* Clock.currentTimeMillis,
+            );
             yield* queries.removeOpen(clanId);
             const isUnexplained =
               canLookUp &&
@@ -337,7 +344,7 @@ export class ClanSyncs extends Context.Service<
               takenAt: Timestamp.toIso(found.takenAt),
               ...showChanges(plan.changes, players),
               renamed: plan.renamed,
-              newNames: found.search.renamed.filter(({ now }) =>
+              newNames: (found.search?.renamed ?? []).filter(({ now }) =>
                 plan.names.has(now),
               ),
               listed: namedMembers(found.members).length,
@@ -442,18 +449,38 @@ export class ClanSyncs extends Context.Service<
       const finishChecking = Effect.fn("ClanSyncs.finishChecking")(function* ({
         id,
         clanId,
-      }: Checking) {
+      }: ListToCheck) {
         yield* access.lockClan(clanId);
         const found = yield* queries.findChecking(id);
         if (Option.isNone(found)) return;
         const list = found.value;
-        const { ownerId, hasRoster } = yield* queries.findState(clanId);
-        const profiles = yield* lockProfiles(clanId, list.takenAt);
-        const { changes } = planSync(list, profiles, ownerId);
-        if (!hasRoster || isDrastic(changes, profiles.length)) {
-          return yield* queries.startWaiting(id);
-        }
+        const state = yield* queries.findState(clanId);
         yield* queries.removeOpen(clanId);
+        if (state.isBlocked) return;
+        // They can have lost it since they sent the list.
+        const sender =
+          list.startedBy === null
+            ? Option.none()
+            : yield* access.find(list.startedBy);
+        const isStaff = Option.exists(sender, (now) => now.clanId === clanId);
+        const profiles = yield* lockProfiles(clanId, list.takenAt);
+        const { changes } = planSync(list, profiles, state.ownerId);
+        if (
+          !isStaff ||
+          !state.hasRoster ||
+          isDrastic(changes, profiles.length)
+        ) {
+          const { members, titles, startedBy, takenAt, search } = list;
+          return yield* queries.addOpen({
+            status: "waiting",
+            clanId,
+            members,
+            titles,
+            startedBy,
+            takenAt,
+            search,
+          });
+        }
         yield* apply(list, changes);
       }, transaction);
 
