@@ -22,24 +22,37 @@ export type Outside = ReturnType<typeof newOutside>;
 
 const bytesOf = (text: string) => new TextEncoder().encode(text).buffer;
 
+const readFrom = (
+  saved: ReadonlyMap<string, string>,
+): Bindings["KV"]["get"] => {
+  function get(key: string): Promise<string | null>;
+  function get(
+    keys: Array<string>,
+  ): Promise<ReadonlyMap<string, string | null>>;
+  async function get(
+    asked: string | Array<string>,
+  ): Promise<string | null | ReadonlyMap<string, string | null>> {
+    if (typeof asked === "string") return saved.get(asked) ?? null;
+    if (asked.length > 100) throw new Error("At most 100 keys at once");
+    return new Map(asked.map((key) => [key, saved.get(key) ?? null]));
+  }
+  return get;
+};
+
 export const bindingsOf = (
   outside: Outside,
   connectionString: string,
 ): Bindings => {
   const KV: Bindings["KV"] = {
-    get: async (key) => outside.kv.get(key) ?? null,
+    get: readFrom(outside.kv),
     put: async (key, value) => void outside.kv.set(key, value),
     delete: async (key) => void outside.kv.delete(key),
-    list: async ({ prefix, limit, cursor = "0" }) => {
-      const names = [...outside.kv.keys()].filter((name) =>
-        name.startsWith(prefix),
-      );
-      const end = Number(cursor) + limit;
-      return {
-        keys: names.slice(Number(cursor), end).map((name) => ({ name })),
-        ...(end < names.length && { cursor: `${end}` }),
-      };
-    },
+    list: async ({ prefix, limit }) => ({
+      keys: [...outside.kv.keys()]
+        .filter((name) => name.startsWith(prefix))
+        .slice(0, limit)
+        .map((name) => ({ name })),
+    }),
   };
   const BUCKET = {
     // Nobody has a model that can be drawn.
