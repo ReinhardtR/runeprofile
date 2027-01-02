@@ -132,13 +132,16 @@ export class Copies extends Context.Service<
         const setup = yield* fs.readFileString(
           fileURLToPath(new URL("./copies.sql", import.meta.url)),
         );
-        const migrations = yield* fs.readDirectory(
-          fileURLToPath(
-            new URL(
-              "./migrations",
-              import.meta.resolve("@runeprofile/database"),
-            ),
+        const directory = fileURLToPath(
+          new URL(
+            "./migrations/",
+            import.meta.resolve("@runeprofile/database"),
           ),
+        );
+        // With what they do, as one can change until it's released.
+        const migrations = yield* Effect.forEach(
+          yield* fs.readDirectory(directory),
+          (file) => fs.readFileString(directory + file),
         );
         const urlOf = (database: string) => {
           const url = new URL(server);
