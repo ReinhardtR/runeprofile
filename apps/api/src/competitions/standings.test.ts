@@ -131,6 +131,28 @@ describe("a sync", () => {
     }).pipe(Effect.provide(TestLayer)),
   );
 
+  it.effect("gives back what was of a name that someone only tried", () =>
+    Effect.gen(function* () {
+      const clanId = yield* insertClan();
+      yield* insertMember("Alice");
+      const id = yield* insertCompetition(clanId);
+      yield* insertCompetitor(id, "Alice", [[1_000], [1_500]]);
+      yield* insertCompetitor(id, "Rival", [[1_000], [41_000]], {
+        hasProfile: false,
+        countsFrom: yield* inHours(-1),
+      });
+      yield* applyRoster(clanId, ["Alice", "Rival"]);
+      yield* syncAs("Alice", 1_600, { username: "Rival" });
+      yield* syncAs("Alice", 1_700, { username: "Rival" });
+      assert.deepStrictEqual(yield* rankingOf(id), ["1 Rival 700"]);
+      yield* syncAs("Alice", 1_800);
+      assert.deepStrictEqual(yield* rankingOf(id), [
+        "1 Rival 40000",
+        "2 Alice 800",
+      ]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
   it.effect("keeps someone out who was taken out by either name", () =>
     Effect.gen(function* () {
       const clanId = yield* insertClan();

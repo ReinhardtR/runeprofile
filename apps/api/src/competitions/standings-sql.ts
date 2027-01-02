@@ -182,17 +182,6 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  const remove = flow(
-    SqlSchema.void({
-      Request: Key,
-      execute: ({ competitionId, nameKey }) => sql`
-        delete from competition_players
-        where competition_id = ${competitionId} and name_key = ${nameKey}
-      `,
-    }),
-    Effect.orDie,
-  );
-
   /** Nothing for who is in it already. */
   const add = flow(
     SqlSchema.void({
@@ -315,7 +304,6 @@ export const make = Effect.gen(function* () {
     lockOpen,
     save,
     rename,
-    remove,
     add,
     claim,
     findProfile,

@@ -11,9 +11,11 @@ import { PER_MINUTE_KEY } from "../hiscores/checks-per-minute.ts";
 import {
   HOUR,
   applyRoster,
+  inHours,
   insertCompetition,
   insertCompetitor,
   rankingOf,
+  syncAs,
 } from "../testing/competitions.ts";
 import { turnChecksOn } from "../testing/hiscore-checks.ts";
 import {
@@ -374,6 +376,25 @@ describe("taking a player out", () => {
         yield* setPlayer("Bob", id, "Carol", false);
         assert.lengthOf(yield* rankingOf(id), 2);
         assert.deepStrictEqual(yield* removedFrom(id), []);
+      }),
+    ),
+  );
+
+  it.effect("can be undone for who is in it by two names", () =>
+    withClan(
+      Effect.fnUntraced(function* (clanId) {
+        const id = yield* insertCompetition(clanId);
+        yield* insertCompetitor(id, "Carol", [[1_000], [1_500]]);
+        yield* insertCompetitor(id, "Caroline", [[1_000], [1_500]], {
+          hasProfile: false,
+          isExcluded: true,
+          countsFrom: yield* inHours(-1),
+        });
+        yield* syncAs("Carol", 1_600, { username: "Caroline" });
+        assert.deepStrictEqual(yield* removedFrom(id), ["Caroline"]);
+        yield* setPlayer("Bob", id, "Caroline", false);
+        yield* syncAs("Carol", 1_700, { username: "Caroline" });
+        assert.deepStrictEqual(yield* rankingOf(id), ["1 Caroline 700"]);
       }),
     ),
   );

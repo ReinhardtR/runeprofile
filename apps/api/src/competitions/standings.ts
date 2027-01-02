@@ -116,40 +116,39 @@ export class Standings extends Context.Service<
 
       /**
        * Someone can be in a competition twice: as the account that changed
-       * names, and by the new name from a later list. The first one counts. Who
-       * didn't join later is someone else, whatever name a sync has.
+       * names, and by the new name from a later list. The first one counts, and
+       * the other is hidden for as long as a profile has that name. It stays:
+       * anyone can send any name, also of who it's really about.
        */
-      const mergeTwins = Effect.fnUntraced(function* (
+      const withoutTwins = (
         rows: ReadonlyArray<OpenStanding>,
         id: AccountId,
         username: string,
-      ) {
+      ) => {
         const newKey = nameKey(username);
         const byCompetition = Array.groupBy(rows, ({ competitionId }) =>
           String(competitionId),
         );
-        return yield* Effect.forEach(
-          Object.values(byCompetition),
-          Effect.fnUntraced(function* (twins) {
-            const row =
-              twins.find(({ accountId }) => accountId !== null) ?? twins[0];
-            const others = twins.filter(
-              ({ countsFrom }) => countsFrom > row.countsFrom,
-            );
-            yield* Effect.forEach(others, queries.remove, { discard: true });
-            return {
-              ...row,
-              accountId: id,
-              isLinkedByName: row.isLinkedByName || row.accountId === null,
-              isExcluded: [row, ...others].some(({ isExcluded }) => isExcluded),
-              newKey:
-                row.nameKey === newKey || isPlaceholderUsername(username)
-                  ? null
-                  : newKey,
-            };
-          }),
-        );
-      });
+        return Object.values(byCompetition).map((twins) => {
+          const row =
+            twins.find(({ accountId }) => accountId !== null) ?? twins[0];
+          return {
+            ...row,
+            accountId: id,
+            isLinkedByName: row.isLinkedByName || row.accountId === null,
+            // Who was there from the same list is someone else.
+            isExcluded:
+              twins.some(
+                ({ isExcluded, countsFrom }) =>
+                  isExcluded && countsFrom > row.countsFrom,
+              ) || row.isExcluded,
+            newKey:
+              row.nameKey === newKey || isPlaceholderUsername(username)
+                ? null
+                : newKey,
+          };
+        });
+      };
 
       const addSync = Effect.fn("Standings.addSync")(function* (
         player: SyncedPlayer,
@@ -175,7 +174,7 @@ export class Standings extends Context.Service<
               (row) => save(row, { accountId: null, isLinkedByName: false }),
               { discard: true },
             );
-            const rows = yield* mergeTwins(theirs, accountId, username);
+            const rows = withoutTwins(theirs, accountId, username);
             yield* Effect.forEach(
               rows,
               Effect.fnUntraced(function* ({ newKey, ...row }) {

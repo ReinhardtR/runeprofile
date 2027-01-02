@@ -106,12 +106,12 @@ export const make = Effect.gen(function* () {
     SqlSchema.void({
       Request: Schema.Struct({
         id: Id,
-        nameKey: Schema.String,
+        nameKeys: Schema.Array(Schema.String),
         isExcluded: Schema.Boolean,
       }),
-      execute: ({ id, nameKey, isExcluded }) => sql`
+      execute: ({ id, nameKeys, isExcluded }) => sql`
         update competition_players set is_excluded = ${isExcluded}
-        where competition_id = ${id} and name_key = ${nameKey}
+        where competition_id = ${id} and name_key = any(${nameKeys}::text[])
       `,
     }),
     Effect.orDie,

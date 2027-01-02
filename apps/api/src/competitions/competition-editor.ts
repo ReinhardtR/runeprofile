@@ -222,7 +222,10 @@ export class CompetitionEditor extends Context.Service<
               if (found === undefined) return yield* new NotInCompetition();
               yield* queries.setExcluded({
                 id,
-                nameKey: found.nameKey,
+                // They can be in it by their new name too, which is hidden.
+                nameKeys: isRemoved
+                  ? [found.nameKey]
+                  : [found.nameKey, nameKey(found.username)],
                 isExcluded: isRemoved,
               });
             }),
