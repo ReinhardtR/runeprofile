@@ -11,6 +11,7 @@ import { formatNumber, plural } from "@runeprofile/ui/numbers";
 import { TabLinks } from "@runeprofile/ui/tabs";
 
 import { GetMembersWithoutProfile } from "../clan/queries.ts";
+import { BETA } from "../competition/beta-tag.ts";
 import { GetOwnMembers } from "../competition/manage-api.ts";
 import { OwnCompetitions } from "../competition/own-competitions.ts";
 import { Logo } from "../layout/logo.ts";
@@ -151,6 +152,7 @@ export const ManageClan = Html.component({
                 },
                 {
                   label: "Competitions",
+                  tag: BETA,
                   href: AppRoute.ManageCompetitions.href(),
                   isOpen: isOn("ManageCompetitions"),
                 },

@@ -498,7 +498,7 @@ layer(TestHost.layer(), { buildPerTest: true })("the tabs of a clan", (it) => {
         },
       });
       yield* shows("Another clan here has your new name");
-      yield* tab("Competitions");
+      yield* tab("Competitions Beta");
     }),
   );
 
