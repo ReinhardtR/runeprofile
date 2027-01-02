@@ -29,7 +29,7 @@ const OpenCompetition = Schema.Struct({
   stage: Stage,
   /** From when the list is that its players are from. */
   rosterAt: Schema.NullOr(Millis),
-  /** The last list of the clan. Null when it never had one. */
+  /** The last list of the clan. Null when it has none, or that was undone. */
   roster: Schema.NullOr(
     Schema.Struct({ members: Schema.Array(RosterMember), takenAt: Millis }),
   ),
@@ -59,10 +59,15 @@ export const make = Effect.gen(function* () {
   const findDue = flow(
     SqlSchema.findAll({
       Request: Millis,
-      Result: Schema.Struct({ id: Id }),
+      Result: Schema.Struct({ id: Id, isLongOver: Schema.Boolean }),
       execute: (now) => sql`
-        select competitions.id from competitions
-        left join clan_rosters using (clan_id)
+        select
+          competitions.id,
+          stage = 'ended'
+            and ends_at < ${now}::timestamp - interval '1 hour' as is_long_over
+        from competitions
+        left join clan_rosters
+          on clan_rosters.clan_id = competitions.clan_id and undone_at is null
         where settled_at is null and starts_at <= ${now} and (
           stage in ('planned', 'ended')
           or ends_at <= ${now}::timestamp + interval '12 hours'
@@ -82,7 +87,7 @@ export const make = Effect.gen(function* () {
       execute: (id) => sql`
         select
           competitions.id,
-          clan_id,
+          competitions.clan_id,
           clans.name as clan_name,
           name_lost_at is null as has_name,
           metrics,
@@ -95,8 +100,9 @@ export const make = Effect.gen(function* () {
             'takenAt', to_char(taken_at, 'YYYY-MM-DD HH24:MI:SS.US')
           ) end as roster
         from competitions
-        join clans on clans.id = clan_id
-        left join clan_rosters using (clan_id)
+        join clans on clans.id = competitions.clan_id
+        left join clan_rosters
+          on clan_rosters.clan_id = competitions.clan_id and undone_at is null
         where competitions.id = ${id} and settled_at is null
         for update of competitions skip locked
       `,

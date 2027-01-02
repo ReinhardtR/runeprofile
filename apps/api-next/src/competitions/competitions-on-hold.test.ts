@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Tracer } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -37,6 +37,25 @@ const hours = (times: number) =>
     times: times - 1,
   });
 
+/** How often the players of a competition were read for this. */
+const readsDuring = Effect.fnUntraced(function* <E, R>(
+  work: Effect.Effect<unknown, E, R>,
+) {
+  const tracer = yield* Tracer.Tracer;
+  let reads = 0;
+  yield* work.pipe(
+    Effect.withTracer(
+      Tracer.make({
+        span: (options) => {
+          if (options.name === "CompetitionPlayers.visibleIn") reads++;
+          return tracer.span(options);
+        },
+      }),
+    ),
+  );
+  return reads;
+});
+
 describe("while the checks on the hiscores are off", () => {
   it.effect("nothing starts, and it takes as long as it would have", () =>
     Effect.gen(function* () {
@@ -68,6 +87,29 @@ describe("while the checks on the hiscores are off", () => {
       yield* advance;
       assert.strictEqual((yield* timesOf(id)).status, "running");
       assert.deepStrictEqual(yield* rankingOf(id), ["- Alice ?"]);
+    }).pipe(Effect.provide(TestLayer)),
+  );
+
+  it.effect("who waits for them is looked at once an hour", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* insertMember("Alice");
+      const id = yield* insertCompetition(yield* insertClan(), {
+        ends: -2,
+        stage: "ended",
+      });
+      yield* insertCompetitor(id, "Alice", [[0], [100]], {
+        nextCheckAt: "2026-12-31",
+      });
+      const anHour = Effect.repeat(
+        Effect.andThen(TestClock.adjust("1 minute"), advance),
+        { times: 59 },
+      );
+      assert.strictEqual(yield* readsDuring(anHour), 1);
+      assert.strictEqual((yield* timesOf(id)).status, "provisional");
+      yield* sql`update competition_players set is_excluded = true`;
+      yield* anHour;
+      assert.strictEqual((yield* timesOf(id)).status, "final");
     }).pipe(Effect.provide(TestLayer)),
   );
 

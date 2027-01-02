@@ -33,8 +33,8 @@ export const make = Effect.gen(function* () {
   );
 
   /**
-   * Who ran it, and the lists that came from them, go. The owner gets a claim
-   * that we turned down, or they would just claim it again.
+   * Who ran it goes, and the lists that came from them count as undone. The
+   * owner gets a claim that we turned down, or they would just claim it again.
    */
   const takeBack = flow(
     SqlSchema.void({
@@ -50,7 +50,9 @@ export const make = Effect.gen(function* () {
             where id = ${clanId}
           `,
           sql`delete from clan_staff where clan_id = ${clanId}`,
-          sql`delete from clan_rosters where clan_id = ${clanId}`,
+          sql`
+            update clan_rosters set undone_at = now() where clan_id = ${clanId}
+          `,
           sql`
             delete from clan_syncs
             where clan_id = ${clanId} and status = 'waiting'

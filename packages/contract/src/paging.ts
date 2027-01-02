@@ -16,15 +16,20 @@ export const WholeNumberParam = Schema.String.pipe(
   Schema.decodeTo(Schema.Int, SchemaTransformation.numberFromString),
 );
 
-/** What to ask for a page. The cursor comes from the page before or after. */
-export const pageQuery = (limit: {
-  readonly max: number;
-  readonly default: number;
-}) => ({
+/** Which page to ask for. The cursor comes from the page before or after. */
+export const cursorQuery = {
   cursor: Schema.optionalKey(Schema.String),
   direction: Direction.pipe(
     Schema.withDecodingDefaultTypeKey(Effect.succeed("next" as const)),
   ),
+};
+
+/** The same, for who picks how long a page is. */
+export const pageQuery = (limit: {
+  readonly max: number;
+  readonly default: number;
+}) => ({
+  ...cursorQuery,
   limit: WholeNumberParam.check(
     Schema.isBetween({ minimum: 1, maximum: limit.max }),
   ).pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(limit.default))),

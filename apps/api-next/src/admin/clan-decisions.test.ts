@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import type { AccountId } from "@runeprofile/domain/account";
 
 import { ClanAccess } from "../clans/clan-access.ts";
+import * as ClanClaimsSql from "../clans/clan-claims-sql.ts";
 import { ClanClaims } from "../clans/clan-claims.ts";
 import { ClanStaff } from "../clans/clan-staff.ts";
 import { ClanSyncs } from "../clans/clan-syncs.ts";
@@ -271,7 +272,9 @@ describe("a clan that someone else has", () => {
       assert.isNull(yield* roleOf("Mallory"));
       assert.isNull(yield* roleOf("Bob"));
       assert.strictEqual(yield* roleOf("Zed"), "staff");
-      assert.isEmpty(yield* sql`select from clan_rosters`);
+      assert.isEmpty(
+        yield* sql`select from clan_rosters where undone_at is null`,
+      );
       assert.isEmpty(
         yield* sql`select from clan_syncs where status = 'waiting'`,
       );
@@ -287,6 +290,23 @@ describe("a clan that someone else has", () => {
         claim: "denied",
         canClaim: false,
       });
+    }).pipe(withMallory),
+  );
+
+  it.effect("is free for a clan with that name once it's taken back", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const syncs = yield* ClanSyncs;
+      yield* syncs.send(MALLORY, listOf(["Alice", "Mallory", ...MEMBERS]));
+      const { waiting } = yield* syncs.overview(MALLORY);
+      yield* syncs.confirm(MALLORY, waiting?.id ?? 0);
+      assert.isEmpty(yield* sql`select from clan_syncs`);
+      const queries = yield* ClanClaimsSql.make;
+      const [clan] = yield* sql<{ id: number }>`select id from clans`;
+      const id = clan?.id ?? 0;
+      assert.deepStrictEqual(yield* queries.isInUse(id), { isInUse: true });
+      yield* takeBack(MALLORY);
+      assert.deepStrictEqual(yield* queries.isInUse(id), { isInUse: false });
     }).pipe(withMallory),
   );
 

@@ -30,6 +30,25 @@ const jpeg = (width: number, height: number) => {
   return new File([view.buffer], "image.jpg", { type: "image/jpeg" });
 };
 
+/** Only the new side has clans that someone owns. */
+const claimClan = Effect.fnUntraced(function* (id: string) {
+  const twin = yield* Twin;
+  yield* twin.arrange(
+    Effect.fnUntraced(function* (sql) {
+      const tables = yield* sql`
+        select from pg_tables where schemaname = 'public' and tablename = 'clans'
+      `;
+      if (tables.length === 0) return;
+      yield* sql`
+        insert into clans (name, owner_id)
+        select clan_name, id from accounts where id = ${id}
+        on conflict (lower(name)) where name_lost_at is null
+        do update set owner_id = excluded.owner_id
+      `;
+    }),
+  );
+});
+
 export const clanPage = Effect.gen(function* () {
   const twin = yield* Twin;
   const sql = yield* SqlClient.SqlClient;
@@ -54,6 +73,7 @@ export const clanPage = Effect.gen(function* () {
   yield* twin.arrange(
     (sql) => sql`update accounts set clan_rank = 126 where id = ${id}`,
   );
+  yield* claimClan(id);
   yield* twin.arrange(
     (sql) => sql`
       insert into supporters (account_id, patreon_user_id, patreon_tier, has_patreon_clan_page)
@@ -87,6 +107,7 @@ export const clanPage = Effect.gen(function* () {
   yield* twin.arrange(
     (sql) => sql`update accounts set clan_rank = 126 where id = ${other.id}`,
   );
+  yield* claimClan(other.id);
   yield* twin.arrange(
     (sql) => sql`
       insert into supporters (account_id, patreon_user_id, patreon_tier)
@@ -206,7 +227,9 @@ export const editors = Effect.gen(function* () {
 
 export const uploads = Effect.gen(function* () {
   const twin = yield* Twin;
-  const { savePage } = yield* payForPage(yield* Player.findWatched, 126);
+  const player = yield* Player.findWatched;
+  const { savePage } = yield* payForPage(player, 126);
+  yield* claimClan(player.id);
   const fileOf = (size: number) =>
     new File([new Uint8Array(size)], "image.png", { type: "image/png" });
   const MB = 1024 * 1024;

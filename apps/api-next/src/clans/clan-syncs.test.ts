@@ -402,6 +402,22 @@ describe("undoing a list", () => {
       assert.deepStrictEqual(yield* membersNow, ["Alice", "Bob", "Fay"]);
     }).pipe(withClan),
   );
+
+  it.effect("gives back the clan, whatever it's called by now", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* applyFirst();
+      yield* send("Alice", without("Fay"));
+      yield* sql`update clans set name = 'Example'`;
+      yield* change("Alice", { clanName: "Example" });
+      yield* insertClan(null, "The Pax");
+      yield* undo("Alice", yield* latestId);
+      assert.deepStrictEqual(
+        yield* sql`select clan_name from accounts where username = 'Fay'`,
+        [{ clanName: "Example" }],
+      );
+    }).pipe(withClan),
+  );
 });
 
 it.effect("a clan keeps its last 10 lists, and the one that waits", () =>
@@ -473,6 +489,22 @@ it.effect("a list that took staff off stays for a month, undone too", () =>
       `,
       [{ removedStaff: [accountIdOf("Bob")], status: "undone" }],
     );
+  }).pipe(withClan),
+);
+
+it.effect("shows the last 200 lists, however many there are", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* applyFirst();
+    yield* sql`
+      insert into clan_syncs (clan_id, status, changes, taken_at, applied_at)
+      select clans.id, 'applied', '[]', now(), now()
+      from clans, generate_series(1, 250)
+    `;
+    const { history } = yield* overviewOf("Alice");
+    assert.lengthOf(history, 200);
+    const [last] = yield* sql`select max(id) as id from clan_syncs`;
+    assert.deepStrictEqual(last, { id: history[0]?.id });
   }).pipe(withClan),
 );
 

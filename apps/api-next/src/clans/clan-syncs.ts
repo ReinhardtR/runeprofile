@@ -298,17 +298,17 @@ export class ClanSyncs extends Context.Service<
       const decide =
         (
           change: (
-            clanId: number,
+            clan: ClanMandate,
             syncId: number,
           ) => Effect.Effect<void, ClanSyncGone>,
         ): Decision =>
         (id, syncId) =>
-          asStaff(id, ({ clanId }) =>
-            Effect.as(change(clanId, syncId), clanId),
+          asStaff(id, (clan) =>
+            Effect.as(change(clan, syncId), clan.clanId),
           ).pipe(Effect.flatMap(overviewOf));
 
       const confirm = decide(
-        Effect.fn("ClanSyncs.confirm")(function* (clanId, syncId) {
+        Effect.fn("ClanSyncs.confirm")(function* ({ clanId }, syncId) {
           const waiting = yield* queries.findWaiting(clanId);
           if (Option.isNone(waiting) || waiting.value.id !== syncId) {
             return yield* new ClanSyncGone();
@@ -322,7 +322,7 @@ export class ClanSyncs extends Context.Service<
       );
 
       const dismiss = decide(
-        Effect.fn("ClanSyncs.dismiss")(function* (clanId, syncId) {
+        Effect.fn("ClanSyncs.dismiss")(function* ({ clanId }, syncId) {
           const gone = yield* queries.dismiss({ id: syncId, clanId });
           if (Option.isNone(gone)) return yield* new ClanSyncGone();
           yield* queries.keepLatest({ clanId, count: KEPT_SYNCS });
@@ -330,16 +330,16 @@ export class ClanSyncs extends Context.Service<
       );
 
       const undo = decide(
-        Effect.fn("ClanSyncs.undo")(function* (clanId, syncId) {
+        Effect.fn("ClanSyncs.undo")(function* ({ clanId, clanName }, syncId) {
           const undone = yield* queries.undo({ id: syncId, clanId });
           if (Option.isNone(undone)) return yield* new ClanSyncGone();
           const { changes } = undone.value;
           const ids = changes.map(({ accountId }) => accountId);
           yield* queries.lockPlayers(ids);
           const now = yield* queries.findNow(ids);
-          yield* queries.saveClans(planUndo(changes, now));
+          yield* queries.saveClans(planUndo(clanName, changes, now));
           // Or the next one would do the same again.
-          yield* rosters.remove(clanId);
+          yield* rosters.undo(clanId);
         }),
       );
 

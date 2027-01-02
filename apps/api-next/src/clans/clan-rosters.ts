@@ -22,8 +22,10 @@ export class ClanRosters extends Context.Service<
   ClanRosters,
   {
     readonly save: Queries["save"];
-    /** As if the clan never had one. */
-    readonly remove: Queries["remove"];
+    /**
+     * As if the clan never had one, but competitions still know who was on it.
+     */
+    readonly undo: Queries["undo"];
     /**
      * Who of these has no profile. Someone who doesn't share their clan, or who
      * we banned, has one: nobody may find out about that here.
@@ -71,7 +73,7 @@ export class ClanRosters extends Context.Service<
 
       return ClanRosters.of({
         save: queries.save,
-        remove: queries.remove,
+        undo: queries.undo,
         withoutProfile,
         newcomers,
       });

@@ -275,6 +275,80 @@ const ACCEPTED: ReadonlyArray<Accepted> = [
     what: /^call: 2 -> 1 items, .*"POST https:\/\/discord\.com\/api\/webhooks\/owner"/,
   },
 
+  // Clans that someone claims
+  {
+    reason:
+      "A clan's page says who else pays, what waits and who runs the clan",
+    path: /^(GET|POST) \/customize\/clan$/,
+    what: /^body\.((sharedBy|waiting|management): nothing -> null|management: nothing -> \{"canClaim":(true|false),"claim":null,"isBlocked":false,"isNameInUse":false,"renamedFrom":null,"role":(null|"owner"),"staff":\[\]\})$/,
+  },
+  {
+    reason: "Only a page that was saved can need saving again",
+    scenario: "who may change a clan's page",
+    kind: /^(the deputy|an editor), reads$/,
+    what: /^body\.isCovered: false -> true$/,
+  },
+  {
+    reason: "Who didn't claim a clan can't change its page",
+    scenario: "who may change a clan's page",
+    kind: /^an (editor|owner)\b.*, reads$/,
+    what: /^body\.(clan\.canEdit: true -> false|status: "(pending|approved|blocked)" -> null)$/,
+  },
+  {
+    reason: "Who didn't claim a clan can't change its page",
+    scenario: "a clan's page",
+    kind: /^save, a member$/,
+    what: /^body\.(code: "ClanSupportRequired" -> "NotClanEditor"|message: .* -> "Only the owner who claimed a clan and their staff can change its page\.")$/,
+  },
+  {
+    reason: "Who didn't claim a clan can't change its page",
+    scenario: "who may change a clan's page",
+    kind: /, saves$/,
+    what: /^(status: 200 -> 403|body\.(code: (nothing|"ClanSupportRequired"|"ClanPageBlocked") -> "NotClanEditor"|message: .* -> "Only the owner who claimed a clan and their staff can change its page\."|(username|hasClanPerks|isCovered|elsewhere|patreon|clan|status|page): .* -> nothing))$/,
+  },
+  {
+    reason: "So nothing is saved, and we don't hear of it",
+    scenario: "who may change a clan's page",
+    kind: /^an (editor|owner)\b.*, saves$/,
+    what: /^(row clan_pages: missing |row supporters: missing .*"has_patreon_clan_page":true,|call: missing "POST https:\/\/discord\.com\/api\/webhooks\/owner" )/,
+  },
+  {
+    reason: "A page is of the clan, not of who saved it",
+    scenario: "a clan's page",
+    kind: /^save(, (again|without a logo|and move it))?$/,
+    what: /^row (clan_pages: missing |clan_looks: extra "\d+" \{"approved_at":null,)/,
+  },
+  {
+    reason: "A page is of the clan, not of who saved it",
+    scenario: "images and links",
+    kind: /^(both|nothing new|a new banner|no banner|links and more)$/,
+    what: /^row (clan_pages: missing |clan_looks: extra "\d+" \{"approved_at":null,)/,
+  },
+  {
+    reason: "And so is who pays for it",
+    scenario: "a clan's page",
+    kind: /^save(, (again|without a logo|and move it))?$/,
+    what: /^row supporters: missing .*"has_patreon_clan_page":(true|false),/,
+  },
+  {
+    reason: "And so is who pays for it",
+    scenario: "images and links",
+    kind: /^(both|nothing new|a new banner|no banner|links and more)$/,
+    what: /^row supporters: missing .*"has_patreon_clan_page":true,/,
+  },
+  {
+    reason: "And so is who pays for it",
+    kind: /^(save|save, and move it|both)$/,
+    path: /^POST \/customize\/clan$/,
+    what: /^row clan_sponsors: extra "\d+" \{"clan_id":\d+,"patreon_user_id":/,
+  },
+  {
+    reason: "And so is who pays for it",
+    scenario: "connecting Patreon",
+    kind: /^finish$/,
+    what: /^row supporters(: missing .*"has_free_clan_perks":true,"has_patreon_clan_page":false,|\.has_patreon_clan_page: true -> false )/,
+  },
+
   // Discord
   {
     reason: "Cards have the player on the right, and not our logo",

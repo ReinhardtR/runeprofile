@@ -8,12 +8,7 @@ import { ManageCompetitionsGroup } from "@runeprofile/contract/site/competitions
 import { ApiUrl } from "../api/api-url.ts";
 import { Retries, retryReads } from "../api/retry-reads.ts";
 import { fromSite, inBrowser } from "../api/site-client.ts";
-import {
-  GetCompetition,
-  ListCompetitions,
-  listQuery,
-  rankingQuery,
-} from "./queries.ts";
+import { GetCompetition, ListCompetitions, pageAfter } from "./queries.ts";
 
 /** Apart from the rest of the API, so only staff download it. */
 class ManageApi extends HttpApi.make("manage").add(ManageCompetitionsGroup) {}
@@ -65,7 +60,7 @@ export class ListOwnCompetitions extends UiHttpApi.InfiniteService<ListOwnCompet
     key: ({ id }) => `${id}`,
     cursor: Schema.String,
     next: (lastPage) => Option.fromNullishOr(lastPage?.nextCursor),
-    request: (_, cursor) => ({ query: listQuery(cursor) }),
+    request: (_, cursor) => ({ query: pageAfter(cursor) }),
   },
 ) {}
 
@@ -81,7 +76,7 @@ export class GetOwnCompetition extends UiHttpApi.InfiniteService<GetOwnCompetiti
     next: (lastPage) => Option.fromNullishOr(lastPage?.competition.nextCursor),
     request: ({ id }, cursor) => ({
       params: { id },
-      query: rankingQuery(cursor),
+      query: pageAfter(cursor),
     }),
   },
 ) {}

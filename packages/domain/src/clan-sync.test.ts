@@ -310,7 +310,7 @@ const undone = (
   profiles: ReadonlyArray<State>,
   changes: ReadonlyArray<ClanChange>,
 ): ReadonlyArray<State> => {
-  const back = planUndo(changes, profiles);
+  const back = planUndo("The Pax", changes, profiles);
   return profiles.map((one) => ({
     ...one,
     clan:

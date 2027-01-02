@@ -90,7 +90,7 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Nothing for a clan that never had a list. */
+  /** Also one that was undone. Nothing for a clan that never had a list. */
   const findRoster = flow(
     SqlSchema.findOneOption({
       Request: Id,

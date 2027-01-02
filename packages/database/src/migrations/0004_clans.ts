@@ -87,13 +87,15 @@ export default Effect.gen(function* () {
   `;
 
   // The last list of the game that was applied. It has names without a profile.
+  // One that was undone stays: competitions still need to know who was on it.
   yield* sql`
     CREATE TABLE clan_rosters (
       clan_id integer PRIMARY KEY NOT NULL REFERENCES clans(id) ON DELETE cascade,
       members jsonb NOT NULL,
       titles jsonb NOT NULL,
       sent_by text REFERENCES accounts(id) ON DELETE set null,
-      taken_at timestamp NOT NULL
+      taken_at timestamp NOT NULL,
+      undone_at timestamp
     )
   `;
   // What a list changed, or would. Old values are kept to undo it, and the list
