@@ -35,9 +35,10 @@ export default Effect.gen(function* () {
   `;
   yield* sql`CREATE INDEX clan_staff_clan_id_index ON clan_staff USING btree (clan_id)`;
 
+  // One that we turned down stays when the profile goes, which can come back.
   yield* sql`
     CREATE TABLE clan_claims (
-      account_id text NOT NULL REFERENCES accounts(id) ON DELETE cascade,
+      account_id text NOT NULL,
       clan_id integer NOT NULL REFERENCES clans(id) ON DELETE cascade,
       status text DEFAULT 'pending' NOT NULL,
       created_at timestamp DEFAULT now() NOT NULL,

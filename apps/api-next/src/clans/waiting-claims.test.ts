@@ -5,7 +5,9 @@ import { SqlClient, type SqlError } from "effect/sql";
 import { insert } from "@runeprofile/database/testing";
 
 import { ClanDecisions } from "../admin/clan-decisions.ts";
+import { Players } from "../players/players.ts";
 import {
+  MEMBERS,
   ban,
   change,
   insertKnown,
@@ -88,6 +90,41 @@ describe("a claim that waits for a month", () => {
       yield* wait(31);
       yield* whileNewsIsDown(giveUndisputed);
       assert.strictEqual(yield* ownerOf(), "Alice");
+    }).pipe(withClaim),
+  );
+
+  it.effect("doesn't get it with a second profile after our no", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const players = yield* Players;
+      const decisions = yield* ClanDecisions;
+      const claims = sql<{ readonly status: string; readonly at: string }>`
+        select status, created_at::text as at from clan_claims
+      `;
+      const [first] = yield* claims;
+      yield* decisions.deny({
+        accountId: ALICE,
+        clanName: "The Pax",
+        createdAt: first?.at ?? "",
+      });
+      yield* asRequest(players.remove(ALICE));
+      yield* sql`delete from clan_reports`;
+      yield* insertKnown("Mallory", { clanRank: 126 });
+      yield* claim("Mallory");
+      yield* wait(31);
+      yield* giveUndisputed;
+      assert.isNull(yield* ownerOf());
+
+      // Nor with the same one, whoever says that it's theirs.
+      yield* asRequest(players.remove(accountIdOf("Mallory")));
+      yield* insertKnown("Alice", { clanRank: 126 });
+      for (const name of MEMBERS) yield* says(name, "Alice");
+      yield* claim("Alice");
+      assert.isNull(yield* ownerOf());
+      assert.deepStrictEqual(
+        (yield* claims).map(({ status }) => status),
+        ["denied"],
+      );
     }).pipe(withClaim),
   );
 
