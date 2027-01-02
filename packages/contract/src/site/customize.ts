@@ -175,7 +175,7 @@ export const ClanSyncs = Schema.Struct({
       ...clanSync,
       /** Who stays, as they probably have another name now. */
       renamed: Schema.Array(Schema.String),
-      /** Who got another name in the last days, and stays too. */
+      /** Who we found with another name, and who stays too. */
       newNames: Schema.Array(
         Schema.Struct({ before: Schema.String, now: Schema.String }),
       ),

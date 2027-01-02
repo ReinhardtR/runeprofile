@@ -33,7 +33,6 @@ import {
 import { type NameSearch, nextQuestion } from "@runeprofile/domain/name-search";
 
 import * as ChecksPerMinute from "../hiscores/checks-per-minute.ts";
-import { orMiss } from "../platform/kv.ts";
 import * as Transactions from "../platform/transactions.ts";
 import { Players } from "../players/players.ts";
 import { ClanAccess, type ClanMandate } from "./clan-access.ts";
@@ -150,8 +149,9 @@ export class ClanSyncs extends Context.Service<
       const rosters = yield* ClanRosters;
       const players = yield* Players;
       const areChecksOn = (yield* ChecksPerMinute.make).pipe(
-        orMiss,
         Effect.map(Option.isSome),
+        // Then the job finds out.
+        Effect.orElseSucceed(() => true),
       );
 
       /** Runs a change by staff, who can't lose the clan meanwhile. */
@@ -299,6 +299,7 @@ export class ClanSyncs extends Context.Service<
         return {
           changes,
           missing,
+          names: new Set(profiles.map(({ username }) => username)),
           renamed: profiles
             .filter(({ accountId }) => isRenamed.has(accountId))
             .map(({ username }) => username),
@@ -336,7 +337,9 @@ export class ClanSyncs extends Context.Service<
               takenAt: Timestamp.toIso(found.takenAt),
               ...showChanges(plan.changes, players),
               renamed: plan.renamed,
-              newNames: yield* queries.findNewNames(clanId),
+              newNames: found.search.renamed.filter(({ now }) =>
+                plan.names.has(now),
+              ),
               listed: namedMembers(found.members).length,
               notOnRuneProfile: (yield* rosters.withoutProfile(
                 namedMembers(found.members),

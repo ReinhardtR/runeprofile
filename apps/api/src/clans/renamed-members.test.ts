@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Fiber } from "effect";
+import { Effect, Exit, Fiber } from "effect";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 
@@ -196,7 +196,7 @@ describe("who isn't on the list", () => {
         xp + 10,
       ]);
       world.hiscoresOf.set("Stranger", ranked(Object.fromEntries(more)));
-      yield* send([...without("Fay"), "Stranger", "Unranked"]);
+      yield* send([...without("Fay"), "Stranger"]);
       yield* runMinute;
       assert.deepStrictEqual(yield* membersNow, without("Fay"));
     }).pipe(withClan),
@@ -232,6 +232,72 @@ describe("who isn't on the list", () => {
   );
 });
 
+describe("a name that isn't there", () => {
+  it.effect("gets another try in the next minutes", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* changeName("Fay", "Phoebe");
+      const entry = world.hiscoresOf.get("Phoebe") ?? null;
+      world.hiscoresOf.delete("Phoebe");
+      yield* send([...without("Fay"), "Phoebe"]);
+      yield* runMinute;
+      yield* runMinute;
+      assert.deepStrictEqual(yield* membersNow, EVERYONE);
+      world.hiscoresOf.set("Phoebe", entry);
+      yield* runMinute;
+      assert.deepStrictEqual(yield* membersNow, [...without("Fay"), "Phoebe"]);
+    }).pipe(withClan),
+  );
+
+  it.effect("is asked three times", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      world.hiscoresOf.delete("Fay");
+      yield* send([...without("Fay"), "Unranked"]);
+      yield* runMinute;
+      yield* runMinute;
+      yield* runMinute;
+      assert.deepStrictEqual(yield* membersNow, without("Fay"));
+      yield* runMinute;
+      assert.lengthOf(yield* lookedUp, 4);
+    }).pipe(withClan),
+  );
+});
+
+it.effect("a made-up way to write a name doesn't count", () =>
+  Effect.gen(function* () {
+    const world = yield* World;
+    yield* changeName("Fay", "Phoebe");
+    for (const name of [" Phoebe", "Phoebe_"]) {
+      world.hiscoresOf.set(name, ranked(xpOf("Fay")));
+      yield* send([...EVERYONE.filter((one) => one !== "Fay"), name]);
+      yield* runMinute;
+      assert.deepStrictEqual(yield* membersNow, without("Fay"));
+    }
+  }).pipe(withClan),
+);
+
+it.effect("a name that is taken in another spelling stays theirs", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* changeName("Fay", "Phoebe 1");
+    yield* send([...without("Fay"), "Phoebe 1"]);
+    yield* whenAsked(
+      Effect.ignoreCause(
+        insert("accounts", {
+          id: accountIdOf("Other"),
+          username: "Phoebe_1",
+          accountType: 0,
+        }),
+      ),
+    );
+    yield* runMinute;
+    assert.isEmpty(
+      yield* sql`select from accounts where username = 'Phoebe 1'`,
+    );
+  }).pipe(withClan),
+);
+
 describe("without the hiscores", () => {
   it.effect("a list waits until they are back", () =>
     Effect.gen(function* () {
@@ -242,7 +308,7 @@ describe("without the hiscores", () => {
       world.hiscores = "down";
       yield* send([...without("Fay"), "Phoebe"]);
       yield* runMinute;
-      assert.lengthOf(yield* lookedUp, 3);
+      assert.deepStrictEqual(yield* lookedUp, ["Fay"]);
       assert.isNotNull((yield* overview).checking);
       assert.deepStrictEqual(yield* membersNow, EVERYONE);
 
@@ -250,6 +316,19 @@ describe("without the hiscores", () => {
       for (const [name, entry] of back) world.hiscoresOf.set(name, entry);
       yield* runMinute;
       assert.include(yield* membersNow, "Phoebe");
+    }).pipe(withClan),
+  );
+
+  it.effect("a list waits when we don't know if the checks are on", () =>
+    Effect.gen(function* () {
+      const world = yield* World;
+      yield* send(without("Fay"));
+      world.kv.get = () => {
+        throw new Error("KV is down");
+      };
+      const exit = yield* Effect.exit(runMinute);
+      assert.isTrue(Exit.isFailure(exit));
+      assert.deepStrictEqual(yield* membersNow, EVERYONE);
     }).pipe(withClan),
   );
 

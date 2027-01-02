@@ -10,12 +10,14 @@ import {
 
 import { Timestamp } from "@runeprofile/database";
 import type { AccountId } from "@runeprofile/domain/account";
+import { spellingsOf } from "@runeprofile/domain/clan-roster";
 import {
   STALE_HOLDER_DAYS,
   isPlaceholderUsername,
   placeholderUsername,
 } from "@runeprofile/runescape/usernames";
 
+import * as ClanRostersSql from "../clans/clan-rosters-sql.ts";
 import { Models } from "../models/models.ts";
 import { ShareImages } from "../models/share-images.ts";
 import * as Transactions from "../platform/transactions.ts";
@@ -92,7 +94,8 @@ export class Names extends Context.Service<
     ) => Effect.Effect<boolean>;
     /**
      * For who changed their name in the game and didn't sync since. Says if it
-     * is theirs now: not when they synced meanwhile, or when someone has it.
+     * is theirs now: not when they synced meanwhile, or when someone has it,
+     * waits for it or was banned with it, however it's written.
      */
     readonly rename: (player: SeenName, name: string) => Effect.Effect<boolean>;
     readonly sweepStaleClaims: Effect.Effect<void>;
@@ -103,6 +106,7 @@ export class Names extends Context.Service<
     Effect.gen(function* () {
       const transaction = yield* Transactions.make;
       const queries = yield* NamesSql.make;
+      const rosters = yield* ClanRostersSql.make;
       const models = yield* Models;
       const shareImages = yield* ShareImages;
       const nameProof = yield* NameProof;
@@ -300,8 +304,8 @@ export class Names extends Context.Service<
           Effect.gen(function* () {
             const locked = yield* queries.lockUnchanged([player]);
             if (locked.length === 0) return false;
-            const holder = yield* queries.findHolder({ name, except: id });
-            if (Option.isSome(holder)) return false;
+            const taken = yield* rosters.findTakenNames(spellingsOf(name));
+            if (taken.length > 0) return false;
             yield* queries.renameForGood(move);
             return true;
           }),

@@ -48,7 +48,7 @@ describe("whose XP it is", () => {
 
   it("can't be told from what many players have", () => {
     const few = Object.fromEntries(
-      SKILLS.map((name, i) => [name, i < 4 ? 50_000 + i : 2_500]),
+      SKILLS.map((name, i) => [name, i < 4 ? 60_000 + i : 20_000]),
     );
     assert.isFalse(isSame(few, few));
     const maxed = Object.fromEntries(SKILLS.map((name) => [name, 200_000_000]));
@@ -64,13 +64,15 @@ describe("whose XP it is", () => {
   });
 });
 
-it("a name is lost when it's gone, or has less XP", () => {
+it("a name is lost when it's gone, or has XP that can't be theirs", () => {
   const isLost = (now: Numbers | null) =>
-    hasLostName(now && entryOf(now), skillsOf(XP));
+    hasLostName(now && entryOf(now), skillsOf(XP), 24);
   assert.isTrue(isLost(null));
   assert.isTrue(isLost({ ...XP, [SECOND]: 5 }));
   assert.isFalse(isLost(XP));
   assert.isFalse(isLost(trained(SKILLS.length)));
+  // Someone with a lot more took it.
+  assert.isTrue(isLost({ ...XP, [FIRST]: 90_000_000 }));
 });
 
 describe("what to ask next", () => {
@@ -129,6 +131,23 @@ describe("what to ask next", () => {
         list,
       ),
     );
+  });
+
+  it("is a name that wasn't there again, but not forever", () => {
+    const list = [member("First"), member("Last")];
+    const after = (...misses: ReadonlyArray<string>) =>
+      nameAfter({ ...lost, misses }, [old], list);
+    assert.strictEqual(after(), "First");
+    assert.strictEqual(after("first"), "Last");
+    assert.strictEqual(after("first", "last"), "First");
+    const all = ["first", "first", "first", "last", "last", "last"];
+    assert.isNull(after(...all));
+  });
+
+  it("is never a name that the game doesn't have", () => {
+    for (const name of [" New", "New_", "New  One", "\u00a0New", "-"]) {
+      assert.isNull(nameAfter(lost, [old], [member(name)]), name);
+    }
   });
 
   it("is never someone who joined on another day", () => {

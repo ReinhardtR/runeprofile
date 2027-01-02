@@ -42,6 +42,7 @@ const Waiting = Schema.Struct({
   /** Null for who has no profile anymore. */
   by: Schema.NullOr(Schema.String),
   takenAt: Timestamp.Timestamp,
+  search: NameSearch,
 });
 export interface Waiting extends Schema.Schema.Type<typeof Waiting> {}
 
@@ -49,7 +50,6 @@ export interface Waiting extends Schema.Schema.Type<typeof Waiting> {}
 const Checking = Schema.Struct({
   ...Waiting.fields,
   clanId: Schema.Int,
-  search: NameSearch,
 });
 export interface Checking extends Schema.Schema.Type<typeof Checking> {}
 
@@ -242,7 +242,12 @@ export const make = Effect.gen(function* () {
       Request: Schema.Int,
       Result: Waiting,
       execute: (clanId) => sql`
-        select id, members, titles, started_by, ${startedBy} as by, taken_at
+        select
+          id, members, titles, started_by, ${startedBy} as by, taken_at,
+          case
+            when jsonb_typeof(changes) = 'object' then changes
+            else ${JSON.stringify(NO_SEARCH)}::jsonb
+          end as search
         from clan_syncs
         where clan_id = ${clanId} and status = 'waiting'
       `,
@@ -490,27 +495,6 @@ export const make = Effect.gen(function* () {
     Effect.orDie,
   );
 
-  /** Who of the clan has another name since a few days, by their names here. */
-  const findNewNames = flow(
-    SqlSchema.findAll({
-      Request: Schema.Int,
-      Result: Schema.Struct({ before: Schema.String, now: Schema.String }),
-      execute: (clanId) => sql`
-        select distinct on (lower(username)) old_name as before, username as now
-        from accounts
-        join clans on ${isCalled(sql, sql`clan_name`)}
-        join name_changes on name_changes.account_id = accounts.id
-        where clans.id = ${clanId}
-          and changed_at > now() - interval '7 days'
-          and lower(new_name) = lower(username)
-          and lower(old_name) <> lower(username)
-          and ${isNotBanned(sql)}
-        order by lower(username), changed_at desc
-      `,
-    }),
-    Effect.orDie,
-  );
-
   const findLastSync = flow(
     SqlSchema.findOne({
       Request: Schema.Int,
@@ -587,7 +571,6 @@ export const make = Effect.gen(function* () {
     findDone,
     keepLatest,
     findPlayers,
-    findNewNames,
     findLastSync,
     findSyncTimes,
   };

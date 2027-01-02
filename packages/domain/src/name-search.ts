@@ -15,13 +15,28 @@ export const NameSearch = Schema.Struct({
   lost: Schema.Array(AccountId),
   /** The keys of names on the list that are none of them. */
   others: Schema.Array(Schema.String),
+  /** The keys of names that weren't there, once for each time. */
+  misses: Schema.Array(Schema.String),
+  /** Who was found, by the names they had with us. */
+  renamed: Schema.Array(
+    Schema.Struct({ before: Schema.String, now: Schema.String }),
+  ),
 });
 export type NameSearch = typeof NameSearch.Type;
 
-export const NO_SEARCH: NameSearch = { kept: [], lost: [], others: [] };
+export const NO_SEARCH: NameSearch = {
+  kept: [],
+  lost: [],
+  others: [],
+  misses: [],
+  renamed: [],
+};
+
+/** The hiscores are wrong about that at times. */
+const MAX_MISSES = 3;
 
 /** Less is often the same for two players, as quests give it. */
-const MIN_XP = 10_000;
+const MIN_XP = 50_000;
 const MAX_XP = 200_000_000;
 const MIN_SAME_SKILLS = 5;
 
@@ -40,13 +55,14 @@ export const isSamePlayer = (
   return same >= MIN_SAME_SKILLS && same >= telling.length / 2;
 };
 
-/** Without an entry, or with less XP than they had, someone lost their name. */
+/** Whether their name is gone, or has XP that can't be theirs. */
 export const hasLostName = (
   hiscores: HiscoreEntry | null,
   saved: Progress["skills"],
+  /** How old our numbers are. */
+  hours: number,
 ) =>
-  hiscores === null ||
-  judgeEntry(hiscores, saved, Infinity).result === "less_xp";
+  hiscores === null || judgeEntry(hiscores, saved, hours).result !== "theirs";
 
 /** Who waits for a name themselves is up to their next sync. */
 const canSearch = ({ pendingUsername }: RosterProfile) =>
@@ -60,6 +76,10 @@ const canBe = (profile: RosterProfile, { joinedOn }: RosterMember) =>
 
 /** Like their own plugin sends it. */
 const spelled = (name: string) => name.replaceAll("\u00a0", " ");
+
+/** The game has none that start or end with a gap, or have two in a row. */
+const isRealName = (name: string) =>
+  !/^[ _-]|[ _-]$|[ _-]{2}/.test(spelled(name));
 
 const lettersOf = (name: string) => name.toLowerCase().replace(/[^a-z]/g, "");
 
@@ -89,17 +109,25 @@ export const nextQuestion = (
   if (profile) return { about: "profile", profile };
 
   const others = new Set(search.others);
+  const missesOf = (key: string) =>
+    search.misses.filter((miss) => miss === key).length;
   const lostOnes = searched.filter(({ accountId }) => lost.has(accountId));
   const letters = new Set(lostOnes.map(({ username }) => lettersOf(username)));
   const names = unknown.flatMap((member) => {
     const profiles = lostOnes.filter((profile) => canBe(profile, member));
-    return !others.has(nameKey(member.name)) &&
+    const key = nameKey(member.name);
+    return isRealName(member.name) &&
+      !others.has(key) &&
+      missesOf(key) < MAX_MISSES &&
       Array.isReadonlyArrayNonEmpty(profiles)
       ? [{ about: "name" as const, name: spelled(member.name), profiles }]
       : [];
   });
-  // Many only change a space or a number.
   const [first] = Array.sortBy(
+    Order.mapInput(Order.Number, ({ name }: (typeof names)[number]) =>
+      missesOf(nameKey(name)),
+    ),
+    // Many only change a space or a number.
     Order.mapInput(
       Order.Boolean,
       ({ name }: (typeof names)[number]) => !letters.has(lettersOf(name)),
