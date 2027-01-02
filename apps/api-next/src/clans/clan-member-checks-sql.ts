@@ -48,7 +48,10 @@ export const make = Effect.gen(function* () {
             where lower(accounts.clan_name) = lower(me.clan_name)
               and accounts.updated_at > now() - interval '7 days'
               and ${isKnown}
-            order by md5(accounts.id || current_date)
+            order by md5(
+              accounts.id || current_date
+                || (select seed from clan_member_check_seed)
+            )
             limit ${ASKED_A_DAY}
           ) as ids
         ) as asked

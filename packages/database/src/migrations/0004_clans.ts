@@ -132,6 +132,14 @@ export default Effect.gen(function* () {
     )
   `;
   yield* sql`CREATE INDEX clan_member_checks_lower_clan_name_index ON clan_member_checks USING btree (lower(clan_name))`;
+  // Who is asked. Without it, anyone could make profiles with ids that are asked
+  // on the days that they want.
+  yield* sql`
+    CREATE TABLE clan_member_check_seed (
+      seed uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL
+    )
+  `;
+  yield* sql`INSERT INTO clan_member_check_seed DEFAULT VALUES`;
 
   // For who owns a clan: what everyone in it says.
   yield* sql`CREATE INDEX clan_reports_lower_clan_name_index ON clan_reports USING btree (lower(clan_name))`;

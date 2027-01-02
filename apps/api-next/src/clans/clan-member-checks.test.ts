@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { createHash } from "node:crypto";
 
 import { listOf } from "../testing/clan-lists.ts";
 import { ban, change, insertKnown, insertPax, says } from "../testing/clans.ts";
@@ -211,6 +212,28 @@ describe("who is asked for the list", () => {
       for (const name of names) yield* insertKnown(name);
       const asked = yield* Effect.filter([...EVERYONE, ...names], isAsked);
       assert.lengthOf(asked, 8);
+    }).pipe(withClan),
+  );
+
+  it.effect("isn't up to who makes up their own id", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const [day] = yield* sql<{ readonly today: string }>`
+        select current_date::text as today
+      `;
+      const firstIn = (id: string) =>
+        createHash("md5").update(`${id}${day?.today}`).digest("hex");
+      const picked = Array.from({ length: 20_000 }, (_, n) =>
+        `${n}`.padStart(28, "x"),
+      )
+        .toSorted((a, b) => (firstIn(a) < firstIn(b) ? -1 : 1))
+        .slice(0, 8);
+      for (const [n, id] of picked.entries()) {
+        yield* insertKnown(`Picked ${n}`, { id });
+      }
+      const names = Array.from({ length: 30 }, (_, n) => `Extra ${n}x`);
+      for (const name of names) yield* insertKnown(name);
+      assert.isNotEmpty(yield* Effect.filter([...EVERYONE, ...names], isAsked));
     }).pipe(withClan),
   );
 
