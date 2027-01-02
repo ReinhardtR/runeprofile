@@ -119,6 +119,20 @@ export default Effect.gen(function* () {
   yield* sql`CREATE INDEX clan_syncs_clan_id_index ON clan_syncs USING btree (clan_id, created_at)`;
   yield* sql`CREATE UNIQUE INDEX clan_syncs_waiting_unique_index ON clan_syncs USING btree (clan_id) WHERE status = 'waiting'`;
 
+  // For a clan without an owner or staff: who a few members didn't see in the
+  // game. What it removed is kept, to put it back by hand.
+  yield* sql`
+    CREATE TABLE clan_member_checks (
+      account_id text NOT NULL REFERENCES accounts(id) ON DELETE cascade,
+      clan_name text NOT NULL,
+      missing text[] NOT NULL,
+      removed jsonb,
+      taken_at timestamp NOT NULL,
+      PRIMARY KEY (account_id, taken_at)
+    )
+  `;
+  yield* sql`CREATE INDEX clan_member_checks_lower_clan_name_index ON clan_member_checks USING btree (lower(clan_name))`;
+
   // For who owns a clan: what everyone in it says.
   yield* sql`CREATE INDEX clan_reports_lower_clan_name_index ON clan_reports USING btree (lower(clan_name))`;
 

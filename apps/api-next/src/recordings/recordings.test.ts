@@ -587,6 +587,10 @@ const recordings: Readonly<Record<string, ReadonlyArray<Step>>> = {
   "plugin/clan list by a member": [
     post("/clans/sync", { ...clanList(["Alice", "Bob"]), id: ID.bob }),
   ],
+  "plugin/who a member sees": [
+    post("/clans/check", clanList(["Alice", "Bob"])),
+    post("/clans/check", { id: ID.erin, clanName: "The Pax", members: [] }),
+  ],
   "plugin/my clan": [
     post("/clans/mine", { id: ID.alice }),
     post("/clans/mine", { id: ID.bob }),

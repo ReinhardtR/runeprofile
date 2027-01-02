@@ -3,7 +3,12 @@ POST /clans/mine
 content-type: application/json
 vary: Origin
 
-{"clan": {"name": "The Pax", "role": "owner"}, "lastSyncAt": null, "syncTimes": []}
+{
+  "clan": {"name": "The Pax", "role": "owner"}
+  "isListAsked": false
+  "lastSyncAt": null
+  "syncTimes": []
+}
 
 rate limit plugin for 192.0.2.1
 
@@ -14,6 +19,6 @@ POST /clans/mine
 content-type: application/json
 vary: Origin
 
-{"clan": null, "lastSyncAt": null, "syncTimes": []}
+{"clan": null, "isListAsked": false, "lastSyncAt": null, "syncTimes": []}
 
 rate limit plugin for 192.0.2.1

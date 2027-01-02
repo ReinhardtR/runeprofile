@@ -5,6 +5,7 @@ import { readClientVariables } from "@runeprofile/runescape/client-variables";
 
 import { Activities } from "../activities/activities.ts";
 import { BossRecords } from "../boss-records/boss-records.ts";
+import { ClanMemberChecks } from "../clans/clan-member-checks.ts";
 import { ClanSyncs } from "../clans/clan-syncs.ts";
 import { addAccountToLog, addToLog } from "../platform/request-log.ts";
 import { Players } from "../players/players.ts";
@@ -23,6 +24,7 @@ export const PluginHttp = HttpApiBuilder.group(
     const bossRecords = yield* BossRecords;
     const activities = yield* Activities;
     const clanSyncs = yield* ClanSyncs;
+    const clanMemberChecks = yield* ClanMemberChecks;
     const sessions = yield* Sessions;
     return handlers.handleAll({
       sync: Effect.fnUntraced(function* ({ payload }) {
@@ -98,11 +100,23 @@ export const PluginHttp = HttpApiBuilder.group(
         return { ...sent, url: loginLinkTo("clan", token, request) };
       }),
 
+      checkClan: Effect.fnUntraced(function* ({ payload: { id, ...list } }) {
+        yield* addAccountToLog(id);
+        const checked = yield* clanMemberChecks.send(id, list);
+        yield* addToLog({
+          clan_check: checked ? "used" : "not_asked",
+          clan_missing: checked?.missing,
+          clan_leavers: checked?.removed,
+        });
+        return { message: "Clan list received" };
+      }),
+
       myClan: Effect.fnUntraced(function* ({ payload: { id } }) {
         yield* addAccountToLog(id);
         const { clan, ...times } = yield* clanSyncs.mine(id);
         return {
           clan: clan && { name: clan.clanName, role: clan.role },
+          isListAsked: clan === null && (yield* clanMemberChecks.isAsked(id)),
           ...times,
         };
       }),

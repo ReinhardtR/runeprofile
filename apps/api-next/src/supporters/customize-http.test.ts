@@ -15,6 +15,7 @@ import {
   newBrowser,
 } from "../testing/browser.ts";
 import { listOf } from "../testing/clan-lists.ts";
+import { insertKnown } from "../testing/clans.ts";
 import { png } from "../testing/images.ts";
 import { accountIdOf, insertClan, insertMember } from "../testing/rows.ts";
 
@@ -585,6 +586,7 @@ describe("running a clan", () => {
           plugin.post("/clans/mine", { id: accountIdOf(name) });
         assert.deepStrictEqual((yield* mine("Alice")).body, {
           clan: { name: "The Pax", role: "owner" },
+          isListAsked: false,
           lastSyncAt: null,
           syncTimes: [],
         });
@@ -592,9 +594,43 @@ describe("running a clan", () => {
           const { status, body } = yield* mine(name);
           assert.deepStrictEqual(
             [status, body],
-            [200, { clan: null, lastSyncAt: null, syncTimes: [] }],
+            [
+              200,
+              {
+                clan: null,
+                isListAsked: false,
+                lastSyncAt: null,
+                syncTimes: [],
+              },
+            ],
           );
         }
+      }).pipe(withOwner),
+    );
+
+    it.live("asks members for one when nobody runs the clan", () =>
+      Effect.gen(function* () {
+        for (const name of ["Cat", "Dan", "Eve"]) yield* insertKnown(name);
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`update accounts set updated_at = now()`;
+        const plugin = yield* newBrowser;
+        const id = accountIdOf("Cat");
+        const isAsked = Effect.map(
+          plugin.post("/clans/mine", { id }),
+          ({ body }) => Object(body).isListAsked,
+        );
+        assert.isTrue(yield* isAsked);
+        const { clanName, members } = listOf(["Cat", "Dan", "Eve"]);
+        const { status, body } = yield* plugin.post("/clans/check", {
+          id,
+          clanName,
+          members,
+        });
+        assert.deepStrictEqual(
+          [status, body],
+          [200, { message: "Clan list received" }],
+        );
+        assert.isFalse(yield* isAsked);
       }).pipe(withOwner),
     );
   });

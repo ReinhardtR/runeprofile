@@ -302,6 +302,23 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
     .annotate(HttpIncomingMessage.MaxBodySize, MAX_CLAN_LIST_SIZE)
     .annotate(RateLimitPolicy, "plugin"),
 
+  /** What a member sees, for a clan that nobody manages here. */
+  HttpApiEndpoint.post("checkClan", "/clans/check", {
+    payload: Schema.Struct({
+      id: AccountIdParam,
+      clanName: ClanList.fields.clanName,
+      members: ClanList.fields.members,
+    }),
+    success: answer("Clan list received"),
+    error: [
+      withCode(AccountNotFound),
+      withCode(Banned),
+      withCode(InvalidRoster),
+    ],
+  })
+    .annotate(HttpIncomingMessage.MaxBodySize, MAX_CLAN_LIST_SIZE)
+    .annotate(RateLimitPolicy, "plugin"),
+
   /** Asked at login and then every hour, by every player. */
   HttpApiEndpoint.post("myClan", "/clans/mine", {
     payload: Schema.Struct({ id: AccountIdParam }),
@@ -311,6 +328,8 @@ export class PluginGroup extends HttpApiGroup.make("plugin").add(
         Schema.Struct({ name: Schema.String, role: ClanRole }),
       ),
       lastSyncAt: Schema.NullOr(Schema.String),
+      /** Whether to send their list once with `checkClan`. */
+      isListAsked: Schema.Boolean,
       /** When their competitions start or end, in the next day. */
       syncTimes: Schema.Array(Schema.String),
     }),

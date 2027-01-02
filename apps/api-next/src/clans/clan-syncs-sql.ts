@@ -1,5 +1,5 @@
 import { Effect, Schema, flow } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 
 import { Timestamp } from "@runeprofile/database";
 import { AccountId } from "@runeprofile/domain/account";
@@ -22,7 +22,7 @@ const State = Schema.Struct({
   hadOneThisHour: Schema.Boolean,
 });
 
-const Profile = Schema.Struct({
+export const Profile = Schema.Struct({
   accountId: AccountId,
   username: Schema.String,
   pendingUsername: Schema.NullOr(Schema.String),
@@ -64,15 +64,43 @@ export interface ChangedPlayer extends Schema.Schema.Type<
   typeof ChangedPlayer
 > {}
 
+const clanFields = (sql: SqlClient.SqlClient) => sql`json_build_object(
+  'clanName', clan_name,
+  'rank', clan_rank,
+  'icon', clan_icon,
+  'title', clan_title
+)`;
+
+/** A `Profile`, for a query on `accounts`. */
+export const profileColumns = (
+  sql: SqlClient.SqlClient,
+  takenAt: string,
+): Statement.Fragment => sql`
+  accounts.id as account_id,
+  username,
+  pending_username,
+  updated_at::text as synced_at,
+  ${clanFields(sql)} as clan,
+  (
+    select joined_on::text from clan_reports
+    where account_id = accounts.id
+      and lower(clan_reports.clan_name) = lower(accounts.clan_name)
+      and joined_on is not null
+    order by reported_at desc
+    limit 1
+  ) as joined_on,
+  updated_at > ${takenAt}::timestamp as has_synced_since,
+  exists (
+    select from accounts as other
+    where lower(other.pending_username) = lower(accounts.username)
+      and other.id <> accounts.id
+  ) as is_name_taken
+`;
+
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
 
-  const clanOf = sql`json_build_object(
-    'clanName', clan_name,
-    'rank', clan_rank,
-    'icon', clan_icon,
-    'title', clan_title
-  )`;
+  const clanOf = clanFields(sql);
   const startedBy = sql`(
     select username from accounts
     where id = started_by and ${isNotBanned(sql)}
@@ -141,26 +169,7 @@ export const make = Effect.gen(function* () {
       }),
       Result: Profile,
       execute: ({ clanId, takenAt, ids }) => sql`
-        select
-          accounts.id as account_id,
-          username,
-          pending_username,
-          updated_at::text as synced_at,
-          ${clanOf} as clan,
-          (
-            select joined_on::text from clan_reports
-            where account_id = accounts.id
-              and lower(clan_reports.clan_name) = lower(clans.name)
-              and joined_on is not null
-            order by reported_at desc
-            limit 1
-          ) as joined_on,
-          updated_at > ${takenAt}::timestamp as has_synced_since,
-          exists (
-            select from accounts as other
-            where lower(other.pending_username) = lower(accounts.username)
-              and other.id <> accounts.id
-          ) as is_name_taken
+        select ${profileColumns(sql, takenAt)}
         from accounts join clans on ${isCalled(sql, sql`clan_name`)}
         where clans.id = ${clanId}
           and (${ids}::text[] is null or accounts.id = any(${ids}::text[]))

@@ -9,6 +9,7 @@ import { BossRecords } from "./boss-records/boss-records.ts";
 import { ClanAccess } from "./clans/clan-access.ts";
 import { ClanClaims } from "./clans/clan-claims.ts";
 import { ClanList } from "./clans/clan-list.ts";
+import { ClanMemberChecks } from "./clans/clan-member-checks.ts";
 import { ClanMoments } from "./clans/clan-moments.ts";
 import { ClanPages } from "./clans/clan-pages.ts";
 import { ClanReports } from "./clans/clan-reports.ts";
@@ -79,6 +80,7 @@ export const Services = Layer.mergeAll(
     ClanStaff.layer,
     ClanPages.layer,
     ClanSyncs.layer,
+    ClanMemberChecks.layer,
     CompetitionEditor.layer,
   ).pipe(
     Layer.provideMerge(
