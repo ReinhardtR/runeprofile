@@ -6,11 +6,8 @@ import { makeTestCheckout } from "../testing/checkout.ts";
 import { renderSheet } from "./sprite-sheets.ts";
 import { updateSpriteIcons } from "./update-sprite-icons.ts";
 
-const SITE = "apps/site/src/assets";
-const CARDS = [
-  "apps/api/src/internal/discord/cards",
-  "apps/api-next/src/discord/cards",
-];
+const SITE = "apps/web/src/assets";
+const CARDS = ["apps/api/src/discord/cards"];
 
 const dot = { width: 1, height: 1, pixels: new Int32Array([-1]) };
 const BOSSES = [

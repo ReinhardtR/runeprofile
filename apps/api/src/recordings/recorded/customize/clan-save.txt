@@ -50,7 +50,7 @@ vary: Origin
     }
   ]
   "name": "The Pax"
-  "nextCursor": "r-3i_u-Alice"
+  "nextCursor": "eyJyYW5rIjoxMjYsInVzZXJuYW1lIjoiQWxpY2UifQ"
   "page": {
     "banner": null
     "links": {"website": "https://example.org/"}

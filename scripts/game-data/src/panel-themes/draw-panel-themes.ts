@@ -5,7 +5,7 @@ import { Checkout } from "../platform/checkout.ts";
 import { type Sprite, designKit } from "./kit.ts";
 import { MATERIALS } from "./materials.ts";
 
-const SITE = "apps/site/src";
+const SITE = "apps/web/src";
 const IMAGES = "assets/osrs/themes";
 const STYLES = "styles/panel-themes.css";
 

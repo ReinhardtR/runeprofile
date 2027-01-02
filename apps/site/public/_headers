@@ -1,3 +1,0 @@
-# File names in /assets change whenever their content does.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable

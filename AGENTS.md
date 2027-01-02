@@ -55,8 +55,7 @@ Never expose the account.id in API responses or through other fields.
 The admin app deploys to `admin.runeprofile.com` behind layered auth
 (Cloudflare Access + JWT middleware + per-action guards). Before touching
 anything under `apps/admin/`, read [apps/admin/AGENTS.md](apps/admin/AGENTS.md)
-and follow its invariants and verification checklist. `apps/admin-next` replaces
-it: the same goes for [apps/admin-next/AGENTS.md](apps/admin-next/AGENTS.md).
+and follow its invariants and verification checklist.
 
 ## Effect
 

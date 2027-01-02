@@ -1,9 +1,0 @@
-POST /customize/session
-401
-cache-control: no-store
-content-type: application/json
-vary: Origin
-
-{"code": "LoginLinkExpired", "message": "This link has expired or was already used."}
-
-rate limit customize for 192.0.2.1

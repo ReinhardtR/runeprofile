@@ -1,9 +1,0 @@
-DELETE /profiles/accounts/<id of alice>/activities/00000001-0000-4000-8000-000000000000
-200
-content-type: application/json
-vary: Origin
-
-{"message": "Activity deleted successfully"}
-
-- activities 00000001-0000-4000-8000-000000000000
-- clan_activities 00000001-0000-4000-8000-000000000000

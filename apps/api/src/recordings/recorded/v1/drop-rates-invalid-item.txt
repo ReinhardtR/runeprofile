@@ -6,15 +6,7 @@ content-type: application/json
 
 {
   "error": {
-    "issues": [
-      {
-        "code": "invalid_type"
-        "expected": "number"
-        "message": "Expected number, received nan"
-        "path": ["itemId"]
-        "received": "nan"
-      }
-    ]
+    "issues": [{"code": "custom", "message": "Expected an integer", "path": ["itemId"]}]
     "name": "ZodError"
   }
   "success": false

@@ -1,6 +1,0 @@
-POST /discord
-200
-content-type: application/json
-vary: Origin
-
-{"data": {"choices": [{"name": "Alice", "value": "Alice"}]}, "type": 8}

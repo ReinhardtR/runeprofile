@@ -35,12 +35,11 @@ You can read more about how to use RuneProfile here: [runeprofile.com/info/guide
 
 This project is a monorepo of pnpm workspaces.
 
-- `apps/site`: The website, in Effect UI.
-- `apps/api-next`: The API, in Effect.
-- `apps/admin-next`: The admin app (`admin.runeprofile.com`), in Effect UI. `pnpm dev:admin` starts it with made-up players.
+- `apps/web`: The website, in Effect UI.
+- `apps/api`: The API, in Effect.
+- `apps/admin`: The admin app (`admin.runeprofile.com`), in Effect UI. `pnpm dev:admin` starts it with made-up players.
 - `packages/runescape`: Shared package for RuneScape related data and utilities.
 - `packages/database`: Database migrations and client.
-- `apps/web`, `apps/api`, `apps/admin` and `packages/db`: What the ones above replace. `pnpm dev:old` starts the first two.
 - `scripts/game-data`: Reads the OSRS cache and updates our game data and icons (collection log, combat achievements, quests, drop rates).
 
 ## Development

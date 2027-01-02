@@ -7,10 +7,12 @@ vary: Origin
 [
   {
     "accountType": {"id": 4, "key": "group_ironman", "name": "Group Ironman"}
+    "clanName": "The Pax"
     "perks": {"badge": "supporter", "nameEffect": "ember"}
+    "totalLevel": 210
     "username": "Alice"
   }
 ]
 
-edge cache put profile-search
+edge cache put profile-search-v2
 rate limit search for 192.0.2.1

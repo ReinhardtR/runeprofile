@@ -1,6 +1,0 @@
-OPTIONS /profiles/alice
-204
-access-control-allow-headers: 
-access-control-allow-methods: GET, POST, DELETE, OPTIONS
-access-control-allow-origin: https://runeprofile.com
-vary: Origin

@@ -1,4 +1,0 @@
-GET /profiles/models/bob/pet
-204
-cache-control: public, max-age=0, s-maxage=60
-vary: Origin

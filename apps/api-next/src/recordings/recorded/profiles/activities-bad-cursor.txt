@@ -1,6 +1,0 @@
-GET /profiles/alice/activities?cursor=i-!
-400
-content-type: application/json
-vary: Origin
-
-{"code": "InvalidCursor", "message": "Invalid cursor."}

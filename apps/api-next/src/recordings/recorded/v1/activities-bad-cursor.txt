@@ -1,9 +1,0 @@
-GET /v1/accounts/alice/activities?cursor=i-!
-400
-access-control-allow-origin: *
-access-control-expose-headers: ETag
-content-type: application/json
-
-{"code": "BAD_REQUEST", "error": "Invalid cursor"}
-
-rate limit v1 for 192.0.2.1

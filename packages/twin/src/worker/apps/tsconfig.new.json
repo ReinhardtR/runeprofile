@@ -1,7 +1,0 @@
-{
-  "extends": "../../../../../apps/api-next/tsconfig.json",
-  "include": [
-    "new.ts",
-    "../../../../../apps/api-next/worker-configuration.d.ts"
-  ]
-}

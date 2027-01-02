@@ -4,16 +4,6 @@ content-type: application/json
 vary: Origin
 
 {
-  "issues": [
-    {
-      "code": "too_small"
-      "exact": true
-      "inclusive": true
-      "message": "String must contain exactly 28 character(s)"
-      "minimum": 28
-      "path": ["id"]
-      "type": "string"
-    }
-  ]
+  "issues": [{"code": "custom", "message": "Expected a value with a length of 28", "path": ["id"]}]
   "name": "ZodError"
 }

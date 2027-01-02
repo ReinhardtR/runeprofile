@@ -1,20 +1,20 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "strict": true,
-    "esModuleInterop": true,
-    "jsx": "react-jsx",
-    "target": "ESNext",
     "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "skipLibCheck": true,
-    "allowImportingTsExtensions": true,
-    "paths": {
-      "~/*": [
-        "./src/*",
-      ]
-    }
+    "moduleResolution": "bundler",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "resolveJsonModule": true,
+    // For packages/model-renderer, which is checked along.
+    "erasableSyntaxOnly": false,
+    "types": ["vite/client", "effect/ui/html/HtmlServerViteDocument"]
   },
   "include": [
-    "./src/**/*"
+    "src",
+    "built",
+    "scripts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "vitest.built.config.ts"
   ]
 }

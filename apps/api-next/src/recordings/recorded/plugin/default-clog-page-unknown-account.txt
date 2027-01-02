@@ -1,6 +1,0 @@
-POST /profiles/set-default-clog-page
-404
-content-type: application/json
-vary: Origin
-
-{"code": "AccountNotFound", "message": "Account not found."}

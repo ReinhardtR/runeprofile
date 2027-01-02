@@ -22,4 +22,3 @@ allowBuilds:
   node: true
   sharp: true
   workerd: true
-  unrs-resolver: false

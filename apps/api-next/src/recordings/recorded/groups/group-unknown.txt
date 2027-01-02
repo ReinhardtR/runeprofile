@@ -1,6 +1,0 @@
-GET /groups/nobody
-404
-content-type: application/json
-vary: Origin
-
-{"code": "AccountNotFound", "message": "Account not found."}

@@ -15,7 +15,7 @@ vary: Origin
     }
   ]
   "name": "The Pax"
-  "nextCursor": "r-3i_u-Alice"
+  "nextCursor": "eyJyYW5rIjoxMjYsInVzZXJuYW1lIjoiQWxpY2UifQ"
   "page": {
     "banner": "10000000-0000-4000-8000-000000000002.jpg"
     "links": {"discord": "https://discord.gg/pax"}
@@ -27,7 +27,7 @@ vary: Origin
 
 --------------------------------------------------------------------------------
 
-GET /clans/the%20pax?limit=1&cursor=r-3i_u-Alice
+GET /clans/the%20pax?limit=1&cursor=eyJyYW5rIjoxMjYsInVzZXJuYW1lIjoiQWxpY2UifQ
 200
 content-type: application/json
 vary: Origin
@@ -50,6 +50,6 @@ vary: Origin
     "links": {"discord": "https://discord.gg/pax"}
     "logo": "10000000-0000-4000-8000-000000000001.png"
   }
-  "prevCursor": "r-a_u-Bob"
+  "prevCursor": "eyJyYW5rIjoxMCwidXNlcm5hbWUiOiJCb2IifQ"
   "total": 2
 }

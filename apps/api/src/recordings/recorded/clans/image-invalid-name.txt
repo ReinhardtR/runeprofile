@@ -1,9 +1,16 @@
 GET /clan-images/alice
 400
 access-control-allow-origin: *
+access-control-expose-headers: ETag
 content-type: application/json
 
 {
-  "issues": [{"code": "invalid_string", "message": "Invalid", "path": ["fileName"], "validation": "regex"}]
+  "issues": [
+    {
+      "code": "custom"
+      "message": "Expected a string matching the RegExp ^[0-9a-f-]{36}\\.(png|jpg)$"
+      "path": ["fileName"]
+    }
+  ]
   "name": "ZodError"
 }

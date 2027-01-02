@@ -1,9 +1,0 @@
-POST /customize/clan
-400
-cache-control: no-store
-content-type: application/json
-vary: Origin
-
-{"code": "InvalidImage", "message": "This picture can't be used. Please try another one."}
-
-rate limit customize for 192.0.2.1

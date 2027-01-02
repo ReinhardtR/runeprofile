@@ -1,9 +1,0 @@
-POST /customize/link
-404
-cache-control: no-store
-content-type: application/json
-vary: Origin
-
-{"code": "AccountNotFound", "message": "Account not found."}
-
-rate limit customize for 192.0.2.1

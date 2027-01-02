@@ -1,6 +1,0 @@
-POST /discord
-200
-content-type: application/json
-vary: Origin
-
-{"data": {"allowed_mentions": {"parse": []}, "content": "Account not found."}, "type": 4}

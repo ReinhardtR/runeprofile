@@ -1,7 +1,0 @@
-GET /v1/docs
-200
-access-control-allow-origin: *
-access-control-expose-headers: ETag
-content-type: text/html
-
-<923 bytes, 5f47d6af3981>
