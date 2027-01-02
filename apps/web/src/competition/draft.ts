@@ -133,7 +133,7 @@ export const readDraft = (
         plan: {
           title,
           metrics,
-          startsAt: startedAt || draft.startsNow || !later ? null : later,
+          startsAt: startedAt ?? (draft.startsNow || !later ? null : later),
           endsAt: end,
         },
       }),

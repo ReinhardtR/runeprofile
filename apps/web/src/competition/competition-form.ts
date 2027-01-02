@@ -30,10 +30,14 @@ type H = Html.H<typeof Message.Type>;
 
 const Events = UiSchema.TaggedEnum({ Saved: { id: Schema.Finite } });
 
-const startOf = (competition: CompetitionPage | undefined) =>
-  competition && competition.status !== "planned"
-    ? DateTime.makeUnsafe(competition.startsAt)
-    : undefined;
+/** Also of one that started while the form was open. */
+const startOf = (competition: CompetitionPage | undefined) => {
+  if (!competition) return undefined;
+  const startsAt = DateTime.makeUnsafe(competition.startsAt);
+  const hasStarted =
+    competition.status !== "planned" || !DateTime.isFutureUnsafe(startsAt);
+  return hasStarted ? startsAt : undefined;
+};
 
 const isoIn = (field: string) =>
   Option.getOrUndefined(Option.map(fromField(field), DateTime.formatIso));

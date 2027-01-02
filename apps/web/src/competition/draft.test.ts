@@ -70,7 +70,7 @@ describe("a competition that started", () => {
   it("keeps its start", () => {
     const { plan, errors } = read(draftOf(running, now), startsAt);
     assert.isUndefined(errors.start);
-    assert.isNull(plan?.startsAt);
+    assert.deepStrictEqual(plan?.startsAt, startsAt);
     assert.deepStrictEqual(plan?.metrics, ["Zulrah"]);
   });
 
