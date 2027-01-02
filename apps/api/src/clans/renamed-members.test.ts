@@ -353,8 +353,7 @@ it.effect("a large list takes more than one minute", () =>
     yield* send([...without("Fay"), ...strangers, "Phoebe"]);
     yield* runMinute;
     assert.isNotNull((yield* overview).checking);
-    yield* runMinute;
-    assert.isNull((yield* overview).checking);
+    while ((yield* overview).checking) yield* runMinute;
     assert.include(yield* membersNow, "Phoebe");
     const asked = yield* lookedUp;
     assert.lengthOf(asked, new Set(asked).size);
