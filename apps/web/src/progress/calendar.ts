@@ -2,7 +2,7 @@ import { Array, Effect, Option, Schema } from "effect";
 import { Mount, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 
-import { popupClass } from "@runeprofile/ui/layers";
+import { tipClass } from "@runeprofile/ui/layers";
 
 import {
   type DayRange,
@@ -189,7 +189,7 @@ export const Calendar = (
             .class("relative")
             .children(
               scroller(h.div)
-                .class("overflow-x-auto pb-1 [scrollbar-width:thin]")
+                .class("overflow-x-auto pb-1")
                 .children(
                   h.div
                     .class(
@@ -260,10 +260,7 @@ const Tip = (
   const { day, x, y, isOnRight, isTracked } = options;
   const slots = options.slots.toSorted(byRarity);
   return h.div
-    .class(
-      popupClass,
-      "pointer-events-none absolute z-10 w-max max-w-60 px-3 py-2 text-xs",
-    )
+    .class(tipClass, "pointer-events-none absolute z-10 w-max max-w-60")
     .style({
       top: `${y + 6}px`,
       ...(isOnRight

@@ -116,7 +116,7 @@ const Cell = (
               .children(
                 h.p.class("text-xs text-muted-foreground").children(place),
                 h.p
-                  .class(stageTextClass, "truncate")
+                  .class(stageTextClass, "-my-px truncate py-px")
                   .children(gainedText(gained ?? 0, metrics)),
               ),
           ),

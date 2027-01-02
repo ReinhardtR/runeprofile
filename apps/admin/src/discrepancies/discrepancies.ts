@@ -1,13 +1,4 @@
-import {
-  Array,
-  Context,
-  Effect,
-  Layer,
-  Option,
-  Order,
-  Schema,
-  Stream,
-} from "effect";
+import { Array, Context, Effect, Layer, Option, Order, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 import type { AccountId } from "@runeprofile/domain/account";
@@ -28,8 +19,9 @@ import { othersOf } from "./needs-a-look.ts";
 
 const PREFIX = "item-discrepancy:";
 const MAX_LISTED = 100;
-/** Each one that is saved is a request, and a Worker has only so many. */
-const MAX_READ = 5 * MAX_LISTED;
+const MAX_READ = 500;
+/** More than this can't be read in one request. */
+const READ_AT_ONCE = 100;
 
 /** Old ones also have items of which only the quantity is different. */
 const Saved = Schema.fromJsonString(
@@ -78,8 +70,7 @@ export class Discrepancies extends Context.Service<
       const itemsQueries = yield* ItemsSql.make;
       const activitiesQueries = yield* ActivitiesSql.make;
 
-      const read = Effect.fnUntraced(function* (key: string) {
-        const saved = yield* Effect.promise(() => KV.get(key));
+      const parse = Effect.fnUntraced(function* (saved: string | null) {
         if (saved === null) return Option.none();
         const found = yield* Schema.decodeEffect(Saved)(saved).pipe(
           Effect.tapCause((cause) =>
@@ -95,6 +86,19 @@ export class Discrepancies extends Context.Service<
           // A full log corrects quantities by itself.
           Option.filter(({ items }) => items.length > 0),
         );
+      });
+
+      const read = (key: string) =>
+        Effect.flatMap(
+          Effect.promise(() => KV.get(key)),
+          parse,
+        );
+
+      const readMany = Effect.fnUntraced(function* (
+        keys: ReadonlyArray<string>,
+      ) {
+        const saved = yield* Effect.promise(() => KV.get([...keys]));
+        return Array.getSomes(yield* Effect.forEach(saved.values(), parse));
       });
 
       /** Only what a list shows of each, with one question for all of them. */
@@ -187,28 +191,20 @@ export class Discrepancies extends Context.Service<
       });
 
       return Discrepancies.of({
-        list: Stream.paginate(undefined, (cursor: string | undefined) =>
-          Effect.map(
-            Effect.promise(() =>
-              KV.list({
-                prefix: PREFIX,
-                limit: MAX_LISTED,
-                ...(cursor !== undefined && { cursor }),
-              }),
-            ),
-            ({ cursor, keys }) => [keys, Option.fromUndefinedOr(cursor)],
-          ),
-        ).pipe(
-          Stream.take(MAX_READ),
-          Stream.mapEffect(({ name }) => read(name), { concurrency: 6 }),
-          Stream.filter(Option.isSome),
-          Stream.map(({ value }) => value),
-          Stream.take(MAX_LISTED),
-          Stream.runCollect,
-          Effect.map(Array.sort(newestFirst)),
-          Effect.flatMap(withoutItems),
-          Effect.withSpan("Discrepancies.list"),
-        ),
+        list: Effect.gen(function* () {
+          const { keys } = yield* Effect.promise(() =>
+            KV.list({ prefix: PREFIX, limit: MAX_READ }),
+          );
+          const names = keys.map(({ name }) => name);
+          const found = yield* Effect.forEach(
+            Array.chunksOf(names, READ_AT_ONCE),
+            readMany,
+            { concurrency: "unbounded" },
+          );
+          return yield* withoutItems(
+            Array.sort(Array.take(found.flat(), MAX_LISTED), newestFirst),
+          );
+        }).pipe(Effect.withSpan("Discrepancies.list")),
 
         find: Effect.fn("Discrepancies.find")(function* (accountId) {
           const found = yield* read(PREFIX + accountId);

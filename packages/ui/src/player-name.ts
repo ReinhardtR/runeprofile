@@ -38,7 +38,7 @@ export const PlayerName = <M>(h: Html.H<M>, player: Player) => {
           alt: accountType.name,
         }),
       StyledName(h, { username, effect: perks?.nameEffect }).class(
-        "relative top-[0.08em] truncate py-0.5",
+        "truncate py-0.5",
       ),
       perks &&
         h.span

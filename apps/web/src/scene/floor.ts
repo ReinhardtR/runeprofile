@@ -23,11 +23,8 @@ import { EMBERS, MOTES, createSparks } from "./sparks.ts";
 const RADIUS = 2.6;
 /** Just above the ground, under the player's soles. */
 const LIFT = 0.01;
-/**
- * The camera of a profile is so close that the front of the circle would fall
- * off the card, so there it is drawn as if seen from lower down.
- */
-const CLOSE_UP_DEPTH = 0.45;
+/** Of a profile, where the front of the circle would otherwise fall off. */
+const CARD_DEPTH = 0.75;
 const LIGHT_SPEED = 0.5;
 /** One breath of the glow takes about three seconds. */
 const BREATH_SPEED = (Math.PI * 2) / 3;
@@ -139,7 +136,7 @@ export const createFloor = (
   options: { readonly isWide: boolean },
 ) => {
   const scene = BACKDROP_SCENES[backdrop];
-  const depth = options.isWide ? 1 : CLOSE_UP_DEPTH;
+  const depth = options.isWide ? 1 : CARD_DEPTH;
   return scene.kind === "fire"
     ? createFire(scene.colors, depth)
     : createCircle(scene.colors, scene.design, depth);

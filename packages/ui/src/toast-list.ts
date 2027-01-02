@@ -26,7 +26,7 @@ export const ToastList = <M, C extends View.Children<M>>(
               provider
                 .root({
                   element: h.div.class(
-                    "relative flex animate-appear gap-3 rounded-box border border-border-strong bg-muted px-4 py-3 pr-12 shadow-popup",
+                    "relative flex animate-appear gap-3 rounded-box border border-popover-border bg-muted px-4 py-3 pr-12 shadow-popup",
                   ),
                   toast,
                 })

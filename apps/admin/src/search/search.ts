@@ -192,7 +192,7 @@ export const Search = Html.component({
               dialog
                 .popup(
                   h.div.class(
-                    "holds-page fixed top-24 left-1/2 flex w-full max-w-xl -translate-x-1/2 animate-appear flex-col overflow-hidden rounded-box border border-border-strong bg-popover shadow-popup",
+                    "holds-page fixed top-24 left-1/2 flex w-full max-w-xl -translate-x-1/2 animate-appear flex-col overflow-hidden rounded-box border border-popover-border bg-popover shadow-popup",
                   ),
                 )
                 .attr("aria-label", "Search")

@@ -241,7 +241,10 @@ const HighlightCell = (
                   h.p
                     .class("truncate text-xs text-muted-foreground")
                     .children(title),
-                  text && h.p.class(stageTextClass, "truncate").children(text),
+                  text &&
+                    h.p
+                      .class(stageTextClass, "-my-px truncate py-px")
+                      .children(text),
                 ),
             ),
           h.div

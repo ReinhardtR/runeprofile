@@ -10,17 +10,18 @@ export interface Bindings {
   readonly DISCORD_CHANNEL_ID: string;
   readonly HYPERDRIVE: { readonly connectionString: string };
   readonly KV: {
-    readonly get: (key: string) => Promise<string | null>;
+    readonly get: {
+      (key: string): Promise<string | null>;
+      /** A hundred at most. */
+      (keys: Array<string>): Promise<ReadonlyMap<string, string | null>>;
+    };
     readonly put: (key: string, value: string) => Promise<void>;
     readonly delete: (key: string) => Promise<void>;
     readonly list: (options: {
       readonly prefix: string;
       readonly limit: number;
-      readonly cursor?: string;
     }) => Promise<{
       readonly keys: ReadonlyArray<{ readonly name: string }>;
-      /** Left out when these were the last ones. */
-      readonly cursor?: string;
     }>;
   };
   readonly BUCKET: {

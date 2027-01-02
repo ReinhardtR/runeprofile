@@ -19,6 +19,9 @@ export type CaView = typeof CaView.Type;
 export const CaCompletion = Schema.Literals(["all", "completed", "incomplete"]);
 export type CaCompletion = typeof CaCompletion.Type;
 
+export const CaBosses = Schema.Literals(["all", "incomplete"]);
+export type CaBosses = typeof CaBosses.Type;
+
 /** Written out, or every page would download the list of tasks. */
 const TASK_TYPES = {
   "Kill Count": true,
@@ -50,6 +53,7 @@ export const profileSearch = {
   "ca-monster": Schema.optional(Schema.String),
   "ca-type": Schema.optional(CaTaskType),
   "ca-completed": Schema.optional(CaCompletion),
+  "ca-bosses": Schema.optional(CaBosses),
   "ca-panel": Schema.optional(MainPanel),
 };
 

@@ -3,7 +3,7 @@ import { Command, type Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Tooltip, TooltipProps } from "effect/ui/kit";
 
-import { overPageClass, popupClass } from "./layers.ts";
+import { overPageClass, tipClass } from "./layers.ts";
 
 const Id = Schema.NullOr(Schema.String);
 
@@ -124,7 +124,7 @@ export const Tips = Html.component({
           const part = b.class(overPageClass);
           return isTapped ? part.onMount(WatchOutside({ id: shownId })) : part;
         }),
-        popup: p.part(popup, (b) => b.class(popupClass, "px-3 py-1.5 text-xs")),
+        popup: p.part(popup, (b) => b.class(tipClass)),
       }),
     });
   },
